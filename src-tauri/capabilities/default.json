@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for ARC Overdrive main companion window and transparent HUD overlay",
-  "windows": ["main", "overlay"],
+  "description": "Permissions for ARC Overdrive main window, transparent HUD overlay, Ctrl+D cursor popup, and Trade Whisper bar",
+  "windows": ["main", "overlay", "popup", "whisper"],
   "permissions": [
     "core:default",
     "core:window:allow-start-dragging",

@@ -604,24 +604,125 @@
     ctxObj.lineTo(p2.x, p2.y);
   }
 
+  function drawNodeGlyph(ctxObj, x, y, r, glyph, color) {
+    if (r < 5.5) return;
+    ctxObj.save();
+    ctxObj.strokeStyle = color;
+    ctxObj.fillStyle = color;
+    ctxObj.lineWidth = Math.max(1.1, r * 0.13);
+    ctxObj.lineCap = "round";
+    ctxObj.lineJoin = "round";
+    const s = r * 0.56;
+    ctxObj.beginPath();
+    if (glyph === "crest") {
+      ctxObj.moveTo(x - s * 0.85, y - s * 0.65); ctxObj.lineTo(x + s * 0.85, y + s * 0.65);
+      ctxObj.moveTo(x + s * 0.85, y - s * 0.65); ctxObj.lineTo(x - s * 0.85, y + s * 0.65);
+      ctxObj.moveTo(x, y - s * 0.9); ctxObj.lineTo(x, y + s * 0.9);
+      ctxObj.stroke();
+    } else if (glyph === "crossbow") {
+      ctxObj.moveTo(x, y - s); ctxObj.lineTo(x, y + s);
+      ctxObj.moveTo(x - s * 0.9, y - s * 0.25);
+      ctxObj.quadraticCurveTo(x, y - s * 0.95, x + s * 0.9, y - s * 0.25);
+      ctxObj.moveTo(x - s * 0.85, y - s * 0.25); ctxObj.lineTo(x, y + s * 0.35); ctxObj.lineTo(x + s * 0.85, y - s * 0.25);
+      ctxObj.stroke();
+    } else if (glyph === "leech") {
+      // Crisp crimson/gold blood droplet
+      ctxObj.moveTo(x, y - s * 0.92);
+      ctxObj.bezierCurveTo(x + s * 0.68, y - s * 0.1, x + s * 0.68, y + s * 0.85, x, y + s * 0.85);
+      ctxObj.bezierCurveTo(x - s * 0.68, y + s * 0.85, x - s * 0.68, y - s * 0.1, x, y - s * 0.92);
+      ctxObj.closePath();
+      ctxObj.stroke();
+    } else if (glyph === "speed") {
+      ctxObj.moveTo(x - s * 0.75, y - s * 0.5); ctxObj.lineTo(x - s * 0.1, y); ctxObj.lineTo(x - s * 0.75, y + s * 0.5);
+      ctxObj.moveTo(x + s * 0.05, y - s * 0.5); ctxObj.lineTo(x + s * 0.75, y); ctxObj.lineTo(x + s * 0.05, y + s * 0.5);
+      ctxObj.stroke();
+    } else if (glyph === "boot") {
+      ctxObj.moveTo(x - s * 0.45, y - s * 0.75); ctxObj.lineTo(x - s * 0.45, y + s * 0.65); ctxObj.lineTo(x + s * 0.85, y + s * 0.65);
+      ctxObj.lineTo(x + s * 0.65, y + s * 0.15); ctxObj.lineTo(x + s * 0.05, y + s * 0.05); ctxObj.lineTo(x + s * 0.05, y - s * 0.75);
+      ctxObj.stroke();
+    } else if (glyph === "lightning") {
+      ctxObj.moveTo(x + s * 0.2, y - s * 0.9); ctxObj.lineTo(x - s * 0.45, y + s * 0.05); ctxObj.lineTo(x + s * 0.08, y + s * 0.05);
+      ctxObj.lineTo(x - s * 0.2, y + s * 0.9); ctxObj.lineTo(x + s * 0.48, y - s * 0.08); ctxObj.lineTo(x - s * 0.06, y - s * 0.08);
+      ctxObj.stroke();
+    } else if (glyph === "shield") {
+      ctxObj.moveTo(x, y - s * 0.85); ctxObj.lineTo(x + s * 0.72, y - s * 0.45); ctxObj.lineTo(x + s * 0.6, y + s * 0.35);
+      ctxObj.lineTo(x, y + s * 0.9); ctxObj.lineTo(x - s * 0.6, y + s * 0.35); ctxObj.lineTo(x - s * 0.72, y - s * 0.45);
+      ctxObj.closePath(); ctxObj.stroke();
+    } else if (glyph === "projectile") {
+      ctxObj.moveTo(x - s * 0.75, y + s * 0.75); ctxObj.lineTo(x + s * 0.75, y - s * 0.75);
+      ctxObj.moveTo(x + s * 0.15, y - s * 0.75); ctxObj.lineTo(x + s * 0.75, y - s * 0.75); ctxObj.lineTo(x + s * 0.75, y - s * 0.15);
+      ctxObj.stroke();
+    } else if (glyph === "crit" || glyph === "elemental") {
+      ctxObj.moveTo(x, y - s * 0.9); ctxObj.lineTo(x + s * 0.28, y - s * 0.28); ctxObj.lineTo(x + s * 0.9, y);
+      ctxObj.lineTo(x + s * 0.28, y + s * 0.28); ctxObj.lineTo(x, y + s * 0.9); ctxObj.lineTo(x - s * 0.28, y + s * 0.28);
+      ctxObj.lineTo(x - s * 0.9, y); ctxObj.lineTo(x - s * 0.28, y - s * 0.28); ctxObj.closePath(); ctxObj.stroke();
+    } else if (glyph === "jewel") {
+      ctxObj.moveTo(x, y - s * 0.7); ctxObj.lineTo(x + s * 0.7, y); ctxObj.lineTo(x, y + s * 0.7); ctxObj.lineTo(x - s * 0.7, y);
+      ctxObj.closePath(); ctxObj.stroke();
+    } else {
+      // Crossed blades / default notable mark
+      ctxObj.moveTo(x - s * 0.65, y + s * 0.65); ctxObj.lineTo(x + s * 0.65, y - s * 0.65);
+      ctxObj.moveTo(x + s * 0.65, y + s * 0.65); ctxObj.lineTo(x - s * 0.65, y - s * 0.65);
+      ctxObj.stroke();
+    }
+    ctxObj.restore();
+  }
+
   function drawTree() {
     const r = treeWrap.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return;
     ctx.clearRect(0, 0, r.width, r.height);
     if (!liveTreeData) {
-      ctx.fillStyle = "#657189";
-      ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
+      ctx.fillStyle = "#736859";
+      ctx.font = '500 13px "Inter", "Segoe UI", sans-serif';
       ctx.textAlign = "center";
-      ctx.fillText("Loading PoE 2 Skill Tree...", r.width / 2, r.height / 2);
+      ctx.fillText("Loading PoE 2 Skill Tree…", r.width / 2, r.height / 2);
       return;
     }
 
     const nodes = getActiveTreeNodes();
     const visibleKeys = new Set(nodes.map(n => n.key));
-    const pulse = 0.5 + 0.5 * Math.sin(treeState.animTime * 3.8);
+    const pulse = 0.5 + 0.5 * Math.sin(treeState.animTime * 3.2);
     const activeStep = treeState.focusedStepIdx
       ? (getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx) || getCurrentActiveStep())
       : getCurrentActiveStep();
+
+    // 0. Authentic PoE 2 Constellation Cluster Plates & Brass Orbit Rings
+    const isAscMode = treeState.mode === "asc";
+    if (Array.isArray(liveTreeData.groups)) {
+      ctx.save();
+      for (const g of liveTreeData.groups) {
+        if (!!g.isAsc !== isAscMode) continue;
+        const gc = worldToScreen(g.x, g.y);
+        const maxRad = (g.radii && g.radii.length) ? Math.max(...g.radii) * treeState.zoom : 0;
+        if (gc.x + maxRad < -80 || gc.x - maxRad > r.width + 80 || gc.y + maxRad < -80 || gc.y - maxRad > r.height + 80) continue;
+
+        // Subtle dark stone cluster core medallion
+        if (maxRad >= 14) {
+          const coreR = Math.min(maxRad * 0.52, 42 * Math.max(0.5, treeState.zoom * 4.2));
+          const cGrad = ctx.createRadialGradient(gc.x, gc.y, coreR * 0.1, gc.x, gc.y, coreR);
+          cGrad.addColorStop(0, "rgba(42, 35, 27, 0.42)");
+          cGrad.addColorStop(0.75, "rgba(22, 18, 14, 0.28)");
+          cGrad.addColorStop(1, "rgba(12, 11, 10, 0)");
+          ctx.fillStyle = cGrad;
+          ctx.beginPath();
+          ctx.arc(gc.x, gc.y, coreR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Thin antique-brass orbit rings
+        for (const radW of (g.radii || [])) {
+          const radS = radW * treeState.zoom;
+          if (radS < 12 || radS > 650) continue;
+          ctx.beginPath();
+          ctx.arc(gc.x, gc.y, radS, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(200, 164, 93, 0.085)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
 
     // 1. Classify Edges
     const edgeLayers = { bg: [], planned: [], ws1: [], ws2: [], refund: [], next: [], allocated: [] };
@@ -642,7 +743,6 @@
       else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") layer = "planned";
       edgeLayers[layer].push({ na, nb, e });
 
-      // Animated directional flow dashes for active step / next edges
       const inActiveStep = (isNodeInStep(na, activeStep) || sa === "start") && isNodeInStep(nb, activeStep) ||
         (isNodeInStep(nb, activeStep) || sb === "start") && isNodeInStep(na, activeStep);
       if (layer === "next" || (layer === "planned" && inActiveStep)) {
@@ -655,13 +755,13 @@
     }
 
     const edgeStyles = {
-      bg:        { color: "rgba(100, 116, 139, 0.18)", width: 1.1 },
-      planned:   { color: "rgba(56, 189, 248, 0.66)", width: 2.35 },
-      ws1:       { color: "rgba(248, 113, 113, 0.66)", width: 2.25 },
-      ws2:       { color: "rgba(147, 197, 253, 0.66)", width: 2.25 },
-      refund:    { color: `rgba(248, 113, 113, ${0.72 + pulse * 0.25})`, width: 3.1 },
-      next:      { color: `rgba(52, 211, 153, ${0.58 + pulse * 0.32})`, width: 3.3 },
-      allocated: { color: "#f5b942", width: 3.4 }
+      bg:        { color: "rgba(135, 118, 96, 0.22)", width: 1.15 },
+      planned:   { color: "rgba(196, 160, 94, 0.44)", width: 2.2 },
+      ws1:       { color: "rgba(194, 75, 75, 0.65)", width: 2.2 },
+      ws2:       { color: "rgba(116, 148, 204, 0.65)", width: 2.2 },
+      refund:    { color: `rgba(194, 75, 75, ${0.72 + pulse * 0.25})`, width: 3.0 },
+      next:      { color: `rgba(242, 224, 178, ${0.62 + pulse * 0.32})`, width: 3.2 },
+      allocated: { color: "#e5c687", width: 3.3 }
     };
 
     const zoomLineMul = Math.min(1.35, treeState.zoom * 4.2);
@@ -673,9 +773,9 @@
       ctx.strokeStyle = st.color;
       ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
       ctx.lineCap = "round";
-      if (lname === "next" || lname === "allocated" || lname === "planned" || lname === "refund") {
-        ctx.shadowColor = lname === "next" ? "#34d399" : (lname === "refund" ? "#f87171" : (lname === "planned" ? "#38bdf8" : "#f5b942"));
-        ctx.shadowBlur = (lname === "next" || lname === "refund") ? 10 : 5;
+      if (lname === "next" || lname === "allocated" || lname === "refund") {
+        ctx.shadowColor = lname === "refund" ? "#c24b4b" : (lname === "next" ? "#f4e3bc" : "#c8a45d");
+        ctx.shadowBlur = lname === "allocated" ? 7 : 10;
       }
       ctx.beginPath();
       for (const { na, nb, e } of list) {
@@ -685,19 +785,17 @@
       ctx.restore();
     }
 
-    // 1b. Subtle Animated Directional Flow Dashes on Active Step Edges
+    // 1b. Subtle Warm Ivory Flow Trail on Next Active Step
     if (flowEdges.length) {
       ctx.save();
-      ctx.setLineDash([7, 11]);
-      ctx.lineDashOffset = -treeState.animTime * 28;
+      ctx.setLineDash([6, 12]);
+      ctx.lineDashOffset = -treeState.animTime * 22;
       ctx.lineCap = "round";
-      ctx.lineWidth = Math.max(1.5, 2.2 * zoomLineMul);
+      ctx.lineWidth = Math.max(1.4, 2.0 * zoomLineMul);
       for (const isNextPass of [false, true]) {
         const subset = flowEdges.filter(f => f.isNext === isNextPass);
         if (!subset.length) continue;
-        ctx.strokeStyle = isNextPass ? "rgba(167, 243, 208, 0.85)" : "rgba(186, 230, 253, 0.72)";
-        ctx.shadowColor = isNextPass ? "#34d399" : "#38bdf8";
-        ctx.shadowBlur = 7;
+        ctx.strokeStyle = isNextPass ? "rgba(252, 240, 210, 0.85)" : "rgba(218, 186, 122, 0.55)";
         ctx.beginPath();
         for (const { fromN, toN, e } of subset) {
           traceEdgePath(ctx, worldToScreen(fromN.x, fromN.y), worldToScreen(toN.x, toN.y), e);
@@ -707,12 +805,13 @@
       ctx.restore();
     }
 
-    // 2. Nodes
+    // 2. Handcrafted Metallic Nodes & Vector Glyphs
     const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
     const nowPerf = performance.now();
     const activeSearchKey = (treeState.searchHighlight && nowPerf < treeState.searchHighlight.until)
       ? treeState.searchHighlight.key : null;
 
+    let calloutTargetNode = null;
     for (const n of nodes) {
       const p = worldToScreen(n.x, n.y);
       if (p.x < -70 || p.x > r.width + 70 || p.y < -70 || p.y > r.height + 70) continue;
@@ -721,94 +820,112 @@
       const isFocused = isNodeInFocusedStep(n);
       const isSearchTarget = activeSearchKey && activeSearchKey === n.key;
 
+      if (st === "next" && (!calloutTargetNode || n.kind === "notable" || n.kind === "keystone")) {
+        calloutTargetNode = n;
+      }
+
       let baseRad = 8;
-      if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 21;
-      else if (n.kind === "keystone") baseRad = 17.5;
-      else if (n.kind === "notable") baseRad = 14;
-      else if (n.kind === "jewel") baseRad = 13;
+      if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 22;
+      else if (n.kind === "keystone") baseRad = 18.5;
+      else if (n.kind === "notable") baseRad = 14.5;
+      else if (n.kind === "jewel") baseRad = 13.5;
       const rad = baseRad * scale;
 
       ctx.save();
       if (isSearchTarget) {
-        const ringR = rad + (8 + pulse * 9) * scale;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 + pulse * 0.45})`;
-        ctx.lineWidth = 2.4;
-        ctx.shadowColor = "#38bdf8";
-        ctx.shadowBlur = 14;
-        ctx.stroke();
+        const ringR = rad + (7 + pulse * 8) * scale;
+        ctx.beginPath(); ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(231, 201, 137, ${0.55 + pulse * 0.45})`;
+        ctx.lineWidth = 2.4; ctx.shadowColor = "#e7c989"; ctx.shadowBlur = 14; ctx.stroke();
       } else if (st === "refund") {
         const halo = rad + (5 + pulse * 6) * scale;
         const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
-        grad.addColorStop(0, "rgba(248, 113, 113, 0.72)");
-        grad.addColorStop(1, "rgba(248, 113, 113, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
+        grad.addColorStop(0, "rgba(194, 75, 75, 0.72)"); grad.addColorStop(1, "rgba(194, 75, 75, 0)");
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
       } else if (st === "next") {
-        const halo = rad + (5 + pulse * 6.5) * scale;
+        const halo = rad + (6 + pulse * 6.5) * scale;
         const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.35, p.x, p.y, halo);
-        grad.addColorStop(0, "rgba(52, 211, 153, 0.72)");
-        grad.addColorStop(1, "rgba(52, 211, 153, 0)");
-        ctx.fillStyle = grad;
-        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
+        grad.addColorStop(0, "rgba(235, 212, 158, 0.78)"); grad.addColorStop(1, "rgba(200, 164, 93, 0)");
+        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
       } else if (isFocused && st === "planned") {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, rad + (4 + pulse * 3) * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(56, 189, 248, ${0.42 + pulse * 0.42})`;
-        ctx.lineWidth = 1.8;
-        ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad + (4 + pulse * 3) * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(200, 164, 93, ${0.42 + pulse * 0.38})`; ctx.lineWidth = 1.6; ctx.stroke();
       } else if (st === "allocated" || st === "start") {
-        ctx.shadowColor = "#f5b942";
-        ctx.shadowBlur = n.kind === "notable" ? 12 : 6;
+        ctx.shadowColor = "#c8a45d"; ctx.shadowBlur = n.kind === "notable" ? 11 : 6;
       }
 
+      // Draw socket frame shape (beveled diamond for Jewel/Keystone, circle for Notable/Small)
       ctx.beginPath();
-      if (n.kind === "jewel") {
-        ctx.moveTo(p.x, p.y - rad); ctx.lineTo(p.x + rad, p.y);
-        ctx.lineTo(p.x, p.y + rad); ctx.lineTo(p.x - rad, p.y); ctx.closePath();
+      if (n.kind === "jewel" || n.kind === "keystone") {
+        const kr = n.kind === "keystone" ? rad * 1.08 : rad;
+        ctx.moveTo(p.x, p.y - kr); ctx.lineTo(p.x + kr, p.y);
+        ctx.lineTo(p.x, p.y + kr); ctx.lineTo(p.x - kr, p.y); ctx.closePath();
       } else {
         ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
       }
 
+      let glyphCol = "#7d705d";
       if (st === "bg") {
-        ctx.fillStyle = isSearchTarget ? "#13293d" : "#111520";
-        ctx.strokeStyle = isSearchTarget ? "#38bdf8" : (isHover ? "#98a3b8" : "#2c3448");
-        ctx.lineWidth = isSearchTarget ? 2.4 : (isHover ? 1.6 : 1.1);
+        ctx.fillStyle = isSearchTarget ? "#282016" : "#141210";
+        ctx.strokeStyle = isSearchTarget ? "#e7c989" : (isHover ? "#b6a58b" : "#3a3228");
+        ctx.lineWidth = isSearchTarget ? 2.4 : (isHover ? 1.6 : 1.15);
+        glyphCol = isSearchTarget ? "#e7c989" : "#6b5f4f";
       } else if (st === "start") {
-        ctx.fillStyle = "#1d2333"; ctx.strokeStyle = "#f5b942"; ctx.lineWidth = 2.6;
+        ctx.fillStyle = "#1f1a13"; ctx.strokeStyle = "#e5c687"; ctx.lineWidth = 2.6;
+        glyphCol = "#e5c687";
       } else if (st === "allocated") {
-        ctx.fillStyle = n.kind === "notable" ? "#d99d29" : "#a87920";
-        ctx.strokeStyle = "#fde68a";
-        ctx.lineWidth = n.kind === "notable" ? 2.2 : 1.7;
+        ctx.fillStyle = n.kind === "notable" ? "#3b2d18" : "#7c602e";
+        ctx.strokeStyle = "#f0d494";
+        ctx.lineWidth = n.kind === "notable" ? 2.3 : 1.8;
+        glyphCol = "#f3dba0";
       } else if (st === "refund") {
-        ctx.fillStyle = "#3a1418"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 2.6;
+        ctx.fillStyle = "#311414"; ctx.strokeStyle = "#d96262"; ctx.lineWidth = 2.5;
+        glyphCol = "#f09999";
       } else if (st === "next") {
-        ctx.fillStyle = "#0e2b23"; ctx.strokeStyle = "#6ee7b7"; ctx.lineWidth = 2.5;
+        ctx.fillStyle = "#2b2214"; ctx.strokeStyle = "#f8ecd0"; ctx.lineWidth = 2.6;
+        glyphCol = "#fff2d1";
       } else if (st === "ws1") {
-        ctx.fillStyle = "#2b1519"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 2.0;
+        ctx.fillStyle = "#2a1515"; ctx.strokeStyle = "#c24b4b"; ctx.lineWidth = 2.0;
+        glyphCol = "#e68e8e";
       } else if (st === "ws2") {
-        ctx.fillStyle = "#142235"; ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 2.0;
+        ctx.fillStyle = "#141d2e"; ctx.strokeStyle = "#7494cc"; ctx.lineWidth = 2.0;
+        glyphCol = "#a9c4f2";
       } else {
-        ctx.fillStyle = n.kind === "notable" ? "#0f2538" : "#0c1b29";
-        ctx.strokeStyle = isHover ? "#e0f2fe" : "#38bdf8";
-        ctx.lineWidth = n.kind === "notable" ? 2.2 : 1.6;
+        ctx.fillStyle = n.kind === "notable" ? "#211c15" : "#181511";
+        ctx.strokeStyle = isHover ? "#f0d494" : "#8f7545";
+        ctx.lineWidth = n.kind === "notable" ? 2.1 : 1.6;
+        glyphCol = "#c8a45d";
       }
       ctx.fill();
       ctx.stroke();
 
-      if (n.kind === "notable" && st !== "bg") {
+      // Ornate notched brass outer bezel on Notables, Keystones & Class Start
+      if (n.kind === "notable" || n.kind === "classStart" || n.kind === "ascStart") {
+        const outerR = rad + 3.4 * scale;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, rad + 3.2 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = st === "next" ? "rgba(110, 231, 183, 0.65)" : (st === "allocated" ? "rgba(253, 230, 138, 0.6)" : "rgba(56, 189, 248, 0.42)");
-        ctx.lineWidth = 1;
+        ctx.arc(p.x, p.y, outerR, 0, Math.PI * 2);
+        ctx.strokeStyle = st === "bg" ? "rgba(96, 82, 62, 0.4)"
+          : (st === "next" ? "rgba(248, 236, 208, 0.72)" : (st === "allocated" || st === "start" ? "rgba(231, 201, 137, 0.65)" : "rgba(160, 130, 78, 0.45)"));
+        ctx.lineWidth = 1.1;
         ctx.stroke();
+        // 4 subtle cardinal brass notches
+        if (scale >= 0.72) {
+          ctx.beginPath();
+          for (const ang of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
+            ctx.moveTo(p.x + Math.cos(ang) * (rad + 1 * scale), p.y + Math.sin(ang) * (rad + 1 * scale));
+            ctx.lineTo(p.x + Math.cos(ang) * (outerR + 2.2 * scale), p.y + Math.sin(ang) * (outerR + 2.2 * scale));
+          }
+          ctx.stroke();
+        }
       }
       ctx.restore();
 
-      if ((st === "next" || (isFocused && st === "planned")) && n.build) {
-        ctx.fillStyle = st === "next" ? "#d1fae5" : "#bae6fd";
-        ctx.font = `600 ${Math.max(9, Math.round(9.5 * scale))}px Consolas, monospace`;
+      // Vector glyph inside Notable / Keystone / Jewel / Start medallions
+      if (n.kind === "notable" || n.kind === "keystone" || n.kind === "jewel" || n.kind === "classStart" || n.kind === "ascStart") {
+        drawNodeGlyph(ctx, p.x, p.y, rad, n.glyph || "sword", glyphCol);
+      } else if ((st === "next" || (isFocused && st === "planned")) && n.build) {
+        ctx.fillStyle = st === "next" ? "#fff2d1" : "#d8be84";
+        ctx.font = `600 ${Math.max(8.5, Math.round(9 * scale))}px "JetBrains Mono", Consolas, monospace`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(String(n.build.order), p.x, p.y + 0.5);
@@ -820,14 +937,46 @@
         (n.build && st !== "bg" && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
       if (showLabel) {
         const lbl = n.kind === "classStart" ? "Mercenary Start" : (n.kind === "ascStart" ? "Gemling Start" : n.name);
-        ctx.font = `600 ${Math.max(10, Math.round(11 * Math.min(1.2, scale)))}px "Segoe UI", system-ui, sans-serif`;
+        ctx.font = `600 ${Math.max(10, Math.round(11 * Math.min(1.2, scale)))}px "Cinzel", "Inter", serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = "rgba(7, 9, 14, 0.9)";
-        ctx.fillText(lbl, p.x + 1, p.y + rad + 5);
-        ctx.fillStyle = isSearchTarget ? "#e0f2fe"
-          : (st === "refund" ? "#fca5a5" : (st === "next" ? "#6ee7b7" : (st === "allocated" || st === "start" ? "#fde68a" : (st === "ws1" ? "#fca5a5" : (st === "ws2" ? "#bfdbfe" : "#7dd3fc")))));
-        ctx.fillText(lbl, p.x, p.y + rad + 4);
+        ctx.fillStyle = "rgba(8, 7, 6, 0.92)";
+        ctx.fillText(lbl, p.x + 1, p.y + rad + 6);
+        ctx.fillStyle = isSearchTarget ? "#f8ecd0"
+          : (st === "refund" ? "#e88383" : (st === "next" ? "#fff2d1" : (st === "allocated" || st === "start" ? "#e7c989" : (st === "ws1" ? "#e88383" : (st === "ws2" ? "#9ab9ee" : "#c4a872")))));
+        ctx.fillText(lbl, p.x, p.y + rad + 5);
+      }
+    }
+
+    // 2b. Crisp "NEXT: <Node>" Engraved Callout Tag beside Next Node (matching Wraeclast Forged!)
+    if (calloutTargetNode && treeState.zoom >= 0.12) {
+      const cp = worldToScreen(calloutTargetNode.x, calloutTargetNode.y);
+      if (cp.x > 40 && cp.x < r.width - 170 && cp.y > 40 && cp.y < r.height - 40) {
+        const tagText = `NEXT: ${calloutTargetNode.name}`;
+        ctx.save();
+        ctx.font = '600 11.5px "Inter", "Segoe UI", sans-serif';
+        const tw = ctx.measureText(tagText).width;
+        const bx = cp.x + (calloutTargetNode.kind === "notable" ? 24 : 18) * scale;
+        const by = cp.y - 13;
+        const bw = tw + 18, bh = 26;
+        ctx.fillStyle = "rgba(18, 15, 12, 0.94)";
+        ctx.strokeStyle = "#9b7e48";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.rect(bx, by, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+        // Pointer line
+        ctx.beginPath();
+        ctx.moveTo(cp.x + 14 * scale, cp.y);
+        ctx.lineTo(bx, cp.y);
+        ctx.strokeStyle = "#c8a45d";
+        ctx.stroke();
+        ctx.fillStyle = "#f4e6c6";
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(tagText, bx + 9, by + bh / 2 + 0.5);
+        ctx.restore();
       }
     }
 
@@ -1002,11 +1151,11 @@
       };
       row.onmouseenter = () => {
         hoveredRoadmapStepIdx = Number(row.dataset.stepIdx);
-        if (showTreeStatsDrawer) renderTreeStats();
+        renderTreeStats();
       };
       row.onmouseleave = () => {
         hoveredRoadmapStepIdx = null;
-        if (showTreeStatsDrawer) renderTreeStats();
+        renderTreeStats();
       };
     });
 
@@ -1085,24 +1234,34 @@
     const speedDelta = delta ? (delta.attackSpeed + delta.skillSpeed) : 0;
 
     grid.innerHTML = `
-      <div class="tstat-cell"><div class="tstat-lbl">Atk / Skill Spd</div><div class="tstat-val">+${speedTot}%${dTag(speedDelta)}</div></div>
-      <div class="tstat-cell"><div class="tstat-lbl">Reload Speed</div><div class="tstat-val">+${base.reloadSpeed}%${dTag(delta ? delta.reloadSpeed : 0)}</div></div>
-      <div class="tstat-cell"><div class="tstat-lbl">Xbow / Ele Dmg</div><div class="tstat-val">+${base.crossbowDmg}%${dTag(delta ? delta.crossbowDmg : 0)}</div></div>
-      <div class="tstat-cell"><div class="tstat-lbl">Move / Strafe</div><div class="tstat-val">+${base.moveSpeed}%${base.movePenaltyRed ? ` · -${base.movePenaltyRed}%` : ""}${dTag(delta ? delta.moveSpeed : 0)}</div></div>
-      <div class="tstat-cell"><div class="tstat-lbl">Armour / Eva</div><div class="tstat-val">+${base.armourEva}%${dTag(delta ? delta.armourEva : 0)}</div></div>
-      <div class="tstat-cell"><div class="tstat-lbl">Ele Pen · Attr</div><div class="tstat-val">${base.elePen}% · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</div></div>
+      <div class="tstat-row"><span class="tstat-lbl">Attack / Skill Speed</span><span class="tstat-val">+${speedTot}%${dTag(speedDelta)}</span></div>
+      <div class="tstat-row"><span class="tstat-lbl">Crossbow Reload</span><span class="tstat-val">+${base.reloadSpeed}%${dTag(delta ? delta.reloadSpeed : 0)}</span></div>
+      <div class="tstat-row"><span class="tstat-lbl">Crossbow / Ele Dmg</span><span class="tstat-val">+${base.crossbowDmg}%${dTag(delta ? delta.crossbowDmg : 0)}</span></div>
+      <div class="tstat-row"><span class="tstat-lbl">Move / Strafe Speed</span><span class="tstat-val">+${base.moveSpeed}%${base.movePenaltyRed ? ` · -${base.movePenaltyRed}%` : ""}${dTag(delta ? delta.moveSpeed : 0)}</span></div>
+      <div class="tstat-row"><span class="tstat-lbl">Armour &amp; Evasion</span><span class="tstat-val">+${base.armourEva}%${dTag(delta ? delta.armourEva : 0)}</span></div>
+      <div class="tstat-row"><span class="tstat-lbl">Ele Pen · Attributes</span><span class="tstat-val">${base.elePen}% · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</span></div>
     `;
 
     if (bisEl) {
       const bis = liveTreeData.bisAnoint;
+      const icons = window.ARC_ICONS;
       if (bis && bis.name) {
+        const vials = (bis.recipe || []).map(r => icons ? icons.vial(r) : "").join("");
         bisEl.innerHTML = `
-          <div><b style="color:var(--blue);">BIS Endgame Amulet Anoint:</b> <b style="color:var(--text);">${escHtml(bis.name)}</b></div>
-          <div style="margin-top:2px;">${escHtml((bis.stats || []).join(" · "))}</div>
-          <div style="margin-top:2px;color:#c4b5fd;"><b>Recipe:</b> ${escHtml((bis.recipe || []).join(" + "))}</div>
+          <div class="anoint-footer-hdr">
+            <span class="anoint-lbl">Amulet Anoint</span>
+            <span class="anoint-name">${escHtml(bis.name)}</span>
+          </div>
+          <div class="anoint-vials-row">
+            ${vials}
+            <div class="anoint-desc">
+              <div style="color:var(--text);">${escHtml((bis.stats || [])[0] || "")}</div>
+              <div class="dim" style="font-size:10.5px;margin-top:1px;">${escHtml((bis.recipe || []).join(" · "))}</div>
+            </div>
+          </div>
         `;
       } else {
-        bisEl.innerHTML = `<b style="color:var(--blue);">BIS Amulet Anoint:</b> Falcon Technique (+1% Attack Speed per 20 Dex)`;
+        bisEl.innerHTML = `<div class="anoint-footer-hdr"><span class="anoint-lbl">Amulet Anoint</span><span class="anoint-name">Falcon Technique</span></div>`;
       }
     }
   }
@@ -1136,7 +1295,7 @@
     if (!pobImportState || !pobImportState.nodes || pobImportState.nodes.size === 0) {
       if (clrBtn) clrBtn.style.display = "none";
       if (refLeg) refLeg.style.display = "none";
-      if (tabBtn) tabBtn.textContent = showPobDiffDrawer ? "PoB2 Diff ▴" : "PoB2 Diff ▾";
+      if (tabBtn) tabBtn.textContent = "PoB2 Diff";
       sumEl.innerHTML = "";
       return;
     }
@@ -1860,36 +2019,46 @@
     return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
   }
 
+  let selectedPaperdollSlot = null;
+
   function renderGear() {
     const sum = computeGearSummary();
+    const icons = window.ARC_ICONS || {};
     const hdr = document.getElementById("headerXbowDps");
     const eqW = state.equippedGear.Weapon || state.equippedXbow;
     if (hdr) hdr.textContent = eqW ? `Crossbow: ${eqW.totalDps} DPS (${eqW.aps} APS)` : "Crossbow: —";
 
-    const rColor = (v) => v >= 75 ? "var(--green)" : v >= 35 ? "var(--amber)" : "var(--red)";
+    const rColor = (v) => v >= 75 ? "var(--sage-bright)" : v >= 35 ? "var(--gold-bright)" : "var(--crimson-bright)";
     document.getElementById("weaknessRadarBar").innerHTML = `
-      <div class="subbox"><div class="dim" style="font-size:11px;">Fire Res</div><b style="font-size:15px;color:${rColor(sum.fireRes)}">${sum.fireRes}%</b></div>
-      <div class="subbox"><div class="dim" style="font-size:11px;">Cold Res</div><b style="font-size:15px;color:${rColor(sum.coldRes)}">${sum.coldRes}%</b></div>
-      <div class="subbox"><div class="dim" style="font-size:11px;">Light Res</div><b style="font-size:15px;color:${rColor(sum.lightRes)}">${sum.lightRes}%</b></div>
-      <div class="subbox"><div class="dim" style="font-size:11px;">Chaos Res</div><b style="font-size:15px;color:${sum.chaosRes >= 20 ? "var(--green)" : "var(--text-2)"}">${sum.chaosRes}%</b></div>
-      <div class="subbox"><div class="dim" style="font-size:11px;">Spirit</div><b style="font-size:15px;color:var(--blue)">${sum.spirit}</b></div>
-      <div class="subbox"><div class="dim" style="font-size:11px;">Move Speed</div><b style="font-size:15px;color:${sum.moveSpeed >= 15 ? "var(--green)" : "var(--amber)"}">+${sum.moveSpeed}%</b></div>
+      <span class="res-chip num" title="Fire Resistance">${icons.fire || ""}<span style="color:${rColor(sum.fireRes)}">${sum.fireRes}%</span></span>
+      <span class="res-chip num" title="Cold Resistance">${icons.cold || ""}<span style="color:${rColor(sum.coldRes)}">${sum.coldRes}%</span></span>
+      <span class="res-chip num" title="Lightning Resistance">${icons.light || ""}<span style="color:${rColor(sum.lightRes)}">${sum.lightRes}%</span></span>
+      <span class="res-chip num" title="Chaos Resistance">${icons.chaos || ""}<span style="color:${sum.chaosRes >= 20 ? "var(--sage-bright)" : "var(--text-2)"}">${sum.chaosRes}%</span></span>
+      <span class="res-sep"></span>
+      <span class="res-chip num" title="Spirit">${icons.spirit || ""}<span style="color:var(--gold-bright)">${sum.spirit} Spirit</span></span>
+      <span class="res-chip num" title="Movement Speed">${icons.boot || ""}<span style="color:${sum.moveSpeed >= 15 ? "var(--sage-bright)" : "var(--gold)"}">+${sum.moveSpeed}% Move</span></span>
     `;
 
-    // Build-Scaled Crossbow Effective-DPS & Reload-Cycle Strip
+    // Single-line Crossbow Sustained DPS Telemetry
     const dpsStrip = document.getElementById("xbowDpsBreakdown");
     if (dpsStrip) {
       const xm = eqW ? computeEffectiveXbowMetrics(eqW) : null;
       if (xm) {
-        dpsStrip.style.display = "grid";
+        dpsStrip.style.display = "flex";
         dpsStrip.innerHTML = `
-          <div class="dps-tile"><div class="dps-tile-lbl">Crossbow Sheet DPS</div><div class="dps-tile-val">${xm.sheetDps}</div><div class="dps-tile-sub">${eqW.aps} base APS</div></div>
-          <div class="dps-tile dps-tile-accent"><div class="dps-tile-lbl">Tree-Scaled Sustained DPS</div><div class="dps-tile-val" style="color:var(--amber);">${xm.scaledDps}</div><div class="dps-tile-sub">+${xm.treeIncDmg}% Dmg · +${xm.treeIncAs}% Spd</div></div>
-          <div class="dps-tile"><div class="dps-tile-lbl">Effective Fire Rate</div><div class="dps-tile-val" style="color:var(--green);">${xm.effAps} APS</div><div class="dps-tile-sub">Uptime ${xm.uptimePct}%${eqW.isInfiniteAmmoUnique ? " (Free Ammo)" : ""}</div></div>
-          <div class="dps-tile"><div class="dps-tile-lbl">Effective Reload</div><div class="dps-tile-val" style="color:var(--blue);">${xm.effReload}s</div><div class="dps-tile-sub">Base ${xm.baseReload}s · +${xm.treeIncReload}% Reload</div></div>
+          <span class="dps-inline-lbl">CROSSBOW SUSTAINED DPS:</span>
+          <span class="dps-inline-val">${xm.sheetDps} Sheet</span>
+          <span>→</span>
+          <span class="dps-inline-val dps-inline-hi">${xm.scaledDps} Tree-Scaled</span>
+          <span>·</span>
+          <span class="dps-inline-val">${xm.effAps} APS</span>
+          <span>·</span>
+          <span class="dps-inline-val">${xm.effReload}s Reload</span>
+          <span class="dim num">(${xm.uptimePct}% up)</span>
         `;
       } else {
-        dpsStrip.style.display = "none";
+        dpsStrip.style.display = "flex";
+        dpsStrip.innerHTML = `<span class="dps-inline-lbl">CROSSBOW:</span><span class="dim">Hover weapon + Ctrl+C to calculate Tree-Scaled DPS</span>`;
       }
     }
 
@@ -1930,7 +2099,7 @@
       if (sum.equippedCount > 0) {
         brEl.style.display = "flex";
         brEl.innerHTML = `
-          <div><b style="font-size:12px;">${escHtml(bossName)} Readiness</b></div>
+          <div><b style="font-family:var(--font-display);font-size:12px;color:var(--gold);">${escHtml(bossName)}</b></div>
           <div class="boss-ready-checks">
             ${checks.map(c => `<span class="pill ${c.ok ? "pill-green" : "pill-red"} pill-xs">${c.ok ? "✓" : "✕"} ${escHtml(c.label)}</span>`).join("")}
           </div>
@@ -1941,99 +2110,194 @@
     }
 
     document.getElementById("weaknessAlertsBox").innerHTML = sum.warnings.map(w =>
-      `<div class="subbox" style="border-color:rgba(248,113,113,0.4);background:var(--red-bg);color:#fecaca;"><b>Heads up:</b> ${escHtml(w)}</div>`
+      `<div class="subbox" style="border-color:#7d3636;background:var(--crimson-bg);color:#f3c4c4;font-size:12px;"><b>Heads up:</b> ${escHtml(w)}</div>`
     ).join("");
 
-    const grid = document.getElementById("paperdollGrid");
-    grid.innerHTML = GEAR_SLOTS.map(s => {
-      const it = state.equippedGear[s.key];
-      const tradeUrl = buildSlotTradeUrl(s.key, sum);
-      if (!it) return `<div class="subbox" style="border-style:dashed;opacity:.72;"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="dim" style="font-size:11px;">${s.label}</span><a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="slot-trade-link">Trade ↗</a></div><div class="dim" style="font-size:11.5px;margin-top:2px;">Empty</div></div>`;
-      const stale = it.ilvl && s.key !== "Charms" && s.key !== "Weapon" && ((state.level || 1) - it.ilvl >= 12);
-      const stats = s.key === "Weapon" ? `${it.totalDps} DPS · ${it.aps} APS`
-        : [it.moveSpeed ? `${it.moveSpeed}% MS` : "", it.life ? `+${it.life} HP` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).join(" · ") || `ilvl ${it.ilvl || "?"}`;
-      return `<div class="subbox subbox-interactive" style="border-color:${stale ? "rgba(248,113,113,0.45)" : (s.key === "Weapon" ? "rgba(245,185,66,0.45)" : "var(--border)")};">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-          <span style="font-size:11px;color:${stale ? "var(--red)" : "var(--text-2)"};font-weight:500;">${s.label}${stale ? " · Old" : ""}</span>
-          <div style="display:flex;align-items:center;gap:5px;">
-            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="slot-trade-link" title="Search Trade 2 for ${s.label} upgrades">Trade ↗</a>
-            <button type="button" data-clear-slot="${s.key}" class="clear-slot-btn" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;">×</button>
+    // Authentic PoE 2 Equipment Paperdoll
+    const slotMeta = Object.fromEntries(GEAR_SLOTS.map(s => [s.key, s]));
+    function renderPdSlot(key, extraCls = "") {
+      const s = slotMeta[key] || { key, label: key };
+      const it = state.equippedGear[key];
+      const tradeUrl = buildSlotTradeUrl(key, sum);
+      const artSvg = (icons.slots && icons.slots[key]) ? icons.slots[key] : "";
+      const isSel = selectedPaperdollSlot === key;
+      if (!it) {
+        return `<div class="pd-slot empty ${extraCls}" data-inspect-slot="${key}">
+          <div class="pd-corner-actions">
+            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search Trade 2 for ${s.label}">↗</a>
           </div>
+          ${artSvg}
+          <div class="pd-kicker">${s.label}</div>
+        </div>`;
+      }
+      const rarLow = (it.rarity || "normal").toLowerCase();
+      const rarCls = rarLow === "unique" ? "rarity-unique" : (rarLow === "rare" ? "rarity-rare" : (rarLow === "magic" ? "rarity-magic" : ""));
+      const stale = it.ilvl && key !== "Charms" && key !== "Weapon" && ((state.level || 1) - it.ilvl >= 12);
+      const statLine = key === "Weapon"
+        ? (() => { const xm = computeEffectiveXbowMetrics(it); return xm ? `${xm.scaledDps} DPS` : `${it.totalDps} DPS`; })()
+        : [it.moveSpeed ? `+${it.moveSpeed}% MS` : "", it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || `ilvl ${it.ilvl || "?"}`;
+      const visual = (it.price && it.price.iconUrl)
+        ? `<img class="slot-item-img" src="${escHtml(it.price.iconUrl)}" alt="" loading="lazy" />`
+        : artSvg;
+      return `<div class="pd-slot ${rarCls} ${stale ? "stale" : ""} ${isSel ? "selected" : ""} ${extraCls}" data-inspect-slot="${key}" title="${escHtml(it.displayName)} — click to inspect">
+        <div class="pd-corner-actions">
+          <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search Trade 2 upgrades for ${s.label}" onclick="event.stopPropagation()">↗</a>
+          <button type="button" data-clear-slot="${key}" class="pd-micro-btn clear-slot-btn" title="Clear ${s.label}">×</button>
         </div>
-        <div style="font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(it.displayName)}">${escHtml(it.name || it.displayName)}</div>
-        <div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(stats)}</div>
+        ${visual}
+        <div class="pd-name">${escHtml(it.name || it.displayName)}</div>
+        <div class="pd-stat num">${escHtml(statLine)}</div>
       </div>`;
-    }).join("");
+    }
+
+    const grid = document.getElementById("paperdollGrid");
+    grid.innerHTML = `
+      ${renderPdSlot("Weapon", "pd-weapon")}
+      <div class="pd-helm-amulet">
+        ${renderPdSlot("Helm")}
+        ${renderPdSlot("Amulet")}
+      </div>
+      <div class="pd-slot locked-offhand pd-offhand" title="Two-Handed Crossbow locks the offhand slot">
+        ${icons.lock || ""}
+        <div class="pd-kicker" style="margin-top:6px;">Offhand</div>
+        <div class="pd-stat">2H Locked</div>
+      </div>
+      ${renderPdSlot("BodyArmour", "pd-body")}
+      ${renderPdSlot("Gloves", "pd-gloves")}
+      <div class="pd-belt-rings">
+        ${renderPdSlot("Ring1")}
+        ${renderPdSlot("Belt")}
+        ${renderPdSlot("Ring2")}
+      </div>
+      ${renderPdSlot("Boots", "pd-boots")}
+      ${renderPdSlot("Charms", "pd-charms")}
+    `;
+
     grid.querySelectorAll(".clear-slot-btn").forEach(b => {
-      b.onclick = () => {
+      b.onclick = (e) => {
+        e.stopPropagation();
         delete state.equippedGear[b.dataset.clearSlot];
         if (b.dataset.clearSlot === "Weapon") state.equippedXbow = null;
+        if (selectedPaperdollSlot === b.dataset.clearSlot) selectedPaperdollSlot = null;
         saveState(); renderGear(); syncHud();
+      };
+    });
+    grid.querySelectorAll("[data-inspect-slot]").forEach(el => {
+      el.onclick = () => {
+        const k = el.dataset.inspectSlot;
+        const eqItem = state.equippedGear[k];
+        if (!eqItem) return;
+        selectedPaperdollSlot = k;
+        const clone = { ...eqItem };
+        if (!clone.headline) clone.headline = `Equipped ${slotMeta[k] ? slotMeta[k].label : k}`;
+        clone.verdictColor = "var(--gold-bright)";
+        state.lastEvaluated = clone;
+        renderGear();
       };
     });
 
     const box = document.getElementById("gearEvalResult");
-    const item = state.lastEvaluated;
+    const item = state.lastEvaluated || state.equippedGear.Weapon || Object.values(state.equippedGear)[0];
     if (!item) return;
+    const isAlreadyEq = Object.values(state.equippedGear).some(eq => eq && eq.raw && item.raw && eq.raw === item.raw);
     let eqBtns = "";
-    if (item.slot === "Ring") eqBtns = `<button id="equipR1" class="btn btn-sm btn-green" type="button">Equip Ring 1</button> <button id="equipR2" class="btn btn-sm btn-blue" type="button">Equip Ring 2</button>`;
-    else if (item.slot) eqBtns = `<button id="equipSlotBtn" class="btn btn-sm btn-green" type="button">Equip to ${item.slot}</button>`;
+    if (!isAlreadyEq) {
+      if (item.slot === "Ring") eqBtns = `<button id="equipR1" class="btn btn-sm btn-green" type="button">Equip Ring 1</button> <button id="equipR2" class="btn btn-sm" type="button">Equip Ring 2</button>`;
+      else if (item.slot) eqBtns = `<button id="equipSlotBtn" class="btn btn-sm btn-green" type="button">Equip ${item.slot}</button>`;
+    } else {
+      eqBtns = `<span class="pill pill-green pill-xs">Equipped</span>`;
+    }
     if (item.isShadowLoot) {
-      eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm btn-blue" type="button">Copy Co-Op Ping</button>`;
+      eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
     }
 
-    const priceRow = item.price ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);flex-wrap:wrap;">
-      <span><b>Live Price (${escHtml(item.price.league)}):</b> <span style="color:var(--amber);font-weight:600;">${escHtml(item.price.label)}</span></span>
-      ${item.price.tradeUrl ? `<a href="${escHtml(item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-blue" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
+    const rarLow = (item.rarity || "rare").toLowerCase();
+    const rarCls = rarLow === "unique" ? "rarity-unique" : (rarLow === "magic" ? "rarity-magic" : (rarLow === "normal" ? "rarity-normal" : "rarity-rare"));
+
+    const priceRow = item.price ? `<div class="poe-price-bar">
+      <span style="display:inline-flex;align-items:center;gap:6px;">${icons.coin || ""}<b>${escHtml(item.price.label)}</b> <span class="dim" style="font-size:11px;">(${escHtml(item.price.league)})</span></span>
+      ${item.price.tradeUrl ? `<a href="${escHtml(item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
     </div>` : "";
 
-    // Affix Tier & Open Prefix/Suffix Grader + Rare Mod-Checkbox Trade 2 Builder
     let affixBlock = "";
     if (item.parsedMods && item.parsedMods.length > 0 && (item.rarity === "Rare" || item.rarity === "Magic")) {
       const maxAf = item.rarity === "Magic" ? 1 : 3;
       const summaryLeft = item.hasAdvancedTiers
-        ? `<span class="pill pill-xs num">Prefixes ${item.prefixCount}/${maxAf}</span>
-           <span class="pill pill-xs num" style="margin-left:4px;">Suffixes ${item.suffixCount}/${maxAf}</span>
-           <span class="muted" style="margin-left:6px;">${escHtml((item.openPrefixes > 0 || item.openSuffixes > 0)
-             ? `${item.openPrefixes ? `${item.openPrefixes} Open Prefix` : ""}${item.openPrefixes && item.openSuffixes ? " · " : ""}${item.openSuffixes ? `${item.openSuffixes} Open Suffix` : ""} (safe to Exalt / Forgemark)`
-             : "Full affixes (Forgemark to swap a bad line)")}</span>`
-        : `<span class="muted">Tip: Press <b>Ctrl+Alt+C</b> in PoE 2 to see exact T1–T10 tiers &amp; open Prefixes/Suffixes.</span>`;
+        ? `<span>Prefixes <b class="num" style="color:var(--text);">${item.prefixCount}/${maxAf}</b> · Suffixes <b class="num" style="color:var(--text);">${item.suffixCount}/${maxAf}</b></span>
+           <span class="dim">${escHtml((item.openPrefixes > 0 || item.openSuffixes > 0)
+             ? `${item.openPrefixes ? `${item.openPrefixes} Open Pre` : ""}${item.openPrefixes && item.openSuffixes ? " · " : ""}${item.openSuffixes ? `${item.openSuffixes} Open Suf` : ""}`
+             : "Full affixes")}</span>`
+        : `<span class="dim">Press <b>Ctrl+Alt+C</b> (or <b>Ctrl+D</b>) in PoE 2 for exact T1–T10 tiers.</span>`;
       const hasSearchable = item.parsedMods.some(m => m.tradeSpec);
+      let pIdx = 0, sIdx = 0;
       affixBlock = `
-        <div class="affix-summary-row">
-          <div>${summaryLeft}</div>
-          ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn btn-sm btn-blue" type="button">Search Checked Mods on Trade 2 ↗</button>` : ""}
-        </div>
+        <div class="affix-summary-row">${summaryLeft}</div>
         <div class="mod-check-list">
           ${item.parsedMods.map((m, idx) => {
             const tCls = m.tier === 1 ? "tier-t1" : (m.tier === 2 ? "tier-t2" : "tier-mid");
             const tLbl = m.tier > 0 ? `T${m.tier}` : "Mod";
-            const kindLbl = m.kind === "Prefix" ? "PRE" : (m.kind === "Suffix" ? "SUF" : "MOD");
+            const kindLbl = m.kind === "Prefix" ? `P${++pIdx}` : (m.kind === "Suffix" ? `S${++sIdx}` : "M");
             const chk = m.tradeSpec ? `<input type="checkbox" class="mod-trade-chk" data-midx="${idx}" ${m.tradeSpec.defaultChecked ? "checked" : ""} />` : `<span style="width:14px;display:inline-block;"></span>`;
             return `<label class="mod-check-row ${m.isTopTier ? "top-tier" : ""}">
               ${chk}
               <span class="affix-kind">${kindLbl}</span>
-              <span class="tier-tag ${tCls}">${tLbl}</span>
               <span style="flex:1;min-width:0;color:var(--text);">${escHtml(m.text)}</span>
+              <span class="tier-tag ${tCls}">${tLbl}</span>
               ${m.tradeSpec ? `<span class="dim num" style="font-size:10.5px;">≥${m.tradeSpec.min}</span>` : ""}
             </label>`;
           }).join("")}
         </div>
+        ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn btn-brass poe-trade-cta" type="button">SEARCH SELECTED MODS ON TRADE 2</button>` : ""}
       `;
     }
 
+    // Extract clean Unique/Explicit modifier lines when item is Unique (so Unique cards look rich like PoE 2!)
+    let uniqueModLinesHtml = "";
+    if (item.rarity === "Unique" && item.raw) {
+      const uLines = [];
+      const rl = item.raw.split(/\r?\n/);
+      for (let i = 0; i < rl.length; i++) {
+        const t = rl[i].trim();
+        if (/^\{\s*(?:Unique|Implicit)\s+Modifier/i.test(t)) {
+          let j = i + 1;
+          const acc = [];
+          while (j < rl.length) {
+            const nx = rl[j].trim();
+            if (!nx || nx.startsWith("{") || nx.startsWith("----")) break;
+            acc.push(nx.replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, ""));
+            j++;
+          }
+          if (acc.length) uLines.push(acc.join(" "));
+        }
+      }
+      if (uLines.length) {
+        uniqueModLinesHtml = `<div style="border-top:1px solid #2b241d;padding-top:8px;display:flex;flex-direction:column;gap:4px;text-align:center;font-size:12px;color:#b7c6e0;">
+          ${uLines.map(l => `<div>${escHtml(l)}</div>`).join("")}
+        </div>`;
+      }
+    }
+
+    const baseLine = [item.base || item.itemClass, item.ilvl ? `ilvl ${item.ilvl}` : "", item.isWeapon ? `${item.totalDps} Sheet DPS · ${item.aps} APS` : ""].filter(Boolean).join(" · ");
     box.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
-        <div>
-          <div style="font-weight:700;font-size:14px;color:${item.verdictColor || "var(--text)"};">${escHtml(item.headline)}</div>
-          <div style="margin-top:2px;"><b>${escHtml(item.displayName)}</b> <span class="muted">· ${escHtml(item.rarity)} ${escHtml(item.itemClass)}${item.ilvl ? ` · ilvl ${item.ilvl}` : ""}</span></div>
-          ${item.advisorNote ? `<div style="margin-top:5px;font-size:12.5px;color:var(--text);">${escHtml(item.advisorNote)}</div>` : ""}
+      <div class="poe-tooltip-card ${rarCls}">
+        <div class="poe-tt-banner">
+          <div class="poe-tt-name">${escHtml(item.name || item.displayName)}</div>
+          <div class="poe-tt-base">${escHtml(baseLine)}</div>
         </div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
+        <div class="poe-tt-body">
+          <div class="poe-verdict-row">
+            <div>
+              <div class="poe-verdict-text" style="color:${item.verdictColor || "var(--gold-bright)"};">${escHtml(item.headline || item.displayName)}</div>
+              ${item.advisorNote ? `<div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(item.advisorNote)}</div>` : ""}
+            </div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
+          </div>
+          ${item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
+          ${uniqueModLinesHtml}
+          ${affixBlock}
+          ${priceRow}
+        </div>
       </div>
-      ${item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
-      ${affixBlock}
-      ${priceRow}
     `;
     const scm = document.getElementById("searchCheckedModsBtn");
     if (scm) {
@@ -2359,26 +2623,48 @@
         });
       const nextSk = (liveBuildData.skills || []).filter(sk => sk.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
       upBadge.textContent = nextSk ? `Next unlock: Lvl ${nextSk.minLevel} → ${prettyGemName(nextSk.id)}` : "All Core Skills Active";
-      skillsEl.innerHTML = active.map(sk => {
+      const coreActive = active.filter(sk => {
+        const kid = String(sk.id || "").split("/").pop();
+        const r = SKILL_PRIORITY[kid] ? SKILL_PRIORITY[kid].rank : 50;
+        return !(lvl >= 14 && r >= 20);
+      });
+      const retiredActive = active.filter(sk => {
+        const kid = String(sk.id || "").split("/").pop();
+        const r = SKILL_PRIORITY[kid] ? SKILL_PRIORITY[kid].rank : 50;
+        return (lvl >= 14 && r >= 20);
+      });
+      skillsEl.innerHTML = coreActive.map(sk => {
         const keyId = String(sk.id || "").split("/").pop();
-        const prio = SKILL_PRIORITY[keyId] || { rank: 50, badge: `Lvl ${sk.minLevel}+`, cls: "", keyHint: "" };
-        const isLegacy = lvl >= 14 && prio.rank >= 20;
+        const prio = SKILL_PRIORITY[keyId] || { rank: 50, badge: `Lvl ${sk.minLevel}+`, cls: "", keyHint: "—" };
         const sups = (sk.supports || []).filter(sp => lvl >= sp.minLevel && lvl <= sp.maxLevel);
         const nextSup = (sk.supports || []).filter(sp => sp.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
-        return `<div class="subbox subbox-interactive ${isLegacy ? "skill-card-legacy" : ""}">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap;">
-            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
-              <b style="color:var(--text);">${escHtml(prettyGemName(sk.id))}</b>
-              <span class="pill ${prio.cls} pill-xs">${escHtml(prio.badge)}</span>
+        const gemOrbClass = (name) => {
+          const n = (name || "").toLowerCase();
+          if (/fresh clip|primal|close combat|fire|brutal|heavy|heft|rage|inspiration|life/.test(n)) return "orb-r";
+          if (/lightning|shock|innervate|concentrated|elemental focus|arcane|energy|clarity|mana/.test(n)) return "orb-b";
+          return "orb-g";
+        };
+        const keycapTxt = (prio.keyHint || "—").replace("Right-Click", "RMB").replace("Toggle ON", "ON");
+        const socketHtml = sups.map((sp, i) =>
+          `${i > 0 ? `<span class="socket-link"></span>` : ""}<span class="socket-node" title="${escHtml(stripBuildMarkup(sp.text))}"><span class="socket-orb ${gemOrbClass(prettyGemName(sp.id))}"></span>${escHtml(prettyGemName(sp.id))}</span>`
+        ).join("");
+        return `<div class="skill-chain-card ${prio.rank === 1 ? "prio-1" : ""}">
+          <div class="skill-chain-top">
+            <div class="skill-chain-left">
+              <span class="keycap">${escHtml(keycapTxt)}</span>
+              <div>
+                <div class="skill-chain-name">${escHtml(prettyGemName(sk.id))}</div>
+                <div class="dim num" style="font-size:10.5px;">Lvl ${sk.minLevel}–${sk.maxLevel}</div>
+              </div>
             </div>
-            <span class="dim num" style="font-size:11px;">${prio.keyHint ? `${escHtml(prio.keyHint)} · ` : ""}Lvl ${sk.minLevel}–${sk.maxLevel}</span>
+            <span class="pill ${prio.cls} pill-xs">${escHtml(prio.badge)}</span>
           </div>
-          <div style="display:flex;flex-wrap:wrap;gap:5px;">
-            ${sups.map(sp => `<span class="pill" title="${escHtml(stripBuildMarkup(sp.text))}">${escHtml(prettyGemName(sp.id))}</span>`).join("")}
-            ${nextSup ? `<span class="pill pill-amber">+Lvl ${nextSup.minLevel}: ${escHtml(prettyGemName(nextSup.id))}</span>` : ""}
+          <div class="socket-chain">
+            ${socketHtml || `<span class="dim" style="font-size:11.5px;">No linked supports yet</span>`}
+            ${nextSup ? `<span class="socket-link" style="opacity:.45;"></span><span class="socket-node" style="border-style:dashed;color:var(--gold);"><span class="socket-orb orb-w"></span>+Lv${nextSup.minLevel} ${escHtml(prettyGemName(nextSup.id))}</span>` : ""}
           </div>
         </div>`;
-      }).join("");
+      }).join("") + (retiredActive.length ? `<div class="subbox dim" style="grid-column:1/-1;font-size:11.5px;padding:7px 11px;"><b>Retired Act 1 Openers (Stop Leveling):</b> ${retiredActive.map(s => escHtml(prettyGemName(s.id))).join(" · ")}</div>` : "");
 
       const slotSel = document.getElementById("buildSlotSelect");
       const slotNames = [...new Set((liveBuildData.slots || []).map(s => s.slot))];
@@ -2911,8 +3197,8 @@
       if (buildRes && buildRes.ok) liveBuildData = buildRes;
       if (lgRes && lgRes.league) {
         const lp = document.getElementById("leaguePill");
-        lp.style.display = "inline-block";
-        lp.textContent = `1 Div = ${lgRes.divinePrice} Ex`;
+        lp.style.display = "inline-flex";
+        lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(lgRes.divinePrice)} Ex</span>`;
       }
       if (stRes) {
         liveServerState = stRes;
@@ -3263,25 +3549,21 @@
     importRecentLoadout(false);
   };
   document.getElementById("toggleTreeStatsBtn").onclick = (e) => {
-    showTreeStatsDrawer = !showTreeStatsDrawer;
-    if (showTreeStatsDrawer) showPobDiffDrawer = false;
-    document.getElementById("treeStatsDrawer").style.display = showTreeStatsDrawer ? "block" : "none";
-    document.getElementById("pobDiffDrawer").style.display = showPobDiffDrawer ? "block" : "none";
-    e.currentTarget.classList.toggle("btn-blue", showTreeStatsDrawer);
-    document.getElementById("togglePobDiffBtn").classList.toggle("btn-blue", showPobDiffDrawer);
-    e.currentTarget.textContent = showTreeStatsDrawer ? "Tree Stats ▴" : "Tree Stats ▾";
-    renderTreeStats();
-    renderPobDiff();
+    showTreeStatsDrawer = true;
+    showPobDiffDrawer = false;
+    document.getElementById("treeStatsDrawer").style.display = "block";
+    document.getElementById("pobDiffDrawer").style.display = "none";
+    e.currentTarget.classList.add("active");
+    document.getElementById("togglePobDiffBtn").classList.remove("active");
   };
 
   document.getElementById("togglePobDiffBtn").onclick = (e) => {
-    showPobDiffDrawer = !showPobDiffDrawer;
-    if (showPobDiffDrawer) showTreeStatsDrawer = false;
-    document.getElementById("pobDiffDrawer").style.display = showPobDiffDrawer ? "block" : "none";
-    document.getElementById("treeStatsDrawer").style.display = showTreeStatsDrawer ? "block" : "none";
-    e.currentTarget.classList.toggle("btn-blue", showPobDiffDrawer);
-    document.getElementById("toggleTreeStatsBtn").classList.toggle("btn-blue", showTreeStatsDrawer);
-    document.getElementById("toggleTreeStatsBtn").textContent = showTreeStatsDrawer ? "Tree Stats ▴" : "Tree Stats ▾";
+    showPobDiffDrawer = true;
+    showTreeStatsDrawer = false;
+    document.getElementById("pobDiffDrawer").style.display = "block";
+    document.getElementById("treeStatsDrawer").style.display = "none";
+    e.currentTarget.classList.add("active");
+    document.getElementById("toggleTreeStatsBtn").classList.remove("active");
     renderPobDiff();
   };
 
@@ -3418,9 +3700,22 @@
     }
   }
 
+  // Inject Wraeclast Forged SVG crest, icons & engraved dividers
+  if (window.ARC_ICONS) {
+    const bc = document.getElementById("brandCrestSlot");
+    if (bc) bc.innerHTML = window.ARC_ICONS.crest;
+    const si = document.getElementById("syncSpinIcon");
+    if (si) si.innerHTML = window.ARC_ICONS.sync;
+    const d1 = document.getElementById("divTotalsSlot");
+    if (d1) d1.innerHTML = window.ARC_ICONS.divider;
+    const d2 = document.getElementById("divRouteSlot");
+    if (d2) d2.innerHTML = window.ARC_ICONS.divider;
+  }
+
   // Initialize UI
   document.getElementById("hideDoneToggle").textContent = state.hideDone ? "Show Checked" : "Hide Checked";
-  setTab("tree");
+  const initialTab = new URLSearchParams(window.location.search).get("qaTab");
+  setTab(["tree", "skills", "gear", "tools"].includes(initialTab) ? initialTab : "tree");
   resizeTreeCanvas();
   renderAll();
   connectBridge();

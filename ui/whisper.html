@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ARC Overdrive Trade Whisper</title>
+<link rel="stylesheet" href="./assets/fonts/fonts.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 348px;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: "Inter", "Segoe UI", sans-serif;
+    color: #eae2d3;
+  }
+  .wh-card {
+    width: 344px;
+    margin: 2px;
+    background: rgba(15, 13, 11, 0.94);
+    border: 1px solid #6b5636;
+    border-radius: 3px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8);
+    padding: 9px 11px;
+  }
+  .wh-from { font-size: 11.5px; font-weight: 700; color: #c79ef0; }
+  .wh-msg {
+    font-size: 11.5px;
+    color: #e4dac8;
+    margin-top: 3px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .wh-actions { display: flex; gap: 5px; margin-top: 8px; }
+  .wh-btn {
+    flex: 1;
+    padding: 4px 6px;
+    background: linear-gradient(180deg, #241f1a 0%, #171411 100%);
+    border: 1px solid #4c4033;
+    border-radius: 2px;
+    color: #eae2d3;
+    font-family: "Inter", sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .wh-btn:hover { border-color: #c8a45d; color: #e7c989; }
+  .wh-btn.primary { border-color: #8a6e3e; background: linear-gradient(180deg, #352a19 0%, #221b10 100%); color: #f4e6c6; }
+  .wh-btn.close { flex: 0 0 26px; color: #9c8f7d; }
+</style>
+</head>
+<body>
+<div class="wh-card">
+  <div id="whFrom" class="wh-from">@From Trader</div>
+  <div id="whMsg" class="wh-msg">Waiting for whisper…</div>
+  <div class="wh-actions">
+    <button id="btnInvite" class="wh-btn primary" type="button" title="1-click: /invite">Invite</button>
+    <button id="btnTrade" class="wh-btn" type="button" title="1-click: /tradewith">Trade</button>
+    <button id="btnTy" class="wh-btn" type="button" title="1-click: Thanks, GL!">TY</button>
+    <button id="btnDismiss" class="wh-btn close" type="button" title="Dismiss">×</button>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const tauri = window.__TAURI__;
+  let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
+  if (tauri && tauri.core) {
+    try {
+      const port = await tauri.core.invoke("get_api_port");
+      if (port) apiBase = `http://127.0.0.1:${port}`;
+    } catch (_) {}
+  }
+
+  let sender = "";
+  let lastSeq = 0;
+
+  function sendChat(command) {
+    fetch(`${apiBase}/api/send-chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command })
+    }).catch(() => {});
+  }
+  function dismiss() {
+    fetch(`${apiBase}/api/whisper-bar`, { method: "POST" }).catch(() => {});
+    if (tauri && tauri.core) tauri.core.invoke("hide_whisper").catch(() => {});
+  }
+
+  document.getElementById("btnInvite").onclick = () => { if (sender) sendChat(`/invite ${sender}`); };
+  document.getElementById("btnTrade").onclick = () => { if (sender) sendChat(`/tradewith ${sender}`); };
+  document.getElementById("btnTy").onclick = () => { if (sender) { sendChat(`@${sender} Thanks, GL!`); dismiss(); } };
+  document.getElementById("btnDismiss").onclick = dismiss;
+
+  async function poll() {
+    try {
+      const d = await (await fetch(`${apiBase}/api/whisper-bar`, { cache: "no-store" })).json();
+      if (d && d.ok && d.whisper && d.seq !== lastSeq) {
+        lastSeq = d.seq;
+        sender = d.whisper.from || "";
+        document.getElementById("whFrom").textContent = `@From ${sender}:`;
+        document.getElementById("whMsg").textContent = d.whisper.message || "";
+      }
+    } catch (_) {}
+  }
+
+  poll();
+  setInterval(poll, 450);
+})();
+</script>
+</body>
+</html>

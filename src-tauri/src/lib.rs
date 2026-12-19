@@ -34,7 +34,32 @@ fn get_api_port(rt: tauri::State<'_, ManagedRuntime>) -> u16 {
 fn set_overlay_height(app: AppHandle, height: u32) {
     if let Some(ov) = app.get_webview_window("overlay") {
         let clamped = height.clamp(68, 560);
-        let _ = ov.set_size(PhysicalSize::new(396u32, clamped));
+        let _ = ov.set_size(PhysicalSize::new(412u32, clamped));
+    }
+}
+
+#[tauri::command]
+fn set_popup_height(app: AppHandle, height: u32) {
+    if let Some(pop) = app.get_webview_window("popup") {
+        let clamped = height.clamp(120, 560);
+        let _ = pop.set_size(PhysicalSize::new(366u32, clamped));
+    }
+}
+
+#[tauri::command]
+fn hide_popup(app: AppHandle) {
+    if let Some(pop) = app.get_webview_window("popup") {
+        let _ = pop.hide();
+    }
+}
+
+#[tauri::command]
+fn hide_whisper(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) {
+    if let Ok(mut w) = rt.0.active_whisper.write() {
+        *w = None;
+    }
+    if let Some(win) = app.get_webview_window("whisper") {
+        let _ = win.hide();
     }
 }
 
@@ -139,6 +164,8 @@ pub fn run() {
                 regex_index: AtomicUsize::new(0),
                 api_port: AtomicU16::new(8765),
                 last_browser_hud_ms: AtomicI64::new(0),
+                popup_item_raw: RwLock::new(None),
+                active_whisper: RwLock::new(None),
                 node_names: OnceCell::new(),
                 http_client,
             });
@@ -198,10 +225,86 @@ pub fn run() {
                 }
             }
 
-            // Global Hotkeys (F6 Scan, F7 Done, F9 HUD Mode, F10 Regex, F11 Move Overlay)
+            // Configure whisper & popup floating toolwindows cleanly
+            let (wl_init, wt_init, wr_init, _wb_init) = win32_bridge::get_primary_work_area();
+            if let Some(wh) = app.get_webview_window("whisper") {
+                let _ = wh.set_position(PhysicalPosition::new(wr_init - 366, wt_init + 235));
+                #[cfg(windows)]
+                if let Ok(hwnd) = wh.hwnd() {
+                    win32_bridge::apply_floating_toolwindow(hwnd.0 as isize);
+                }
+            }
+            if let Some(pop) = app.get_webview_window("popup") {
+                #[cfg(windows)]
+                if let Ok(hwnd) = pop.hwnd() {
+                    win32_bridge::apply_floating_toolwindow(hwnd.0 as isize);
+                }
+            }
+            let _ = wl_init;
+
+            // Global Hotkeys (F5 Hideout, F6 Scan, F7 Done, F9 HUD Mode, F10 Regex, F11 Move, Ctrl+D Cursor Popup)
             let app_hk = app.handle().clone();
             let rt_hk = runtime.clone();
+            let popup_seq = Arc::new(AtomicUsize::new(1));
+            let popup_seq_hk = popup_seq.clone();
             win32_bridge::spawn_global_hotkeys(move |hk| match hk {
+                HotkeyAction::Hideout => {
+                    let rt_h = rt_hk.clone();
+                    std::thread::spawn(move || {
+                        if win32_bridge::send_poe2_chat_command("/hideout") {
+                            if let Ok(mut hud) = rt_h.hud.write() {
+                                hud.toast_text = "Travelling to Hideout (/hideout)".to_string();
+                                hud.toast_color = "#c8a45d".to_string();
+                                hud.toast_expires_at = AppRuntime::now_ms() + 2600;
+                                hud.force_visible_until = AppRuntime::now_ms() + 2600;
+                            }
+                        }
+                    });
+                }
+                HotkeyAction::PricePopup => {
+                    let app_p = app_hk.clone();
+                    let rt_p = rt_hk.clone();
+                    let pseq = popup_seq_hk.clone();
+                    std::thread::spawn(move || {
+                        let (cx, cy) = win32_bridge::get_cursor_pos();
+                        let before_seq = win32_bridge::clipboard_sequence_number();
+                        win32_bridge::send_ctrl_alt_c();
+                        // Wait up to 280ms for PoE 2 to place item text on clipboard
+                        let mut copied: Option<String> = None;
+                        for _ in 0..14 {
+                            std::thread::sleep(Duration::from_millis(20));
+                            if win32_bridge::clipboard_sequence_number() != before_seq {
+                                if let Some(t) = win32_bridge::try_get_clipboard_text() {
+                                    if t.starts_with("Item Class:") {
+                                        copied = Some(t);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if copied.is_none() {
+                            if let Some(t) = win32_bridge::try_get_clipboard_text() {
+                                if t.starts_with("Item Class:") {
+                                    copied = Some(t);
+                                }
+                            }
+                        }
+                        if let Some(raw) = copied {
+                            let next_s = pseq.fetch_add(1, Ordering::Relaxed) as u64;
+                            if let Ok(mut slot) = rt_p.popup_item_raw.write() {
+                                *slot = Some((next_s, raw));
+                            }
+                            let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+                            let px = (cx + 18).min(wr - 376).max(wl + 10);
+                            let py = (cy - 40).min(wb - 360).max(wt + 10);
+                            if let Some(pop) = app_p.get_webview_window("popup") {
+                                let _ = pop.set_position(PhysicalPosition::new(px, py));
+                                let _ = pop.show();
+                                let _ = pop.set_focus();
+                            }
+                        }
+                    });
+                }
                 HotkeyAction::ToggleScanMode => {
                     let _ = apply_action_value(&rt_hk, &json!({ "action": "toggle_scan_mode" }));
                 }
@@ -293,6 +396,17 @@ pub fn run() {
                             let _ = ov.show();
                         } else {
                             let _ = ov.hide();
+                        }
+                    }
+
+                    // Sync 1-Click Trade Whisper Bar visibility
+                    if let Some(wh) = app_ov.get_webview_window("whisper") {
+                        let has_wh = rt_ov.active_whisper.read().map(|g| g.is_some()).unwrap_or(false);
+                        let wh_vis = wh.is_visible().unwrap_or(false);
+                        if has_wh && poe2_focused && !wh_vis {
+                            let _ = wh.show();
+                        } else if (!has_wh || !poe2_focused) && wh_vis {
+                            let _ = wh.hide();
                         }
                     }
                 }
@@ -429,11 +543,18 @@ pub fn run() {
                     api.prevent_close();
                     let _ = window.hide();
                 }
+            } else if window.label() == "popup" {
+                if let WindowEvent::Focused(false) = event {
+                    let _ = window.hide();
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_api_port,
             set_overlay_height,
+            set_popup_height,
+            hide_popup,
+            hide_whisper,
             lock_overlay_here
         ])
         .run(tauri::generate_context!())
