@@ -148,23 +148,32 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
             json!({ "ok": true, "moveMode": new_val })
         }
         "set_overlay_pos" => {
-            let left = body.get("left").and_then(|v| v.as_f64());
-            let top = body.get("top").and_then(|v| v.as_f64());
+            let raw_left = body.get("left").and_then(|v| v.as_f64());
+            let raw_top = body.get("top").and_then(|v| v.as_f64());
+            let valid = matches!(
+                (raw_left, raw_top),
+                (Some(l), Some(t)) if l.is_finite() && t.is_finite() && l > -10000.0 && t > -10000.0 && l < 20000.0 && t < 20000.0
+            );
+            let (left, top) = if valid { (raw_left, raw_top) } else { (None, None) };
             let lock = body.get("lock").and_then(|v| v.as_bool()).unwrap_or(false);
             {
                 let mut hud = rt.hud.write().unwrap();
-                hud.overlay_left = left;
-                hud.overlay_top = top;
+                if valid {
+                    hud.overlay_left = left;
+                    hud.overlay_top = top;
+                }
                 if lock {
                     hud.move_mode = false;
                 }
                 hud.force_visible_until = now_ms + 3000;
             }
-            if let Ok(mut cfg) = rt.config.write() {
-                cfg.overlay_left = left;
-                cfg.overlay_top = top;
+            if valid {
+                if let Ok(mut cfg) = rt.config.write() {
+                    cfg.overlay_left = left;
+                    cfg.overlay_top = top;
+                }
+                rt.save_config();
             }
-            rt.save_config();
             json!({ "ok": true, "left": left, "top": top, "moveMode": !lock })
         }
         "set_autohide" => {

@@ -100,12 +100,20 @@ fn lock_overlay_here(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) {
     lock_and_save_overlay(&app, &rt.0);
 }
 
+fn is_valid_overlay_coord(x: f64, y: f64) -> bool {
+    x.is_finite() && y.is_finite() && x > -10000.0 && y > -10000.0 && x < 20000.0 && y < 20000.0
+}
+
 fn lock_and_save_overlay(app: &AppHandle, rt: &AppRuntime) {
     if let Some(ov) = app.get_webview_window("overlay") {
+        let (wl, _wt, wr, wb) = win32_bridge::get_primary_work_area();
+        let fallback = ((wl + ((wr - wl) - 412) / 2) as f64, (wb - 185) as f64);
         let (left, top) = ov
             .outer_position()
             .map(|p| (p.x as f64, p.y as f64))
-            .unwrap_or((760.0, 860.0));
+            .ok()
+            .filter(|(x, y)| is_valid_overlay_coord(*x, *y))
+            .unwrap_or(fallback);
         let _ = ov.set_ignore_cursor_events(true);
         #[cfg(windows)]
         if let Ok(hwnd) = ov.hwnd() {
@@ -173,8 +181,12 @@ pub fn run() {
             }
 
             let mut hud_state = HudState::default();
-            hud_state.overlay_left = config.overlay_left;
-            hud_state.overlay_top = config.overlay_top;
+            if let (Some(l), Some(t)) = (config.overlay_left, config.overlay_top) {
+                if is_valid_overlay_coord(l, t) {
+                    hud_state.overlay_left = Some(l);
+                    hud_state.overlay_top = Some(t);
+                }
+            }
             hud_state.hud_mode = config.hud_mode.clone();
             hud_state.auto_hide = config.auto_hide;
 
