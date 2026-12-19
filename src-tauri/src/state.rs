@@ -477,6 +477,8 @@ pub struct AppRuntime {
     pub regex_index: AtomicUsize,
     pub api_port: AtomicU16,
     pub last_browser_hud_ms: AtomicI64,
+    pub popup_item_raw: RwLock<Option<(u64, String)>>,
+    pub active_whisper: RwLock<Option<(u64, WhisperEntry)>>,
     pub node_names: OnceCell<HashMap<String, String>>,
     pub http_client: reqwest::Client,
 }

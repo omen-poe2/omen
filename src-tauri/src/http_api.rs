@@ -41,6 +41,9 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/open-url", post(api_open_url))
         .route("/api/pick-client-log", post(api_pick_client_log))
         .route("/api/open-docs-folder", post(api_open_docs_folder))
+        .route("/api/popup-item", get(api_popup_item))
+        .route("/api/whisper-bar", get(api_get_whisper_bar).post(api_dismiss_whisper_bar))
+        .route("/api/send-chat", post(api_send_chat))
         .layer(CorsLayer::permissive())
         .with_state(rt)
 }
@@ -532,4 +535,47 @@ async fn api_open_docs_folder(State(rt): State<SharedRuntime>) -> Json<Value> {
     let _ = std::fs::create_dir_all(&rt.paths.poe2_docs_dir);
     let ok = win32_bridge::open_folder_in_explorer(&rt.paths.poe2_docs_dir);
     Json(json!({ "ok": ok, "path": rt.paths.poe2_docs_dir.to_string_lossy() }))
+}
+
+async fn api_popup_item(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let popup = rt.popup_item_raw.read().ok().and_then(|g| g.clone());
+    let eq_xbow = rt.live.read().ok().and_then(|l| l.equipped_xbow.clone());
+    let league = rt.price_cache.read().map(|c| c.league.clone()).unwrap_or_else(|_| "Conquerors of Wraeclast".to_string());
+    match popup {
+        Some((seq, raw)) => Json(json!({
+            "ok": true,
+            "seq": seq,
+            "raw": raw,
+            "equippedXbow": eq_xbow,
+            "league": league
+        })),
+        None => Json(json!({ "ok": false, "seq": 0, "raw": "", "league": league })),
+    }
+}
+
+async fn api_get_whisper_bar(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let w = rt.active_whisper.read().ok().and_then(|g| g.clone());
+    match w {
+        Some((seq, entry)) => Json(json!({
+            "ok": true,
+            "seq": seq,
+            "whisper": entry
+        })),
+        None => Json(json!({ "ok": false, "seq": 0, "whisper": Value::Null })),
+    }
+}
+
+async fn api_dismiss_whisper_bar(State(rt): State<SharedRuntime>) -> Json<Value> {
+    if let Ok(mut w) = rt.active_whisper.write() {
+        *w = None;
+    }
+    Json(json!({ "ok": true }))
+}
+
+async fn api_send_chat(Json(body): Json<Value>) -> Json<Value> {
+    let cmd = body.get("command").and_then(|v| v.as_str()).unwrap_or("").to_string();
+    let ok = tokio::task::spawn_blocking(move || win32_bridge::send_poe2_chat_command(&cmd))
+        .await
+        .unwrap_or(false);
+    Json(json!({ "ok": ok }))
 }

@@ -4,59 +4,55 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ARC Overdrive — PoE 2 Companion</title>
-  <link rel="stylesheet" href="/assets/app.css" />
+  <link rel="stylesheet" href="./assets/app.css" />
 </head>
 <body>
   <div class="app-shell">
+    <!-- Forged-Iron Calm 3-Zone Top Bar -->
     <header class="topbar">
       <div class="brand">
-        <span id="syncStatusBadge" class="sync-badge" title="Connecting to PoE 2 Client.txt stream...">
-          <span id="syncDot" class="dot"></span>
-          <span id="syncStatusText" class="sync-text hide-md">Offline</span>
-        </span>
-        <span id="charLabel" class="char-name">Cnvert</span>
-        <span id="lvlDisplay" class="lvl-badge num">Lvl 15</span>
-        <span id="afkPill" class="pill pill-amber pill-xs" style="display:none;">AFK</span>
-        <span id="zonePill" class="zone-pill">Connecting...</span>
-        <span id="instanceTimerPill" class="timer-pill num" style="display:none;" title="Active combat instance elapsed time (pauses in town, resumes on portal return)">00:00</span>
+        <span id="brandCrestSlot"></span>
+        <div class="brand-text">
+          <div class="brand-title">ARC OVERDRIVE</div>
+          <div class="brand-sub">
+            <span id="syncDot" class="dot" title="PoE 2 Client.txt live status"></span>
+            <span id="charLabel" class="char-name">Auto-Detect</span>
+            <span>·</span>
+            <span id="lvlDisplay" class="lvl-badge num">Lv 1</span>
+            <span id="afkPill" class="pill pill-amber pill-xs" style="display:none;">AFK</span>
+            <span>·</span>
+            <span id="zonePill" class="zone-pill">Waiting for PoE 2…</span>
+            <span id="instanceTimerPill" class="timer-pill num" style="display:none;" title="Active combat instance timer">00:00</span>
+            <span id="syncStatusText" style="display:none;">Offline</span>
+            <span id="syncStatusBadge" style="display:none;"></span>
+          </div>
+        </div>
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Companion Sections">
-        <button class="tab-btn" role="tab" aria-selected="true" data-tab="tree">
-          <span>Skill Tree</span><kbd class="tab-kbd hide-md">1</kbd>
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="skills">
-          <span>Skills</span><kbd class="tab-kbd hide-md">2</kbd>
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="gear">
-          <span>Gear</span><kbd class="tab-kbd hide-md">3</kbd>
-        </button>
-        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tools">
-          <span>Acts &amp; Tools</span><kbd class="tab-kbd hide-md">4</kbd>
-        </button>
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="tree">Passive Tree</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="skills">Gems &amp; Route</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="gear">Equipment</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="tools">Campaign</button>
       </nav>
 
       <div class="top-right">
-        <button id="vendorRefreshBtn" class="btn btn-sm btn-vendor" type="button" style="display:none;" title="Town vendors refreshed on level-up — click to copy Vendor Regex">
-          <span class="vendor-pulse"></span>Vendors Refreshed (F10)
+        <button id="vendorRefreshBtn" class="btn btn-sm btn-vendor" type="button" style="display:none;" title="Town vendors refreshed on level-up — copy Vendor Regex (F10)">
+          Vendors (F10)
         </button>
-        <div class="lvl-stepper" title="Preview another level">
-          <button id="lvlMinus" class="btn btn-icon" type="button" aria-label="Decrease preview level">−</button>
-          <button id="lvlPlus" class="btn btn-icon" type="button" aria-label="Increase preview level">+</button>
-        </div>
-        <button id="rescanNowBtn" class="btn btn-sm btn-blue" type="button" title="Immediately re-read Client.txt, reload build &amp; refresh companion state">
-          <span id="syncSpinIcon" class="sync-spin-icon" aria-hidden="true">↻</span>Sync Now
-        </button>
-        <button id="moveHudBtn" class="btn btn-sm" type="button" title="Unlock the in-game overlay to drag it anywhere">Move HUD (F11)</button>
-        <span id="coopPill" class="meta-tag coop-tag hide-sm" style="display:none;">
+        <span id="coopPill" class="meta-tag hide-sm" style="display:none;">
           <span id="coopDot" class="coop-dot"></span>
           <span id="coopPillText"></span>
         </span>
         <span id="leaguePill" class="meta-tag hide-sm num" style="display:none;"></span>
+        <button id="rescanNowBtn" class="btn btn-sm" type="button" title="Immediately re-read Client.txt and refresh live state">
+          <span id="syncSpinIcon" class="sync-spin-icon" aria-hidden="true"></span>Sync
+        </button>
+        <button id="moveHudBtn" class="btn btn-sm" type="button" title="Unlock &amp; drag in-game HUD overlay (F11)">HUD (F11)</button>
       </div>
     </header>
 
-    <!-- Live Boss Encounter Banner (auto-triggered by Client.txt boss dialogue) -->
+    <!-- Live Boss Encounter Banner -->
     <div id="bossBanner" class="boss-banner" style="display:none;" role="status" aria-live="polite">
       <div class="boss-banner-inner">
         <div class="boss-banner-left">
@@ -67,149 +63,165 @@
           <span id="bossBannerDeaths" class="pill pill-amber pill-xs num" style="display:none;">0 deaths</span>
         </div>
         <div id="bossBannerTip" class="boss-tip"></div>
-        <button id="bossBannerClose" class="btn btn-icon btn-ghost boss-close" type="button" title="Dismiss boss banner" aria-label="Dismiss boss banner">×</button>
+        <button id="bossBannerClose" class="btn btn-icon btn-ghost" type="button" aria-label="Dismiss boss banner">×</button>
       </div>
     </div>
 
     <main class="main">
-      <!-- TAB 1: CLEAN 2-COLUMN SKILL TREE -->
+      <!-- TAB 1: WRAECLAST FORGED PASSIVE TREE (75% Canvas Left + 25% Inspector Right) -->
       <section id="tab-tree" class="tab-view active" role="tabpanel">
         <div class="tree-layout">
-          <aside class="tree-sidebar">
-            <div class="sb-block points-card">
-              <div class="sb-points-row">
-                <div>
-                  <div id="earnedSummary" class="sb-big-stat num">18 Earned</div>
-                  <div id="ptBudgetLine" class="sb-sub num">14 lvl + 4 quest</div>
-                </div>
-                <span id="unspentPill" class="pill pill-green num">18 ready</span>
-              </div>
-
-              <div class="step-progress-wrap">
-                <div class="step-progress-meta">
-                  <span id="stepProgressLabel" class="num">Step 1 of 13 · 0/9 pts</span>
-                  <span id="stepProgressPct" class="num">0%</span>
-                </div>
-                <div class="progress-track">
-                  <div id="stepProgressFill" class="progress-fill" style="width:0%;"></div>
-                </div>
-              </div>
-
-              <div class="sb-controls">
-                <div class="sb-stepper">
-                  <button id="allocMinusBtn" class="btn btn-icon" type="button" title="Remove 1 spent point" aria-label="Decrease spent points">−</button>
-                  <span id="allocCountBadge" class="alloc-badge num">0 / 18</span>
-                  <button id="allocPlusBtn" class="btn btn-icon" type="button" title="Mark 1 more point spent" aria-label="Increase spent points">+</button>
-                </div>
-                <div class="sb-quick-btns">
-                  <button id="allocResetBtn" class="btn btn-sm btn-ghost" type="button" title="Reset spent points to 0">Reset</button>
-                  <button id="allocAllBtn" class="btn btn-sm" type="button" title="Mark all earned points spent">Sync all</button>
-                </div>
-              </div>
-              <div class="sb-auto-note">
-                Level &amp; quest books auto-update from PoE 2. Click a step or node to mark points spent.
-              </div>
-              <div class="sb-tool-tabs">
-                <button id="toggleTreeStatsBtn" class="btn btn-sm" style="flex:1;" type="button">Tree Stats ▾</button>
-                <button id="togglePobDiffBtn" class="btn btn-sm" style="flex:1;" type="button">PoB2 Diff ▾</button>
-              </div>
-            </div>
-
-            <!-- Collapsible Live Passive Tree Stat Totals + BIS Anoint -->
-            <div id="treeStatsDrawer" class="sb-drawer" style="display:none;">
-              <div id="treeStatsGrid" class="tree-stats-grid num"></div>
-              <div id="bisAnointStrip" class="bis-anoint-strip"></div>
-            </div>
-
-            <!-- Collapsible PoB2 Share Code Import & Exact Tree Diff -->
-            <div id="pobDiffDrawer" class="sb-drawer" style="display:none;">
-              <div class="pob-drawer-hdr">
-                <b>Import PoB2 Share Code</b>
-                <button id="clearPobDiffBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;">Clear Diff</button>
-              </div>
-              <div class="dim" style="font-size:11px;margin-bottom:6px;">
-                Paste a PoB2 share code, <code>pobb.in</code> link, or XML to see exact <b>Gold (matched)</b> vs <b>Red (refund)</b> nodes on your tree.
-              </div>
-              <textarea id="pobCodeInput" rows="2" class="mono-textarea pob-input" placeholder="Paste PoB2 code or pobb.in link..."></textarea>
-              <div style="display:flex;gap:6px;margin-top:6px;">
-                <button id="importPobBtn" class="btn btn-sm btn-blue" style="flex:1;" type="button">Compare My Tree</button>
-              </div>
-              <div id="pobDiffSummary" style="margin-top:8px;"></div>
-            </div>
-
-            <div id="treeNextDirective" class="active-step-card">Loading build route...</div>
-
-            <div class="sb-list-hdr">
-              <span id="roadmapLabel">Build Route (13 Steps)</span>
-              <span class="sb-list-sub">Click to view</span>
-            </div>
-            <div id="roadmapList" class="sb-list"></div>
-
-            <div id="treeLiveBanner" class="sb-alert" style="display:none;"></div>
-          </aside>
-
           <div id="treeWrap">
             <canvas id="treeCanvas"></canvas>
 
-            <!-- Top-left Live Node Search -->
+            <!-- Top-left Node Search -->
             <div class="canvas-search-tl">
               <div class="search-input-wrap">
                 <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.5"/>
                   <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                 </svg>
-                <input id="treeSearchInput" type="text" placeholder="Search passives, notables, stats..." autocomplete="off" spellcheck="false" />
+                <input id="treeSearchInput" type="text" placeholder="Search passives, notables, anoints…" autocomplete="off" spellcheck="false" />
                 <button id="treeSearchClear" class="search-clear" type="button" style="display:none;" aria-label="Clear search">×</button>
                 <kbd id="treeSearchKbd" class="kbd-hint">/</kbd>
               </div>
               <div id="treeSearchResults" class="search-dropdown" style="display:none;" role="listbox"></div>
             </div>
 
-            <!-- Top-right Segmented Controls -->
+            <!-- Top-right Tree Mode Switch -->
             <div class="canvas-bar-tr">
               <div class="seg-group">
-                <button id="viewMainBtn" class="seg-btn active" type="button">Main Tree</button>
+                <button id="viewMainBtn" class="seg-btn active" type="button">Passive Tree</button>
                 <button id="viewAscBtn" class="seg-btn" type="button">Ascendancy</button>
               </div>
               <span class="bar-sep"></span>
-              <button id="focusNextBtn" class="btn btn-sm btn-ghost" type="button" title="Center on current step (C)">Center</button>
-              <button id="fitBuildBtn" class="btn btn-sm btn-ghost" type="button" title="Fit full build in view (F)">Fit</button>
               <button id="toggleWsBtn" class="btn btn-sm btn-ghost" type="button" title="Show Level 55+ Weapon Set branches">Wep Sets</button>
-              <span class="bar-sep"></span>
-              <button id="zoomOutBtn" class="btn btn-icon btn-ghost" type="button" title="Zoom out">−</button>
-              <button id="zoomInBtn" class="btn btn-icon btn-ghost" type="button" title="Zoom in">+</button>
+              <button id="fitBuildBtn" class="btn btn-sm btn-ghost" type="button" title="Fit full build in view (F)">Fit</button>
             </div>
 
-            <!-- Bottom-left Minimal Legend -->
-            <div class="canvas-bar-bl">
-              <span><span class="legend-dot dot-gold"></span>Done</span>
-              <span><span class="legend-dot dot-green"></span>Click next</span>
-              <span><span class="legend-dot dot-blue"></span>Blue build path</span>
+            <!-- Bottom-left Forged-Iron Zoom & Recenter Controls -->
+            <div class="canvas-zoom-bl">
+              <button id="zoomInBtn" class="btn btn-icon" type="button" title="Zoom in">+</button>
+              <button id="zoomOutBtn" class="btn btn-icon" type="button" title="Zoom out">−</button>
+              <button id="focusNextBtn" class="btn btn-icon" type="button" title="Center on next passive (C)">◎</button>
+            </div>
+
+            <!-- Bottom-right Minimal Legend -->
+            <div class="canvas-legend-br">
+              <span><span class="legend-dot dot-gold"></span>Allocated</span>
+              <span><span class="legend-dot dot-green"></span>Next</span>
+              <span><span class="legend-dot dot-blue"></span>Planned</span>
               <span id="refundLegendSpan" style="display:none;"><span class="legend-dot dot-red"></span>Refund (PoB2)</span>
               <span id="wsLegendSpan" style="display:none;">
                 <span class="legend-dot dot-red"></span>Set I &nbsp;
                 <span class="legend-dot dot-sky"></span>Set II
               </span>
-              <span class="legend-sep hide-sm"></span>
-              <span class="dim hide-sm legend-keys">/ Search · C Center · F Fit · F6 Scan · F7 Done · F9 HUD · F10 Regex · F11 Move</span>
             </div>
           </div>
+
+          <!-- Right 25% Passive Inspector -->
+          <aside class="tree-sidebar">
+            <div class="inspector-top">
+              <div class="inspector-title">Passive Inspector</div>
+              <div class="inspector-pts">
+                <b id="earnedSummary">0 Earned</b>
+                <span id="unspentPill" class="pill pill-green pill-xs" style="margin-left:5px;">0 ready</span>
+              </div>
+            </div>
+
+            <div class="inspector-scroll">
+              <!-- Active Step / Next Allocation Brass Card -->
+              <div id="treeNextDirective" class="active-step-card">Loading build route…</div>
+
+              <!-- Progress + Compact Spent Stepper + Level Preview -->
+              <div class="alloc-bar">
+                <div class="sb-stepper">
+                  <button id="allocMinusBtn" class="btn btn-icon" type="button" title="Remove 1 spent point">−</button>
+                  <span id="allocCountBadge" class="alloc-badge num">0 / 0</span>
+                  <button id="allocPlusBtn" class="btn btn-icon" type="button" title="Mark 1 point spent">+</button>
+                </div>
+                <div class="sb-quick-btns">
+                  <button id="allocAllBtn" class="btn btn-sm" type="button" title="Mark all earned points spent">Sync All</button>
+                  <button id="allocResetBtn" class="btn btn-sm btn-ghost" type="button" title="Reset spent points to 0">Reset</button>
+                </div>
+              </div>
+
+              <div class="step-progress-wrap" style="margin-top:0;">
+                <div class="step-progress-meta">
+                  <span id="stepProgressLabel" class="num">Step 1 of 13</span>
+                  <span id="stepProgressPct" class="num" style="color:var(--gold);">0%</span>
+                </div>
+                <span id="ptBudgetLine" style="display:none;"></span>
+                <div class="progress-track">
+                  <div id="stepProgressFill" class="progress-fill" style="width:0%;"></div>
+                </div>
+              </div>
+
+              <!-- Engraved Divider -->
+              <div id="divTotalsSlot"></div>
+
+              <!-- Tree Totals Ledger (Always clean & readable!) -->
+              <div>
+                <div class="totals-section-hdr">
+                  <span class="totals-title">Tree Totals</span>
+                  <div style="display:inline-flex;align-items:center;gap:4px;" title="Preview build at another level">
+                    <span class="dim" style="font-size:10.5px;">Lvl</span>
+                    <button id="lvlMinus" class="btn btn-icon" style="width:20px;height:20px;font-size:12px;" type="button">−</button>
+                    <button id="lvlPlus" class="btn btn-icon" style="width:20px;height:20px;font-size:12px;" type="button">+</button>
+                  </div>
+                </div>
+                <div id="treeStatsGrid" class="tree-stats-ledger"></div>
+              </div>
+
+              <!-- Engraved Divider -->
+              <div id="divRouteSlot"></div>
+
+              <!-- Lower Switcher: Build Route vs PoB2 Tree Diff -->
+              <div class="insp-mode-tabs">
+                <button id="toggleTreeStatsBtn" class="insp-mode-btn active" type="button">Build Route (13)</button>
+                <button id="togglePobDiffBtn" class="insp-mode-btn" type="button">PoB2 Diff</button>
+              </div>
+              <span id="roadmapLabel" style="display:none;">Build Route</span>
+
+              <div id="treeStatsDrawer">
+                <div id="roadmapList" class="sb-list"></div>
+              </div>
+
+              <div id="pobDiffDrawer" class="pob-drawer" style="display:none;">
+                <div class="pob-drawer-hdr">
+                  <b>Import PoB2 Share Code</b>
+                  <button id="clearPobDiffBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;">Clear</button>
+                </div>
+                <div class="dim" style="font-size:11px;margin-bottom:6px;">
+                  Paste a PoB2 share code, <code>pobb.in</code> link, or XML to see <b>Gold (matched)</b> vs <b>Red (refund)</b> nodes.
+                </div>
+                <textarea id="pobCodeInput" rows="2" class="mono-textarea" placeholder="Paste PoB2 code or pobb.in link…"></textarea>
+                <button id="importPobBtn" class="btn btn-primary btn-sm" style="width:100%;margin-top:6px;" type="button">Compare My Tree</button>
+                <div id="pobDiffSummary" style="margin-top:8px;"></div>
+              </div>
+            </div>
+
+            <div id="treeLiveBanner" class="sb-alert" style="display:none;"></div>
+
+            <!-- Pinned Amulet Anoint Footer with 3 Colored Liquid Vials -->
+            <div id="bisAnointStrip" class="anoint-footer"></div>
+          </aside>
         </div>
       </section>
 
-      <!-- TAB 2: SKILLS & ZONE -->
+      <!-- TAB 2: GEMS & ROUTE -->
       <section id="tab-skills" class="tab-view" role="tabpanel">
         <div class="scroll-view">
           <div class="container">
             <div class="card">
               <div class="card-hdr">
                 <div class="hdr-left">
-                  <span class="card-title">Current Zone</span>
-                  <span id="gpsZoneLabel" class="pill pill-blue">Waiting for zone...</span>
+                  <span class="card-title">Active Zone</span>
+                  <span id="gpsZoneLabel" class="pill pill-amber">Waiting for zone…</span>
                 </div>
                 <div class="hdr-actions">
-                  <button id="quickCopyRegexBtn" class="btn btn-sm btn-blue" type="button">Copy Vendor Regex (F10)</button>
-                  <select id="gpsManualSelect" aria-label="Jump to zone"><option value="">Jump to zone...</option></select>
+                  <button id="quickCopyRegexBtn" class="btn btn-sm btn-brass" type="button">Copy Vendor Regex (F10)</button>
+                  <select id="gpsManualSelect" aria-label="Jump to zone"><option value="">Jump to zone…</option></select>
                 </div>
               </div>
               <div id="gpsBody" class="grid-3"></div>
@@ -218,25 +230,25 @@
             <div class="card">
               <div class="card-hdr">
                 <div class="hdr-left">
-                  <span class="card-title">How to Play Right Now (Clearing vs Bossing)</span>
-                  <span id="actBadge" class="pill pill-blue">Act 1</span>
+                  <span class="card-title">Gem Socket Chains &amp; Upgrade Priority</span>
+                  <span class="pill pill-green pill-xs">Ctrl+C / Ctrl+D any Uncut Gem</span>
                 </div>
-                <span class="dim" style="font-size:11.5px;">WASD + Mouse Autopilot</span>
+                <span id="buildUpcomingBadge" class="pill pill-amber">Checking unlocks…</span>
               </div>
-              <div id="combatPlaybookBody" class="grid-2"></div>
-              <div id="jewellerOrderStrip" class="subbox mt-10" style="font-size:12px;"></div>
+              <p id="stageLoop" class="muted" style="margin:0 0 12px;"></p>
+              <div id="buildSkillsList" class="grid-2"></div>
             </div>
 
             <div class="card">
               <div class="card-hdr">
                 <div class="hdr-left">
-                  <span class="card-title">Skill Level-Up Priority &amp; Supports</span>
-                  <span class="pill pill-green pill-xs">Ctrl+C any Uncut Gem</span>
+                  <span class="card-title">Combat Playbook — Clearing vs Bossing</span>
+                  <span id="actBadge" class="pill pill-amber">Act 1</span>
                 </div>
-                <span id="buildUpcomingBadge" class="pill pill-amber">Checking unlocks...</span>
+                <span class="dim" style="font-size:11.5px;">WASD + Full-Auto Crossbow</span>
               </div>
-              <p id="stageLoop" class="stage-loop muted"></p>
-              <div id="buildSkillsList" class="grid-2"></div>
+              <div id="combatPlaybookBody" class="grid-2"></div>
+              <div id="jewellerOrderStrip" class="subbox mt-10" style="font-size:12px;"></div>
             </div>
 
             <details class="clean-details">
@@ -248,66 +260,77 @@
                 <span class="muted">Slot:</span>
                 <select id="buildSlotSelect" aria-label="Select gear slot"></select>
               </div>
-              <div id="buildSlotNote" class="subbox slot-note"></div>
+              <div id="buildSlotNote" class="subbox"></div>
             </details>
           </div>
         </div>
       </section>
 
-      <!-- TAB 3: GEAR & LIVE PRICE CHECK -->
+      <!-- TAB 3: EQUIPMENT PAPERDOLL & ITEM GRADER -->
       <section id="tab-gear" class="tab-view" role="tabpanel">
         <div class="scroll-view">
           <div class="container">
-            <div class="card">
-              <div class="card-hdr">
-                <span class="card-title">Latest Ctrl+C Item Check &amp; Price</span>
-                <span id="headerXbowDps" class="pill pill-amber num">Crossbow: —</span>
-              </div>
-              <div id="gearEvalResult" class="subbox muted">
-                Hover any item in Path of Exile 2 and press <b>Ctrl+C</b> for slot comparison, DPS %, co-op flag, and live Exalted/Divine price.
-              </div>
+            <!-- Single-Line Resistance, Spirit, Move Speed & Tree-Scaled DPS Telemetry Bar -->
+            <div class="gear-telemetry-strip">
+              <div id="weaknessRadarBar" class="res-strip-group"></div>
+              <div id="xbowDpsBreakdown" class="dps-inline-group"></div>
+              <span id="headerXbowDps" style="display:none;"></span>
             </div>
 
-            <div class="card">
-              <div class="card-hdr">
-                <div>
-                  <div class="card-title">Equipped Loadout &amp; Resistances</div>
-                  <div class="card-subtitle">Press <b>F6</b>, hover each equipped slot in PoE 2 with <b>Ctrl+C</b>, then press <b>F6</b> again.</div>
+            <div id="bossReadinessStrip" class="boss-ready-strip" style="display:none;"></div>
+            <div id="weaknessAlertsBox" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+            <div class="equipment-split">
+              <!-- Left: Authentic PoE 2 Equipment Paperdoll -->
+              <div class="card">
+                <div class="card-hdr">
+                  <div>
+                    <div class="card-title">Equipment</div>
+                    <div class="card-subtitle">Press <b>F6</b> and hover equipped slots with <b>Ctrl+C</b> — or click any slot to inspect.</div>
+                  </div>
+                  <div class="hdr-actions">
+                    <button id="toggleScanModeBtn" class="btn btn-sm btn-green" type="button">Scan (F6): OFF</button>
+                    <button id="importRecentGearBtn" class="btn btn-sm" type="button">Import</button>
+                    <button id="exportPobGearBtn" class="btn btn-sm" type="button" title="Copy all scanned gear for Path of Building 2">PoB2</button>
+                    <button id="clearAllGearBtn" class="btn btn-sm btn-ghost" type="button">Clear</button>
+                  </div>
                 </div>
-                <div class="hdr-actions">
-                  <button id="toggleScanModeBtn" class="btn btn-green" type="button">Scan Loadout (F6): OFF</button>
-                  <button id="importRecentGearBtn" class="btn" type="button">Import Recent</button>
-                  <button id="exportPobGearBtn" class="btn btn-sm" type="button" title="Copy all scanned equipped gear for Path of Building 2">Export to PoB2</button>
-                  <button id="clearAllGearBtn" class="btn btn-ghost" type="button">Clear</button>
-                </div>
+                <div id="paperdollGrid" class="paperdoll-board"></div>
               </div>
 
-              <div id="weaknessRadarBar" class="grid-6 radar-bar num"></div>
-              <div id="xbowDpsBreakdown" class="xbow-dps-strip num" style="display:none;"></div>
-              <div id="bossReadinessStrip" class="boss-ready-strip" style="display:none;"></div>
-              <div id="weaknessAlertsBox" class="alerts-stack"></div>
-              <div id="paperdollGrid" class="grid-5"></div>
-            </div>
+              <!-- Right: Ornate PoE 2 Item Tooltip & Mod-Tier Grader -->
+              <div class="card">
+                <div class="card-hdr">
+                  <span class="card-title">Item Inspector &amp; Mod Grader</span>
+                  <span class="dim" style="font-size:11px;"><b>Ctrl+D</b> in-game for instant popup</span>
+                </div>
+                <div id="gearEvalResult">
+                  <div class="subbox muted" style="text-align:center;padding:24px 16px;">
+                    Hover any item in Path of Exile 2 and press <b style="color:var(--gold-bright);">Ctrl+D</b> (in-game popup) or <b style="color:var(--gold-bright);">Ctrl+Alt+C</b> for exact Prefix/Suffix tiers, DPS %, live Exalted/Divine price, and Trade 2 search — or click any equipped slot on the left.
+                  </div>
+                </div>
 
-            <details class="clean-details">
-              <summary>
-                <span>Manual Item Paste</span>
-                <span class="summary-hint">Expand</span>
-              </summary>
-              <textarea id="manualItemPaste" rows="5" class="mono-textarea" placeholder="Paste PoE 2 Ctrl+C item text here..."></textarea>
-              <div class="mt-8"><button id="evalManualBtn" class="btn btn-blue" type="button">Evaluate Item</button></div>
-            </details>
+                <details class="clean-details mt-12" style="padding:9px 12px;">
+                  <summary style="font-size:12px;">
+                    <span>Manual Item Paste</span>
+                    <span class="summary-hint">Expand</span>
+                  </summary>
+                  <textarea id="manualItemPaste" rows="4" class="mono-textarea mt-8" placeholder="Paste PoE 2 Ctrl+C or Ctrl+Alt+C item text…"></textarea>
+                  <div class="mt-8"><button id="evalManualBtn" class="btn btn-sm btn-brass" type="button">Inspect Item</button></div>
+                </details>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- TAB 4: ACTS & TOOLS -->
+      <!-- TAB 4: CAMPAIGN & TOOLS -->
       <section id="tab-tools" class="tab-view" role="tabpanel">
         <div class="scroll-view">
           <div class="container">
             <details class="clean-details" open>
               <summary>
-                <span class="summary-title-row">
+                <span style="display:inline-flex;align-items:center;gap:8px;">
                   <span>Act 1–6 Permanent Bonuses (<span id="overallProgress" class="num">0/0</span>)</span>
                   <span id="autoBonusCount" class="pill pill-green pill-xs num" style="display:none;">0 Auto</span>
                 </span>
@@ -327,20 +350,20 @@
             <div class="card">
               <div class="card-hdr">
                 <div class="hdr-left">
-                  <span class="card-title">Live Activity, Whispers &amp; Runs</span>
-                  <span id="telemetryStreamBadge" class="pill pill-blue pill-xs">Client.txt</span>
+                  <span class="card-title">Live Client.txt Stream &amp; Whispers</span>
+                  <span id="telemetryStreamBadge" class="pill pill-amber pill-xs">Client.txt</span>
                 </div>
                 <div class="hdr-actions">
-                  <span id="telemetryMetaLine" class="dim num" style="font-size:11.5px;">Waiting for stream...</span>
-                  <button id="pickClientLogBtn" class="btn btn-sm" type="button" title="Browse for Path of Exile 2 logs\Client.txt">Select Client.txt…</button>
-                  <button id="openDocsFolderBtn" class="btn btn-sm btn-ghost" type="button" title="Open Documents\My Games\Path of Exile 2">PoE 2 Folder</button>
+                  <span id="telemetryMetaLine" class="dim num" style="font-size:11px;">Waiting for stream…</span>
+                  <button id="pickClientLogBtn" class="btn btn-sm" type="button">Select Client.txt…</button>
+                  <button id="openDocsFolderBtn" class="btn btn-sm btn-ghost" type="button">PoE 2 Folder</button>
                 </div>
               </div>
 
-              <div id="sessionStatsRow" class="grid-4 stats-strip num"></div>
+              <div id="sessionStatsRow" class="grid-4 num mb-12"></div>
 
-              <div class="grid-2 telemetry-grid">
-                <div class="subbox telemetry-col">
+              <div class="grid-2">
+                <div class="subbox">
                   <div class="subbox-hdr">
                     <b>Live Whispers (@From)</b>
                     <span id="whispersCountBadge" class="dim num">0</span>
@@ -348,18 +371,18 @@
                   <div id="whispersList" class="feed-list"></div>
 
                   <div class="subbox-hdr mt-12">
-                    <b>Recent Client.txt Events</b>
+                    <b>Recent Events</b>
                     <span id="eventsCountBadge" class="dim num">0</span>
                   </div>
                   <div id="recentEventsList" class="feed-list"></div>
                 </div>
 
-                <div class="subbox telemetry-col">
+                <div class="subbox">
                   <div class="subbox-hdr">
                     <b>Active Combat Instance</b>
                     <span id="instanceBadge" class="pill pill-xs" style="display:none;">Resumed</span>
                   </div>
-                  <div id="activeInstanceInfo" class="instance-card"></div>
+                  <div id="activeInstanceInfo"></div>
 
                   <div class="subbox-hdr mt-12">
                     <b>Recent Instance Runs</b>
@@ -385,7 +408,7 @@
               </summary>
               <div class="overrides-toolbar">
                 <span id="overridesNotice" class="muted" style="font-size:11.5px;"></span>
-                <button id="saveOverridesBtn" class="btn btn-blue" type="button">Save Overrides (Reload in PoE 2)</button>
+                <button id="saveOverridesBtn" class="btn btn-sm btn-brass" type="button">Save Overrides (Reload in PoE 2)</button>
               </div>
               <div class="grid-2">
                 <label class="subbox check-card"><input id="ovCrossbows" type="checkbox" checked /><div><b>Campaign Rare Crossbows</b><div class="muted sub-desc">Acts 1–6 highlight + beam</div></div></label>
@@ -400,20 +423,20 @@
 
             <details class="clean-details">
               <summary>
-                <span>Campaign Splits, Co-Op Party &amp; INI Backup</span>
+                <span>Campaign Splits, Co-Op Party &amp; Config INI Health</span>
                 <span class="summary-hint">Expand</span>
               </summary>
-              <div class="grid-2 mb-12">
+              <div class="grid-2 mt-10 mb-12">
                 <div class="subbox">
                   <div class="subbox-hdr">
                     <b>Act 1–6 Splits</b>
                     <span id="townIdlePct" class="dim" style="font-size:11.5px;">Town: 0%</span>
                   </div>
-                  <div id="campaignSplitsList" class="splits-list"></div>
+                  <div id="campaignSplitsList"></div>
                 </div>
                 <div class="subbox">
                   <div class="subbox-hdr"><b>Co-Op Party</b></div>
-                  <div id="coopPartyList" class="coop-party-list"></div>
+                  <div id="coopPartyList"></div>
                   <div class="char-backup-row">
                     <input id="charNameInput" type="text" placeholder="Character name (auto-detected)" />
                     <button id="backupConfigBtn" class="btn btn-sm" type="button">Backup INI</button>
@@ -428,12 +451,15 @@
     </main>
   </div>
 
-  <div id="nodeTooltip" role="tooltip">
-    <div id="ttHdr" class="tt-hdr">Node Name</div>
+  <!-- Passive Node Tooltip -->
+  <div id="nodeTooltip" class="node-tooltip" style="display:none;">
+    <div id="ttHdr" class="tt-hdr"></div>
     <div id="ttBody" class="tt-body"></div>
   </div>
-  <div id="toast" role="status" aria-live="polite">Done</div>
 
-  <script src="/assets/app.js" defer></script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./assets/icons.js"></script>
+  <script src="./assets/app.js"></script>
 </body>
 </html>

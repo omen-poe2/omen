@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ARC Overdrive Price Check</title>
+<link rel="stylesheet" href="./assets/fonts/fonts.css" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 366px;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: "Inter", "Segoe UI", sans-serif;
+    color: #eae2d3;
+    -webkit-font-smoothing: antialiased;
+  }
+  .pop-card {
+    width: 362px;
+    margin: 2px;
+    background: rgba(13, 12, 10, 0.96);
+    border: 1px solid #7d653b;
+    border-radius: 2px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.88);
+    overflow: hidden;
+  }
+  .pop-card.rarity-unique { border-color: #a8572b; }
+  .pop-card.rarity-magic { border-color: #4d6b9e; }
+  .pop-hdr {
+    position: relative;
+    padding: 9px 28px 9px 14px;
+    text-align: center;
+    background: linear-gradient(180deg, #332714 0%, #1c160d 100%);
+    border-bottom: 1px solid #7c6438;
+  }
+  .pop-card.rarity-unique .pop-hdr {
+    background: linear-gradient(180deg, #422111 0%, #21120a 100%);
+    border-bottom-color: #ab5a2e;
+  }
+  .pop-card.rarity-magic .pop-hdr {
+    background: linear-gradient(180deg, #17233b 0%, #101624 100%);
+    border-bottom-color: #5371a6;
+  }
+  .pop-name {
+    font-family: "Cinzel", serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: #e7c989;
+  }
+  .pop-card.rarity-unique .pop-name { color: #ec9664; }
+  .pop-card.rarity-magic .pop-name { color: #9ab9ee; }
+  .pop-base { font-size: 11px; color: #ada18e; margin-top: 1px; }
+  .close-btn {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 22px;
+    height: 22px;
+    border: 1px solid rgba(200, 164, 93, 0.3);
+    background: rgba(12, 11, 10, 0.65);
+    color: #ada18e;
+    border-radius: 2px;
+    cursor: pointer;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .close-btn:hover { color: #eae2d3; border-color: #c8a45d; }
+
+  .pop-body { padding: 11px 14px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .verdict { text-align: center; font-size: 13px; font-weight: 700; }
+  .tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+  .tag {
+    font-size: 10.5px;
+    padding: 2px 6px;
+    background: #1a1714;
+    border: 1px solid #352e27;
+    border-radius: 2px;
+    color: #d6cbb8;
+  }
+  .mods { display: flex; flex-direction: column; gap: 3px; border-top: 1px solid #2b241d; padding-top: 7px; }
+  .mod-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    background: #141210;
+    border: 1px solid #26211c;
+    border-radius: 2px;
+    font-size: 11.5px;
+    cursor: pointer;
+  }
+  .mod-row input { accent-color: #c8a45d; }
+  .mkind { font-family: "JetBrains Mono", monospace; font-size: 10px; color: #7a6f5f; width: 22px; }
+  .mtier {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 4px;
+    border-radius: 2px;
+    border: 1px solid #3b332a;
+    color: #ada18e;
+  }
+  .mtier.t1 { border-color: #9e7e42; color: #e7c989; background: rgba(200, 164, 93, 0.16); }
+  .mtier.t2 { border-color: #67778f; color: #cbd8eb; background: rgba(130, 150, 180, 0.14); }
+  .price-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 7px 0 2px;
+    border-top: 1px solid #2b241d;
+    font-family: "JetBrains Mono", monospace;
+    font-size: 13px;
+    font-weight: 600;
+    color: #e7c989;
+  }
+  .trade-btn {
+    width: 100%;
+    padding: 7px 12px;
+    background: linear-gradient(180deg, #3b2f1d 0%, #261e12 100%);
+    border: 1px solid #8f7343;
+    border-radius: 2px;
+    color: #f4e6c6;
+    font-family: "Cinzel", serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+  }
+  .trade-btn:hover { border-color: #e7c989; background: linear-gradient(180deg, #4b3c25 0%, #312717 100%); }
+  .esc-hint { text-align: center; font-size: 10px; color: #6c6152; }
+</style>
+</head>
+<body>
+<div id="popCard" class="pop-card">
+  <div class="pop-hdr">
+    <div id="popName" class="pop-name">Inspecting Item…</div>
+    <div id="popBase" class="pop-base"></div>
+    <button id="closeBtn" class="close-btn" type="button" title="Close (Esc)">×</button>
+  </div>
+  <div class="pop-body">
+    <div id="popVerdict" class="verdict"></div>
+    <div id="popTags" class="tags"></div>
+    <div id="popMods" class="mods" style="display:none;"></div>
+    <div id="popPrice" class="price-row">Checking live price…</div>
+    <button id="tradeBtn" class="trade-btn" type="button">OPEN ON TRADE 2</button>
+    <div class="esc-hint">Press Esc or click outside to close</div>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const tauri = window.__TAURI__;
+  let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
+  if (tauri && tauri.core) {
+    try {
+      const port = await tauri.core.invoke("get_api_port");
+      if (port) apiBase = `http://127.0.0.1:${port}`;
+    } catch (_) {}
+  }
+
+  const card = document.getElementById("popCard");
+  let lastSeq = 0;
+  let currentTradeUrl = "";
+  let currentLeague = "Conquerors of Wraeclast";
+  let currentParsed = null;
+
+  function dismiss() {
+    if (tauri && tauri.core) tauri.core.invoke("hide_popup").catch(() => {});
+  }
+  document.getElementById("closeBtn").onclick = dismiss;
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") dismiss(); });
+
+  const STATS = {
+    life: "explicit.stat_3299347043",
+    ms: "pseudo.pseudo_increased_movement_speed",
+    asLocal: "explicit.stat_210067635",
+    asGlobal: "explicit.stat_681332047",
+    proj: "explicit.stat_1202301673",
+    spirit: "explicit.stat_3981240776",
+    leech: "explicit.stat_707457662",
+    fire: "pseudo.pseudo_total_fire_resistance",
+    cold: "pseudo.pseudo_total_cold_resistance",
+    light: "pseudo.pseudo_total_lightning_resistance",
+    chaos: "pseudo.pseudo_total_chaos_resistance",
+    allRes: "pseudo.pseudo_total_all_elemental_resistances",
+    physAtk: "explicit.stat_3032590688",
+    lightAtk: "explicit.stat_1754445556",
+    fireAtk: "explicit.stat_1573130764"
+  };
+
+  function matchStat(t, isWep) {
+    let m;
+    if ((m = t.match(/\+(\d+)\s+to maximum Life/i))) return { id: STATS.life, min: Math.max(1, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/(\d+)%\s+increased Movement Speed/i))) return { id: STATS.ms, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/(\d+)%\s+increased Attack Speed/i))) return { id: isWep ? STATS.asLocal : STATS.asGlobal, min: Math.max(3, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/\+(\d+)\s+to Level of all Projectile Skills/i))) return { id: STATS.proj, min: +m[1] };
+    if ((m = t.match(/\+(\d+)\s+to Spirit/i))) return { id: STATS.spirit, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/(?:Leech\s+([\d.]+)%\s+of Physical Attack Damage as Mana|([\d.]+)%\s+of Physical Attack Damage Leeched as Mana)/i))) return { id: STATS.leech, min: Math.max(1, Math.floor(parseFloat(m[1] || m[2]) * 0.8)) };
+    if ((m = t.match(/\+(\d+)%\s+to Fire Resistance/i))) return { id: STATS.fire, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/\+(\d+)%\s+to Cold Resistance/i))) return { id: STATS.cold, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/\+(\d+)%\s+to Lightning Resistance/i))) return { id: STATS.light, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/\+(\d+)%\s+to Chaos Resistance/i))) return { id: STATS.chaos, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if ((m = t.match(/\+(\d+)%\s+to all Elemental Resistances/i))) return { id: STATS.allRes, min: Math.max(5, Math.floor(+m[1] * 0.85)) };
+    if (!isWep && (m = t.match(/Adds (\d+)\s+to\s+(\d+)\s+Physical damage to Attacks/i))) return { id: STATS.physAtk, min: Math.max(1, Math.floor((+m[1] + +m[2]) * 0.4)) };
+    if (!isWep && (m = t.match(/Adds (\d+)\s+to\s+(\d+)\s+Lightning damage to Attacks/i))) return { id: STATS.lightAtk, min: Math.max(1, Math.floor((+m[1] + +m[2]) * 0.4)) };
+    if (!isWep && (m = t.match(/Adds (\d+)\s+to\s+(\d+)\s+Fire damage to Attacks/i))) return { id: STATS.fireAtk, min: Math.max(1, Math.floor((+m[1] + +m[2]) * 0.4)) };
+    return null;
+  }
+
+  function parseQuick(raw) {
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
+    const rarLine = lines.find(l => l.startsWith("Rarity:")) || "";
+    const rarity = rarLine.replace("Rarity:", "").trim() || "Normal";
+    const rIdx = lines.indexOf(rarLine);
+    const name = lines[rIdx + 1] || itemClass;
+    const base = (lines[rIdx + 2] && !lines[rIdx + 2].startsWith("----") && !lines[rIdx + 2].includes(":")) ? lines[rIdx + 2] : "";
+    const aps = parseFloat((raw.match(/Attacks per Second:\s*([\d.]+)/i) || [])[1] || "0");
+    const ilvl = Number((raw.match(/Item Level:\s*(\d+)/i) || [])[1] || "0");
+    let dmgAvg = 0;
+    for (const l of lines) {
+      if (/^(Physical|Elemental|Fire|Cold|Lightning|Chaos) Damage:/i.test(l)) {
+        for (const m of l.matchAll(/(\d+)\s*-\s*(\d+)/g)) dmgAvg += (+m[1] + +m[2]) / 2;
+      }
+    }
+    const isWeapon = aps > 0 && dmgAvg > 0;
+    const totalDps = isWeapon ? +(dmgAvg * aps).toFixed(1) : 0;
+    const freeAmmo = /not\s*\r?\n?\s*expend Ammunition/i.test(raw);
+    const proj = Number((raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (?:Projectile|Attack|Crossbow) Skills/i) || [])[1] || "0");
+    const effDps = isWeapon ? +(totalDps * (1 + proj * 0.11) * (freeAmmo ? 1.25 : 1)).toFixed(1) : 0;
+
+    const mods = [];
+    const rawLines = raw.split(/\r?\n/);
+    let pI = 0, sI = 0;
+    for (let i = 0; i < rawLines.length; i++) {
+      const hm = rawLines[i].trim().match(/^\{\s*(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
+      if (!hm) continue;
+      const isPre = hm[1].toLowerCase() === "prefix";
+      const tier = hm[3] ? +hm[3] : 0;
+      const sl = [];
+      let j = i + 1;
+      while (j < rawLines.length) {
+        const nx = rawLines[j].trim();
+        if (!nx || nx.startsWith("{") || nx.startsWith("----")) break;
+        sl.push(nx); j++;
+      }
+      const txt = sl.join(" / ").replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
+      mods.push({ kind: isPre ? `P${++pI}` : `S${++sI}`, tier, text: txt, spec: matchStat(txt, isWeapon) });
+    }
+    const tags = [];
+    if (isWeapon) tags.push(`${totalDps} DPS`, `${aps} APS`);
+    if (proj) tags.push(`+${proj} Proj Skills`);
+    if (freeAmmo) tags.push("Free Ammo Burst");
+    if (ilvl) tags.push(`ilvl ${ilvl}`);
+    return { itemClass, rarity, name, base, isWeapon, totalDps, effDps, mods, tags };
+  }
+
+  function syncHeight() {
+    const h = Math.ceil(card.getBoundingClientRect().height) + 6;
+    if (tauri && tauri.core) tauri.core.invoke("set_popup_height", { height: h }).catch(() => {});
+  }
+
+  document.getElementById("tradeBtn").onclick = () => {
+    let url = currentTradeUrl;
+    if (currentParsed && (currentParsed.rarity === "Rare" || currentParsed.rarity === "Magic")) {
+      const chks = [...document.querySelectorAll(".pop-chk:checked")].map(c => currentParsed.mods[+c.dataset.idx]?.spec).filter(Boolean);
+      if (chks.length) {
+        const q = { query: { status: { option: "online" }, stats: [{ type: "and", filters: chks.map(s => ({ id: s.id, value: { min: s.min } })) }] }, sort: { price: "asc" } };
+        url = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(currentLeague)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+      }
+    }
+    if (url) {
+      fetch(`${apiBase}/api/open-url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+      dismiss();
+    }
+  };
+
+  async function refresh() {
+    try {
+      const d = await (await fetch(`${apiBase}/api/popup-item`, { cache: "no-store" })).json();
+      if (!d || !d.ok || !d.raw || d.seq === lastSeq) return;
+      lastSeq = d.seq;
+      currentLeague = d.league || currentLeague;
+      const it = parseQuick(d.raw);
+      currentParsed = it;
+
+      const rarLow = it.rarity.toLowerCase();
+      card.className = "pop-card " + (rarLow === "unique" ? "rarity-unique" : (rarLow === "magic" ? "rarity-magic" : ""));
+      document.getElementById("popName").textContent = it.name;
+      document.getElementById("popBase").textContent = it.base || it.itemClass;
+
+      const vEl = document.getElementById("popVerdict");
+      if (it.isWeapon && d.equippedXbow && d.equippedXbow.totalDps > 0 && /crossbow/i.test(it.itemClass)) {
+        const eqDps = d.equippedXbow.totalDps;
+        const pct = ((it.effDps - eqDps) / eqDps) * 100;
+        vEl.textContent = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% Sustained DPS ${pct >= 2 ? "Upgrade" : pct <= -2 ? "Downgrade" : "Sidegrade"}`;
+        vEl.style.color = pct >= 2 ? "#8ad1a1" : pct <= -2 ? "#e88383" : "#e7c989";
+      } else {
+        vEl.textContent = `${it.rarity} ${it.itemClass}`;
+        vEl.style.color = "#e7c989";
+      }
+
+      document.getElementById("popTags").innerHTML = it.tags.map(t => `<span class="tag">${t}</span>`).join("");
+
+      const modsEl = document.getElementById("popMods");
+      if (it.mods.length && (it.rarity === "Rare" || it.rarity === "Magic")) {
+        modsEl.style.display = "flex";
+        modsEl.innerHTML = it.mods.map((m, idx) => {
+          const tc = m.tier === 1 ? "t1" : (m.tier === 2 ? "t2" : "");
+          return `<label class="mod-row">
+            ${m.spec ? `<input type="checkbox" class="pop-chk" data-idx="${idx}" checked />` : `<span style="width:13px;"></span>`}
+            <span class="mkind">${m.kind}</span>
+            <span style="flex:1;color:#eae2d3;">${m.text}</span>
+            ${m.tier ? `<span class="mtier ${tc}">T${m.tier}</span>` : ""}
+          </label>`;
+        }).join("");
+      } else {
+        modsEl.style.display = "none";
+      }
+
+      document.getElementById("popPrice").textContent = "Fetching live Exalted/Divine price…";
+      syncHeight();
+
+      const qs = new URLSearchParams({ name: it.name, type: it.base, rarity: it.rarity, itemClass: it.itemClass });
+      const pr = await (await fetch(`${apiBase}/api/price?${qs}`, { cache: "no-store" })).json();
+      currentTradeUrl = pr.tradeUrl || "";
+      document.getElementById("popPrice").textContent = pr.label || "Check Trade 2";
+      syncHeight();
+    } catch (_) {}
+  }
+
+  refresh();
+  setInterval(refresh, 220);
+})();
+</script>
+</body>
+</html>

@@ -691,17 +691,19 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
             } else {
                 Local::now().format("%H:%M:%S").to_string()
             };
-            live.recent_whispers.insert(
-                0,
-                WhisperEntry {
-                    ts: ts_use,
-                    from: from_who.clone(),
-                    message: w_msg.clone(),
-                    is_trade,
-                },
-            );
+            let w_entry = WhisperEntry {
+                ts: ts_use,
+                from: from_who.clone(),
+                message: w_msg.clone(),
+                is_trade,
+            };
+            live.recent_whispers.insert(0, w_entry.clone());
             live.recent_whispers.truncate(15);
             if !is_backfill {
+                if let Ok(mut aw) = rt.active_whisper.write() {
+                    let seq = aw.as_ref().map(|(s, _)| s + 1).unwrap_or(1);
+                    *aw = Some((seq, w_entry));
+                }
                 push_event(&mut live.recent_events, "whisper", format!("From {}: {}", from_who, w_msg), log_ts);
                 let short = if w_msg.chars().count() > 85 {
                     format!("{}...", w_msg.chars().take(82).collect::<String>())
