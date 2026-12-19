@@ -66,26 +66,28 @@
 <script>
 (async () => {
   const tauri = window.__TAURI__;
+  const inv = (tauri && tauri.core && tauri.core.invoke) || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
   let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
-  if (tauri && tauri.core) {
-    try {
-      const port = await tauri.core.invoke("get_api_port");
-      if (port) apiBase = `http://127.0.0.1:${port}`;
-    } catch (_) {}
+  async function apiCall(path, opts = {}) {
+    if (inv) {
+      const txt = await inv("local_api", { method: (opts.method || "GET").toUpperCase(), path, body: opts.body || null });
+      return JSON.parse(txt);
+    }
+    return (await fetch(`${apiBase}${path}`, { cache: "no-store", ...opts })).json();
   }
 
   let sender = "";
   let lastSeq = 0;
 
   function sendChat(command) {
-    fetch(`${apiBase}/api/send-chat`, {
+    apiCall("/api/send-chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ command })
     }).catch(() => {});
   }
   function dismiss() {
-    fetch(`${apiBase}/api/whisper-bar`, { method: "POST" }).catch(() => {});
+    apiCall("/api/whisper-bar", { method: "POST" }).catch(() => {});
     if (tauri && tauri.core) tauri.core.invoke("hide_whisper").catch(() => {});
   }
 
@@ -96,7 +98,7 @@
 
   async function poll() {
     try {
-      const d = await (await fetch(`${apiBase}/api/whisper-bar`, { cache: "no-store" })).json();
+      const d = await apiCall("/api/whisper-bar");
       if (d && d.ok && d.whisper && d.seq !== lastSeq) {
         lastSeq = d.seq;
         sender = d.whisper.from || "";

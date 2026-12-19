@@ -151,12 +151,14 @@
 <script>
 (async () => {
   const tauri = window.__TAURI__;
+  const inv = (tauri && tauri.core && tauri.core.invoke) || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
   let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
-  if (tauri && tauri.core) {
-    try {
-      const port = await tauri.core.invoke("get_api_port");
-      if (port) apiBase = `http://127.0.0.1:${port}`;
-    } catch (_) {}
+  async function apiCall(path, opts = {}) {
+    if (inv) {
+      const txt = await inv("local_api", { method: (opts.method || "GET").toUpperCase(), path, body: opts.body || null });
+      return JSON.parse(txt);
+    }
+    return (await fetch(`${apiBase}${path}`, { cache: "no-store", ...opts })).json();
   }
 
   const card = document.getElementById("popCard");
@@ -271,14 +273,14 @@
       }
     }
     if (url) {
-      fetch(`${apiBase}/api/open-url`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
+      apiCall("/api/open-url", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }) }).catch(() => {});
       dismiss();
     }
   };
 
   async function refresh() {
     try {
-      const d = await (await fetch(`${apiBase}/api/popup-item`, { cache: "no-store" })).json();
+      const d = await apiCall("/api/popup-item");
       if (!d || !d.ok || !d.raw || d.seq === lastSeq) return;
       lastSeq = d.seq;
       currentLeague = d.league || currentLeague;
@@ -323,7 +325,7 @@
       syncHeight();
 
       const qs = new URLSearchParams({ name: it.name, type: it.base, rarity: it.rarity, itemClass: it.itemClass });
-      const pr = await (await fetch(`${apiBase}/api/price?${qs}`, { cache: "no-store" })).json();
+      const pr = await apiCall(`/api/price?${qs}`);
       currentTradeUrl = pr.tradeUrl || "";
       document.getElementById("popPrice").textContent = pr.label || "Check Trade 2";
       syncHeight();

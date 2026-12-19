@@ -13,6 +13,9 @@ use crate::log_parser::{backfill_initial_log, poll_background_log, poll_clipboar
 use crate::paths::{build_app_paths, discover_client_log, load_config, load_persisted_state};
 use crate::state::{AppRuntime, HudState, LogParserContext, PriceCache, SharedRuntime};
 use crate::win32_bridge::HotkeyAction;
+use axum::body::Body;
+use axum::http::{Method, Request};
+use http_body_util::BodyExt;
 use once_cell::sync::OnceCell;
 use serde_json::json;
 use std::net::SocketAddr;
@@ -22,12 +25,41 @@ use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
+use tower::ServiceExt;
 
 struct ManagedRuntime(SharedRuntime);
 
 #[tauri::command]
 fn get_api_port(rt: tauri::State<'_, ManagedRuntime>) -> u16 {
     rt.0.api_port.load(Ordering::Relaxed)
+}
+
+/// Zero-CORS, zero-PNA in-memory dispatch straight into our local Axum router!
+#[tauri::command]
+async fn local_api(
+    rt: tauri::State<'_, ManagedRuntime>,
+    method: String,
+    path: String,
+    body: Option<String>,
+) -> Result<String, String> {
+    let m = Method::from_bytes(method.as_bytes()).unwrap_or(Method::GET);
+    let mut builder = Request::builder().method(m).uri(&path);
+    let req_body = if let Some(b) = body {
+        builder = builder.header("content-type", "application/json");
+        Body::from(b)
+    } else {
+        Body::empty()
+    };
+    let req = builder.body(req_body).map_err(|e| e.to_string())?;
+    let router = build_router(rt.0.clone());
+    let resp = router.oneshot(req).await.map_err(|e| e.to_string())?;
+    let bytes = resp
+        .into_body()
+        .collect()
+        .await
+        .map_err(|e| e.to_string())?
+        .to_bytes();
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 #[tauri::command]
@@ -534,6 +566,9 @@ pub fn run() {
                 })
                 .build(app)?;
 
+            // Guarantee main window displays cleanly even if launched from a hidden parent shell
+            show_main_window(app.handle());
+
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -551,6 +586,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_api_port,
+            local_api,
             set_overlay_height,
             set_popup_height,
             hide_popup,

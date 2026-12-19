@@ -168,12 +168,11 @@
 <script>
 (async () => {
   const tauri = window.__TAURI__;
+  const inv = (tauri && tauri.core && tauri.core.invoke) || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
   let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
-  if (tauri && tauri.core) {
-    try {
-      const port = await tauri.core.invoke("get_api_port");
-      if (port) apiBase = `http://127.0.0.1:${port}`;
-    } catch (_) {}
+  async function apiGet(path) {
+    if (inv) return JSON.parse(await inv("local_api", { method: "GET", path, body: null }));
+    return (await fetch(`${apiBase}${path}`, { cache: "no-store" })).json();
   }
 
   const card = document.getElementById("hudCard");
@@ -203,7 +202,7 @@
 
   async function pollHud() {
     try {
-      const d = await (await fetch(`${apiBase}/api/hud`, { cache: "no-store" })).json();
+      const d = await apiGet("/api/hud");
       const now = Date.now();
       isUnlocked = !!d.moveMode;
       card.classList.toggle("unlocked", isUnlocked);

@@ -207,12 +207,33 @@
 
   let isLocalBridge = false;
   let API_BASE = "";
-  const isTauriApp = !!(window.__TAURI__ && window.__TAURI__.core);
+  function getTauriInvoke() {
+    if (window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === "function") {
+      return window.__TAURI__.core.invoke;
+    }
+    if (window.__TAURI_INTERNALS__ && typeof window.__TAURI_INTERNALS__.invoke === "function") {
+      return window.__TAURI_INTERNALS__.invoke;
+    }
+    return null;
+  }
+  const isTauriApp = !!(getTauriInvoke() || /tauri\.localhost/i.test(window.location.href));
   const apiUrl = (path) => `${API_BASE}${path}`;
+  async function apiFetch(path, opts = {}) {
+    const inv = getTauriInvoke();
+    if (inv) {
+      const txt = await inv("local_api", {
+        method: (opts.method || "GET").toUpperCase(),
+        path,
+        body: opts.body != null ? String(opts.body) : null
+      });
+      return { ok: true, json: async () => JSON.parse(txt), text: async () => txt };
+    }
+    return fetch(apiUrl(path), opts);
+  }
   function openExternalUrl(url) {
     if (!url) return;
     if (isTauriApp && isLocalBridge) {
-      fetch(apiUrl("/api/open-url"), {
+      apiFetch("/api/open-url", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url })
@@ -478,6 +499,7 @@
     const availH = Math.max(220, r.height - pad * 2);
     const nextZoom = Math.max(0.055, Math.min(0.46, Math.min(availW / spanX, availH / spanY)));
     setCameraTarget((minX + maxX) / 2, (minY + maxY) / 2, nextZoom, smooth);
+    treeState.initializedCamera = true;
   }
 
   function focusStep(step, smooth = true) {
@@ -2337,7 +2359,7 @@
     if (!isLocalBridge || !item) return;
     try {
       const qs = new URLSearchParams({ name: item.name || "", type: item.base || "", rarity: item.rarity || "", itemClass: item.itemClass || "" });
-      const p = await (await fetch(apiUrl(`/api/price?${qs}`), { cache: "no-store" })).json();
+      const p = await (await apiFetch(`/api/price?${qs}`, { cache: "no-store" })).json();
       if (state.lastEvaluated && state.lastEvaluated.raw === item.raw) {
         state.lastEvaluated.price = p;
         saveState(); renderGear(); syncHud();
@@ -3041,7 +3063,7 @@
     for (const s of GEAR_SLOTS) {
       if (state.equippedGear[s.key]) compactGear[s.key] = compactItemForState(state.equippedGear[s.key]);
     }
-    fetch(apiUrl("/api/hud"), {
+    apiFetch("/api/hud", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -3158,32 +3180,47 @@
   // LOCAL BRIDGE CONNECTION & LIVE POLLING
   // =========================================================================
   let fileOffset = 0;
+  let bridgeRetryCount = 0;
   async function connectBridge() {
-    if (isTauriApp) {
+    const inv = getTauriInvoke();
+    if (inv) {
       try {
-        const port = await window.__TAURI__.core.invoke("get_api_port");
+        const port = await inv("get_api_port");
         if (port) API_BASE = `http://127.0.0.1:${port}`;
       } catch (_) {
         API_BASE = "http://127.0.0.1:8765";
       }
+    } else if (/tauri\.localhost/i.test(window.location.href)) {
+      API_BASE = "http://127.0.0.1:8765";
     } else if (!/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(window.location.href)) {
       return;
     }
     try {
-      const info = await (await fetch(apiUrl("/api/status"), { cache: "no-store" })).json();
-      if (!info || !info.ok) return;
+      const info = await (await apiFetch("/api/status", { cache: "no-store" })).json();
+      if (!info || !info.ok) throw new Error("status not ok");
       isLocalBridge = true;
       liveStatusInfo = info;
       renderTopbarAutomations();
 
-      const [treeRes, buildRes, lgRes, stRes, ovRes, chRes] = await Promise.all([
-        fetch(apiUrl("/api/tree"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        fetch(apiUrl("/api/build"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        fetch(apiUrl("/api/league"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        fetch(apiUrl("/api/state"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        fetch(apiUrl("/api/overrides"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        fetch(apiUrl("/api/config-health"), { cache: "no-store" }).then(r => r.json()).catch(() => null)
+      // Load local instant endpoints first (<5ms!) so the Skill Tree renders immediately without waiting on remote pricing
+      const [treeRes, buildRes, stRes, ovRes, chRes] = await Promise.all([
+        apiFetch("/api/tree", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/build", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/overrides", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/config-health", { cache: "no-store" }).then(r => r.json()).catch(() => null)
       ]);
+
+      // Fetch live league pricing asynchronously in background (never blocks tree!)
+      apiFetch("/api/league", { cache: "no-store" }).then(r => r.json()).then(lgRes => {
+        if (lgRes && lgRes.league) {
+          const lp = document.getElementById("leaguePill");
+          if (lp) {
+            lp.style.display = "inline-flex";
+            lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(lgRes.divinePrice)} Ex</span>`;
+          }
+        }
+      }).catch(() => {});
 
       if (treeRes && treeRes.ok) {
         liveTreeData = treeRes;
@@ -3195,11 +3232,6 @@
         }
       }
       if (buildRes && buildRes.ok) liveBuildData = buildRes;
-      if (lgRes && lgRes.league) {
-        const lp = document.getElementById("leaguePill");
-        lp.style.display = "inline-flex";
-        lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(lgRes.divinePrice)} Ex</span>`;
-      }
       if (stRes) {
         liveServerState = stRes;
         if (stRes.character) {
@@ -3249,14 +3281,14 @@
         document.getElementById("wsLegendSpan").style.display = "inline";
       }
       resizeTreeCanvas();
-      if (!treeState.initializedCamera) { treeState.initializedCamera = true; focusNextPassiveNode(false); }
+      if (!treeState.initializedCamera) { focusNextPassiveNode(false); }
       renderAll();
       syncHud();
 
       // Stream Client.txt tail
       setInterval(async () => {
         try {
-          const d = await (await fetch(apiUrl(`/api/tail?offset=${fileOffset}`), { cache: "no-store" })).json();
+          const d = await (await apiFetch(`/api/tail?offset=${fileOffset}`, { cache: "no-store" })).json();
           if (d.text) processLogChunk(d.text, false);
           if (typeof d.nextOffset === "number") fileOffset = d.nextOffset;
         } catch (_) {}
@@ -3265,7 +3297,7 @@
       // Fast FIFO Clipboard poll (300ms)
       setInterval(async () => {
         try {
-          const c = await (await fetch(apiUrl("/api/clipboard"), { cache: "no-store" })).json();
+          const c = await (await apiFetch("/api/clipboard", { cache: "no-store" })).json();
           if (c && c.changed) {
             const batch = (Array.isArray(c.items) && c.items.length) ? c.items : (c.text ? [c.text] : []);
             for (const raw of batch) {
@@ -3279,7 +3311,7 @@
       // Overlay action queue poll (500ms)
       setInterval(async () => {
         try {
-          const a = await (await fetch(apiUrl("/api/actions"), { cache: "no-store" })).json();
+          const a = await (await apiFetch("/api/actions", { cache: "no-store" })).json();
           for (const act of (a && a.actions) || []) {
             if (act.action === "set_scan_mode") {
               scanMode = !!act.value;
@@ -3302,7 +3334,7 @@
         try {
           const prevQ = (liveServerState && liveServerState.character) ? Number(liveServerState.character.questPassivePoints || 0) : 0;
           const prevL = state.level;
-          const st = await (await fetch(apiUrl("/api/state"), { cache: "no-store" })).json();
+          const st = await (await apiFetch("/api/state", { cache: "no-store" })).json();
           if (st) {
             liveServerState = st;
             const newL = st.character && st.character.level ? Number(st.character.level) : prevL;
@@ -3332,7 +3364,7 @@
       // Periodic /api/status heartbeat (15s) to refresh Client.txt size & lastModifiedUtc
       setInterval(async () => {
         try {
-          const infoFresh = await (await fetch(apiUrl("/api/status"), { cache: "no-store" })).json();
+          const infoFresh = await (await apiFetch("/api/status", { cache: "no-store" })).json();
           if (infoFresh && infoFresh.ok) {
             liveStatusInfo = infoFresh;
             renderTopbarAutomations();
@@ -3342,7 +3374,15 @@
       }, 15000);
 
       setInterval(syncHud, 2000);
-    } catch (_) {}
+    } catch (err) {
+      if (bridgeRetryCount < 25) {
+        bridgeRetryCount++;
+        setTimeout(connectBridge, 450);
+      } else {
+        const dir = document.getElementById("treeNextDirective");
+        if (dir) dir.innerHTML = `<div class="muted">Reconnect error: ${escHtml(String(err || "Engine unreachable"))}</div>`;
+      }
+    }
   }
 
   // 1-second UI tick for instance timer, town ratio & boss banner expiration
@@ -3399,7 +3439,7 @@
     if (liveServerState && liveServerState.character) liveServerState.character.vendorCheckPending = false;
     renderTopbarAutomations();
     if (isLocalBridge) {
-      fetch(apiUrl("/api/action"), {
+      apiFetch("/api/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "copy_vendor_regex" })
@@ -3455,7 +3495,7 @@
     btn.classList.add("spinning");
     btn.disabled = true;
     try {
-      const r = await (await fetch(apiUrl("/api/rescan"), { method: "POST", cache: "no-store" })).json();
+      const r = await (await apiFetch("/api/rescan", { method: "POST", cache: "no-store" })).json();
       if (r && r.ok) {
         if (r.status) liveStatusInfo = r.status;
         if (r.build && r.build.ok) liveBuildData = r.build;
@@ -3490,7 +3530,7 @@
 
   document.getElementById("moveHudBtn").onclick = () => {
     if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
-    fetch(apiUrl("/api/action"), {
+    apiFetch("/api/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "toggle_move_mode" })
@@ -3535,7 +3575,7 @@
     btn.textContent = scanMode ? "Scanning (F6): ON — Hover Gear" : "Scan Loadout (F6): OFF";
     btn.classList.toggle("active", scanMode);
     if (isLocalBridge) {
-      fetch(apiUrl("/api/action"), {
+      apiFetch("/api/action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "toggle_scan_mode", value: scanMode })
@@ -3544,7 +3584,7 @@
   };
   document.getElementById("importRecentGearBtn").onclick = async () => {
     if (isLocalBridge) {
-      try { liveServerState = await (await fetch(apiUrl("/api/state"), { cache: "no-store" })).json(); } catch (_) {}
+      try { liveServerState = await (await apiFetch("/api/state", { cache: "no-store" })).json(); } catch (_) {}
     }
     importRecentLoadout(false);
   };
@@ -3574,7 +3614,7 @@
     const btn = document.getElementById("importPobBtn");
     btn.disabled = true; btn.textContent = "Decoding...";
     try {
-      const r = await (await fetch(apiUrl("/api/pob-import"), {
+      const r = await (await apiFetch("/api/pob-import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code })
@@ -3596,7 +3636,7 @@
     applyPobImportData(null);
     document.getElementById("pobCodeInput").value = "";
     if (isLocalBridge) {
-      fetch(apiUrl("/api/pob-import"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).catch(() => {});
+      apiFetch("/api/pob-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).catch(() => {});
     }
     showToast("Cleared PoB2 diff — back to step guide.");
   };
@@ -3639,7 +3679,7 @@
       campaignSalvage: document.getElementById("ovSalvage").checked
     };
     try {
-      await fetch(apiUrl("/api/overrides"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      await apiFetch("/api/overrides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
     } catch (_) {}
   };
@@ -3648,7 +3688,7 @@
     pickLogBtn.onclick = async () => {
       if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
       try {
-        const r = await (await fetch(apiUrl("/api/pick-client-log"), { method: "POST" })).json();
+        const r = await (await apiFetch("/api/pick-client-log", { method: "POST" })).json();
         if (r && r.ok) {
           showToast(`Connected Client.txt: ${r.path}`);
           const rs = document.getElementById("rescanNowBtn");
@@ -3661,13 +3701,13 @@
   if (openDocsBtn) {
     openDocsBtn.onclick = () => {
       if (!isLocalBridge) return;
-      fetch(apiUrl("/api/open-docs-folder"), { method: "POST" }).catch(() => {});
+      apiFetch("/api/open-docs-folder", { method: "POST" }).catch(() => {});
     };
   }
 
   document.getElementById("backupConfigBtn").onclick = async () => {
     try {
-      const r = await (await fetch(apiUrl("/api/backup-config"), { method: "POST" })).json();
+      const r = await (await apiFetch("/api/backup-config", { method: "POST" })).json();
       showToast(r.ok ? "INI backup saved" : "Backup failed");
     } catch (_) {}
   };
@@ -3710,6 +3750,21 @@
     if (d1) d1.innerHTML = window.ARC_ICONS.divider;
     const d2 = document.getElementById("divRouteSlot");
     if (d2) d2.innerHTML = window.ARC_ICONS.divider;
+  }
+
+  // Keep Passive Tree canvas sized & centered whenever window appears or resizes
+  if (typeof ResizeObserver !== "undefined" && treeWrap) {
+    new ResizeObserver(() => {
+      const r = treeWrap.getBoundingClientRect();
+      if (r.width > 40 && r.height > 40) {
+        resizeTreeCanvas();
+        if (liveTreeData && !treeState.initializedCamera) {
+          focusNextPassiveNode(false);
+        } else {
+          drawTree();
+        }
+      }
+    }).observe(treeWrap);
   }
 
   // Initialize UI

@@ -56,7 +56,17 @@ mod imp {
             if handle.is_null() {
                 return true;
             }
-            GetLastError() != ERROR_ALREADY_EXISTS
+            if GetLastError() == ERROR_ALREADY_EXISTS {
+                let title = to_wide_null("ARC Overdrive — PoE 2 Companion");
+                let existing = FindWindowW(null(), title.as_ptr());
+                if !existing.is_null() {
+                    windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(existing, 5);
+                    windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(existing, 9);
+                    SetForegroundWindow(existing);
+                }
+                return false;
+            }
+            true
         }
     }
 
