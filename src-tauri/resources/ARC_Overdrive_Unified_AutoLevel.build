@@ -1,0 +1,1900 @@
+{
+  "name": "ARC Overdrive 1.0 - Unified Auto-Level 1-100 (Mercenary)",
+  "author": "ARC Raiders 1.0 Planner (Verified PoE 2 1.0)",
+  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE // MAX ATTACK SPEED GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{Self-evolving single-file build using native level_interval brackets, Weapon Set I/II auto-swap, chase Unique badges, and 1.0 crafting notes.}\n\n<b>{<rgb(69, 217, 230)>{1.0 COMBAT LOOP (BACKGROUND RELOAD + NO OVERHEAT)}}\n<rgb(242, 235, 218)>{\u2022 Set I (Map Clear): Hold Rapid Shot \u2014 full-auto clear (never overheats in 1.0!).}\n<rgb(242, 235, 218)>{\u2022 Set II (Boss Melt): Tap Galvanic Rounds (Shock) -> hold Shockburst Shards -> Emergency Reload.}\n<rgb(96, 238, 142)>{\u2022 0-Button Overdrive: Electrocute + Pin -> Combat Frenzy -> Charge Regulation -> Combat Prowess!}\n\n<b>{<rgb(244, 89, 94)>{ONE-CROSSBOW WEAPON LOCK TRICK (DO THIS!)}}\n<rgb(242, 235, 218)>{Open Inventory -> RIGHT-CLICK the lock icon on Weapon I/II to share your BEST Crossbow on BOTH sets. Bind Rapid Shot = Set I, Shockburst = Set II for instant 0ms tree swap!}\n\n<b>{<rgb(245, 197, 24)>{ACT 1-4 MUST-DO CHECKPOINTS (LVL 11+ ROUTE)}}\n<rgb(242, 235, 218)>{\u2022 Act 1: Renly Salvage Bench (Ogham Village) | Varric Reforging Bench (Mausoleum -> Crimson Copper upgrades leveling Xbow +1 tier!) | Freythorn (+30 Spirit).}\n<rgb(242, 235, 218)>{\u2022 Act 3: Sandswept Marsh (Free Lesser Jeweller's = 4-link!) | Azak Bog (+30 Spirit).}\n<rgb(242, 235, 218)>{\u2022 Act 4: Kingsmarch Ange -> Singing Caverns (FREE Shoreline Hideout!) | Isle of Kin (2nd Lesser Jeweller's + Blank Greater Rune -> trade Dannig for Greater Rune of Alacrity!) | Journey's End (+2 Weapon Set pts).}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills\"}",
+  "ascendancy": "Mercenary3",
+  "passives": [
+    {
+      "id": "armour_and_evasion2",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "strength34",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength33_",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength32",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength35",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength36",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength37",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "crossbow27",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "crossbow29",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core: +15% Bolt Speed & +20% Crossbow Damage}}"
+    },
+    {
+      "id": "strength38",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "armour_and_evasion4",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "armour_and_evasion13",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Defence: Armour & Evasion scaling}}"
+    },
+    {
+      "id": "attributes30_",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity13",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "movement_speed8_",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "movement_speed11",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +8% Attack Speed & +4% Move Speed on Kill}}"
+    },
+    {
+      "id": "strength39_",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength40_",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength50",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "life_leech5_",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "life_leech3",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "life_leech14",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{CORE SPEED: +15% Attack Speed while Leeching Life!}}"
+    },
+    {
+      "id": "life_leech4",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "life_leech11",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "life_leech13",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Sustain: Life Leech + Armour/Evasion while Leeching}}"
+    },
+    {
+      "id": "movement_speed6",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "dexterity73",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "attributes46",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "crossbow11",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow12",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow13",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{CORE RELOAD: +40% Crossbow Reload Speed}}"
+    },
+    {
+      "id": "attributes42",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength82",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity79",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength81",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity77",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "crossbow1",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow2",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow3",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow14",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Ammo: 30% chance not to expend bolts after reload}}"
+    },
+    {
+      "id": "mastery_crossbow_6418",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "crossbow26",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Reload: 30% chance for INSTANT reload}}"
+    },
+    {
+      "id": "strength79",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength76",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "accuracy14",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy6",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy17",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{OVERDRIVE ENGINE: +12% Skill Speed for 8s whenever Charge Regulation passively consumes a Frenzy Charge (100% uptime, 0 buttons!)}}"
+    },
+    {
+      "id": "dexterity30_",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity29",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity28",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "strength43",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity33",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity31",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity23_",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "ranger_huntress_notable1",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +4% Move Speed, +20% Evasion, +10 Dex}}"
+    },
+    {
+      "id": "accuracy8",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy18",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy9",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "ranger_huntress_notable2",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +6% Attack Speed, +10% Proj Speed, +10 Dex}}"
+    },
+    {
+      "id": "evasion4",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "evasion39",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Mobility: -3% Move Penalty while firing + Evasion}}"
+    },
+    {
+      "id": "dexterity22",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity21",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity20",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "attributes29",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "accuracy37",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy38",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy39",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "accuracy40",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +6% Attack Speed, +8% Proj Speed, +12% Accuracy}}"
+    },
+    {
+      "id": "dexterity34",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "evasion19",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "evasion30",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Mobility: -5% Move Penalty while firing + 20% Evasion}}"
+    },
+    {
+      "id": "evasion17_",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "evasion31",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +3% Move Speed + 30% Evasion}}"
+    },
+    {
+      "id": "dexterity19",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity36",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity38",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity39",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "attack_speed57",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "attack_speed59",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "attack_speed60_",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Speed: +6% Attack Speed + 30% Evasion on Hit}}"
+    },
+    {
+      "id": "attributes60",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "dexterity71",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "attributes47",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(or +5 Strength if needed for Crossbow/Armour)}}"
+    },
+    {
+      "id": "elemental_attacks1",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "elemental_attacks2",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "elemental_attacks3",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "elemental_attacks4",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "elemental_attacks10",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Damage: 15% Elemental Resistance Penetration (works for BOTH Fire & Lightning!)}}"
+    },
+    {
+      "id": "armour_break28",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "armour_break29",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "armour_break37",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "jewel_slot1986",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CORE JEWEL SOCKET (LVL 35+)}}}\n<b>{<rgb(96, 238, 142)>{1.0 Best Stats (No generic crit on 1.0 jewels!):}}\n<rgb(242, 235, 218)>{1. Increased Attack Speed with Crossbows / Increased Reload Speed}\n<rgb(242, 235, 218)>{2. Increased Projectile / Attack / Lightning Damage}\n<rgb(242, 235, 218)>{3. Maximum Life, Elemental Penetration, or Shock Magnitude}\n<s>{<rgb(69, 217, 230)>{1.0 Craft Tip: Use Raw Bloodstone Forgemarks to reroll & fracture bad lines on rare jewels!}}"
+    },
+    {
+      "id": "dexterity64",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Pick +5 Dexterity (or +5 Strength if needed to equip Crossbow/Armour)}"
+    },
+    {
+      "id": "attributes19",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Pick +5 Dexterity (or +5 Strength if needed to equip Crossbow/Armour)}"
+    },
+    {
+      "id": "slow_mitigation9",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "slow_mitigation12",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "slow_mitigation13",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "slow_mitigation16",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): -5% Move Penalty + 12% chance for +2 Projectiles while moving!}"
+    },
+    {
+      "id": "slow_mitigation10_",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "slow_mitigation11",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "slow_mitigation15",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): +50% Attack Damage while moving + -5% Move Penalty!}"
+    },
+    {
+      "id": "projectiles4__",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "projectiles28_",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): +15% Projectile Damage + terrain Chain}"
+    },
+    {
+      "id": "projectiles16",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "projectiles23",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): +15% Pierce + 15% Projectile Damage for fast clear}"
+    },
+    {
+      "id": "attributes107",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "attributes104",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "attributes102",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "attributes100_",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): +5% Movement Speed (you have 10+ Green Supports!)}"
+    },
+    {
+      "id": "fire_penetration5",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "fire_penetration2",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "fire_penetration22",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): 18% Fire Resistance Penetration!}"
+    },
+    {
+      "id": "fire56",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "fire55",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "fire57",
+      "weapon_set": 1,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{WEAPON SET 1 (Rapid Shot): +16% Fire Damage & +16% Attack Damage}"
+    },
+    {
+      "id": "crossbow18",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +25% Crossbow Dmg per ammo type fired (+50-75% Dmg!)}"
+    },
+    {
+      "id": "exploiting_elemental_ailments8",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "exploiting_elemental_ailments10",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +33% Hit Damage vs Shocked/Electrocuted bosses!}"
+    },
+    {
+      "id": "elemental_attacks9",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +50% Elemental Attack Dmg for 8s after using a Flask!}"
+    },
+    {
+      "id": "enemies_on_low_life1",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "enemies_on_low_life2",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "enemies_on_low_life11",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +60% Hit Damage vs Low-Life bosses!}"
+    },
+    {
+      "id": "elemental28",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration11",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration9",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration13",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration26__",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): 15% Lightning Resistance Penetration + 10 Dex!}"
+    },
+    {
+      "id": "armour_and_evasion42_",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "armour_and_evasion39",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "armour_and_evasion41",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +4% Attack Speed + Lightning Mitigation}"
+    },
+    {
+      "id": "attributes36",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Pick +5 Dexterity (or +5 Strength if needed to equip Crossbow/Armour)}"
+    },
+    {
+      "id": "dexterity12_",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Pick +5 Dexterity (or +5 Strength if needed to equip Crossbow/Armour)}"
+    },
+    {
+      "id": "projectiles26",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "projectiles27",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "projectiles29",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +25% Projectile Hit Damage within 2m (stacks with Close Combat II!)}"
+    },
+    {
+      "id": "elemental_attacks6",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "elemental_attacks8",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{WEAPON SET 2 (Shockburst Bossing): +20% Elemental Attack Damage + 5% Phys taken as Ele}"
+    },
+    {
+      "id": "AscendancyMercenary3Small7_",
+      "weapon_set": 0,
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial (Act 2): 4% reduced Attribute Requirements}}"
+    },
+    {
+      "id": "AscendancyMercenary3Notable3",
+      "weapon_set": 0,
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded - Keep GREEN supports most numerous for 40% LESS Move Speed Penalty while shooting!}}"
+    },
+    {
+      "id": "AscendancyMercenary3Small3",
+      "weapon_set": 0,
+      "level_interval": [
+        38,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{2nd Trial (Act 3): 4% reduced Attribute Requirements}}"
+    },
+    {
+      "id": "AscendancyMercenary3Notable7",
+      "weapon_set": 0,
+      "level_interval": [
+        38,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{2nd Trial: Integrated Efficiency - +6% Skill Speed per connected GREEN support (+30% Skill Speed on Rapid Shot!)}}"
+    },
+    {
+      "id": "AscendancyMercenary3Small1",
+      "weapon_set": 0,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{3rd Trial: +2% Quality of all Skills}}"
+    },
+    {
+      "id": "AscendancyMercenary3Notable1_",
+      "weapon_set": 0,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{3rd Trial: Essence of Virtue - Grants FREE 0-Spirit Virtuous Barrier defensive shield!}}"
+    },
+    {
+      "id": "AscendancyMercenary3Small4",
+      "weapon_set": 0,
+      "level_interval": [
+        70,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: +2% Quality of all Skills}}"
+    },
+    {
+      "id": "AscendancyMercenary3Notable4",
+      "weapon_set": 0,
+      "level_interval": [
+        70,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: Advanced Thaumaturgy - Rapid Shot gains +20%+ MORE Attack Speed from Gem Quality AND Charge Regulation gains bonus Damage per Charge!}}"
+    }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gem/SkillGemPermafrostBolts",
+      "level_interval": [
+        1,
+        22
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{ACT 1-2 CLEAR (Lvl 1-22)}}}\n<rgb(242, 235, 218)>{Freeze packs safely until Rapid Shot unlocks at Level 14 (Tier 5 Uncut Gem).}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempo",
+          "level_interval": [
+            1,
+            22
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (Tier 1)} Faster firing & freezes}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemScattershot",
+          "level_interval": [
+            1,
+            22
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (Tier 1)} Extra bolts for wide pack freezes}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemFragmentationRounds",
+      "level_interval": [
+        1,
+        24
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{ACT 1-2 BOSS NUKE (Lvl 1-24)}}}\n<rgb(242, 235, 218)>{Freeze bosses with Permafrost Bolts, then blast them with this to shatter!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gem/SupportGemDoubleBarrel",
+          "level_interval": [
+            1,
+            24
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (Tier 1)} Extra bolt loaded}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmament",
+          "level_interval": [
+            1,
+            24
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (Tier 1)} Early elemental damage}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemFrostBomb",
+      "level_interval": [
+        1,
+        24
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{ACT 1-2 BOSS HELPER (Lvl 1-24)}}}\n<rgb(242, 235, 218)>{Drop under Act 1-2 bosses to strip Cold Res before shattering.}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffect",
+          "level_interval": [
+            1,
+            24
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemRapidShot",
+      "level_interval": [
+        14,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{MAIN FULL-AUTO MINIGUN - BIND TO WEAPON SET I}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 14 (Tier 5) | 550% base AS | NO Overheat in 1.0!}\n<rgb(242, 235, 218)>{Push to 20% Quality ASAP for Gemling Advanced Thaumaturgy (+20%+ MORE AS). All 5 endgame supports are GREEN = +30% Skill Speed!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempo",
+          "level_interval": [
+            14,
+            44
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (Early #1)} Auto-upgrades to Rapid Attacks II at Lvl 45}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempoTwo",
+          "level_interval": [
+            45,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#1)} Max Attack Speed}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemAmmoConservation",
+          "level_interval": [
+            14,
+            44
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (Early #2)} Auto-upgrades to Ammo Conservation II at Lvl 45}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemAmmoConservationTwo",
+          "level_interval": [
+            45,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#2)} Endless bullet hose}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemStreamlinedRounds",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#3)} Huge Attack Speed & magazine size}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMomentum",
+          "level_interval": [
+            20,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#4)} Free MORE damage while run-and-gunning}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemNimbleReload",
+          "level_interval": [
+            30,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#5)} Fast reloads cancel Streamlined penalty}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemShockburstRounds",
+      "level_interval": [
+        14,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{PACK CLEAR + BOSS SHOCK/ELECTROCUTE - BIND TO WEAPON SET II}}}\n<rgb(242, 235, 218)>{Chains lightning across packs AND Shocks + Electrocuted bosses (auto-triggering Combat Frenzy -> Charge Regulation)!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemElectrocute",
+          "level_interval": [
+            24,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#1 KEY)} Triggers Combat Frenzy + stun-locks rares/bosses}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemChainTwo",
+          "level_interval": [
+            14,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Chains across packs}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPierceTwo",
+          "level_interval": [
+            20,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Pierces frontline mobs}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemLightningExposure",
+          "level_interval": [
+            30,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Strips boss Lightning Res}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemLastingShock",
+          "level_interval": [
+            24,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Longer Shock window for Shockburst}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemGalvanicShards",
+      "level_interval": [
+        31,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{PINNACLE BOSS MELTER - BIND TO WEAPON SET II}}}\n<rgb(245, 197, 24)>{3-STEP BOSS NUKE:} <rgb(242, 235, 218)>{1) Galvanic Rounds (Shock) -> 2) Emergency Reload + Life Flask -> 3) Hold Shockburst point-blank!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempo",
+          "level_interval": [
+            31,
+            54
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (Early #1)} Upgrade to Rapid Attacks II at Lvl 55}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMartialTempoTwo",
+          "level_interval": [
+            55,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#1)} Max Attack Speed}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemFreshClip",
+          "level_interval": [
+            31,
+            64
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (Early #2)} Upgrade to Rapid Clip at Lvl 65}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemFreshClipTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (#2)} +2% MORE dmg per bolt reloaded in past 4s!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
+          "level_interval": [
+            31,
+            64
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (Early #3)} Upgrade to Elemental Confluence at Lvl 65}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentThree",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (#3)} +20% MORE Ele + 5% MORE per Ailment (+35% MORE!)}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemNimbleReload",
+          "level_interval": [
+            35,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#4)} Keeps Rapid Clip stacked}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemCloseCombatTwo",
+          "level_interval": [
+            45,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (#5)} Huge point-blank boss multiplier}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemEmergencyReload",
+      "level_interval": [
+        41,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST BUTTON - BOTH SETS I & II}}}\n<rgb(242, 235, 218)>{Instant reload + Empowered ammo. Tap right before holding Shockburst Shards on bosses.}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemSecondWind",
+          "level_interval": [
+            41,
+            60
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Extra charge}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemSecondWindTwo",
+          "level_interval": [
+            61,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Extra charge + faster cooldown}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemHeraldOfThunder",
+      "level_interval": [
+        10,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit - Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. Turn on as soon as you beat King in the Mists!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrecisionTwo",
+          "level_interval": [
+            14,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Free Accuracy + Green support count}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemCannibalismTwo",
+          "level_interval": [
+            45,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED} Life on Kill sustain in maps}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemWindDancer",
+      "level_interval": [
+        18,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(96, 238, 142)>{SPIRIT BUFF #2 (30 Spirit - Act 3 Azak Bog = 60 Spirit)}}}\n<rgb(242, 235, 218)>{Huge scaling Evasion + automatically Pins & Blinds melee rushers.}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemPin",
+          "level_interval": [
+            18,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Pins rushers AND feeds Combat Frenzy!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemBlind",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Blinds nearby attackers}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemCombatFrenzy",
+      "level_interval": [
+        26,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #1 (30 Spirit - Act 5 = 90 Spirit, 0 Buttons!)}}}\n<rgb(242, 235, 218)>{Auto-prints Frenzy Charges whenever Galvanic Rounds Electrocuted or Wind Dancer Pins enemies.}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gem/SupportGemTwofold",
+          "level_interval": [
+            26,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Stronger Frenzy uptime}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemCullingStrike",
+          "level_interval": [
+            35,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Keeps Green supports dominant}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gem/SkillGemChargeInfusion",
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #2 (30 Spirit - 120 Spirit Endgame, 0 Buttons!)}}}\n<rgb(242, 235, 218)>{Passively consumes Frenzy Charges for huge Skill Speed + Gemling Damage + permanently triggers Combat Prowess (+12% Skill Speed)!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemHerbalismTwo",
+          "level_interval": [
+            58,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED} Stronger Life Flask recovery}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemAscendancyVirtuousBarrier",
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{FREE 0-SPIRIT ASCENDANCY BARRIER (3rd Trial)}}}\n<rgb(242, 235, 218)>{Slot free passive regen supports here at zero Spirit cost!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SupportGemClarityTwo",
+          "level_interval": [
+            55,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Free Mana Regen for 20+ shots/sec}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemVitalityTwo",
+          "level_interval": [
+            55,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED} Free Life Regen}"
+        }
+      ]
+    }
+  ],
+  "inventory_slots": [
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        35
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 1-3 CROSSBOW (#1 DPS SLOT!)}}}\n<b>{<rgb(69, 217, 230)>{Check Town Vendors EVERY Level-Up!}}\n<rgb(96, 238, 142)>{1. High Flat Physical + Lightning/Fire Damage}\n<rgb(96, 238, 142)>{2. % Increased Physical Damage & Attack Speed}\n<rgb(96, 238, 142)>{3. +1 to +2 Level of all Projectile Skills}\n\n<b>{<rgb(236, 72, 172)>{1.0 LEVELING CRAFT SECRET:}}\n<rgb(242, 235, 218)>{\u2022 Socket Iron Runes + Blacksmith Whetstones early!}\n<rgb(242, 235, 218)>{\u2022 Drop a Crimson Copper (Acts 1-2) on a good Phys/AS mod at Varric's Reforging Bench -> pushes it UP 1 TIER & fractures it!}\n<s>{<rgb(168, 162, 178)>{Bonus Early Unique: Rampart Raptor (30-40% Attack Speed Tense Crossbow) shreds early acts.}}"
+    },
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "level_interval": [
+        36,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 4-6 CROSSBOW + WEAPON LOCK}}}\n<b>{<rgb(244, 89, 94)>{LOCK THIS CROSSBOW TO BOTH SETS I & II:}}\n<rgb(242, 235, 218)>{Right-click the little I/II lock icon on this slot so ONE Crossbow drives both your Rapid Shot (Set I) & Shockburst (Set II) trees!}\n\n<b>{<rgb(96, 238, 142)>{Stat Priority (Bombard / Dyad / Twin Bases):}}\n<rgb(242, 235, 218)>{1. High Flat Phys + % Phys + Flat Lightning}\n<rgb(242, 235, 218)>{2. Increased Attack Speed (18-25%+) & +Projectile Levels}\n<rgb(242, 235, 218)>{3. Act 4 Isle of Kin: Trade Blank Greater Rune to Dannig -> socket Greater Rune of Alacrity!}\n<s>{<rgb(69, 217, 230)>{1.0 Reforge Tip: Mark bad lines on a rare Xbow with Sanguine Iron -> 1-click fractured upgrade!}}"
+    },
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(244, 89, 94)>{ENDGAME BIS CROSSBOW (SET I & LOCKED SET II)}}}\n<u>{<rgb(69, 217, 230)>{PRO TIP: Right-click the I/II lock icon to share this Crossbow on BOTH Weapon Sets (0ms tree swap)!}}\n\n<b>{<rgb(96, 238, 142)>{BIS Base: Gemini Crossbow (+1 Bolt) or Desolate Crossbow}}\n<rgb(242, 235, 218)>{1. Tier 1-2 % Physical + Flat Physical + Flat Lightning}\n<rgb(242, 235, 218)>{2. 22-27%+ Increased Attack Speed (MANDATORY!)}\n<rgb(242, 235, 218)>{3. +4 to +6 Level of all Projectile Skills & Onslaught/Reload}\n<b>{<rgb(245, 197, 24)>{Sockets & 1.0 Reforging:}}\n<rgb(242, 235, 218)>{\u2022 2x Greater Rune of Alacrity (or Iron Runes if base phys is huge).}\n<s>{<rgb(236, 72, 172)>{\u2022 Use Sovereign Iron (Perfect Forgemark, mod lvl 50+) on bad mods before finishing with Exalts/Omens.}}"
+    },
+    {
+      "inventory_id": "Weapon2",
+      "slot_x": 0,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{WEAPON SET II (OPTIONAL DEDICATED BOSS XBOW)}}}\n<rgb(242, 235, 218)>{Default: Leave empty & RIGHT-CLICK LOCK Weapon 1 to share your best Crossbow across both sets!}\n\n<b>{<rgb(245, 197, 24)>{Ultra-Endgame Min-Max (2nd Crossbow):}}\n<rgb(96, 238, 142)>{\u2022 Stack maximum +Projectile Skill Levels (+5/+6), Flat Lightning Damage, and Shock/Penetration strictly for Shockburst Shards boss melts.}"
+    },
+    {
+      "inventory_id": "BodyArmour1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        54
+      ],
+      "unique_name": "Foxshade",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN BODY ARMOUR (LVL 1-54)}}}\n<b>{<rgb(236, 72, 172)>{Top Leveling Unique: Foxshade (+20% Move Speed & +100% Evasion on Full Life!)}}\n\n<b>{<rgb(96, 238, 142)>{If Using a Rare Evasion/Armour Chest:}}\n<rgb(242, 235, 218)>{1. Maximum Life (highest roll available)}\n<rgb(242, 235, 218)>{2. Fire / Cold / Lightning Resistances (cap 75%!)}\n<rgb(242, 235, 218)>{3. +Spirit (unlocks Wind Dancer / Combat Frenzy earlier!)}\n<s>{<rgb(69, 217, 230)>{Socket Resistance Runes (Desert/Glacial/Storm) to plug elemental gaps.}}"
+    },
+    {
+      "inventory_id": "BodyArmour1",
+      "slot_x": 0,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME EVASION / ARMOUR BODY ARMOUR}}}\n<rgb(96, 238, 142)>{1. High Evasion + Armour (1500+ total for Wind Dancer & Deflection)}\n<rgb(96, 238, 142)>{2. Maximum Life (120+) & +Spirit (40-60+ unlocks Charge Regulation!)}\n<rgb(96, 238, 142)>{3. Elemental & Chaos Resistances (75% Ele / 50%+ Chaos)}\n\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Sockets:}}\n<rgb(242, 235, 218)>{\u2022 Legacy of Foxshade / Rabbit Idol / Iron or Resistance Runes as needed.}"
+    },
+    {
+      "inventory_id": "Gloves1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "unique_name": "Lochtonial Caress",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN GLOVES (SQUAD MVP UNIQUE!)}}}\n<b>{<rgb(236, 72, 172)>{Lochtonial Caress: 10-15% Skill Speed + Life + SHARES FRENZY CHARGES WITH YOUR SQUAD!}}\n\n<b>{<rgb(96, 238, 142)>{If Using Rare Gloves:}}\n<rgb(242, 235, 218)>{1. Increased Attack Speed (8-16%)}\n<rgb(242, 235, 218)>{2. Flat Physical or Lightning Damage to Attacks}\n<rgb(242, 235, 218)>{3. Maximum Life, Resistances & Mana Leech}"
+    },
+    {
+      "inventory_id": "Gloves1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME MAX-AS GLOVES}}}\n<rgb(96, 238, 142)>{1. T1 Increased Attack Speed (16-20%+)}\n<rgb(96, 238, 142)>{2. Flat Physical + Flat Lightning Damage to Attacks}\n<rgb(96, 238, 142)>{3. Maximum Life, Accuracy/Dexterity & Resistances}\n\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Socket & Chase Option:}}\n<rgb(242, 235, 218)>{\u2022 Socket Greater Rune of Alacrity (+Attack Speed!).}\n<s>{<rgb(69, 217, 230)>{\u2022 Ultra-Endgame Chase: Hand of Wisdom and Action (1% AS per 20 DEX + 1-10 Lightning per 20 INT).}}"
+    },
+    {
+      "inventory_id": "Boots1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN BOOTS (MOVE SPEED = SURVIVAL)}}}\n<u>{<rgb(96, 238, 142)>{1. 15-25% Increased Movement Speed (NON-NEGOTIABLE!)}}\n<rgb(242, 235, 218)>{2. Maximum Life & Elemental Resistances}\n<rgb(242, 235, 218)>{3. Evasion / Armour Base}\n<s>{<rgb(236, 72, 172)>{Great Early Uniques: Wanderlust (20% MS + Slow Immune) or Wake of Destruction (Flat Lightning).}}"
+    },
+    {
+      "inventory_id": "Boots1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME SPEED BOOTS}}}\n<u>{<rgb(96, 238, 142)>{1. 30-35% Increased Movement Speed}}\n<rgb(96, 238, 142)>{2. High Evasion / Armour + Maximum Life}\n<rgb(96, 238, 142)>{3. Elemental + Chaos Resistances}\n\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Socket:}}\n<rgb(242, 235, 218)>{\u2022 Farrul's Rune of the Chase (+Movement Speed & Speed scaling!)}"
+    },
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN HELMET}}}\n<rgb(96, 238, 142)>{1. Maximum Life & Dual Elemental Resistances}\n<rgb(96, 238, 142)>{2. Accuracy Rating & Dexterity / Strength}\n<s>{<rgb(236, 72, 172)>{Budget Unique Fix: Goldrim (+25-35% All Elemental Resistances carries Acts 1-5!)}}"
+    },
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME EVASION / ARMOUR HELMET}}}\n<rgb(96, 238, 142)>{1. High Evasion + Armour + Maximum Life}\n<rgb(96, 238, 142)>{2. Accuracy Rating, Critical Hit Chance & Resistances}\n\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Socket:}}\n<rgb(242, 235, 218)>{\u2022 Idol of Sirrius (Massive Attack Speed / Precision scaling!)}"
+    },
+    {
+      "inventory_id": "Ring1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        34
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{EARLY CAMPAIGN RING #1}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning / Fire Damage to Attacks (HUGE early DPS!)}\n<rgb(96, 238, 142)>{2. Maximum Life & Elemental Resistances}\n<rgb(69, 217, 230)>{3. Physical Attack Damage Leeched as Mana (solves mana forever!)}"
+    },
+    {
+      "inventory_id": "Ring1",
+      "slot_x": 0,
+      "level_interval": [
+        35,
+        100
+      ],
+      "unique_name": "Death Rush",
+      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{BIS MAPPING UNIQUE: DEATH RUSH (EMERALD RING)}}}\n<u>{<rgb(96, 238, 142)>{Grants ONSLAUGHT on Kill (+20% Skill Speed + 10% Movement Speed permanently in maps!)}}\n<rgb(242, 235, 218)>{\u2022 Built-in 5% Physical Attack Life Leech + huge Accuracy & Evasion.}\n<s>{<rgb(168, 162, 178)>{Optional Pinnacle Swap: Swap for a high-flat-damage Breach Ring on pure single-target bosses with zero adds.}}"
+    },
+    {
+      "inventory_id": "Ring2",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN RING #2 (SUSTAIN + RES)}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning Damage to Attacks}\n<rgb(96, 238, 142)>{2. Mana Leech on Physical Attacks (1 line fixes Rapid Shot mana!)}\n<rgb(242, 235, 218)>{3. Maximum Life & Missing Elemental Resistances}"
+    },
+    {
+      "inventory_id": "Ring2",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME BREACH / AMETHYST RING}}}\n<rgb(96, 238, 142)>{1. T1 Flat Physical + T1 Flat Lightning to Attacks (40-50% Quality Breach Ring!)}\n<rgb(96, 238, 142)>{2. Physical Attack Mana Leech + Maximum Life}\n<rgb(96, 238, 142)>{3. Chaos Resistance + Dexterity / Attributes}"
+    },
+    {
+      "inventory_id": "Amulet1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN AMULET}}}\n<rgb(96, 238, 142)>{1. +1 to +2 Level of all Projectile Skills}\n<rgb(96, 238, 142)>{2. +Spirit (helps run Herald + Wind Dancer + Combat Frenzy together!)}\n<rgb(242, 235, 218)>{3. Maximum Life, Resistances & Dexterity/Strength}\n<s>{<rgb(69, 217, 230)>{Act 4 Freebie: Clear Singing Caverns for a guaranteed Rare Pearlescent Amulet!}}"
+    },
+    {
+      "inventory_id": "Amulet1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME AMULET + BIS ANOINT}}}\n<rgb(96, 238, 142)>{1. +3 Level of all Projectile Skills}\n<rgb(96, 238, 142)>{2. +45-50 Spirit (locks in 120 Spirit Overdrive!)}\n<rgb(96, 238, 142)>{3. Maximum Life, Global Defences / Crit / Dexterity}\n\n<b>{<rgb(236, 72, 172)>{MANDATORY DISTILLED ANOINT:}}\n<u>{<rgb(69, 217, 230)>{FALCON TECHNIQUE (+1% Increased Attack Speed per 15 Dexterity!)}}"
+    },
+    {
+      "inventory_id": "Belt1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        64
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN BELT}}}\n<rgb(96, 238, 142)>{1. Maximum Life & Dual Resistances}\n<rgb(96, 238, 142)>{2. 2+ Charm Slots (Thawing + Stone Charm!)}\n<rgb(242, 235, 218)>{3. Strength / Flask Charges Gained}"
+    },
+    {
+      "inventory_id": "Belt1",
+      "slot_x": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME BELT (1.0 BLOODVIAL TECH!)}}}\n<rgb(96, 238, 142)>{1. 3 Charm Slots + High Life + Chaos/Elemental Resistances}\n<b>{<rgb(236, 72, 172)>{1.0 Crafting Secret: Bloodvial of Sevira}}\n<rgb(242, 235, 218)>{\u2022 Apply Bloodvial of Sevira to a junk suffix -> rolls Bloodforged +1 Charm Slot (1.0 max Charm slots = 6!)}\n<s>{<rgb(69, 217, 230)>{Ultra-Endgame Chase Uniques: Ingenuity (boosts Death Rush + Breach Ring) or Headhunter (map zoom).}}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{LIFE FLASK}}\n<rgb(242, 235, 218)>{Upgrade flask base every act! Roll 'Instant Recovery on Low Life' + 'Charges Gained per Second' or 'Increased Recovery'.}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 1,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{MANA FLASK}}\n<rgb(242, 235, 218)>{Critical during Acts 1-4 until 1 line of Mana Leech on Ring/Gloves solves Rapid Shot mana. Roll Increased Amount + Charges per Second.}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 2,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{CHARM 1: THAWING CHARM (FREEZE IMMUNE)}}\n<rgb(242, 235, 218)>{#1 defensive lifesaver from Act 1 to T16 maps \u2014 Freeze kills ranged crossbow builds faster than anything else.}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 3,
+      "level_interval": [
+        30,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CHARM 2: STONE CHARM (STUN IMMUNE)}}\n<rgb(242, 235, 218)>{Prevents Heavy Stun interruptions while spraying Rapid Shot or channeling Shockburst Shards.}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 4,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{CHARM 3: AMETHYST OR GROUNDING CHARM}}\n<rgb(242, 235, 218)>{Chaos Hit or Shock immunity for Endgame maps (if your belt has 4+ Charm slots via 1.0 Bloodvial, run BOTH!).}"
+    }
+  ]
+}

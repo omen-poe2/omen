@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>ARC Overdrive HUD</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 396px;
+    background: transparent !important;
+    overflow: hidden;
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #eef2f8;
+    -webkit-font-smoothing: antialiased;
+  }
+  .hud-card {
+    width: 392px;
+    margin: 2px;
+    border-radius: 10px;
+    background: rgba(10, 12, 17, 0.94);
+    border: 1px solid #23293a;
+    overflow: hidden;
+    transition: border-color 180ms ease;
+  }
+  .hud-card.unlocked {
+    border-color: #38bdf8;
+    cursor: move;
+  }
+  .accent-bar {
+    height: 2px;
+    background: linear-gradient(90deg, #38bdf8, #34d399);
+  }
+  .move-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 11px;
+    background: #132234;
+    border-bottom: 1px solid #38bdf8;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #e0f2fe;
+  }
+  .hud-card.unlocked .move-bar { display: flex; }
+  .lock-btn {
+    border: none;
+    border-radius: 5px;
+    background: #38bdf8;
+    color: #06131c;
+    font-family: inherit;
+    font-weight: 700;
+    font-size: 11px;
+    padding: 3px 10px;
+    cursor: pointer;
+  }
+  .lock-btn:hover { background: #7dd3fc; }
+  .body { padding: 9px 12px; display: flex; flex-direction: column; gap: 5px; }
+  .hdr { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; flex-shrink: 0; }
+  .zone { font-weight: 600; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .timer {
+    font-family: Consolas, ui-monospace, monospace;
+    font-size: 11px;
+    color: #98a3b8;
+    background: #171b26;
+    border: 1px solid #23293a;
+    border-radius: 4px;
+    padding: 1px 6px;
+  }
+  .box {
+    display: none;
+    border-radius: 6px;
+    padding: 6px 9px;
+    font-size: 11.5px;
+    line-height: 1.38;
+    border: 1px solid #23293a;
+  }
+  .box.show { display: block; }
+  .box-scan { background: rgba(52, 211, 153, 0.14); border-color: #34d399; color: #d1fae5; font-weight: 600; }
+  .box-boss { background: #241318; border-color: #f87171; }
+  .boss-top { display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+  .boss-dot { width: 7px; height: 7px; border-radius: 50%; background: #f87171; flex-shrink: 0; }
+  .boss-name { font-weight: 600; font-size: 12px; color: #fef2f2; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .boss-elem { font-size: 10px; font-weight: 600; color: #fca5a5; background: rgba(248, 113, 113, 0.22); border: 1px solid rgba(248, 113, 113, 0.5); border-radius: 4px; padding: 1px 6px; }
+  .boss-tip { color: #e2e8f0; font-size: 11.5px; }
+  .box-toast { background: #162133; border-color: #38bdf8; color: #e0f2fe; font-weight: 600; }
+  .box-milestone { background: rgba(52, 211, 153, 0.13); border-color: #34d399; }
+  .ms-title { color: #6ee7b7; font-weight: 600; }
+  .box-alert { background: rgba(245, 185, 66, 0.12); border-color: #9c7622; }
+  .al-title { color: #fde68a; font-weight: 600; }
+  .box-passive { background: #141926; border-color: #23293a; }
+  .pas-row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .pas-txt { color: #bae6fd; }
+  .pas-pct { font-family: Consolas, monospace; font-size: 10.5px; color: #7dd3fc; flex-shrink: 0; }
+  .prog-track { height: 4px; border-radius: 2px; background: #0a0c11; margin-top: 5px; overflow: hidden; }
+  .prog-fill { height: 100%; width: 0%; background: #38bdf8; border-radius: 2px; transition: width 240ms cubic-bezier(.22,1,.36,1), background-color 200ms; }
+  .box-weak { background: rgba(248, 113, 113, 0.14); border-color: #943d3d; color: #fecaca; font-size: 11px; }
+  .box-item { background: #131722; border-color: #38bdf8; }
+  .it-head { font-weight: 600; font-size: 12px; }
+  .it-det { color: #98a3b8; font-size: 11px; margin-top: 1px; }
+  .it-price { color: #f5b942; font-family: Consolas, monospace; font-weight: 700; font-size: 11px; margin-top: 3px; }
+  .footer { font-size: 10px; color: #657189; text-align: right; margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="hudCard" class="hud-card" data-tauri-drag-region>
+  <div class="accent-bar" data-tauri-drag-region></div>
+  <div class="move-bar" data-tauri-drag-region>
+    <span data-tauri-drag-region>Drag anywhere — press F11 or click Lock</span>
+    <button id="lockBtn" class="lock-btn" type="button">Lock</button>
+  </div>
+  <div class="body" data-tauri-drag-region>
+    <div class="hdr" data-tauri-drag-region>
+      <span class="dot"></span>
+      <span id="zoneText" class="zone" data-tauri-drag-region>Path of Exile 2</span>
+      <span id="timerText" class="timer">00:00</span>
+    </div>
+
+    <div id="scanBox" class="box box-scan">Loadout Scan ON — hover equipped gear &amp; Ctrl+C (F6 done)</div>
+
+    <div id="bossBox" class="box box-boss">
+      <div class="boss-top">
+        <span class="boss-dot"></span>
+        <span id="bossName" class="boss-name"></span>
+        <span id="bossElem" class="boss-elem"></span>
+      </div>
+      <div id="bossTip" class="boss-tip"></div>
+    </div>
+
+    <div id="toastBox" class="box box-toast"></div>
+
+    <div id="msBox" class="box box-milestone">
+      <div id="msTitle" class="ms-title"></div>
+      <div id="msBody"></div>
+    </div>
+
+    <div id="alertBox" class="box box-alert">
+      <div id="alertTitle" class="al-title"></div>
+      <div id="alertBody"></div>
+    </div>
+
+    <div id="passiveBox" class="box box-passive">
+      <div class="pas-row">
+        <span id="passiveText" class="pas-txt"></span>
+        <span id="stepPctText" class="pas-pct"></span>
+      </div>
+      <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
+    </div>
+
+    <div id="weakBox" class="box box-weak"></div>
+
+    <div id="itemBox" class="box box-item">
+      <div id="itemHead" class="it-head"></div>
+      <div id="itemDetail" class="it-det"></div>
+      <div id="itemPrice" class="it-price" style="display:none;"></div>
+    </div>
+
+    <div id="hintFooter" class="footer" data-tauri-drag-region>F6 Scan · F7 Done · F9 Mode · F10 Regex · F11 Move</div>
+  </div>
+</div>
+
+<script>
+(async () => {
+  const tauri = window.__TAURI__;
+  let apiBase = "http://127.0.0.1:8765";
+  if (tauri && tauri.core) {
+    try {
+      const port = await tauri.core.invoke("get_api_port");
+      if (port) apiBase = `http://127.0.0.1:${port}`;
+    } catch (_) {}
+  }
+
+  const card = document.getElementById("hudCard");
+  const lockBtn = document.getElementById("lockBtn");
+  let isUnlocked = false;
+  let lastH = 0;
+
+  lockBtn.onclick = (e) => {
+    e.stopPropagation();
+    if (tauri && tauri.core) {
+      tauri.core.invoke("lock_overlay_here").catch(() => {});
+    }
+  };
+
+  card.addEventListener("mousedown", (e) => {
+    if (!isUnlocked) return;
+    if (e.target === lockBtn) return;
+    if (tauri && tauri.window) {
+      try { tauri.window.getCurrentWindow().startDragging(); } catch (_) {}
+    }
+  });
+
+  function syncHeight() {
+    const h = Math.ceil(card.getBoundingClientRect().height) + 6;
+    if (Math.abs(h - lastH) >= 3 && tauri && tauri.core) {
+      lastH = h;
+      tauri.core.invoke("set_overlay_height", { height: h }).catch(() => {});
+    }
+  }
+
+  async function pollHud() {
+    try {
+      const d = await (await fetch(`${apiBase}/api/hud`, { cache: "no-store" })).json();
+      const now = Date.now();
+      isUnlocked = !!d.moveMode;
+      card.classList.toggle("unlocked", isUnlocked);
+
+      document.getElementById("zoneText").textContent = `Lvl ${d.level || 1} · ${d.zone || "Waiting for PoE 2..."}`;
+      document.getElementById("timerText").textContent = d.zoneTimer || "00:00";
+
+      document.getElementById("scanBox").classList.toggle("show", !!d.scanMode);
+
+      const hasToast = !!(d.toastText && d.toastExpiresAt > now);
+      const toastEl = document.getElementById("toastBox");
+      toastEl.classList.toggle("show", hasToast);
+      if (hasToast) {
+        toastEl.textContent = d.toastText;
+        toastEl.style.borderColor = d.toastColor || "#38bdf8";
+      }
+
+      const hidden = d.hudMode === "hidden" && !isUnlocked;
+      const compact = d.hudMode === "compact";
+      document.getElementById("hintFooter").style.display = (hidden || compact) ? "none" : "block";
+
+      const hasBoss = !hidden && !!(d.bossName && d.bossExpiresAt > now);
+      document.getElementById("bossBox").classList.toggle("show", hasBoss);
+      if (hasBoss) {
+        document.getElementById("bossName").textContent = d.bossName;
+        const be = document.getElementById("bossElem");
+        be.style.display = d.bossElement ? "inline-block" : "none";
+        be.textContent = d.bossElement || "";
+        document.getElementById("bossTip").textContent = d.bossTip || "";
+      }
+
+      const hasMs = !hidden && !!(d.milestoneTitle && d.milestoneExpiresAt > now);
+      document.getElementById("msBox").classList.toggle("show", hasMs);
+      if (hasMs) {
+        document.getElementById("msTitle").textContent = d.milestoneTitle;
+        document.getElementById("msBody").textContent = d.milestoneBody || "";
+      }
+
+      const hasAlert = !hidden && !compact && !!d.alertTitle;
+      document.getElementById("alertBox").classList.toggle("show", hasAlert);
+      if (hasAlert) {
+        document.getElementById("alertTitle").textContent = d.alertTitle;
+        document.getElementById("alertBody").textContent = d.alertBody || "";
+      }
+
+      const hasPas = !hidden && !compact && !!d.passiveHint;
+      document.getElementById("passiveBox").classList.toggle("show", hasPas);
+      if (hasPas) {
+        document.getElementById("passiveText").textContent = d.passiveHint;
+        const pct = Math.max(0, Math.min(100, Number(d.stepPct || 0)));
+        document.getElementById("stepPctText").textContent = `${Math.round(pct)}%`;
+        const fill = document.getElementById("progFill");
+        fill.style.width = `${pct}%`;
+        fill.style.backgroundColor = pct >= 100 ? "#34d399" : "#38bdf8";
+      }
+
+      const hasWeak = !hidden && !compact && !!d.weaknessNote;
+      const weakEl = document.getElementById("weakBox");
+      weakEl.classList.toggle("show", hasWeak);
+      if (hasWeak) weakEl.textContent = d.weaknessNote;
+
+      const hasItem = !hidden && !!(d.itemHeadline && d.itemExpiresAt > now);
+      const itemEl = document.getElementById("itemBox");
+      itemEl.classList.toggle("show", hasItem);
+      if (hasItem) {
+        itemEl.style.borderColor = d.itemColor || "#38bdf8";
+        document.getElementById("itemHead").textContent = d.itemHeadline;
+        document.getElementById("itemDetail").textContent = d.itemDetail || "";
+        const pr = document.getElementById("itemPrice");
+        pr.style.display = d.itemPrice ? "block" : "none";
+        pr.textContent = d.itemPrice || "";
+      }
+
+      syncHeight();
+    } catch (_) {}
+  }
+
+  pollHud();
+  setInterval(pollHud, 380);
+})();
+</script>
+</body>
+</html>

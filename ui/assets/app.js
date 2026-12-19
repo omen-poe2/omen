@@ -1,0 +1,3427 @@
+/* ==========================================================================
+   ARC Overdrive — PoE 2 Companion Frontend (Modular ES5/ES6, Zero Dependencies)
+   ========================================================================== */
+(() => {
+  "use strict";
+
+  const VENDOR_REGEX = `"movement speed|attack speed|adds.*(phys|light)|projectile skills"`;
+  const TOWN_ZONES = [
+    "clearfell encampment", "ardura caravan", "ziggurat encampment",
+    "kingsmarch", "the hideaway", "hideout", "ziggurat refuge"
+  ];
+  const GEAR_SLOTS = [
+    { key: "Weapon", label: "Crossbow" }, { key: "Helm", label: "Helmet" },
+    { key: "BodyArmour", label: "Body Armour" }, { key: "Gloves", label: "Gloves" },
+    { key: "Boots", label: "Boots" }, { key: "Amulet", label: "Amulet" },
+    { key: "Ring1", label: "Ring 1" }, { key: "Ring2", label: "Ring 2" },
+    { key: "Belt", label: "Belt" }, { key: "Charms", label: "Charms" }
+  ];
+  const POE2_GEM_OVERRIDES = {
+    SkillGemShockburstRounds: "Galvanic Rounds (Shock Clear)",
+    SkillGemGalvanicShards: "Shockburst Shards (Boss Melt)",
+    SkillGemChargeInfusion: "Charge Regulation",
+    SupportGemMartialTempo: "Rapid Attacks I",
+    SupportGemMartialTempoTwo: "Rapid Attacks II"
+  };
+
+  const ZONE_GPS = [
+    { key: "clearfell", name: "Clearfell (Act 1)", goal: "Kill Beira (+10% Cold Res) → exit to Grelwood.", next: "The Grelwood", boss: "Beira (Cold)", counter: "Dodge ice pools; +10% permanent Cold Res." },
+    { key: "the grelwood", name: "The Grelwood (Act 1)", goal: "Talk to Una at Tree of Souls → Red Vale & Grim Tangle.", next: "Red Vale / Grim Tangle", boss: "Brambleghast", counter: "Kite melee swings." },
+    { key: "the red vale", name: "The Red Vale (Act 1)", goal: "3 Obelisks of Rust → kill Rust King for Runed Spikes.", next: "Grelwood → Cemetery", boss: "The Rust King (Phys/Bleed)", counter: "Strafe spinning blades." },
+    { key: "cemetery of the eternals", name: "Cemetery of the Eternals (Act 1)", goal: "Clear Mausoleum & Tomb → return to Lachlann.", next: "Hunting Grounds", boss: "Lachlann (Cold/Phys)", counter: "Sapphire Ring / Thawing Charm helps." },
+    { key: "mausoleum of the praetor", name: "Mausoleum of the Praetor (Act 1)", goal: "Kill Draven + Blood Basin for Varric's Reforging Bench.", next: "Tomb of the Consort", boss: "Draven (Phys/Fire)", counter: "Unlocks Crimson Copper Xbow crafting." },
+    { key: "hunting grounds", name: "Hunting Grounds (Act 1)", goal: "Kill Crowbell (+2 Weapon Set Pts) & enter Freythorn.", next: "Freythorn → Ogham Farmlands", boss: "The Crowbell (Phys)", counter: "Don't skip Freythorn off the edge." },
+    { key: "freythorn", name: "Freythorn (Act 1 — Must Do)", goal: "3 Ritual Altars → King in the Mists → consume Gembloom Skull (+30 Spirit).", next: "Ogham Farmlands", boss: "King in the Mists (Chaos/Phys)", counter: "Unlocks +30 Spirit → turn on Herald of Thunder." },
+    { key: "ogham farmlands", name: "Ogham Farmlands (Act 1)", goal: "Find Una's Lute → return to Una (+2 Weapon Set Pts).", next: "Ogham Village", boss: "Vargir", counter: "Check vendors at Lvl 14 for Rapid Shot." },
+    { key: "ogham village", name: "Ogham Village (Act 1)", goal: "Renly's Smithing Tools (Salvage Bench) → kill Executioner.", next: "Manor Ramparts", boss: "The Executioner (Fire/Phys)", counter: "Roll through vertical slam; Ruby Ring helps." },
+    { key: "ogham manor", name: "Ogham Manor (Act 1 Finale)", goal: "Floor 1: Candlemass (+20 Life) → Count Geonor.", next: "Act 2: Vastiri Outskirts", boss: "Count Geonor (Heavy Cold)", counter: "Equip Sapphire Ring + Thawing Charm; stay in fog circle." },
+    { key: "vastiri outskirts", name: "Vastiri Outskirts (Act 2)", goal: "Kill Rathbreaker on cliff edge → Ardura Caravan.", next: "Ardura Caravan", boss: "Rathbreaker (Phys)", counter: "Stay off the cliff spear edge." },
+    { key: "traitor's passage", name: "Traitor's Passage (Act 2)", goal: "Kill Balbala → drops Barya for 1st Ascendancy (Sekhemas).", next: "Halani Gates", boss: "Balbala (Poison/Chaos)", counter: "Run Sekhemas at Lvl 22–26 for Gemling." },
+    { key: "keth", name: "Keth (Act 2)", goal: "Kill Kabala (+2 Pts) & loot Kabala Clan Relic.", next: "Valley of the Titans", boss: "Kabala (Chaos/Poison)", counter: "Clear packs for the Clan Relic drop." },
+    { key: "valley of the titans", name: "Valley of the Titans (Act 2)", goal: "Place BOTH Clan Relics in Altar (+1 Charm Slot).", next: "Titan Grotto", boss: "Zalmarath (Fire/Phys)", counter: "Pick Kabala (+30% Charm Charges)." },
+    { key: "deshar", name: "Deshar (Act 2)", goal: "Loot Final Letter at tower base → Shambrin (+2 Pts).", next: "Spires of Deshar", boss: "Watchful Twins", counter: "Check outer tower bases." },
+    { key: "spires of deshar", name: "The Spires of Deshar (Act 2)", goal: "Sisters of Garukhan Shrine (+10% Lightning Res) → Tor Gul.", next: "The Dreadnought", boss: "Tor Gul (Fire/Phys)", counter: "Grab +10% Light Res before Jamanra." },
+    { key: "dreadnought", name: "The Dreadnought (Act 2 Finale)", goal: "Defeat Jamanra, the Abomination.", next: "Act 3: Sandswept Marsh", boss: "Jamanra (Heavy Lightning)", counter: "Equip Topaz Ring; hide behind Asala's shield in sandstorm." },
+    { key: "sandswept marsh", name: "Sandswept Marsh (Act 3)", goal: "Hanging Tree → guaranteed Lesser Jeweller's Orb (4-Link Rapid Shot).", next: "Ziggurat → Jungle Ruins", boss: "Rootdredge (Phys/Poison)", counter: "4-link Rapid Shot right away." },
+    { key: "jungle ruins", name: "Jungle Ruins (Act 3)", goal: "Kill Mighty Silverfist (+2 Pts).", next: "Venom Crypts / Barrens", boss: "Silverfist (Heavy Phys)", counter: "Roll sideways on pillar slam." },
+    { key: "venom crypts", name: "The Venom Crypts (Act 3)", goal: "Corpse-snake Venom → Servi (permanent Venom Draught).", next: "Infested Barrens", boss: "Poison packs", counter: "Pick Stun Threshold or Mana Regen." },
+    { key: "chimeral wetlands", name: "Chimeral Wetlands (Act 3)", goal: "Kill Xyclucian → Chimeral Ultimatum (2nd Ascendancy, 4/8 pts).", next: "Jiquani's Machinarium", boss: "Xyclucian (Tri-Ele)", counter: "Grab Gemling points 3 & 4." },
+    { key: "jiquani's machinarium", name: "Jiquani's Machinarium (Act 3)", goal: "Soul Cores + kill Blackjaw (+10% Fire Res).", next: "Jiquani's Sanctum", boss: "Blackjaw (Heavy Fire)", counter: "Ruby Ring; roll behind triple flame cleave." },
+    { key: "azak bog", name: "The Azak Bog (Act 3 — Must Do)", goal: "Kill Ignagduk → consume Gemrot Skull (+30 Spirit = 60 total).", next: "Matlan Waterways", boss: "Ignagduk (Heavy Fire)", counter: "Turn on Wind Dancer alongside Herald of Thunder." },
+    { key: "utzaal", name: "Utzaal (Act 3)", goal: "Defeat Viper Napuatzi → Aggorat.", next: "Aggorat", boss: "Viper Napuatzi (Heavy Chaos)", counter: "Amethyst Ring/Charm + Move Speed for spear wall." },
+    { key: "aggorat", name: "Aggorat (Act 3)", goal: "Sacrificial Heart → Blood Sacrifice Altar (+2 Pts).", next: "The Black Chambers", boss: "Vaal Goliaths", counter: "Do Blood Sacrifice before finishing Act 3." },
+    { key: "black chambers", name: "The Black Chambers (Act 3 Finale)", goal: "Defeat Doryani → Act 4 Kingsmarch.", next: "Act 4: Kingsmarch", boss: "Doryani (Fire/Light/Phys)", counter: "Galvanic → Shockburst Shards burst." },
+    { key: "singing caverns", name: "Singing Caverns (Act 4)", goal: "Ange's Hostile Takeover → Diamora → free Shoreline Hideout.", next: "Isle of Kin", boss: "Diamora (Cold/Phys)", counter: "Unlocks account-wide Hideout." },
+    { key: "isle of kin", name: "Isle of Kin (Act 4)", goal: "Blind Beast (+10% Light Res) + 2nd Lesser Jeweller's + Blank Greater Rune.", next: "Whakapanu Island", boss: "Blind Beast (Phys/Light)", counter: "Trade Blank Rune → Greater Rune of Alacrity." },
+    { key: "eye of hinekora", name: "Eye of Hinekora (Act 4)", goal: "Navali's Rest (+5% Max Mana) → Halls of the Dead.", next: "Halls of the Dead", boss: "Trial Guardians", counter: "Click the first Navali before leaving." },
+    { key: "halls of the dead", name: "Halls of the Dead (Act 4)", goal: "3 Ancestral Tattoos + Yama The White (+2 Pts).", next: "Journey's End", boss: "Yama (Cold/Phys)", counter: "Tattoos can be respecced anytime." },
+    { key: "the cisterns", name: "The Cisterns (Act 5)", goal: "Waterwheel Roach Nests → Mysterious Vial (+5% Max Life).", next: "Undercroft", boss: "Swarm Rares", counter: "Push all 3 Ele Res to 75%." },
+    { key: "undercroft", name: "Undercroft (Act 5)", goal: "Talk to Rafe in Makeshift Prison (unlocks Blighted Crypt & Den).", next: "Plaza of Patrons", boss: "Lumerius later", counter: "Don't miss Rafe (+40 Spirit lead)." },
+    { key: "blighted crypt", name: "Blighted Crypt (Act 5 — Must Do)", goal: "Heart of the Blight → Gemcrust Skull (+40 Spirit = 100 total).", next: "Den of Pleasure", boss: "Blighted Revulsion (Chaos)", counter: "Run Herald + Wind Dancer + Combat Frenzy." },
+    { key: "oriana's dream", name: "Oriana's Dream (Act 6)", goal: "Kill Oriana → wait ~30s for +2 Skill Book drop.", next: "Nexus of Nightmare", boss: "Oriana (Ele/Phys)", counter: "Don't portal out early." },
+    { key: "nexus of nightmare", name: "Nexus of Nightmare (Act 6 Finale)", goal: "Defeat The Beast → +2 Skill Book (24/24) → Endgame Atlas.", next: "Ziggurat Refuge", boss: "The Beast (All Elements)", counter: "75% Ele Res + Shockburst Shards melt." }
+  ];
+
+  const STAGES = [
+    { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb. Rapid Shot unlocks at Level 14." },
+    { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0). Tap Galvanic Rounds to chain lightning and Shock rares/bosses. Ascend into Gemling Legionnaire in Act 2 Sekhemas (Lvl 22–26)." },
+    { min: 31, max: 45, act: "Act 3 · Boss Melter (Lvl 31–45)", loop: "Clear with Rapid Shot; on bosses tap Galvanic Rounds (Shock) then unload Shockburst Shards. Add Emergency Reload at Level 41. Lock one Crossbow across Weapon Sets I & II." },
+    { min: 46, max: 64, act: "Act 4–6 · Overdrive Push (Lvl 46–64)", loop: "Share your best Crossbow across Weapon Set I (Rapid Shot) and Set II (Shockburst). Hit 100 base Spirit in Act 5 to run Herald + Wind Dancer + Combat Frenzy." },
+    { min: 65, max: 100, act: "Endgame · Atlas Waystones (Lvl 65+)", loop: "120 Spirit runs Herald + Wind Dancer + Combat Frenzy + Charge Regulation for permanent 0-button overdrive. Switch to Semi-Strict/Strict filter." }
+  ];
+
+  const ACTS = [
+    { act: "Act 1", items: [
+      { id: "a1_beira", zone: "Clearfell", matchZones: ["clearfell"], task: "Kill Beira of the Rotten Pack", reward: "+10% Cold Resistance" },
+      { id: "a1_renly", zone: "Ogham Village", matchZones: ["ogham village"], task: "Return Smithing Tools to Renly", reward: "Unlock Salvage Bench" },
+      { id: "a1_varric", zone: "Mausoleum → Blood Basin", matchZones: ["mausoleum of the praetor", "blood basin"], task: "Bring Hammer to Varric", reward: "Unlock Reforging Bench" },
+      { id: "a1_crowbell", zone: "Hunting Grounds", matchZones: ["hunting grounds"], task: "Kill The Crowbell", reward: "+2 Weapon Set Points" },
+      { id: "a1_freythorn", zone: "Freythorn", matchZones: ["freythorn"], task: "Kill King in the Mists → consume Skull", reward: "+30 Permanent Spirit" },
+      { id: "a1_lute", zone: "Ogham Farmlands", matchZones: ["ogham farmlands"], task: "Return Una's Lute", reward: "+2 Weapon Set Points" },
+      { id: "a1_candle", zone: "Ogham Manor", matchZones: ["ogham manor"], task: "Kill Candlemass → consume Essence", reward: "+20 Permanent Max Life" }
+    ]},
+    { act: "Act 2", items: [
+      { id: "a2_kabala", zone: "Keth", matchZones: ["keth"], task: "Kill Kabala → read Book", reward: "+2 Weapon Set Points" },
+      { id: "a2_relics", zone: "Valley of the Titans", matchZones: ["valley of the titans"], task: "Place BOTH Clan Relics in Altar", reward: "+1 Charm Slot + Buff" },
+      { id: "a2_asc1", zone: "Trial of the Sekhemas", matchZones: ["trial of the sekhemas"], task: "Balbala's Barya → Gemling Legionnaire", reward: "1st Ascendancy (2/8)" },
+      { id: "a2_letter", zone: "Deshar", matchZones: ["deshar"], task: "Final Letter → Shambrin", reward: "+2 Weapon Set Points" },
+      { id: "a2_spires", zone: "Spires of Deshar", matchZones: ["spires of deshar"], task: "Sisters of Garukhan Shrine", reward: "+10% Lightning Resistance" }
+    ]},
+    { act: "Act 3", items: [
+      { id: "a3_jeweller", zone: "Sandswept Marsh", matchZones: ["sandswept marsh"], task: "Loot The Hanging Tree", reward: "Guaranteed Lesser Jeweller's (4-Link)" },
+      { id: "a3_silverfist", zone: "Jungle Ruins", matchZones: ["jungle ruins"], task: "Kill Mighty Silverfist", reward: "+2 Weapon Set Points" },
+      { id: "a3_venom", zone: "Venom Crypts", matchZones: ["venom crypts"], task: "Corpse-snake Venom → Servi", reward: "Permanent Venom Draught" },
+      { id: "a3_blackjaw", zone: "Jiquani's Machinarium", matchZones: ["jiquani's machinarium"], task: "Kill Blackjaw → Flame Core", reward: "+10% Fire Resistance" },
+      { id: "a3_asc2", zone: "Temple of Chaos", matchZones: ["temple of chaos", "chimeral wetlands"], task: "4-Round Chimeral Ultimatum", reward: "2nd Ascendancy (4/8)" },
+      { id: "a3_ignagduk", zone: "Azak Bog", matchZones: ["azak bog"], task: "Kill Ignagduk → Gemrot Skull", reward: "+30 Permanent Spirit (60 Total)" },
+      { id: "a3_heart", zone: "Aggorat", matchZones: ["aggorat"], task: "Sacrificial Heart → Blood Altar", reward: "+2 Weapon Set Points" }
+    ]},
+    { act: "Act 4", items: [
+      { id: "a4_hideout", zone: "Singing Caverns", matchZones: ["singing caverns"], task: "Hostile Takeover (Ange)", reward: "Free Shoreline Hideout" },
+      { id: "a4_kin", zone: "Isle of Kin", matchZones: ["isle of kin"], task: "Blind Beast + Greater Rune of Alacrity", reward: "+10% Lightning Res + Greater Rune" },
+      { id: "a4_shark", zone: "Whakapanu Island", matchZones: ["whakapanu island"], task: "Shark Fin → Kaimana", reward: "Permanent Karui Lesson" },
+      { id: "a4_prison", zone: "Abandoned Prison", matchZones: ["abandoned prison"], task: "Goddess of Justice statue", reward: "+30% Flask Recovery" },
+      { id: "a4_navali", zone: "Eye of Hinekora", matchZones: ["eye of hinekora"], task: "Pay respects at Navali's Rest", reward: "+5% Permanent Max Mana" },
+      { id: "a4_tattoos", zone: "Halls of the Dead", matchZones: ["halls of the dead"], task: "3 Ancestral Tests + Yama", reward: "3× Tattoos + 2 Weapon Set Pts" },
+      { id: "a4_omni", zone: "Journey's End", matchZones: ["journey's end", "kedge bay"], task: "Kill Omniphobia → Tujen", reward: "+2 Weapon Set Points" }
+    ]},
+    { act: "Act 5", items: [
+      { id: "a5_vial", zone: "The Cisterns", matchZones: ["cisterns"], task: "Waterwheel → Mysterious Vial", reward: "+5% Permanent Max Life" },
+      { id: "a5_rafe", zone: "Undercroft", matchZones: ["undercroft"], task: "Talk to Rafe in Makeshift Prison", reward: "Unlocks Blighted Crypt & Den" },
+      { id: "a5_thrax", zone: "Grand Arena", matchZones: ["grand arena"], task: "Kill Thrax → Book", reward: "+2 Weapon Set Points" },
+      { id: "a5_skull", zone: "Blighted Crypt", matchZones: ["blighted crypt"], task: "Heart of the Blight → Gemcrust Skull", reward: "+40 Permanent Spirit (100 Total)" },
+      { id: "a5_armando", zone: "Den of Pleasure", matchZones: ["den of pleasure"], task: "Kill Armando → Book", reward: "+2 Weapon Set Points" }
+    ]},
+    { act: "Act 6", items: [
+      { id: "a6_oriana", zone: "Oriana's Dream", matchZones: ["oriana's dream"], task: "Kill Oriana (wait 30s for Book)", reward: "+2 Weapon Set Points" },
+      { id: "a6_beast", zone: "Nexus of Nightmare", matchZones: ["nexus of nightmare"], task: "Kill The Beast → Final Book", reward: "+2 Weapon Set Points (24/24)" },
+      { id: "a6_asc3", zone: "Endgame 3-Floor Sekhemas", matchZones: [], task: "Lvl 60–74 Djinn Barya", reward: "3rd Ascendancy (6/8)" },
+      { id: "a6_asc4", zone: "Endgame 4-Floor Sekhemas", matchZones: [], task: "Lvl 75+ Djinn Barya", reward: "4th Ascendancy (8/8)" }
+    ]}
+  ];
+
+  const REGEXES = [
+    { title: "1. Campaign Vendor Check (Every Level-Up)", str: VENDOR_REGEX },
+    { title: "2. Crossbow Upgrade Hunter", str: `crossbow "(% increased physical|adds.*(phys|light)|attack speed|projectile skills)"` },
+    { title: "3. Salvage Bench (Quality / Sockets)", str: `"quality:|sockets:"` },
+    { title: "4. Safe Endgame Waystones (Lvl 65+)", str: `!"less recovery|cannot leech|temporal chains|less evasion|elemental weakness|penetrates"` },
+    { title: "5. Resistance & Spirit Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to spirit"` }
+  ];
+
+  const MAIN_TREE_STEPS = [
+    { idx: 1, start: 1, end: 9, dir: "← Go left", title: "Specialised Shots", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+20% Crossbow Damage & +15% Bolt Speed",
+      hint: "Take the left exit from Mercenary Start, curve down-left to center, then dip into Specialised Shots." },
+    { idx: 2, start: 10, end: 12, dir: "↖ Branch left", title: "Backup Plan", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+20% Armour & Evasion (+40% reactive defence)",
+      hint: "From the mid-left highway bend, branch left and up into Backup Plan." },
+    { idx: 3, start: 13, end: 16, dir: "↓ Straight down", title: "Adrenaline Rush", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+8% Attack Speed & +4% Move Speed on Kill",
+      hint: "Below Specialised Shots, follow the center spine straight down into Adrenaline Rush." },
+    { idx: 4, start: 17, end: 22, dir: "← Far left", title: "Voracious", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+15% Attack Speed while Leeching Life",
+      hint: "From the Backup Plan junction, head far left into the Life Leech wheel." },
+    { idx: 5, start: 23, end: 25, dir: "↗ Inner left", title: "Fortifying Blood", lvl: "Lvl 15+", hasAttr: false,
+      benefit: "+15% Life Leeched & +40% Defences while Leeching",
+      hint: "Quick 3-point grab right inside the left bend next to Backup Plan." },
+    { idx: 6, start: 26, end: 31, dir: "→ Go right", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+40% Crossbow Reload Speed",
+      hint: "From Adrenaline Rush, head right along the lower highway into the Reload wheel." },
+    { idx: 7, start: 32, end: 42, dir: "↓ Bottom-right", title: "Reusable Ammo & Efficient Loading", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "30% free bolts & 30% chance for instant reload",
+      hint: "Go straight down the center spine to the bottom, then turn right through the Crossbow wheel." },
+    { idx: 8, start: 43, end: 47, dir: "↙ Below Voracious", title: "Combat Prowess", lvl: "Lvl 35+", hasAttr: true,
+      benefit: "+12% Skill Speed on Frenzy Charge consume",
+      hint: "Head down-left below Voracious into the Frenzy Charge wheel." },
+    { idx: 9, start: 48, end: 61, dir: "↗ Cross right", title: "Blur, Honed Instincts & Catlike Agility", lvl: "Lvl 35+", hasAttr: true,
+      benefit: "+6% Attack Speed, +4% Move Speed, less firing penalty",
+      hint: "Cross up-right from the upper center spine into the Ranger speed cluster." },
+    { idx: 10, start: 62, end: 74, dir: "→ Far right", title: "Precision Salvo & Freedom of Movement", lvl: "Lvl 35+", hasAttr: true,
+      benefit: "+6% Attack Speed, +3% Move Speed, -5% firing penalty",
+      hint: "Continue far right through Ranger for attack speed, evasion, and Escape Velocity." },
+    { idx: 11, start: 75, end: 81, dir: "↗ Top-right", title: "Agile Succession", lvl: "Lvl 35+", hasAttr: true,
+      benefit: "+6% Attack Speed & +30% Evasion on Hit",
+      hint: "Branch up-right off the Ranger highway into Agile Succession." },
+    { idx: 12, start: 82, end: 89, dir: "↘ Lower-right", title: "Forces of Nature", lvl: "Lvl 35+", hasAttr: true,
+      benefit: "15% Elemental Resistance Penetration",
+      hint: "Continue right past Rapid Reload into the Elemental Attack wheel." },
+    { idx: 13, start: 90, end: 93, dir: "↓ Left-mid", title: "Cruel Methods & Jewel Socket", lvl: "Lvl 35+", hasAttr: false,
+      benefit: "+40% Armour Break + Attack/Reload Jewel Socket",
+      hint: "Drop straight down below the left highway to grab Cruel Methods and your Jewel Socket." }
+  ];
+
+  const ASC_TREE_STEPS = [
+    { idx: 1, start: 1, end: 2, dir: "→ Act 2 Trial", title: "Gem Studded", lvl: "Lvl 22–26", hasAttr: false,
+      benefit: "40% less Move Speed Penalty while firing (keep Green supports highest)",
+      hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right." },
+    { idx: 2, start: 3, end: 4, dir: "↗ Act 3 Trial", title: "Integrated Efficiency", lvl: "Lvl 38+", hasAttr: false,
+      benefit: "+6% Skill Speed per connected Green Support (+30% on Rapid Shot)",
+      hint: "Beat 4-round Temple of Chaos and continue up-right." },
+    { idx: 3, start: 5, end: 6, dir: "← 3rd Trial", title: "Essence of Virtue", lvl: "Lvl 55+", hasAttr: false,
+      benefit: "Grants free 0-Spirit Virtuous Barrier defensive shield",
+      hint: "Beat 3-Floor Sekhemas and take the left branch from Gemling Start." },
+    { idx: 4, start: 7, end: 8, dir: "↖ 4th Trial", title: "Advanced Thaumaturgy", lvl: "Lvl 70+", hasAttr: false,
+      benefit: "Gem Quality grants Rapid Shot +20%+ more Attack Speed",
+      hint: "Beat 4-Floor Sekhemas and finish up-left." }
+  ];
+
+  // =========================================================================
+  // PERSISTED STATE & RUNTIME GLOBALS
+  // =========================================================================
+  const STORAGE_KEY = "arc_overdrive_poe2_1_0_state_v3";
+  let rawSaved = null;
+  try { rawSaved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null"); } catch (_) {}
+  const hasLocalAllocated = !!(rawSaved && typeof rawSaved.allocatedCount === "number");
+  const hasLocalAscAllocated = !!(rawSaved && typeof rawSaved.ascAllocatedCount === "number");
+
+  let state = {
+    level: 15, checked: {}, activeTab: "tree", actFilter: "ALL", hideDone: false,
+    charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
+    allocatedCount: 0, ascAllocatedCount: 0,
+    equippedXbow: null, equippedGear: {}, lastEvaluated: null,
+    zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
+  };
+  if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
+  if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
+  if (state.equippedXbow && !state.equippedGear.Weapon) state.equippedGear.Weapon = state.equippedXbow;
+
+  let isLocalBridge = false;
+  let API_BASE = "";
+  const isTauriApp = !!(window.__TAURI__ && window.__TAURI__.core);
+  const apiUrl = (path) => `${API_BASE}${path}`;
+  function openExternalUrl(url) {
+    if (!url) return;
+    if (isTauriApp && isLocalBridge) {
+      fetch(apiUrl("/api/open-url"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url })
+      }).catch(() => window.open(url, "_blank", "noopener"));
+    } else {
+      window.open(url, "_blank", "noopener");
+    }
+  }
+  if (isTauriApp) {
+    document.addEventListener("click", (e) => {
+      const a = e.target && e.target.closest ? e.target.closest('a[target="_blank"]') : null;
+      if (a && a.href && /^https?:\/\//i.test(a.href)) {
+        e.preventDefault();
+        openExternalUrl(a.href);
+      }
+    });
+  }
+  let scanMode = false;
+  let lastItemAlertUntil = 0;
+  let liveBuildData = null;
+  let liveTreeData = null;
+  let liveServerState = null;
+  let liveStatusInfo = null;
+  let selectedBuildSlot = "Weapon1";
+  let latestPassiveHint = "";
+  let latestStepPct = 0;
+  let latestStepLabel = "";
+  let autoCheckedSet = new Set();
+  let dismissedBossKey = "";
+  let lastEarnedRendered = null;
+  let lastAllocRendered = null;
+  let pobImportState = null; // { nodes: Set<string>, nodeNames: {}, level, className, ascendClassName, specTitle }
+  let hoveredRoadmapStepIdx = null;
+  let showTreeStatsDrawer = false;
+  let showPobDiffDrawer = false;
+
+  // =========================================================================
+  // UTILITIES
+  // =========================================================================
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+  }
+  function escHtml(s) {
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function stripBuildMarkup(raw) {
+    return String(raw || "").replace(/<[^>]+>/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
+  }
+  function formatPoE2BuildText(raw) {
+    if (!raw) return "";
+    let s = escHtml(raw);
+    for (let i = 0; i < 6; i++) {
+      const prev = s;
+      s = s.replace(/&lt;rgb\((\d+,\s*\d+,\s*\d+)\)&gt;\{([^{}]*)\}/g, '<span style="color:rgb($1)">$2</span>');
+      s = s.replace(/&lt;b&gt;\{([^{}]*)\}/g, "<b>$1</b>");
+      s = s.replace(/&lt;l&gt;\{([^{}]*)\}/g, "<b>$1</b>");
+      s = s.replace(/&lt;s&gt;\{([^{}]*)\}/g, '<span style="opacity:.88">$1</span>');
+      if (s === prev) break;
+    }
+    return s.replace(/\r?\n/g, "<br>");
+  }
+  function prettyGemName(id) {
+    if (!id) return "";
+    let b = String(id).split("/").pop() || id;
+    if (POE2_GEM_OVERRIDES[b]) return POE2_GEM_OVERRIDES[b];
+    b = b.replace(/^SkillGemAscendancy/, "").replace(/^SkillGem/, "").replace(/^SupportGem/, "");
+    b = b.replace(/Three$/, " III").replace(/Two$/, " II");
+    return b.replace(/([a-z])([A-Z])/g, "$1 $2").trim();
+  }
+  function fmtSec(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const r = s % 60;
+    if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+  function fmtBytes(bytes) {
+    if (!bytes || bytes < 0) return "0 B";
+    if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(1)} MB`;
+    if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
+    return `${bytes} B`;
+  }
+  function shortTime(ts) {
+    if (!ts) return "";
+    const m = String(ts).match(/(\d{2}:\d{2}:\d{2})/);
+    if (m) return m[1];
+    try {
+      const d = new Date(ts);
+      if (!isNaN(d.getTime())) return d.toLocaleTimeString([], { hour12: false });
+    } catch (_) {}
+    return String(ts);
+  }
+  function pulseElement(el) {
+    if (!el) return;
+    el.classList.remove("count-pop");
+    void el.offsetWidth;
+    el.classList.add("count-pop");
+  }
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    if (!t) return;
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(window.__toastTimer);
+    window.__toastTimer = setTimeout(() => { t.classList.remove("show"); }, 2400);
+  }
+  function copyText(text, customToast = null) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(customToast || "Copied! Press Ctrl+F → Ctrl+V in PoE 2");
+      }).catch(() => {});
+    }
+  }
+  function isTownZone(z) {
+    if (!z) return false;
+    const zl = z.toLowerCase();
+    return TOWN_ZONES.some(t => zl === t || zl.includes(t));
+  }
+  function zoneMatches(curLow, mz) {
+    if (!curLow || !mz) return false;
+    if (mz === "clearfell") return curLow === "clearfell";
+    return curLow.includes(mz);
+  }
+  function getTotalEarnedPoints() {
+    const lvlPts = Math.max(0, (state.level || 1) - 1);
+    const qPts = (liveServerState && liveServerState.character && liveServerState.character.questPassivePoints)
+      ? Number(liveServerState.character.questPassivePoints) : 0;
+    const wsPts = (liveServerState && liveServerState.character && liveServerState.character.weaponSetPoints)
+      ? Number(liveServerState.character.weaponSetPoints) : 0;
+    return { lvlPts, qPts, total: lvlPts + qPts, wsPts };
+  }
+  function getAllocatedCount() {
+    if (typeof state.allocatedCount !== "number" || isNaN(state.allocatedCount)) state.allocatedCount = 0;
+    return Math.max(0, Math.min(93, state.allocatedCount));
+  }
+  function getActiveInstanceSeconds() {
+    const inst = liveServerState && liveServerState.instance;
+    if (inst && inst.zone) {
+      const accum = Number(inst.accumulatedSec) || 0;
+      const inSameCombatZone = state.currentZone && !isTownZone(state.currentZone) &&
+        inst.zone.toLowerCase() === state.currentZone.toLowerCase();
+      if (inSameCombatZone && inst.startedAtUtc) {
+        const startedMs = Date.parse(inst.startedAtUtc);
+        if (!isNaN(startedMs)) {
+          return { sec: accum + Math.max(0, (Date.now() - startedMs) / 1000), active: true, resumed: !!inst.isSameInstance, zone: inst.zone, areaLevel: inst.areaLevel, deaths: Number(inst.deaths) || 0 };
+        }
+      }
+      return { sec: accum, active: false, resumed: !!inst.isSameInstance, zone: inst.zone, areaLevel: inst.areaLevel, deaths: Number(inst.deaths) || 0 };
+    }
+    const fallbackSec = state.zoneEnteredAt ? Math.max(0, (Date.now() - state.zoneEnteredAt) / 1000) : 0;
+    return { sec: fallbackSec, active: !isTownZone(state.currentZone), resumed: false, zone: state.currentZone || "", areaLevel: state.currentAreaLevel, deaths: state.zoneDeaths || 0 };
+  }
+
+  // =========================================================================
+  // SKILL TREE CANVAS RENDERER, SPRING CAMERA, RIPPLES & LIVE NODE SEARCH
+  // =========================================================================
+  const treeState = {
+    mode: "main",
+    camX: 0, camY: 2200, zoom: 0.22,
+    targetCamX: 0, targetCamY: 2200, targetZoom: 0.22,
+    velX: 0, velY: 0, velZ: 0,
+    lerping: false,
+    showWeaponSets: false,
+    focusedStepIdx: null,
+    dragging: false, dragMoved: false,
+    dragStartX: 0, dragStartY: 0, camStartX: 0, camStartY: 0,
+    hoverNode: null,
+    nodeByKey: {}, mainNodes: [], ascNodes: [],
+    animTime: 0, lastFrameTs: 0,
+    initializedCamera: false,
+    ripples: [],
+    searchHighlight: null
+  };
+
+  const canvas = document.getElementById("treeCanvas");
+  const ctx = canvas.getContext("2d");
+  const treeWrap = document.getElementById("treeWrap");
+
+  function resizeTreeCanvas() {
+    const r = treeWrap.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(r.width * dpr);
+    canvas.height = Math.round(r.height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener("resize", () => { resizeTreeCanvas(); drawTree(); });
+
+  function worldToScreen(wx, wy) {
+    const r = treeWrap.getBoundingClientRect();
+    return {
+      x: (wx - treeState.camX) * treeState.zoom + r.width / 2,
+      y: (wy - treeState.camY) * treeState.zoom + r.height / 2
+    };
+  }
+  function screenToWorld(sx, sy) {
+    const r = treeWrap.getBoundingClientRect();
+    return {
+      x: (sx - r.width / 2) / treeState.zoom + treeState.camX,
+      y: (sy - r.height / 2) / treeState.zoom + treeState.camY
+    };
+  }
+  function getActiveTreeNodes() {
+    if (!liveTreeData) return [];
+    return treeState.mode === "asc"
+      ? liveTreeData.nodes.filter(n => n.asc === "Mercenary3")
+      : liveTreeData.nodes.filter(n => !n.asc);
+  }
+  function getOrderedSteps() { return treeState.mode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS; }
+  function getCurrentActiveStep(forMode = treeState.mode) {
+    const steps = forMode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS;
+    const done = forMode === "asc" ? (state.ascAllocatedCount || 0) : getAllocatedCount();
+    return steps.find(s => s.end > done) || steps[steps.length - 1];
+  }
+  function getStepNodes(step) {
+    if (!liveTreeData || !step) return [];
+    const src = treeState.mode === "asc" ? treeState.ascNodes : treeState.mainNodes;
+    const list = src.filter(n => n.build && (treeState.mode === "asc" ? n.build.isAsc : (!n.build.isAsc && n.build.weaponSet === 0)) && n.build.order >= step.start && n.build.order <= step.end)
+      .sort((a, b) => a.build.order - b.build.order);
+    if (step.idx === 1 && treeState.mode === "main" && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey]) {
+      return [treeState.nodeByKey[liveTreeData.mercStartKey], ...list];
+    }
+    if (step.idx === 1 && treeState.mode === "asc" && liveTreeData.gemlingStartKey && treeState.nodeByKey[liveTreeData.gemlingStartKey]) {
+      return [treeState.nodeByKey[liveTreeData.gemlingStartKey], ...list];
+    }
+    return list;
+  }
+
+  function spawnRipple(node, color = "#34d399") {
+    if (!node) return;
+    treeState.ripples.push({ x: node.x, y: node.y, startTime: performance.now(), color });
+    if (treeState.ripples.length > 10) treeState.ripples.shift();
+  }
+
+  function setCameraTarget(nextCamX, nextCamY, nextZoom, smooth = true) {
+    if (smooth) {
+      treeState.targetCamX = nextCamX;
+      treeState.targetCamY = nextCamY;
+      treeState.targetZoom = nextZoom;
+      treeState.lerping = true;
+    } else {
+      treeState.camX = treeState.targetCamX = nextCamX;
+      treeState.camY = treeState.targetCamY = nextCamY;
+      treeState.zoom = treeState.targetZoom = nextZoom;
+      treeState.velX = treeState.velY = treeState.velZ = 0;
+      treeState.lerping = false;
+    }
+  }
+
+  function fitNodesInView(nodes, pad = 95, smooth = true) {
+    if (!nodes || !nodes.length) return;
+    const r = treeWrap.getBoundingClientRect();
+    if (r.width <= 10 || r.height <= 10) return;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const n of nodes) {
+      if (n.x < minX) minX = n.x; if (n.x > maxX) maxX = n.x;
+      if (n.y < minY) minY = n.y; if (n.y > maxY) maxY = n.y;
+    }
+    const spanX = Math.max(520, maxX - minX);
+    const spanY = Math.max(520, maxY - minY);
+    const availW = Math.max(220, r.width - pad * 2);
+    const availH = Math.max(220, r.height - pad * 2);
+    const nextZoom = Math.max(0.055, Math.min(0.46, Math.min(availW / spanX, availH / spanY)));
+    setCameraTarget((minX + maxX) / 2, (minY + maxY) / 2, nextZoom, smooth);
+  }
+
+  function focusStep(step, smooth = true) {
+    if (!liveTreeData || !step) return;
+    treeState.focusedStepIdx = step.idx;
+    const sNodes = getStepNodes(step);
+    if (sNodes.length) fitNodesInView(sNodes, 108, smooth);
+    else fitNodesInView(getActiveTreeNodes(), 90, smooth);
+    updateTreeDirective();
+    drawTree();
+  }
+
+  function focusNextPassiveNode(smooth = true) {
+    if (!liveTreeData) return;
+    if (treeState.mode === "asc") {
+      treeState.focusedStepIdx = null;
+      fitNodesInView(getActiveTreeNodes(), 100, smooth);
+      return;
+    }
+    const cur = getCurrentActiveStep("main");
+    if (cur) focusStep(cur, smooth);
+    else fitNodesInView(liveTreeData.nodes.filter(n => !n.asc && n.build), 80, smooth);
+  }
+
+  function fitBuildNodes(smooth = true) {
+    if (!liveTreeData) return;
+    treeState.focusedStepIdx = null;
+    const ns = treeState.mode === "asc"
+      ? getActiveTreeNodes()
+      : treeState.mainNodes.filter(n => n.build && (treeState.showWeaponSets || n.build.weaponSet === 0));
+    fitNodesInView(ns, 72, smooth);
+    updateTreeDirective();
+    drawTree();
+  }
+
+  function flyToNode(node) {
+    if (!node || !liveTreeData) return;
+    const isAscNode = node.asc === "Mercenary3";
+    if (isAscNode && treeState.mode !== "asc") {
+      treeState.mode = "asc";
+      document.getElementById("viewAscBtn").classList.add("active");
+      document.getElementById("viewMainBtn").classList.remove("active");
+      updateTreeDirective();
+    } else if (!isAscNode && treeState.mode !== "main") {
+      treeState.mode = "main";
+      document.getElementById("viewMainBtn").classList.add("active");
+      document.getElementById("viewAscBtn").classList.remove("active");
+      updateTreeDirective();
+    }
+    if (node.build && (node.build.weaponSet === 1 || node.build.weaponSet === 2) && !treeState.showWeaponSets) {
+      treeState.showWeaponSets = true;
+      const wsBtn = document.getElementById("toggleWsBtn");
+      wsBtn.classList.add("btn-blue");
+      wsBtn.classList.remove("btn-ghost");
+      document.getElementById("wsLegendSpan").style.display = "inline";
+    }
+    treeState.searchHighlight = { key: node.key, until: performance.now() + 6500 };
+    spawnRipple(node, "#38bdf8");
+    setCameraTarget(node.x, node.y, isAscNode ? 0.28 : 0.34, true);
+    drawTree();
+  }
+
+  function getNodeState(node) {
+    if (node.kind === "classStart" || node.kind === "ascStart") return "start";
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      const hasInPob = pobImportState.nodes.has(node.key);
+      if (!node.build) return hasInPob ? "refund" : "bg";
+      if (node.build.isAsc) {
+        if (hasInPob) return "allocated";
+        return node.build.order <= (state.ascAllocatedCount || 0) + 2 ? "next" : "planned";
+      }
+      if (node.build.weaponSet === 1) return hasInPob ? "allocated" : (treeState.showWeaponSets ? "ws1" : "bg");
+      if (node.build.weaponSet === 2) return hasInPob ? "allocated" : (treeState.showWeaponSets ? "ws2" : "bg");
+      if (hasInPob) return "allocated";
+      const missingMain = treeState.mainNodes
+        .filter(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && !pobImportState.nodes.has(n.key))
+        .sort((a, b) => a.build.order - b.build.order);
+      const nextSlice = new Set(missingMain.slice(0, 4).map(n => n.key));
+      return nextSlice.has(node.key) ? "next" : "planned";
+    }
+    if (!node.build) return "bg";
+    if (node.build.isAsc) {
+      const ascDone = state.ascAllocatedCount || 0;
+      if (node.build.order <= ascDone) return "allocated";
+      if (node.build.order <= ascDone + 2) return "next";
+      return "planned";
+    }
+    if (node.build.weaponSet === 1) return treeState.showWeaponSets ? "ws1" : "bg";
+    if (node.build.weaponSet === 2) return treeState.showWeaponSets ? "ws2" : "bg";
+    const alloc = getAllocatedCount();
+    const { total } = getTotalEarnedPoints();
+    if (node.build.order <= alloc) return "allocated";
+    const highlightUntil = total > alloc ? total : (alloc + 1);
+    if (node.build.order <= highlightUntil) return "next";
+    return "planned";
+  }
+
+  function isNodeInStep(node, step) {
+    if (!step || !node || !node.build) return false;
+    if (treeState.mode === "asc" && !node.build.isAsc) return false;
+    if (treeState.mode === "main" && (node.build.isAsc || node.build.weaponSet !== 0)) return false;
+    return node.build.order >= step.start && node.build.order <= step.end;
+  }
+
+  function isNodeInFocusedStep(node) {
+    if (!treeState.focusedStepIdx || !node || !node.build) return false;
+    const step = getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx);
+    return isNodeInStep(node, step);
+  }
+
+  function traceEdgePath(ctxObj, p1, p2, e) {
+    ctxObj.moveTo(p1.x, p1.y);
+    if (typeof e.cx === "number" && typeof e.cy === "number") {
+      const pc = worldToScreen(e.cx, e.cy);
+      const mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
+      const dx = mx - pc.x, dy = my - pc.y;
+      const dLen = Math.hypot(dx, dy);
+      const r1 = Math.hypot(p1.x - pc.x, p1.y - pc.y);
+      if (dLen > 1 && r1 > 2 && r1 < 1200) {
+        ctxObj.quadraticCurveTo(pc.x + (dx / dLen) * r1 * 1.04, pc.y + (dy / dLen) * r1 * 1.04, p2.x, p2.y);
+        return;
+      }
+    }
+    ctxObj.lineTo(p2.x, p2.y);
+  }
+
+  function drawTree() {
+    const r = treeWrap.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return;
+    ctx.clearRect(0, 0, r.width, r.height);
+    if (!liveTreeData) {
+      ctx.fillStyle = "#657189";
+      ctx.font = '500 13px "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.fillText("Loading PoE 2 Skill Tree...", r.width / 2, r.height / 2);
+      return;
+    }
+
+    const nodes = getActiveTreeNodes();
+    const visibleKeys = new Set(nodes.map(n => n.key));
+    const pulse = 0.5 + 0.5 * Math.sin(treeState.animTime * 3.8);
+    const activeStep = treeState.focusedStepIdx
+      ? (getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx) || getCurrentActiveStep())
+      : getCurrentActiveStep();
+
+    // 1. Classify Edges
+    const edgeLayers = { bg: [], planned: [], ws1: [], ws2: [], refund: [], next: [], allocated: [] };
+    const flowEdges = [];
+    for (const e of liveTreeData.edges) {
+      if (!visibleKeys.has(e.a) || !visibleKeys.has(e.b)) continue;
+      const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
+      if (!na || !nb) continue;
+      const sa = getNodeState(na), sb = getNodeState(nb);
+      let layer = "bg";
+      if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated")) ||
+          (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated"))) layer = "refund";
+      else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) layer = "allocated";
+      else if ((sa === "next" || sb === "next") && sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund" &&
+        (sa === "allocated" || sb === "allocated" || (sa === "next" && sb === "next") || sa === "start" || sb === "start")) layer = "next";
+      else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg") layer = "ws1";
+      else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg") layer = "ws2";
+      else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") layer = "planned";
+      edgeLayers[layer].push({ na, nb, e });
+
+      // Animated directional flow dashes for active step / next edges
+      const inActiveStep = (isNodeInStep(na, activeStep) || sa === "start") && isNodeInStep(nb, activeStep) ||
+        (isNodeInStep(nb, activeStep) || sb === "start") && isNodeInStep(na, activeStep);
+      if (layer === "next" || (layer === "planned" && inActiveStep)) {
+        const ordA = sa === "start" ? 0 : (na.build ? na.build.order : 999);
+        const ordB = sb === "start" ? 0 : (nb.build ? nb.build.order : 999);
+        const fromN = ordA <= ordB ? na : nb;
+        const toN = ordA <= ordB ? nb : na;
+        flowEdges.push({ fromN, toN, e, isNext: layer === "next" });
+      }
+    }
+
+    const edgeStyles = {
+      bg:        { color: "rgba(100, 116, 139, 0.18)", width: 1.1 },
+      planned:   { color: "rgba(56, 189, 248, 0.66)", width: 2.35 },
+      ws1:       { color: "rgba(248, 113, 113, 0.66)", width: 2.25 },
+      ws2:       { color: "rgba(147, 197, 253, 0.66)", width: 2.25 },
+      refund:    { color: `rgba(248, 113, 113, ${0.72 + pulse * 0.25})`, width: 3.1 },
+      next:      { color: `rgba(52, 211, 153, ${0.58 + pulse * 0.32})`, width: 3.3 },
+      allocated: { color: "#f5b942", width: 3.4 }
+    };
+
+    const zoomLineMul = Math.min(1.35, treeState.zoom * 4.2);
+    for (const lname of ["bg", "planned", "ws1", "ws2", "refund", "next", "allocated"]) {
+      const list = edgeLayers[lname];
+      if (!list.length) continue;
+      const st = edgeStyles[lname];
+      ctx.save();
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
+      ctx.lineCap = "round";
+      if (lname === "next" || lname === "allocated" || lname === "planned" || lname === "refund") {
+        ctx.shadowColor = lname === "next" ? "#34d399" : (lname === "refund" ? "#f87171" : (lname === "planned" ? "#38bdf8" : "#f5b942"));
+        ctx.shadowBlur = (lname === "next" || lname === "refund") ? 10 : 5;
+      }
+      ctx.beginPath();
+      for (const { na, nb, e } of list) {
+        traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 1b. Subtle Animated Directional Flow Dashes on Active Step Edges
+    if (flowEdges.length) {
+      ctx.save();
+      ctx.setLineDash([7, 11]);
+      ctx.lineDashOffset = -treeState.animTime * 28;
+      ctx.lineCap = "round";
+      ctx.lineWidth = Math.max(1.5, 2.2 * zoomLineMul);
+      for (const isNextPass of [false, true]) {
+        const subset = flowEdges.filter(f => f.isNext === isNextPass);
+        if (!subset.length) continue;
+        ctx.strokeStyle = isNextPass ? "rgba(167, 243, 208, 0.85)" : "rgba(186, 230, 253, 0.72)";
+        ctx.shadowColor = isNextPass ? "#34d399" : "#38bdf8";
+        ctx.shadowBlur = 7;
+        ctx.beginPath();
+        for (const { fromN, toN, e } of subset) {
+          traceEdgePath(ctx, worldToScreen(fromN.x, fromN.y), worldToScreen(toN.x, toN.y), e);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 2. Nodes
+    const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
+    const nowPerf = performance.now();
+    const activeSearchKey = (treeState.searchHighlight && nowPerf < treeState.searchHighlight.until)
+      ? treeState.searchHighlight.key : null;
+
+    for (const n of nodes) {
+      const p = worldToScreen(n.x, n.y);
+      if (p.x < -70 || p.x > r.width + 70 || p.y < -70 || p.y > r.height + 70) continue;
+      const st = getNodeState(n);
+      const isHover = treeState.hoverNode && treeState.hoverNode.key === n.key;
+      const isFocused = isNodeInFocusedStep(n);
+      const isSearchTarget = activeSearchKey && activeSearchKey === n.key;
+
+      let baseRad = 8;
+      if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 21;
+      else if (n.kind === "keystone") baseRad = 17.5;
+      else if (n.kind === "notable") baseRad = 14;
+      else if (n.kind === "jewel") baseRad = 13;
+      const rad = baseRad * scale;
+
+      ctx.save();
+      if (isSearchTarget) {
+        const ringR = rad + (8 + pulse * 9) * scale;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.55 + pulse * 0.45})`;
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = "#38bdf8";
+        ctx.shadowBlur = 14;
+        ctx.stroke();
+      } else if (st === "refund") {
+        const halo = rad + (5 + pulse * 6) * scale;
+        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
+        grad.addColorStop(0, "rgba(248, 113, 113, 0.72)");
+        grad.addColorStop(1, "rgba(248, 113, 113, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
+      } else if (st === "next") {
+        const halo = rad + (5 + pulse * 6.5) * scale;
+        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.35, p.x, p.y, halo);
+        grad.addColorStop(0, "rgba(52, 211, 153, 0.72)");
+        grad.addColorStop(1, "rgba(52, 211, 153, 0)");
+        ctx.fillStyle = grad;
+        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
+      } else if (isFocused && st === "planned") {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad + (4 + pulse * 3) * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(56, 189, 248, ${0.42 + pulse * 0.42})`;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      } else if (st === "allocated" || st === "start") {
+        ctx.shadowColor = "#f5b942";
+        ctx.shadowBlur = n.kind === "notable" ? 12 : 6;
+      }
+
+      ctx.beginPath();
+      if (n.kind === "jewel") {
+        ctx.moveTo(p.x, p.y - rad); ctx.lineTo(p.x + rad, p.y);
+        ctx.lineTo(p.x, p.y + rad); ctx.lineTo(p.x - rad, p.y); ctx.closePath();
+      } else {
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      }
+
+      if (st === "bg") {
+        ctx.fillStyle = isSearchTarget ? "#13293d" : "#111520";
+        ctx.strokeStyle = isSearchTarget ? "#38bdf8" : (isHover ? "#98a3b8" : "#2c3448");
+        ctx.lineWidth = isSearchTarget ? 2.4 : (isHover ? 1.6 : 1.1);
+      } else if (st === "start") {
+        ctx.fillStyle = "#1d2333"; ctx.strokeStyle = "#f5b942"; ctx.lineWidth = 2.6;
+      } else if (st === "allocated") {
+        ctx.fillStyle = n.kind === "notable" ? "#d99d29" : "#a87920";
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = n.kind === "notable" ? 2.2 : 1.7;
+      } else if (st === "refund") {
+        ctx.fillStyle = "#3a1418"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 2.6;
+      } else if (st === "next") {
+        ctx.fillStyle = "#0e2b23"; ctx.strokeStyle = "#6ee7b7"; ctx.lineWidth = 2.5;
+      } else if (st === "ws1") {
+        ctx.fillStyle = "#2b1519"; ctx.strokeStyle = "#f87171"; ctx.lineWidth = 2.0;
+      } else if (st === "ws2") {
+        ctx.fillStyle = "#142235"; ctx.strokeStyle = "#93c5fd"; ctx.lineWidth = 2.0;
+      } else {
+        ctx.fillStyle = n.kind === "notable" ? "#0f2538" : "#0c1b29";
+        ctx.strokeStyle = isHover ? "#e0f2fe" : "#38bdf8";
+        ctx.lineWidth = n.kind === "notable" ? 2.2 : 1.6;
+      }
+      ctx.fill();
+      ctx.stroke();
+
+      if (n.kind === "notable" && st !== "bg") {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad + 3.2 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = st === "next" ? "rgba(110, 231, 183, 0.65)" : (st === "allocated" ? "rgba(253, 230, 138, 0.6)" : "rgba(56, 189, 248, 0.42)");
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      if ((st === "next" || (isFocused && st === "planned")) && n.build) {
+        ctx.fillStyle = st === "next" ? "#d1fae5" : "#bae6fd";
+        ctx.font = `600 ${Math.max(9, Math.round(9.5 * scale))}px Consolas, monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(n.build.order), p.x, p.y + 0.5);
+      }
+
+      const showLabel = isSearchTarget ||
+        (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.13) ||
+        (n.kind === "classStart" || n.kind === "ascStart") ||
+        (n.build && st !== "bg" && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
+      if (showLabel) {
+        const lbl = n.kind === "classStart" ? "Mercenary Start" : (n.kind === "ascStart" ? "Gemling Start" : n.name);
+        ctx.font = `600 ${Math.max(10, Math.round(11 * Math.min(1.2, scale)))}px "Segoe UI", system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "rgba(7, 9, 14, 0.9)";
+        ctx.fillText(lbl, p.x + 1, p.y + rad + 5);
+        ctx.fillStyle = isSearchTarget ? "#e0f2fe"
+          : (st === "refund" ? "#fca5a5" : (st === "next" ? "#6ee7b7" : (st === "allocated" || st === "start" ? "#fde68a" : (st === "ws1" ? "#fca5a5" : (st === "ws2" ? "#bfdbfe" : "#7dd3fc")))));
+        ctx.fillText(lbl, p.x, p.y + rad + 4);
+      }
+    }
+
+    // 3. Expanding Click Sync Ripples
+    if (treeState.ripples.length) {
+      const alive = [];
+      for (const rp of treeState.ripples) {
+        const t = (nowPerf - rp.startTime) / 560;
+        if (t >= 1) continue;
+        alive.push(rp);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const p = worldToScreen(rp.x, rp.y);
+        const rad = (12 + ease * 34) * scale;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.strokeStyle = rp.color;
+        ctx.globalAlpha = (1 - t) * 0.85;
+        ctx.lineWidth = Math.max(1.2, (2.6 - t * 1.4));
+        ctx.stroke();
+        ctx.restore();
+      }
+      treeState.ripples = alive;
+    }
+
+    // 4. Subtle "← Go left (blue line)" Directional Cue near Mercenary Start
+    if (treeState.mode === "main" && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey] && treeState.zoom >= 0.14) {
+      const ms = treeState.nodeByKey[liveTreeData.mercStartKey];
+      const mp = worldToScreen(ms.x - 360, ms.y + 150);
+      if (mp.x > 0 && mp.x < r.width && mp.y > 0 && mp.y < r.height) {
+        ctx.save();
+        const cueText = "← Go left (blue line)";
+        ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+        const tw = ctx.measureText(cueText).width;
+        const bx = mp.x - tw - 16, by = mp.y - 12, bw = tw + 16, bh = 24;
+        ctx.fillStyle = "rgba(17, 20, 29, 0.82)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 6);
+        else ctx.rect(bx, by, bw, bh);
+        ctx.fill();
+        ctx.stroke();
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillStyle = "#7dd3fc";
+        ctx.fillText(cueText, mp.x - 8, mp.y);
+        ctx.restore();
+      }
+    }
+  }
+
+  // =========================================================================
+  // SKILL TREE DIRECTIVE, PROGRESS BAR & STEP ROADMAP
+  // =========================================================================
+  function updateTreeDirective() {
+    const earnedEl = document.getElementById("earnedSummary");
+    const budgetEl = document.getElementById("ptBudgetLine");
+    const pillEl = document.getElementById("unspentPill");
+    const badgeEl = document.getElementById("allocCountBadge");
+    const dirEl = document.getElementById("treeNextDirective");
+    const listEl = document.getElementById("roadmapList");
+    const roadLbl = document.getElementById("roadmapLabel");
+    const progLbl = document.getElementById("stepProgressLabel");
+    const progPct = document.getElementById("stepProgressPct");
+    const progFill = document.getElementById("stepProgressFill");
+    if (!dirEl) return;
+
+    const { lvlPts, qPts, total, wsPts } = getTotalEarnedPoints();
+    const isAsc = treeState.mode === "asc";
+    const alloc = isAsc ? (state.ascAllocatedCount || 0) : getAllocatedCount();
+    const maxPts = isAsc ? 8 : total;
+    const unspent = Math.max(0, maxPts - alloc);
+
+    if (isAsc) {
+      earnedEl.textContent = "Gemling Ascendancy";
+      budgetEl.textContent = "4 Trials · 8 Ascendancy Points";
+      badgeEl.textContent = `${alloc} / 8`;
+      pillEl.className = "pill pill-blue num";
+      pillEl.textContent = `${Math.max(0, 8 - alloc)} left`;
+      roadLbl.textContent = "Ascendancy Trials (4)";
+    } else {
+      earnedEl.textContent = `${total} Earned`;
+      budgetEl.textContent = `${lvlPts} lvl + ${qPts} quest${wsPts ? ` · ${wsPts} wep set` : ""}`;
+      badgeEl.textContent = `${alloc} / ${total}`;
+      pillEl.className = unspent > 0 ? "pill pill-green num" : "pill num";
+      pillEl.textContent = unspent > 0 ? `${unspent} ready` : "All spent";
+      roadLbl.textContent = "Build Route (13 Steps)";
+      if (lastEarnedRendered !== null && lastEarnedRendered !== total) pulseElement(earnedEl);
+      if (lastAllocRendered !== null && lastAllocRendered !== alloc) pulseElement(badgeEl);
+      lastEarnedRendered = total;
+      lastAllocRendered = alloc;
+    }
+
+    // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy
+    const mainAlloc = getAllocatedCount();
+    const mainCurStep = getCurrentActiveStep("main");
+    const mainAllDone = mainAlloc >= MAIN_TREE_STEPS[MAIN_TREE_STEPS.length - 1].end;
+    const mainStepLen = mainCurStep.end - mainCurStep.start + 1;
+    const mainStepDone = mainAllDone ? mainStepLen : Math.max(0, Math.min(mainStepLen, mainAlloc - (mainCurStep.start - 1)));
+    latestStepPct = mainAllDone ? 100 : Math.round((mainStepDone / mainStepLen) * 100);
+    latestStepLabel = mainAllDone
+      ? "Build Complete (93/93)"
+      : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainStepDone}/${mainStepLen}`;
+
+    const steps = getOrderedSteps();
+    const curStep = getCurrentActiveStep();
+    const allComplete = alloc >= steps[steps.length - 1].end;
+    const curLen = curStep.end - curStep.start + 1;
+    const curDone = allComplete ? curLen : Math.max(0, Math.min(curLen, alloc - (curStep.start - 1)));
+    const curPct = allComplete ? 100 : Math.round((curDone / curLen) * 100);
+
+    if (progLbl) {
+      progLbl.textContent = allComplete
+        ? (isAsc ? "All 4 Trials Complete (8/8)" : "All 13 Steps Complete (93/93)")
+        : `Step ${curStep.idx} of ${steps.length} · ${curDone}/${curLen} pts`;
+    }
+    if (progPct) progPct.textContent = `${curPct}%`;
+    if (progFill) progFill.style.width = `${curPct}%`;
+
+    const mainUnspent = Math.max(0, total - mainAlloc);
+    latestPassiveHint = mainAllDone
+      ? "All 93 core build passives allocated!"
+      : (mainUnspent > 0
+        ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
+        : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+
+    if (!liveTreeData || !treeState.mainNodes.length) {
+      dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
+      return;
+    }
+
+    const ptsLeftInStep = Math.max(0, curStep.end - Math.max(alloc, curStep.start - 1));
+    dirEl.innerHTML = `
+      <div class="step-meta-row">
+        <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
+        <span class="pill ${allComplete ? "pill-green" : "pill-blue"}">${allComplete ? "Complete" : escHtml(curStep.lvl)}</span>
+      </div>
+      <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(curStep.title)}</div>
+      <div class="step-benefit">${escHtml(curStep.benefit)}</div>
+      <div class="step-hint">${escHtml(curStep.hint)}</div>
+      ${curStep.hasAttr ? `<div class="step-attr">Attribute travel nodes: pick +5 Dexterity (or +5 Strength for gear).</div>` : ""}
+      <div class="step-actions">
+        <button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button>
+        <button id="heroShowStepBtn" class="btn" type="button">Focus</button>
+      </div>
+    `;
+
+    const hs = document.getElementById("heroShowStepBtn");
+    if (hs) hs.onclick = () => focusStep(curStep, true);
+    const hm = document.getElementById("heroMarkStepBtn");
+    if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
+
+    listEl.innerHTML = steps.map(s => {
+      const done = alloc >= s.end;
+      const isCur = !allComplete && s.idx === curStep.idx;
+      const isFoc = treeState.focusedStepIdx === s.idx;
+      return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
+        <div class="road-badge num">${done ? "✓" : s.idx}</div>
+        <div class="road-info">
+          <div class="road-name">${escHtml(s.title)}</div>
+          <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}</div>
+        </div>
+        <div class="road-pts">${s.start}–${s.end}</div>
+      </div>`;
+    }).join("");
+
+    listEl.querySelectorAll(".road-row").forEach(row => {
+      row.onclick = () => {
+        const st = steps.find(s => s.idx === Number(row.dataset.stepIdx));
+        if (st) focusStep(st, true);
+      };
+      row.onmouseenter = () => {
+        hoveredRoadmapStepIdx = Number(row.dataset.stepIdx);
+        if (showTreeStatsDrawer) renderTreeStats();
+      };
+      row.onmouseleave = () => {
+        hoveredRoadmapStepIdx = null;
+        if (showTreeStatsDrawer) renderTreeStats();
+      };
+    });
+
+    renderTreeStats();
+    renderPobDiff();
+  }
+
+  // =========================================================================
+  // LIVE PASSIVE TREE STAT TOTALS + HOVER DELTAS + POB2 TREE DIFF
+  // =========================================================================
+  function tallyNodesStats(nodeList) {
+    const t = {
+      attackSpeed: 0, skillSpeed: 0, reloadSpeed: 0, crossbowDmg: 0,
+      elePen: 0, moveSpeed: 0, movePenaltyRed: 0, armourEva: 0,
+      boltSpeed: 0, attrPoints: 0, instantReload: 0, freeAmmo: 0
+    };
+    for (const n of nodeList) {
+      for (const s of (n.stats || [])) {
+        let m;
+        if ((m = s.match(/(\d+)%\s+increased Attack Speed/i))) t.attackSpeed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Skill Speed/i))) t.skillSpeed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Crossbow Reload speed/i))) t.reloadSpeed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased (?:Damage with Crossbows|Projectile Damage|Elemental Damage with Attacks|Attack Damage|Physical Damage)/i))) t.crossbowDmg += Number(m[1]);
+        if ((m = s.match(/Penetrates (\d+)%.*Resistance/i))) t.elePen += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Movement Speed/i))) t.moveSpeed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+reduced Movement Speed Penalty/i))) t.movePenaltyRed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased (?:Armour and Evasion|Evasion Rating)/i))) t.armourEva += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Bolt Speed/i))) t.boltSpeed += Number(m[1]);
+        if (/(\+5 to any Attribute)/i.test(s)) t.attrPoints += 5;
+        if (/immediate/i.test(s) && /Reload/i.test(s)) t.instantReload = 30;
+        if (/not[\s\r\n]+expend Ammunition/i.test(s)) t.freeAmmo = 30;
+      }
+    }
+    return t;
+  }
+
+  function getAllocatedNodeList() {
+    if (!liveTreeData) return [];
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      return liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key));
+    }
+    const alloc = getAllocatedCount();
+    const ascAlloc = state.ascAllocatedCount || 0;
+    return liveTreeData.nodes.filter(n =>
+      n.build && (
+        (n.build.isAsc && n.build.order <= ascAlloc) ||
+        (!n.build.isAsc && n.build.weaponSet === 0 && n.build.order <= alloc)
+      )
+    );
+  }
+
+  function computeCurrentTreeStats() {
+    return tallyNodesStats(getAllocatedNodeList());
+  }
+
+  function renderTreeStats() {
+    const grid = document.getElementById("treeStatsGrid");
+    const bisEl = document.getElementById("bisAnointStrip");
+    if (!grid || !liveTreeData) return;
+
+    const base = computeCurrentTreeStats();
+    let delta = null;
+    if (hoveredRoadmapStepIdx && treeState.mode === "main") {
+      const step = MAIN_TREE_STEPS.find(s => s.idx === hoveredRoadmapStepIdx);
+      const alloc = getAllocatedCount();
+      if (step && step.end > alloc) {
+        const futureNodes = treeState.mainNodes.filter(n =>
+          n.build && !n.build.isAsc && n.build.weaponSet === 0 &&
+          n.build.order > alloc && n.build.order >= step.start && n.build.order <= step.end
+        );
+        delta = tallyNodesStats(futureNodes);
+      }
+    }
+    const dTag = (v, suf = "%") => (delta && v > 0) ? `<span class="tstat-delta">+${v}${suf}</span>` : "";
+    const speedTot = base.attackSpeed + base.skillSpeed;
+    const speedDelta = delta ? (delta.attackSpeed + delta.skillSpeed) : 0;
+
+    grid.innerHTML = `
+      <div class="tstat-cell"><div class="tstat-lbl">Atk / Skill Spd</div><div class="tstat-val">+${speedTot}%${dTag(speedDelta)}</div></div>
+      <div class="tstat-cell"><div class="tstat-lbl">Reload Speed</div><div class="tstat-val">+${base.reloadSpeed}%${dTag(delta ? delta.reloadSpeed : 0)}</div></div>
+      <div class="tstat-cell"><div class="tstat-lbl">Xbow / Ele Dmg</div><div class="tstat-val">+${base.crossbowDmg}%${dTag(delta ? delta.crossbowDmg : 0)}</div></div>
+      <div class="tstat-cell"><div class="tstat-lbl">Move / Strafe</div><div class="tstat-val">+${base.moveSpeed}%${base.movePenaltyRed ? ` · -${base.movePenaltyRed}%` : ""}${dTag(delta ? delta.moveSpeed : 0)}</div></div>
+      <div class="tstat-cell"><div class="tstat-lbl">Armour / Eva</div><div class="tstat-val">+${base.armourEva}%${dTag(delta ? delta.armourEva : 0)}</div></div>
+      <div class="tstat-cell"><div class="tstat-lbl">Ele Pen · Attr</div><div class="tstat-val">${base.elePen}% · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</div></div>
+    `;
+
+    if (bisEl) {
+      const bis = liveTreeData.bisAnoint;
+      if (bis && bis.name) {
+        bisEl.innerHTML = `
+          <div><b style="color:var(--blue);">BIS Endgame Amulet Anoint:</b> <b style="color:var(--text);">${escHtml(bis.name)}</b></div>
+          <div style="margin-top:2px;">${escHtml((bis.stats || []).join(" · "))}</div>
+          <div style="margin-top:2px;color:#c4b5fd;"><b>Recipe:</b> ${escHtml((bis.recipe || []).join(" + "))}</div>
+        `;
+      } else {
+        bisEl.innerHTML = `<b style="color:var(--blue);">BIS Amulet Anoint:</b> Falcon Technique (+1% Attack Speed per 20 Dex)`;
+      }
+    }
+  }
+
+  function applyPobImportData(data) {
+    if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
+      pobImportState = null;
+    } else {
+      pobImportState = {
+        nodes: new Set(data.nodes.map(String)),
+        nodeNames: data.nodeNames || {},
+        level: Number(data.level) || 0,
+        className: data.className || "",
+        ascendClassName: data.ascendClassName || "",
+        specTitle: data.specTitle || ""
+      };
+    }
+    renderPobDiff();
+    updateTreeDirective();
+    drawTree();
+    renderGear();
+  }
+
+  function renderPobDiff() {
+    const sumEl = document.getElementById("pobDiffSummary");
+    const clrBtn = document.getElementById("clearPobDiffBtn");
+    const refLeg = document.getElementById("refundLegendSpan");
+    const tabBtn = document.getElementById("togglePobDiffBtn");
+    if (!sumEl) return;
+
+    if (!pobImportState || !pobImportState.nodes || pobImportState.nodes.size === 0) {
+      if (clrBtn) clrBtn.style.display = "none";
+      if (refLeg) refLeg.style.display = "none";
+      if (tabBtn) tabBtn.textContent = showPobDiffDrawer ? "PoB2 Diff ▴" : "PoB2 Diff ▾";
+      sumEl.innerHTML = "";
+      return;
+    }
+
+    if (clrBtn) clrBtn.style.display = "inline-flex";
+    const startKeys = new Set([liveTreeData && liveTreeData.mercStartKey, liveTreeData && liveTreeData.gemlingStartKey].filter(Boolean));
+    const buildKeys = new Set((liveTreeData ? liveTreeData.nodes : []).filter(n => n.build).map(n => n.key));
+
+    const matched = [];
+    const refunds = [];
+    for (const nk of pobImportState.nodes) {
+      if (startKeys.has(nk)) continue;
+      if (buildKeys.has(nk)) matched.push(nk);
+      else refunds.push(nk);
+    }
+
+    if (refLeg) refLeg.style.display = refunds.length ? "inline" : "none";
+    if (tabBtn) tabBtn.textContent = `PoB2 Diff (${refunds.length ? `${refunds.length} refund` : "✓"})`;
+
+    const refundChips = refunds.map(nk => {
+      const nObj = treeState.nodeByKey[nk];
+      const nm = (nObj && nObj.name) || pobImportState.nodeNames[nk] || `Node #${nk}`;
+      return `<span class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</span>`;
+    }).join("");
+
+    sumEl.innerHTML = `
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+        <span class="pill pill-amber pill-xs num">${matched.length} Matched</span>
+        <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} To Refund</span>
+        ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(pobImportState.ascendClassName || pobImportState.className)}</span>` : ""}
+      </div>
+      ${refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:6px;font-size:11.5px;color:var(--green);">100% on-path! Zero off-build nodes to refund.</div>`}
+    `;
+
+    sumEl.querySelectorAll(".refund-chip").forEach(ch => {
+      ch.onclick = () => {
+        const target = treeState.nodeByKey[ch.dataset.refundKey];
+        if (target) flyToNode(target);
+        else showToast(`${ch.textContent} is outside the Mercenary/Ranger sector — search it in PoE 2's passive search bar.`);
+      };
+    });
+  }
+
+  function markStepDone(step) {
+    const endOrder = step.end;
+    const stepNodes = getStepNodes(step);
+    const lastNode = stepNodes.length ? stepNodes[stepNodes.length - 1] : null;
+    if (lastNode) spawnRipple(lastNode, "#f5b942");
+
+    if (treeState.mode === "asc") {
+      state.ascAllocatedCount = Math.max(0, Math.min(8, endOrder));
+      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+      showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
+    } else {
+      state.allocatedCount = Math.max(0, Math.min(93, endOrder));
+      saveState();
+      const nextSt = getCurrentActiveStep("main");
+      if (nextSt) focusStep(nextSt, true);
+      else { updateTreeDirective(); drawTree(); }
+      renderGear();
+      syncHud();
+      showToast(`Synced through Point #${state.allocatedCount}`);
+    }
+  }
+
+  // =========================================================================
+  // LIVE TREE NODE SEARCH
+  // =========================================================================
+  const searchInput = document.getElementById("treeSearchInput");
+  const searchResultsEl = document.getElementById("treeSearchResults");
+  const searchClearBtn = document.getElementById("treeSearchClear");
+  const searchKbd = document.getElementById("treeSearchKbd");
+  let searchMatches = [];
+  let searchSelIdx = -1;
+
+  function searchTreeNodes(query) {
+    if (!liveTreeData || !liveTreeData.nodes) return [];
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+    const scored = [];
+    for (const n of liveTreeData.nodes) {
+      if (!n.name) continue;
+      const nameLow = n.name.toLowerCase();
+      const statsStr = (n.stats || []).join(" ").toLowerCase();
+      const noteLow = (n.build && n.build.note) ? n.build.note.toLowerCase() : "";
+      const hay = `${nameLow} ${statsStr} ${noteLow}`;
+      if (!tokens.every(t => hay.includes(t))) continue;
+
+      let score = 0;
+      if (nameLow === q) score += 200;
+      else if (nameLow.startsWith(q)) score += 120;
+      else if (nameLow.includes(q)) score += 75;
+      if (n.build) score += 60;
+      if (n.kind === "keystone") score += 45;
+      else if (n.kind === "notable") score += 35;
+      else if (n.kind === "jewel") score += 20;
+      if (statsStr.includes(q)) score += 25;
+      scored.push({ node: n, score });
+    }
+    scored.sort((a, b) => b.score - a.score || (a.node.name || "").localeCompare(b.node.name || ""));
+    return scored.slice(0, 10).map(s => s.node);
+  }
+
+  function renderSearchDropdown() {
+    const q = searchInput.value.trim();
+    searchClearBtn.style.display = q ? "inline-block" : "none";
+    searchKbd.style.display = q ? "none" : "inline-block";
+    if (!q) {
+      searchResultsEl.style.display = "none";
+      searchMatches = [];
+      searchSelIdx = -1;
+      return;
+    }
+    searchMatches = searchTreeNodes(q);
+    if (!searchMatches.length) {
+      searchResultsEl.innerHTML = `<div class="search-empty">No matching passive nodes found</div>`;
+      searchResultsEl.style.display = "block";
+      searchSelIdx = -1;
+      return;
+    }
+    if (searchSelIdx < 0 || searchSelIdx >= searchMatches.length) searchSelIdx = 0;
+    searchResultsEl.innerHTML = searchMatches.map((n, i) => {
+      let badge = "";
+      if (n.build) {
+        if (n.build.isAsc) badge = `<span class="pill pill-green pill-xs">Asc #${n.build.order}</span>`;
+        else if (n.build.weaponSet === 1) badge = `<span class="pill pill-red pill-xs">Set I #${n.build.order}</span>`;
+        else if (n.build.weaponSet === 2) badge = `<span class="pill pill-blue pill-xs">Set II #${n.build.order}</span>`;
+        else badge = `<span class="pill pill-blue pill-xs">Build #${n.build.order}</span>`;
+      } else if (n.kind === "keystone") badge = `<span class="pill pill-amber pill-xs">Keystone</span>`;
+      else if (n.kind === "notable") badge = `<span class="pill pill-xs">Notable</span>`;
+      else if (n.kind === "jewel") badge = `<span class="pill pill-xs">Jewel</span>`;
+      const statPreview = (n.stats && n.stats.length) ? n.stats[0].replace(/\n/g, " ") : (n.build && n.build.note ? n.build.note : "Passive Node");
+      return `<div class="search-item ${i === searchSelIdx ? "selected" : ""}" data-sidx="${i}" role="option">
+        <div class="search-item-top">
+          <span class="search-item-name">${escHtml(n.name)}</span>
+          ${badge}
+        </div>
+        <div class="search-item-stat">${escHtml(statPreview)}</div>
+      </div>`;
+    }).join("");
+    searchResultsEl.style.display = "block";
+
+    searchResultsEl.querySelectorAll(".search-item").forEach(el => {
+      el.onmousedown = (e) => {
+        e.preventDefault();
+        const node = searchMatches[Number(el.dataset.sidx)];
+        if (node) {
+          flyToNode(node);
+          searchResultsEl.style.display = "none";
+          searchInput.blur();
+        }
+      };
+    });
+  }
+
+  function clearTreeSearch() {
+    searchInput.value = "";
+    searchResultsEl.style.display = "none";
+    searchClearBtn.style.display = "none";
+    searchKbd.style.display = "inline-block";
+    searchMatches = [];
+    searchSelIdx = -1;
+    treeState.searchHighlight = null;
+    drawTree();
+  }
+
+  searchInput.addEventListener("input", () => { searchSelIdx = 0; renderSearchDropdown(); });
+  searchInput.addEventListener("focus", () => { if (searchInput.value.trim()) renderSearchDropdown(); });
+  searchInput.addEventListener("blur", () => { setTimeout(() => { searchResultsEl.style.display = "none"; }, 120); });
+  searchInput.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowDown") {
+      if (!searchMatches.length) return;
+      e.preventDefault();
+      searchSelIdx = (searchSelIdx + 1) % searchMatches.length;
+      renderSearchDropdown();
+    } else if (e.key === "ArrowUp") {
+      if (!searchMatches.length) return;
+      e.preventDefault();
+      searchSelIdx = (searchSelIdx - 1 + searchMatches.length) % searchMatches.length;
+      renderSearchDropdown();
+    } else if (e.key === "Enter") {
+      if (searchMatches.length) {
+        e.preventDefault();
+        const target = searchMatches[Math.max(0, searchSelIdx)];
+        if (target) {
+          flyToNode(target);
+          searchResultsEl.style.display = "none";
+          searchInput.blur();
+        }
+      }
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      clearTreeSearch();
+      searchInput.blur();
+    }
+  });
+  searchClearBtn.onclick = () => { clearTreeSearch(); searchInput.focus(); };
+
+  // =========================================================================
+  // CANVAS POINTER INTERACTION & SPRING ANIMATION LOOP
+  // =========================================================================
+  function findNodeAtScreen(sx, sy) {
+    const nodes = getActiveTreeNodes();
+    const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
+    let best = null, bestDist = Infinity;
+    for (const n of nodes) {
+      const p = worldToScreen(n.x, n.y);
+      const rHit = (n.kind === "notable" || n.kind === "keystone" ? 18 : 13) * scale + 4;
+      const d = Math.hypot(sx - p.x, sy - p.y);
+      if (d <= rHit && d < bestDist) { best = n; bestDist = d; }
+    }
+    return best;
+  }
+
+  function showNodeTooltip(node, clientX, clientY) {
+    const tt = document.getElementById("nodeTooltip");
+    if (!node) { tt.style.display = "none"; return; }
+    document.getElementById("ttHdr").textContent = node.kind === "classStart" ? "Mercenary Start" : node.name;
+    const statsHtml = (node.stats || []).map(s => `<div class="tt-stat">${escHtml(s)}</div>`).join("");
+    let meta = "";
+    const nState = getNodeState(node);
+    if (nState === "refund") {
+      meta += `<div class="tt-refund">OFF-PATH (PoB2) — Refund at The Hooded One</div>`;
+    }
+    if (node.recipe && node.recipe.length) {
+      meta += `<div class="tt-anoint"><b>Amulet Anoint:</b> ${escHtml(node.recipe.join(" + "))}</div>`;
+    }
+    if (node.build) {
+      const tag = node.build.isAsc ? `Gemling Ascendancy #${node.build.order}`
+        : (node.build.weaponSet === 1 ? `Weapon Set I (Rapid Shot) #${node.build.order}`
+        : (node.build.weaponSet === 2 ? `Weapon Set II (Shockburst) #${node.build.order}`
+        : `Point #${node.build.order} · Level ${node.build.minLevel}+`));
+      meta += `<div class="tt-note"><b>${tag}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
+      if (!node.build.isAsc && node.build.weaponSet === 0) {
+        meta += `<div class="tt-hint">Click to mark spent up to Point #${node.build.order}</div>`;
+      } else if (node.build.isAsc) {
+        meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
+      }
+    }
+    document.getElementById("ttBody").innerHTML = (statsHtml || `<div class="dim">Passive Node</div>`) + meta;
+    tt.style.display = "block";
+    const pad = 16;
+    let left = clientX + pad, top = clientY + pad;
+    if (left + tt.offsetWidth > window.innerWidth - 10) left = clientX - tt.offsetWidth - pad;
+    if (top + tt.offsetHeight > window.innerHeight - 10) top = clientY - tt.offsetHeight - pad;
+    tt.style.left = Math.max(8, left) + "px";
+    tt.style.top = Math.max(8, top) + "px";
+  }
+
+  treeWrap.addEventListener("mousedown", (e) => {
+    if (e.target !== canvas) return;
+    treeState.lerping = false;
+    treeState.velX = treeState.velY = treeState.velZ = 0;
+    treeState.dragging = true;
+    treeState.dragMoved = false;
+    treeState.dragStartX = e.clientX;
+    treeState.dragStartY = e.clientY;
+    treeState.camStartX = treeState.camX;
+    treeState.camStartY = treeState.camY;
+    treeWrap.classList.add("dragging");
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (treeState.dragging) {
+      const dx = e.clientX - treeState.dragStartX, dy = e.clientY - treeState.dragStartY;
+      if (Math.hypot(dx, dy) > 4) treeState.dragMoved = true;
+      treeState.camX = treeState.camStartX - dx / treeState.zoom;
+      treeState.camY = treeState.camStartY - dy / treeState.zoom;
+      showNodeTooltip(null);
+      drawTree();
+      return;
+    }
+    if (e.target === canvas) {
+      const r = canvas.getBoundingClientRect();
+      const hit = findNodeAtScreen(e.clientX - r.left, e.clientY - r.top);
+      if (hit !== treeState.hoverNode) { treeState.hoverNode = hit; drawTree(); }
+      showNodeTooltip(hit, e.clientX, e.clientY);
+    } else {
+      showNodeTooltip(null);
+    }
+  });
+
+  window.addEventListener("mouseup", (e) => {
+    if (!treeState.dragging) return;
+    treeState.dragging = false;
+    treeWrap.classList.remove("dragging");
+    if (!treeState.dragMoved && e.target === canvas) {
+      const r = canvas.getBoundingClientRect();
+      const hit = findNodeAtScreen(e.clientX - r.left, e.clientY - r.top);
+      if (hit && hit.build) {
+        if (hit.build.isAsc) {
+          const togglingOff = state.ascAllocatedCount === hit.build.order;
+          state.ascAllocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
+          spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
+          saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+          showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
+        } else if (hit.build.weaponSet === 0) {
+          const togglingOff = getAllocatedCount() === hit.build.order;
+          state.allocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
+          spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
+          saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+          showToast(`Synced to Point #${state.allocatedCount} (${hit.name})`);
+        }
+      }
+    }
+  });
+
+  treeWrap.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    treeState.lerping = false;
+    treeState.velX = treeState.velY = treeState.velZ = 0;
+    const r = canvas.getBoundingClientRect();
+    const before = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+    const factor = e.deltaY < 0 ? 1.15 : 0.87;
+    treeState.zoom = Math.max(0.05, Math.min(0.85, treeState.zoom * factor));
+    const after = screenToWorld(e.clientX - r.left, e.clientY - r.top);
+    treeState.camX += (before.x - after.x);
+    treeState.camY += (before.y - after.y);
+    drawTree();
+  }, { passive: false });
+
+  function animLoop(ts) {
+    const dt = treeState.lastFrameTs ? Math.min(0.05, (ts - treeState.lastFrameTs) / 1000) : 0.016;
+    treeState.lastFrameTs = ts;
+    treeState.animTime = ts / 1000;
+
+    if (treeState.lerping) {
+      // Critically-damped spring interpolation (frame-rate independent)
+      const omega = 10.5;
+      const damp = Math.exp(-omega * dt);
+      const stepSpring = (cur, target, vel) => {
+        const diff = cur - target;
+        const nextVel = (vel - omega * omega * diff * dt) * damp;
+        const nextCur = target + (diff + nextVel * dt) * damp;
+        return [nextCur, nextVel];
+      };
+      [treeState.camX, treeState.velX] = stepSpring(treeState.camX, treeState.targetCamX, treeState.velX);
+      [treeState.camY, treeState.velY] = stepSpring(treeState.camY, treeState.targetCamY, treeState.velY);
+      [treeState.zoom, treeState.velZ] = stepSpring(treeState.zoom, treeState.targetZoom, treeState.velZ);
+
+      if (Math.abs(treeState.targetCamX - treeState.camX) < 0.8 &&
+          Math.abs(treeState.targetCamY - treeState.camY) < 0.8 &&
+          Math.abs(treeState.targetZoom - treeState.zoom) < 0.0006 &&
+          Math.abs(treeState.velX) < 5 && Math.abs(treeState.velY) < 5) {
+        treeState.camX = treeState.targetCamX;
+        treeState.camY = treeState.targetCamY;
+        treeState.zoom = treeState.targetZoom;
+        treeState.velX = treeState.velY = treeState.velZ = 0;
+        treeState.lerping = false;
+      }
+    }
+
+    if (state.activeTab === "tree" && liveTreeData) drawTree();
+    requestAnimationFrame(animLoop);
+  }
+  requestAnimationFrame(animLoop);
+
+  // =========================================================================
+  // GEAR PARSER, 10-SLOT LOADOUT & LIVE PRICING
+  // =========================================================================
+  function detectGearSlot(itemClass) {
+    const ic = (itemClass || "").toLowerCase();
+    if (/crossbow/.test(ic)) return "Weapon";
+    if (/helmet/.test(ic)) return "Helm";
+    if (/body armour/.test(ic)) return "BodyArmour";
+    if (/glove/.test(ic)) return "Gloves";
+    if (/boot/.test(ic)) return "Boots";
+    if (/amulet/.test(ic)) return "Amulet";
+    if (/ring/.test(ic)) return "Ring";
+    if (/belt/.test(ic)) return "Belt";
+    if (/charm/.test(ic)) return "Charms";
+    return null;
+  }
+
+  function parsePoE2Item(raw) {
+    if (!raw || !raw.includes("Item Class:")) return null;
+    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
+    const rarityLine = lines.find(l => l.startsWith("Rarity:")) || "";
+    const rarity = rarityLine.replace("Rarity:", "").trim() || "Normal";
+    const rIdx = lines.indexOf(rarityLine);
+    const name = lines[rIdx + 1] || itemClass;
+    const base = (lines[rIdx + 2] && !lines[rIdx + 2].startsWith("----") && !lines[rIdx + 2].includes(":")) ? lines[rIdx + 2] : "";
+    const displayName = base ? `${name} (${base})` : name;
+    const slot = detectGearSlot(itemClass);
+    const ilvlM = raw.match(/Item Level:\s*(\d+)/i);
+    const ilvl = ilvlM ? Number(ilvlM[1]) : null;
+    const apsM = raw.match(/Attacks per Second:\s*([\d.]+)/i);
+    const aps = apsM ? parseFloat(apsM[1]) : 0;
+    const reloadM = raw.match(/Reload Time:\s*([\d.]+)/i);
+    const reload = reloadM ? parseFloat(reloadM[1]) : null;
+
+    function sumRanges(line) {
+      let avg = 0;
+      for (const m of (line || "").matchAll(/(\d+)\s*-\s*(\d+)/g)) avg += (Number(m[1]) + Number(m[2])) / 2;
+      return avg;
+    }
+    let physAvg = 0, eleAvg = 0, chaosAvg = 0;
+    for (const l of lines) {
+      if (l.startsWith("Physical Damage:")) physAvg += sumRanges(l);
+      else if (l.startsWith("Elemental Damage:") || l.startsWith("Fire Damage:") || l.startsWith("Cold Damage:") || l.startsWith("Lightning Damage:")) eleAvg += sumRanges(l);
+      else if (l.startsWith("Chaos Damage:")) chaosAvg += sumRanges(l);
+    }
+    const isWeapon = aps > 0 && (physAvg + eleAvg + chaosAvg) > 0;
+    const isCrossbow = /crossbow/i.test(itemClass);
+    const physDps = isWeapon ? +(physAvg * aps).toFixed(1) : 0;
+    const eleDps = isWeapon ? +(eleAvg * aps).toFixed(1) : 0;
+    const totalDps = +(physDps + eleDps + (isWeapon ? chaosAvg * aps : 0)).toFixed(1);
+
+    const tags = [];
+    let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
+    const projM = raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (?:Projectile|Attack|Crossbow) Skills/i);
+    if (projM) { projLvls = Number(projM[1]); tags.push(`+${projLvls} Projectile Skills`); }
+    for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
+    if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
+    for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
+    if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
+    for (const m of raw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
+    if (spirit) tags.push(`+${spirit} Spirit`);
+    for (const m of raw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
+    if (life) tags.push(`+${life} Life`);
+    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
+    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
+    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
+    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
+    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
+    const totalEleRes = fireRes + coldRes + lightRes;
+    if (fireRes || coldRes || lightRes) tags.push(`${totalEleRes >= 0 ? "+" : ""}${totalEleRes}% Ele Res (F${fireRes}/C${coldRes}/L${lightRes})`);
+    if (chaosRes) tags.push(`${chaosRes >= 0 ? "+" : ""}${chaosRes}% Chaos Res`);
+    for (const m of raw.matchAll(/Adds (\d+)(?:\([^)]*\))?\s+to\s+(\d+)(?:\([^)]*\))?\s+(Physical|Fire|Cold|Lightning)\s+damage to Attacks/gi)) {
+      if (!isWeapon) tags.push(`+${m[1]}-${m[2]} ${m[3]} Attack Dmg`);
+    }
+    if (/leeched as mana|leech.*as mana/i.test(raw)) tags.push("Mana Leech");
+    if (/gain \d+(?:\([^)]*\))? mana per enemy killed/i.test(raw)) tags.push("Mana on Kill");
+
+    const isInfiniteAmmoUnique = /not\s*\r?\n?\s*expend Ammunition if you've Reloaded Recently/i.test(raw);
+    if (isInfiniteAmmoUnique) tags.push("Free Ammo Burst (+25% Sustained)");
+    const isShadowLoot = /dagger|trap|quarterstaff|buckler/i.test(itemClass) && (rarity === "Rare" || rarity === "Unique");
+    if (isShadowLoot) tags.push("Co-Op: Great for Shadow Partner");
+
+    // Parse PoE 2 Prefix / Suffix Affix Tiers ({ Prefix Modifier "Hale" (Tier: 10) — Life }\n+14(10-19) to maximum Life)
+    const parsedMods = [];
+    let prefixCount = 0, suffixCount = 0, topTierCount = 0;
+    const rawLines = raw.split(/\r?\n/);
+    for (let i = 0; i < rawLines.length; i++) {
+      const hdrM = rawLines[i].trim().match(/^\{\s*(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
+      if (!hdrM) continue;
+      const kind = hdrM[1].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
+      const modName = hdrM[2];
+      const tier = hdrM[3] ? Number(hdrM[3]) : 0;
+      if (kind === "Prefix") prefixCount++;
+      else suffixCount++;
+      if (tier > 0 && tier <= 2) topTierCount++;
+      const modStatLines = [];
+      let j = i + 1;
+      while (j < rawLines.length) {
+        const nxt = rawLines[j].trim();
+        if (!nxt || nxt.startsWith("{") || nxt.startsWith("----")) break;
+        modStatLines.push(nxt);
+        j++;
+      }
+      const cleanModText = modStatLines.join(" / ").replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
+      const tradeSpec = matchTrade2Stat(cleanModText, isWeapon);
+      parsedMods.push({ kind, name: modName, tier, text: cleanModText || modName, isTopTier: tier > 0 && tier <= 2, tradeSpec });
+    }
+    const maxAffix = rarity === "Magic" ? 1 : (rarity === "Rare" ? 3 : 0);
+    const hasAdvancedTiers = parsedMods.length > 0;
+    // Fallback for plain Ctrl+C (without Alt): extract searchable explicit lines so Trade 2 checkboxes still work
+    if (!hasAdvancedTiers && (rarity === "Rare" || rarity === "Magic")) {
+      const blocks = raw.split(/\r?\n-{4,}\r?\n/);
+      const modBlock = blocks[blocks.length - 1] || "";
+      for (const ln of modBlock.split(/\r?\n/)) {
+        const clean = ln.trim().replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
+        if (!clean || clean.includes(":") || /^\(/.test(clean)) continue;
+        const ts = matchTrade2Stat(clean, isWeapon);
+        if (ts) parsedMods.push({ kind: "Mod", name: "", tier: 0, text: clean, isTopTier: false, tradeSpec: ts });
+      }
+    }
+    const openPrefixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - prefixCount) : 0;
+    const openSuffixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - suffixCount) : 0;
+    if (topTierCount > 0) tags.unshift(`★ ${topTierCount}× T1–T2 Mod${topTierCount > 1 ? "s" : ""}`);
+
+    const effDps = isWeapon ? +(totalDps * (1 + projLvls * 0.10) * (isInfiniteAmmoUnique ? 1.25 : 1.0)).toFixed(1) : 0;
+    return {
+      raw, itemClass, rarity, name, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
+      physDps, eleDps, totalDps, effDps, projLvls, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
+      life, spirit, moveSpeed, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
+      parsedMods, hasAdvancedTiers, prefixCount, suffixCount, openPrefixes, openSuffixes, topTierCount,
+      price: null
+    };
+  }
+
+  // Verified Official PoE 2 1.0 Trade 2 Stat IDs (fetched from pathofexile.com/api/trade2/data/stats)
+  const TRADE2_STATS = {
+    life: "explicit.stat_3299347043",
+    moveSpeedPseudo: "pseudo.pseudo_increased_movement_speed",
+    moveSpeed: "explicit.stat_2250533757",
+    attackSpeedLocal: "explicit.stat_210067635",
+    attackSpeedGlobal: "explicit.stat_681332047",
+    fireResPseudo: "pseudo.pseudo_total_fire_resistance",
+    coldResPseudo: "pseudo.pseudo_total_cold_resistance",
+    lightResPseudo: "pseudo.pseudo_total_lightning_resistance",
+    chaosResPseudo: "pseudo.pseudo_total_chaos_resistance",
+    allEleResPseudo: "pseudo.pseudo_total_all_elemental_resistances",
+    spirit: "explicit.stat_3981240776",
+    projSkills: "explicit.stat_1202301673",
+    manaLeech: "explicit.stat_707457662",
+    manaOnKill: "explicit.stat_1368271171",
+    flatPhysAtk: "explicit.stat_3032590688",
+    flatLightAtk: "explicit.stat_1754445556",
+    flatFireAtk: "explicit.stat_1573130764"
+  };
+
+  function matchTrade2Stat(cleanText, isWeapon = false) {
+    if (!cleanText) return null;
+    let m;
+    if ((m = cleanText.match(/\+(\d+)\s+to maximum Life/i))) return { id: TRADE2_STATS.life, min: Math.max(1, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/(\d+)%\s+increased Movement Speed/i))) return { id: TRADE2_STATS.moveSpeedPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/(\d+)%\s+increased Attack Speed/i))) return { id: isWeapon ? TRADE2_STATS.attackSpeedLocal : TRADE2_STATS.attackSpeedGlobal, min: Math.max(3, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)\s+to Level of all Projectile Skills/i))) return { id: TRADE2_STATS.projSkills, min: Number(m[1]), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)\s+to Spirit/i))) return { id: TRADE2_STATS.spirit, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/(?:Leech\s+([\d.]+)%\s+of Physical Attack Damage as Mana|([\d.]+)%\s+of Physical Attack Damage Leeched as Mana)/i))) {
+      const lv = parseFloat(m[1] || m[2]);
+      return { id: TRADE2_STATS.manaLeech, min: Math.max(1, Math.floor(lv * 0.8)), defaultChecked: true };
+    }
+    if ((m = cleanText.match(/Gain\s+(\d+)\s+Mana per enemy killed/i))) return { id: TRADE2_STATS.manaOnKill, min: Math.max(1, Math.floor(Number(m[1]) * 0.8)), defaultChecked: false };
+    if ((m = cleanText.match(/\+(\d+)%\s+to Fire Resistance/i))) return { id: TRADE2_STATS.fireResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)%\s+to Cold Resistance/i))) return { id: TRADE2_STATS.coldResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)%\s+to Lightning Resistance/i))) return { id: TRADE2_STATS.lightResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)%\s+to Chaos Resistance/i))) return { id: TRADE2_STATS.chaosResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if ((m = cleanText.match(/\+(\d+)%\s+to all Elemental Resistances/i))) return { id: TRADE2_STATS.allEleResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
+    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Physical damage to Attacks/i))) return { id: TRADE2_STATS.flatPhysAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: true };
+    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Lightning damage to Attacks/i))) return { id: TRADE2_STATS.flatLightAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: true };
+    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Fire damage to Attacks/i))) return { id: TRADE2_STATS.flatFireAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: false };
+    return null;
+  }
+
+  function computeEffectiveXbowMetrics(item) {
+    if (!item || !item.isWeapon) return null;
+    const tree = computeCurrentTreeStats();
+    const ascDone = state.ascAllocatedCount || 0;
+    const gemlingSkillSpd = ascDone >= 4 ? 24 : 0; // Integrated Efficiency (4-5 green supports)
+    const totalIncAs = tree.attackSpeed + tree.skillSpeed + gemlingSkillSpd;
+    const totalIncDmg = tree.crossbowDmg;
+    const totalIncReload = tree.reloadSpeed;
+
+    const effAps = +(item.aps * (1 + totalIncAs / 100)).toFixed(2);
+    const baseReload = item.reload || 0.85;
+    let effReload = baseReload / Math.max(0.4, 1 + totalIncReload / 100);
+    if (tree.instantReload > 0) effReload *= (1 - tree.instantReload / 100);
+    effReload = +Math.max(0.12, effReload).toFixed(2);
+
+    // Sustained firing cycle uptime (Rapid Shot ~15-bolt clip + Reusable Ammo + Rampart Raptor 4s infinite burst)
+    const clipEffectiveBolts = 15 / (1 - (tree.freeAmmo || 0) / 100);
+    const baseFireSec = clipEffectiveBolts / Math.max(0.5, effAps);
+    const fireSec = baseFireSec + (item.isInfiniteAmmoUnique ? 4.0 : 0);
+    const uptime = fireSec / (fireSec + effReload);
+
+    const projMul = 1 + (item.projLvls || 0) * 0.11;
+    const penMul = 1 + (tree.elePen || 0) * 0.008;
+    const scaledDps = +(item.totalDps * (1 + totalIncDmg / 100) * (1 + totalIncAs / 100) * projMul * penMul * uptime).toFixed(1);
+    return {
+      sheetDps: item.totalDps,
+      scaledDps,
+      effAps,
+      baseReload: +baseReload.toFixed(2),
+      effReload,
+      uptimePct: Math.round(uptime * 100),
+      treeIncAs: totalIncAs,
+      treeIncDmg: totalIncDmg,
+      treeIncReload: totalIncReload
+    };
+  }
+
+  function computeGearSummary() {
+    let fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0, spirit = 0, moveSpeed = 0, equippedCount = 0;
+    let oldestSlot = null, oldestIlvl = 999;
+    if (state.checked.a1_beira) coldRes += 10;
+    if (state.checked.a2_spires) lightRes += 10;
+    if (state.checked.a3_blackjaw) fireRes += 10;
+    if (state.checked.a4_kin) lightRes += 10;
+    if (state.checked.a1_freythorn) spirit += 30;
+    if (state.checked.a3_ignagduk) spirit += 30;
+    if (state.checked.a5_skull) spirit += 40;
+
+    for (const s of GEAR_SLOTS) {
+      const it = state.equippedGear[s.key];
+      if (!it) continue;
+      equippedCount++;
+      fireRes += it.fireRes || 0; coldRes += it.coldRes || 0; lightRes += it.lightRes || 0;
+      chaosRes += it.chaosRes || 0; spirit += it.spirit || 0; moveSpeed += it.moveSpeed || 0;
+      if (it.ilvl && it.ilvl < oldestIlvl && s.key !== "Charms") { oldestIlvl = it.ilvl; oldestSlot = `${s.label} (ilvl ${it.ilvl})`; }
+    }
+    const warnings = [];
+    const lvl = state.level || 1;
+    let hasManaLeech = false;
+    for (const s of GEAR_SLOTS) {
+      const it = state.equippedGear[s.key];
+      if (it && it.raw && /leeched as mana|leech.*as mana/i.test(it.raw)) hasManaLeech = true;
+    }
+    if (equippedCount > 0) {
+      if (lvl >= 12 && lvl <= 18 && coldRes < 35) warnings.push(`Cold Res ${coldRes}% — equip a Sapphire Ring + Thawing Charm before Count Geonor.`);
+      if (lvl >= 24 && lvl <= 34 && lightRes < 45) warnings.push(`Lightning Res ${lightRes}% — equip a Topaz Ring before Jamanra.`);
+      if (lvl >= 35 && lvl <= 46 && fireRes < 50) warnings.push(`Fire Res ${fireRes}% — stack Fire Res for Act 3 bosses.`);
+      if (state.equippedGear.Boots && !moveSpeed) warnings.push(`Equipped Boots have 0% Move Speed — grab 10–25% MS boots from vendors (F10).`);
+      if (lvl >= 14 && !hasManaLeech) warnings.push(`No Physical Mana Leech on Ring/Gloves yet — 1 line solves Rapid Shot mana forever!`);
+      for (const s of GEAR_SLOTS) {
+        const it = state.equippedGear[s.key];
+        if (it && it.ilvl && s.key !== "Charms" && s.key !== "Weapon" && (lvl - it.ilvl) >= 12) {
+          warnings.push(`${s.label} is outdated (ilvl ${it.ilvl} at Lvl ${lvl}) — check town vendors or drops.`);
+          break;
+        }
+      }
+    }
+    return {
+      equippedCount, fireRes, coldRes, lightRes, chaosRes, spirit, moveSpeed, hasManaLeech,
+      xbowDps: state.equippedGear.Weapon ? state.equippedGear.Weapon.totalDps : 0,
+      oldestSlot, warnings, weaknessNote: warnings[0] || ""
+    };
+  }
+
+  function buildSlotTradeUrl(slotKey, gearSum = null) {
+    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
+    const lvl = state.level || 15;
+    const sum = gearSum || computeGearSummary();
+    const typeMap = {
+      Weapon: "weapon.crossbow", Helm: "armour.helmet", BodyArmour: "armour.chest",
+      Gloves: "armour.gloves", Boots: "armour.boots", Amulet: "accessory.amulet",
+      Ring1: "accessory.ring", Ring2: "accessory.ring", Belt: "accessory.belt", Charms: "flask.charm"
+    };
+    const lowestResStat = (sum.coldRes <= sum.fireRes && sum.coldRes <= sum.lightRes)
+      ? TRADE2_STATS.coldResPseudo
+      : (sum.lightRes <= sum.fireRes ? TRADE2_STATS.lightResPseudo : TRADE2_STATS.fireResPseudo);
+
+    const filters = {
+      type_filters: { filters: { category: { option: typeMap[slotKey] || "weapon.crossbow" } } },
+      req_filters: { filters: { lvl: { max: lvl } } }
+    };
+    const stats = [];
+    let sort = { price: "asc" };
+
+    if (slotKey === "Weapon") {
+      const eqW = state.equippedGear.Weapon || state.equippedXbow;
+      const minDps = eqW && eqW.totalDps ? Math.round(eqW.totalDps * 1.15) : Math.max(30, lvl * 3);
+      filters.equipment_filters = { filters: { dps: { min: minDps } } };
+      stats.push({ type: "weight", value: { min: 1 }, filters: [
+        { id: TRADE2_STATS.attackSpeedLocal, value: { weight: 3 } },
+        { id: TRADE2_STATS.projSkills, value: { weight: 25 } }
+      ]});
+      sort = { dps: "desc" };
+    } else if (slotKey === "Boots") {
+      stats.push({ type: "and", filters: [
+        { id: TRADE2_STATS.moveSpeedPseudo, value: { min: lvl >= 45 ? 25 : 15 } }
+      ]});
+      stats.push({ type: "weight", value: { min: 1 }, filters: [
+        { id: TRADE2_STATS.life, value: { weight: 1 } },
+        { id: lowestResStat, value: { weight: 1.5 } }
+      ]});
+    } else if (slotKey === "Ring1" || slotKey === "Ring2") {
+      const andF = [];
+      if (!sum.hasManaLeech && lvl >= 14) andF.push({ id: TRADE2_STATS.manaLeech, value: { min: 1 } });
+      if (andF.length) stats.push({ type: "and", filters: andF });
+      stats.push({ type: "weight", value: { min: 1 }, filters: [
+        { id: lowestResStat, value: { weight: 2 } },
+        { id: TRADE2_STATS.life, value: { weight: 1 } },
+        { id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } },
+        { id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } }
+      ]});
+    } else if (slotKey === "Gloves") {
+      stats.push({ type: "weight", value: { min: 1 }, filters: [
+        { id: TRADE2_STATS.attackSpeedGlobal, value: { weight: 4 } },
+        { id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } },
+        { id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } },
+        { id: TRADE2_STATS.manaLeech, value: { weight: 8 } },
+        { id: TRADE2_STATS.life, value: { weight: 1 } }
+      ]});
+    } else if (slotKey === "Amulet") {
+      stats.push({ type: "weight", value: { min: 1 }, filters: [
+        { id: TRADE2_STATS.projSkills, value: { weight: 35 } },
+        { id: TRADE2_STATS.spirit, value: { weight: 2 } },
+        { id: TRADE2_STATS.life, value: { weight: 1 } },
+        { id: lowestResStat, value: { weight: 1.5 } }
+      ]});
+    } else if (slotKey === "BodyArmour" || slotKey === "Helm" || slotKey === "Belt") {
+      const wf = [
+        { id: TRADE2_STATS.life, value: { weight: 1.5 } },
+        { id: lowestResStat, value: { weight: 2 } }
+      ];
+      if (slotKey === "BodyArmour" && lvl >= 35) wf.push({ id: TRADE2_STATS.spirit, value: { weight: 2 } });
+      stats.push({ type: "weight", value: { min: 1 }, filters: wf });
+    }
+
+    const q = { query: { status: { option: "online" }, filters, ...(stats.length ? { stats } : {}) }, sort };
+    return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+  }
+
+  function buildCustomRareTradeUrl(item, selectedSpecs) {
+    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
+    const typeMap = {
+      Weapon: "weapon.crossbow", Helm: "armour.helmet", BodyArmour: "armour.chest",
+      Gloves: "armour.gloves", Boots: "armour.boots", Amulet: "accessory.amulet",
+      Ring: "accessory.ring", Belt: "accessory.belt", Charms: "flask.charm"
+    };
+    const filters = {};
+    if (item.slot && typeMap[item.slot]) {
+      filters.type_filters = { filters: { category: { option: typeMap[item.slot] } } };
+    }
+    if (item.isWeapon && item.totalDps > 0) {
+      filters.equipment_filters = { filters: { dps: { min: Math.floor(item.totalDps * 0.85) } } };
+    }
+    const statFilters = (selectedSpecs || []).filter(Boolean).map(sp => ({ id: sp.id, value: { min: sp.min } }));
+    const q = {
+      query: {
+        status: { option: "online" },
+        filters,
+        ...(statFilters.length ? { stats: [{ type: "and", filters: statFilters }] } : {})
+      },
+      sort: { price: "asc" }
+    };
+    return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+  }
+
+  function renderGear() {
+    const sum = computeGearSummary();
+    const hdr = document.getElementById("headerXbowDps");
+    const eqW = state.equippedGear.Weapon || state.equippedXbow;
+    if (hdr) hdr.textContent = eqW ? `Crossbow: ${eqW.totalDps} DPS (${eqW.aps} APS)` : "Crossbow: —";
+
+    const rColor = (v) => v >= 75 ? "var(--green)" : v >= 35 ? "var(--amber)" : "var(--red)";
+    document.getElementById("weaknessRadarBar").innerHTML = `
+      <div class="subbox"><div class="dim" style="font-size:11px;">Fire Res</div><b style="font-size:15px;color:${rColor(sum.fireRes)}">${sum.fireRes}%</b></div>
+      <div class="subbox"><div class="dim" style="font-size:11px;">Cold Res</div><b style="font-size:15px;color:${rColor(sum.coldRes)}">${sum.coldRes}%</b></div>
+      <div class="subbox"><div class="dim" style="font-size:11px;">Light Res</div><b style="font-size:15px;color:${rColor(sum.lightRes)}">${sum.lightRes}%</b></div>
+      <div class="subbox"><div class="dim" style="font-size:11px;">Chaos Res</div><b style="font-size:15px;color:${sum.chaosRes >= 20 ? "var(--green)" : "var(--text-2)"}">${sum.chaosRes}%</b></div>
+      <div class="subbox"><div class="dim" style="font-size:11px;">Spirit</div><b style="font-size:15px;color:var(--blue)">${sum.spirit}</b></div>
+      <div class="subbox"><div class="dim" style="font-size:11px;">Move Speed</div><b style="font-size:15px;color:${sum.moveSpeed >= 15 ? "var(--green)" : "var(--amber)"}">+${sum.moveSpeed}%</b></div>
+    `;
+
+    // Build-Scaled Crossbow Effective-DPS & Reload-Cycle Strip
+    const dpsStrip = document.getElementById("xbowDpsBreakdown");
+    if (dpsStrip) {
+      const xm = eqW ? computeEffectiveXbowMetrics(eqW) : null;
+      if (xm) {
+        dpsStrip.style.display = "grid";
+        dpsStrip.innerHTML = `
+          <div class="dps-tile"><div class="dps-tile-lbl">Crossbow Sheet DPS</div><div class="dps-tile-val">${xm.sheetDps}</div><div class="dps-tile-sub">${eqW.aps} base APS</div></div>
+          <div class="dps-tile dps-tile-accent"><div class="dps-tile-lbl">Tree-Scaled Sustained DPS</div><div class="dps-tile-val" style="color:var(--amber);">${xm.scaledDps}</div><div class="dps-tile-sub">+${xm.treeIncDmg}% Dmg · +${xm.treeIncAs}% Spd</div></div>
+          <div class="dps-tile"><div class="dps-tile-lbl">Effective Fire Rate</div><div class="dps-tile-val" style="color:var(--green);">${xm.effAps} APS</div><div class="dps-tile-sub">Uptime ${xm.uptimePct}%${eqW.isInfiniteAmmoUnique ? " (Free Ammo)" : ""}</div></div>
+          <div class="dps-tile"><div class="dps-tile-lbl">Effective Reload</div><div class="dps-tile-val" style="color:var(--blue);">${xm.effReload}s</div><div class="dps-tile-sub">Base ${xm.baseReload}s · +${xm.treeIncReload}% Reload</div></div>
+        `;
+      } else {
+        dpsStrip.style.display = "none";
+      }
+    }
+
+    // Boss Readiness Strip
+    const brEl = document.getElementById("bossReadinessStrip");
+    if (brEl) {
+      const lvl = state.level || 1;
+      let bossName = "", checks = [];
+      if (lvl <= 19) {
+        bossName = "Act 1 Boss: Count Geonor";
+        checks = [
+          { ok: sum.coldRes >= 35, label: `Cold Res ${sum.coldRes}%/35%` },
+          { ok: sum.moveSpeed >= 10, label: `Boots MS +${sum.moveSpeed}%` },
+          { ok: !!state.equippedGear.Charms, label: state.equippedGear.Charms ? "Charm Equipped" : "Thawing Charm" }
+        ];
+      } else if (lvl <= 34) {
+        bossName = "Act 2 Boss: Jamanra";
+        checks = [
+          { ok: sum.lightRes >= 45, label: `Light Res ${sum.lightRes}%/45%` },
+          { ok: sum.hasManaLeech, label: sum.hasManaLeech ? "Mana Leech OK" : "Need Mana Leech" },
+          { ok: sum.moveSpeed >= 15, label: `Boots MS +${sum.moveSpeed}%` }
+        ];
+      } else if (lvl <= 48) {
+        bossName = "Act 3 Bosses: Ignagduk & Doryani";
+        checks = [
+          { ok: sum.fireRes >= 50, label: `Fire Res ${sum.fireRes}%/50%` },
+          { ok: sum.spirit >= 60, label: `Spirit ${sum.spirit}/60` },
+          { ok: sum.hasManaLeech, label: sum.hasManaLeech ? "Mana Leech OK" : "Need Mana Leech" }
+        ];
+      } else {
+        bossName = "Endgame Readiness";
+        checks = [
+          { ok: sum.fireRes >= 75 && sum.coldRes >= 75 && sum.lightRes >= 75, label: "75% All Ele Res" },
+          { ok: sum.spirit >= 100, label: `Spirit ${sum.spirit}/120` },
+          { ok: sum.moveSpeed >= 25, label: `MS +${sum.moveSpeed}%` }
+        ];
+      }
+      if (sum.equippedCount > 0) {
+        brEl.style.display = "flex";
+        brEl.innerHTML = `
+          <div><b style="font-size:12px;">${escHtml(bossName)} Readiness</b></div>
+          <div class="boss-ready-checks">
+            ${checks.map(c => `<span class="pill ${c.ok ? "pill-green" : "pill-red"} pill-xs">${c.ok ? "✓" : "✕"} ${escHtml(c.label)}</span>`).join("")}
+          </div>
+        `;
+      } else {
+        brEl.style.display = "none";
+      }
+    }
+
+    document.getElementById("weaknessAlertsBox").innerHTML = sum.warnings.map(w =>
+      `<div class="subbox" style="border-color:rgba(248,113,113,0.4);background:var(--red-bg);color:#fecaca;"><b>Heads up:</b> ${escHtml(w)}</div>`
+    ).join("");
+
+    const grid = document.getElementById("paperdollGrid");
+    grid.innerHTML = GEAR_SLOTS.map(s => {
+      const it = state.equippedGear[s.key];
+      const tradeUrl = buildSlotTradeUrl(s.key, sum);
+      if (!it) return `<div class="subbox" style="border-style:dashed;opacity:.72;"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="dim" style="font-size:11px;">${s.label}</span><a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="slot-trade-link">Trade ↗</a></div><div class="dim" style="font-size:11.5px;margin-top:2px;">Empty</div></div>`;
+      const stale = it.ilvl && s.key !== "Charms" && s.key !== "Weapon" && ((state.level || 1) - it.ilvl >= 12);
+      const stats = s.key === "Weapon" ? `${it.totalDps} DPS · ${it.aps} APS`
+        : [it.moveSpeed ? `${it.moveSpeed}% MS` : "", it.life ? `+${it.life} HP` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).join(" · ") || `ilvl ${it.ilvl || "?"}`;
+      return `<div class="subbox subbox-interactive" style="border-color:${stale ? "rgba(248,113,113,0.45)" : (s.key === "Weapon" ? "rgba(245,185,66,0.45)" : "var(--border)")};">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span style="font-size:11px;color:${stale ? "var(--red)" : "var(--text-2)"};font-weight:500;">${s.label}${stale ? " · Old" : ""}</span>
+          <div style="display:flex;align-items:center;gap:5px;">
+            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="slot-trade-link" title="Search Trade 2 for ${s.label} upgrades">Trade ↗</a>
+            <button type="button" data-clear-slot="${s.key}" class="clear-slot-btn" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;">×</button>
+          </div>
+        </div>
+        <div style="font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(it.displayName)}">${escHtml(it.name || it.displayName)}</div>
+        <div class="muted" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(stats)}</div>
+      </div>`;
+    }).join("");
+    grid.querySelectorAll(".clear-slot-btn").forEach(b => {
+      b.onclick = () => {
+        delete state.equippedGear[b.dataset.clearSlot];
+        if (b.dataset.clearSlot === "Weapon") state.equippedXbow = null;
+        saveState(); renderGear(); syncHud();
+      };
+    });
+
+    const box = document.getElementById("gearEvalResult");
+    const item = state.lastEvaluated;
+    if (!item) return;
+    let eqBtns = "";
+    if (item.slot === "Ring") eqBtns = `<button id="equipR1" class="btn btn-sm btn-green" type="button">Equip Ring 1</button> <button id="equipR2" class="btn btn-sm btn-blue" type="button">Equip Ring 2</button>`;
+    else if (item.slot) eqBtns = `<button id="equipSlotBtn" class="btn btn-sm btn-green" type="button">Equip to ${item.slot}</button>`;
+    if (item.isShadowLoot) {
+      eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm btn-blue" type="button">Copy Co-Op Ping</button>`;
+    }
+
+    const priceRow = item.price ? `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid var(--border);flex-wrap:wrap;">
+      <span><b>Live Price (${escHtml(item.price.league)}):</b> <span style="color:var(--amber);font-weight:600;">${escHtml(item.price.label)}</span></span>
+      ${item.price.tradeUrl ? `<a href="${escHtml(item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-blue" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
+    </div>` : "";
+
+    // Affix Tier & Open Prefix/Suffix Grader + Rare Mod-Checkbox Trade 2 Builder
+    let affixBlock = "";
+    if (item.parsedMods && item.parsedMods.length > 0 && (item.rarity === "Rare" || item.rarity === "Magic")) {
+      const maxAf = item.rarity === "Magic" ? 1 : 3;
+      const summaryLeft = item.hasAdvancedTiers
+        ? `<span class="pill pill-xs num">Prefixes ${item.prefixCount}/${maxAf}</span>
+           <span class="pill pill-xs num" style="margin-left:4px;">Suffixes ${item.suffixCount}/${maxAf}</span>
+           <span class="muted" style="margin-left:6px;">${escHtml((item.openPrefixes > 0 || item.openSuffixes > 0)
+             ? `${item.openPrefixes ? `${item.openPrefixes} Open Prefix` : ""}${item.openPrefixes && item.openSuffixes ? " · " : ""}${item.openSuffixes ? `${item.openSuffixes} Open Suffix` : ""} (safe to Exalt / Forgemark)`
+             : "Full affixes (Forgemark to swap a bad line)")}</span>`
+        : `<span class="muted">Tip: Press <b>Ctrl+Alt+C</b> in PoE 2 to see exact T1–T10 tiers &amp; open Prefixes/Suffixes.</span>`;
+      const hasSearchable = item.parsedMods.some(m => m.tradeSpec);
+      affixBlock = `
+        <div class="affix-summary-row">
+          <div>${summaryLeft}</div>
+          ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn btn-sm btn-blue" type="button">Search Checked Mods on Trade 2 ↗</button>` : ""}
+        </div>
+        <div class="mod-check-list">
+          ${item.parsedMods.map((m, idx) => {
+            const tCls = m.tier === 1 ? "tier-t1" : (m.tier === 2 ? "tier-t2" : "tier-mid");
+            const tLbl = m.tier > 0 ? `T${m.tier}` : "Mod";
+            const kindLbl = m.kind === "Prefix" ? "PRE" : (m.kind === "Suffix" ? "SUF" : "MOD");
+            const chk = m.tradeSpec ? `<input type="checkbox" class="mod-trade-chk" data-midx="${idx}" ${m.tradeSpec.defaultChecked ? "checked" : ""} />` : `<span style="width:14px;display:inline-block;"></span>`;
+            return `<label class="mod-check-row ${m.isTopTier ? "top-tier" : ""}">
+              ${chk}
+              <span class="affix-kind">${kindLbl}</span>
+              <span class="tier-tag ${tCls}">${tLbl}</span>
+              <span style="flex:1;min-width:0;color:var(--text);">${escHtml(m.text)}</span>
+              ${m.tradeSpec ? `<span class="dim num" style="font-size:10.5px;">≥${m.tradeSpec.min}</span>` : ""}
+            </label>`;
+          }).join("")}
+        </div>
+      `;
+    }
+
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:700;font-size:14px;color:${item.verdictColor || "var(--text)"};">${escHtml(item.headline)}</div>
+          <div style="margin-top:2px;"><b>${escHtml(item.displayName)}</b> <span class="muted">· ${escHtml(item.rarity)} ${escHtml(item.itemClass)}${item.ilvl ? ` · ilvl ${item.ilvl}` : ""}</span></div>
+          ${item.advisorNote ? `<div style="margin-top:5px;font-size:12.5px;color:var(--text);">${escHtml(item.advisorNote)}</div>` : ""}
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
+      </div>
+      ${item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
+      ${affixBlock}
+      ${priceRow}
+    `;
+    const scm = document.getElementById("searchCheckedModsBtn");
+    if (scm) {
+      scm.onclick = () => {
+        const chosen = [];
+        box.querySelectorAll(".mod-trade-chk:checked").forEach(cb => {
+          const mod = item.parsedMods[Number(cb.dataset.midx)];
+          if (mod && mod.tradeSpec) chosen.push(mod.tradeSpec);
+        });
+        const url = buildCustomRareTradeUrl(item, chosen);
+        openExternalUrl(url);
+      };
+    }
+    const eb = document.getElementById("equipSlotBtn");
+    if (eb) eb.onclick = () => equipToSlot(item, item.slot);
+    const r1 = document.getElementById("equipR1");
+    if (r1) r1.onclick = () => equipToSlot(item, "Ring1");
+    const r2 = document.getElementById("equipR2");
+    if (r2) r2.onclick = () => equipToSlot(item, "Ring2");
+    const ccp = document.getElementById("copyCoopPingBtn");
+    if (ccp) {
+      ccp.onclick = () => {
+        const summary = item.tags.filter(t => !t.startsWith("Co-Op")).slice(0, 3).join(", ");
+        copyText(`%Picked up a ${item.rarity} ${item.itemClass} for party: ${item.displayName}${summary ? " (" + summary + ")" : ""}`, "Copied party loot callout!");
+      };
+    }
+  }
+
+  function equipToSlot(item, slotKey, silent = false) {
+    state.equippedGear[slotKey] = item;
+    if (slotKey === "Weapon") state.equippedXbow = item;
+    saveState();
+    if (!silent) { renderGear(); syncHud(); showToast(`Equipped ${item.name} → ${slotKey}`); }
+  }
+
+  async function fetchPriceAsync(item) {
+    if (!isLocalBridge || !item) return;
+    try {
+      const qs = new URLSearchParams({ name: item.name || "", type: item.base || "", rarity: item.rarity || "", itemClass: item.itemClass || "" });
+      const p = await (await fetch(apiUrl(`/api/price?${qs}`), { cache: "no-store" })).json();
+      if (state.lastEvaluated && state.lastEvaluated.raw === item.raw) {
+        state.lastEvaluated.price = p;
+        saveState(); renderGear(); syncHud();
+      }
+    } catch (_) {}
+  }
+
+  function evaluateItem(raw, fromClip = false) {
+    const item = parsePoE2Item(raw);
+    if (!item) return;
+    state.lastEvaluated = item;
+    lastItemAlertUntil = Date.now() + 9500;
+    const eqW = state.equippedGear.Weapon || state.equippedXbow;
+    let headline = item.displayName, detail = "", color = "#38bdf8";
+
+    const icLow = (item.itemClass || "").toLowerCase();
+    const lvl = state.level || 1;
+
+    // 1. Uncut Skill / Support / Spirit Gem Advisor
+    if (/uncut.*gem/i.test(item.itemClass) || /uncut (skill|support|spirit) gem/i.test(item.name)) {
+      const gemLvlM = raw.match(/Level:\s*(\d+)/i);
+      const gTier = gemLvlM ? Number(gemLvlM[1]) : (item.ilvl || 1);
+      if (/support/i.test(item.itemClass + " " + item.name)) {
+        headline = `Uncut Support Gem (Tier ${gTier})`;
+        if (lvl < 20) {
+          detail = "Cut #1: Rapid Attacks I (Green) · #2 Ammo Conservation I (Green) · #3 Chain II (Green) · #4 Precision II (Herald)";
+        } else if (lvl < 31) {
+          detail = "Cut #1: Momentum (Green) · #2 Streamlined Rounds (Green, Lvl 22) · #3 Electrocute (Green, Lvl 24) · #4 Pierce II (Galvanic)";
+        } else {
+          detail = "Cut #1: Nimble Reload (Green) · #2 Fresh Clip (Red, Shockburst) · #3 Primal Armament II · #4 Close Combat II (Lvl 45)";
+        }
+        item.advisorNote = "Keep GREEN supports most numerous across your sockets for Gemling's Gem Studded (40% less firing move penalty).";
+        color = "#34d399";
+      } else if (/spirit/i.test(item.itemClass + " " + item.name)) {
+        headline = `Uncut Spirit Gem (Lvl ${gTier})`;
+        if (lvl < 18) detail = "Priority #1: Upgrade Herald of Thunder (30 Spirit — make sure it is toggled ON in G!)";
+        else if (lvl < 26) detail = "Priority #1: Herald of Thunder · #2: Cut Wind Dancer (30 Spirit — turn on at 60 Spirit in Act 3 Azak Bog)";
+        else if (lvl < 58) detail = "Priority #1: Herald of Thunder · #2: Wind Dancer · #3: Combat Frenzy (turn on at 90–100 Spirit in Act 5)";
+        else detail = "Priority #1: Charge Regulation (120 Spirit Overdrive) · #2: Herald of Thunder · #3: Wind Dancer · #4: Combat Frenzy";
+        item.advisorNote = detail;
+        color = "#38bdf8";
+      } else {
+        headline = `Uncut Skill Gem (Lvl ${gTier})`;
+        if (lvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
+        else if (lvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight) · #2: Galvanic Rounds · STOP leveling Permafrost/Frag!";
+        else if (lvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (Boss Melter!) · #3: Galvanic Rounds";
+        else detail = "Priority #1: Rapid Shot (push 20% Quality!) · #2: Shockburst Shards · #3: Galvanic Rounds · #4: Emergency Reload";
+        item.advisorNote = detail;
+        color = "#f5b942";
+      }
+    }
+    // 2. Endgame Waystone Danger Scanner
+    else if (/waystone/i.test(icLow)) {
+      const badMods = [];
+      if (/cannot leech|monsters cannot be leeched/i.test(raw)) badMods.push("CANNOT LEECH (bricks Rapid Shot mana & Voracious!)");
+      if (/less recovery rate/i.test(raw)) badMods.push("Less Recovery Rate");
+      if (/temporal chains/i.test(raw)) badMods.push("Temporal Chains (slows Attack Speed)");
+      if (/less evasion/i.test(raw)) badMods.push("Less Evasion");
+      if (/elemental weakness/i.test(raw)) badMods.push("Elemental Weakness");
+      if (/penetrates.*elemental resistance/i.test(raw)) badMods.push("Monster Ele Penetration");
+      if (badMods.length) {
+        headline = `DANGEROUS WAYSTONE (${badMods.length} brick mod${badMods.length > 1 ? "s" : ""})`;
+        detail = badMods.join(" · ");
+        item.advisorNote = "Reroll or skip this Waystone for ARC Overdrive.";
+        color = "#f87171";
+      } else {
+        headline = "SAFE WAYSTONE ✓ — Good to Run!";
+        detail = `${item.displayName} — no build-breaker mods detected`;
+        color = "#34d399";
+      }
+    }
+    // 3. Flask & Charm Inspector
+    else if (/life flask|mana flask|charm/i.test(icLow)) {
+      const tips = [];
+      if (item.rarity === "Normal") tips.push("WHITE/UNROLLED — hit with Transmutation + Augmentation!");
+      if (/mana flask/i.test(icLow)) {
+        if (!/charges.*per second|reduced charges/i.test(raw)) tips.push("Roll Charges/sec or Reduced Charges Used");
+        if (!/increased amount/i.test(raw)) tips.push("Roll Increased Amount Recovered");
+        headline = tips.length ? `Mana Flask — Needs Upgrade/Roll` : `Solid Mana Flask ✓`;
+      } else if (/life flask/i.test(icLow)) {
+        if (!/instant/i.test(raw)) tips.push("Roll Instant Recovery on Low Life");
+        headline = tips.length ? `Life Flask — Roll for Instant Recovery` : `Solid Life Flask ✓`;
+      } else {
+        const isTopCharm = /thawing|stone|amethyst|grounding/i.test(item.displayName);
+        headline = isTopCharm ? `Great Build Charm ✓ · ${item.displayName}` : `Charm · ${item.displayName}`;
+        if (!isTopCharm) tips.push("Priority Charms: Thawing (Freeze Immune) & Stone (Stun Immune)");
+      }
+      if (item.ilvl && (lvl - item.ilvl >= 10) && !/charm/i.test(icLow)) tips.push(`Base ilvl ${item.ilvl} is behind Lvl ${lvl}`);
+      detail = tips.length ? tips.join(" · ") : (item.tags.slice(0, 2).join(" · ") || item.displayName);
+      item.advisorNote = detail;
+      color = tips.length ? "#f5b942" : "#34d399";
+    }
+    // 4. Weapons & Equipment (uses Tree-Scaled Sustained DPS for Crossbows!)
+    else if (item.isWeapon) {
+      const mNew = computeEffectiveXbowMetrics(item);
+      const mEq = (eqW && eqW.isWeapon) ? computeEffectiveXbowMetrics(eqW) : null;
+      if (mEq && mNew && mEq.scaledDps > 0 && item.isCrossbow) {
+        const pct = ((mNew.scaledDps - mEq.scaledDps) / mEq.scaledDps) * 100;
+        headline = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% ${pct >= 2 ? "Upgrade" : pct <= -2 ? "Downgrade" : "Sidegrade"} · ${mNew.scaledDps} Scaled DPS`;
+        detail = `${item.displayName} (${item.totalDps} sheet · ${mNew.effAps} APS · ${mNew.effReload}s reload)`;
+        color = pct >= 2 ? "#34d399" : pct <= -2 ? "#f87171" : "#f5b942";
+      } else {
+        headline = `${item.totalDps} Sheet DPS${mNew ? ` (${mNew.scaledDps} Scaled)` : ""}`;
+        detail = `${item.displayName} (${item.aps} APS)`;
+      }
+    } else {
+      const eqS = item.slot && item.slot !== "Ring" ? state.equippedGear[item.slot] : null;
+      if (eqS) {
+        const d = [];
+        if ((item.moveSpeed || 0) !== (eqS.moveSpeed || 0)) d.push(`${item.moveSpeed - eqS.moveSpeed > 0 ? "+" : ""}${item.moveSpeed - eqS.moveSpeed}% MS`);
+        if ((item.life || 0) !== (eqS.life || 0)) d.push(`${item.life - eqS.life > 0 ? "+" : ""}${item.life - eqS.life} HP`);
+        if ((item.totalEleRes || 0) !== (eqS.totalEleRes || 0)) d.push(`${item.totalEleRes - eqS.totalEleRes > 0 ? "+" : ""}${item.totalEleRes - eqS.totalEleRes}% Res`);
+        const net = (item.moveSpeed - eqS.moveSpeed) * 3 + (item.totalEleRes - eqS.totalEleRes) + (item.life - eqS.life) * 0.5;
+        headline = `${net >= 10 ? "Upgrade" : net <= -10 ? "Downgrade" : "Sidegrade"} · ${item.itemClass}`;
+        detail = d.length ? `vs Equipped: ${d.join(" · ")}` : (item.tags.slice(0, 3).join(" · ") || item.displayName);
+        color = net >= 10 ? "#34d399" : net <= -10 ? "#f87171" : "#f5b942";
+      } else {
+        headline = item.isShadowLoot ? `Co-op Shadow Drop · ${item.itemClass}` : `${item.rarity} ${item.itemClass}`;
+        detail = item.tags.slice(0, 3).join(" · ") || item.displayName;
+      }
+    }
+    item.headline = headline; item.detail = detail; item.verdictColor = color;
+    saveState(); renderGear(); updateTreeLiveBanner(); syncHud();
+    if (fromClip) showToast(headline);
+    fetchPriceAsync(item);
+  }
+
+  function autoEquipFromScan(raw) {
+    const item = parsePoE2Item(raw);
+    if (!item || !item.slot) return;
+    let target = item.slot;
+    if (target === "Ring") {
+      const r1 = state.equippedGear.Ring1;
+      target = (!r1 || r1.raw === item.raw) ? "Ring1" : "Ring2";
+    }
+    equipToSlot(item, target, true);
+    const cnt = Object.keys(state.equippedGear).length;
+    item.headline = `Equipped [${cnt}/10] → ${target}`;
+    item.detail = `${item.displayName}${item.tags.length ? " · " + item.tags.slice(0, 2).join(" · ") : ""}`;
+    item.verdictColor = "#34d399";
+    state.lastEvaluated = item;
+    lastItemAlertUntil = Date.now() + 7000;
+    saveState(); renderGear(); updateTreeLiveBanner(); syncHud();
+  }
+
+  function importRecentLoadout(onlyMissing = false) {
+    const recent = (liveServerState && liveServerState.recentClipboardItems) ? liveServerState.recentClipboardItems : [];
+    if (!recent.length) {
+      if (!onlyMissing) showToast("Press F6 in PoE 2 and hover equipped gear with Ctrl+C.");
+      return;
+    }
+    let count = 0;
+    for (const entry of [...recent].reverse()) {
+      if (!entry || !entry.raw) continue;
+      const item = parsePoE2Item(entry.raw);
+      if (!item || !item.slot) continue;
+      let target = item.slot;
+      if (target === "Ring") target = (!state.equippedGear.Ring1 || state.equippedGear.Ring1.raw === item.raw) ? "Ring1" : "Ring2";
+      const ex = state.equippedGear[target];
+      const isSample = ex && ex.name === "Rust Fang" && ex.ilvl === 10;
+      if (!onlyMissing || !ex || isSample) {
+        state.equippedGear[target] = item;
+        if (target === "Weapon") state.equippedXbow = item;
+        count++;
+      }
+    }
+    if (count > 0) {
+      saveState(); renderGear(); syncHud();
+      if (!onlyMissing) showToast(`Imported ${count} equipped slots`);
+    }
+  }
+
+  // =========================================================================
+  // SKILLS, ZONE, LIVE BOSS BANNER, ACTS, TELEMETRY & HUD SYNC
+  // =========================================================================
+  function renderSkillsAndZone(overrideKey = null) {
+    const lvl = state.level || 1;
+    const st = STAGES.find(s => lvl >= s.min && lvl <= s.max) || STAGES[STAGES.length - 1];
+    document.getElementById("actBadge").textContent = st.act;
+    document.getElementById("stageLoop").textContent = st.loop;
+
+    const zl = (state.currentZone || "").toLowerCase();
+    const gps = overrideKey ? ZONE_GPS.find(z => z.key === overrideKey) : (isTownZone(zl) ? null : ZONE_GPS.find(z => zoneMatches(zl, z.key)));
+    document.getElementById("gpsZoneLabel").textContent = gps ? gps.name : (state.currentZone || "Select a zone");
+    document.getElementById("gpsBody").innerHTML = gps ? `
+      <div class="subbox"><div style="font-weight:600;color:var(--blue);margin-bottom:3px;">Objective</div><div class="muted">${escHtml(gps.goal)}</div></div>
+      <div class="subbox"><div style="font-weight:600;color:var(--text);margin-bottom:3px;">Next Exit</div><div class="muted">${escHtml(gps.next)}</div></div>
+      <div class="subbox"><div style="font-weight:600;color:var(--red);margin-bottom:3px;">Boss: ${escHtml(gps.boss)}</div><div class="muted">${escHtml(gps.counter)}</div></div>
+    ` : `<div class="muted" style="grid-column:1/-1;">Enter any Act 1–6 combat zone (or choose one above) to see its objective and boss tip.</div>`;
+
+    // Render Combat Playbook (Clearing vs Bossing for current level)
+    const pbEl = document.getElementById("combatPlaybookBody");
+    const jwEl = document.getElementById("jewellerOrderStrip");
+    if (pbEl) {
+      let clearSteps = [], bossSteps = [], jwNote = "";
+      if (lvl < 14) {
+        clearSteps = [
+          "<b>Right-Click — Permafrost Bolts:</b> Freeze packs safely as you move.",
+          "<b>Q — Fragmentation Rounds:</b> Shatter frozen packs &amp; tough rares."
+        ];
+        bossSteps = [
+          "<b>Drop Frost Bomb</b> under the boss to strip Cold Resistance.",
+          "<b>Freeze with Permafrost Bolts</b> → blast with <b>Fragmentation Rounds</b>."
+        ];
+        jwNote = "<b>Save a Level 5+ Uncut Skill Gem</b> for <b>Rapid Shot</b> &amp; <b>Galvanic Rounds</b> at Level 14!";
+      } else if (lvl < 31) {
+        clearSteps = [
+          "<b>Hold Right-Click — Rapid Shot + WASD:</b> Your #1 full-auto hose (never overheats!). Hold it while strafing through packs.",
+          "<b>Tap Q — Galvanic Rounds:</b> Tap on dense packs or tough rares to Chain lightning &amp; Shock (explodes packs with <b>Herald of Thunder</b>!).",
+          "<b>Stop using</b> Permafrost Bolts, Fragmentation Rounds &amp; Frost Bomb."
+        ];
+        bossSteps = [
+          "<b>Tap Q — Galvanic Rounds</b> first to apply <b>Shock</b> (+20% damage taken).",
+          "<b>Hold Right-Click — Rapid Shot</b> while strafing boss slams (your Rampart Raptor gives 4s infinite ammo after each reload!).",
+          "<b>Re-tap Q (Galvanic)</b> whenever the Shock icon fades on the boss."
+        ];
+        jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link &amp; Quality → <b>Rapid Shot</b> (#1) · Spirit Buff ON → <b>Herald of Thunder</b> (30 Spirit) · Keep <b>GREEN supports</b> most numerous for Gemling!";
+      } else if (lvl < 41) {
+        clearSteps = [
+          "<b>Hold Right-Click — Rapid Shot + WASD:</b> Full-auto map &amp; zone clear (Weapon Set I).",
+          "<b>Tap Q — Galvanic Rounds:</b> Chain lightning + Shock/Electrocute on big packs &amp; rares."
+        ];
+        bossSteps = [
+          "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute the boss.",
+          "<b>Hold E — Shockburst Shards</b> point-blank to melt Shocked bosses (Weapon Set II)!",
+          "<b>Re-tap Q</b> when Shock wears off, then finish with Shockburst."
+        ];
+        jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link → <b>Rapid Shot</b> · 2nd 4-Link → <b>Shockburst Shards</b> · Spirit (60 in Act 3) → <b>Herald of Thunder + Wind Dancer</b>.";
+      } else {
+        clearSteps = [
+          "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Zero-button full-auto clear while Wind Dancer + Combat Frenzy print charges automatically.",
+          "<b>Tap Q — Galvanic Rounds:</b> Instant Electrocute/Shock on tanky rares."
+        ];
+        bossSteps = [
+          "<b>Tap Q — Galvanic Rounds</b> to Shock + Electrocute.",
+          "<b>Tap R — Emergency Reload</b> (instant empowered ammo!) + Life Flask.",
+          "<b>Hold E — Shockburst Shards (Set II)</b> point-blank — instant boss delete!"
+        ];
+        jwNote = "<b>Upgrade &amp; Quality Order:</b> <b>#1 Rapid Shot (20% Quality first!)</b> · <b>#2 Shockburst Shards</b> · <b>#3 Galvanic Rounds</b> · Spirit: 100 (Act 5) = Herald + Wind Dancer + Combat Frenzy · 120 (Endgame) = + Charge Regulation.";
+      }
+      pbEl.innerHTML = `
+        <div class="playbook-box">
+          <div class="playbook-hdr"><b style="color:var(--blue);">Clearing Packs (95% of Gameplay)</b><span class="pill pill-blue pill-xs">Hold + Strafe</span></div>
+          <div class="playbook-steps">
+            ${clearSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num">${idx + 1}</span><div>${s}</div></div>`).join("")}
+          </div>
+        </div>
+        <div class="playbook-box">
+          <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">Burst Loop</span></div>
+          <div class="playbook-steps">
+            ${bossSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num boss">${idx + 1}</span><div>${s}</div></div>`).join("")}
+          </div>
+        </div>
+      `;
+      if (jwEl) jwEl.innerHTML = jwNote;
+    }
+
+    const skillsEl = document.getElementById("buildSkillsList");
+    const upBadge = document.getElementById("buildUpcomingBadge");
+    if (liveBuildData && liveBuildData.ok) {
+      const SKILL_PRIORITY = {
+        SkillGemRapidShot: { rank: 1, badge: "#1 Priority", cls: "pill-green", keyHint: "Right-Click" },
+        SkillGemGalvanicShards: { rank: 2, badge: "#2 Boss Melter", cls: "pill-red", keyHint: "E" },
+        SkillGemShockburstRounds: { rank: 3, badge: "#3 Shock / Clear", cls: "pill-blue", keyHint: "Q" },
+        SkillGemEmergencyReload: { rank: 4, badge: "#4 Boss Burst", cls: "pill-amber", keyHint: "R" },
+        SkillGemHeraldOfThunder: { rank: 5, badge: "Spirit #1 (30)", cls: "pill-blue", keyHint: "Toggle ON" },
+        SkillGemWindDancer: { rank: 6, badge: "Spirit #2 (60)", cls: "pill-blue", keyHint: "Toggle ON" },
+        SkillGemCombatFrenzy: { rank: 7, badge: "Spirit #3 (90)", cls: "pill-blue", keyHint: "Toggle ON" },
+        SkillGemChargeInfusion: { rank: 8, badge: "Spirit #4 (120)", cls: "pill-blue", keyHint: "Toggle ON" },
+        SkillGemAscendancyVirtuousBarrier: { rank: 9, badge: "Free 0-Spirit", cls: "pill-green", keyHint: "Passive" },
+        SkillGemPermafrostBolts: { rank: 20, badge: lvl >= 14 ? "Stop Leveling" : "#1 Act 1 Opener", cls: lvl >= 14 ? "" : "pill-green", keyHint: "Old Opener" },
+        SkillGemFragmentationRounds: { rank: 21, badge: lvl >= 14 ? "Stop Leveling" : "#2 Act 1 Boss", cls: lvl >= 14 ? "" : "pill-blue", keyHint: "Old Opener" },
+        SkillGemFrostBomb: { rank: 22, badge: lvl >= 14 ? "Stop Leveling" : "Act 1 Helper", cls: "", keyHint: "Old Opener" }
+      };
+      const active = (liveBuildData.skills || [])
+        .filter(sk => lvl >= sk.minLevel && lvl <= sk.maxLevel)
+        .sort((a, b) => {
+          const ka = String(a.id || "").split("/").pop();
+          const kb = String(b.id || "").split("/").pop();
+          const ra = SKILL_PRIORITY[ka] ? SKILL_PRIORITY[ka].rank : 50;
+          const rb = SKILL_PRIORITY[kb] ? SKILL_PRIORITY[kb].rank : 50;
+          return ra - rb;
+        });
+      const nextSk = (liveBuildData.skills || []).filter(sk => sk.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
+      upBadge.textContent = nextSk ? `Next unlock: Lvl ${nextSk.minLevel} → ${prettyGemName(nextSk.id)}` : "All Core Skills Active";
+      skillsEl.innerHTML = active.map(sk => {
+        const keyId = String(sk.id || "").split("/").pop();
+        const prio = SKILL_PRIORITY[keyId] || { rank: 50, badge: `Lvl ${sk.minLevel}+`, cls: "", keyHint: "" };
+        const isLegacy = lvl >= 14 && prio.rank >= 20;
+        const sups = (sk.supports || []).filter(sp => lvl >= sp.minLevel && lvl <= sp.maxLevel);
+        const nextSup = (sk.supports || []).filter(sp => sp.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
+        return `<div class="subbox subbox-interactive ${isLegacy ? "skill-card-legacy" : ""}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <b style="color:var(--text);">${escHtml(prettyGemName(sk.id))}</b>
+              <span class="pill ${prio.cls} pill-xs">${escHtml(prio.badge)}</span>
+            </div>
+            <span class="dim num" style="font-size:11px;">${prio.keyHint ? `${escHtml(prio.keyHint)} · ` : ""}Lvl ${sk.minLevel}–${sk.maxLevel}</span>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:5px;">
+            ${sups.map(sp => `<span class="pill" title="${escHtml(stripBuildMarkup(sp.text))}">${escHtml(prettyGemName(sp.id))}</span>`).join("")}
+            ${nextSup ? `<span class="pill pill-amber">+Lvl ${nextSup.minLevel}: ${escHtml(prettyGemName(nextSup.id))}</span>` : ""}
+          </div>
+        </div>`;
+      }).join("");
+
+      const slotSel = document.getElementById("buildSlotSelect");
+      const slotNames = [...new Set((liveBuildData.slots || []).map(s => s.slot))];
+      if (slotSel.options.length !== slotNames.length) {
+        slotSel.innerHTML = slotNames.map(sn => `<option value="${escHtml(sn)}">${escHtml(sn)}</option>`).join("");
+        slotSel.value = selectedBuildSlot;
+        slotSel.onchange = () => { selectedBuildSlot = slotSel.value; renderSkillsAndZone(); };
+      }
+      const mSlot = (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot && lvl >= s.minLevel && lvl <= s.maxLevel)
+        || (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot);
+      document.getElementById("buildSlotNote").innerHTML = mSlot ? formatPoE2BuildText(mSlot.text) : "";
+    }
+  }
+
+  function getPrimaryZoneAlert() {
+    const zl = (state.currentZone || "").toLowerCase();
+    if (!zl) return null;
+    for (const act of ACTS) {
+      for (const item of act.items) {
+        if (!state.checked[item.id] && (item.matchZones || []).some(mz => zoneMatches(zl, mz))) {
+          return { title: `Don't miss in ${state.currentZone}`, body: `${item.reward} — ${item.task}`, item };
+        }
+      }
+    }
+    if (!isTownZone(zl)) {
+      const gps = ZONE_GPS.find(z => zoneMatches(zl, z.key));
+      if (gps) return { title: `Boss · ${gps.boss}`, body: gps.counter, item: null };
+    }
+    return null;
+  }
+
+  function updateTreeLiveBanner() {
+    const b = document.getElementById("treeLiveBanner");
+    if (!b) return;
+    if (state.lastEvaluated && Date.now() < lastItemAlertUntil) {
+      b.style.display = "block";
+      b.innerHTML = `<div style="font-weight:600;color:${state.lastEvaluated.verdictColor}">${escHtml(state.lastEvaluated.headline)}</div><div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(state.lastEvaluated.detail)}${state.lastEvaluated.price && state.lastEvaluated.price.found ? ` · ${escHtml(state.lastEvaluated.price.label)}` : ""}</div>`;
+      return;
+    }
+    const p = getPrimaryZoneAlert();
+    if (p && p.item) {
+      b.style.display = "block";
+      b.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <div style="min-width:0;">
+            <div style="font-weight:600;color:var(--amber);">${escHtml(p.title)}</div>
+            <div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(p.body)}</div>
+          </div>
+          <button id="markZoneBonusBtn" class="btn btn-sm btn-green" type="button" title="Mark this zone bonus completed (or press F7 in PoE 2)">Done ✓</button>
+        </div>
+      `;
+      const mzb = document.getElementById("markZoneBonusBtn");
+      if (mzb) {
+        mzb.onclick = () => {
+          state.checked[p.item.id] = true;
+          saveState(); renderAll(); syncHud();
+          showToast(`Marked done: ${p.item.reward}`);
+        };
+      }
+    } else {
+      b.style.display = "none";
+    }
+  }
+
+  function renderBossBanner() {
+    const banner = document.getElementById("bossBanner");
+    if (!banner) return;
+    const boss = liveServerState && liveServerState.bossEncounter;
+    if (!boss || !boss.name || (boss.expiresAt && Date.now() >= Number(boss.expiresAt))) {
+      banner.style.display = "none";
+      return;
+    }
+    const bossKey = `${boss.name}|${boss.startedAt || ""}`;
+    if (bossKey === dismissedBossKey) {
+      banner.style.display = "none";
+      return;
+    }
+    document.getElementById("bossBannerName").textContent = boss.name;
+    document.getElementById("bossBannerElement").textContent = boss.element || "Boss";
+    document.getElementById("bossBannerTip").textContent = boss.tip || "";
+    const deathsEl = document.getElementById("bossBannerDeaths");
+    if (Number(boss.deaths) > 0) {
+      deathsEl.style.display = "inline-flex";
+      deathsEl.textContent = `${boss.deaths} death${boss.deaths === 1 ? "" : "s"}`;
+    } else {
+      deathsEl.style.display = "none";
+    }
+    banner.style.display = "block";
+  }
+
+  function renderTopbarAutomations() {
+    const ch = liveServerState && liveServerState.character;
+    const vendorBtn = document.getElementById("vendorRefreshBtn");
+    if (vendorBtn) vendorBtn.style.display = (ch && ch.vendorCheckPending) ? "inline-flex" : "none";
+
+    const afkEl = document.getElementById("afkPill");
+    if (afkEl) afkEl.style.display = (ch && ch.isAfk) ? "inline-flex" : "none";
+
+    const badge = document.getElementById("syncStatusBadge");
+    const dot = document.getElementById("syncDot");
+    const stText = document.getElementById("syncStatusText");
+    if (isLocalBridge && liveStatusInfo) {
+      badge.classList.add("live");
+      dot.classList.add("live");
+      stText.textContent = `Live v${liveStatusInfo.version || "3.0"}`;
+      badge.title = `Streaming Client.txt (${fmtBytes(liveStatusInfo.size)}) · Updated ${shortTime(liveStatusInfo.lastModifiedUtc)} · ${liveStatusInfo.path}`;
+    } else {
+      badge.classList.remove("live");
+      dot.classList.remove("live");
+      stText.textContent = "Offline";
+      badge.title = "Run Start_ARC_Suite.bat to stream live PoE 2 Client.txt telemetry";
+    }
+
+    updateInstanceTimerDisplay();
+  }
+
+  function updateInstanceTimerDisplay() {
+    const pill = document.getElementById("instanceTimerPill");
+    const activeInfo = document.getElementById("activeInstanceInfo");
+    const instBadge = document.getElementById("instanceBadge");
+    const info = getActiveInstanceSeconds();
+
+    if (pill) {
+      if (state.currentZone && info.active) {
+        pill.style.display = "inline-block";
+        pill.textContent = fmtSec(info.sec);
+        pill.classList.toggle("resumed", info.resumed);
+        pill.title = info.resumed
+          ? `Resumed combat instance: ${info.zone} (${fmtSec(info.sec)})`
+          : `Combat instance timer: ${info.zone} (${fmtSec(info.sec)})`;
+      } else {
+        pill.style.display = "none";
+      }
+    }
+
+    if (activeInfo) {
+      if (info.zone) {
+        if (instBadge) {
+          instBadge.style.display = info.resumed ? "inline-flex" : "none";
+          instBadge.className = "pill pill-blue pill-xs";
+          instBadge.textContent = "Resumed";
+        }
+        activeInfo.innerHTML = `
+          <div class="instance-card-top">
+            <div>
+              <b>${escHtml(info.zone)}</b>
+              <div class="dim" style="font-size:11px;margin-top:2px;">
+                ${info.areaLevel ? `Area Lvl ${info.areaLevel} · ` : ""}${info.active ? "Active combat timer" : "Paused in town"} · Deaths: ${info.deaths}
+              </div>
+            </div>
+            <span class="instance-time num">${fmtSec(info.sec)}</span>
+          </div>
+        `;
+      } else {
+        if (instBadge) instBadge.style.display = "none";
+        activeInfo.innerHTML = `<div class="dim">Enter a combat zone to start instance timing (auto-resumes after town portals).</div>`;
+      }
+    }
+
+    const totalTracked = (state.townSeconds || 0) + (state.combatSeconds || 0);
+    const townPctEl = document.getElementById("townIdlePct");
+    if (townPctEl) {
+      const pct = totalTracked >= 10 ? Math.round(((state.townSeconds || 0) / totalTracked) * 100) : 0;
+      townPctEl.textContent = `Town: ${pct}%`;
+    }
+  }
+
+  function renderTelemetry() {
+    const metaEl = document.getElementById("telemetryMetaLine");
+    const streamBadge = document.getElementById("telemetryStreamBadge");
+    if (metaEl && liveStatusInfo) {
+      metaEl.textContent = `v${liveStatusInfo.version || "3.0"} · Client.txt ${fmtBytes(liveStatusInfo.size)} · ${liveStatusInfo.league || ""}`;
+    }
+    if (streamBadge) {
+      streamBadge.className = isLocalBridge ? "pill pill-green pill-xs" : "pill pill-xs";
+      streamBadge.textContent = isLocalBridge ? "Client.txt Live" : "Offline";
+    }
+
+    const stats = (liveServerState && liveServerState.sessionStats) ? liveServerState.sessionStats : {};
+    const statsRow = document.getElementById("sessionStatsRow");
+    if (statsRow) {
+      statsRow.innerHTML = `
+        <div class="stat-tile"><div class="stat-tile-lbl">Instances Cleared</div><div class="stat-tile-val">${Number(stats.instancesCleared) || 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">Trades Accepted</div><div class="stat-tile-val" style="color:var(--green)">${Number(stats.tradesAccepted) || 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">Trades Cancelled</div><div class="stat-tile-val" style="color:var(--text-2)">${Number(stats.tradesCancelled) || 0}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">Total Deaths</div><div class="stat-tile-val" style="color:${Number(stats.totalDeaths) > 0 ? "var(--red)" : "var(--text)"}">${Number(stats.totalDeaths) || 0}</div></div>
+      `;
+    }
+
+    // Live Whispers
+    const whispers = (liveServerState && Array.isArray(liveServerState.recentWhispers)) ? liveServerState.recentWhispers : [];
+    const wBadge = document.getElementById("whispersCountBadge");
+    if (wBadge) wBadge.textContent = String(whispers.length);
+    const wList = document.getElementById("whispersList");
+    if (wList) {
+      wList.innerHTML = whispers.length ? whispers.map(w => `
+        <div class="feed-row">
+          <div class="feed-row-main">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <b style="color:var(--text);">${escHtml(w.from)}</b>
+              ${w.isTrade ? `<span class="pill pill-amber pill-xs">Trade</span>` : ""}
+              <button type="button" class="btn btn-sm btn-ghost copy-whisper-btn" data-from="${escHtml(w.from)}" style="padding:1px 5px;font-size:10.5px;">Copy @</button>
+            </div>
+            <div class="muted" style="margin-top:2px;word-break:break-word;">${escHtml(w.message)}</div>
+          </div>
+          <span class="feed-ts">${escHtml(shortTime(w.ts))}</span>
+        </div>
+      `).join("") : `<div class="feed-empty">No incoming whispers yet — @From messages appear here live.</div>`;
+
+      wList.querySelectorAll(".copy-whisper-btn").forEach(btn => {
+        btn.onclick = () => copyText(`@${btn.dataset.from} `, `Copied @${btn.dataset.from}`);
+      });
+    }
+
+    // Recent Events
+    const events = (liveServerState && Array.isArray(liveServerState.recentEvents)) ? liveServerState.recentEvents : [];
+    const eBadge = document.getElementById("eventsCountBadge");
+    if (eBadge) eBadge.textContent = String(events.length);
+    const eList = document.getElementById("recentEventsList");
+    if (eList) {
+      eList.innerHTML = events.length ? events.slice(0, 18).map(ev => {
+        const k = String(ev.kind || "zone").toLowerCase().replace(/[^a-z]/g, "");
+        return `<div class="feed-row">
+          <div class="feed-row-main"><span class="ev-dot ev-${k}"></span>${escHtml(ev.text)}</div>
+          <span class="feed-ts">${escHtml(shortTime(ev.ts))}</span>
+        </div>`;
+      }).join("") : `<div class="feed-empty">Client.txt events (zones, levels, bosses, rewards) appear here live.</div>`;
+    }
+
+    // Recent Instance Runs
+    const runs = (liveServerState && Array.isArray(liveServerState.recentRuns)) ? liveServerState.recentRuns : [];
+    const rBadge = document.getElementById("runsCountBadge");
+    if (rBadge) rBadge.textContent = String(runs.length);
+    const rList = document.getElementById("recentRunsList");
+    if (rList) {
+      rList.innerHTML = runs.length ? runs.map(run => `
+        <div class="feed-row">
+          <div class="feed-row-main">
+            <b>${escHtml(run.zone)}</b>
+            <span class="muted"> ${run.areaLevel ? `· Lvl ${run.areaLevel}` : ""}${Number(run.deaths) > 0 ? ` · <span style="color:var(--red)">${run.deaths} death${run.deaths === 1 ? "" : "s"}</span>` : ""}</span>
+          </div>
+          <span class="feed-ts" style="color:var(--blue);font-weight:600;">${fmtSec(run.durationSec)}</span>
+        </div>
+      `).join("") : `<div class="feed-empty">Completed combat instance runs will be logged automatically.</div>`;
+    }
+
+    updateInstanceTimerDisplay();
+  }
+
+  function renderActsAndTools() {
+    const all = ACTS.flatMap(a => a.items);
+    document.getElementById("overallProgress").textContent = `${all.filter(i => state.checked[i.id]).length}/${all.length}`;
+
+    const autoCntEl = document.getElementById("autoBonusCount");
+    const autoCount = all.filter(i => autoCheckedSet.has(i.id)).length;
+    if (autoCntEl) {
+      autoCntEl.style.display = autoCount > 0 ? "inline-flex" : "none";
+      autoCntEl.textContent = `${autoCount} Auto`;
+    }
+
+    const bar = document.getElementById("actFilterBar");
+    bar.innerHTML = ["ALL", ...ACTS.map(a => a.act)].map(o =>
+      `<button type="button" data-act="${o}" class="btn btn-sm ${state.actFilter === o ? "btn-blue active" : ""}">${o === "ALL" ? "All" : o}</button>`
+    ).join("");
+    bar.querySelectorAll("button").forEach(btn => {
+      btn.onclick = () => { state.actFilter = btn.dataset.act; saveState(); renderActsAndTools(); };
+    });
+
+    const visible = state.actFilter === "ALL" ? ACTS : ACTS.filter(a => a.act === state.actFilter);
+    const wrap = document.getElementById("actsContainer");
+    wrap.innerHTML = visible.map(a => {
+      const rows = a.items.filter(i => !(state.hideDone && state.checked[i.id])).map(i => {
+        const d = !!state.checked[i.id];
+        const isAuto = autoCheckedSet.has(i.id);
+        return `<label class="subbox check-card" style="opacity:${d ? 0.54 : 1};">
+          <input type="checkbox" data-id="${i.id}" ${d ? "checked" : ""} />
+          <div style="flex:1;min-width:0;">
+            <b style="${d ? "text-decoration:line-through;" : "color:var(--text);"}">${escHtml(i.reward)}</b>
+            ${isAuto ? `<span class="pill pill-green pill-xs" style="margin-left:5px;" title="Auto-detected from PoE 2 Client.txt">Auto</span>` : ""}
+            <span class="muted"> · ${escHtml(i.zone)}: ${escHtml(i.task)}</span>
+          </div>
+        </label>`;
+      }).join("");
+      return `<div><div style="font-weight:600;color:var(--text-2);font-size:12px;margin-bottom:6px;">${a.act}</div><div style="display:flex;flex-direction:column;gap:5px;">${rows || '<div class="dim">All checked</div>'}</div></div>`;
+    }).join("");
+    wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+      cb.onchange = () => { state.checked[cb.dataset.id] = cb.checked; saveState(); renderAll(); syncHud(); };
+    });
+
+    const rWrap = document.getElementById("regexCards");
+    rWrap.innerHTML = REGEXES.map((r, i) => `
+      <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <div style="min-width:0;flex:1;"><div style="font-weight:600;margin-bottom:4px;">${escHtml(r.title)}</div><code style="display:block;overflow-x:auto;">${escHtml(r.str)}</code></div>
+        <button type="button" data-ridx="${i}" class="btn btn-sm btn-blue copy-r-btn">Copy</button>
+      </div>
+    `).join("");
+    rWrap.querySelectorAll(".copy-r-btn").forEach(b => {
+      b.onclick = () => copyText(REGEXES[Number(b.dataset.ridx)].str);
+    });
+  }
+
+  function renderSplitsAndCoop() {
+    const splits = (liveServerState && liveServerState.campaignSplits) ? liveServerState.campaignSplits : {};
+    document.getElementById("campaignSplitsList").innerHTML = ["Act 1", "Act 2", "Act 3", "Act 4", "Act 5", "Act 6", "Endgame"].map(ak => {
+      const sp = splits[ak];
+      if (!sp) return `<div style="display:flex;justify-content:space-between;opacity:.45;"><span>${ak}</span><span>—</span></div>`;
+      return `<div style="display:flex;justify-content:space-between;"><b>${ak}</b><span class="muted">Lvl ${sp.maxLevel || "?"} · Deaths: ${sp.deaths || 0}</span></div>`;
+    }).join("");
+
+    const partners = (liveServerState && liveServerState.coopPartners)
+      ? Object.values(liveServerState.coopPartners).sort((a, b) => {
+          const inDiff = (b.inArea ? 1 : 0) - (a.inArea ? 1 : 0);
+          if (inDiff !== 0) return inDiff;
+          return String(b.lastSeen || "").localeCompare(String(a.lastSeen || ""));
+        })
+      : [];
+
+    const cp = document.getElementById("coopPill");
+    const cpDot = document.getElementById("coopDot");
+    const cpTxt = document.getElementById("coopPillText");
+    if (partners.length && cp && cpDot && cpTxt) {
+      const lead = partners[0];
+      cp.style.display = "inline-flex";
+      cpDot.classList.toggle("live", !!lead.inArea);
+      cpTxt.textContent = `${lead.name} Lvl ${lead.level}`;
+      cp.title = `${lead.name} (${lead.class}) · ${lead.inArea ? "In your area" : (lead.lastZone ? `Last seen: ${lead.lastZone}` : "Party member")} · Deaths: ${lead.deaths || 0}`;
+    } else if (cp) {
+      cp.style.display = "none";
+    }
+
+    document.getElementById("coopPartyList").innerHTML = [
+      `<div class="coop-row">
+        <div><span class="coop-dot live" style="display:inline-block;margin-right:6px;"></span><b>${escHtml(state.charName || "Character")}</b> <span class="muted">(You)</span></div>
+        <span class="num">Lvl ${state.level}</span>
+      </div>`,
+      ...partners.map(p => `<div class="coop-row">
+        <div style="min-width:0;">
+          <div>
+            <span class="coop-dot ${p.inArea ? "live" : ""}" style="display:inline-block;margin-right:6px;"></span>
+            <b>${escHtml(p.name)}</b> <span class="muted">(${escHtml(p.class || "Party")})</span>
+            ${p.inArea ? `<span class="pill pill-green pill-xs" style="margin-left:4px;">In Area</span>` : ""}
+          </div>
+          <div class="dim" style="font-size:11px;margin-top:1px;">
+            ${p.lastZone ? `Last: ${escHtml(p.lastZone)} · ` : ""}Deaths: ${Number(p.deaths) || 0}
+          </div>
+        </div>
+        <span class="num">Lvl ${p.level || "?"}</span>
+      </div>`)
+    ].join("");
+  }
+
+  function compactItemForState(it) {
+    if (!it) return null;
+    return {
+      displayName: it.displayName, name: it.name, base: it.base, itemClass: it.itemClass,
+      rarity: it.rarity, slot: it.slot, ilvl: it.ilvl, totalDps: it.totalDps,
+      physDps: it.physDps, eleDps: it.eleDps, aps: it.aps,
+      fireRes: it.fireRes, coldRes: it.coldRes, lightRes: it.lightRes, chaosRes: it.chaosRes,
+      life: it.life, spirit: it.spirit, moveSpeed: it.moveSpeed,
+      headline: it.headline || "", detail: it.detail || "", raw: it.raw
+    };
+  }
+
+  function syncHud() {
+    if (!isLocalBridge) return;
+    const instInfo = getActiveInstanceSeconds();
+    const elapsed = (instInfo.active && instInfo.zone)
+      ? fmtSec(instInfo.sec)
+      : (state.zoneEnteredAt ? fmtSec((Date.now() - state.zoneEnteredAt) / 1000) : "00:00");
+    const primary = getPrimaryZoneAlert();
+    const hasItem = state.lastEvaluated && Date.now() < lastItemAlertUntil;
+    const gSum = computeGearSummary();
+    const compactGear = {};
+    for (const s of GEAR_SLOTS) {
+      if (state.equippedGear[s.key]) compactGear[s.key] = compactItemForState(state.equippedGear[s.key]);
+    }
+    fetch(apiUrl("/api/hud"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        zone: state.currentZone || `Lvl ${state.level}`,
+        level: state.level,
+        zoneTimer: elapsed,
+        alertTitle: primary ? primary.title : "",
+        alertBody: primary ? primary.body : "",
+        itemHeadline: hasItem ? state.lastEvaluated.headline : "",
+        itemDetail: hasItem ? state.lastEvaluated.detail : "",
+        itemPrice: (hasItem && state.lastEvaluated.price && state.lastEvaluated.price.found)
+          ? `${state.lastEvaluated.price.label} (${state.lastEvaluated.price.league})` : "",
+        itemColor: hasItem ? state.lastEvaluated.verdictColor : "#38bdf8",
+        itemExpiresAt: lastItemAlertUntil,
+        weaknessNote: gSum.weaknessNote,
+        passiveHint: latestPassiveHint,
+        stepPct: latestStepPct,
+        stepLabel: latestStepLabel,
+        allocatedCount: getAllocatedCount(),
+        ascAllocatedCount: state.ascAllocatedCount || 0,
+        charName: state.charName || "",
+        areaLevel: state.currentAreaLevel,
+        zoneDeaths: state.zoneDeaths || 0,
+        checkedBonuses: Object.keys(state.checked || {}).filter(k => state.checked[k]),
+        equippedXbow: compactItemForState(state.equippedGear.Weapon || state.equippedXbow),
+        equippedGear: compactGear,
+        gearSummary: gSum,
+        lastEvaluatedItem: compactItemForState(state.lastEvaluated)
+      })
+    }).catch(() => {});
+  }
+
+  function renderAll() {
+    document.getElementById("charLabel").textContent = state.charName || "Auto-Detect";
+    document.getElementById("lvlDisplay").textContent = `Lvl ${state.level}`;
+    document.getElementById("zonePill").textContent = state.currentZone
+      ? `${state.currentZone}${state.currentAreaLevel ? ` · Area ${state.currentAreaLevel}` : ""}`
+      : "Waiting for PoE 2...";
+    renderTopbarAutomations();
+    renderBossBanner();
+    updateTreeDirective();
+    updateTreeLiveBanner();
+    drawTree();
+    renderSkillsAndZone();
+    renderGear();
+    renderActsAndTools();
+    renderTelemetry();
+    renderSplitsAndCoop();
+  }
+
+  function setTab(name) {
+    const valid = ["tree", "skills", "gear", "tools"];
+    const resolved = valid.includes(name) ? name : "tree";
+    state.activeTab = resolved;
+    saveState();
+    document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === resolved)));
+    valid.forEach(t => document.getElementById(`tab-${t}`).classList.toggle("active", t === resolved));
+    if (resolved === "tree") { resizeTreeCanvas(); drawTree(); }
+  }
+
+  function mergeServerAutoBonuses(stObj) {
+    if (!stObj || !Array.isArray(stObj.autoCheckedBonuses)) return false;
+    let added = false;
+    for (const bid of stObj.autoCheckedBonuses) {
+      if (!bid) continue;
+      autoCheckedSet.add(bid);
+      if (!state.checked[bid]) {
+        state.checked[bid] = true;
+        added = true;
+      }
+    }
+    return added;
+  }
+
+  function processLogChunk(text, isBackfill = false) {
+    let changed = false;
+    for (const raw of text.split(/\r?\n/)) {
+      if (!raw) continue;
+      const gm = raw.match(/Generating level (\d+) area "([^"]+)"/i);
+      if (gm) { state.currentAreaLevel = Number(gm[1]); changed = true; continue; }
+
+      let zoneName = null;
+      const em = raw.match(/:\s+You have entered ([^.\r\n]+)\./);
+      const lm2 = raw.match(/\[LOADING SCREEN\]\s*\(([^)]+)\)/);
+      const sm = raw.match(/\[SCENE\]\s+Set Source \[([^\]]+)\]/);
+      if (em) zoneName = em[1].trim();
+      else if (lm2 && !/^(login|character|loading|splash|\(null\)|\(unknown\)|act\s*\d+|world\s*map)$/i.test(lm2[1].trim())) zoneName = lm2[1].trim();
+      else if (sm && !/^(login|character|loading|splash|\(null\)|\(unknown\)|act\s*\d+|world\s*map)$/i.test(sm[1].trim())) zoneName = sm[1].trim();
+      if (zoneName && zoneName !== state.currentZone) {
+        state.currentZone = zoneName;
+        state.zoneEnteredAt = Date.now();
+        state.zoneDeaths = 0;
+        changed = true;
+        continue;
+      }
+      const lm = raw.match(/:\s+([^\s:(]+)\s*\(([^)]+)\)\s+is now level (\d+)/i);
+      if (lm) {
+        const [, who, cls, nl] = lm;
+        const wanted = (state.charName || "").toLowerCase();
+        if (wanted ? who.toLowerCase() === wanted : /mercenary|gemling|witchhunter|tactician/i.test(cls)) {
+          if (!state.charName) state.charName = who;
+          if (Number(nl) !== state.level) {
+            state.level = Number(nl);
+            changed = true;
+            if (!isBackfill) showToast(`Level ${state.level}! +1 passive point added automatically.`);
+          }
+        }
+      }
+    }
+    if (changed) { saveState(); renderAll(); syncHud(); }
+  }
+
+  // =========================================================================
+  // LOCAL BRIDGE CONNECTION & LIVE POLLING
+  // =========================================================================
+  let fileOffset = 0;
+  async function connectBridge() {
+    if (isTauriApp) {
+      try {
+        const port = await window.__TAURI__.core.invoke("get_api_port");
+        if (port) API_BASE = `http://127.0.0.1:${port}`;
+      } catch (_) {
+        API_BASE = "http://127.0.0.1:8765";
+      }
+    } else if (!/^https?:\/\/(localhost|127\.0\.0\.1)/i.test(window.location.href)) {
+      return;
+    }
+    try {
+      const info = await (await fetch(apiUrl("/api/status"), { cache: "no-store" })).json();
+      if (!info || !info.ok) return;
+      isLocalBridge = true;
+      liveStatusInfo = info;
+      renderTopbarAutomations();
+
+      const [treeRes, buildRes, lgRes, stRes, ovRes, chRes] = await Promise.all([
+        fetch(apiUrl("/api/tree"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(apiUrl("/api/build"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(apiUrl("/api/league"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(apiUrl("/api/state"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(apiUrl("/api/overrides"), { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        fetch(apiUrl("/api/config-health"), { cache: "no-store" }).then(r => r.json()).catch(() => null)
+      ]);
+
+      if (treeRes && treeRes.ok) {
+        liveTreeData = treeRes;
+        treeState.nodeByKey = {}; treeState.mainNodes = []; treeState.ascNodes = [];
+        for (const n of treeRes.nodes) {
+          treeState.nodeByKey[n.key] = n;
+          if (n.asc === "Mercenary3") treeState.ascNodes.push(n);
+          else treeState.mainNodes.push(n);
+        }
+      }
+      if (buildRes && buildRes.ok) liveBuildData = buildRes;
+      if (lgRes && lgRes.league) {
+        const lp = document.getElementById("leaguePill");
+        lp.style.display = "inline-block";
+        lp.textContent = `1 Div = ${lgRes.divinePrice} Ex`;
+      }
+      if (stRes) {
+        liveServerState = stRes;
+        if (stRes.character) {
+          if (stRes.character.name) state.charName = stRes.character.name;
+          if (stRes.character.level > 1) state.level = stRes.character.level;
+          // Sync persisted allocatedCount / ascAllocatedCount from server if local is unset
+          if (typeof stRes.character.allocatedCount === "number" && (!hasLocalAllocated || (state.allocatedCount === 0 && stRes.character.allocatedCount > 0))) {
+            state.allocatedCount = Math.max(0, Math.min(93, stRes.character.allocatedCount));
+          }
+          if (typeof stRes.character.ascAllocatedCount === "number" && (!hasLocalAscAllocated || (state.ascAllocatedCount === 0 && stRes.character.ascAllocatedCount > 0))) {
+            state.ascAllocatedCount = Math.max(0, Math.min(8, stRes.character.ascAllocatedCount));
+          }
+        }
+        if (stRes.location && stRes.location.zone) state.currentZone = stRes.location.zone;
+        if (stRes.location && stRes.location.areaLevel) state.currentAreaLevel = stRes.location.areaLevel;
+        mergeServerAutoBonuses(stRes);
+        if (stRes.pobImport && stRes.pobImport.ok) applyPobImportData(stRes.pobImport);
+        importRecentLoadout(true);
+        saveState();
+      }
+      if (ovRes) {
+        document.getElementById("ovCrossbows").checked = !!ovRes.campaignCrossbows;
+        document.getElementById("ovEndgameT4").checked = !!ovRes.endgameTier4;
+        document.getElementById("ovBossRings").checked = !!ovRes.bossResRings;
+        document.getElementById("ovSpiritGear").checked = !!ovRes.spiritGear;
+        document.getElementById("ovCoopPartner").checked = !!ovRes.coopPartner;
+        document.getElementById("ovSquad").checked = !!ovRes.squadWeapons;
+        document.getElementById("ovSalvage").checked = !!ovRes.campaignSalvage;
+        document.getElementById("medalSafeBadge").textContent = ovRes.medalDetected ? "Medal.tv Hooks Preserved" : "Medal.tv Safe";
+        document.getElementById("overridesNotice").textContent = `Editing: ${ovRes.path}`;
+      }
+      if (chRes && chRes.exists) {
+        document.getElementById("configHealthList").innerHTML = chRes.checks.map(c =>
+          `<div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+            <div><div style="font-weight:600;">${escHtml(c.label)}</div><div class="dim" style="font-size:11px;">${escHtml(c.key)}=${escHtml(c.current ?? "default")}</div></div>
+            <span class="pill ${c.ok ? "pill-green" : "pill-amber"}">${c.ok ? "OK" : "Tweak"}</span>
+          </div>`
+        ).join("");
+      }
+
+      fileOffset = info.size || 0;
+      if (state.level >= 55 && !treeState.showWeaponSets) {
+        treeState.showWeaponSets = true;
+        const wsBtn = document.getElementById("toggleWsBtn");
+        wsBtn.classList.add("btn-blue");
+        wsBtn.classList.remove("btn-ghost");
+        document.getElementById("wsLegendSpan").style.display = "inline";
+      }
+      resizeTreeCanvas();
+      if (!treeState.initializedCamera) { treeState.initializedCamera = true; focusNextPassiveNode(false); }
+      renderAll();
+      syncHud();
+
+      // Stream Client.txt tail
+      setInterval(async () => {
+        try {
+          const d = await (await fetch(apiUrl(`/api/tail?offset=${fileOffset}`), { cache: "no-store" })).json();
+          if (d.text) processLogChunk(d.text, false);
+          if (typeof d.nextOffset === "number") fileOffset = d.nextOffset;
+        } catch (_) {}
+      }, 1100);
+
+      // Fast FIFO Clipboard poll (300ms)
+      setInterval(async () => {
+        try {
+          const c = await (await fetch(apiUrl("/api/clipboard"), { cache: "no-store" })).json();
+          if (c && c.changed) {
+            const batch = (Array.isArray(c.items) && c.items.length) ? c.items : (c.text ? [c.text] : []);
+            for (const raw of batch) {
+              if (scanMode) autoEquipFromScan(raw);
+              else evaluateItem(raw, true);
+            }
+          }
+        } catch (_) {}
+      }, 300);
+
+      // Overlay action queue poll (500ms)
+      setInterval(async () => {
+        try {
+          const a = await (await fetch(apiUrl("/api/actions"), { cache: "no-store" })).json();
+          for (const act of (a && a.actions) || []) {
+            if (act.action === "set_scan_mode") {
+              scanMode = !!act.value;
+              const btn = document.getElementById("toggleScanModeBtn");
+              btn.textContent = scanMode ? "Scanning (F6): ON — Hover Gear" : "Scan Loadout (F6): OFF";
+              btn.classList.toggle("active", scanMode);
+            } else if (act.action === "mark_zone_done") {
+              const zl = (state.currentZone || "").toLowerCase();
+              for (const a2 of ACTS) for (const it of a2.items) {
+                if (!state.checked[it.id] && (it.matchZones || []).some(mz => zoneMatches(zl, mz))) state.checked[it.id] = true;
+              }
+              saveState(); renderAll(); syncHud();
+            }
+          }
+        } catch (_) {}
+      }, 500);
+
+      // Live full state poll (2.5s): quest books, auto-checked bonuses, bosses, whispers, runs, vendor pending, co-op
+      setInterval(async () => {
+        try {
+          const prevQ = (liveServerState && liveServerState.character) ? Number(liveServerState.character.questPassivePoints || 0) : 0;
+          const prevL = state.level;
+          const st = await (await fetch(apiUrl("/api/state"), { cache: "no-store" })).json();
+          if (st) {
+            liveServerState = st;
+            const newL = st.character && st.character.level ? Number(st.character.level) : prevL;
+            const newQ = st.character ? Number(st.character.questPassivePoints || 0) : prevQ;
+            const newAuto = mergeServerAutoBonuses(st);
+            if (newL > state.level) state.level = newL;
+            if (st.location && st.location.zone && st.location.zone !== state.currentZone) {
+              state.currentZone = st.location.zone;
+              if (st.location.areaLevel) state.currentAreaLevel = st.location.areaLevel;
+            }
+            if (newAuto || newQ !== prevQ || newL !== prevL) {
+              saveState();
+              renderAll();
+              syncHud();
+              if (newQ > prevQ) showToast(`+${newQ - prevQ} Quest Passive Points detected automatically!`);
+            } else {
+              renderTopbarAutomations();
+              renderBossBanner();
+              updateTreeDirective();
+              renderTelemetry();
+              renderSplitsAndCoop();
+            }
+          }
+        } catch (_) {}
+      }, 2500);
+
+      // Periodic /api/status heartbeat (15s) to refresh Client.txt size & lastModifiedUtc
+      setInterval(async () => {
+        try {
+          const infoFresh = await (await fetch(apiUrl("/api/status"), { cache: "no-store" })).json();
+          if (infoFresh && infoFresh.ok) {
+            liveStatusInfo = infoFresh;
+            renderTopbarAutomations();
+            renderTelemetry();
+          }
+        } catch (_) {}
+      }, 15000);
+
+      setInterval(syncHud, 2000);
+    } catch (_) {}
+  }
+
+  // 1-second UI tick for instance timer, town ratio & boss banner expiration
+  setInterval(() => {
+    if (state.currentZone) {
+      if (isTownZone(state.currentZone)) state.townSeconds = (state.townSeconds || 0) + 1;
+      else state.combatSeconds = (state.combatSeconds || 0) + 1;
+    }
+    updateInstanceTimerDisplay();
+    renderBossBanner();
+  }, 1000);
+
+  // =========================================================================
+  // GLOBAL KEYBOARD SHORTCUTS
+  // =========================================================================
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    const inEditable = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.key === "Escape") {
+      if (searchInput.value || searchResultsEl.style.display === "block" || treeState.searchHighlight) {
+        clearTreeSearch();
+        searchInput.blur();
+      }
+      return;
+    }
+    if (inEditable) return;
+
+    if (e.key === "1") setTab("tree");
+    else if (e.key === "2") setTab("skills");
+    else if (e.key === "3") setTab("gear");
+    else if (e.key === "4") setTab("tools");
+    else if (e.key === "/") {
+      e.preventDefault();
+      if (state.activeTab !== "tree") setTab("tree");
+      searchInput.focus();
+      searchInput.select();
+    } else if ((e.key === "c" || e.key === "C") && state.activeTab === "tree") {
+      e.preventDefault();
+      focusNextPassiveNode(true);
+    } else if ((e.key === "f" || e.key === "F") && state.activeTab === "tree") {
+      e.preventDefault();
+      fitBuildNodes(true);
+    }
+  });
+
+  // =========================================================================
+  // WIRE UI CONTROLS
+  // =========================================================================
+  document.querySelectorAll(".tab-btn").forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
+
+  document.getElementById("vendorRefreshBtn").onclick = () => {
+    if (liveServerState && liveServerState.character) liveServerState.character.vendorCheckPending = false;
+    renderTopbarAutomations();
+    if (isLocalBridge) {
+      fetch(apiUrl("/api/action"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "copy_vendor_regex" })
+      }).then(() => showToast("Vendor regex copied! Ctrl+F → Ctrl+V at any town vendor."))
+        .catch(() => copyText(VENDOR_REGEX));
+    } else {
+      copyText(VENDOR_REGEX);
+    }
+  };
+
+  document.getElementById("bossBannerClose").onclick = () => {
+    const boss = liveServerState && liveServerState.bossEncounter;
+    if (boss) dismissedBossKey = `${boss.name}|${boss.startedAt || ""}`;
+    document.getElementById("bossBanner").style.display = "none";
+  };
+
+  document.getElementById("lvlMinus").onclick = () => { state.level = Math.max(1, state.level - 1); saveState(); renderAll(); syncHud(); };
+  document.getElementById("lvlPlus").onclick = () => { state.level = Math.min(100, state.level + 1); saveState(); renderAll(); syncHud(); };
+
+  document.getElementById("allocMinusBtn").onclick = () => {
+    if (treeState.mode === "asc") state.ascAllocatedCount = Math.max(0, (state.ascAllocatedCount || 0) - 1);
+    else state.allocatedCount = Math.max(0, getAllocatedCount() - 1);
+    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+  };
+  document.getElementById("allocPlusBtn").onclick = () => {
+    if (treeState.mode === "asc") state.ascAllocatedCount = Math.min(8, (state.ascAllocatedCount || 0) + 1);
+    else state.allocatedCount = Math.min(93, getAllocatedCount() + 1);
+    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+  };
+  document.getElementById("allocResetBtn").onclick = () => {
+    if (treeState.mode === "asc") state.ascAllocatedCount = 0;
+    else state.allocatedCount = 0;
+    saveState(); focusNextPassiveNode(true); renderGear(); syncHud();
+    showToast(treeState.mode === "asc" ? "Ascendancy reset to 0" : "Spent points reset to 0");
+  };
+  document.getElementById("allocAllBtn").onclick = () => {
+    if (treeState.mode === "asc") state.ascAllocatedCount = 8;
+    else state.allocatedCount = Math.min(93, getTotalEarnedPoints().total);
+    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+    showToast("All earned points marked spent");
+  };
+
+  document.getElementById("toggleWsBtn").onclick = (e) => {
+    treeState.showWeaponSets = !treeState.showWeaponSets;
+    e.currentTarget.classList.toggle("btn-blue", treeState.showWeaponSets);
+    e.currentTarget.classList.toggle("btn-ghost", !treeState.showWeaponSets);
+    document.getElementById("wsLegendSpan").style.display = treeState.showWeaponSets ? "inline" : "none";
+    drawTree();
+  };
+  document.getElementById("rescanNowBtn").onclick = async () => {
+    const btn = document.getElementById("rescanNowBtn");
+    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+    btn.classList.add("spinning");
+    btn.disabled = true;
+    try {
+      const r = await (await fetch(apiUrl("/api/rescan"), { method: "POST", cache: "no-store" })).json();
+      if (r && r.ok) {
+        if (r.status) liveStatusInfo = r.status;
+        if (r.build && r.build.ok) liveBuildData = r.build;
+        if (r.state) {
+          liveServerState = r.state;
+          if (r.state.character) {
+            if (r.state.character.name) state.charName = r.state.character.name;
+            if (r.state.character.level > 1) state.level = r.state.character.level;
+          }
+          if (r.state.location && r.state.location.zone) state.currentZone = r.state.location.zone;
+          if (r.state.location && r.state.location.areaLevel) state.currentAreaLevel = r.state.location.areaLevel;
+          mergeServerAutoBonuses(r.state);
+          if (r.state.pobImport && r.state.pobImport.ok) applyPobImportData(r.state.pobImport);
+          importRecentLoadout(true);
+        }
+        if (r.status && typeof r.status.size === "number") fileOffset = r.status.size;
+        saveState();
+        renderAll();
+        syncHud();
+        const pts = getTotalEarnedPoints().total;
+        showToast(`Synced! Lvl ${state.level} · ${pts} pts · ${state.currentZone || "Ready"}`);
+      } else {
+        showToast("Sync failed — check companion status.");
+      }
+    } catch (_) {
+      showToast("Could not reach local companion.");
+    } finally {
+      btn.classList.remove("spinning");
+      btn.disabled = false;
+    }
+  };
+
+  document.getElementById("moveHudBtn").onclick = () => {
+    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+    fetch(apiUrl("/api/action"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "toggle_move_mode" })
+    }).then(() => showToast("Overlay unlocked — drag it anywhere, then press F11 or click Lock."))
+      .catch(() => {});
+  };
+
+  document.getElementById("viewMainBtn").onclick = () => {
+    treeState.mode = "main"; treeState.focusedStepIdx = null;
+    document.getElementById("viewMainBtn").classList.add("active");
+    document.getElementById("viewAscBtn").classList.remove("active");
+    focusNextPassiveNode(true); updateTreeDirective(); drawTree();
+  };
+  document.getElementById("viewAscBtn").onclick = () => {
+    treeState.mode = "asc"; treeState.focusedStepIdx = null;
+    document.getElementById("viewAscBtn").classList.add("active");
+    document.getElementById("viewMainBtn").classList.remove("active");
+    fitNodesInView(getActiveTreeNodes(), 100, true); updateTreeDirective(); drawTree();
+  };
+  document.getElementById("focusNextBtn").onclick = () => { focusNextPassiveNode(true); drawTree(); };
+  document.getElementById("fitBuildBtn").onclick = () => fitBuildNodes(true);
+  document.getElementById("zoomInBtn").onclick = () => {
+    setCameraTarget(treeState.camX, treeState.camY, Math.min(0.85, treeState.zoom * 1.28), true);
+  };
+  document.getElementById("zoomOutBtn").onclick = () => {
+    setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true);
+  };
+
+  document.getElementById("quickCopyRegexBtn").onclick = () => copyText(VENDOR_REGEX);
+  const gpsSel = document.getElementById("gpsManualSelect");
+  ZONE_GPS.forEach(z => {
+    const o = document.createElement("option");
+    o.value = z.key;
+    o.textContent = z.name;
+    gpsSel.appendChild(o);
+  });
+  gpsSel.onchange = () => { if (gpsSel.value) renderSkillsAndZone(gpsSel.value); };
+
+  document.getElementById("toggleScanModeBtn").onclick = () => {
+    scanMode = !scanMode;
+    const btn = document.getElementById("toggleScanModeBtn");
+    btn.textContent = scanMode ? "Scanning (F6): ON — Hover Gear" : "Scan Loadout (F6): OFF";
+    btn.classList.toggle("active", scanMode);
+    if (isLocalBridge) {
+      fetch(apiUrl("/api/action"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "toggle_scan_mode", value: scanMode })
+      }).catch(() => {});
+    }
+  };
+  document.getElementById("importRecentGearBtn").onclick = async () => {
+    if (isLocalBridge) {
+      try { liveServerState = await (await fetch(apiUrl("/api/state"), { cache: "no-store" })).json(); } catch (_) {}
+    }
+    importRecentLoadout(false);
+  };
+  document.getElementById("toggleTreeStatsBtn").onclick = (e) => {
+    showTreeStatsDrawer = !showTreeStatsDrawer;
+    if (showTreeStatsDrawer) showPobDiffDrawer = false;
+    document.getElementById("treeStatsDrawer").style.display = showTreeStatsDrawer ? "block" : "none";
+    document.getElementById("pobDiffDrawer").style.display = showPobDiffDrawer ? "block" : "none";
+    e.currentTarget.classList.toggle("btn-blue", showTreeStatsDrawer);
+    document.getElementById("togglePobDiffBtn").classList.toggle("btn-blue", showPobDiffDrawer);
+    e.currentTarget.textContent = showTreeStatsDrawer ? "Tree Stats ▴" : "Tree Stats ▾";
+    renderTreeStats();
+    renderPobDiff();
+  };
+
+  document.getElementById("togglePobDiffBtn").onclick = (e) => {
+    showPobDiffDrawer = !showPobDiffDrawer;
+    if (showPobDiffDrawer) showTreeStatsDrawer = false;
+    document.getElementById("pobDiffDrawer").style.display = showPobDiffDrawer ? "block" : "none";
+    document.getElementById("treeStatsDrawer").style.display = showTreeStatsDrawer ? "block" : "none";
+    e.currentTarget.classList.toggle("btn-blue", showPobDiffDrawer);
+    document.getElementById("toggleTreeStatsBtn").classList.toggle("btn-blue", showTreeStatsDrawer);
+    document.getElementById("toggleTreeStatsBtn").textContent = showTreeStatsDrawer ? "Tree Stats ▴" : "Tree Stats ▾";
+    renderPobDiff();
+  };
+
+  document.getElementById("importPobBtn").onclick = async () => {
+    const code = (document.getElementById("pobCodeInput").value || "").trim();
+    if (!code) { showToast("Paste a PoB2 share code, pobb.in link, or XML first."); return; }
+    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+    const btn = document.getElementById("importPobBtn");
+    btn.disabled = true; btn.textContent = "Decoding...";
+    try {
+      const r = await (await fetch(apiUrl("/api/pob-import"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code })
+      })).json();
+      if (r && r.ok) {
+        applyPobImportData(r);
+        showToast(`Imported PoB2 tree (${r.nodeCount} nodes)! Gold = matched, Red = refund.`);
+      } else {
+        showToast((r && r.error) || "Could not decode PoB2 code.");
+      }
+    } catch (_) {
+      showToast("Failed to reach local PoB2 decoder.");
+    } finally {
+      btn.disabled = false; btn.textContent = "Compare My Tree";
+    }
+  };
+
+  document.getElementById("clearPobDiffBtn").onclick = async () => {
+    applyPobImportData(null);
+    document.getElementById("pobCodeInput").value = "";
+    if (isLocalBridge) {
+      fetch(apiUrl("/api/pob-import"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).catch(() => {});
+    }
+    showToast("Cleared PoB2 diff — back to step guide.");
+  };
+
+  document.getElementById("exportPobGearBtn").onclick = () => {
+    const blocks = [];
+    for (const s of GEAR_SLOTS) {
+      const it = state.equippedGear[s.key];
+      if (it && it.raw) blocks.push(it.raw.trim());
+    }
+    if (!blocks.length) { showToast("No equipped gear scanned yet — press F6 in PoE 2 first!"); return; }
+    copyText(blocks.join("\n\n"), `Copied ${blocks.length} items for Path of Building 2!`);
+  };
+
+  document.getElementById("clearAllGearBtn").onclick = () => {
+    state.equippedGear = {}; state.equippedXbow = null;
+    saveState(); renderGear(); syncHud();
+  };
+  document.getElementById("evalManualBtn").onclick = () => {
+    const t = document.getElementById("manualItemPaste").value.trim();
+    if (!t.includes("Item Class:")) { showToast("Paste PoE 2 Ctrl+C item text"); return; }
+    evaluateItem(t, true);
+  };
+
+  document.getElementById("hideDoneToggle").onclick = (e) => {
+    state.hideDone = !state.hideDone;
+    e.currentTarget.textContent = state.hideDone ? "Show Checked" : "Hide Checked";
+    saveState(); renderActsAndTools();
+  };
+  document.getElementById("resetChecks").onclick = () => { state.checked = {}; saveState(); renderAll(); syncHud(); };
+
+  document.getElementById("saveOverridesBtn").onclick = async () => {
+    const body = {
+      campaignCrossbows: document.getElementById("ovCrossbows").checked,
+      endgameTier4: document.getElementById("ovEndgameT4").checked,
+      bossResRings: document.getElementById("ovBossRings").checked,
+      spiritGear: document.getElementById("ovSpiritGear").checked,
+      coopPartner: document.getElementById("ovCoopPartner").checked,
+      squadWeapons: document.getElementById("ovSquad").checked,
+      campaignSalvage: document.getElementById("ovSalvage").checked
+    };
+    try {
+      await fetch(apiUrl("/api/overrides"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
+    } catch (_) {}
+  };
+  const pickLogBtn = document.getElementById("pickClientLogBtn");
+  if (pickLogBtn) {
+    pickLogBtn.onclick = async () => {
+      if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+      try {
+        const r = await (await fetch(apiUrl("/api/pick-client-log"), { method: "POST" })).json();
+        if (r && r.ok) {
+          showToast(`Connected Client.txt: ${r.path}`);
+          const rs = document.getElementById("rescanNowBtn");
+          if (rs) rs.click();
+        }
+      } catch (_) { showToast("Could not open file picker."); }
+    };
+  }
+  const openDocsBtn = document.getElementById("openDocsFolderBtn");
+  if (openDocsBtn) {
+    openDocsBtn.onclick = () => {
+      if (!isLocalBridge) return;
+      fetch(apiUrl("/api/open-docs-folder"), { method: "POST" }).catch(() => {});
+    };
+  }
+
+  document.getElementById("backupConfigBtn").onclick = async () => {
+    try {
+      const r = await (await fetch(apiUrl("/api/backup-config"), { method: "POST" })).json();
+      showToast(r.ok ? "INI backup saved" : "Backup failed");
+    } catch (_) {}
+  };
+
+  const ci = document.getElementById("charNameInput");
+  ci.value = state.charName || "";
+  ci.onchange = () => { state.charName = ci.value.trim(); saveState(); renderAll(); syncHud(); };
+
+  // Re-hydrate stored gear & lastEvaluated with latest PoE 2 parser
+  for (const s of GEAR_SLOTS) {
+    const it = state.equippedGear[s.key];
+    if (it && it.raw) {
+      const fresh = parsePoE2Item(it.raw);
+      if (fresh) {
+        fresh.price = it.price || null;
+        state.equippedGear[s.key] = fresh;
+        if (s.key === "Weapon") state.equippedXbow = fresh;
+      }
+    }
+  }
+  if (state.lastEvaluated && state.lastEvaluated.raw) {
+    const freshLast = parsePoE2Item(state.lastEvaluated.raw);
+    if (freshLast) {
+      freshLast.headline = state.lastEvaluated.headline || freshLast.displayName;
+      freshLast.detail = state.lastEvaluated.detail || "";
+      freshLast.verdictColor = state.lastEvaluated.verdictColor || "var(--text)";
+      freshLast.advisorNote = state.lastEvaluated.advisorNote || "";
+      freshLast.price = state.lastEvaluated.price || null;
+      state.lastEvaluated = freshLast;
+    }
+  }
+
+  // Initialize UI
+  document.getElementById("hideDoneToggle").textContent = state.hideDone ? "Show Checked" : "Hide Checked";
+  setTab("tree");
+  resizeTreeCanvas();
+  renderAll();
+  connectBridge();
+})();
