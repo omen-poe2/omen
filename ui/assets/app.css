@@ -1043,6 +1043,248 @@ input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--gol
 }
 .poe-trade-cta { width: 100%; padding: 9px 14px; font-size: 12px; }
 
+/* Build-Aware Upgrade Advisor & Weighted Trade 2 Finder (Wraeclast Forged) */
+.advisor-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border-color: #4a3d2b;
+  background: linear-gradient(180deg, #161310 0%, #100e0c 100%);
+}
+.advisor-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.advisor-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.advisor-controls .seg-group {
+  display: inline-flex;
+  background: #0d0c0a;
+  border: 1px solid #352e26;
+  border-radius: 3px;
+  padding: 2px;
+  gap: 2px;
+}
+.advisor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.advisor-slot-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 11px;
+  background: linear-gradient(180deg, #171411 0%, #110f0d 100%);
+  border: 1px solid #332c24;
+  border-radius: 2px;
+  min-width: 0;
+}
+.advisor-slot-card.adv-tier-crit {
+  border-color: #8b3c3c;
+  background: linear-gradient(180deg, #211412 0%, #130f0d 100%);
+}
+.advisor-slot-card.adv-tier-high {
+  border-color: #826939;
+  background: linear-gradient(180deg, #1c1710 0%, #110f0c 100%);
+}
+.advisor-slot-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.advisor-rank {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--gold-bright);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.advisor-cur {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.advisor-why {
+  font-size: 11.5px;
+  color: var(--text);
+  line-height: 1.38;
+}
+.advisor-cliff {
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 4px 7px;
+  border-radius: 2px;
+  border: 1px solid #3a3228;
+}
+.advisor-cliff.sev-danger {
+  border-color: #8c3737;
+  background: rgba(168, 48, 48, 0.18);
+  color: #f5b8b8;
+}
+.advisor-cliff.sev-warn {
+  border-color: #8c6a32;
+  background: rgba(196, 146, 58, 0.14);
+  color: #f2d49a;
+}
+.advisor-cliff.sev-good {
+  border-color: #3f7a53;
+  background: rgba(84, 156, 108, 0.14);
+  color: #a9e6be;
+}
+.advisor-weights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.adv-chip {
+  font-family: var(--mono);
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: #0e0d0b;
+  border: 1px solid #2e2820;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.adv-chip.chip-good { border-color: #3d7550; color: #9de0b4; background: rgba(74, 145, 98, 0.12); }
+.adv-chip.chip-bad { border-color: #7d3636; color: #f0b0b0; background: rgba(168, 52, 52, 0.12); }
+.advisor-actions {
+  margin-top: auto;
+  padding-top: 4px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.advisor-cta { flex: 1 1 auto; text-align: center; text-decoration: none; }
+.advisor-helper { flex: 1 1 100%; text-align: center; text-decoration: none; border-color: #8c6a32; color: #f2d49a; }
+.advisor-helper:hover { border-color: var(--gold-bright); color: #fff2d1; }
+
+.advisor-unique-spotlight {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 11px;
+  background: linear-gradient(90deg, rgba(169, 89, 45, 0.14) 0%, #12100e 65%);
+  border: 1px solid #6b3d22;
+  border-radius: 2px;
+}
+.adv-spot-left {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  flex: 1;
+}
+.adv-spot-tag {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #f0a473;
+  background: rgba(169, 89, 45, 0.22);
+  border: 1px solid #8f4c26;
+  padding: 1px 6px;
+  border-radius: 2px;
+}
+.adv-spot-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.adv-spot-right a { text-decoration: none; }
+
+/* All 9 Slots Compact List */
+.advisor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.advisor-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  background: #12100e;
+  border: 1px solid #2b251e;
+  border-radius: 2px;
+}
+.advisor-row:hover { border-color: #4f4232; }
+.adv-row-main { flex: 1; min-width: 0; }
+.adv-row-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 12.5px; }
+.adv-row-sub { font-size: 11.5px; color: var(--text-2); margin-top: 2px; line-height: 1.38; }
+.adv-inline-sev.sev-danger { color: #f5b8b8; }
+.adv-inline-sev.sev-warn { color: #f2d49a; }
+.adv-inline-sev.sev-good { color: #a9e6be; }
+.adv-row-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.adv-row-btns a { text-decoration: none; }
+
+/* Unique Swaps Grid */
+.advisor-unique-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.advisor-unique-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 11px;
+  background: linear-gradient(180deg, #1d140f 0%, #120f0c 100%);
+  border: 1px solid #6e3e23;
+  border-radius: 2px;
+  min-width: 0;
+}
+.adv-u-top { display: flex; align-items: center; gap: 8px; }
+.adv-u-icon { width: 32px; height: 32px; object-fit: contain; flex-shrink: 0; filter: drop-shadow(0 2px 5px rgba(0,0,0,0.8)); }
+.adv-u-title { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
+.adv-u-name { font-family: var(--font-display); font-size: 13px; font-weight: 700; color: #e89361; }
+.adv-u-gain { font-size: 12px; font-weight: 600; color: var(--gold-bright); line-height: 1.35; }
+
+/* Inspector Swap Impact Box */
+.inspector-swap-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 9px 10px;
+  background: #12100d;
+  border: 1px solid #3c3226;
+  border-radius: 2px;
+}
+.inspector-swap-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.inspector-swap-lbl {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--gold);
+}
+
 /* ==========================================================================
    TAB 3: GEMS & ROUTE (Authentic Gem Socket Link Chains!)
    ========================================================================== */
@@ -1325,6 +1567,7 @@ input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--gol
 }
 @media (max-width: 1100px) {
   .equipment-split { grid-template-columns: 1fr; }
+  .advisor-grid, .advisor-unique-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .tree-sidebar { width: 298px; }
   .canvas-search-tl { width: 205px; }
   .hide-md { display: none !important; }
@@ -1349,4 +1592,7 @@ input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--gol
 }
 @media (max-width: 900px) {
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .advisor-grid, .advisor-unique-grid { grid-template-columns: 1fr; }
+  .advisor-row { flex-direction: column; align-items: stretch; }
+  .adv-row-btns { justify-content: flex-end; }
 }

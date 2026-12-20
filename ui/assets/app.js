@@ -271,6 +271,7 @@
 
   let state = {
     level: 15, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "tree", actFilter: "ALL", hideDone: false,
+    tradeBudget: "15ex", advisorView: "top",
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
     allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0,
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
@@ -279,6 +280,8 @@
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
   if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
   if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
+  if (!["any", "5ex", "15ex", "1div"].includes(state.tradeBudget)) state.tradeBudget = "15ex";
+  if (!["top", "all", "uniques"].includes(state.advisorView)) state.advisorView = "top";
   if (!Array.isArray(state.allocatedOrders)) {
     const n = Math.max(0, Math.min(94, Number(state.allocatedCount) || 0));
     state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
@@ -2054,8 +2057,16 @@
     let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
     const projM = raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (?:Projectile|Attack|Crossbow) Skills/i);
     if (projM) { projLvls = Number(projM[1]); tags.push(`+${projLvls} Projectile Skills`); }
-    for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
-    if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
+    let isRandomMoveSpeed = false;
+    const randMsM = raw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
+    if (randMsM) {
+      isRandomMoveSpeed = true;
+      moveSpeed = Math.round(Number(randMsM[1]) / 2);
+      tags.push(`0–${randMsM[1]}% Random Move Speed (~${moveSpeed}% avg)`);
+    } else {
+      for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
+      if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
+    }
     for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
     if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
     for (const m of raw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
@@ -2086,7 +2097,7 @@
     let prefixCount = 0, suffixCount = 0, topTierCount = 0;
     const rawLines = raw.split(/\r?\n/);
     for (let i = 0; i < rawLines.length; i++) {
-      const hdrM = rawLines[i].trim().match(/^\{\s*(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
+      const hdrM = rawLines[i].trim().match(/^\{\s*(?:(?:Desecrated|Fractured|Crafted)\s+)?(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
       if (!hdrM) continue;
       const kind = hdrM[1].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
       const modName = hdrM[2];
@@ -2127,7 +2138,7 @@
     return {
       raw, itemClass, rarity, name, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
       physDps, eleDps, totalDps, effDps, projLvls, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
-      life, spirit, moveSpeed, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
+      life, spirit, moveSpeed, isRandomMoveSpeed, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
       parsedMods, hasAdvancedTiers, prefixCount, suffixCount, openPrefixes, openSuffixes, topTierCount,
       price: null
     };
@@ -2162,7 +2173,7 @@
     if ((m = cleanText.match(/(\d+)%\s+increased Attack Speed/i))) return { id: isWeapon ? TRADE2_STATS.attackSpeedLocal : TRADE2_STATS.attackSpeedGlobal, min: Math.max(3, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
     if ((m = cleanText.match(/\+(\d+)\s+to Level of all Projectile Skills/i))) return { id: TRADE2_STATS.projSkills, min: Number(m[1]), defaultChecked: true };
     if ((m = cleanText.match(/\+(\d+)\s+to Spirit/i))) return { id: TRADE2_STATS.spirit, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/(?:Leech\s+([\d.]+)%\s+of Physical Attack Damage as Mana|([\d.]+)%\s+of Physical Attack Damage Leeched as Mana)/i))) {
+    if ((m = cleanText.match(/(?:Leeche?s?\s+([\d.]+)%\s+of Physical(?:\s+Attack)? Damage as Mana|([\d.]+)%\s+of Physical(?:\s+Attack)? Damage Leeched as Mana)/i))) {
       const lv = parseFloat(m[1] || m[2]);
       return { id: TRADE2_STATS.manaLeech, min: Math.max(1, Math.floor(lv * 0.8)), defaultChecked: true };
     }
@@ -2215,9 +2226,64 @@
     };
   }
 
+  function itemManaLeechPct(it) {
+    if (!it || !it.raw) return 0;
+    const m = it.raw.match(/(?:Leeche?s?\s+([\d.]+)(?:\([^)]*\))?%\s+of Physical(?:\s+Attack)? Damage as Mana|([\d.]+)(?:\([^)]*\))?%\s+of Physical(?:\s+Attack)? Damage Leeched as Mana)/i);
+    return m ? parseFloat(m[1] || m[2]) : (/leeched as mana|leech.*as mana/i.test(it.raw) ? 4 : 0);
+  }
+  function itemHasManaLeech(it) { return itemManaLeechPct(it) > 0; }
+  function itemHasLifeLeech(it) {
+    if (!it || !it.raw) return false;
+    return /leeche?s?\s+[\d.]+(?:\([^)]*\))?%\s+of Physical(?:\s+Attack)? Damage as Life|leeched as life/i.test(it.raw);
+  }
+  function itemHasManaOnHit(it) {
+    if (!it || !it.raw) return false;
+    return /gain\s+\d+(?:\([^)]*\))?\s+mana per enemy hit/i.test(it.raw);
+  }
+  function itemHasManaOnKill(it) {
+    if (!it || !it.raw) return false;
+    return /gain\s+\d+(?:\([^)]*\))?\s+mana per enemy killed/i.test(it.raw);
+  }
+  function itemIsRandomMs(it) {
+    if (!it) return false;
+    return !!(it.isRandomMoveSpeed || (it.raw && /0%\s+to\s+\d+%\s+increased Movement Speed\s+at random/i.test(it.raw)));
+  }
+  function itemEffectiveMs(it) {
+    if (!it) return 0;
+    if (it.raw) {
+      const rm = it.raw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
+      if (rm) return Math.round(Number(rm[1]) / 2);
+    }
+    return it.moveSpeed || 0;
+  }
+  function getTargetEleRes(lvl) {
+    const l = lvl || 1;
+    if (l >= 68) return 75;
+    if (l >= 48) return 60;
+    if (l >= 30) return 45;
+    if (l >= 18) return 35;
+    return 25;
+  }
+  function expectedXbowDps(lvl) {
+    const l = Math.max(1, lvl || 1);
+    return Math.round(18 + l * 3.2 + Math.pow(Math.max(0, l - 15), 1.38) * 0.85);
+  }
+  function getNextSpiritTier(spirit) {
+    if (spirit < 30) return { tier: 30, buff: "Herald of Thunder" };
+    if (spirit < 60) return { tier: 60, buff: "Wind Dancer" };
+    if (spirit < 90) return { tier: 90, buff: "Combat Frenzy" };
+    if (spirit < 120) return { tier: 120, buff: "Charge Regulation" };
+    return { tier: 120, buff: "Full Overdrive" };
+  }
+
   function computeGearSummary() {
-    let fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0, spirit = 0, moveSpeed = 0, equippedCount = 0;
+    let fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0, spirit = 0, moveSpeed = 0, totalGearLife = 0, equippedCount = 0;
+    const charmRes = { fire: 0, cold: 0, light: 0, chaos: 0 };
+    let hasRandomMoveSpeed = false;
     let oldestSlot = null, oldestIlvl = 999;
+    const manaLeechSlots = [], lifeLeechSlots = [], manaOnKillSlots = [];
+    let hasManaOnHit = false;
+
     if (state.checked.a1_beira) coldRes += 10;
     if (state.checked.a2_spires) lightRes += 10;
     if (state.checked.a3_blackjaw) fireRes += 10;
@@ -2230,111 +2296,741 @@
       const it = state.equippedGear[s.key];
       if (!it) continue;
       equippedCount++;
+      if (s.key === "Charms") {
+        // Charms grant temporary resistance on hit, NOT permanent passive resistance
+        charmRes.fire += it.fireRes || 0;
+        charmRes.cold += it.coldRes || 0;
+        charmRes.light += it.lightRes || 0;
+        charmRes.chaos += it.chaosRes || 0;
+        continue;
+      }
       fireRes += it.fireRes || 0; coldRes += it.coldRes || 0; lightRes += it.lightRes || 0;
-      chaosRes += it.chaosRes || 0; spirit += it.spirit || 0; moveSpeed += it.moveSpeed || 0;
-      if (it.ilvl && it.ilvl < oldestIlvl && s.key !== "Charms") { oldestIlvl = it.ilvl; oldestSlot = `${s.label} (ilvl ${it.ilvl})`; }
+      chaosRes += it.chaosRes || 0; spirit += it.spirit || 0;
+      totalGearLife += it.life || 0;
+      moveSpeed += itemEffectiveMs(it);
+      if (itemIsRandomMs(it)) hasRandomMoveSpeed = true;
+      if (itemHasManaLeech(it)) manaLeechSlots.push(s.key);
+      if (itemHasLifeLeech(it)) lifeLeechSlots.push(s.key);
+      if (itemHasManaOnHit(it)) hasManaOnHit = true;
+      if (itemHasManaOnKill(it)) manaOnKillSlots.push(s.key);
+      if (it.ilvl && it.ilvl < oldestIlvl) { oldestIlvl = it.ilvl; oldestSlot = `${s.label} (ilvl ${it.ilvl})`; }
     }
+    const hasManaLeech = manaLeechSlots.length > 0;
+    const hasLifeLeech = lifeLeechSlots.length > 0;
+    const nextSp = getNextSpiritTier(spirit);
     const warnings = [];
     const lvl = state.level || 1;
-    let hasManaLeech = false;
-    for (const s of GEAR_SLOTS) {
-      const it = state.equippedGear[s.key];
-      if (it && it.raw && /leeched as mana|leech.*as mana/i.test(it.raw)) hasManaLeech = true;
-    }
+    const targetRes = getTargetEleRes(lvl);
+
     if (equippedCount > 0) {
       if (lvl >= 12 && lvl <= 18 && coldRes < 35) warnings.push(`Cold Res ${coldRes}% — equip a Sapphire Ring + Thawing Charm before Count Geonor.`);
+      else if (coldRes < Math.min(25, targetRes - 15)) warnings.push(`Permanent Cold Res is only ${coldRes}%${charmRes.cold ? ` (+${charmRes.cold}% temporary via Charm)` : ""} — upgrade Helmet or Ring for Cold Res.`);
       if (lvl >= 24 && lvl <= 34 && lightRes < 45) warnings.push(`Lightning Res ${lightRes}% — equip a Topaz Ring before Jamanra.`);
       if (lvl >= 35 && lvl <= 46 && fireRes < 50) warnings.push(`Fire Res ${fireRes}% — stack Fire Res for Act 3 bosses.`);
-      if (state.equippedGear.Boots && !moveSpeed) warnings.push(`Equipped Boots have 0% Move Speed — grab 10–25% MS boots from vendors (F10).`);
-      if (lvl >= 14 && !hasManaLeech) warnings.push(`No Physical Mana Leech on Ring/Gloves yet — 1 line solves Rapid Shot mana forever!`);
+      if (state.equippedGear.Boots && !moveSpeed) warnings.push(`Equipped Boots have 0% Move Speed — grab 15–25% MS boots from vendors (F10).`);
+      if (lvl >= 14 && !hasManaLeech && !hasManaOnHit) warnings.push(`No Physical Mana Leech on Ring/Gloves yet — 1 line solves Rapid Shot mana forever!`);
       for (const s of GEAR_SLOTS) {
         const it = state.equippedGear[s.key];
         if (it && it.ilvl && s.key !== "Charms" && s.key !== "Weapon" && (lvl - it.ilvl) >= 12) {
-          warnings.push(`${s.label} is outdated (ilvl ${it.ilvl} at Lvl ${lvl}) — check town vendors or drops.`);
+          warnings.push(`${s.label} is outdated (ilvl ${it.ilvl} at Lvl ${lvl}) — check town vendors or Trade 2.`);
           break;
         }
       }
     }
     return {
-      equippedCount, fireRes, coldRes, lightRes, chaosRes, spirit, moveSpeed, hasManaLeech,
+      equippedCount, fireRes, coldRes, lightRes, chaosRes, charmRes, spirit, moveSpeed, hasRandomMoveSpeed,
+      totalGearLife, hasManaLeech, hasLifeLeech, hasManaOnHit, manaLeechSlots, lifeLeechSlots, manaOnKillSlots,
+      nextSpiritTier: nextSp.tier, nextSpiritBuff: nextSp.buff, spiritNeeded: Math.max(0, nextSp.tier - spirit),
+      targetRes,
       xbowDps: state.equippedGear.Weapon ? state.equippedGear.Weapon.totalDps : 0,
       oldestSlot, warnings, weaknessNote: warnings[0] || ""
     };
   }
 
-  function buildSlotTradeUrl(slotKey, gearSum = null) {
+  const TRADE_BUDGETS = {
+    any: { key: "any", label: "Any", short: "Any", filter: null },
+    "5ex": { key: "5ex", label: "≤ 5 Ex", short: "≤5 Ex", filter: { option: "exalted", max: 5 } },
+    "15ex": { key: "15ex", label: "≤ 15 Ex", short: "≤15 Ex", filter: { option: "exalted", max: 15 } },
+    "1div": { key: "1div", label: "≤ 1 Div", short: "≤1 Div", filter: { option: "divine", max: 1 } }
+  };
+
+  function simulateUnequipSlot(slotKeys, baseSum = null) {
+    const sum = baseSum || computeGearSummary();
+    const keys = Array.isArray(slotKeys) ? slotKeys : [slotKeys];
+    let dFire = 0, dCold = 0, dLight = 0, dChaos = 0, dLife = 0, dSpirit = 0, dMoveSpeed = 0;
+    let removedManaLeechCount = 0, removedLifeLeechCount = 0, removedManaLeechPct = 0;
+    const removedItems = [];
+    for (const k of keys) {
+      const it = state.equippedGear[k];
+      if (!it || k === "Charms") continue;
+      removedItems.push(it);
+      dFire -= (it.fireRes || 0);
+      dCold -= (it.coldRes || 0);
+      dLight -= (it.lightRes || 0);
+      dChaos -= (it.chaosRes || 0);
+      dLife -= (it.life || 0);
+      dSpirit -= (it.spirit || 0);
+      dMoveSpeed -= itemEffectiveMs(it);
+      const mlPct = itemManaLeechPct(it);
+      if (mlPct > 0) { removedManaLeechCount++; removedManaLeechPct = Math.max(removedManaLeechPct, mlPct); }
+      if (itemHasLifeLeech(it)) removedLifeLeechCount++;
+    }
+    const afterFire = sum.fireRes + dFire;
+    const afterCold = sum.coldRes + dCold;
+    const afterLight = sum.lightRes + dLight;
+    const afterChaos = sum.chaosRes + dChaos;
+    const afterLife = sum.totalGearLife + dLife;
+    const afterSpirit = sum.spirit + dSpirit;
+    const afterMoveSpeed = Math.max(0, sum.moveSpeed + dMoveSpeed);
+    const targetRes = sum.targetRes;
+    const missingRes = {
+      fire: Math.max(0, targetRes - afterFire),
+      cold: Math.max(0, targetRes - afterCold),
+      light: Math.max(0, targetRes - afterLight)
+    };
+    const losesOnlyManaLeech = !sum.hasManaOnHit && sum.manaLeechSlots.length > 0 && removedManaLeechCount >= sum.manaLeechSlots.length;
+    const losesOnlyLifeLeech = sum.lifeLeechSlots.length > 0 && removedLifeLeechCount >= sum.lifeLeechSlots.length;
+    const curSpTier = sum.spirit >= 120 ? 120 : (sum.spirit >= 90 ? 90 : (sum.spirit >= 60 ? 60 : (sum.spirit >= 30 ? 30 : 0)));
+    const dropsSpiritTier = dSpirit < 0 && afterSpirit < curSpTier;
+
+    const traps = [];
+    if (losesOnlyManaLeech) {
+      traps.push({
+        sev: "danger",
+        text: `Only Mana Leech source (${removedManaLeechPct ? `${removedManaLeechPct}%` : "Phys"}) — move Mana Leech to Ring/Gloves first!`
+      });
+    }
+    if (dFire <= -20 && afterFire < targetRes) {
+      traps.push({ sev: "warn", text: `Drops Fire Res ${dFire}% (to ${afterFire}%) — replace Fire Res or cover on Helm/Chest first` });
+    }
+    if (dCold <= -20 && afterCold < targetRes) {
+      traps.push({ sev: "warn", text: `Drops Cold Res ${dCold}% (to ${afterCold}%) — cover Cold Res on replacement` });
+    }
+    if (dLight <= -20 && afterLight < targetRes) {
+      traps.push({ sev: "warn", text: `Drops Light Res ${dLight}% (to ${afterLight}%) — cover Light Res on replacement` });
+    }
+    if (losesOnlyLifeLeech) {
+      traps.push({ sev: "warn", text: `Only Life Leech source (triggers Voracious +15% AS) — grab Death Rush or Life Leech` });
+    }
+    if (dropsSpiritTier) {
+      traps.push({ sev: "warn", text: `Drops Spirit ${dSpirit} (below ${curSpTier} tier) — keep +Spirit on replacement` });
+    }
+    // Positive upside notes when removing negative-res or RNG items
+    if (dFire > 0 && dCold > 0 && dLight > 0) {
+      traps.push({ sev: "good", text: `Unequipping immediately reclaims +${dFire}% All Ele Res` });
+    } else if (dCold >= 10) {
+      traps.push({ sev: "good", text: `Unequipping reclaims +${dCold}% Cold Res` });
+    } else if (removedItems.some(itemIsRandomMs)) {
+      traps.push({ sev: "good", text: `Replaces random 0–40% MS with reliable Movement Speed` });
+    }
+
+    return {
+      keys, removedItems,
+      afterFire, afterCold, afterLight, afterChaos, afterLife, afterSpirit, afterMoveSpeed,
+      dFire, dCold, dLight, dChaos, dLife, dSpirit, dMoveSpeed,
+      targetRes, missingRes, losesOnlyManaLeech, losesOnlyLifeLeech, dropsSpiritTier, traps
+    };
+  }
+
+  function buildSlotTradeSpec(slotKey, gearSum = null, opts = {}) {
     const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
     const lvl = state.level || 15;
     const sum = gearSum || computeGearSummary();
+    const sim = opts.sim || simulateUnequipSlot(slotKey, sum);
+    const budgetKey = opts.budget || state.tradeBudget || "15ex";
+    const budgetObj = TRADE_BUDGETS[budgetKey] || TRADE_BUDGETS.any;
     const typeMap = {
       Weapon: "weapon.crossbow", Helm: "armour.helmet", BodyArmour: "armour.chest",
       Gloves: "armour.gloves", Boots: "armour.boots", Amulet: "accessory.amulet",
       Ring1: "accessory.ring", Ring2: "accessory.ring", Belt: "accessory.belt", Charms: "flask.charm"
     };
-    const lowestResStat = (sum.coldRes <= sum.fireRes && sum.coldRes <= sum.lightRes)
-      ? TRADE2_STATS.coldResPseudo
-      : (sum.lightRes <= sum.fireRes ? TRADE2_STATS.lightResPseudo : TRADE2_STATS.fireResPseudo);
 
     const filters = {
       type_filters: { filters: { category: { option: typeMap[slotKey] || "weapon.crossbow" } } },
       req_filters: { filters: { lvl: { max: lvl } } }
     };
+    if (budgetObj.filter) {
+      filters.trade_filters = { filters: { price: { ...budgetObj.filter } } };
+    }
+
     const stats = [];
-    let sort = { price: "asc" };
+    const chips = [];
+    let weightIdx = -1;
+    let minDps = null;
+
+    // Post-removal resistance weights — puts heaviest weight ONLY on uncapped resists!
+    const resEntries = [
+      { id: TRADE2_STATS.coldResPseudo, label: "Cold Res", gap: sim.missingRes.cold },
+      { id: TRADE2_STATS.lightResPseudo, label: "Light Res", gap: sim.missingRes.light },
+      { id: TRADE2_STATS.fireResPseudo, label: "Fire Res", gap: sim.missingRes.fire }
+    ].sort((a, b) => b.gap - a.gap);
+
+    const addResWeights = (wf, maxCount = 2) => {
+      let added = 0;
+      for (const r of resEntries) {
+        if (added >= maxCount) break;
+        if (r.gap <= 0 && added > 0) continue;
+        const w = r.gap >= 30 ? 3.0 : (r.gap >= 15 ? 2.2 : (r.gap > 0 ? 1.4 : 0.8));
+        wf.push({ id: r.id, value: { weight: w } });
+        chips.push(`${r.label} ×${w}`);
+        added++;
+      }
+      if (added === 0) {
+        wf.push({ id: TRADE2_STATS.allEleResPseudo, value: { weight: 1.5 } });
+        chips.push("All Res ×1.5");
+      }
+    };
+
+    const weaponHoldsOnlyLeech = sum.manaLeechSlots.length === 1 && sum.manaLeechSlots[0] === "Weapon";
 
     if (slotKey === "Weapon") {
       const eqW = state.equippedGear.Weapon || state.equippedXbow;
-      const minDps = eqW && eqW.totalDps ? Math.round(eqW.totalDps * 1.15) : Math.max(30, lvl * 3);
+      minDps = opts.overrideMinDps || (eqW && eqW.totalDps ? Math.round(eqW.totalDps * 1.20) : Math.max(40, Math.round(expectedXbowDps(lvl) * 0.85)));
       filters.equipment_filters = { filters: { dps: { min: minDps } } };
-      stats.push({ type: "weight", value: { min: 1 }, filters: [
+      chips.push(`DPS ≥ ${minDps}`);
+      const wf = [
         { id: TRADE2_STATS.attackSpeedLocal, value: { weight: 3 } },
-        { id: TRADE2_STATS.projSkills, value: { weight: 25 } }
-      ]});
-      sort = { dps: "desc" };
+        { id: TRADE2_STATS.projSkills, value: { weight: 28 } }
+      ];
+      chips.push("AS ×3", "+Proj ×28");
+      weightIdx = stats.length;
+      // Omit weight min on Crossbow so high-DPS phys/ele bows without local AS/+Proj are never hidden
+      stats.push({ type: "weight", filters: wf });
     } else if (slotKey === "Boots") {
-      stats.push({ type: "and", filters: [
-        { id: TRADE2_STATS.moveSpeedPseudo, value: { min: lvl >= 45 ? 25 : 15 } }
-      ]});
-      stats.push({ type: "weight", value: { min: 1 }, filters: [
-        { id: TRADE2_STATS.life, value: { weight: 1 } },
-        { id: lowestResStat, value: { weight: 1.5 } }
-      ]});
+      const minMs = lvl >= 50 ? 25 : (lvl >= 25 ? 20 : 15);
+      stats.push({ type: "and", filters: [{ id: TRADE2_STATS.moveSpeedPseudo, value: { min: minMs } }] });
+      chips.push(`MS ≥ ${minMs}%`);
+      const wf = [{ id: TRADE2_STATS.life, value: { weight: 1.4 } }];
+      chips.push("Life ×1.4");
+      addResWeights(wf, 2);
+      weightIdx = stats.length;
+      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 30 }, filters: wf });
     } else if (slotKey === "Ring1" || slotKey === "Ring2") {
-      const andF = [];
-      if (!sum.hasManaLeech && lvl >= 14) andF.push({ id: TRADE2_STATS.manaLeech, value: { min: 1 } });
-      if (andF.length) stats.push({ type: "and", filters: andF });
-      stats.push({ type: "weight", value: { min: 1 }, filters: [
-        { id: lowestResStat, value: { weight: 2 } },
-        { id: TRADE2_STATS.life, value: { weight: 1 } },
-        { id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } },
-        { id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } }
-      ]});
+      const needHardLeech = !!opts.requireManaLeech || (!sum.hasManaLeech && !sum.hasManaOnHit && lvl >= 14);
+      if (needHardLeech) {
+        const minLeech = lvl >= 25 ? 4 : 2;
+        stats.push({ type: "and", filters: [{ id: TRADE2_STATS.manaLeech, value: { min: minLeech } }] });
+        chips.push(`Mana Leech ≥ ${minLeech}%`);
+      }
+      const wf = [];
+      addResWeights(wf, 2);
+      wf.push({ id: TRADE2_STATS.life, value: { weight: 1.3 } });
+      chips.push("Life ×1.3");
+      wf.push({ id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } });
+      wf.push({ id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } });
+      chips.push("Flat Dmg ×3");
+      if (!needHardLeech && weaponHoldsOnlyLeech) {
+        wf.push({ id: TRADE2_STATS.manaLeech, value: { weight: 9 } });
+        chips.push("Mana Leech ×9");
+      }
+      weightIdx = stats.length;
+      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 28 }, filters: wf });
     } else if (slotKey === "Gloves") {
-      stats.push({ type: "weight", value: { min: 1 }, filters: [
+      if (opts.requireManaLeech) {
+        const minLeech = lvl >= 25 ? 4 : 2;
+        stats.push({ type: "and", filters: [{ id: TRADE2_STATS.manaLeech, value: { min: minLeech } }] });
+        chips.push(`Mana Leech ≥ ${minLeech}%`);
+      }
+      const wf = [
         { id: TRADE2_STATS.attackSpeedGlobal, value: { weight: 4 } },
         { id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } },
         { id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } },
-        { id: TRADE2_STATS.manaLeech, value: { weight: 8 } },
-        { id: TRADE2_STATS.life, value: { weight: 1 } }
-      ]});
-    } else if (slotKey === "Amulet") {
-      stats.push({ type: "weight", value: { min: 1 }, filters: [
-        { id: TRADE2_STATS.projSkills, value: { weight: 35 } },
-        { id: TRADE2_STATS.spirit, value: { weight: 2 } },
-        { id: TRADE2_STATS.life, value: { weight: 1 } },
-        { id: lowestResStat, value: { weight: 1.5 } }
-      ]});
-    } else if (slotKey === "BodyArmour" || slotKey === "Helm" || slotKey === "Belt") {
-      const wf = [
-        { id: TRADE2_STATS.life, value: { weight: 1.5 } },
-        { id: lowestResStat, value: { weight: 2 } }
+        { id: TRADE2_STATS.life, value: { weight: 1.3 } }
       ];
-      if (slotKey === "BodyArmour" && lvl >= 35) wf.push({ id: TRADE2_STATS.spirit, value: { weight: 2 } });
-      stats.push({ type: "weight", value: { min: 1 }, filters: wf });
+      chips.push("AS ×4", "Flat Dmg ×3", "Life ×1.3");
+      if (!opts.requireManaLeech && (weaponHoldsOnlyLeech || !sum.hasManaLeech)) {
+        wf.push({ id: TRADE2_STATS.manaLeech, value: { weight: 9 } });
+        chips.push("Mana Leech ×9");
+      }
+      addResWeights(wf, 1);
+      weightIdx = stats.length;
+      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 28 }, filters: wf });
+    } else if (slotKey === "Amulet") {
+      const needSp = sim.afterSpirit < sum.nextSpiritTier && lvl >= 24;
+      const spW = sim.dropsSpiritTier ? 3.5 : (needSp ? 2.5 : 1.5);
+      const wf = [
+        { id: TRADE2_STATS.projSkills, value: { weight: 32 } },
+        { id: TRADE2_STATS.spirit, value: { weight: spW } },
+        { id: TRADE2_STATS.life, value: { weight: 1.3 } }
+      ];
+      chips.push("+Proj ×32", `Spirit ×${spW}`, "Life ×1.3");
+      addResWeights(wf, 2);
+      weightIdx = stats.length;
+      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 32 }, filters: wf });
+    } else if (slotKey === "BodyArmour" || slotKey === "Helm" || slotKey === "Belt") {
+      const wf = [{ id: TRADE2_STATS.life, value: { weight: 1.5 } }];
+      chips.push("Life ×1.5");
+      addResWeights(wf, 2);
+      if (slotKey === "BodyArmour" && lvl >= 24 && (sim.afterSpirit < sum.nextSpiritTier || sim.dropsSpiritTier)) {
+        const spW = sim.dropsSpiritTier ? 3.5 : 2.6;
+        wf.push({ id: TRADE2_STATS.spirit, value: { weight: spW } });
+        chips.push(`Spirit ×${spW}`);
+      }
+      weightIdx = stats.length;
+      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 35 }, filters: wf });
+    }
+
+    chips.push(`Lvl ≤ ${lvl}`);
+    if (budgetObj.filter) chips.push(budgetObj.label);
+
+    let sort = { price: "asc" };
+    if (budgetObj.filter) {
+      if (slotKey === "Weapon") sort = { dps: "desc" };
+      else if (weightIdx >= 0) sort = { [`statgroup.${weightIdx}`]: "desc" };
     }
 
     const q = { query: { status: { option: "online" }, filters, ...(stats.length ? { stats } : {}) }, sort };
+    const url = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+    return { url, chips, minDps, budgetLabel: budgetObj.label, sortMode: budgetObj.filter ? (slotKey === "Weapon" ? "Highest DPS in budget" : "Highest Weighted Score in budget") : "Cheapest matching" };
+  }
+
+  function buildSlotTradeUrl(slotKey, gearSum = null, opts = {}) {
+    return buildSlotTradeSpec(slotKey, gearSum, opts).url;
+  }
+
+  function buildUniqueTradeUrl(uniqueName, uniqueBase, budgetKey = null) {
+    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
+    const bKey = budgetKey || state.tradeBudget || "any";
+    const budgetObj = TRADE_BUDGETS[bKey] || TRADE_BUDGETS.any;
+    const query = {
+      status: { option: "online" },
+      name: uniqueName,
+      ...(uniqueBase ? { type: uniqueBase } : {})
+    };
+    if (budgetObj.filter) {
+      query.filters = { trade_filters: { filters: { price: { ...budgetObj.filter } } } };
+    }
+    const q = { query, sort: { price: "asc" } };
     return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+  }
+
+  const BUILD_UNIQUE_RECOMMENDATIONS = [
+    {
+      name: "Death Rush", base: "Emerald Ring", itemClass: "Rings", slot: "Ring",
+      minLvl: 26, maxLvl: 85,
+      headline: "Onslaught on Kill (+20% AS / +10% MS) + 5% Phys Life Leech",
+      why: "Massive mapping speed boost AND triggers Voracious (+15% AS while Leeching Life), freeing up your Gloves slot!",
+      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 0, givesLifeLeech: true, givesManaOnHit: false, blocksOtherRing: false }
+    },
+    {
+      name: "Goldrim", base: "Felt Cap", itemClass: "Helmets", slot: "Helm",
+      minLvl: 10, maxLvl: 65,
+      headline: "+25–35% to ALL Elemental Resistances (+90% total Res!)",
+      why: "Fixes low Cold/Light/Fire Res in one slot and lets you drop Fire-only rings safely.",
+      stats: { fireRes: 30, coldRes: 30, lightRes: 30, life: 0, spirit: 0, moveSpeed: 0 }
+    },
+    {
+      name: "Thief's Torment", base: "Emerald Ring", itemClass: "Rings", slot: "Ring",
+      minLvl: 26, maxLvl: 68,
+      headline: "15 Mana & 25 Life on Hit + 10–15% All Res (uses both Ring slots)",
+      why: "Infinite Rapid Shot mana on bosses & clear — lets you immediately run ANY high-DPS Crossbow without Mana Leech!",
+      stats: { fireRes: 12, coldRes: 12, lightRes: 12, life: 0, spirit: 0, moveSpeed: 0, givesManaOnHit: true, blocksOtherRing: true }
+    },
+    {
+      name: "Lochtonial Caress", base: "Tempered Mitts", itemClass: "Gloves", slot: "Gloves",
+      minLvl: 16, maxLvl: 58,
+      headline: "+10–15% Skill Speed + 40–60 Life + Share Charges with Party",
+      why: "Cheap Attack Speed & Life boost (great for co-op!). Pair with Death Rush if Gloves hold your only Life Leech.",
+      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 50, spirit: 0, moveSpeed: 0 }
+    },
+    {
+      name: "Foxshade", base: "Quilted Vest", itemClass: "Body Armours", slot: "BodyArmour",
+      minLvl: 4, maxLvl: 54,
+      headline: "+20% Move Speed & +100% Evasion on Full Life + 20–30 Dex",
+      why: "Fastest campaign zooming chest (trade-off: 0 Life, 0 Spirit, 0 Res).",
+      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 20 }
+    },
+    {
+      name: "Wanderlust", base: "Wrapped Sandals", itemClass: "Boots", slot: "Boots",
+      minLvl: 1, maxLvl: 48,
+      headline: "+20% Reliable Move Speed · Cannot be Slowed",
+      why: "1 Ex reliable 20% MS upgrade if your Boots have 0% MS or random Gamblesprint speed.",
+      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 20 }
+    }
+  ];
+
+  const uniquePriceCache = {};
+  let uniquePricesFetching = false;
+
+  async function fetchUniqueAdvisorPrices() {
+    if (!isLocalBridge || uniquePricesFetching) return;
+    const missing = BUILD_UNIQUE_RECOMMENDATIONS.filter(u => !uniquePriceCache[u.name]);
+    if (!missing.length) return;
+    uniquePricesFetching = true;
+    try {
+      await Promise.all(missing.map(async u => {
+        try {
+          const qs = new URLSearchParams({ name: u.name, type: u.base, rarity: "Unique", itemClass: u.itemClass });
+          const res = await apiFetch(`/api/price?${qs}`, { cache: "no-store" });
+          const p = await res.json();
+          if (p && typeof p === "object") uniquePriceCache[u.name] = p;
+        } catch (_) {}
+      }));
+    } finally {
+      uniquePricesFetching = false;
+    }
+    renderUpgradeAdvisor(computeGearSummary());
+  }
+
+  function simulateUniqueSwap(u, sum) {
+    let targetKeys = [u.slot];
+    let targetLabel = u.slot;
+    if (u.slot === "Ring") {
+      if (u.stats.blocksOtherRing) {
+        targetKeys = ["Ring1", "Ring2"];
+        targetLabel = "Ring 1 + Ring 2";
+      } else {
+        // Choose whichever Ring slot causes less resistance/life loss
+        const s1 = simulateUnequipSlot("Ring1", sum);
+        const s2 = simulateUnequipSlot("Ring2", sum);
+        const cost = (sim) => (sim.losesOnlyManaLeech ? 200 : 0) + Math.max(0, -sim.dFire) + Math.max(0, -sim.dCold) + Math.max(0, -sim.dLight) + Math.max(0, -sim.dLife) * 0.4;
+        const pick = (!state.equippedGear.Ring2 || cost(s2) <= cost(s1)) ? "Ring2" : "Ring1";
+        targetKeys = [pick];
+        targetLabel = pick === "Ring1" ? "Ring 1" : "Ring 2";
+      }
+    } else {
+      const sm = GEAR_SLOTS.find(g => g.key === u.slot);
+      targetLabel = sm ? sm.label : u.slot;
+    }
+    const sim = simulateUnequipSlot(targetKeys, sum);
+    const netFire = sim.dFire + (u.stats.fireRes || 0);
+    const netCold = sim.dCold + (u.stats.coldRes || 0);
+    const netLight = sim.dLight + (u.stats.lightRes || 0);
+    const netLife = sim.dLife + (u.stats.life || 0);
+    const finalFire = sum.fireRes + netFire;
+    const finalCold = sum.coldRes + netCold;
+    const finalLight = sum.lightRes + netLight;
+
+    const deltas = [];
+    if (netFire && netFire === netCold && netCold === netLight) {
+      deltas.push({ txt: `${netFire > 0 ? "+" : ""}${netFire}% All Res`, good: netFire > 0 });
+    } else {
+      if (netFire) deltas.push({ txt: `${netFire > 0 ? "+" : ""}${netFire}% Fire`, good: netFire > 0 });
+      if (netCold) deltas.push({ txt: `${netCold > 0 ? "+" : ""}${netCold}% Cold`, good: netCold > 0 });
+      if (netLight) deltas.push({ txt: `${netLight > 0 ? "+" : ""}${netLight}% Light`, good: netLight > 0 });
+    }
+    if (netLife) deltas.push({ txt: `${netLife > 0 ? "+" : ""}${netLife} Life`, good: netLife > 0 });
+    if (u.stats.moveSpeed) {
+      const netMs = sim.dMoveSpeed + u.stats.moveSpeed;
+      if (netMs) deltas.push({ txt: `${netMs > 0 ? "+" : ""}${netMs}% MS`, good: netMs > 0 });
+      else if (sim.removedItems.some(itemIsRandomMs)) deltas.push({ txt: `Reliable ${u.stats.moveSpeed}% MS`, good: true });
+    }
+
+    const warnings = [];
+    if (sim.losesOnlyManaLeech && !u.stats.givesManaOnHit) {
+      warnings.push({ sev: "danger", text: "Drops your ONLY Mana Leech!" });
+    }
+    if (sim.losesOnlyLifeLeech && !u.stats.givesLifeLeech) {
+      warnings.push({ sev: "warn", text: "Drops your only Life Leech (Voracious +15% AS)" });
+    }
+    if (netFire <= -20 && finalFire < sum.targetRes) warnings.push({ sev: "warn", text: `Fire Res drops to ${finalFire}% (${netFire}%)` });
+    if (netCold <= -15 && finalCold < sum.targetRes) warnings.push({ sev: "warn", text: `Cold Res drops to ${finalCold}% (${netCold}%)` });
+    if (netLight <= -15 && finalLight < sum.targetRes) warnings.push({ sev: "warn", text: `Light Res drops to ${finalLight}% (${netLight}%)` });
+
+    // Relevance score so best unique shows first
+    const lvl = state.level || 1;
+    let fitScore = 50;
+    if (u.name === "Death Rush") fitScore = 92;
+    if (u.name === "Goldrim") fitScore = (sum.coldRes < 20 || sum.lightRes < 25 || sum.fireRes < 25) ? 88 : 42;
+    if (u.name === "Thief's Torment") fitScore = (!sum.hasManaLeech || (sum.manaLeechSlots.length === 1 && sum.manaLeechSlots[0] === "Weapon")) ? 78 : 35;
+    if (u.name === "Lochtonial Caress") fitScore = (!state.equippedGear.Gloves || !(state.equippedGear.Gloves.attackSpeed)) ? 74 : 40;
+    if (u.name === "Wanderlust") fitScore = (!state.equippedGear.Boots || sum.moveSpeed < 15 || sum.hasRandomMoveSpeed) ? 62 : 20;
+    if (u.name === "Foxshade") fitScore = (lvl <= 45 && sum.spirit >= 60) ? 60 : 38;
+    if (warnings.some(w => w.sev === "danger")) fitScore -= 35;
+    else if (warnings.some(w => w.sev === "warn")) fitScore -= 12;
+
+    const replacingNames = sim.removedItems.map(i => i.name || i.displayName).join(" + ") || "Empty";
+    return { u, targetKeys, targetLabel, replacingNames, deltas, warnings, fitScore, safe: warnings.length === 0 };
+  }
+
+  function computeUpgradeRecommendations(sum) {
+    const lvl = state.level || 1;
+    const expDps = expectedXbowDps(lvl);
+    const mainSlots = GEAR_SLOTS.filter(s => s.key !== "Charms");
+    const recs = [];
+
+    for (const s of mainSlots) {
+      const it = state.equippedGear[s.key];
+      const sim = simulateUnequipSlot(s.key, sum);
+      const spec = buildSlotTradeSpec(s.key, sum, { sim });
+      let score = 20;
+      const reasons = [];
+
+      if (!it) {
+        score = s.key === "Weapon" ? 99 : 88;
+        reasons.push("Slot empty — scan with F6 or grab a quick upgrade.");
+      } else if (s.key === "Weapon") {
+        const dps = it.totalDps || 0;
+        const ratio = dps / Math.max(1, expDps);
+        if (ratio < 0.78) { score = 94; reasons.push(`${dps} DPS is well behind Lvl ${lvl} target (~${expDps} DPS)`); }
+        else if (ratio < 0.92) { score = 78; reasons.push(`${dps} DPS — upgrading to ${spec.minDps}+ DPS boosts clear & boss speed`); }
+        else { score = 38; reasons.push(`${dps} DPS is strong for Lvl ${lvl} (next jump: ${spec.minDps}+ DPS)`); }
+        if (it.ilvl && (lvl - it.ilvl) >= 10) { score = Math.min(98, score + 6); reasons.push(`ilvl ${it.ilvl} (${lvl - it.ilvl} lvls behind)`); }
+      } else {
+        const ilvlGap = it.ilvl ? (lvl - it.ilvl) : 0;
+        const isUnique = (it.rarity || "").toLowerCase() === "unique";
+        const totalRes = (it.fireRes || 0) + (it.coldRes || 0) + (it.lightRes || 0);
+        if (!isUnique && ilvlGap >= 12) { score += 34; reasons.push(`Outdated ilvl ${it.ilvl} (-${ilvlGap} lvls behind)`); }
+        else if (!isUnique && ilvlGap >= 8) { score += 18; reasons.push(`Aging ilvl ${it.ilvl}`); }
+
+        if ((it.life || 0) === 0 && s.key !== "Amulet") {
+          score += (sum.totalGearLife < lvl * 5 ? 24 : 14);
+          reasons.push("0 maximum Life");
+        }
+        if (s.key === "Boots") {
+          if (itemIsRandomMs(it)) { score += 22; reasons.push("Random 0–40% MS drops to 0% on bad hits"); }
+          else if ((it.moveSpeed || 0) < (lvl >= 35 ? 20 : 15)) { score += 32; reasons.push(`Only +${it.moveSpeed || 0}% Move Speed`); }
+        }
+        if (s.key === "Gloves") {
+          if (!(it.attackSpeed || 0)) { score += 18; reasons.push("0% Attack Speed & 0 Flat Attack Dmg"); }
+        }
+        if (s.key === "BodyArmour" && lvl >= 24 && sum.spirit < sum.nextSpiritTier && !(it.spirit || 0)) {
+          score += 18;
+          reasons.push(`0 Spirit (need +${sum.spiritNeeded} for ${sum.nextSpiritBuff})`);
+        }
+        if (s.key === "Amulet") {
+          if (totalRes < 0) { score += 16; reasons.push(`${totalRes}% Ele Res penalty (glass cannon)`); }
+          if (!(it.projLvls || 0) && lvl >= 32) { score += 12; reasons.push("No +Projectile Skills or +Spirit"); }
+        }
+        if ((s.key === "Helm" || s.key === "Belt") && totalRes < 25) {
+          score += 22;
+          reasons.push(`Low resists (${totalRes >= 0 ? "+" : ""}${totalRes}% total Ele Res)`);
+        }
+        if ((s.key === "Ring1" || s.key === "Ring2")) {
+          if (totalRes < 15 && (it.life || 0) < 35) {
+            score += 24;
+            reasons.push(`Low stats (+${it.life || 0} Life, ${totalRes >= 0 ? "+" : ""}${totalRes}% Res) — easy swap slot`);
+          } else if (sim.traps.some(t => t.sev === "warn" && /Fire Res|Cold Res|Light Res/.test(t.text))) {
+            score = Math.max(25, score - 14);
+            reasons.push(`Carrying heavy resists — fix Helm/Chest before replacing`);
+          }
+        }
+        // Boost slots that can fix an urgent resistance hole without a swap cliff
+        const worstGap = Math.max(sim.missingRes.cold, sim.missingRes.light, sim.missingRes.fire);
+        if (worstGap >= 25 && !sim.traps.some(t => t.sev === "warn")) {
+          score += 10;
+        }
+        if (!reasons.length) reasons.push("Solid for current level — optional upgrade.");
+      }
+
+      score = Math.max(10, Math.min(99, Math.round(score)));
+      let tierLabel = "SOLID", tierCls = "adv-tier-low";
+      if (score >= 82) { tierLabel = "PRIORITY"; tierCls = "adv-tier-crit"; }
+      else if (score >= 65) { tierLabel = "HIGH"; tierCls = "adv-tier-high"; }
+      else if (score >= 48) { tierLabel = "UPGRADE"; tierCls = "adv-tier-med"; }
+
+      let helperAction = null;
+      if (s.key === "Weapon" && sim.losesOnlyManaLeech) {
+        const ringSlot = (!state.equippedGear.Ring2 || ((state.equippedGear.Ring2.fireRes || 0) + (state.equippedGear.Ring2.coldRes || 0) + (state.equippedGear.Ring2.lightRes || 0)) <= ((state.equippedGear.Ring1 && ((state.equippedGear.Ring1.fireRes || 0) + (state.equippedGear.Ring1.coldRes || 0) + (state.equippedGear.Ring1.lightRes || 0))) || 999)) ? "Ring2" : "Ring1";
+        const mlSpec = buildSlotTradeSpec(ringSlot, sum, { requireManaLeech: true });
+        helperAction = { label: `Step 1: Mana Leech Ring ↗`, url: mlSpec.url, title: `Buy a Mana Leech ring first (${mlSpec.budgetLabel}) so you can equip any higher-DPS Crossbow safely!` };
+      }
+
+      recs.push({
+        slotKey: s.key,
+        slotLabel: s.label,
+        item: it,
+        score,
+        tierLabel,
+        tierCls,
+        reason: reasons.slice(0, 2).join(" · "),
+        sim,
+        spec,
+        helperAction
+      });
+    }
+
+    recs.sort((a, b) => b.score - a.score);
+
+    // Unique recommendations (level-gated, skipping any already equipped)
+    const equippedNames = new Set(Object.values(state.equippedGear).filter(Boolean).map(i => (i.name || "").toLowerCase()));
+    const uniques = BUILD_UNIQUE_RECOMMENDATIONS
+      .filter(u => lvl >= u.minLvl && lvl <= u.maxLvl && !equippedNames.has(u.name.toLowerCase()))
+      .map(u => simulateUniqueSwap(u, sum))
+      .sort((a, b) => b.fitScore - a.fitScore);
+
+    return { recs, uniques };
+  }
+
+  function renderUpgradeAdvisor(sum) {
+    const card = document.getElementById("upgradeAdvisorCard");
+    if (!card) return;
+    if (!sum || sum.equippedCount === 0) {
+      card.innerHTML = `
+        <div class="card-hdr">
+          <div>
+            <div class="card-title">Upgrade Advisor &amp; Market Finder</div>
+            <div class="card-subtitle">Press <b>F6</b> and hover your equipped items with <b>Ctrl+C</b> — ARC Overdrive will simulate unequipping each slot, flag leech/resistance cliffs, and build PoB2-style Weighted Sum Trade 2 searches.</div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const { recs, uniques } = computeUpgradeRecommendations(sum);
+    const budgetKey = state.tradeBudget || "15ex";
+    const viewMode = state.advisorView || "top";
+    const top3 = recs.slice(0, 3);
+    const topUnique = uniques[0] || null;
+
+    const budgetPills = Object.values(TRADE_BUDGETS).map(b =>
+      `<button type="button" class="seg-btn ${budgetKey === b.key ? "active" : ""}" data-adv-budget="${b.key}">${escHtml(b.label)}</button>`
+    ).join("");
+
+    const viewPills = [
+      { k: "top", lbl: "Top 3 Priorities" },
+      { k: "all", lbl: `All 9 Slots` },
+      { k: "uniques", lbl: `Unique Swaps (${uniques.length})` }
+    ].map(v =>
+      `<button type="button" class="seg-btn ${viewMode === v.k ? "active" : ""}" data-adv-view="${v.k}">${escHtml(v.lbl)}</button>`
+    ).join("");
+
+    let bodyHtml = "";
+    if (viewMode === "top") {
+      bodyHtml = `
+        <div class="advisor-grid">
+          ${top3.map((r, idx) => {
+            const curLine = r.item
+              ? (r.slotKey === "Weapon"
+                ? `${r.item.name} · ${r.item.totalDps} DPS · ilvl ${r.item.ilvl || "?"}`
+                : `${r.item.name} · ilvl ${r.item.ilvl || "?"}${r.item.life ? ` · +${r.item.life} HP` : ""}`)
+              : "Empty Slot";
+            const trapHtml = r.sim.traps.slice(0, 1).map(t =>
+              `<div class="advisor-cliff sev-${t.sev}">${t.sev === "good" ? "✓" : "⚠"} ${escHtml(t.text)}</div>`
+            ).join("");
+            const chipHtml = r.spec.chips.slice(0, 6).map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("");
+            return `<div class="advisor-slot-card ${r.tierCls}">
+              <div class="advisor-slot-top">
+                <span class="advisor-rank">#${idx + 1} ${escHtml(r.slotLabel)}</span>
+                <span class="pill pill-xs ${r.score >= 82 ? "pill-red" : (r.score >= 65 ? "pill-amber" : "pill-blue")}">${escHtml(r.tierLabel)}</span>
+              </div>
+              <div class="advisor-cur" title="${escHtml(curLine)}">${escHtml(curLine)}</div>
+              <div class="advisor-why">${escHtml(r.reason)}</div>
+              ${trapHtml}
+              <div class="advisor-weights">${chipHtml}</div>
+              <div class="advisor-actions">
+                <a href="${escHtml(r.spec.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta" title="${escHtml(r.spec.sortMode)}">Find ${escHtml(r.slotLabel)} ↗</a>
+                ${r.helperAction ? `<a href="${escHtml(r.helperAction.url)}" target="_blank" rel="noopener" class="btn btn-sm advisor-helper" title="${escHtml(r.helperAction.title)}">${escHtml(r.helperAction.label)}</a>` : ""}
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      `;
+      if (topUnique) {
+        const up = uniquePriceCache[topUnique.u.name];
+        const priceBadge = up && up.found ? `<span class="pill pill-green pill-xs num">~${escHtml(up.label)}</span>` : `<span class="pill pill-xs">Unique</span>`;
+        const deltaStr = topUnique.deltas.length ? topUnique.deltas.map(d => d.txt).join(" · ") : "Clean swap";
+        const uUrl = buildUniqueTradeUrl(topUnique.u.name, topUnique.u.base, budgetKey);
+        bodyHtml += `
+          <div class="advisor-unique-spotlight">
+            <div class="adv-spot-left">
+              <span class="adv-spot-tag">★ UNIQUE PICK</span>
+              <b style="color:#e89361;">${escHtml(topUnique.u.name)}</b>
+              ${priceBadge}
+              <span class="muted" style="font-size:11.5px;">→ ${escHtml(topUnique.targetLabel)} (${escHtml(topUnique.u.headline)}) · <span class="num">${escHtml(deltaStr)}</span></span>
+            </div>
+            <div class="adv-spot-right">
+              <a href="${escHtml(uUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
+              <button type="button" class="btn btn-sm btn-ghost" data-adv-view="uniques">All ${uniques.length} Uniques</button>
+            </div>
+          </div>
+        `;
+      }
+    } else if (viewMode === "all") {
+      bodyHtml = `
+        <div class="advisor-list">
+          ${recs.map((r, idx) => {
+            const cur = r.item ? `${r.item.name}${r.slotKey === "Weapon" ? ` (${r.item.totalDps} DPS)` : (r.item.ilvl ? ` (ilvl ${r.item.ilvl})` : "")}` : "Empty";
+            const trap = r.sim.traps[0];
+            return `<div class="advisor-row">
+              <div class="adv-row-main">
+                <div class="adv-row-head">
+                  <span class="num muted" style="width:20px;">#${idx + 1}</span>
+                  <b style="color:var(--text);">${escHtml(r.slotLabel)}</b>
+                  <span class="dim" style="font-size:11.5px;">${escHtml(cur)}</span>
+                  <span class="pill pill-xs ${r.score >= 82 ? "pill-red" : (r.score >= 65 ? "pill-amber" : "pill-blue")}">${escHtml(r.tierLabel)}</span>
+                </div>
+                <div class="adv-row-sub">${escHtml(r.reason)}${trap ? ` · <span class="adv-inline-sev sev-${trap.sev}">${trap.sev === "good" ? "✓" : "⚠"} ${escHtml(trap.text)}</span>` : ""}</div>
+                <div class="advisor-weights" style="margin-top:4px;">${r.spec.chips.map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("")}</div>
+              </div>
+              <div class="adv-row-btns">
+                ${r.helperAction ? `<a href="${escHtml(r.helperAction.url)}" target="_blank" rel="noopener" class="btn btn-sm" title="${escHtml(r.helperAction.title)}">Leech Ring ↗</a>` : ""}
+                <a href="${escHtml(r.spec.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      bodyHtml = uniques.length ? `
+        <div class="advisor-unique-grid">
+          ${uniques.map(uRes => {
+            const u = uRes.u;
+            const up = uniquePriceCache[u.name];
+            const priceHtml = up && up.found
+              ? `<span class="pill pill-green pill-xs num">~${escHtml(up.label)}</span>`
+              : `<span class="pill pill-xs dim">Check Trade</span>`;
+            const iconHtml = up && up.iconUrl ? `<img class="adv-u-icon" src="${escHtml(up.iconUrl)}" alt="" loading="lazy" />` : "";
+            const uUrl = buildUniqueTradeUrl(u.name, u.base, budgetKey);
+            const deltaChips = uRes.deltas.length
+              ? uRes.deltas.map(d => `<span class="adv-chip ${d.good ? "chip-good" : "chip-bad"}">${escHtml(d.txt)}</span>`).join("")
+              : `<span class="adv-chip chip-good">Zero stat loss</span>`;
+            const warnHtml = uRes.warnings.slice(0, 2).map(w =>
+              `<div class="advisor-cliff sev-${w.sev}">⚠ ${escHtml(w.text)}</div>`
+            ).join("");
+            return `<div class="advisor-unique-card">
+              <div class="adv-u-top">
+                ${iconHtml}
+                <div style="min-width:0;flex:1;">
+                  <div class="adv-u-title">
+                    <span class="adv-u-name">${escHtml(u.name)}</span>
+                    ${priceHtml}
+                  </div>
+                  <div class="dim" style="font-size:11px;">${escHtml(u.base)} · Replaces ${escHtml(uRes.targetLabel)} (${escHtml(uRes.replacingNames)})</div>
+                </div>
+              </div>
+              <div class="adv-u-gain">${escHtml(u.headline)}</div>
+              <div class="advisor-why">${escHtml(u.why)}</div>
+              <div class="advisor-weights">${deltaChips}</div>
+              ${warnHtml}
+              <div class="advisor-actions">
+                <a href="${escHtml(uUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Buy ${escHtml(u.name)} on Trade 2 ↗</a>
+              </div>
+            </div>`;
+          }).join("")}
+        </div>
+      ` : `<div class="subbox muted" style="text-align:center;">No pending leveling uniques for Level ${state.level} — focus on high-ilvl Rare weighted upgrades!</div>`;
+    }
+
+    card.innerHTML = `
+      <div class="advisor-hdr">
+        <div>
+          <div class="card-title">Smart Upgrade Advisor &amp; Market Finder</div>
+          <div class="card-subtitle">Simulates unequipping each slot · flags leech &amp; res cliffs · PoB2-style Weighted Sum Trade 2 searches</div>
+        </div>
+        <div class="advisor-controls">
+          <div class="seg-group" role="group" aria-label="Advisor view">${viewPills}</div>
+          <div class="seg-group" role="group" aria-label="Trade budget cap" title="Max price cap on Trade 2 (sorts by highest weighted score inside budget)">${budgetPills}</div>
+        </div>
+      </div>
+      ${bodyHtml}
+    `;
+
+    card.querySelectorAll("[data-adv-budget]").forEach(btn => {
+      btn.onclick = () => {
+        state.tradeBudget = btn.dataset.advBudget;
+        saveState();
+        renderGear();
+      };
+    });
+    card.querySelectorAll("[data-adv-view]").forEach(btn => {
+      btn.onclick = () => {
+        state.advisorView = btn.dataset.advView;
+        saveState();
+        renderUpgradeAdvisor(computeGearSummary());
+      };
+    });
+    fetchUniqueAdvisorPrices();
   }
 
   function buildCustomRareTradeUrl(item, selectedSpecs) {
@@ -2373,14 +3069,17 @@
     if (hdr) hdr.textContent = eqW ? `Crossbow: ${eqW.totalDps} DPS (${eqW.aps} APS)` : "Crossbow: —";
 
     const rColor = (v) => v >= 75 ? "var(--sage-bright)" : v >= 35 ? "var(--gold-bright)" : "var(--crimson-bright)";
+    const coldTip = sum.charmRes.cold ? `Permanent Cold Resistance (+${sum.charmRes.cold}% temp on Cold hit via Charm)` : "Permanent Cold Resistance";
+    const msTxt = sum.hasRandomMoveSpeed ? `~${sum.moveSpeed}% RNG` : `+${sum.moveSpeed}% Move`;
+    const msTip = sum.hasRandomMoveSpeed ? "Movement Speed (Gamblesprint rolls 0–40% randomly on hit)" : "Movement Speed";
     document.getElementById("weaknessRadarBar").innerHTML = `
-      <span class="res-chip num" title="Fire Resistance">${icons.fire || ""}<span style="color:${rColor(sum.fireRes)}">${sum.fireRes}%</span></span>
-      <span class="res-chip num" title="Cold Resistance">${icons.cold || ""}<span style="color:${rColor(sum.coldRes)}">${sum.coldRes}%</span></span>
-      <span class="res-chip num" title="Lightning Resistance">${icons.light || ""}<span style="color:${rColor(sum.lightRes)}">${sum.lightRes}%</span></span>
+      <span class="res-chip num" title="Permanent Fire Resistance">${icons.fire || ""}<span style="color:${rColor(sum.fireRes)}">${sum.fireRes}%</span></span>
+      <span class="res-chip num" title="${escHtml(coldTip)}">${icons.cold || ""}<span style="color:${rColor(sum.coldRes)}">${sum.coldRes}%</span></span>
+      <span class="res-chip num" title="Permanent Lightning Resistance">${icons.light || ""}<span style="color:${rColor(sum.lightRes)}">${sum.lightRes}%</span></span>
       <span class="res-chip num" title="Chaos Resistance">${icons.chaos || ""}<span style="color:${sum.chaosRes >= 20 ? "var(--sage-bright)" : "var(--text-2)"}">${sum.chaosRes}%</span></span>
       <span class="res-sep"></span>
-      <span class="res-chip num" title="Spirit">${icons.spirit || ""}<span style="color:var(--gold-bright)">${sum.spirit} Spirit</span></span>
-      <span class="res-chip num" title="Movement Speed">${icons.boot || ""}<span style="color:${sum.moveSpeed >= 15 ? "var(--sage-bright)" : "var(--gold)"}">+${sum.moveSpeed}% Move</span></span>
+      <span class="res-chip num" title="Spirit (Next buff tier: ${sum.nextSpiritTier} for ${escHtml(sum.nextSpiritBuff)})">${icons.spirit || ""}<span style="color:var(--gold-bright)">${sum.spirit} Spirit</span></span>
+      <span class="res-chip num" title="${escHtml(msTip)}">${icons.boot || ""}<span style="color:${(!sum.hasRandomMoveSpeed && sum.moveSpeed >= 15) ? "var(--sage-bright)" : "var(--gold)"}">${msTxt}</span></span>
     `;
 
     // Single-line Crossbow Sustained DPS Telemetry
@@ -2422,22 +3121,23 @@
         bossName = "Act 2 Boss: Jamanra";
         checks = [
           { ok: sum.lightRes >= 45, label: `Light Res ${sum.lightRes}%/45%` },
-          { ok: sum.hasManaLeech, label: sum.hasManaLeech ? "Mana Leech OK" : "Need Mana Leech" },
-          { ok: sum.moveSpeed >= 15, label: `Boots MS +${sum.moveSpeed}%` }
+          { ok: sum.hasManaLeech || sum.hasManaOnHit, label: (sum.hasManaLeech || sum.hasManaOnHit) ? "Mana Sustain OK" : "Need Mana Leech" },
+          { ok: sum.moveSpeed >= 15 && !sum.hasRandomMoveSpeed, label: sum.hasRandomMoveSpeed ? "RNG Boots MS" : `Boots MS +${sum.moveSpeed}%` }
         ];
       } else if (lvl <= 48) {
         bossName = "Act 3 Bosses: Ignagduk & Doryani";
         checks = [
           { ok: sum.fireRes >= 50, label: `Fire Res ${sum.fireRes}%/50%` },
+          { ok: sum.coldRes >= 30, label: `Cold Res ${sum.coldRes}%/30%` },
           { ok: sum.spirit >= 60, label: `Spirit ${sum.spirit}/60` },
-          { ok: sum.hasManaLeech, label: sum.hasManaLeech ? "Mana Leech OK" : "Need Mana Leech" }
+          { ok: sum.hasManaLeech || sum.hasManaOnHit, label: (sum.hasManaLeech || sum.hasManaOnHit) ? "Mana Sustain OK" : "Need Mana Leech" }
         ];
       } else {
         bossName = "Endgame Readiness";
         checks = [
           { ok: sum.fireRes >= 75 && sum.coldRes >= 75 && sum.lightRes >= 75, label: "75% All Ele Res" },
           { ok: sum.spirit >= 100, label: `Spirit ${sum.spirit}/120` },
-          { ok: sum.moveSpeed >= 25, label: `MS +${sum.moveSpeed}%` }
+          { ok: sum.moveSpeed >= 25 && !sum.hasRandomMoveSpeed, label: `MS +${sum.moveSpeed}%` }
         ];
       }
       if (sum.equippedCount > 0) {
@@ -2453,9 +3153,14 @@
       }
     }
 
-    document.getElementById("weaknessAlertsBox").innerHTML = sum.warnings.map(w =>
+    // Keep heads-up strip minimal (only critical res/mana warnings, since Upgrade Advisor handles outdated slots)
+    const critWarnings = sum.warnings.filter(w => !/is outdated/i.test(w)).slice(0, 1);
+    document.getElementById("weaknessAlertsBox").innerHTML = critWarnings.map(w =>
       `<div class="subbox" style="border-color:#7d3636;background:var(--crimson-bg);color:#f3c4c4;font-size:12px;"><b>Heads up:</b> ${escHtml(w)}</div>`
     ).join("");
+
+    // Render Build-Aware Upgrade Advisor & Weighted Trade 2 Finder
+    renderUpgradeAdvisor(sum);
 
     // Authentic PoE 2 Equipment Paperdoll
     const slotMeta = Object.fromEntries(GEAR_SLOTS.map(s => [s.key, s]));
@@ -2468,7 +3173,7 @@
       if (!it) {
         return `<div class="pd-slot empty ${extraCls}" data-inspect-slot="${key}">
           <div class="pd-corner-actions">
-            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search Trade 2 for ${s.label}">↗</a>
+            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search weighted Trade 2 upgrades for ${s.label}">↗</a>
           </div>
           ${artSvg}
           <div class="pd-kicker">${s.label}</div>
@@ -2477,15 +3182,16 @@
       const rarLow = (it.rarity || "normal").toLowerCase();
       const rarCls = rarLow === "unique" ? "rarity-unique" : (rarLow === "rare" ? "rarity-rare" : (rarLow === "magic" ? "rarity-magic" : ""));
       const stale = it.ilvl && key !== "Charms" && key !== "Weapon" && ((state.level || 1) - it.ilvl >= 12);
+      const msLbl = itemIsRandomMs(it) ? `0–40% RNG MS` : (it.moveSpeed ? `+${it.moveSpeed}% MS` : "");
       const statLine = key === "Weapon"
         ? (() => { const xm = computeEffectiveXbowMetrics(it); return xm ? `${xm.scaledDps} DPS` : `${it.totalDps} DPS`; })()
-        : [it.moveSpeed ? `+${it.moveSpeed}% MS` : "", it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || `ilvl ${it.ilvl || "?"}`;
+        : [msLbl, it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || `ilvl ${it.ilvl || "?"}`;
       const visual = (it.price && it.price.iconUrl)
         ? `<img class="slot-item-img" src="${escHtml(it.price.iconUrl)}" alt="" loading="lazy" />`
         : artSvg;
       return `<div class="pd-slot ${rarCls} ${stale ? "stale" : ""} ${isSel ? "selected" : ""} ${extraCls}" data-inspect-slot="${key}" title="${escHtml(it.displayName)} — click to inspect">
         <div class="pd-corner-actions">
-          <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search Trade 2 upgrades for ${s.label}" onclick="event.stopPropagation()">↗</a>
+          <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search weighted Trade 2 upgrades for ${s.label}" onclick="event.stopPropagation()">↗</a>
           <button type="button" data-clear-slot="${key}" class="pd-micro-btn clear-slot-btn" title="Clear ${s.label}">×</button>
         </div>
         ${visual}
@@ -2532,7 +3238,7 @@
         const eqItem = state.equippedGear[k];
         if (!eqItem) return;
         selectedPaperdollSlot = k;
-        const clone = { ...eqItem };
+        const clone = { ...eqItem, _equippedSlotKey: k };
         if (!clone.headline) clone.headline = `Equipped ${slotMeta[k] ? slotMeta[k].label : k}`;
         clone.verdictColor = "var(--gold-bright)";
         state.lastEvaluated = clone;
@@ -2543,7 +3249,9 @@
     const box = document.getElementById("gearEvalResult");
     const item = state.lastEvaluated || state.equippedGear.Weapon || Object.values(state.equippedGear)[0];
     if (!item) return;
-    const isAlreadyEq = Object.values(state.equippedGear).some(eq => eq && eq.raw && item.raw && eq.raw === item.raw);
+    const matchedEqEntry = Object.entries(state.equippedGear).find(([, eq]) => eq && eq.raw && item.raw && eq.raw === item.raw);
+    const isAlreadyEq = !!matchedEqEntry;
+    const eqSlotKey = item._equippedSlotKey || (matchedEqEntry ? matchedEqEntry[0] : null);
     let eqBtns = "";
     if (!isAlreadyEq) {
       if (item.slot === "Ring") eqBtns = `<button id="equipR1" class="btn btn-sm btn-green" type="button">Equip Ring 1</button> <button id="equipR2" class="btn btn-sm" type="button">Equip Ring 2</button>`;
@@ -2562,6 +3270,34 @@
       <span style="display:inline-flex;align-items:center;gap:6px;">${icons.coin || ""}<b>${escHtml(item.price.label)}</b> <span class="dim" style="font-size:11px;">(${escHtml(item.price.league)})</span></span>
       ${item.price.tradeUrl ? `<a href="${escHtml(item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
     </div>` : "";
+
+    // Build-Aware Swap Impact & Weighted Upgrade Bar for any inspected equipped slot
+    let swapImpactBox = "";
+    if (eqSlotKey && eqSlotKey !== "Charms") {
+      const sim = simulateUnequipSlot(eqSlotKey, sum);
+      const spec = buildSlotTradeSpec(eqSlotKey, sum, { sim });
+      const slotLbl = (slotMeta[eqSlotKey] && slotMeta[eqSlotKey].label) || eqSlotKey;
+      const impactBits = [];
+      if (sim.dFire) impactBits.push(`Fire ${sim.afterFire}% (${sim.dFire > 0 ? "+" : ""}${sim.dFire}%)`);
+      if (sim.dCold) impactBits.push(`Cold ${sim.afterCold}% (${sim.dCold > 0 ? "+" : ""}${sim.dCold}%)`);
+      if (sim.dLight) impactBits.push(`Light ${sim.afterLight}% (${sim.dLight > 0 ? "+" : ""}${sim.dLight}%)`);
+      if (sim.dLife) impactBits.push(`Life ${sim.dLife}`);
+      if (sim.dSpirit) impactBits.push(`Spirit ${sim.dSpirit}`);
+      const trapsHtml = sim.traps.slice(0, 2).map(t =>
+        `<div class="advisor-cliff sev-${t.sev}">${t.sev === "good" ? "✓" : "⚠"} ${escHtml(t.text)}</div>`
+      ).join("");
+      swapImpactBox = `
+        <div class="inspector-swap-box">
+          <div class="inspector-swap-hdr">
+            <span class="inspector-swap-lbl">IF UNEQUIPPED (${escHtml(slotLbl.toUpperCase())})</span>
+            <span class="dim num" style="font-size:11px;">${escHtml(impactBits.length ? impactBits.join(" · ") : "No resist/life drop")}</span>
+          </div>
+          ${trapsHtml}
+          <div class="advisor-weights">${spec.chips.map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("")}</div>
+          <a href="${escHtml(spec.url)}" target="_blank" rel="noopener" class="btn btn-brass poe-trade-cta" style="text-decoration:none;text-align:center;">FIND WEIGHTED ${escHtml(slotLbl.toUpperCase())} UPGRADE (${escHtml(spec.budgetLabel)}) ↗</a>
+        </div>
+      `;
+    }
 
     let affixBlock = "";
     if (item.parsedMods && item.parsedMods.length > 0 && (item.rarity === "Rare" || item.rarity === "Magic")) {
@@ -2591,7 +3327,7 @@
             </label>`;
           }).join("")}
         </div>
-        ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn btn-brass poe-trade-cta" type="button">SEARCH SELECTED MODS ON TRADE 2</button>` : ""}
+        ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn poe-trade-cta" type="button">Price-Check Checked Mods on Trade 2 ↗</button>` : ""}
       `;
     }
 
@@ -2636,8 +3372,9 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
           </div>
-          ${item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
+          ${item.tags && item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
           ${uniqueModLinesHtml}
+          ${swapImpactBox}
           ${affixBlock}
           ${priceRow}
         </div>
@@ -2664,7 +3401,7 @@
     const ccp = document.getElementById("copyCoopPingBtn");
     if (ccp) {
       ccp.onclick = () => {
-        const summary = item.tags.filter(t => !t.startsWith("Co-Op")).slice(0, 3).join(", ");
+        const summary = (item.tags || []).filter(t => !t.startsWith("Co-Op")).slice(0, 3).join(", ");
         copyText(`%Picked up a ${item.rarity} ${item.itemClass} for party: ${item.displayName}${summary ? " (" + summary + ")" : ""}`, "Copied party loot callout!");
       };
     }
@@ -3568,6 +4305,7 @@
     document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === resolved)));
     valid.forEach(t => document.getElementById(`tab-${t}`).classList.toggle("active", t === resolved));
     if (resolved === "tree") { resizeTreeCanvas(); drawTree(); }
+    if (resolved === "gear") { renderUpgradeAdvisor(computeGearSummary()); }
   }
 
   function mergeServerAutoBonuses(stObj) {
@@ -4270,7 +5008,10 @@
 
   // Initialize UI
   document.getElementById("hideDoneToggle").textContent = state.hideDone ? "Show Checked" : "Hide Checked";
-  const initialTab = new URLSearchParams(window.location.search).get("qaTab");
+  const qaParams = new URLSearchParams(window.location.search);
+  const initialTab = qaParams.get("qaTab");
+  const initialAdv = qaParams.get("qaAdvisor");
+  if (["top", "all", "uniques"].includes(initialAdv)) state.advisorView = initialAdv;
   setTab(["tree", "skills", "gear", "tools"].includes(initialTab) ? initialTab : "tree");
   resizeTreeCanvas();
   renderAll();
