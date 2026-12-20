@@ -185,6 +185,81 @@
       hint: "Beat 4-Floor Sekhemas and finish up-left." }
   ];
 
+  const LEVEL_UPGRADE_ROADMAP = [
+    {
+      minLvl: 14, maxLvl: 17, label: "Lvl 14", title: "Minigun Online (Tier 5 Uncut Gems)",
+      items: [
+        { id: "up_14_rapid", kind: "skill", head: "Cut Rapid Shot (Tier 5 Uncut Gem · Right-Click)", note: "Main full-auto clear skill (never overheats in 1.0). Link: Rapid Attacks I (Green) + Ammo Conservation (Green)." },
+        { id: "up_14_galv", kind: "skill", head: "Cut Galvanic Rounds (Tier 5 Uncut Gem · Q)", note: "Chains lightning & applies Shock on packs/bosses. Link: Chain II (Green). Retire Permafrost/Frag/Frost Bomb." },
+        { id: "up_14_hot", kind: "spirit", head: "Turn ON Herald of Thunder (30 Spirit — Act 1 Freythorn)", note: "Link: Precision II (Green) for free Accuracy + Green support count." }
+      ]
+    },
+    {
+      minLvl: 18, maxLvl: 19, label: "Lvl 18", title: "Spirit Defence Buff",
+      items: [
+        { id: "up_18_wind", kind: "spirit", head: "Cut Wind Dancer (30 Spirit — active at 60 Spirit)", note: "Link: Pin (Green). Turn ON once you hit 60 Spirit (Act 3 Azak Bog skull or +30 Spirit on Chest/Amulet)." }
+      ]
+    },
+    {
+      minLvl: 20, maxLvl: 23, label: "Lvl 20–22", title: "Core Supports + 1st Ascendancy",
+      items: [
+        { id: "up_20_sups", kind: "support", head: "Add Momentum + Streamlined Rounds to Rapid Shot", note: "Both Green supports! Also add Pierce II (Green) to Galvanic Rounds and Blind (Green) to Wind Dancer." },
+        { id: "up_22_asc1", kind: "asc", head: "Trial of the Sekhemas → Gemling: Gem Studded (2/8)", note: "Keep Green supports ≥ Red & Blue for 40% less Move Speed Penalty while firing (tie Green = Blue for -30% Mana Cost too!)." }
+      ]
+    },
+    {
+      minLvl: 24, maxLvl: 29, label: "Lvl 24–26", title: "Electrocute + Combat Frenzy",
+      items: [
+        { id: "up_24_elec", kind: "support", head: "Add Electrocute (Green) + Lasting Shock (Green) to Galvanic Rounds", note: "Stun-locks rares/bosses and feeds Frenzy Charges automatically." },
+        { id: "up_26_frenzy", kind: "spirit", head: "Cut Combat Frenzy (30 Spirit — active at 90 Spirit)", note: "Link: Twofold (Green). Auto-generates Frenzy Charges from Electrocute & Wind Dancer Pin." }
+      ]
+    },
+    {
+      minLvl: 30, maxLvl: 34, label: "Lvl 30–31", title: "Boss Melter Unlocked (Tier 9 Uncut Gem!)",
+      items: [
+        { id: "up_31_shockburst", kind: "skill", head: "Cut Shockburst Shards (Tier 9 Uncut Skill Gem · Bind to E)", note: "Huge single-target boss melter! Boss combo: tap Q (Galvanic Rounds) to Shock → hold E (Shockburst Shards) point-blank." },
+        { id: "up_31_sb_sups", kind: "support", head: "Link Shockburst Shards: Rapid Attacks I (G) + Fresh Clip (R) + Primal Armament II (R)", note: "If you still have 3 links, start with Rapid Attacks I + Fresh Clip, then add Primal Armament II once 4-linked." },
+        { id: "up_30_exp", kind: "support", head: "Add Lightning Exposure (G) to Galvanic Rounds & Nimble Reload (G) to Rapid Shot", note: "Lightning Exposure strips boss Lightning Resistance before you unload Shockburst Shards!" },
+        { id: "up_31_4link", kind: "gear", head: "Act 3 Sandswept Marsh (Hanging Tree): Free Lesser Jeweller's Orb", note: "4-link order: #1 Rapid Shot first, #2 Shockburst Shards second. Keep Green supports highest for Gem Studded!" }
+      ]
+    },
+    {
+      minLvl: 35, maxLvl: 37, label: "Lvl 35", title: "Mid-Campaign Supports & Death Rush Ring",
+      items: [
+        { id: "up_35_sups", kind: "support", head: "Add Nimble Reload (G) to Shockburst Shards & Culling Strike (G) to Combat Frenzy", note: "Nimble Reload keeps Fresh Clip stacked; Culling Strike adds another Green support." },
+        { id: "up_35_ring", kind: "gear", head: "Optional BIS Ring unlocked: Death Rush (Emerald Ring)", note: "Grants permanent Onslaught on Kill (+20% Skill Speed + 10% Move Speed) + 5% Phys Life Leech!" }
+      ]
+    },
+    {
+      minLvl: 38, maxLvl: 44, label: "Lvl 38–41", title: "2nd Ascendancy + Emergency Reload Burst",
+      items: [
+        { id: "up_38_asc2", kind: "asc", head: "Act 3 Temple of Chaos (4-Round Ultimatum) → Integrated Efficiency (4/8)", note: "+6% Skill Speed per connected Green Support (+30% Skill Speed on 5-Green Rapid Shot!)." },
+        { id: "up_41_reload", kind: "skill", head: "Cut Emergency Reload (Bind to R) + Second Wind (Green)", note: "Boss burst button: tap Q (Shock) → tap R (Empowered instant reload) → hold E (Shockburst Shards)!" }
+      ]
+    },
+    {
+      minLvl: 45, maxLvl: 54, label: "Lvl 45", title: "Tier II Support Gem Upgrades",
+      items: [
+        { id: "up_45_rapid", kind: "support", head: "Upgrade Rapid Shot supports → Rapid Attacks II (G) + Ammo Conservation II (G)", note: "Direct Tier II upgrades to your main clearing minigun." },
+        { id: "up_45_extra", kind: "support", head: "Add Close Combat II (G) to Shockburst Shards & Cannibalism II (R) to Herald of Thunder", note: "Huge point-blank boss multiplier + passive Life on Kill sustain." }
+      ]
+    },
+    {
+      minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120-Spirit Overdrive",
+      items: [
+        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) + Rapid Attacks II on Shockburst", note: "Unlocks 0-Spirit Virtuous Barrier — socket free Clarity II (Blue) + Vitality II (Red) inside it!" },
+        { id: "up_58_charge", kind: "spirit", head: "Cut Charge Regulation (30 Spirit — 120 Spirit total) + Herbalism II (Red)", note: "Consumes Combat Frenzy charges automatically for permanent 0-button Skill Speed + Combat Prowess!" }
+      ]
+    },
+    {
+      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Tier III, Weapon Lock & Falcon Technique",
+      items: [
+        { id: "up_65_t3", kind: "support", head: "Upgrade Shockburst → Rapid Clip (Fresh Clip II) + Elemental Confluence (Primal Armament III)", note: "Also upgrade Emergency Reload → Second Wind II and push Rapid Shot to 20% Quality (for 4th Ascendancy)." },
+        { id: "up_65_lock", kind: "gear", head: "Right-Click Lock Crossbow to Sets I & II + Anoint Falcon Technique on Amulet", note: "1 Crossbow drives both Rapid Shot (Set I) and Shockburst (Set II); Falcon Technique adds +1% AS per 20 Dex!" }
+      ]
+    }
+  ];
+
   // =========================================================================
   // PERSISTED STATE & RUNTIME GLOBALS
   // =========================================================================
@@ -195,13 +270,15 @@
   const hasLocalAscAllocated = !!(rawSaved && typeof rawSaved.ascAllocatedCount === "number");
 
   let state = {
-    level: 15, checked: {}, activeTab: "tree", actFilter: "ALL", hideDone: false,
+    level: 15, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "tree", actFilter: "ALL", hideDone: false,
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
     allocatedCount: 0, ascAllocatedCount: 0,
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
     zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
   };
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
+  if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
+  if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
   if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
   if (state.equippedXbow && !state.equippedGear.Weapon) state.equippedGear.Weapon = state.equippedXbow;
 
@@ -2535,7 +2612,131 @@
   // =========================================================================
   // SKILLS, ZONE, LIVE BOSS BANNER, ACTS, TELEMETRY & HUD SYNC
   // =========================================================================
+  function renderLevelUpgradeRoadmap() {
+    const listEl = document.getElementById("levelUpgradeList");
+    const duePill = document.getElementById("upgradeDuePill");
+    const tabPip = document.getElementById("skillsDueBadge");
+    if (!listEl) return;
+
+    const lvl = state.level || 1;
+    const filter = state.upgradeFilter || "due";
+    const dueItems = [];
+    const currentTierDue = [];
+    for (const tier of LEVEL_UPGRADE_ROADMAP) {
+      for (const it of tier.items) {
+        if (lvl >= tier.minLvl && !state.checkedUpgrades[it.id]) {
+          dueItems.push(it);
+          if (lvl <= tier.maxLvl) currentTierDue.push(it);
+        }
+      }
+    }
+
+    if (tabPip) {
+      const pipCount = currentTierDue.length > 0 ? currentTierDue.length : dueItems.length;
+      if (pipCount > 0) {
+        tabPip.textContent = String(pipCount);
+        tabPip.style.display = "inline-flex";
+      } else {
+        tabPip.style.display = "none";
+      }
+    }
+
+    if (duePill) {
+      if (currentTierDue.length > 0) {
+        duePill.className = "pill pill-amber";
+        duePill.textContent = `${currentTierDue.length} NEW at Lvl ${lvl}${dueItems.length > currentTierDue.length ? ` · ${dueItems.length} total due` : ""}`;
+      } else if (dueItems.length > 0) {
+        duePill.className = "pill pill-amber";
+        duePill.textContent = `${dueItems.length} upgrade${dueItems.length > 1 ? "s" : ""} due`;
+      } else {
+        const nextTier = LEVEL_UPGRADE_ROADMAP.find(t => t.minLvl > lvl);
+        duePill.className = "pill pill-green";
+        duePill.textContent = nextTier ? `Caught up · Next at ${nextTier.label}` : "All Endgame Upgrades Done";
+      }
+    }
+
+    // Sync filter button highlights
+    const fg = document.getElementById("upgradeFilterGroup");
+    if (fg) {
+      fg.querySelectorAll("[data-upfilter]").forEach(b => b.classList.toggle("active", b.dataset.upfilter === filter));
+    }
+    const tickPastBtn = document.getElementById("tickPastUpgradesBtn");
+    if (tickPastBtn) {
+      const hasUntickedPast = LEVEL_UPGRADE_ROADMAP.some(t => t.maxLvl < lvl && t.items.some(it => !state.checkedUpgrades[it.id]));
+      tickPastBtn.style.display = hasUntickedPast ? "inline-flex" : "none";
+    }
+
+    let tiersToShow = LEVEL_UPGRADE_ROADMAP.filter(t => {
+      if (filter === "upcoming") return t.minLvl > lvl;
+      if (filter === "due") return lvl >= t.minLvl && t.items.some(it => !state.checkedUpgrades[it.id]);
+      return true;
+    });
+    // In "Due Now", put the current active level bracket at the VERY TOP so the popup you just got is front-and-center!
+    if (filter === "due") {
+      tiersToShow = [...tiersToShow].sort((a, b) => {
+        const aCur = (lvl >= a.minLvl && lvl <= a.maxLvl) ? 1 : 0;
+        const bCur = (lvl >= b.minLvl && lvl <= b.maxLvl) ? 1 : 0;
+        if (aCur !== bCur) return bCur - aCur;
+        return b.minLvl - a.minLvl;
+      });
+    }
+
+    if (!tiersToShow.length) {
+      const nextTier = LEVEL_UPGRADE_ROADMAP.find(t => t.minLvl > lvl);
+      listEl.innerHTML = `<div class="up-empty"><b>All caught up at Level ${lvl}!</b> ${nextTier ? `Next skill/build upgrade unlocks at <b>${escHtml(nextTier.label)} — ${escHtml(nextTier.title)}</b>.` : "Every build upgrade milestone is complete."}</div>`;
+      return;
+    }
+
+    const TAG_LABEL = { skill: "Skill Gem", support: "Support", spirit: "Spirit Buff", gear: "Gear / Link", asc: "Ascendancy" };
+    listEl.innerHTML = tiersToShow.map(tier => {
+      const isCurrent = lvl >= tier.minLvl && lvl <= tier.maxLvl;
+      const isUpcoming = lvl < tier.minLvl;
+      const allDone = tier.items.every(it => !!state.checkedUpgrades[it.id]);
+      const badgeHtml = isCurrent
+        ? `<span class="pill pill-amber pill-xs">NEW AT YOUR LEVEL (Lvl ${lvl})</span>`
+        : isUpcoming
+          ? `<span class="pill pill-xs">Unlocks in ${tier.minLvl - lvl} lvl${tier.minLvl - lvl > 1 ? "s" : ""}</span>`
+          : allDone
+            ? `<span class="pill pill-green pill-xs">Done</span>`
+            : `<span class="pill pill-blue pill-xs">Earlier Step</span>`;
+
+      return `<div class="up-tier ${isCurrent ? "is-current" : ""} ${allDone ? "is-done" : ""}">
+        <div class="up-tier-hdr">
+          <div class="up-tier-left">
+            <span class="up-lvl-badge">${escHtml(tier.label)}</span>
+            <span class="up-tier-title">${escHtml(tier.title)}</span>
+          </div>
+          ${badgeHtml}
+        </div>
+        <div class="up-items">
+          ${tier.items.map(it => {
+            const checked = !!state.checkedUpgrades[it.id];
+            return `<label class="up-row ${checked ? "done" : ""}">
+              <input type="checkbox" data-upid="${escHtml(it.id)}" ${checked ? "checked" : ""} />
+              <div class="up-row-body">
+                <div class="up-row-head">
+                  <span class="up-tag ${escHtml(it.kind)}">${escHtml(TAG_LABEL[it.kind] || it.kind)}</span>
+                  <span>${escHtml(it.head)}</span>
+                </div>
+                <div class="up-row-note">${escHtml(it.note)}</div>
+              </div>
+            </label>`;
+          }).join("")}
+        </div>
+      </div>`;
+    }).join("");
+
+    listEl.querySelectorAll("input[data-upid]").forEach(cb => {
+      cb.onchange = () => {
+        state.checkedUpgrades[cb.dataset.upid] = cb.checked;
+        saveState();
+        renderLevelUpgradeRoadmap();
+      };
+    });
+  }
+
   function renderSkillsAndZone(overrideKey = null) {
+    renderLevelUpgradeRoadmap();
     const lvl = state.level || 1;
     const st = STAGES.find(s => lvl >= s.min && lvl <= s.max) || STAGES[STAGES.length - 1];
     document.getElementById("actBadge").textContent = st.act;
@@ -3558,6 +3759,31 @@
   document.getElementById("zoomOutBtn").onclick = () => {
     setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true);
   };
+
+  const upFilterGrp = document.getElementById("upgradeFilterGroup");
+  if (upFilterGrp) {
+    upFilterGrp.querySelectorAll("[data-upfilter]").forEach(b => {
+      b.onclick = () => {
+        state.upgradeFilter = b.dataset.upfilter;
+        saveState();
+        renderLevelUpgradeRoadmap();
+      };
+    });
+  }
+  const tickPastUpBtn = document.getElementById("tickPastUpgradesBtn");
+  if (tickPastUpBtn) {
+    tickPastUpBtn.onclick = () => {
+      const lvl = state.level || 1;
+      for (const tier of LEVEL_UPGRADE_ROADMAP) {
+        if (tier.maxLvl < lvl) {
+          for (const it of tier.items) state.checkedUpgrades[it.id] = true;
+        }
+      }
+      saveState();
+      renderLevelUpgradeRoadmap();
+      showToast("Marked earlier level upgrades done!");
+    };
+  }
 
   document.getElementById("quickCopyRegexBtn").onclick = () => copyText(VENDOR_REGEX);
   const gpsSel = document.getElementById("gpsManualSelect");

@@ -1171,6 +1171,115 @@ input[type="text"]:focus, select:focus, textarea:focus { border-color: var(--gol
 .regex-stack { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .slot-select-row { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; }
 
+.tab-due-pip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  margin-left: 6px;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #b68e46 0%, #7d5e28 100%);
+  border: 1px solid #f0d494;
+  color: #0e0c09;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+/* Level-by-Level Skill & Upgrade Roadmap */
+.upgrade-roadmap-card { border-color: #4f412e; }
+.upgrade-tier-list { display: flex; flex-direction: column; gap: 10px; }
+.up-tier {
+  background: #100e0c;
+  border: 1px solid #2b251e;
+  border-radius: 3px;
+  padding: 10px 12px;
+}
+.up-tier.is-current {
+  border-color: #9e7f48;
+  background: linear-gradient(180deg, #1d170f 0%, #120f0b 100%);
+  box-shadow: inset 0 0 0 1px rgba(231, 201, 137, 0.14);
+}
+.up-tier.is-done { opacity: 0.56; }
+.up-tier-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.up-tier-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.up-lvl-badge {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: #1d1914;
+  border: 1px solid #443829;
+  color: var(--gold-bright);
+}
+.up-tier.is-current .up-lvl-badge {
+  background: #3a2d18;
+  border-color: #c8a45d;
+  color: #fff0c8;
+}
+.up-tier-title {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text);
+}
+.up-tier.is-current .up-tier-title { color: var(--gold-bright); }
+.up-items { display: flex; flex-direction: column; gap: 6px; }
+.up-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 7px 9px;
+  background: rgba(20, 17, 14, 0.85);
+  border: 1px solid #26201a;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.up-row:hover { border-color: #544532; background: rgba(30, 25, 19, 0.95); }
+.up-row.done { opacity: 0.52; }
+.up-row.done .up-row-head { text-decoration: line-through; }
+.up-row input[type="checkbox"] { margin-top: 3px; accent-color: var(--gold); flex-shrink: 0; }
+.up-row-body { flex: 1; min-width: 0; }
+.up-row-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12.5px; font-weight: 600; color: var(--text); }
+.up-row-note { font-size: 11.5px; color: var(--text-2); margin-top: 2px; line-height: 1.4; }
+.up-tag {
+  font-family: var(--mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 2px;
+  border: 1px solid #3c342b;
+  color: var(--text-2);
+}
+.up-tag.skill { border-color: #8f7242; color: #f0d494; background: rgba(200, 164, 93, 0.14); }
+.up-tag.support { border-color: #4c8660; color: #9de0b4; background: rgba(98, 171, 122, 0.14); }
+.up-tag.spirit { border-color: #506f9e; color: #adc8f5; background: rgba(116, 148, 204, 0.14); }
+.up-tag.gear { border-color: #8f4e34; color: #f0b190; background: rgba(210, 120, 75, 0.14); }
+.up-tag.asc { border-color: #8f3a3a; color: #f0a8a8; background: rgba(194, 75, 75, 0.14); }
+.up-empty {
+  padding: 16px 12px;
+  text-align: center;
+  color: var(--sage-bright);
+  background: rgba(98, 171, 122, 0.08);
+  border: 1px solid rgba(98, 171, 122, 0.3);
+  border-radius: 3px;
+  font-size: 12.5px;
+}
+
 /* Toast Notification */
 .toast {
   position: fixed;

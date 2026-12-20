@@ -481,13 +481,17 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                     if !is_backfill && new_lvl > prev_lvl {
                         live.character.vendor_check_pending = true;
                         let ms_body = match new_lvl {
-                            14 => "Rapid Shot + Galvanic Rounds unlocked! Cut gems & check vendors (F10).",
-                            18 => "Wind Dancer unlocked (30 Spirit) — check town vendors (F10).",
-                            22 => "Ready for Act 2 Trial of the Sekhemas (1st Gemling Ascendancy).",
-                            26 => "Combat Frenzy unlocked (30 Spirit) — check vendors (F10).",
-                            31 => "Shockburst Shards unlocked! Huge boss DPS spike.",
-                            41 => "Emergency Reload unlocked — check vendors (F10).",
-                            58 => "Charge Regulation unlocked (120 Spirit Overdrive).",
+                            14 => "Cut Rapid Shot + Galvanic Rounds (Tier 5 Uncut Gem) — see Gems tab!",
+                            18 => "Wind Dancer unlocked (30 Spirit) — see Gems tab!",
+                            22 => "Ready for Trial of the Sekhemas (1st Ascendancy) + Streamlined Rounds — see Gems tab!",
+                            26 => "Combat Frenzy unlocked (30 Spirit) — see Gems tab!",
+                            31 => "Cut Shockburst Shards (Tier 9 Uncut Gem, bind E) — boss melter! See Gems tab.",
+                            35 => "New supports: Nimble Reload (Shockburst) + Culling Strike + Death Rush ring — see Gems tab!",
+                            41 => "Cut Emergency Reload (bind R) + Second Wind — boss burst! See Gems tab.",
+                            45 => "Tier II supports unlocked (Rapid Attacks II + Ammo Conservation II) — see Gems tab!",
+                            55 => "3rd Trial (Essence of Virtue) + Rapid Attacks II on Shockburst — see Gems tab!",
+                            58 => "Cut Charge Regulation (120 Spirit Overdrive) — see Gems tab!",
+                            65 => "Endgame Tier III supports + Weapon Lock + Falcon Technique anoint — see Gems tab!",
                             _ => "Town vendors refreshed! Press F10 -> Ctrl+F -> Ctrl+V.",
                         };
                         hud.milestone_title = format!("Level {} Reached (+1 Skill Point)", new_lvl);
