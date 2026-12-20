@@ -1,6 +1,6 @@
 [package]
 name = "arc-overdrive"
-version = "4.0.6"
+version = "4.0.7"
 description = "ARC Overdrive — 100% GGG ToS-Safe Path of Exile 2 Companion, Skill Tree Guide & Click-Through HUD"
 authors = ["ARC Overdrive"]
 edition = "2021"

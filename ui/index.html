@@ -110,7 +110,7 @@
             <div class="canvas-legend-br">
               <span><span class="legend-dot dot-gold"></span>Allocated</span>
               <span><span class="legend-dot dot-green"></span>Next</span>
-              <span><span class="legend-dot dot-blue"></span>Planned</span>
+              <span><span class="legend-dot dot-blue"></span>Guide Path</span>
               <span id="refundLegendSpan" style="display:none;"><span class="legend-dot dot-red"></span>Refund (PoB2)</span>
               <span id="wsLegendSpan" style="display:none;">
                 <span class="legend-dot dot-red"></span>Set I &nbsp;
@@ -157,13 +157,23 @@
                 </div>
               </div>
 
-              <!-- Engraved Divider -->
-              <div id="divTotalsSlot"></div>
+              <!-- Lower Switcher: Build Route (default) · Tree Totals · PoB2 Diff -->
+              <div id="divRouteSlot"></div>
+              <div class="insp-mode-tabs">
+                <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button">Route (13)</button>
+                <button id="toggleTreeStatsBtn" class="insp-mode-btn" type="button">Tree Totals</button>
+                <button id="togglePobDiffBtn" class="insp-mode-btn" type="button">PoB2 Diff</button>
+              </div>
+              <span id="roadmapLabel" style="display:none;">Build Route</span>
 
-              <!-- Tree Totals Ledger (Always clean & readable!) -->
-              <div>
-                <div class="totals-section-hdr">
-                  <span class="totals-title">Tree Totals</span>
+              <div id="routeListDrawer">
+                <div class="dim" style="font-size:10.5px;margin:2px 0 6px;">Click a step badge (<b>1–13</b>) to check/uncheck it, or click any node on the tree.</div>
+                <div id="roadmapList" class="sb-list"></div>
+              </div>
+
+              <div id="treeStatsDrawer" style="display:none;">
+                <div class="totals-section-hdr" style="margin-top:4px;">
+                  <span class="totals-title">Allocated Tree Totals</span>
                   <div style="display:inline-flex;align-items:center;gap:4px;" title="Preview build at another level">
                     <span class="dim" style="font-size:10.5px;">Lvl</span>
                     <button id="lvlMinus" class="btn btn-icon" style="width:20px;height:20px;font-size:12px;" type="button">−</button>
@@ -171,20 +181,6 @@
                   </div>
                 </div>
                 <div id="treeStatsGrid" class="tree-stats-ledger"></div>
-              </div>
-
-              <!-- Engraved Divider -->
-              <div id="divRouteSlot"></div>
-
-              <!-- Lower Switcher: Build Route vs PoB2 Tree Diff -->
-              <div class="insp-mode-tabs">
-                <button id="toggleTreeStatsBtn" class="insp-mode-btn active" type="button">Build Route (13)</button>
-                <button id="togglePobDiffBtn" class="insp-mode-btn" type="button">PoB2 Diff</button>
-              </div>
-              <span id="roadmapLabel" style="display:none;">Build Route</span>
-
-              <div id="treeStatsDrawer">
-                <div id="roadmapList" class="sb-list"></div>
               </div>
 
               <div id="pobDiffDrawer" class="pob-drawer" style="display:none;">

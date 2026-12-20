@@ -147,25 +147,25 @@
     { idx: 6, start: 26, end: 31, dir: "→ Go right", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
       benefit: "+40% Crossbow Reload Speed",
       hint: "From Adrenaline Rush, head right along the lower highway into the Reload wheel." },
-    { idx: 7, start: 32, end: 42, dir: "↓ Bottom-right", title: "Reusable Ammo & Efficient Loading", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "30% free bolts & 30% chance for instant reload",
-      hint: "Go straight down the center spine to the bottom, then turn right through the Crossbow wheel." },
-    { idx: 8, start: 43, end: 47, dir: "↙ Below Voracious", title: "Combat Prowess", lvl: "Lvl 35+", hasAttr: true,
+    { idx: 7, start: 32, end: 43, dir: "↓ Bottom-right", title: "Reusable Ammo, Jewel & Efficient Loading", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "30% free bolts, Jewel Socket, +15% Reload & 30% instant reload",
+      hint: "Go straight down the center spine to the bottom, turn right through Reusable Ammo → Jewel Socket → Reload → Efficient Loading." },
+    { idx: 8, start: 44, end: 48, dir: "↙ Below Voracious", title: "Combat Prowess", lvl: "Lvl 35+", hasAttr: true,
       benefit: "+12% Skill Speed on Frenzy Charge consume",
       hint: "Head down-left below Voracious into the Frenzy Charge wheel." },
-    { idx: 9, start: 48, end: 61, dir: "↗ Cross right", title: "Blur, Honed Instincts & Catlike Agility", lvl: "Lvl 35+", hasAttr: true,
+    { idx: 9, start: 49, end: 62, dir: "↗ Cross right", title: "Blur, Honed Instincts & Catlike Agility", lvl: "Lvl 35+", hasAttr: true,
       benefit: "+6% Attack Speed, +4% Move Speed, less firing penalty",
       hint: "Cross up-right from the upper center spine into the Ranger speed cluster." },
-    { idx: 10, start: 62, end: 74, dir: "→ Far right", title: "Precision Salvo & Freedom of Movement", lvl: "Lvl 35+", hasAttr: true,
+    { idx: 10, start: 63, end: 75, dir: "→ Far right", title: "Precision Salvo & Freedom of Movement", lvl: "Lvl 35+", hasAttr: true,
       benefit: "+6% Attack Speed, +3% Move Speed, -5% firing penalty",
       hint: "Continue far right through Ranger for attack speed, evasion, and Escape Velocity." },
-    { idx: 11, start: 75, end: 81, dir: "↗ Top-right", title: "Agile Succession", lvl: "Lvl 35+", hasAttr: true,
+    { idx: 11, start: 76, end: 82, dir: "↗ Top-right", title: "Agile Succession", lvl: "Lvl 35+", hasAttr: true,
       benefit: "+6% Attack Speed & +30% Evasion on Hit",
       hint: "Branch up-right off the Ranger highway into Agile Succession." },
-    { idx: 12, start: 82, end: 89, dir: "↘ Lower-right", title: "Forces of Nature", lvl: "Lvl 35+", hasAttr: true,
+    { idx: 12, start: 83, end: 90, dir: "↘ Lower-right", title: "Forces of Nature", lvl: "Lvl 35+", hasAttr: true,
       benefit: "15% Elemental Resistance Penetration",
       hint: "Continue right past Rapid Reload into the Elemental Attack wheel." },
-    { idx: 13, start: 90, end: 93, dir: "↓ Left-mid", title: "Cruel Methods & Jewel Socket", lvl: "Lvl 35+", hasAttr: false,
+    { idx: 13, start: 91, end: 94, dir: "↓ Left-mid", title: "Cruel Methods & Jewel Socket", lvl: "Lvl 35+", hasAttr: false,
       benefit: "+40% Armour Break + Attack/Reload Jewel Socket",
       hint: "Drop straight down below the left highway to grab Cruel Methods and your Jewel Socket." }
   ];
@@ -280,10 +280,10 @@
   if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
   if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
   if (!Array.isArray(state.allocatedOrders)) {
-    const n = Math.max(0, Math.min(93, Number(state.allocatedCount) || 0));
+    const n = Math.max(0, Math.min(94, Number(state.allocatedCount) || 0));
     state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
   } else {
-    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 93))].sort((a, b) => a - b);
+    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 94))].sort((a, b) => a - b);
     state.allocatedCount = state.allocatedOrders.length;
   }
   if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
@@ -452,13 +452,13 @@
   }
   function getAllocatedOrderSet() {
     if (!Array.isArray(state.allocatedOrders)) {
-      const n = Math.max(0, Math.min(93, Number(state.allocatedCount) || 0));
+      const n = Math.max(0, Math.min(94, Number(state.allocatedCount) || 0));
       state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
     }
     return new Set(state.allocatedOrders);
   }
   function setAllocatedOrderSet(setObj) {
-    state.allocatedOrders = [...setObj].map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 93).sort((a, b) => a - b);
+    state.allocatedOrders = [...setObj].map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 94).sort((a, b) => a - b);
     state.allocatedCount = state.allocatedOrders.length;
   }
   function getAllocatedCount() {
@@ -467,7 +467,7 @@
   function getNextUnallocatedOrders(count) {
     const s = getAllocatedOrderSet();
     const out = [];
-    for (let o = 1; o <= 93 && out.length < count; o++) {
+    for (let o = 1; o <= 94 && out.length < count; o++) {
       if (!s.has(o)) out.push(o);
     }
     return out;
@@ -706,10 +706,9 @@
     if (node.build.weaponSet === 2) return treeState.showWeaponSets ? "ws2" : "bg";
     const allocSet = getAllocatedOrderSet();
     if (allocSet.has(node.build.order)) return "allocated";
-    const { total } = getTotalEarnedPoints();
-    const nextCount = Math.max(1, total - allocSet.size);
-    const nextSet = new Set(getNextUnallocatedOrders(nextCount));
-    if (nextSet.has(node.build.order)) return "next";
+    // ONLY highlight the single immediate next unallocated node as "next"; all other unallocated build nodes stay clean PoE 2 Blue "planned"!
+    const nextOne = getNextUnallocatedOrders(1);
+    if (nextOne.length && node.build.order === nextOne[0]) return "next";
     return "planned";
   }
 
@@ -893,13 +892,13 @@
     }
 
     const edgeStyles = {
-      bg:        { color: "rgba(135, 118, 96, 0.22)", width: 1.15 },
-      planned:   { color: "rgba(196, 160, 94, 0.44)", width: 2.2 },
+      bg:        { color: "rgba(135, 118, 96, 0.20)", width: 1.1 },
+      planned:   { color: "rgba(96, 165, 250, 0.54)", width: 2.3, dash: [6, 5] },
       ws1:       { color: "rgba(194, 75, 75, 0.65)", width: 2.2 },
       ws2:       { color: "rgba(116, 148, 204, 0.65)", width: 2.2 },
       refund:    { color: `rgba(194, 75, 75, ${0.72 + pulse * 0.25})`, width: 3.0 },
-      next:      { color: `rgba(242, 224, 178, ${0.62 + pulse * 0.32})`, width: 3.2 },
-      allocated: { color: "#e5c687", width: 3.3 }
+      next:      { color: "#4ade80", width: 3.0 },
+      allocated: { color: "#e5c687", width: 3.4 }
     };
 
     const zoomLineMul = Math.min(1.35, treeState.zoom * 4.2);
@@ -911,10 +910,7 @@
       ctx.strokeStyle = st.color;
       ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
       ctx.lineCap = "round";
-      if (lname === "next" || lname === "allocated" || lname === "refund") {
-        ctx.shadowColor = lname === "refund" ? "#c24b4b" : (lname === "next" ? "#f4e3bc" : "#c8a45d");
-        ctx.shadowBlur = lname === "allocated" ? 7 : 10;
-      }
+      if (st.dash) ctx.setLineDash(st.dash);
       ctx.beginPath();
       for (const { na, nb, e } of list) {
         traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
@@ -923,17 +919,15 @@
       ctx.restore();
     }
 
-    // 1b. Subtle Warm Ivory Flow Trail on Next Active Step
+    // 1b. Crisp Highlight Overlay on Active Step Guide Edges
     if (flowEdges.length) {
       ctx.save();
-      ctx.setLineDash([6, 12]);
-      ctx.lineDashOffset = -treeState.animTime * 22;
       ctx.lineCap = "round";
-      ctx.lineWidth = Math.max(1.4, 2.0 * zoomLineMul);
+      ctx.lineWidth = Math.max(1.4, 2.2 * zoomLineMul);
       for (const isNextPass of [false, true]) {
         const subset = flowEdges.filter(f => f.isNext === isNextPass);
         if (!subset.length) continue;
-        ctx.strokeStyle = isNextPass ? "rgba(252, 240, 210, 0.85)" : "rgba(218, 186, 122, 0.55)";
+        ctx.strokeStyle = isNextPass ? "rgba(74, 222, 128, 0.9)" : "rgba(125, 211, 252, 0.62)";
         ctx.beginPath();
         for (const { fromN, toN, e } of subset) {
           traceEdgePath(ctx, worldToScreen(fromN.x, fromN.y), worldToScreen(toN.x, toN.y), e);
@@ -958,8 +952,10 @@
       const isFocused = isNodeInFocusedStep(n);
       const isSearchTarget = activeSearchKey && activeSearchKey === n.key;
 
-      if (st === "next" && (!calloutTargetNode || n.kind === "notable" || n.kind === "keystone")) {
-        calloutTargetNode = n;
+      if (st === "next") {
+        const curOrd = (n.build && n.build.order) || 9999;
+        const bestOrd = (calloutTargetNode && calloutTargetNode.build && calloutTargetNode.build.order) || 9999;
+        if (!calloutTargetNode || curOrd < bestOrd) calloutTargetNode = n;
       }
 
       let baseRad = 8;
@@ -981,16 +977,16 @@
         grad.addColorStop(0, "rgba(194, 75, 75, 0.72)"); grad.addColorStop(1, "rgba(194, 75, 75, 0)");
         ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
       } else if (st === "next") {
-        const halo = rad + (6 + pulse * 6.5) * scale;
-        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.35, p.x, p.y, halo);
-        grad.addColorStop(0, "rgba(235, 212, 158, 0.78)"); grad.addColorStop(1, "rgba(200, 164, 93, 0)");
+        const halo = rad + 9 * scale;
+        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
+        grad.addColorStop(0, "rgba(74, 222, 128, 0.78)"); grad.addColorStop(1, "rgba(74, 222, 128, 0)");
         ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
       } else if (isFocused && st === "planned") {
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad + (4 + pulse * 3) * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(200, 164, 93, ${0.42 + pulse * 0.38})`; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(96, 165, 250, 0.55)"; ctx.lineWidth = 1.6; ctx.stroke();
       } else if (st === "allocated" || st === "start") {
         ctx.beginPath(); ctx.arc(p.x, p.y, rad + (n.kind === "notable" ? 5 : 3) * scale, 0, Math.PI * 2);
-        ctx.fillStyle = n.kind === "notable" ? "rgba(200, 164, 93, 0.22)" : "rgba(200, 164, 93, 0.14)";
+        ctx.fillStyle = n.kind === "notable" ? "rgba(200, 164, 93, 0.24)" : "rgba(200, 164, 93, 0.16)";
         ctx.fill();
       }
 
@@ -1016,14 +1012,14 @@
       } else if (st === "allocated") {
         ctx.fillStyle = n.kind === "notable" ? "#3b2d18" : "#7c602e";
         ctx.strokeStyle = "#f0d494";
-        ctx.lineWidth = n.kind === "notable" ? 2.3 : 1.8;
+        ctx.lineWidth = n.kind === "notable" ? 2.4 : 1.9;
         glyphCol = "#f3dba0";
       } else if (st === "refund") {
         ctx.fillStyle = "#311414"; ctx.strokeStyle = "#d96262"; ctx.lineWidth = 2.5;
         glyphCol = "#f09999";
       } else if (st === "next") {
-        ctx.fillStyle = "#2b2214"; ctx.strokeStyle = "#f8ecd0"; ctx.lineWidth = 2.6;
-        glyphCol = "#fff2d1";
+        ctx.fillStyle = "#143522"; ctx.strokeStyle = "#86efac"; ctx.lineWidth = 2.8;
+        glyphCol = "#dcfce7";
       } else if (st === "ws1") {
         ctx.fillStyle = "#2a1515"; ctx.strokeStyle = "#c24b4b"; ctx.lineWidth = 2.0;
         glyphCol = "#e68e8e";
@@ -1031,10 +1027,10 @@
         ctx.fillStyle = "#141d2e"; ctx.strokeStyle = "#7494cc"; ctx.lineWidth = 2.0;
         glyphCol = "#a9c4f2";
       } else {
-        ctx.fillStyle = n.kind === "notable" ? "#211c15" : "#181511";
-        ctx.strokeStyle = isHover ? "#f0d494" : "#8f7545";
-        ctx.lineWidth = n.kind === "notable" ? 2.1 : 1.6;
-        glyphCol = "#c8a45d";
+        ctx.fillStyle = n.kind === "notable" ? "#152030" : "#111924";
+        ctx.strokeStyle = isHover ? "#93c5fd" : "#60a5fa";
+        ctx.lineWidth = n.kind === "notable" ? 2.1 : 1.5;
+        glyphCol = "#93c5fd";
       }
       ctx.fill();
       ctx.stroke();
@@ -1045,7 +1041,7 @@
         ctx.beginPath();
         ctx.arc(p.x, p.y, outerR, 0, Math.PI * 2);
         ctx.strokeStyle = st === "bg" ? "rgba(96, 82, 62, 0.4)"
-          : (st === "next" ? "rgba(248, 236, 208, 0.72)" : (st === "allocated" || st === "start" ? "rgba(231, 201, 137, 0.65)" : "rgba(160, 130, 78, 0.45)"));
+          : (st === "next" ? "rgba(134, 239, 172, 0.85)" : (st === "allocated" || st === "start" ? "rgba(231, 201, 137, 0.72)" : "rgba(96, 165, 250, 0.55)"));
         ctx.lineWidth = 1.1;
         ctx.stroke();
         // 4 subtle cardinal brass notches
@@ -1083,36 +1079,36 @@
         ctx.fillStyle = "rgba(8, 7, 6, 0.92)";
         ctx.fillText(lbl, p.x + 1, p.y + rad + 6);
         ctx.fillStyle = isSearchTarget ? "#f8ecd0"
-          : (st === "refund" ? "#e88383" : (st === "next" ? "#fff2d1" : (st === "allocated" || st === "start" ? "#e7c989" : (st === "ws1" ? "#e88383" : (st === "ws2" ? "#9ab9ee" : "#c4a872")))));
+          : (st === "refund" ? "#e88383" : (st === "next" ? "#86efac" : (st === "allocated" || st === "start" ? "#e7c989" : (st === "ws1" ? "#e88383" : (st === "ws2" ? "#9ab9ee" : "#93c5fd")))));
         ctx.fillText(lbl, p.x, p.y + rad + 5);
       }
     }
 
-    // 2b. Crisp "NEXT: <Node>" Engraved Callout Tag beside Next Node (matching Wraeclast Forged!)
+    // 2b. Crisp "NEXT: #N <Node>" Engraved Callout Tag beside Single Next Node
     if (calloutTargetNode && treeState.zoom >= 0.12) {
       const cp = worldToScreen(calloutTargetNode.x, calloutTargetNode.y);
       if (cp.x > 40 && cp.x < r.width - 170 && cp.y > 40 && cp.y < r.height - 40) {
-        const tagText = `NEXT: ${calloutTargetNode.name}`;
+        const ordTag = (calloutTargetNode.build && calloutTargetNode.build.order) ? `#${calloutTargetNode.build.order} ` : "";
+        const tagText = `NEXT: ${ordTag}${calloutTargetNode.name}`;
         ctx.save();
         ctx.font = '600 11.5px "Inter", "Segoe UI", sans-serif';
         const tw = ctx.measureText(tagText).width;
         const bx = cp.x + (calloutTargetNode.kind === "notable" ? 24 : 18) * scale;
         const by = cp.y - 13;
         const bw = tw + 18, bh = 26;
-        ctx.fillStyle = "rgba(18, 15, 12, 0.94)";
-        ctx.strokeStyle = "#9b7e48";
-        ctx.lineWidth = 1.2;
+        ctx.fillStyle = "rgba(13, 28, 19, 0.96)";
+        ctx.strokeStyle = "#4ade80";
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.rect(bx, by, bw, bh);
         ctx.fill();
         ctx.stroke();
-        // Pointer line
         ctx.beginPath();
         ctx.moveTo(cp.x + 14 * scale, cp.y);
         ctx.lineTo(bx, cp.y);
-        ctx.strokeStyle = "#c8a45d";
+        ctx.strokeStyle = "#4ade80";
         ctx.stroke();
-        ctx.fillStyle = "#f4e6c6";
+        ctx.fillStyle = "#dcfce7";
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
         ctx.fillText(tagText, bx + 9, by + bh / 2 + 0.5);
@@ -1214,22 +1210,22 @@
     // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy
     const mainAlloc = getAllocatedCount();
     const mainCurStep = getCurrentActiveStep("main");
-    const mainAllDone = mainAlloc >= 93;
+    const mainAllDone = mainAlloc >= 94;
     const mainComp = getStepCompletion(mainCurStep, "main");
     latestStepPct = mainAllDone ? 100 : Math.round((mainComp.done / mainComp.total) * 100);
     latestStepLabel = mainAllDone
-      ? "Build Complete (93/93)"
+      ? "Build Complete (94/94)"
       : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`;
 
     const steps = getOrderedSteps();
     const curStep = getCurrentActiveStep();
-    const allComplete = isAsc ? alloc >= 8 : alloc >= 93;
+    const allComplete = isAsc ? alloc >= 8 : alloc >= 94;
     const curComp = getStepCompletion(curStep, treeState.mode);
     const curPct = allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100);
 
     if (progLbl) {
       progLbl.textContent = allComplete
-        ? (isAsc ? "All 4 Trials Complete (8/8)" : "All 13 Steps Complete (93/93)")
+        ? (isAsc ? "All 4 Trials Complete (8/8)" : "All 13 Steps Complete (94/94)")
         : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`;
     }
     if (progPct) progPct.textContent = `${curPct}%`;
@@ -1237,7 +1233,7 @@
 
     const mainUnspent = Math.max(0, total - mainAlloc);
     latestPassiveHint = mainAllDone
-      ? "All 93 core build passives allocated!"
+      ? "All 94 core build passives allocated!"
       : (mainUnspent > 0
         ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
         : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
@@ -1396,20 +1392,19 @@
       if (bis && bis.name) {
         const vials = (bis.recipe || []).map(r => icons ? icons.vial(r) : "").join("");
         bisEl.innerHTML = `
-          <div class="anoint-footer-hdr">
-            <span class="anoint-lbl">Amulet Anoint</span>
-            <span class="anoint-name">${escHtml(bis.name)}</span>
-          </div>
-          <div class="anoint-vials-row">
+          <div class="anoint-vials-row" title="${escHtml(((bis.stats || [])[0] || "") + " — " + (bis.recipe || []).join(" · "))}">
             ${vials}
             <div class="anoint-desc">
-              <div style="color:var(--text);">${escHtml((bis.stats || [])[0] || "")}</div>
-              <div class="dim" style="font-size:10.5px;margin-top:1px;">${escHtml((bis.recipe || []).join(" · "))}</div>
+              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
+                <span class="anoint-lbl">ANOINT</span>
+                <span class="anoint-name">${escHtml(bis.name)}</span>
+              </div>
+              <div class="dim" style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml((bis.recipe || []).join(" · "))}</div>
             </div>
           </div>
         `;
       } else {
-        bisEl.innerHTML = `<div class="anoint-footer-hdr"><span class="anoint-lbl">Amulet Anoint</span><span class="anoint-name">Falcon Technique</span></div>`;
+        bisEl.innerHTML = `<div class="anoint-footer-hdr"><span class="anoint-lbl">ANOINT</span><span class="anoint-name">Falcon Technique</span></div>`;
       }
     }
   }
@@ -3538,9 +3533,9 @@
         if (stRes.character) {
           if (stRes.character.name) state.charName = stRes.character.name;
           if (stRes.character.level > 1) state.level = stRes.character.level;
-          // Sync persisted allocatedCount / ascAllocatedCount from server if local is unset
-          if (typeof stRes.character.allocatedCount === "number" && (!hasLocalAllocated || (getAllocatedCount() === 0 && stRes.character.allocatedCount > 0))) {
-            const n = Math.max(0, Math.min(93, stRes.character.allocatedCount));
+          // Sync persisted allocatedCount / ascAllocatedCount from server ONLY if local has never been initialized
+          if (typeof stRes.character.allocatedCount === "number" && !hasLocalAllocated) {
+            const n = Math.max(0, Math.min(94, stRes.character.allocatedCount));
             setAllocatedOrderSet(new Set(Array.from({ length: n }, (_, i) => i + 1)));
           }
           if (typeof stRes.character.ascAllocatedCount === "number" && (!hasLocalAscAllocated || (state.ascAllocatedCount === 0 && stRes.character.ascAllocatedCount > 0))) {
@@ -3798,7 +3793,7 @@
       state.ascAllocatedCount = 8;
     } else {
       const s = getAllocatedOrderSet();
-      const target = Math.min(93, getTotalEarnedPoints().total);
+      const target = Math.min(94, getTotalEarnedPoints().total);
       if (target > s.size) {
         for (const o of getNextUnallocatedOrders(target - s.size)) s.add(o);
       } else if (target < s.size) {
@@ -3942,24 +3937,26 @@
     }
     importRecentLoadout(false);
   };
-  document.getElementById("toggleTreeStatsBtn").onclick = (e) => {
-    showTreeStatsDrawer = true;
-    showPobDiffDrawer = false;
-    document.getElementById("treeStatsDrawer").style.display = "block";
-    document.getElementById("pobDiffDrawer").style.display = "none";
-    e.currentTarget.classList.add("active");
-    document.getElementById("togglePobDiffBtn").classList.remove("active");
-  };
-
-  document.getElementById("togglePobDiffBtn").onclick = (e) => {
-    showPobDiffDrawer = true;
-    showTreeStatsDrawer = false;
-    document.getElementById("pobDiffDrawer").style.display = "block";
-    document.getElementById("treeStatsDrawer").style.display = "none";
-    e.currentTarget.classList.add("active");
-    document.getElementById("toggleTreeStatsBtn").classList.remove("active");
-    renderPobDiff();
-  };
+  function setInspectorTab(which) {
+    const rD = document.getElementById("routeListDrawer");
+    const sD = document.getElementById("treeStatsDrawer");
+    const pD = document.getElementById("pobDiffDrawer");
+    const rB = document.getElementById("toggleRouteTabBtn");
+    const sB = document.getElementById("toggleTreeStatsBtn");
+    const pB = document.getElementById("togglePobDiffBtn");
+    if (rD) rD.style.display = which === "route" ? "block" : "none";
+    if (sD) sD.style.display = which === "stats" ? "block" : "none";
+    if (pD) pD.style.display = which === "pob" ? "block" : "none";
+    if (rB) rB.classList.toggle("active", which === "route");
+    if (sB) sB.classList.toggle("active", which === "stats");
+    if (pB) pB.classList.toggle("active", which === "pob");
+    if (which === "stats") renderTreeStats();
+    if (which === "pob") renderPobDiff();
+  }
+  const routeTabBtn = document.getElementById("toggleRouteTabBtn");
+  if (routeTabBtn) routeTabBtn.onclick = () => setInspectorTab("route");
+  document.getElementById("toggleTreeStatsBtn").onclick = () => setInspectorTab("stats");
+  document.getElementById("togglePobDiffBtn").onclick = () => setInspectorTab("pob");
 
   document.getElementById("importPobBtn").onclick = async () => {
     const code = (document.getElementById("pobCodeInput").value || "").trim();

@@ -351,7 +351,16 @@
       "additional_text": "<b>{<rgb(245, 197, 24)>{CORE NODE} - <rgb(242, 235, 218)>{Core Ammo: 30% chance not to expend bolts after reload}}"
     },
     {
-      "id": "mastery_crossbow_6418",
+      "id": "jewel_slot1975",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{JEWEL SOCKET} - <rgb(242, 235, 218)>{Socket Attack Speed / Reload / Crossbow Damage Emerald Jewel}}"
+    },
+    {
+      "id": "crossbow23",
       "weapon_set": 0,
       "level_interval": [
         15,
