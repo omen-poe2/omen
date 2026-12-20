@@ -464,6 +464,103 @@
   function getAllocatedCount() {
     return getAllocatedOrderSet().size;
   }
+  function buildMainGraphAdjacency() {
+    const adj = {};
+    if (!liveTreeData || !liveTreeData.edges) return adj;
+    const valid = new Set();
+    if (liveTreeData.mercStartKey) valid.add(liveTreeData.mercStartKey);
+    for (const n of treeState.mainNodes) {
+      if (n.build && !n.build.isAsc && n.build.weaponSet === 0) valid.add(n.key);
+    }
+    for (const e of liveTreeData.edges) {
+      if (!valid.has(e.a) || !valid.has(e.b)) continue;
+      if (!adj[e.a]) adj[e.a] = [];
+      if (!adj[e.b]) adj[e.b] = [];
+      adj[e.a].push(e.b);
+      adj[e.b].push(e.a);
+    }
+    for (const k of Object.keys(adj)) {
+      adj[k].sort((a, b) => {
+        const na = treeState.nodeByKey[a], nb = treeState.nodeByKey[b];
+        const oa = (na && na.build) ? na.build.order : 0;
+        const ob = (nb && nb.build) ? nb.build.order : 0;
+        return oa - ob;
+      });
+    }
+    return adj;
+  }
+
+  function computePathToAllocateNode(targetNode) {
+    if (!targetNode || !targetNode.build || targetNode.build.isAsc || targetNode.build.weaponSet !== 0) return [];
+    const startKey = liveTreeData && liveTreeData.mercStartKey;
+    if (!startKey) return [targetNode];
+    const allocSet = getAllocatedOrderSet();
+    if (allocSet.has(targetNode.build.order)) return [];
+
+    const adj = buildMainGraphAdjacency();
+    const seeds = [startKey];
+    for (const n of treeState.mainNodes) {
+      if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order)) {
+        seeds.push(n.key);
+      }
+    }
+    const parent = {};
+    const visited = new Set(seeds);
+    const queue = [...seeds];
+    let found = false;
+    while (queue.length) {
+      const cur = queue.shift();
+      if (cur === targetNode.key) { found = true; break; }
+      for (const nb of (adj[cur] || [])) {
+        if (!visited.has(nb)) {
+          visited.add(nb);
+          parent[nb] = cur;
+          queue.push(nb);
+        }
+      }
+    }
+    if (!found) return [targetNode];
+    const path = [];
+    let walk = targetNode.key;
+    while (walk && parent[walk] !== undefined) {
+      const nObj = treeState.nodeByKey[walk];
+      if (nObj && nObj.build && !allocSet.has(nObj.build.order)) path.push(nObj);
+      walk = parent[walk];
+    }
+    path.reverse();
+    return path.length ? path : [targetNode];
+  }
+
+  function pruneDisconnectedAllocatedOrders(orderSet) {
+    const startKey = liveTreeData && liveTreeData.mercStartKey;
+    if (!startKey || !orderSet.size) return orderSet;
+    const adj = buildMainGraphAdjacency();
+    const allocKeys = new Set([startKey]);
+    for (const n of treeState.mainNodes) {
+      if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && orderSet.has(n.build.order)) {
+        allocKeys.add(n.key);
+      }
+    }
+    const reachable = new Set([startKey]);
+    const queue = [startKey];
+    while (queue.length) {
+      const cur = queue.shift();
+      for (const nb of (adj[cur] || [])) {
+        if (allocKeys.has(nb) && !reachable.has(nb)) {
+          reachable.add(nb);
+          queue.push(nb);
+        }
+      }
+    }
+    const kept = new Set();
+    for (const n of treeState.mainNodes) {
+      if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && orderSet.has(n.build.order) && reachable.has(n.key)) {
+        kept.add(n.build.order);
+      }
+    }
+    return kept;
+  }
+
   function getNextUnallocatedOrders(count) {
     const s = getAllocatedOrderSet();
     const out = [];
@@ -824,6 +921,14 @@
       ? (getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx) || getCurrentActiveStep())
       : getCurrentActiveStep();
 
+    // Hover shortest-path preview when hovering an unallocated build node
+    const hoverPathKeys = new Set();
+    if (treeState.mode === "main" && treeState.hoverNode && treeState.hoverNode.build &&
+        !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0 &&
+        !getAllocatedOrderSet().has(treeState.hoverNode.build.order)) {
+      for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
+    }
+
     // 0. Authentic PoE 2 Constellation Cluster Plates & Brass Orbit Rings
     const isAscMode = treeState.mode === "asc";
     if (Array.isArray(liveTreeData.groups)) {
@@ -937,6 +1042,29 @@
       ctx.restore();
     }
 
+    // 1c. Hover Auto-Path Preview (shows exact prerequisite nodes that 1 click will allocate!)
+    if (hoverPathKeys.size) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.88)";
+      ctx.lineWidth = Math.max(2.2, 3.2 * zoomLineMul);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (const e of liveTreeData.edges) {
+        if (!visibleKeys.has(e.a) || !visibleKeys.has(e.b)) continue;
+        const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
+        if (!na || !nb) continue;
+        const aIn = hoverPathKeys.has(e.a);
+        const bIn = hoverPathKeys.has(e.b);
+        if ((aIn && bIn) ||
+            (aIn && (getNodeState(nb) === "allocated" || getNodeState(nb) === "start")) ||
+            (bIn && (getNodeState(na) === "allocated" || getNodeState(na) === "start"))) {
+          traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // 2. Handcrafted Metallic Nodes & Vector Glyphs
     const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
     const nowPerf = performance.now();
@@ -981,6 +1109,9 @@
         const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
         grad.addColorStop(0, "rgba(74, 222, 128, 0.78)"); grad.addColorStop(1, "rgba(74, 222, 128, 0)");
         ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
+      } else if (hoverPathKeys.has(n.key)) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad + 5.5 * scale, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(250, 204, 21, 0.9)"; ctx.lineWidth = 2.0; ctx.stroke();
       } else if (isFocused && st === "planned") {
         ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
         ctx.strokeStyle = "rgba(96, 165, 250, 0.55)"; ctx.lineWidth = 1.6; ctx.stroke();
@@ -1701,7 +1832,13 @@
       meta += `<div class="tt-note"><b>${tag}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
       if (!node.build.isAsc && node.build.weaponSet === 0) {
         const isAlloc = getAllocatedOrderSet().has(node.build.order);
-        meta += `<div class="tt-hint">Click to ${isAlloc ? "unallocate" : "allocate"} this node (#${node.build.order})</div>`;
+        if (isAlloc) {
+          meta += `<div class="tt-hint">Click to unallocate (auto-prunes disconnected branch)</div>`;
+        } else {
+          const path = computePathToAllocateNode(node);
+          const extra = Math.max(0, path.length - 1);
+          meta += `<div class="tt-hint">Click to allocate${extra > 0 ? ` (+${extra} path node${extra > 1 ? "s" : ""} automatically)` : ` (#${node.build.order})`}</div>`;
+        }
       } else if (node.build.isAsc) {
         meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
       }
@@ -1766,12 +1903,25 @@
         } else if (hit.build.weaponSet === 0) {
           const s = getAllocatedOrderSet();
           const togglingOff = s.has(hit.build.order);
-          if (togglingOff) s.delete(hit.build.order);
-          else s.add(hit.build.order);
-          setAllocatedOrderSet(s);
-          spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
-          saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-          showToast(`${togglingOff ? "Unallocated" : "Allocated"} #${hit.build.order} (${hit.name}) · ${state.allocatedCount} spent`);
+          if (togglingOff) {
+            const beforeCount = s.size;
+            s.delete(hit.build.order);
+            const pruned = pruneDisconnectedAllocatedOrders(s);
+            const removedCount = beforeCount - pruned.size;
+            setAllocatedOrderSet(pruned);
+            spawnRipple(hit, "#38bdf8");
+            saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+            showToast(`Removed ${hit.name}${removedCount > 1 ? ` (+${removedCount - 1} disconnected)` : ""} · ${state.allocatedCount} spent`);
+          } else {
+            const path = computePathToAllocateNode(hit);
+            for (const pn of path) {
+              if (pn.build) s.add(pn.build.order);
+            }
+            setAllocatedOrderSet(s);
+            spawnRipple(hit, "#f5b942");
+            saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+            showToast(`Allocated ${hit.name}${path.length > 1 ? ` (+${path.length - 1} path nodes)` : ""} · ${state.allocatedCount} spent`);
+          }
         }
       }
     }
