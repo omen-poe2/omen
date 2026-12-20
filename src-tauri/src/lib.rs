@@ -52,7 +52,7 @@ async fn local_api(
     };
     let req = builder.body(req_body).map_err(|e| e.to_string())?;
     let router = build_router(rt.0.clone());
-    let resp = router.oneshot(req).await.map_err(|e| e.to_string())?;
+    let Ok(resp) = router.oneshot(req).await;
     let bytes = resp
         .into_body()
         .collect()
