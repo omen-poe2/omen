@@ -580,6 +580,7 @@
     if (!node) return;
     treeState.ripples.push({ x: node.x, y: node.y, startTime: performance.now(), color });
     if (treeState.ripples.length > 10) treeState.ripples.shift();
+    ensureAnimLoop();
   }
 
   function setCameraTarget(nextCamX, nextCamY, nextZoom, smooth = true) {
@@ -588,6 +589,7 @@
       treeState.targetCamY = nextCamY;
       treeState.targetZoom = nextZoom;
       treeState.lerping = true;
+      ensureAnimLoop();
     } else {
       treeState.camX = treeState.targetCamX = nextCamX;
       treeState.camY = treeState.targetCamY = nextCamY;
@@ -972,7 +974,7 @@
         const ringR = rad + (7 + pulse * 8) * scale;
         ctx.beginPath(); ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
         ctx.strokeStyle = `rgba(231, 201, 137, ${0.55 + pulse * 0.45})`;
-        ctx.lineWidth = 2.4; ctx.shadowColor = "#e7c989"; ctx.shadowBlur = 14; ctx.stroke();
+        ctx.lineWidth = 2.4; ctx.stroke();
       } else if (st === "refund") {
         const halo = rad + (5 + pulse * 6) * scale;
         const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
@@ -987,7 +989,9 @@
         ctx.beginPath(); ctx.arc(p.x, p.y, rad + (4 + pulse * 3) * scale, 0, Math.PI * 2);
         ctx.strokeStyle = `rgba(200, 164, 93, ${0.42 + pulse * 0.38})`; ctx.lineWidth = 1.6; ctx.stroke();
       } else if (st === "allocated" || st === "start") {
-        ctx.shadowColor = "#c8a45d"; ctx.shadowBlur = n.kind === "notable" ? 11 : 6;
+        ctx.beginPath(); ctx.arc(p.x, p.y, rad + (n.kind === "notable" ? 5 : 3) * scale, 0, Math.PI * 2);
+        ctx.fillStyle = n.kind === "notable" ? "rgba(200, 164, 93, 0.22)" : "rgba(200, 164, 93, 0.14)";
+        ctx.fill();
       }
 
       // Draw socket frame shape (beveled diamond for Jewel/Keystone, circle for Notable/Small)
@@ -1792,7 +1796,21 @@
     drawTree();
   }, { passive: false });
 
+  let animRafId = 0;
+  function needsActiveAnimation() {
+    if (document.hidden || state.activeTab !== "tree" || !liveTreeData) return false;
+    const nowPerf = performance.now();
+    const hasSearch = !!(treeState.searchHighlight && nowPerf < treeState.searchHighlight.until);
+    return !!(treeState.lerping || treeState.ripples.length > 0 || hasSearch);
+  }
+  function ensureAnimLoop() {
+    if (!animRafId && needsActiveAnimation()) {
+      treeState.lastFrameTs = 0;
+      animRafId = requestAnimationFrame(animLoop);
+    }
+  }
   function animLoop(ts) {
+    animRafId = 0;
     const dt = treeState.lastFrameTs ? Math.min(0.05, (ts - treeState.lastFrameTs) / 1000) : 0.016;
     treeState.lastFrameTs = ts;
     treeState.animTime = ts / 1000;
@@ -1824,9 +1842,16 @@
     }
 
     if (state.activeTab === "tree" && liveTreeData) drawTree();
-    requestAnimationFrame(animLoop);
+    if (needsActiveAnimation()) {
+      animRafId = requestAnimationFrame(animLoop);
+    }
   }
-  requestAnimationFrame(animLoop);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && state.activeTab === "tree" && liveTreeData) {
+      drawTree();
+      ensureAnimLoop();
+    }
+  });
 
   // =========================================================================
   // GEAR PARSER, 10-SLOT LOADOUT & LIVE PRICING
