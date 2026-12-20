@@ -272,13 +272,20 @@
   let state = {
     level: 15, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "tree", actFilter: "ALL", hideDone: false,
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
-    allocatedCount: 0, ascAllocatedCount: 0,
+    allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0,
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
     zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
   };
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
   if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
   if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
+  if (!Array.isArray(state.allocatedOrders)) {
+    const n = Math.max(0, Math.min(93, Number(state.allocatedCount) || 0));
+    state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
+  } else {
+    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 93))].sort((a, b) => a - b);
+    state.allocatedCount = state.allocatedOrders.length;
+  }
   if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
   if (state.equippedXbow && !state.equippedGear.Weapon) state.equippedGear.Weapon = state.equippedXbow;
 
@@ -443,9 +450,39 @@
       ? Number(liveServerState.character.weaponSetPoints) : 0;
     return { lvlPts, qPts, total: lvlPts + qPts, wsPts };
   }
+  function getAllocatedOrderSet() {
+    if (!Array.isArray(state.allocatedOrders)) {
+      const n = Math.max(0, Math.min(93, Number(state.allocatedCount) || 0));
+      state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
+    }
+    return new Set(state.allocatedOrders);
+  }
+  function setAllocatedOrderSet(setObj) {
+    state.allocatedOrders = [...setObj].map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 93).sort((a, b) => a - b);
+    state.allocatedCount = state.allocatedOrders.length;
+  }
   function getAllocatedCount() {
-    if (typeof state.allocatedCount !== "number" || isNaN(state.allocatedCount)) state.allocatedCount = 0;
-    return Math.max(0, Math.min(93, state.allocatedCount));
+    return getAllocatedOrderSet().size;
+  }
+  function getNextUnallocatedOrders(count) {
+    const s = getAllocatedOrderSet();
+    const out = [];
+    for (let o = 1; o <= 93 && out.length < count; o++) {
+      if (!s.has(o)) out.push(o);
+    }
+    return out;
+  }
+  function getStepCompletion(step, forMode = treeState.mode) {
+    const total = step.end - step.start + 1;
+    if (forMode === "asc") {
+      const ascDone = state.ascAllocatedCount || 0;
+      const done = Math.max(0, Math.min(total, ascDone - (step.start - 1)));
+      return { done, total, complete: done >= total };
+    }
+    const s = getAllocatedOrderSet();
+    let done = 0;
+    for (let o = step.start; o <= step.end; o++) if (s.has(o)) done++;
+    return { done, total, complete: done >= total };
   }
   function getActiveInstanceSeconds() {
     const inst = liveServerState && liveServerState.instance;
@@ -523,8 +560,7 @@
   function getOrderedSteps() { return treeState.mode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS; }
   function getCurrentActiveStep(forMode = treeState.mode) {
     const steps = forMode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS;
-    const done = forMode === "asc" ? (state.ascAllocatedCount || 0) : getAllocatedCount();
-    return steps.find(s => s.end > done) || steps[steps.length - 1];
+    return steps.find(s => !getStepCompletion(s, forMode).complete) || steps[steps.length - 1];
   }
   function getStepNodes(step) {
     if (!liveTreeData || !step) return [];
@@ -666,11 +702,12 @@
     }
     if (node.build.weaponSet === 1) return treeState.showWeaponSets ? "ws1" : "bg";
     if (node.build.weaponSet === 2) return treeState.showWeaponSets ? "ws2" : "bg";
-    const alloc = getAllocatedCount();
+    const allocSet = getAllocatedOrderSet();
+    if (allocSet.has(node.build.order)) return "allocated";
     const { total } = getTotalEarnedPoints();
-    if (node.build.order <= alloc) return "allocated";
-    const highlightUntil = total > alloc ? total : (alloc + 1);
-    if (node.build.order <= highlightUntil) return "next";
+    const nextCount = Math.max(1, total - allocSet.size);
+    const nextSet = new Set(getNextUnallocatedOrders(nextCount));
+    if (nextSet.has(node.build.order)) return "next";
     return "planned";
   }
 
@@ -1173,25 +1210,23 @@
     // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy
     const mainAlloc = getAllocatedCount();
     const mainCurStep = getCurrentActiveStep("main");
-    const mainAllDone = mainAlloc >= MAIN_TREE_STEPS[MAIN_TREE_STEPS.length - 1].end;
-    const mainStepLen = mainCurStep.end - mainCurStep.start + 1;
-    const mainStepDone = mainAllDone ? mainStepLen : Math.max(0, Math.min(mainStepLen, mainAlloc - (mainCurStep.start - 1)));
-    latestStepPct = mainAllDone ? 100 : Math.round((mainStepDone / mainStepLen) * 100);
+    const mainAllDone = mainAlloc >= 93;
+    const mainComp = getStepCompletion(mainCurStep, "main");
+    latestStepPct = mainAllDone ? 100 : Math.round((mainComp.done / mainComp.total) * 100);
     latestStepLabel = mainAllDone
       ? "Build Complete (93/93)"
-      : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainStepDone}/${mainStepLen}`;
+      : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`;
 
     const steps = getOrderedSteps();
     const curStep = getCurrentActiveStep();
-    const allComplete = alloc >= steps[steps.length - 1].end;
-    const curLen = curStep.end - curStep.start + 1;
-    const curDone = allComplete ? curLen : Math.max(0, Math.min(curLen, alloc - (curStep.start - 1)));
-    const curPct = allComplete ? 100 : Math.round((curDone / curLen) * 100);
+    const allComplete = isAsc ? alloc >= 8 : alloc >= 93;
+    const curComp = getStepCompletion(curStep, treeState.mode);
+    const curPct = allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100);
 
     if (progLbl) {
       progLbl.textContent = allComplete
         ? (isAsc ? "All 4 Trials Complete (8/8)" : "All 13 Steps Complete (93/93)")
-        : `Step ${curStep.idx} of ${steps.length} · ${curDone}/${curLen} pts`;
+        : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`;
     }
     if (progPct) progPct.textContent = `${curPct}%`;
     if (progFill) progFill.style.width = `${curPct}%`;
@@ -1208,7 +1243,7 @@
       return;
     }
 
-    const ptsLeftInStep = Math.max(0, curStep.end - Math.max(alloc, curStep.start - 1));
+    const ptsLeftInStep = Math.max(0, curComp.total - curComp.done);
     dirEl.innerHTML = `
       <div class="step-meta-row">
         <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
@@ -1230,18 +1265,28 @@
     if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
 
     listEl.innerHTML = steps.map(s => {
-      const done = alloc >= s.end;
+      const comp = getStepCompletion(s, treeState.mode);
+      const done = comp.complete;
+      const partial = !done && comp.done > 0;
       const isCur = !allComplete && s.idx === curStep.idx;
       const isFoc = treeState.focusedStepIdx === s.idx;
       return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
-        <div class="road-badge num">${done ? "✓" : s.idx}</div>
+        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="Click to toggle Step ${s.idx} done/undone independently">${done ? "✓" : s.idx}</button>
         <div class="road-info">
           <div class="road-name">${escHtml(s.title)}</div>
-          <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}</div>
+          <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}${partial ? ` · ${comp.done}/${comp.total}` : ""}</div>
         </div>
         <div class="road-pts">${s.start}–${s.end}</div>
       </div>`;
     }).join("");
+
+    listEl.querySelectorAll(".road-toggle").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const st = steps.find(s => s.idx === Number(btn.dataset.toggleStep));
+        if (st) toggleStepAllocated(st);
+      };
+    });
 
     listEl.querySelectorAll(".road-row").forEach(row => {
       row.onclick = () => {
@@ -1296,12 +1341,12 @@
     if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       return liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key));
     }
-    const alloc = getAllocatedCount();
+    const allocSet = getAllocatedOrderSet();
     const ascAlloc = state.ascAllocatedCount || 0;
     return liveTreeData.nodes.filter(n =>
       n.build && (
         (n.build.isAsc && n.build.order <= ascAlloc) ||
-        (!n.build.isAsc && n.build.weaponSet === 0 && n.build.order <= alloc)
+        (!n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order))
       )
     );
   }
@@ -1319,11 +1364,11 @@
     let delta = null;
     if (hoveredRoadmapStepIdx && treeState.mode === "main") {
       const step = MAIN_TREE_STEPS.find(s => s.idx === hoveredRoadmapStepIdx);
-      const alloc = getAllocatedCount();
-      if (step && step.end > alloc) {
+      const allocSet = getAllocatedOrderSet();
+      if (step && !getStepCompletion(step, "main").complete) {
         const futureNodes = treeState.mainNodes.filter(n =>
           n.build && !n.build.isAsc && n.build.weaponSet === 0 &&
-          n.build.order > alloc && n.build.order >= step.start && n.build.order <= step.end
+          !allocSet.has(n.build.order) && n.build.order >= step.start && n.build.order <= step.end
         );
         delta = tallyNodesStats(futureNodes);
       }
@@ -1438,6 +1483,30 @@
     });
   }
 
+  function toggleStepAllocated(step) {
+    if (treeState.mode === "asc") {
+      const comp = getStepCompletion(step, "asc");
+      state.ascAllocatedCount = comp.complete ? Math.max(0, step.start - 1) : Math.min(8, step.end);
+      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+      showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
+      return;
+    }
+    const s = getAllocatedOrderSet();
+    const comp = getStepCompletion(step, "main");
+    for (let o = step.start; o <= step.end; o++) {
+      if (comp.complete) s.delete(o);
+      else s.add(o);
+    }
+    setAllocatedOrderSet(s);
+    const stepNodes = getStepNodes(step);
+    const lastNode = stepNodes.length ? stepNodes[stepNodes.length - 1] : null;
+    if (lastNode) spawnRipple(lastNode, comp.complete ? "#38bdf8" : "#f5b942");
+    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+    showToast(comp.complete
+      ? `Unchecked Step ${step.idx} (${step.title}) · ${state.allocatedCount} spent`
+      : `Marked Step ${step.idx} (${step.title}) done · ${state.allocatedCount} spent`);
+  }
+
   function markStepDone(step) {
     const endOrder = step.end;
     const stepNodes = getStepNodes(step);
@@ -1449,14 +1518,16 @@
       saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
       showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
     } else {
-      state.allocatedCount = Math.max(0, Math.min(93, endOrder));
+      const s = getAllocatedOrderSet();
+      for (let o = step.start; o <= step.end; o++) s.add(o);
+      setAllocatedOrderSet(s);
       saveState();
       const nextSt = getCurrentActiveStep("main");
       if (nextSt) focusStep(nextSt, true);
       else { updateTreeDirective(); drawTree(); }
       renderGear();
       syncHud();
-      showToast(`Synced through Point #${state.allocatedCount}`);
+      showToast(`Marked Step ${step.idx} (${step.title}) done · ${state.allocatedCount} spent`);
     }
   }
 
@@ -1630,7 +1701,8 @@
         : `Point #${node.build.order} · Level ${node.build.minLevel}+`));
       meta += `<div class="tt-note"><b>${tag}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
       if (!node.build.isAsc && node.build.weaponSet === 0) {
-        meta += `<div class="tt-hint">Click to mark spent up to Point #${node.build.order}</div>`;
+        const isAlloc = getAllocatedOrderSet().has(node.build.order);
+        meta += `<div class="tt-hint">Click to ${isAlloc ? "unallocate" : "allocate"} this node (#${node.build.order})</div>`;
       } else if (node.build.isAsc) {
         meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
       }
@@ -1693,11 +1765,14 @@
           saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
           showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
         } else if (hit.build.weaponSet === 0) {
-          const togglingOff = getAllocatedCount() === hit.build.order;
-          state.allocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
+          const s = getAllocatedOrderSet();
+          const togglingOff = s.has(hit.build.order);
+          if (togglingOff) s.delete(hit.build.order);
+          else s.add(hit.build.order);
+          setAllocatedOrderSet(s);
           spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
           saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-          showToast(`Synced to Point #${state.allocatedCount} (${hit.name})`);
+          showToast(`${togglingOff ? "Unallocated" : "Allocated"} #${hit.build.order} (${hit.name}) · ${state.allocatedCount} spent`);
         }
       }
     }
@@ -3439,8 +3514,9 @@
           if (stRes.character.name) state.charName = stRes.character.name;
           if (stRes.character.level > 1) state.level = stRes.character.level;
           // Sync persisted allocatedCount / ascAllocatedCount from server if local is unset
-          if (typeof stRes.character.allocatedCount === "number" && (!hasLocalAllocated || (state.allocatedCount === 0 && stRes.character.allocatedCount > 0))) {
-            state.allocatedCount = Math.max(0, Math.min(93, stRes.character.allocatedCount));
+          if (typeof stRes.character.allocatedCount === "number" && (!hasLocalAllocated || (getAllocatedCount() === 0 && stRes.character.allocatedCount > 0))) {
+            const n = Math.max(0, Math.min(93, stRes.character.allocatedCount));
+            setAllocatedOrderSet(new Set(Array.from({ length: n }, (_, i) => i + 1)));
           }
           if (typeof stRes.character.ascAllocatedCount === "number" && (!hasLocalAscAllocated || (state.ascAllocatedCount === 0 && stRes.character.ascAllocatedCount > 0))) {
             state.ascAllocatedCount = Math.max(0, Math.min(8, stRes.character.ascAllocatedCount));
@@ -3661,26 +3737,53 @@
   document.getElementById("lvlPlus").onclick = () => { state.level = Math.min(100, state.level + 1); saveState(); renderAll(); syncHud(); };
 
   document.getElementById("allocMinusBtn").onclick = () => {
-    if (treeState.mode === "asc") state.ascAllocatedCount = Math.max(0, (state.ascAllocatedCount || 0) - 1);
-    else state.allocatedCount = Math.max(0, getAllocatedCount() - 1);
+    if (treeState.mode === "asc") {
+      state.ascAllocatedCount = Math.max(0, (state.ascAllocatedCount || 0) - 1);
+    } else {
+      const s = getAllocatedOrderSet();
+      if (s.size > 0) {
+        const arr = [...s].sort((a, b) => a - b);
+        s.delete(arr[arr.length - 1]);
+        setAllocatedOrderSet(s);
+      }
+    }
     saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
   };
   document.getElementById("allocPlusBtn").onclick = () => {
-    if (treeState.mode === "asc") state.ascAllocatedCount = Math.min(8, (state.ascAllocatedCount || 0) + 1);
-    else state.allocatedCount = Math.min(93, getAllocatedCount() + 1);
+    if (treeState.mode === "asc") {
+      state.ascAllocatedCount = Math.min(8, (state.ascAllocatedCount || 0) + 1);
+    } else {
+      const nxt = getNextUnallocatedOrders(1);
+      if (nxt.length) {
+        const s = getAllocatedOrderSet();
+        s.add(nxt[0]);
+        setAllocatedOrderSet(s);
+      }
+    }
     saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
   };
   document.getElementById("allocResetBtn").onclick = () => {
     if (treeState.mode === "asc") state.ascAllocatedCount = 0;
-    else state.allocatedCount = 0;
+    else setAllocatedOrderSet(new Set());
     saveState(); focusNextPassiveNode(true); renderGear(); syncHud();
     showToast(treeState.mode === "asc" ? "Ascendancy reset to 0" : "Spent points reset to 0");
   };
   document.getElementById("allocAllBtn").onclick = () => {
-    if (treeState.mode === "asc") state.ascAllocatedCount = 8;
-    else state.allocatedCount = Math.min(93, getTotalEarnedPoints().total);
+    if (treeState.mode === "asc") {
+      state.ascAllocatedCount = 8;
+    } else {
+      const s = getAllocatedOrderSet();
+      const target = Math.min(93, getTotalEarnedPoints().total);
+      if (target > s.size) {
+        for (const o of getNextUnallocatedOrders(target - s.size)) s.add(o);
+      } else if (target < s.size) {
+        const arr = [...s].sort((a, b) => a - b);
+        while (arr.length > target) s.delete(arr.pop());
+      }
+      setAllocatedOrderSet(s);
+    }
     saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-    showToast("All earned points marked spent");
+    showToast("Synced remaining points along next unallocated steps");
   };
 
   document.getElementById("toggleWsBtn").onclick = (e) => {
