@@ -460,8 +460,9 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         if let Some(n) = body["ascAllocatedCount"].as_i64() {
             live.character.asc_allocated_count = n as i32;
         }
+        // Note: live.location.zone is owned by Rust log_parser (prevents browser syncHud race skipping recentZones/instance updates)
         if let Some(s) = body["zone"].as_str() {
-            if !s.is_empty() && !s.starts_with("Ready (Lvl ") {
+            if live.location.zone.is_empty() && !s.is_empty() && !s.starts_with("Ready (Lvl ") && !s.starts_with("Lvl ") {
                 live.location.zone = s.to_string();
             }
         }

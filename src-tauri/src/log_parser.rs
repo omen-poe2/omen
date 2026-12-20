@@ -87,7 +87,7 @@ static RE_SLAIN: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+([^\s:]+)\s+has bee
 static RE_WHISPER: Lazy<Regex> = Lazy::new(|| Regex::new(r"@From\s+(?:<[^>]+>\s*)?([^:]+):\s*(.+)$").unwrap());
 static RE_TRADE_WORDS: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)buy your|listed for|stash tab|whisper").unwrap());
 static RE_AFK: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+AFK mode is now (ON|OFF)\.").unwrap());
-static RE_DIALOGUE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s+([A-Z][A-Za-z0-9 '\-]{2,36}):\s+(.+)$").unwrap());
+static RE_DIALOGUE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s+([A-Z][A-Za-z0-9 ',\-]{2,44}):\s+(.+)$").unwrap());
 
 pub fn is_town_zone(zone: &str) -> bool {
     let zl = zone.to_lowercase();
@@ -540,6 +540,10 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                     add_auto_checked_bonus(&mut live, &mut hud, "a1_beira", "Beira (+10% Cold Resistance)", log_ts, is_backfill);
                 } else if al.contains("candlemass") {
                     add_auto_checked_bonus(&mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
+                } else if al.contains("frascend1") {
+                    add_auto_checked_bonus(&mut live, &mut hud, "a2_asc1", "1st Ascendancy (Gemling 2/8)", log_ts, is_backfill);
+                } else if al.contains("frascend2") {
+                    add_auto_checked_bonus(&mut live, &mut hud, "a3_asc2", "2nd Ascendancy (Gemling 4/8)", log_ts, is_backfill);
                 }
                 changed = true;
             }

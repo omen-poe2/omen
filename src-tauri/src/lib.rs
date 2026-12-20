@@ -245,7 +245,7 @@ pub fn run() {
                     if poll_clipboard(&rt_log) {
                         rt_log.save_live_state(false);
                     }
-                    if tick % 9 == 0 {
+                    if tick % 4 == 0 {
                         let _ = poll_background_log(&rt_log);
                     }
                 }
