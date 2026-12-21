@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://poggywoggy123.github.io/omen/"><strong>Live Site &amp; Interactive Workbench &rarr;</strong></a>
+  <a href="https://omen-poe2.github.io/omen/"><strong>Live Site &amp; Interactive Workbench &rarr;</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/poggywoggy123/omen/releases/latest"><strong>Download Latest Release (v7.0.0) &rarr;</strong></a>
+  <a href="https://github.com/omen-poe2/omen/releases/latest"><strong>Download Latest Release (v7.0.0) &rarr;</strong></a>
 </p>
 
 <p align="center">
@@ -39,7 +39,7 @@
 
 ## Repository Layout
 
-- **`/docs`** — Live GitHub Pages landing site & interactive PoE 2 Workbench (deployed from `main:/docs` at [poggywoggy123.github.io/omen](https://poggywoggy123.github.io/omen/)), plus OAuth & release guides.
+- **`/docs`** — Live GitHub Pages landing site & interactive PoE 2 Workbench (deployed from `main:/docs` at [omen-poe2.github.io/omen](https://omen-poe2.github.io/omen/)), plus OAuth & release guides.
 - **`/src-tauri`** — Native Windows **Rust + Tauri v2** desktop application, Win32 click-through overlay & hotkey bridge, embedded LuaJIT PoB2 worker, and Ed25519-signed auto-updater.
 - **`/ui`** — Authentic PoE 2 Wraeclast Companion UI (Overview, 5,009-node Astrolabe Passive Tree, Glass G-Menu Skills, Paperdoll Gear & Craft Lab, Tools Drawer, HUD Overlay, Cursor Popup, and Whisper Bar).
 - **`/pob2-runtime`** — Offline Path of Building 2 runtime bundle, Trade 2 schemas, and crafting affix weights.
@@ -82,7 +82,7 @@ All PoE 2–specific shortcuts (`Ctrl+D`, `F5`, and optional chat macros) are dy
 
 ## Installation (Windows 10 / 11 x64)
 
-Download the latest release from **[GitHub Releases](https://github.com/poggywoggy123/omen/releases/latest)**:
+Download the latest release from **[GitHub Releases](https://github.com/omen-poe2/omen/releases/latest)**:
 
 ### Option A — Windows Installer *(Recommended — Includes 1-Click Auto-Updates)*
 1. Download **`Omen_7.0.0_x64-setup.exe`** (current-user NSIS installer, no admin UAC required) or **`Omen_7.0.0_x64_en-US.msi`**.
@@ -103,7 +103,7 @@ Download the latest release from **[GitHub Releases](https://github.com/poggywog
 
 ## Auto-Updates & PoB2 Runtime Updates
 
-- **Ed25519-Signed App Auto-Updates:** Omen checks `https://github.com/poggywoggy123/omen/releases/latest/download/latest.json` via `tauri-plugin-updater`, verifies the minisign cryptographic signature against the embedded public key, and offers 1-click **Download & Restart** inside **Tools -> Diagnostics & Updates**. See [docs/RELEASE_AND_UPDATER_GUIDE.md](docs/RELEASE_AND_UPDATER_GUIDE.md).
+- **Ed25519-Signed App Auto-Updates:** Omen checks `https://github.com/omen-poe2/omen/releases/latest/download/latest.json` via `tauri-plugin-updater`, verifies the minisign cryptographic signature against the embedded public key, and offers 1-click **Download & Restart** inside **Tools -> Diagnostics & Updates**. See [docs/RELEASE_AND_UPDATER_GUIDE.md](docs/RELEASE_AND_UPDATER_GUIDE.md).
 - **1-Click In-App PoB2 Runtime & Trade 2 Catalog Updater:** Check upstream `PathOfBuildingCommunity/PathOfBuilding-PoE2` commits on demand, refresh official `pathofexile.com/api/trade2/data/{stats,items}` catalogs in ~2 seconds, or hot-update the offline PoB2 Lua engine with pre-flight LuaJIT boot verification and 1-click rollback.
 - **Official GGG OAuth 2.1 Setup:** Maintainers registering an official `client_id` can follow [docs/GGG_OAUTH_REGISTRATION.md](docs/GGG_OAUTH_REGISTRATION.md).
 

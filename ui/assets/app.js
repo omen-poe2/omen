@@ -3796,7 +3796,7 @@
   let marketScanLastSig = "";
   let marketScanSeq = 0;
   // v7.0 Signed Desktop App Auto-Updater (Tauri v2 Ed25519 + GitHub Releases)
-  const OMEN_RELEASES_URL = "https://github.com/poggywoggy123/omen/releases/latest";
+  const OMEN_RELEASES_URL = "https://github.com/omen-poe2/omen/releases/latest";
   let appUpdateInfo = null;
   let appUpdateBusy = false;
   let appUpdateInstalling = false;

@@ -51,7 +51,7 @@
         </svg>
         <span class="brand-wordmark">OMEN</span>
         <span class="brand-divider" aria-hidden="true"></span>
-        <span class="mono brand-version">v1.0.0</span>
+        <span class="mono brand-version">v7.0.0</span>
       </a>
 
       <nav class="topnav" aria-label="Primary">
@@ -59,7 +59,7 @@
         <a href="#workbench">Workbench</a>
         <a href="#overlay">Overlay</a>
         <a href="#surfaces">Surfaces</a>
-        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/omen-poe2/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
 
       <div class="topbar-actions">
@@ -80,8 +80,8 @@
         <a href="#workbench">Workbench</a>
         <a href="#overlay">Overlay</a>
         <a href="#surfaces">Surfaces</a>
-        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="#install" class="btn-brass mobile-cta">Download OMEN-Setup-1.0.0.exe</a>
+        <a href="https://github.com/omen-poe2/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#install" class="btn-brass mobile-cta">Download Omen_7.0.0_x64-setup.exe</a>
       </div>
     </div>
   </header>
@@ -106,13 +106,13 @@
           <div class="hero-cta-row">
             <a href="#install" class="btn-brass btn-lg">
               <span>Download for Windows</span>
-              <span class="mono btn-sub">v1.0.0 &middot; x64</span>
+              <span class="mono btn-sub">v7.0.0 &middot; x64</span>
             </a>
             <a href="#workbench" class="btn-ghost btn-lg">Open Live Workbench</a>
           </div>
 
           <div class="hero-meta mono">
-            <a href="https://github.com/poggywoggy123/omen/releases" target="_blank" rel="noopener noreferrer" class="meta-link">MIT Open Source &middot; GitHub Releases &#8599;</a>
+            <a href="https://github.com/omen-poe2/omen/releases" target="_blank" rel="noopener noreferrer" class="meta-link">MIT Open Source &middot; GitHub Releases &#8599;</a>
             <span class="meta-sep" aria-hidden="true">&middot;</span>
             <span>Signed x64 Installer</span>
             <span class="meta-sep" aria-hidden="true">&middot;</span>
@@ -206,13 +206,13 @@
           <p class="section-index mono">01 / ENGINE</p>
           <h2 id="arch-heading" class="section-title">Local math.<br/>No adware.</h2>
           <p class="section-lead">
-            OMEN embeds a headless Path of Building 2 LuaJIT worker inside a signed Electron shell. Every DPS delta, mana sustain curve, and craft probability executes locally with zero remote tracking.
+            OMEN embeds a headless Path of Building 2 LuaJIT worker inside a native Rust &amp; Tauri v2 shell. Every DPS delta, mana sustain curve, and craft probability executes locally with zero remote tracking.
           </p>
 
           <dl class="fact-list mono">
             <div class="fact-row">
               <dt>RUNTIME</dt>
-              <dd>Electron 33 + LuaJIT PoB2</dd>
+              <dd>Rust + Tauri v2 + LuaJIT PoB2</dd>
             </div>
             <div class="fact-row">
               <dt>GAME ACCESS</dt>
@@ -951,21 +951,21 @@
 
           <div class="install-actions">
             <button type="button" class="btn-brass btn-lg" id="download-exe-btn">
-              <span id="download-exe-label">Download OMEN-Setup-1.0.0.exe</span>
-              <span class="mono btn-sub">74.2 MB &middot; x64</span>
+              <span id="download-exe-label">Download Omen_7.0.0_x64-setup.exe</span>
+              <span class="mono btn-sub">7.1 MB &middot; x64</span>
             </button>
-            <a href="https://github.com/poggywoggy123/omen/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-lg">GitHub Releases &#8599;</a>
+            <a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-lg">GitHub Releases &#8599;</a>
           </div>
 
           <div class="download-feedback mono" id="download-feedback" aria-live="polite" hidden></div>
 
           <div class="source-block">
             <div class="source-block-head mono">
-              <span>BUILD FROM SOURCE &middot; NODE 22 + LUAJIT</span>
+              <span>BUILD FROM SOURCE &middot; RUST + TAURI V2</span>
               <button type="button" class="text-btn mono" id="copy-source-btn">Copy</button>
             </div>
-            <pre class="source-code mono"><code id="source-cmd">git clone https://github.com/poggywoggy123/omen.git
-cd omen &amp;&amp; npm install &amp;&amp; npm run dist:win</code></pre>
+            <pre class="source-code mono"><code id="source-cmd">git clone https://github.com/omen-poe2/omen.git
+cd omen &amp;&amp; cargo tauri build</code></pre>
           </div>
         </div>
 
@@ -974,7 +974,7 @@ cd omen &amp;&amp; npm install &amp;&amp; npm run dist:win</code></pre>
           <dl class="manifest-list mono">
             <div class="manifest-row">
               <dt>VERSION</dt>
-              <dd>1.0.0 (PoE 2 EA 0.2.x)</dd>
+              <dd>7.0.0 (Rust + Tauri v2)</dd>
             </div>
             <div class="manifest-row">
               <dt>ENGINE</dt>
@@ -991,7 +991,7 @@ cd omen &amp;&amp; npm install &amp;&amp; npm run dist:win</code></pre>
             <div class="manifest-row">
               <dt>SHA-256</dt>
               <dd>
-                <button type="button" class="sha-copy mono" id="copy-sha-btn" title="Copy full SHA-256 checksum">9f4a8d2c...e71b4c28</button>
+                <button type="button" class="sha-copy mono" id="copy-sha-btn" title="Copy full SHA-256 checksum">3b574169...fe1fea64</button>
               </dd>
             </div>
             <div class="manifest-row">
@@ -1023,10 +1023,10 @@ cd omen &amp;&amp; npm install &amp;&amp; npm run dist:win</code></pre>
       </div>
       <div class="footer-links mono">
         <button type="button" class="motion-toggle-btn mono" id="galaxy-motion-toggle" aria-pressed="true" title="Pause or resume 3D Passive Tree Galaxy animation">Motion: On</button>
-        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href="https://github.com/poggywoggy123/omen/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/omen-poe2/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/omen-poe2/omen/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="assets/omen-app-icon.svg">Brand SVG</a>
-        <a href="https://github.com/poggywoggy123/omen/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
+        <a href="https://github.com/omen-poe2/omen/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
       </div>
     </div>
   </footer>

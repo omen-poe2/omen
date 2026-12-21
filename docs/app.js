@@ -1506,22 +1506,25 @@
     const sourceCmd = document.getElementById('source-cmd');
     const copyShaBtn = document.getElementById('copy-sha-btn');
 
-    const FULL_SHA = '9f4a8d2c71e6b30589ac1d4f6027b8e5a13d90f4c2718e54ab30d9c2e71b4c28';
+    const FULL_SHA = '3b574169d3b5893b80c9bb8126e89ec73fc97e7d976cab6d2d2c6bf4fe1fea64';
+    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v7.0.0/Omen_7.0.0_x64-setup.exe';
 
     if (dlBtn && dlLabel && dlFeedback) {
       dlBtn.addEventListener('click', () => {
         if (dlBtn.disabled) return;
         dlBtn.disabled = true;
-        dlLabel.textContent = 'Verifying SHA-256...';
+        dlLabel.textContent = 'Starting v7.0.0 download...';
 
         window.setTimeout(() => {
           dlBtn.disabled = false;
-          dlLabel.textContent = 'Download OMEN-Setup-1.0.0.exe';
+          dlLabel.textContent = 'Download Omen_7.0.0_x64-setup.exe';
           dlFeedback.hidden = false;
           dlFeedback.innerHTML =
-            'Release package verified (<code>OMEN-Setup-1.0.0.exe</code> &middot; 74.2 MB). ' +
-            'Fetch binary from <a href="https://github.com/poggywoggy123/omen/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer">GitHub Releases v1.0.0 &#8599;</a>.';
-        }, prefersReducedMotion ? 40 : 260);
+            'Ed25519-signed NSIS installer (<code>Omen_7.0.0_x64-setup.exe</code> &middot; 7.1 MB). ' +
+            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v7.0.0 &#8599;</a> &middot; ' +
+            '<a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer">All Assets &amp; Portable ZIP &#8599;</a>.';
+          window.open(RELEASE_EXE_URL, '_blank', 'noopener,noreferrer');
+        }, prefersReducedMotion ? 40 : 220);
       });
     }
 

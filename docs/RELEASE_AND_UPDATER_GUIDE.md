@@ -4,7 +4,7 @@ This maintainer playbook walks you from your local `omen-poe2` v7.0.0 workspace 
 
 ---
 
-## Step 1 — Public GitHub Repository (`poggywoggy123/omen`) & Push Code
+## Step 1 — Public GitHub Repository (`omen-poe2/omen`) & Push Code
 
 1. Verify `.gitignore` keeps large build caches and upstream clones out of Git (already configured):
    - Ignored: `src-tauri/target/`, `dist/`, `pob2-runtime/upstream/`, `*.log`, `*.bak*`
@@ -23,7 +23,7 @@ This maintainer playbook walks you from your local `omen-poe2` v7.0.0 workspace 
 
    # Option B: Manual remote
    git branch -M main
-   git remote add origin https://github.com/poggywoggy123/omen.git
+   git remote add origin https://github.com/omen-poe2/omen.git
    git push -u origin main
    ```
 
@@ -53,7 +53,7 @@ Tauri v2 verifies every auto-update cryptographically using an **Ed25519** keypa
    > **Important:** Back up `omen-poe2.key` and its password safely. If you lose the private key, existing installed copies of Omen will reject future signed updates because signatures will no longer match the embedded public key.
 
 2. Add the repository secrets in GitHub:
-   Open **`https://github.com/poggywoggy123/omen/settings/secrets/actions`** -> **New repository secret**:
+   Open **`https://github.com/omen-poe2/omen/settings/secrets/actions`** -> **New repository secret**:
 
    | Secret Name | Value | Required? |
    | :--- | :--- | :--- |
@@ -125,7 +125,7 @@ Replace `<USER>` with your GitHub username and `<PASTE_CONTENTS_OF_omen-poe2.key
   "plugins": {
     "updater": {
       "endpoints": [
-        "https://github.com/poggywoggy123/omen/releases/latest/download/latest.json"
+        "https://github.com/omen-poe2/omen/releases/latest/download/latest.json"
       ],
       "pubkey": "<PASTE_CONTENTS_OF_omen-poe2.key.pub>",
       "windows": {
@@ -174,8 +174,8 @@ git push origin main
      - **`latest.json` + `.sig` files** *(auto-generated whenever `TAURI_SIGNING_PRIVATE_KEY` and `plugins.updater` are configured)*
 
 4. **Quick Post-Release Smoke Check (60 seconds):**
-   - Open `https://github.com/poggywoggy123/omen/releases/latest` and confirm all assets appear.
-   - If signed updates are enabled, open `https://github.com/poggywoggy123/omen/releases/latest/download/latest.json` in a browser and confirm it returns HTTP `200` with valid JSON (`version`, `platforms.windows-x86_64.signature`, and `url`).
+   - Open `https://github.com/omen-poe2/omen/releases/latest` and confirm all assets appear.
+   - If signed updates are enabled, open `https://github.com/omen-poe2/omen/releases/latest/download/latest.json` in a browser and confirm it returns HTTP `200` with valid JSON (`version`, `platforms.windows-x86_64.signature`, and `url`).
    - Download `Omen_PoE2_v7.0.0_Portable_Windows_x64.zip`, verify its hash against `SHA256SUMS.txt` (`Get-FileHash ... -Algorithm SHA256`), extract to a clean temp folder, and launch `Omen_PoE2.exe`.
 
 ---
@@ -189,7 +189,7 @@ Publishing the public GitHub repository **first** significantly speeds up Grindi
    - `<YOUR_NAME>`
    - `<YOUR_POE_ACCOUNT#1234>`
    - `<YOUR_CONTACT_EMAIL>`
-   - Homepage / Repository -> `https://github.com/poggywoggy123/omen` (`https://poggywoggy123.github.io/omen/`)
+   - Homepage / Repository -> `https://github.com/omen-poe2/omen` (`https://omen-poe2.github.io/omen/`)
 3. Email **`oauth@grindinggear.com`**.
 4. Once GGG approves your application and issues your official `client_id`:
    - Add **`OMEN_GGG_OAUTH_CLIENT_ID`** to **GitHub -> Settings -> Secrets and variables -> Actions**.

@@ -56,7 +56,7 @@ Application Details:
 - Application Name: Omen (Path of Exile 2 Companion & Overlay)
 - Owner PoE Account: <YOUR_POE_ACCOUNT#1234>
 - Contact Email: <YOUR_CONTACT_EMAIL>
-- Project / Homepage URL: https://github.com/poggywoggy123/omen (Site: https://poggywoggy123.github.io/omen/)
+- Project / Homepage URL: https://github.com/omen-poe2/omen (Site: https://omen-poe2.github.io/omen/)
 - Client Type: Public Native Desktop Application (Windows / Rust + Tauri)
 - Authorization Flow: Authorization Code with PKCE (RFC 7636, S256)
 - Requested Scopes: account:profile account:characters
