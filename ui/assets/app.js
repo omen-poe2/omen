@@ -557,12 +557,21 @@
 
   function renderEmotionChipHtml(emotionName) {
     const raw = String(emotionName || "").trim();
-    const base = raw.replace(/^distilled\s+/i, "").trim() || "Greed";
+    const base = raw
+      .replace(/^(?:ancient\s+)?(?:diluted|concentrated|potent|distilled)?\s*(?:liquid\s+)?/i, "")
+      .trim() || "Greed";
     const icons = window.ICONS || window.ARC_ICONS || {};
     const crystalSvg = typeof icons.emotionCrystal === "function"
       ? icons.emotionCrystal(base)
       : `<svg class="omen-emotion-crystal-svg" viewBox="0 0 14 14" width="13" height="13" fill="none" aria-hidden="true"><path d="M7 1L12.5 7L7 13L1.5 7L7 1Z" fill="#c89e4f" stroke="#e8c57b" stroke-width="0.9"/></svg>`;
-    const label = `Distilled ${base}`;
+    const baseLo = base.toLowerCase();
+    const label = (baseLo === "ire" || baseLo === "guilt" || baseLo === "greed")
+      ? `Diluted Liquid ${base}`
+      : (baseLo === "fear" || baseLo === "suffering" || baseLo === "isolation")
+        ? `Concentrated Liquid ${base}`
+        : (baseLo === "melancholy" || baseLo === "ferocity" || baseLo === "contempt")
+          ? `Potent Liquid ${base}`
+          : `Liquid ${base}`;
     return `<span class="omen-emotion-chip" title="${escHtml(label)}">${crystalSvg}<span>${escHtml(label)}</span></span>`;
   }
 
@@ -6377,10 +6386,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.8"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.9"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.8" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.9" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6420,7 +6429,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.8";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.9";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -6743,7 +6752,7 @@
 
       let anointsHtml = "";
       if (pobAnointAdvisorLoadingKey && !pobAnointAdvisor) {
-        anointsHtml = `<div class="subbox muted" style="text-align:center;">Ranking ~950 PoE 2 Distilled Emotion Amulet Anoints in Path of Building 2…</div>`;
+        anointsHtml = `<div class="subbox muted" style="text-align:center;">Ranking ~960 PoE 2 Liquid Emotion Amulet Anoints in Path of Building 2…</div>`;
       } else if (pobAnointAdvisor && Array.isArray(pobAnointAdvisor.recommendations) && pobAnointAdvisor.recommendations.length) {
         anointsHtml = `
           <div class="anoint-adv-grid">
@@ -6783,7 +6792,7 @@
           </div>
           <div>
             <div class="aug-sub-hdr">
-              <span class="section-kicker" style="font-size:12px;">Amulet Anoints (Distilled Emotions)</span>
+              <span class="section-kicker" style="font-size:12px;">Amulet Anoints (Liquid Emotions)</span>
               <span class="dim" style="font-size:11px;">${(activeGuidePack && activeGuidePack.tree && activeGuidePack.tree.bisAnoint && activeGuidePack.tree.bisAnoint.name)
                 ? `Guide BIS: ${escHtml(activeGuidePack.tree.bisAnoint.name)}${(activeGuidePack.tree.budgetAnoint && activeGuidePack.tree.budgetAnoint.name) ? ` (Budget: ${escHtml(activeGuidePack.tree.budgetAnoint.name)})` : ""}`
                 : (isArcMercBuild() ? "ARC v2.0 BIS: Crushing Verdict (Budget: Heavy Ammunition)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : ""))}</span>

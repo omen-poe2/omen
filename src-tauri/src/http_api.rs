@@ -4177,6 +4177,9 @@ fn parse_poe2_gem_clipboard(raw: &str) -> Result<ParsedGemClipboard, String> {
             // Combat Frenzy, Emergency Reload) copy with `Item Class: Skill Gems` and a tag line
             // directly under the name — mark them as buff/spirit so they never steal `clear` role!
             let tags: Vec<&str> = lo.split(',').map(|t| t.trim()).collect();
+            if tags.iter().any(|t| *t == "support") {
+                is_support = true;
+            }
             let has_persistent_or_herald = tags
                 .iter()
                 .any(|t| *t == "persistent" || *t == "herald" || *t == "aura" || *t == "mark" || *t == "curse");

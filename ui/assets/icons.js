@@ -136,6 +136,15 @@
     if (k.includes("isolation") || k === "silver" || k === "silver-gold") {
       return { main: "#cfc3a6", hi: "#ece3cc", deep: "#6b624f", facet: "#faf6eb" };
     }
+    if (k.includes("melancholy")) {
+      return { main: "#5c6ea8", hi: "#879ad4", deep: "#273154", facet: "#c5d1f5" };
+    }
+    if (k.includes("ferocity")) {
+      return { main: "#b83232", hi: "#e06060", deep: "#5c1414", facet: "#f7b5b5" };
+    }
+    if (k.includes("contempt")) {
+      return { main: "#9e7438", hi: "#cfa261", deep: "#4d3515", facet: "#f0d4a8" };
+    }
     // Default: Greed (Burnished Wraeclast Gold)
     return { main: "#c89e4f", hi: "#e8c57b", deep: "#6d5120", facet: "#f7e3b7" };
   }

@@ -1518,6 +1518,52 @@ local function lookup_gem_by_game_id(b, gameId)
     return nil
 end
 
+-- v7.0.9: Deterministic gem resolver that handles PoE 2 1.0 duplicate-name gems where
+-- PoB2's FindSkillGem returns "Ambiguous gem name" (e.g. Skeletal Sniper, Elemental Penetration)
+-- AND disambiguates Active vs Support gems sharing a name (e.g. Unleash Support vs Staff Unleash).
+local function resolve_gem_by_name_safe(b, gName, preferSupport)
+    if not gName or not gName:match("%S") then return nil end
+    local lo = gName:lower()
+    local exactMatches = {}
+    for _, gd in pairs((b and b.data and b.data.gems) or {}) do
+        if type(gd) == "table" and type(gd.name) == "string" and gd.name:lower() == lo then
+            local ge = gd.grantedEffect
+            local isItemOrTree = (gd.uniqueTriggered == true)
+                or (ge and (ge.fromItem == true or ge.fromTree == true))
+            if not isItemOrTree then
+                exactMatches[#exactMatches + 1] = gd
+            end
+        end
+    end
+    if #exactMatches > 0 then
+        local function is_sup_gem(gd)
+            return (type(gd.tags) == "table" and gd.tags.support == true) or gd.gemType == "Support"
+        end
+        local function rank_gem(gd)
+            local score = 0
+            if preferSupport ~= nil and is_sup_gem(gd) == preferSupport then
+                score = score + 100
+            end
+            local idLo = tostring(gd.id or ""):lower()
+            local gidLo = tostring(gd.gameId or ""):lower()
+            local cleanName = lo:gsub("[^a-z0-9]", "")
+            if cleanName ~= "" and (gidLo:find(cleanName, 1, true) or idLo:find(cleanName, 1, true)) then
+                score = score + 25
+            end
+            if (gd.Tier or 0) > 0 then score = score + 5 end
+            return score
+        end
+        table.sort(exactMatches, function(a, c)
+            local ra, rc = rank_gem(a), rank_gem(c)
+            if ra ~= rc then return ra > rc end
+            return tostring(a.id or "") < tostring(c.id or "")
+        end)
+        return exactMatches[1]
+    end
+    local _, found = b.skillsTab:FindSkillGem(gName)
+    return found
+end
+
 function ARC_BRIDGE.sync_character(req)
     local t0 = GetTime()
     req = type(req) == "table" and req or {}
@@ -1692,14 +1738,13 @@ function ARC_BRIDGE.sync_character(req)
                     gemList = {},
                 }
                 if type(groupReq.gems) == "table" then
-                    for _, g in ipairs(groupReq.gems) do
+                    for gIdx, g in ipairs(groupReq.gems) do
                         if type(g) == "table" then
                             local gGameId = opt_str(g.gameId)
                             local gName = opt_str(g.name)
                             local gemData = gGameId and lookup_gem_by_game_id(b, gGameId) or nil
                             if not gemData and gName and gName:match("%S") then
-                                local _, found = b.skillsTab:FindSkillGem(gName)
-                                gemData = found
+                                gemData = resolve_gem_by_name_safe(b, gName, gIdx > 1)
                             end
                             local reqLvl = opt_num(g.level)
                             local gemLevel = 10
@@ -3176,20 +3221,20 @@ local PURE_RES_PRIORITY = {
 local function mod_priority_score(text)
     local lo = text:lower()
     if PURE_RES_PRIORITY[lo] then return 125 end
-    if lo:find("more spell damage") then return 122 end
+    if lo:find("more spell damage") or lo:find("more spell .* damage") then return 122 end
     if lo:find("^adds # to # .* damage") then return 122 end
     if lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then return 121 end
     if lo == "# to maximum life" or lo:find("^# to maximum energy shield") then return 120 end
     if lo:find("increased movement speed") or lo:find("increased attack speed") or lo:find("increased cast speed") or lo:find("increased skill speed") then return 118 end
     if lo:find("level of all") then return 116 end
-    if lo:find("increased spell damage") or lo:find("increased elemental damage") or lo:find("increased chaos damage") or lo:find("gain #% of damage as extra") then return 115 end
-    if lo:find("critical hit chance") or lo:find("critical damage bonus") then return 114 end
+    if lo:find("increased spell damage") or lo:find("increased elemental damage") or lo:find("increased chaos damage") or lo:find("gain #% of damage as extra") or lo:find("damage with bow skills") or lo:find("additional projectile") or lo:find("additional bolt") then return 115 end
+    if lo:find("critical hit chance") or lo:find("critical .*damage bonus") then return 114 end
     if lo:find("allies in your presence") or lo:find("minion") then return 112 end
     if lo:find("resistance") then return 105 end
-    if lo:find("maximum life") or lo:find("energy shield") then return 98 end
+    if lo:find("maximum life") or lo:find("energy shield") or lo:find("runic ward") then return 98 end
     if lo:find("physical damage") or lo:find("lightning damage") or lo:find("cold damage") or lo:find("fire damage") or lo:find("chaos damage") then return 94 end
     if lo:find("evasion") or lo:find("armour") or lo:find("spirit") or lo:find("deflect") or lo:find("block chance") then return 90 end
-    if lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") then return 84 end
+    if lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") or lo:find("all attributes") then return 84 end
     if lo:find("mana") or lo:find("rarity") then return 60 end
     return 10
 end
@@ -4090,11 +4135,13 @@ function ARC_BRIDGE.compute_node_power(req)
                     local specNode = lnid and b.spec.nodes[lnid]
                     if specNode and not allocNodes[lnid] and not granted[lnid] and visitedDist[lnid] == nil then
                         local ascOk = (not specNode.ascendancyName) or (specNode.ascendancyName == curAsc)
-                        if ascOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" and specNode.type ~= "Socket" then
+                        if ascOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" then
+                            -- v7.0.9: Traverse THROUGH pass-through Jewel Sockets (16 multi-connection sockets in 1.0)
+                            -- while keeping bare empty Sockets out of targetMap!
                             visitedDist[lnid] = hop
                             parentOf[lnid] = fNid
                             nextFrontier[lnid] = specNode
-                            if hop <= 2 or specNode.type == "Notable" or specNode.type == "Keystone" then
+                            if specNode.type ~= "Socket" and (hop <= 2 or specNode.type == "Notable" or specNode.type == "Keystone") then
                                 targetMap[lnid] = specNode
                             end
                         end
@@ -4652,13 +4699,18 @@ function ARC_BRIDGE.export_tree_atlas()
     }
 end
 
--- v5.2.2: Export complete deduplicated PoE 2 Skill, Spirit & Support Gem catalog from live PoB2 data
+-- v5.2.2 / v7.0.9: Export complete deduplicated PoE 2 Skill, Spirit & Support Gem catalog from live PoB2 data
+-- Filters out item/tree/unique-triggered skills (e.g. Staff-only Unleash, UniqueEarthboundTriggeredSpark)
+-- and keys by `name|isSup` so Active & Support gems sharing a name never overwrite each other!
 function ARC_BRIDGE.list_gems()
     local b = __mainObject__.main.modes["BUILD"]
     local rawGems = (b and b.data and b.data.gems) or {}
-    local byName = {}
+    local byKey = {}
     for _, g in pairs(rawGems) do
-        if type(g) == "table" and type(g.name) == "string" and g.name ~= "" then
+        local ge = type(g) == "table" and g.grantedEffect or nil
+        local isItemOrTree = (type(g) == "table")
+            and ((g.uniqueTriggered == true) or (ge and (ge.fromItem == true or ge.fromTree == true)))
+        if type(g) == "table" and not isItemOrTree and type(g.name) == "string" and g.name ~= "" then
             local nm = g.name
             local lo = string.lower(nm)
             local tags = type(g.tags) == "table" and g.tags or {}
@@ -4675,9 +4727,10 @@ function ARC_BRIDGE.list_gems()
                 else col = "b" end
             end
             local tier = safe_u32(g.Tier or 0)
-            local existing = byName[lo]
+            local dedupKey = lo .. "|" .. (isSup and "sup" or "act")
+            local existing = byKey[dedupKey]
             if not existing or (tier > 0 and existing.tier == 0) then
-                byName[lo] = {
+                byKey[dedupKey] = {
                     name = nm,
                     isSupport = isSup,
                     isSpirit = isSp,
@@ -4690,10 +4743,13 @@ function ARC_BRIDGE.list_gems()
         end
     end
     local out = {}
-    for _, v in pairs(byName) do
+    for _, v in pairs(byKey) do
         out[#out + 1] = v
     end
-    table.sort(out, function(a, c) return a.name < c.name end)
+    table.sort(out, function(a, c)
+        if a.name ~= c.name then return a.name < c.name end
+        return (a.isSupport and 1 or 0) < (c.isSupport and 1 or 0)
+    end)
     return {
         ok = true,
         gems = out,
@@ -7138,7 +7194,9 @@ function ARC_BRIDGE.analyze_craft(req)
     local lockoutTagsList = {}
 
     for k, v in pairs(item.base.tags or {}) do
-        if v then
+        -- v7.0.9: Strip Breach Genesis Tree tags (`genesis_tree_*`) from normal orb crafting pools
+        -- so normal Rings/Belts never report Genesis Tree caster/minion mods (+1 Spell on Ring, flat ES on Belt)!
+        if v and not (type(k) == "string" and k:match("^genesis_tree_")) then
             effectiveTags[k] = true
             if type(k) == "string" and k:match("^no_") then
                 lockoutTagsSet[k] = true

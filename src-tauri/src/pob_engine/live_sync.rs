@@ -251,6 +251,18 @@ fn normalize_gem_key(s: &str) -> String {
 pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
     let norm = normalize_gem_key(game_id);
 
+    // 165-Spirit & 120-Spirit & 90-Spirit Skeletal Minions (verified against PoE 2 1.0 Data/Skills/act_int.lua)
+    if norm.contains("skeletalbrute") || norm.contains("summonskeletalbrutes") {
+        return Some(165);
+    }
+    if norm.contains("skeletalfrostmage")
+        || norm.contains("summonskeletalfrostmages")
+        || norm.contains("skeletalstormmage")
+        || norm.contains("summonskeletalstormmages")
+    {
+        return Some(120);
+    }
+
     // 100-Spirit persistent buffs & Meta triggers (verified against PoE 2 1.0 Data/Skills/*.lua)
     if norm.contains("castoncrit")
         || norm.contains("castondodge")
@@ -259,8 +271,19 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         || norm.contains("trinity")
         || norm.contains("rhoamount")
         || norm.contains("eternalrage")
+        || norm.contains("deadringer")
     {
         return Some(100);
+    }
+
+    if norm.contains("skeletalarsonist")
+        || norm.contains("summonskeletalarsonists")
+        || norm.contains("skeletalreaver")
+        || norm.contains("summonskeletalreavers")
+        || norm.contains("skeletalsniper")
+        || norm.contains("summonskeletalsnipers")
+    {
+        return Some(90);
     }
 
     // 30-Spirit persistent buffs & Meta triggers (check Cast on Minion Death before generic Cast on!)
@@ -293,11 +316,26 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         || norm.contains("defiancebanner")
         || norm.contains("dreadbanner")
         || norm.contains("warbanner")
+        || norm.contains("trailofcaltrops")
+        || norm.contains("barrierinvocation")
+        || norm.contains("ravenousswarm")
+        || norm.contains("reapersinvocation")
+        || norm.contains("jaggededge")
+        || norm.contains("scrapcollector")
+        || norm.contains("spiritsofsolerai")
+        || norm.contains("briarpatch")
+        || norm.contains("savagefury")
+        || norm.contains("arcaneparry")
+        || norm.contains("seethingmetal")
+        || norm.contains("explosivetransmutation")
+        || norm.contains("leylines")
+        || norm.contains("remnantsofkalguur")
+        || norm.contains("verisiummanifestation")
     {
         return Some(30);
     }
 
-    // 60-Spirit persistent buffs & Meta triggers (verified against PoE 2 1.0 Data/Skills/*.lua)
+    // 60-Spirit persistent buffs, Minions & Meta triggers (verified against PoE 2 1.0 Data/Skills/*.lua)
     let is_plain_sacrifice = norm == "sacrifice"
         || norm == "sacrificeplayer"
         || norm.ends_with("skillgemsacrifice");
@@ -309,6 +347,12 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         || norm.contains("projectedmirage")
         || norm.contains("miragearcher")
         || norm.contains("blasphemy")
+        || norm.contains("skeletalcleric")
+        || norm.contains("summonskeletalclerics")
+        || norm.contains("skeletalwarrior")
+        || norm.contains("summonskeletalwarriors")
+        || norm.contains("cloakofdarkness")
+        || norm.contains("grimbargain")
         || (norm.contains("blink") && !norm.contains("sand"))
         || (norm.contains("caston")
             && !norm.contains("castonblock")
@@ -365,10 +409,20 @@ pub fn support_spirit_cost_for_id(game_id_or_name: &str) -> (i32, f64) {
     if norm.contains("deadlyherald") {
         return (20, 1.0);
     }
-    if norm.contains("atmosphericmana") {
+    if norm.contains("seraphsheart") {
+        return (45, 1.0);
+    }
+    if norm.contains("atmosphericmana")
+        || norm.contains("arbitersreach")
+        || norm.contains("herdeclaration")
+        || norm.contains("tangmazusthurible")
+    {
         return (30, 1.0);
     }
-    if norm.contains("refraction") || norm.contains("subjugation") {
+    if norm.contains("refraction")
+        || norm.contains("subjugation")
+        || norm.contains("healingrunes")
+    {
         return (10, 1.0);
     }
 
@@ -378,6 +432,9 @@ pub fn support_spirit_cost_for_id(game_id_or_name: &str) -> (i32, f64) {
     }
     if norm.contains("hulkingminions") {
         return (0, 1.30);
+    }
+    if norm.contains("cathasbrilliance") {
+        return (0, 1.25);
     }
     if norm.contains("profusion")
         || norm.contains("findweakness")

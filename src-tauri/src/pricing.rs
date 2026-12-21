@@ -1314,6 +1314,7 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
         || name.starts_with("orb of ")
         || name == "mirror of kalandra"
         || name.contains("distilled ")
+        || name.contains("liquid ")
         || name.contains("catalyst")
         || name.contains("prism")
         || name.contains("bauble")

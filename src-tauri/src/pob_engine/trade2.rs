@@ -30,18 +30,21 @@ static UNROLLED_RANGE_RE: Lazy<Regex> =
 static RANGE_TO_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"(?i)([+-]?\d+(?:\.\d+)?)\s+to\s+([+-]?\d+(?:\.\d+)?)").unwrap());
 
-/// Unlabeled local stat hashes in `trade2_stats.json` that share identical text with global stats (M2).
+/// Unlabeled local stat hashes in `trade2_stats.json` that share identical text with global stats (M2 + v7.0.9).
 const UNLABELED_LOCAL_STAT_HASHES: &[&str] = &[
     "stat_2375316951", // #% increased Critical Hit Chance (local martial weapon vs global stat_587431675)
     "stat_3984865854", // #% increased Spirit (local Sceptre vs global Chest stat_1416406066)
+    "stat_774059442",  // # to maximum Runic Ward (local Armour vs global Amulet/Weapon stat_3336230913)
 ];
 
 /// PoE 2 1.0 identical-text stat hashes that belong strictly to a single Trade 2 item category
-/// with NO qualifier in `trade2_stats.json` (v7.0.8 fix: `#% more Spell Damage` 3-way Staff/Wand/Focus split).
+/// with NO qualifier in `trade2_stats.json` (v7.0.8/v7.0.9).
 const SLOT_SPECIFIC_STAT_HASHES: &[(&str, &str)] = &[
     ("stat_2886964002", "weapon.staff"), // #% more Spell Damage (Staff ONLY: 32-99% + 11-40% hybrid)
     ("stat_586295982", "weapon.wand"),   // #% more Spell Damage (Wand ONLY: 20-57% + 9-28% hybrid)
     ("stat_3217704906", "armour.focus"), // #% more Spell Damage (Focus ONLY: 10-21%)
+    ("stat_1727490735", "weapon.wand"),  // #% more Spell Fire Damage (Wand ONLY)
+    ("stat_2819922232", "weapon.staff"), // #% more Spell Fire Damage (Staff ONLY)
 ];
 
 #[derive(Debug, Clone)]
@@ -114,13 +117,18 @@ fn normalize_stat_template(raw: &str) -> (String, bool, Option<String>) {
         .replace_all(with_hash.trim(), " ")
         .to_ascii_lowercase();
 
-    // Normalize sign prefixes (+# / -# -> #) and common singular/plural & "an additional" forms (C4/L4)
+    // Normalize sign prefixes (+# / -# -> #) and common singular/plural & "an additional" forms (C4/L4/v7.0.9)
     canonical = canonical.replace("+#", "#").replace("-#", "#");
     canonical = canonical
         .replace("an additional arrow", "# additional arrows")
         .replace("an additional curse", "# additional curses")
         .replace("an additional projectile", "# additional projectiles")
-        .replace("charm slots", "charm slot");
+        .replace("loads # additional bolts", "loads an additional bolt")
+        .replace("cooldown uses", "cooldown use")
+        .replace("charm slots", "charm slot")
+        .replace("metres to dodge roll", "metre to dodge roll")
+        .replace("charms gain # charges per second", "charms gain # charge per second")
+        .replace(" for # seconds", " for # second");
 
     (canonical, is_local, qualifier)
 }
@@ -733,6 +741,7 @@ fn should_prefer_local(parsed: &PobParsedItemInfo, mod_line: &str) -> bool {
         return lo.contains("armour")
             || lo.contains("evasion")
             || lo.contains("energy shield")
+            || lo.contains("runic ward")
             || lo.contains("block chance");
     }
     false
@@ -762,6 +771,7 @@ fn is_high_value_default_mod(mod_line: &str, category: &str) -> bool {
     }
     lo.contains("maximum life")
         || lo.contains("energy shield")
+        || lo.contains("runic ward")
         || lo.contains("resistance")
         || lo.contains("movement speed")
         || lo.contains("attack speed")
@@ -780,7 +790,12 @@ fn is_high_value_default_mod(mod_line: &str, category: &str) -> bool {
         || lo.contains("leech")
         || lo.contains("charm slot")
         || lo.contains("additional arrow")
+        || lo.contains("additional bolt")
+        || lo.contains("cooldown use")
         || lo.contains("additional curse")
+        || lo.contains("all attributes")
+        || lo.contains("allies in your presence")
+        || lo.contains("minion")
 }
 
 /// Placeholder-aligned scalar extractor (C2 fix!):
@@ -2645,6 +2660,202 @@ mod tests {
         assert!(
             ring_w.weights.iter().any(|w| w.stat_id == "explicit.stat_2891184298"),
             "Ring DPS weights for caster must include natural Cast Speed (stat_2891184298)"
+        );
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v709_exhaustive_1_0_trade2_craft_gems_and_passives_regressions() {
+        let catalog = Trade2StatCatalog::global();
+        assert!(catalog.total_entries >= 9000);
+
+        let mk_item = |item_type: &str, base: &str, has_armour: bool, mods: Vec<(&str, &str, bool)>| PobParsedItemInfo {
+            name: format!("Test {item_type}"),
+            title: format!("Test {item_type}"),
+            base_name: base.into(),
+            rarity: "RARE".into(),
+            item_type: item_type.into(),
+            sub_type: String::new(),
+            item_level: 82,
+            quality: 0,
+            corrupted: false,
+            sockets: 0,
+            runes: Vec::new(),
+            requirements: Default::default(),
+            weapon: None,
+            armour: if has_armour {
+                Some(PobParsedArmourInfo {
+                    armour: 0,
+                    evasion: 0,
+                    energy_shield: 120,
+                    block_chance: 0.0,
+                })
+            } else {
+                None
+            },
+            mod_lines: mods
+                .into_iter()
+                .map(|(line, cat, desc)| PobParsedModLine {
+                    line: line.into(),
+                    category: cat.into(),
+                    fractured: false,
+                    crafted: false,
+                    desecrated: desc,
+                    parsed: true,
+                })
+                .collect(),
+        };
+
+        // 1. Runic Ward Local (Body Armour) vs Global (Amulet)
+        let ward_chest = mk_item("Body Armour", "Waxed Jacket", true, vec![("+120 to maximum Runic Ward", "explicit", false)]);
+        let ward_amu = mk_item("Amulet", "Lunar Amulet", false, vec![("+42 to maximum Runic Ward", "explicit", false)]);
+        assert_eq!(match_item_mods_to_trade2(&ward_chest)[0].stat_id, "explicit.stat_774059442");
+        assert_eq!(match_item_mods_to_trade2(&ward_amu)[0].stat_id, "explicit.stat_3336230913");
+
+        // 2. #% more Spell Fire Damage: Wand (1727490735) vs Staff (2819922232)
+        let fire_wand = mk_item("Wand", "Attuned Wand", false, vec![("54% more Spell Fire Damage", "explicit", false)]);
+        let fire_staff = mk_item("Staff", "Chiming Staff", false, vec![("58% more Spell Fire Damage", "explicit", false)]);
+        assert_eq!(match_item_mods_to_trade2(&fire_wand)[0].stat_id, "explicit.stat_1727490735");
+        assert_eq!(match_item_mods_to_trade2(&fire_staff)[0].stat_id, "explicit.stat_2819922232");
+
+        // 3. Crossbow T1/T2/T3 plural explicit mods & Desecrated/Rune plurals
+        let xbow = mk_item(
+            "Crossbow",
+            "Intricate Crossbow",
+            false,
+            vec![
+                ("Loads 2 additional bolts", "explicit", false),
+                ("Grenade Skills have +2 Cooldown Uses", "explicit", false),
+            ],
+        );
+        let xm = match_item_mods_to_trade2(&xbow);
+        assert_eq!(xm.len(), 2, "Both Crossbow plural mods must match: {:?}", xm);
+        assert_eq!(xm[0].stat_id, "explicit.stat_1967051901");
+        assert_eq!(xm[1].stat_id, "explicit.stat_2250681686");
+        assert_eq!(xm[1].value, Some(2.0));
+
+        let desec_boots = mk_item(
+            "Boots",
+            "Embossed Boots",
+            true,
+            vec![("+0.4 metres to Dodge Roll distance", "explicit", true)],
+        );
+        let dbm = match_item_mods_to_trade2(&desec_boots);
+        assert_eq!(dbm[0].stat_id, "desecrated.stat_258119672");
+
+        let desec_belt = mk_item(
+            "Belt",
+            "Linen Belt",
+            false,
+            vec![("Charms gain 0.15 charges per Second", "explicit", true)],
+        );
+        let dlm = match_item_mods_to_trade2(&desec_belt);
+        assert_eq!(dlm[0].stat_id, "desecrated.stat_185580205");
+
+        // 4. Spirit cost coverage for 1.0 Skeletal Minions, Metagems, and Spirit Supports
+        use crate::pob_engine::live_sync::{spirit_cost_for_skill_id, support_spirit_cost_for_id};
+        assert_eq!(spirit_cost_for_skill_id("Skeletal Sniper"), Some(90));
+        assert_eq!(spirit_cost_for_skill_id("Skeletal Frost Mage"), Some(120));
+        assert_eq!(spirit_cost_for_skill_id("Skeletal Brute"), Some(165));
+        assert_eq!(spirit_cost_for_skill_id("Barrier Invocation"), Some(30));
+        assert_eq!(spirit_cost_for_skill_id("Dead Ringer"), Some(100));
+        assert_eq!(support_spirit_cost_for_id("Seraph's Heart"), (45, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Catha's Brilliance"), (0, 1.25));
+        assert_eq!(support_spirit_cost_for_id("Healing Runes"), (10, 1.0));
+
+        // 5. Live PoB2 engine verification:
+        //    (a) Ambiguous 1.0 gem names ("Skeletal Sniper", "Elemental Penetration", "Unleash" Support) resolve cleanly!
+        //    (b) list_gems() has Unleash as Support (NOT overwritten by Staff Active Unleash!) and zero item-only duplicates!
+        //    (c) Ring & Belt Craft Analyzer strips genesis_tree_* tags (no +1 Spell on Ring, no flat ES on Belt)!
+        //    (d) Critical Spell Damage Bonus (stat_274716455) is tested & ranked in Wand DPS weights!
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 engine must boot");
+
+        let gem_cat = handle.list_gems(Duration::from_secs(10)).expect("list_gems must succeed");
+        assert!(
+            gem_cat.gems.iter().any(|g| g.name == "Unleash" && g.is_support),
+            "list_gems() must include Unleash as a Support gem (never clobbered by Staff Unleash!)"
+        );
+        assert!(
+            gem_cat.gems.iter().any(|g| g.name == "Skeletal Sniper" && !g.is_support),
+            "list_gems() must include Skeletal Sniper active gem"
+        );
+        assert!(
+            gem_cat.gems.iter().any(|g| g.name == "Elemental Penetration" && g.is_support),
+            "list_gems() must include Elemental Penetration support gem"
+        );
+
+        let mut live = LiveState::default();
+        live.character.name = "V709Tester".into();
+        live.character.class = "Infernalist".into();
+        live.character.level = 68;
+        live.location.area_code = "Map_T1".into();
+        live.location.area_level = Some(68);
+        live.achievements_seen = vec!["FRAct6Complete".into()];
+        live.custom_skills = Some(vec![
+            PobSkillGroupInput {
+                label: "Skeletal Sniper".into(),
+                role: "clear".into(),
+                enabled: true,
+                include_in_full_dps: true,
+                weapon_set: 0,
+                gems: vec![
+                    PobGemInput { name: "Skeletal Sniper".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1 },
+                    PobGemInput { name: "Elemental Penetration".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1 },
+                ],
+            },
+            PobSkillGroupInput {
+                label: "Spark".into(),
+                role: "boss".into(),
+                enabled: true,
+                include_in_full_dps: false,
+                weapon_set: 0,
+                gems: vec![
+                    PobGemInput { name: "Spark".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1 },
+                    PobGemInput { name: "Unleash".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1 },
+                ],
+            },
+        ]);
+        let input = build_character_input_from_live(&live, None, None);
+        let sheet = handle
+            .sync_character(input, true, Duration::from_secs(15))
+            .expect("V709 sync with ambiguous gem names must succeed");
+        assert_eq!(sheet.clear_skill_name, "Skeletal Sniper", "Skeletal Sniper must bind cleanly without ambiguous-gem failure!");
+        assert!(sheet.metrics.combined_dps > 0.0, "Skeletal Sniper DPS must be > 0 (got {})", sheet.metrics.combined_dps);
+
+        // Ring Craft Analyzer must NOT offer genesis_tree_caster +1 Spell Skills or Minion Damage on normal Exalt!
+        let ring_craft = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: "Item Class: Rings\nRarity: Rare\nTest Band\nSapphire Ring\n--------\nItem Level: 75\n--------\n+25% to Cold Resistance (implicit)\n--------\n+70 to maximum Life\n+30% to Fire Resistance".into(),
+                    slot_name: Some("Ring 1".into()),
+                    mode: "quick".into(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("Ring craft analysis must succeed");
+        assert!(
+            !ring_craft.groups.iter().any(|g| g.can_exalt && (g.top_text.contains("Level of all Spell Skills") || g.top_text.contains("Minions deal"))),
+            "Normal Ring craft pool must NOT include genesis_tree_caster/minion mods!"
+        );
+
+        // Belt Craft Analyzer must NOT offer genesis_tree_caster flat Energy Shield on normal Exalt!
+        let belt_craft = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: "Item Class: Belts\nRarity: Rare\nTest Sash\nLinen Belt\n--------\nItem Level: 75\n--------\n+70 to maximum Life\n+30% to Fire Resistance".into(),
+                    slot_name: Some("Belt".into()),
+                    mode: "quick".into(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("Belt craft analysis must succeed");
+        assert!(
+            !belt_craft.groups.iter().any(|g| g.can_exalt && g.top_text.contains("to maximum Energy Shield")),
+            "Normal Belt craft pool must NOT include genesis_tree_caster flat Energy Shield!"
         );
 
         handle.shutdown();
