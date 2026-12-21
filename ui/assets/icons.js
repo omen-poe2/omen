@@ -1,35 +1,531 @@
 /* ==========================================================================
-   ARC Overdrive v4 — Bespoke Wraeclast Forged SVG Icon & Silhouette Library
-   Zero emojis, zero external CDNs — crisp vector ARPG iconography
+   Omen v7.0 — Path of Exile 2 Wraeclast Obsidian & Burnished Gold Icon Library
+   Zero emojis, zero external CDNs — authentic dark-fantasy ARPG vector craft
+   Backward-compatible exports: window.ARC_ICONS, window.ICONS, window.OMEN_ICONS
    ========================================================================== */
-window.ARC_ICONS = (() => {
+(() => {
+  let _uid = 0;
+  const nextId = (prefix) => `${prefix}_${++_uid}`;
+
+  const escAttr = (val) =>
+    String(val == null ? "" : val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
   const svg = (d, cls = "ico", vb = "0 0 24 24") =>
     `<svg class="${cls}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-  return {
-    crest: `<svg class="brand-crest" viewBox="0 0 32 32" fill="none" aria-hidden="true">
-      <path d="M16 2.5L28 8v9.2c0 6.7-5 10.6-12 12.8C9 27.8 4 23.9 4 17.2V8L16 2.5z" fill="#171411" stroke="#c8a45d" stroke-width="1.5"/>
-      <path d="M16 5.5L25 9.6v7.4c0 5.1-3.8 8.2-9 10-5.2-1.8-9-4.9-9-10V9.6L16 5.5z" stroke="#6f5a34" stroke-width="0.9"/>
-      <path d="M10.5 11.5L21.5 20.5M21.5 11.5L10.5 20.5M16 8.5v15" stroke="#e5c687" stroke-width="1.6" stroke-linecap="round"/>
-      <circle cx="16" cy="15.8" r="2.3" fill="#c8a45d"/>
+  // Omen Forged Wraeclast Astrolabe Emblem (Obsidian Steel · Burnished Gold · Sapphire · Amethyst)
+  function brandCrest() {
+    const gRing = nextId("omenCrestRing");
+    const gCore = nextId("omenCrestCore");
+    const gBg = nextId("omenCrestBg");
+    return `<svg class="brand-crest" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="${gBg}" cx="50%" cy="42%" r="58%">
+          <stop offset="0%" stop-color="#1b1f2c"/>
+          <stop offset="65%" stop-color="#0f121a"/>
+          <stop offset="100%" stop-color="#06080c"/>
+        </radialGradient>
+        <linearGradient id="${gRing}" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e8c57b"/>
+          <stop offset="56%" stop-color="#c89e4f"/>
+          <stop offset="100%" stop-color="#7f622d"/>
+        </linearGradient>
+        <linearGradient id="${gCore}" x1="12" y1="9" x2="24" y2="27" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e8c57b"/>
+          <stop offset="54%" stop-color="#5b9ee6"/>
+          <stop offset="100%" stop-color="#9d7ce0"/>
+        </linearGradient>
+      </defs>
+      <circle cx="18" cy="18" r="16.2" fill="url(#${gBg})" stroke="url(#${gRing})" stroke-width="1.45"/>
+      <circle cx="18" cy="18" r="12.9" stroke="#c89e4f" stroke-opacity="0.36" stroke-width="0.85" stroke-dasharray="1.6 3.4"/>
+      <ellipse cx="18" cy="18" rx="11.6" ry="5.4" transform="rotate(-32 18 18)" stroke="#5b9ee6" stroke-opacity="0.52" stroke-width="0.9"/>
+      <ellipse cx="18" cy="18" rx="11.6" ry="5.4" transform="rotate(32 18 18)" stroke="#9d7ce0" stroke-opacity="0.44" stroke-width="0.85"/>
+      <path d="M18 2.2v2.7M18 31.1v2.7M2.2 18h2.7M31.1 18h2.7" stroke="#e8c57b" stroke-width="1.25" stroke-linecap="round"/>
+      <path d="M7.2 7.2l1.6 1.6M27.2 27.2l1.6 1.6M28.8 7.2l-1.6 1.6M8.8 27.2l-1.6 1.6" stroke="#c89e4f" stroke-opacity="0.55" stroke-width="0.95" stroke-linecap="round"/>
+      <path d="M18 8.2L24.2 18L18 27.8L11.8 18L18 8.2Z" fill="#0b0e15" stroke="url(#${gCore})" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M12.8 18C14.7 15.3 21.3 15.3 23.2 18C21.3 20.7 14.7 20.7 12.8 18Z" fill="#5b9ee6" fill-opacity="0.16" stroke="#84bafa" stroke-width="1.0" stroke-linejoin="round"/>
+      <circle cx="18" cy="18" r="2.1" fill="#e8c57b"/>
+      <circle cx="18" cy="18" r="0.85" fill="#fff7e2"/>
+    </svg>`;
+  }
+
+  // Lightweight Engraved Wraeclast Astrolabe Backdrop SVG (60fps GPU rotation!)
+  // Uses stroke-dasharray circles so precision degree ticks render in ~14 primitives total.
+  function astrolabeBackdrop() {
+    const gBrass = nextId("omenAstBrass");
+    const gSapphire = nextId("omenAstSapphire");
+    return `<svg class="omen-astrolabe-svg" viewBox="0 0 1200 1200" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gBrass}" x1="120" y1="120" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e8c57b" stop-opacity="0.40"/>
+          <stop offset="52%" stop-color="#c89e4f" stop-opacity="0.24"/>
+          <stop offset="100%" stop-color="#5b9ee6" stop-opacity="0.22"/>
+        </linearGradient>
+        <linearGradient id="${gSapphire}" x1="260" y1="920" x2="940" y2="280" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.24"/>
+          <stop offset="55%" stop-color="#c89e4f" stop-opacity="0.22"/>
+          <stop offset="100%" stop-color="#9d7ce0" stop-opacity="0.20"/>
+        </linearGradient>
+      </defs>
+      <!-- Static Forged Brass Crosshair Guide Axes -->
+      <g opacity="0.24" stroke="#c89e4f" stroke-width="0.75">
+        <line x1="20" y1="600" x2="1180" y2="600" stroke-opacity="0.38"/>
+        <line x1="600" y1="20" x2="600" y2="1180" stroke-opacity="0.38"/>
+        <line x1="176" y1="176" x2="1024" y2="1024" stroke-opacity="0.20" stroke-dasharray="3 9"/>
+        <line x1="1024" y1="176" x2="176" y2="1024" stroke-opacity="0.20" stroke-dasharray="3 9"/>
+      </g>
+      <!-- Outer Rotating Burnished Brass Degree Dial -->
+      <g class="omen-astrolabe-wheel">
+        <circle cx="600" cy="600" r="552" stroke="url(#${gBrass})" stroke-width="1.2"/>
+        <circle cx="600" cy="600" r="538" stroke="#c89e4f" stroke-opacity="0.26" stroke-width="8" stroke-dasharray="1.3 12.78"/>
+        <circle cx="600" cy="600" r="534" stroke="#e8c57b" stroke-opacity="0.34" stroke-width="15" stroke-dasharray="2 91.2"/>
+        <circle cx="600" cy="600" r="516" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1"/>
+        <circle cx="600" cy="600" r="446" stroke="url(#${gSapphire})" stroke-width="0.95" stroke-dasharray="8 14"/>
+        <circle cx="600" cy="600" r="434" stroke="#c89e4f" stroke-opacity="0.16" stroke-width="0.75"/>
+        <!-- Cardinal Diamond Pips -->
+        <path d="M600 40L606 48L600 56L594 48Z" fill="#e8c57b" fill-opacity="0.52"/>
+        <path d="M600 1144L606 1152L600 1160L594 1152Z" fill="#5b9ee6" fill-opacity="0.46"/>
+        <path d="M40 600L48 594L56 600L48 606Z" fill="#c89e4f" fill-opacity="0.50"/>
+        <path d="M1144 600L1152 594L1160 600L1152 606Z" fill="#9d7ce0" fill-opacity="0.44"/>
+      </g>
+      <!-- Inner Counter-Rotating Atlas Geometry Ring -->
+      <g class="omen-astrolabe-wheel-inner">
+        <circle cx="600" cy="600" r="338" stroke="url(#${gSapphire})" stroke-width="1.05"/>
+        <circle cx="600" cy="600" r="326" stroke="#5b9ee6" stroke-opacity="0.18" stroke-width="6" stroke-dasharray="1.2 15.86"/>
+        <polygon points="600,262 839,361 938,600 839,839 600,938 361,839 262,600 361,361" stroke="#c89e4f" stroke-opacity="0.16" stroke-width="0.9"/>
+        <polygon points="600,292 867,446 867,754 600,908 333,754 333,446" stroke="#9d7ce0" stroke-opacity="0.13" stroke-width="0.85"/>
+        <circle cx="600" cy="600" r="214" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="4 10"/>
+        <circle cx="600" cy="600" r="142" stroke="#5b9ee6" stroke-opacity="0.18" stroke-width="0.9"/>
+      </g>
+    </svg>`;
+  }
+
+  // Authentic PoE 2 Distilled Emotion Tier Palette
+  // Greed=Gold, Guilt=Copper, Ire=Crimson, Paranoia=Emerald, Envy=Viridian,
+  // Disgust=Olive, Despair=Sapphire, Fear=Steel-Blue, Suffering=Amethyst, Isolation=Silver-Gold
+  function resolveEmotionPalette(name) {
+    const k = String(name || "greed").toLowerCase().trim();
+    if (k.includes("ire") || k === "crimson" || k === "red") {
+      return { main: "#c94a4a", hi: "#e87a7a", deep: "#681f1f", facet: "#f7baba" };
+    }
+    if (k.includes("guilt") || k === "copper" || k === "unique") {
+      return { main: "#c96e35", hi: "#e59660", deep: "#693312", facet: "#f5c6a3" };
+    }
+    if (k.includes("paranoia") || k === "emerald" || k === "green") {
+      return { main: "#48a870", hi: "#72cf98", deep: "#1d5434", facet: "#b4ebd0" };
+    }
+    if (k.includes("envy") || k === "viridian" || k === "teal") {
+      return { main: "#37967f", hi: "#67c4ad", deep: "#174b3e", facet: "#a8e6d7" };
+    }
+    if (k.includes("disgust") || k === "olive") {
+      return { main: "#8b9b44", hi: "#b5c56b", deep: "#454e1d", facet: "#dae4a4" };
+    }
+    if (k.includes("despair") || k === "sapphire" || k === "blue" || k === "cyan") {
+      return { main: "#5b9ee6", hi: "#84bafa", deep: "#244b78", facet: "#c2defc" };
+    }
+    if (k.includes("fear") || k === "steel" || k === "steel-blue") {
+      return { main: "#6a88b0", hi: "#97b2d6", deep: "#2d3f57", facet: "#c6d7ee" };
+    }
+    if (k.includes("suffering") || k === "amethyst" || k === "violet" || k === "purple") {
+      return { main: "#9d7ce0", hi: "#b89ae8", deep: "#4a337a", facet: "#ded1f7" };
+    }
+    if (k.includes("isolation") || k === "silver" || k === "silver-gold") {
+      return { main: "#cfc3a6", hi: "#ece3cc", deep: "#6b624f", facet: "#faf6eb" };
+    }
+    // Default: Greed (Burnished Wraeclast Gold)
+    return { main: "#c89e4f", hi: "#e8c57b", deep: "#6d5120", facet: "#f7e3b7" };
+  }
+
+  // Crisp Dark-Fantasy 13x13px PoE 2 Distilled Emotion Faceted Crystal Diamond SVG
+  function emotionCrystal(name = "Greed") {
+    const p = resolveEmotionPalette(name);
+    const gBody = nextId("omenEmoBody");
+    const gTop = nextId("omenEmoTop");
+    return `<svg class="omen-emotion-crystal-svg" viewBox="0 0 14 14" width="13" height="13" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gBody}" x1="2" y1="1.5" x2="12" y2="12.5" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="${p.hi}"/>
+          <stop offset="48%" stop-color="${p.main}"/>
+          <stop offset="100%" stop-color="${p.deep}"/>
+        </linearGradient>
+        <linearGradient id="${gTop}" x1="4" y1="1.5" x2="9" y2="7" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="${p.facet}" stop-opacity="0.88"/>
+          <stop offset="100%" stop-color="${p.hi}" stop-opacity="0.16"/>
+        </linearGradient>
+      </defs>
+      <path d="M7 1L12.5 7L7 13L1.5 7L7 1Z" fill="url(#${gBody})" stroke="${p.hi}" stroke-opacity="0.82" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M7 1L9.6 7L7 13L4.4 7L7 1Z" fill="url(#${gTop})"/>
+      <path d="M7 1L4.4 7H1.5L7 1Z" fill="${p.facet}" fill-opacity="0.28"/>
+      <path d="M7 13L9.6 7H12.5L7 13Z" fill="#06080c" fill-opacity="0.34"/>
+      <path d="M1.5 7H12.5M7 1L4.4 7L7 13M7 1L9.6 7L7 13" stroke="${p.facet}" stroke-opacity="0.36" stroke-width="0.55" stroke-linejoin="round"/>
+      <circle cx="7" cy="6.6" r="0.9" fill="${p.facet}" fill-opacity="0.92"/>
+    </svg>`;
+  }
+
+  // Backward-compatible thin alias for oilVial callers (zero regressions)
+  function oilVial(variant = "Greed") {
+    return emotionCrystal(variant);
+  }
+
+  // Authentic PoE 2 28x28 Dark-Fantasy Skill Emblem SVGs (Zero Emojis, Zero Neon!)
+  // Supports exact role keys (rapid, galvanic, shockburst, voltaic, herald, wind,
+  // efficiency, clarity, default) AND live PoE 2 skill / support / notable names.
+  function skillEmblem(nameOrRole = "default") {
+    const k = String(nameOrRole || "default").toLowerCase().trim();
+    const gBg = nextId("omenSkBg");
+    const gMain = nextId("omenSkMain");
+    const gGlow = nextId("omenSkGlow");
+
+    // 1. Shockburst / Grenades / Explosives — Forged Copper-Amber Radial Burst
+    if (k.includes("shockburst") || k.includes("grenade") || k.includes("explos") || k.includes("ember") || k.includes("plasma") || k.includes("burst")) {
+      return `<svg class="omen-skill-emblem is-amber" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#d99b42" stop-opacity="0.40"/>
+            <stop offset="56%" stop-color="#c96e35" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#7a3b14" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="5" y1="5" x2="23" y2="23" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f7e2b2"/>
+            <stop offset="48%" stop-color="#d99b42"/>
+            <stop offset="100%" stop-color="#c96e35"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <circle cx="14" cy="14" r="8.6" stroke="#c96e35" stroke-opacity="0.42" stroke-width="1" stroke-dasharray="2.4 2.4"/>
+        <path d="M14 3.2L16.1 9.5L22.2 6.4L18.4 12.1L24.8 14L18.4 15.9L22.2 21.6L16.1 18.5L14 24.8L11.9 18.5L5.8 21.6L9.6 15.9L3.2 14L9.6 12.1L5.8 6.4L11.9 9.5L14 3.2Z" fill="url(#${gMain})" fill-opacity="0.26" stroke="url(#${gMain})" stroke-width="1.25" stroke-linejoin="round"/>
+        <circle cx="14" cy="14" r="3.3" fill="#d99b42" stroke="#f7e2b2" stroke-width="0.95"/>
+        <circle cx="14" cy="14" r="1.3" fill="#fff7e2"/>
+      </svg>`;
+    }
+
+    // 2. Herald / Storm / Chaos / Void — Muted PoE 2 Breach Amethyst Storm Crest
+    if (k.includes("herald") || k.includes("thunder") || k.includes("storm") || k.includes("attune") || k.includes("volatile") || k.includes("catalyst") || k.includes("void") || k.includes("chaos") || k.includes("curse") || k.includes("hex")) {
+      return `<svg class="omen-skill-emblem is-violet" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="52%" r="50%">
+            <stop offset="0%" stop-color="#9d7ce0" stop-opacity="0.40"/>
+            <stop offset="56%" stop-color="#7c5ec2" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#4c3582" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="7" y1="5" x2="21" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e5dbfa"/>
+            <stop offset="48%" stop-color="#b392eb"/>
+            <stop offset="100%" stop-color="#8766cc"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M8.4 14.8H6.9a3.1 3.1 0 0 1-.4-6.15A4.6 4.6 0 0 1 15.2 6.8a4.1 4.1 0 0 1 6.7 2.5A2.85 2.85 0 0 1 21.1 14.8h-2.1" fill="#9d7ce0" fill-opacity="0.20" stroke="#c8b3f2" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M15.4 10.2L10.3 17.1h3.9l-1.5 6.8L18.9 15.6h-4l.5-5.4Z" fill="url(#${gMain})" stroke="#efe8fc" stroke-opacity="0.82" stroke-width="0.85" stroke-linejoin="round"/>
+        <circle cx="7.4" cy="19.6" r="1" fill="#c8b3f2"/>
+        <circle cx="21.4" cy="18.2" r="0.9" fill="#9d7ce0"/>
+      </svg>`;
+    }
+
+    // 3. Galvanic / Lightning / Arc / Spark — PoE 2 Mana Sapphire & Lightning Bolt
+    if (k.includes("galvanic") || k.includes("lightning") || k.includes("arc") || k.includes("spark") || k.includes("chain") || k.includes("shock")) {
+      return `<svg class="omen-skill-emblem is-cyan" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.42"/>
+            <stop offset="56%" stop-color="#3568a6" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#1c3b61" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="5" y1="4" x2="23" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e3effc"/>
+            <stop offset="46%" stop-color="#84bafa"/>
+            <stop offset="100%" stop-color="#5b9ee6"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M17.2 3.8L8.4 14.3h5.1L11.2 24.2L20.4 12.8h-5.2l2-9Z" fill="url(#${gMain})" fill-opacity="0.32" stroke="url(#${gMain})" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M18.6 10.6L23.2 8.2M9.2 17.2L4.8 19.6M16.2 18.8L20.8 21.2" stroke="#84bafa" stroke-width="1.15" stroke-linecap="round"/>
+        <circle cx="14" cy="13.8" r="1.4" fill="#eef5fc"/>
+      </svg>`;
+    }
+
+    // 4. Voltaic Mark / Sniper / Crit / Cold — PoE 2 Sapphire Reticle
+    if (k.includes("voltaic") || k.includes("mark") || k.includes("reticle") || k.includes("target") || k.includes("sniper") || k.includes("blurred") || k.includes("crit") || k.includes("frost") || k.includes("cold") || k.includes("ice")) {
+      return `<svg class="omen-skill-emblem is-cyan" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.40"/>
+            <stop offset="58%" stop-color="#3568a6" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#1c3b61" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="4" y1="4" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#d7e8fc"/>
+            <stop offset="50%" stop-color="#84bafa"/>
+            <stop offset="100%" stop-color="#437cc2"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <circle cx="14" cy="14" r="8.8" stroke="url(#${gMain})" stroke-width="1.35"/>
+        <circle cx="14" cy="14" r="4.6" fill="#0b111c" stroke="#84bafa" stroke-width="1.15"/>
+        <path d="M14 2.8v4.2M14 21v4.2M2.8 14h4.2M21 14h4.2" stroke="#b3d3fa" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M7.2 7.2l2.1 2.1M20.8 20.8l-2.1-2.1M20.8 7.2l-2.1 2.1M7.2 20.8l2.1-2.1" stroke="#5b9ee6" stroke-opacity="0.60" stroke-width="1" stroke-linecap="round"/>
+        <circle cx="14" cy="14" r="1.7" fill="#e8c57b"/>
+      </svg>`;
+    }
+
+    // 5. Wind Dancer / Evasion / Dexterity — PoE 2 Dex Emerald & Antique Gold Tempest
+    if (k.includes("wind") || k.includes("dancer") || k.includes("gale") || k.includes("evasion") || k.includes("tailwind") || k.includes("mobility") || k.includes("tempest") || k.includes("poison") || k.includes("toxic")) {
+      return `<svg class="omen-skill-emblem is-emerald" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#48a870" stop-opacity="0.38"/>
+            <stop offset="56%" stop-color="#c89e4f" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#1c4a30" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="4" y1="5" x2="24" y2="23" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#e8c57b"/>
+            <stop offset="50%" stop-color="#72cf98"/>
+            <stop offset="100%" stop-color="#48a870"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M6.4 11.4C7.7 6.8 12.6 4.4 17.3 5.8c4.4 1.3 6.8 6 5.4 10.4-1.1 3.5-4.7 5.6-8.4 4.8" stroke="url(#${gMain})" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M21.6 16.6C20.3 21.2 15.4 23.6 10.7 22.2c-4.4-1.3-6.8-6-5.4-10.4 1.1-3.5 4.7-5.6 8.4-4.8" stroke="#72cf98" stroke-opacity="0.72" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M10.5 14a3.5 3.5 0 1 1 5.9 2.5" stroke="#e8c57b" stroke-width="1.25" stroke-linecap="round"/>
+        <circle cx="14" cy="14" r="1.6" fill="#f4e2b8"/>
+      </svg>`;
+    }
+
+    // 6. Efficiency / Mana / Leech / Sustain — PoE 2 Mana Sapphire Prism
+    if (k.includes("efficiency") || k.includes("mana") || k.includes("prism") || k.includes("leech") || k.includes("oom") || k.includes("sustain") || k.includes("inspir")) {
+      return `<svg class="omen-skill-emblem is-cyan" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.40"/>
+            <stop offset="56%" stop-color="#3568a6" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#1c3b61" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="7" y1="4" x2="21" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#dcebfb"/>
+            <stop offset="46%" stop-color="#84bafa"/>
+            <stop offset="100%" stop-color="#4882c7"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M14 3.5L22.2 14L14 24.5L5.8 14L14 3.5Z" fill="url(#${gMain})" fill-opacity="0.26" stroke="url(#${gMain})" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M14 3.5L17.4 14L14 24.5M14 3.5L10.6 14L14 24.5M5.8 14h16.4" stroke="#b9d7fa" stroke-opacity="0.68" stroke-width="0.95" stroke-linejoin="round"/>
+        <circle cx="14" cy="14" r="1.7" fill="#eef5fc"/>
+      </svg>`;
+    }
+
+    // 7. Clarity / Spirit / Aura / Buff — PoE 2 Spirit Gold & Amethyst Orb
+    if (k.includes("clarity") || k.includes("spirit") || k.includes("aura") || k.includes("buff") || k.includes("vitality") || k.includes("precision") || k.includes("discipline")) {
+      return `<svg class="omen-skill-emblem is-violet" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#9d7ce0" stop-opacity="0.42"/>
+            <stop offset="54%" stop-color="#5b9ee6" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#3a2966" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="${gGlow}" cx="44%" cy="38%" r="58%">
+            <stop offset="0%" stop-color="#f2ecfc"/>
+            <stop offset="36%" stop-color="#b392eb"/>
+            <stop offset="76%" stop-color="#7657b8"/>
+            <stop offset="100%" stop-color="#3a2866"/>
+          </radialGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <circle cx="14" cy="14" r="9.4" stroke="#c89e4f" stroke-opacity="0.46" stroke-width="1" stroke-dasharray="3 2.5"/>
+        <circle cx="14" cy="14" r="6.3" fill="url(#${gGlow})" stroke="#d9ccf5" stroke-opacity="0.82" stroke-width="1.1"/>
+        <path d="M14 6.2L15.3 12.7L21.8 14L15.3 15.3L14 21.8L12.7 15.3L6.2 14L12.7 12.7L14 6.2Z" fill="#f7e6bf" fill-opacity="0.88"/>
+      </svg>`;
+    }
+
+    // 8. Rapid Shot / Crossbow / Bow Volley — Burnished Wraeclast Gold
+    if (k.includes("rapid") || k.includes("crossbow") || k.includes("bolt") || k.includes("salvo") || k.includes("reload") || k.includes("ballista") || k.includes("shot") || k.includes("ammo") || k.includes("clear") || k.includes("arrow")) {
+      return `<svg class="omen-skill-emblem is-gold" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#e8c57b" stop-opacity="0.40"/>
+            <stop offset="56%" stop-color="#c89e4f" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#6b4e1e" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="5" y1="23" x2="23" y2="5" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#9e7834"/>
+            <stop offset="54%" stop-color="#e8c57b"/>
+            <stop offset="100%" stop-color="#fff4d6"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M5.5 22.5L21.6 6.4" stroke="url(#${gMain})" stroke-width="2.1" stroke-linecap="round"/>
+        <path d="M16.4 6.2L22.2 5.8L21.8 11.6L19.6 8.4L16.4 6.2Z" fill="#fff4d6" stroke="#e8c57b" stroke-width="0.7" stroke-linejoin="round"/>
+        <path d="M4.6 16.4L14.2 6.8" stroke="#e8c57b" stroke-opacity="0.78" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M11.6 23.4L21.2 13.8" stroke="#e8c57b" stroke-opacity="0.78" stroke-width="1.35" stroke-linecap="round"/>
+        <path d="M11.5 6.8h3v3M18.5 13.8h3v3" stroke="#f5dfa9" stroke-width="1.05" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="6.2" cy="21.8" r="1.2" fill="#f5dfa9"/>
+        <circle cx="9.6" cy="21.4" r="0.8" fill="#c89e4f"/>
+      </svg>`;
+    }
+
+    // 9. Life / Strength / Slam / Bleed / Fire — PoE 2 Str Crimson Crest
+    if (k.includes("slam") || k.includes("sunder") || k.includes("bleed") || k.includes("blood") || k.includes("rage") || k.includes("molten") || k.includes("fire") || k.includes("ignite") || k.includes("hammer") || k.includes("warcry")) {
+      return `<svg class="omen-skill-emblem is-crimson" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#c94a4a" stop-opacity="0.42"/>
+            <stop offset="56%" stop-color="#8c2c2c" stop-opacity="0.16"/>
+            <stop offset="100%" stop-color="#4d1515" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="${gMain}" x1="5" y1="4" x2="23" y2="24" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#f5c2c2"/>
+            <stop offset="48%" stop-color="#e87a7a"/>
+            <stop offset="100%" stop-color="#c94a4a"/>
+          </linearGradient>
+        </defs>
+        <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+        <path d="M14 4.2L22 10.5L19.2 21.8H8.8L6 10.5L14 4.2Z" fill="url(#${gMain})" fill-opacity="0.22" stroke="url(#${gMain})" stroke-width="1.35" stroke-linejoin="round"/>
+        <path d="M14 8.2L17.8 14L14 19.8L10.2 14L14 8.2Z" fill="#c94a4a" fill-opacity="0.34" stroke="#e8c57b" stroke-width="0.95" stroke-linejoin="round"/>
+        <circle cx="14" cy="14" r="1.5" fill="#fff0f0"/>
+      </svg>`;
+    }
+
+    // 10. Default — Forged Wraeclast Gold & Sapphire Diamond Sigil
+    return `<svg class="omen-skill-emblem is-default" viewBox="0 0 28 28" width="28" height="28" fill="none" aria-hidden="true">
+      <defs>
+        <radialGradient id="${gBg}" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#c89e4f" stop-opacity="0.32"/>
+          <stop offset="55%" stop-color="#5b9ee6" stop-opacity="0.14"/>
+          <stop offset="100%" stop-color="#0a0c10" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="${gMain}" x1="5" y1="4" x2="23" y2="24" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#e8c57b"/>
+          <stop offset="55%" stop-color="#c89e4f"/>
+          <stop offset="100%" stop-color="#5b9ee6"/>
+        </linearGradient>
+      </defs>
+      <circle cx="14" cy="14" r="13" fill="url(#${gBg})"/>
+      <circle cx="14" cy="14" r="9.4" stroke="#c89e4f" stroke-opacity="0.40" stroke-width="0.95" stroke-dasharray="2.5 3"/>
+      <path d="M14 4.4L21.4 14L14 23.6L6.6 14L14 4.4Z" fill="#0d1018" fill-opacity="0.78" stroke="url(#${gMain})" stroke-width="1.35" stroke-linejoin="round"/>
+      <path d="M14 8.6L17.6 14L14 19.4L10.4 14L14 8.6Z" fill="#5b9ee6" fill-opacity="0.20" stroke="#e8c57b" stroke-width="0.95" stroke-linejoin="round"/>
+      <circle cx="14" cy="14" r="1.6" fill="#f7e6bf"/>
+    </svg>`;
+  }
+
+  // Inline Crisp Economy Sparkline SVG with soft area gradient fill & NaN/Inf guards
+  function sparklineSvg(points, isUp, w = 84, h = 24) {
+    const width = Number.isFinite(Number(w)) && Number(w) > 8 ? Number(w) : 84;
+    const height = Number.isFinite(Number(h)) && Number(h) > 8 ? Number(h) : 24;
+    const clean = Array.isArray(points)
+      ? points.map(Number).filter((n) => Number.isFinite(n))
+      : [];
+
+    if (clean.length < 2) {
+      const midY = (height / 2).toFixed(1);
+      return `<svg class="sparkline-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" aria-hidden="true"><line x1="2" y1="${midY}" x2="${width - 2}" y2="${midY}" stroke="rgba(169,180,199,0.35)" stroke-width="1.25" stroke-dasharray="2 3"/></svg>`;
+    }
+
+    const rising = typeof isUp === "boolean" ? isUp : clean[clean.length - 1] >= clean[0];
+    const stroke = rising ? "#48a870" : "#c94a4a";
+    const glowStop = rising ? "#72cf98" : "#e87a7a";
+    const gId = nextId("omenSpk");
+
+    let min = clean[0];
+    let max = clean[0];
+    for (let i = 1; i < clean.length; i++) {
+      if (clean[i] < min) min = clean[i];
+      if (clean[i] > max) max = clean[i];
+    }
+    const span = max - min;
+    const padX = 2.5;
+    const padY = 3.5;
+    const innerW = Math.max(1, width - padX * 2);
+    const innerH = Math.max(1, height - padY * 2);
+
+    const coords = clean.map((v, idx) => {
+      const x = padX + (idx / (clean.length - 1)) * innerW;
+      const norm = span > 1e-9 ? (v - min) / span : 0.5;
+      const y = padY + (1 - norm) * innerH;
+      return [Number(x.toFixed(2)), Number(y.toFixed(2))];
+    });
+
+    const linePts = coords.map(([x, y]) => `${x},${y}`).join(" ");
+    const first = coords[0];
+    const last = coords[coords.length - 1];
+    const areaPath = `M ${first[0]} ${height - 1} L ${coords.map(([x, y]) => `${x} ${y}`).join(" L ")} L ${last[0]} ${height - 1} Z`;
+
+    return `<svg class="sparkline-svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gId}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${glowStop}" stop-opacity="0.30"/>
+          <stop offset="100%" stop-color="${stroke}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="${areaPath}" fill="url(#${gId})"/>
+      <polyline points="${linePts}" stroke="${stroke}" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${last[0]}" cy="${last[1]}" r="2.2" fill="${stroke}"/>
+    </svg>`;
+  }
+
+  const ICONS_LIB = {
+    crest: brandCrest(),
+    brandCrest,
+    astrolabeBackdrop,
+    emotionCrystal,
+    oilVial,
+    skillEmblem,
+    sparklineSvg,
+
+    // Burnished Gold Amulet & Boss Rotation Crest Micro-Icons
+    amulet: `<svg class="ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M7.5 3.5c1.5 5 3.2 7.5 4.5 7.5s3-2.5 4.5-7.5" stroke="#c89e4f" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M12 11l4.2 5L12 21l-4.2-5L12 11z" fill="rgba(200,158,79,0.22)" stroke="#e8c57b" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="12" cy="16" r="1.3" fill="#5b9ee6"/>
+    </svg>`,
+    rotationCrest: `<svg class="ico-sm" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path d="M4.5 9.2L8.2 12L12 5.2L15.8 12L19.5 9.2L18 18.2H6L4.5 9.2Z" fill="rgba(200,158,79,0.18)" stroke="#e8c57b" stroke-width="1.4" stroke-linejoin="round"/>
+      <circle cx="12" cy="14.2" r="1.4" fill="#c89e4f"/>
     </svg>`,
 
-    divider: `<div class="wf-divider" aria-hidden="true"><span class="wf-div-line"></span><svg viewBox="0 0 24 12" width="24" height="12" fill="none"><path d="M2 6L12 1.5L22 6L12 10.5Z" fill="#1a1714" stroke="#8a6f3f" stroke-width="1.1"/><circle cx="12" cy="6" r="1.6" fill="#c8a45d"/></svg><span class="wf-div-line"></span></div>`,
+    // Forged Brass Telemetry Crosshair
+    telemetryCrosshair: `<svg class="ico-telemetry" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+      <circle cx="14" cy="14" r="9.5" stroke="#c89e4f" stroke-width="1.45"/>
+      <circle cx="14" cy="14" r="4.2" stroke="#e8c57b" stroke-width="1.15"/>
+      <path d="M14 2.2v4.3M14 21.5v4.3M2.2 14h4.3M21.5 14h4.3" stroke="#e8c57b" stroke-width="1.45" stroke-linecap="round"/>
+      <circle cx="14" cy="14" r="1.5" fill="#5b9ee6"/>
+    </svg>`,
 
-    coin: svg(`<circle cx="12" cy="12" r="8.5" fill="rgba(200,164,93,0.16)" stroke="#c8a45d"/><circle cx="12" cy="12" r="5" stroke="#c8a45d" stroke-width="1.1"/><path d="M12 9v6M10 11l2-2 2 2" stroke="#e5c687"/>`, "ico-sm"),
+    divider: `<div class="wf-divider" aria-hidden="true"><span class="wf-div-line"></span><svg viewBox="0 0 24 12" width="24" height="12" fill="none"><path d="M2 6L12 1.5L22 6L12 10.5Z" fill="#0d1018" stroke="#c89e4f" stroke-opacity="0.72" stroke-width="1.1"/><circle cx="12" cy="6" r="1.5" fill="#e8c57b"/></svg><span class="wf-div-line"></span></div>`,
+
+    coin: svg(`<circle cx="12" cy="12" r="8.5" fill="rgba(200,158,79,0.16)" stroke="#c89e4f"/><circle cx="12" cy="12" r="5" stroke="#e8c57b" stroke-width="1.1"/><path d="M12 9v6M10 11l2-2 2 2" stroke="#e8c57b"/>`, "ico-sm"),
 
     sync: svg(`<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 16"/><path d="M20 20v-4h-4"/>`, "ico-sm"),
     hud: svg(`<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 14h10M8 20h8M12 18v2"/>`, "ico-sm"),
     trade: svg(`<path d="M7 17L17 7M10 7h7v7"/>`, "ico-xs"),
     lock: svg(`<rect x="6" y="11" width="12" height="9" rx="1.5"/><path d="M9 11V8a3 3 0 0 1 6 0v3"/>`, "ico-slot"),
 
-    // Elemental & Stat Icons
-    fire: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10.8 2.2c.4 2.7-1.7 4-2.1 5.8-.3 1.4.7 2.2 1.5 2.2 1.2 0 2-1.4 2.2-2.7 1.9 1.6 3.1 3.7 3.1 5.9 0 3-2.5 5.1-5.5 5.1S4.5 16.4 4.5 13.4c0-3.3 2.4-6.4 6.3-11.2z" fill="#c95a38" stroke="#f09a73" stroke-width="1"/></svg>`,
-    cold: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5v15M3.5 6.2l13 7.6M16.5 6.2l-13 7.6M8.2 4.3L10 6l1.8-1.7M8.2 15.7L10 14l1.8 1.7" stroke="#7fb3d9" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-    light: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11.6 2.2L5.2 11h4.6l-1.4 6.8L14.8 9h-4.6l1.4-6.8z" fill="#d8be66" stroke="#f3e19c" stroke-width="0.9" stroke-linejoin="round"/></svg>`,
-    chaos: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="#a86db5" stroke-width="1.5"/><path d="M10 6.2a3.8 3.8 0 1 1-3.3 5.7M7.5 8.5l5 3" stroke="#d099dc" stroke-width="1.3" stroke-linecap="round"/></svg>`,
-    spirit: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="rgba(229,198,135,0.18)" stroke="#e5c687" stroke-width="1.3"/><path d="M10 5.5l1.6 3.1 3.1 1.4-3.1 1.4L10 14.5l-1.6-3.1L5.3 10l3.1-1.4L10 5.5z" fill="#e5c687"/></svg>`,
-    boot: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.2h4.2v6.3l4.6 1.8c.7.3 1.2 1 1.2 1.8v1.4H5.2v-2.8l1.3-8.5z" fill="rgba(200,164,93,0.16)" stroke="#c8a45d" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
+    // Crisp 12px/14px Vector UI Primitives (Zero Emojis / Zero Dingbats)
+    gear: svg(`<circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>`, "ico-inline-sm"),
+    craft: svg(`<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3-3a6 6 0 0 1-7.8 7.8l-6.4 6.4a2 2 0 1 1-2.8-2.8l6.4-6.4a6 6 0 0 1 7.8-7.8l-3.2 2.8z"/>`, "ico-inline"),
+    warn: svg(`<path d="M10.3 3.9L1.8 18.2A1.8 1.8 0 0 0 3.4 21h17.2a1.8 1.8 0 0 0 1.6-2.8L13.7 3.9a1.9 1.9 0 0 0-3.4 0z"/><path d="M12 9.2v4.6M12 17.2h.01"/>`, "ico-inline"),
+    star: `<svg class="ico-inline" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 2.5l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.1 6.2 20.3l1.3-6.5-4.8-4.5 6.5-.8L12 2.5z"/></svg>`,
+    play: `<svg class="ico-inline" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M6.5 4.8L19.5 12L6.5 19.2V4.8Z"/></svg>`,
+    recenter: svg(`<circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>`, "ico-inline-sm"),
+    check: svg(`<path d="M20 6L9 17l-5-5"/>`, "ico-inline"),
+    x: svg(`<path d="M18 6L6 18M6 6l12 12"/>`, "ico-inline"),
+    volumeOn: svg(`<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>`, "ico-inline-sm"),
+    volumeOff: svg(`<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>`, "ico-inline-sm"),
+    arrowUp: svg(`<path d="M12 19V5M6 11l6-6 6 6"/>`, "ico-inline"),
+    scissors: svg(`<circle cx="6" cy="6" r="2.8"/><circle cx="6" cy="18" r="2.8"/><path d="M20 4L8.2 15.8M14.5 14.5L20 20M8.2 8.2L12 12"/>`, "ico-inline"),
+    clock: svg(`<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>`, "ico-inline"),
+    lockSm: svg(`<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.8a4 4 0 0 1 8 0V11"/>`, "ico-inline"),
+    refresh: svg(`<path d="M20 11a8 8 0 0 0-14.3-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 16"/><path d="M20 20v-4h-4"/>`, "ico-inline"),
+
+    // Authentic PoE 2 Elemental & Stat Icons
+    fire: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10.8 2.2c.4 2.7-1.7 4-2.1 5.8-.3 1.4.7 2.2 1.5 2.2 1.2 0 2-1.4 2.2-2.7 1.9 1.6 3.1 3.7 3.1 5.9 0 3-2.5 5.1-5.5 5.1S4.5 16.4 4.5 13.4c0-3.3 2.4-6.4 6.3-11.2z" fill="#c96e35" stroke="#e8a974" stroke-width="1"/></svg>`,
+    cold: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10 2.5v15M3.5 6.2l13 7.6M16.5 6.2l-13 7.6M8.2 4.3L10 6l1.8-1.7M8.2 15.7L10 14l1.8 1.7" stroke="#5b9ee6" stroke-width="1.45" stroke-linecap="round"/></svg>`,
+    light: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M11.6 2.2L5.2 11h4.6l-1.4 6.8L14.8 9h-4.6l1.4-6.8z" fill="#e8c57b" stroke="#f5dfa9" stroke-width="0.9" stroke-linejoin="round"/></svg>`,
+    chaos: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6.5" stroke="#9d7ce0" stroke-width="1.5"/><path d="M10 6.2a3.8 3.8 0 1 1-3.3 5.7M7.5 8.5l5 3" stroke="#b392eb" stroke-width="1.35" stroke-linecap="round"/></svg>`,
+    spirit: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="6" fill="rgba(200,158,79,0.16)" stroke="#c89e4f" stroke-width="1.3"/><path d="M10 5.2l1.6 3.2 3.2 1.6-3.2 1.6L10 14.8l-1.6-3.2L5.2 10l3.2-1.6L10 5.2z" fill="#e8c57b"/></svg>`,
+    boot: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M6.5 4.2h4.2v6.3l4.6 1.8c.7.3 1.2 1 1.2 1.8v1.4H5.2v-2.8l1.3-8.5z" fill="rgba(200,158,79,0.18)" stroke="#c89e4f" stroke-width="1.3" stroke-linejoin="round"/></svg>`,
 
     // Paperdoll Slot Silhouettes (authentic PoE 2 inventory shapes)
     slots: {
@@ -43,7 +539,7 @@ window.ARC_ICONS = (() => {
       </svg>`,
       Amulet: `<svg class="slot-art" viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <path d="M11 9c2 8 6 12 9 12s7-4 9-12" stroke="currentColor" stroke-width="1.4"/>
-        <path d="M20 21l5 6-5 6-5-6 5-6z" fill="rgba(200,164,93,0.16)" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M20 21l5 6-5 6-5-6 5-6z" fill="rgba(200,158,79,0.18)" stroke="currentColor" stroke-width="1.5"/>
       </svg>`,
       BodyArmour: `<svg class="slot-art" viewBox="0 0 56 76" fill="none" aria-hidden="true">
         <path d="M18 12l-9 7 4 12 5-3v36h20V28l5 3 4-12-9-7-5 5h-10l-5-5z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
@@ -58,40 +554,59 @@ window.ARC_ICONS = (() => {
       </svg>`,
       Ring1: `<svg class="slot-art" viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <circle cx="20" cy="22" r="9.5" stroke="currentColor" stroke-width="1.8"/>
-        <path d="M16 12l4-4 4 4-4 3-4-3z" fill="rgba(200,164,93,0.22)" stroke="currentColor" stroke-width="1.3"/>
+        <path d="M16 12l4-4 4 4-4 3-4-3z" fill="rgba(200,158,79,0.22)" stroke="currentColor" stroke-width="1.3"/>
       </svg>`,
       Ring2: `<svg class="slot-art" viewBox="0 0 40 40" fill="none" aria-hidden="true">
         <circle cx="20" cy="22" r="9.5" stroke="currentColor" stroke-width="1.8"/>
-        <path d="M16 12l4-4 4 4-4 3-4-3z" fill="rgba(200,164,93,0.22)" stroke="currentColor" stroke-width="1.3"/>
+        <path d="M16 12l4-4 4 4-4 3-4-3z" fill="rgba(200,158,79,0.22)" stroke="currentColor" stroke-width="1.3"/>
+      </svg>`,
+      Ring3: `<svg class="slot-art" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <circle cx="20" cy="22" r="9.5" stroke="currentColor" stroke-width="1.8"/>
+        <path d="M16 12l4-4 4 4-4 3-4-3z" fill="rgba(200,158,79,0.22)" stroke="currentColor" stroke-width="1.3"/>
+      </svg>`,
+      Weapon2: `<svg class="slot-art" viewBox="0 0 48 64" fill="none" aria-hidden="true">
+        <path d="M24 8L40 15v17c0 12-7 19.5-16 24C15 51.5 8 44 8 32V15L24 8z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"/>
+        <path d="M24 14v36M14 28h20" stroke="currentColor" stroke-width="1.15" opacity="0.6"/>
       </svg>`,
       Belt: `<svg class="slot-art" viewBox="0 0 64 34" fill="none" aria-hidden="true">
         <rect x="6" y="11" width="52" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/>
-        <rect x="25" y="8" width="14" height="18" rx="2" fill="#141210" stroke="currentColor" stroke-width="1.7"/>
+        <rect x="25" y="8" width="14" height="18" rx="2" fill="#0d1018" stroke="currentColor" stroke-width="1.7"/>
         <circle cx="32" cy="17" r="2" fill="currentColor"/>
+      </svg>`,
+      Flask1: `<svg class="slot-art" viewBox="0 0 36 44" fill="none" aria-hidden="true">
+        <path d="M14 6h8v5l6 9v14a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V20l6-9V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M10 24h16" stroke="#c94a4a" stroke-width="1.45"/>
+      </svg>`,
+      Flask2: `<svg class="slot-art" viewBox="0 0 36 44" fill="none" aria-hidden="true">
+        <path d="M14 6h8v5l6 9v14a4 4 0 0 1-4 4H12a4 4 0 0 1-4-4V20l6-9V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M10 24h16" stroke="#5b9ee6" stroke-width="1.45"/>
       </svg>`,
       Charms: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
         <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
         <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
+      Charm2: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
+      Charm3: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
+      Jewel: `<svg class="slot-art" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M18 4l12 14-12 14L6 18 18 4z" fill="rgba(91,158,230,0.14)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M18 9l7 9-7 9-7-9 7-9z" stroke="currentColor" stroke-width="1" opacity="0.65"/>
       </svg>`
     },
 
-    // Distilled Liquid Anoint Vials (colored by emotion!)
+    // Distilled Emotion Crystal Housing (replaces cartoon vials cleanly across all views)
     vial(name) {
-      const low = (name || "").toLowerCase();
-      let fill = "#9f7aea", glow = "#d6bcfa";
-      if (low.includes("ire") || low.includes("suffering")) { fill = "#b83b3b"; glow = "#f29494"; }
-      else if (low.includes("guilt") || low.includes("greed") || low.includes("paranoia")) { fill = "#c8963e"; glow = "#f3d48c"; }
-      else if (low.includes("envy") || low.includes("disgust")) { fill = "#4c9a6a"; glow = "#98dcb1"; }
-      else if (low.includes("despair") || low.includes("fear") || low.includes("isolation")) { fill = "#6f64b8"; glow = "#bab2f2"; }
-      else if (low.includes("distilled")) { fill = "#5a91b8"; glow = "#a9d4f2"; }
-      return `<div class="anoint-vial" title="${(name || "").replace(/"/g, "&quot;")}">
-        <svg viewBox="0 0 28 34" width="26" height="32" fill="none" aria-hidden="true">
-          <rect x="10.5" y="2.5" width="7" height="3.5" rx="1" fill="#5c4932" stroke="#8a7048" stroke-width="0.9"/>
-          <path d="M11 6h6v4.5l5.5 6.8a3.2 3.2 0 0 1 .7 2v8.2a3.5 3.5 0 0 1-3.5 3.5H8.3a3.5 3.5 0 0 1-3.5-3.5v-8.2a3.2 3.2 0 0 1 .7-2L11 10.5V6z" fill="#12100e" stroke="#6d5d48" stroke-width="1.2"/>
-          <path d="M6.8 19.5h14.4v7.5a2 2 0 0 1-2 2H8.8a2 2 0 0 1-2-2v-7.5z" fill="${fill}" opacity="0.88"/>
-          <path d="M7.5 19.5h13" stroke="${glow}" stroke-width="1.1"/>
-        </svg>
-      </div>`;
+      const safeTitle = escAttr(name || "");
+      return `<div class="anoint-vial" title="${safeTitle}">${emotionCrystal(name)}</div>`;
     }
   };
+
+  window.ARC_ICONS = ICONS_LIB;
+  window.ICONS = ICONS_LIB;
+  window.OMEN_ICONS = ICONS_LIB;
 })();

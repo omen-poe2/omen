@@ -1,0 +1,3364 @@
+//! Persistent warm Path of Building 2 worker service.
+//!
+//! Architecture:
+//! - Owns one `!Send` `EmbeddedPoB2` LuaJIT VM on a dedicated named OS thread (`arc-pob2-worker`).
+//! - Exposes a `Clone + Send + Sync` `PoBEngineHandle` usable from Axum (`spawn_blocking`), Tauri,
+//!   and background sync tasks.
+//! - Uses a bounded `sync_channel`, per-request deadlines (skipping already-expired queued commands),
+//!   state-hash memoization, complete bounded caches, RAII panic/exit status guards, and
+//!   `SerializeOptions::new().serialize_none_to_null(false)` so `Option::None` maps to Lua `nil`.
+
+use super::types::*;
+use super::{
+    is_user_override_bundle, resolve_bundled_pob2_dir, resolve_pob2_bundle_dir, EmbeddedPoB2,
+};
+use mlua::{Function as LuaFunction, LuaSerdeExt, SerializeOptions, Table as LuaTable, Value as LuaValue};
+use serde::de::DeserializeOwned;
+use serde::Serialize;
+use serde_json::Value;
+use std::collections::{HashMap, VecDeque};
+use std::hash::{Hash, Hasher};
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::{self, RecvTimeoutError, SyncSender};
+use std::sync::{Arc, RwLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+const QUEUE_CAPACITY: usize = 64;
+const COMPARE_CACHE_MAX: usize = 256;
+const WEIGHTS_CACHE_MAX: usize = 64;
+const UNIQUE_CACHE_MAX: usize = 32;
+const RUNE_CACHE_MAX: usize = 32;
+const ANOINT_CACHE_MAX: usize = 16;
+const NODE_POWER_CACHE_MAX: usize = 32;
+const CRAFT_CACHE_MAX: usize = 64;
+
+type Reply<T> = mpsc::Sender<Result<T, String>>;
+
+struct Envelope {
+    deadline: Instant,
+    cmd: WorkerCmd,
+}
+
+enum WorkerCmd {
+    SyncCharacter {
+        input: PobCharacterInput,
+        force: bool,
+        reply: Reply<PobCharacterSheet>,
+    },
+    GetCharacterSheet {
+        reply: Reply<PobCharacterSheet>,
+    },
+    UpdateConfig {
+        config: PobCombatConfig,
+        reply: Reply<PobCharacterSheet>,
+    },
+    CompareItem {
+        req: PobItemCompareRequest,
+        reply: Reply<PobItemCompareResult>,
+    },
+    CompareItemsBatch {
+        req: PobBatchCompareRequest,
+        reply: Reply<PobBatchCompareResult>,
+    },
+    ImportBuild {
+        req: PobImportRequest,
+        reply: Reply<PobImportResult>,
+    },
+    ImportCharacterJson {
+        json_str: String,
+        reply: Reply<Value>,
+    },
+    ExportBuild {
+        encode_share_code: bool,
+        reply: Reply<PobExportResult>,
+    },
+    ComputeSlotWeights {
+        req: PobSlotWeightsRequest,
+        reply: Reply<PobSlotWeightsResult>,
+    },
+    SimulateUniques {
+        req: PobUniqueAdvisorRequest,
+        reply: Reply<PobUniqueAdvisorResult>,
+    },
+    RecommendRunes {
+        req: PobRuneAdvisorRequest,
+        reply: Reply<PobRuneAdvisorResult>,
+    },
+    RankAnoints {
+        req: PobAnointRankRequest,
+        reply: Reply<PobAnointRankResult>,
+    },
+    ComputeNodePower {
+        req: PobNodePowerRequest,
+        reply: Reply<PobNodePowerResult>,
+    },
+    AnalyzeCraft {
+        req: PobCraftAnalysisRequest,
+        reply: Reply<PobCraftAnalysisResult>,
+    },
+    PreviewCraftMod {
+        req: PobCraftPreviewRequest,
+        reply: Reply<PobCraftPreviewResult>,
+    },
+    ExportTreeAtlas {
+        reply: Reply<PobTreeAtlas>,
+    },
+    ListGems {
+        reply: Reply<PobGemCatalog>,
+    },
+    ReloadBundle {
+        bundle_dir: Option<PathBuf>,
+        reply: Reply<PobEngineStatus>,
+    },
+    LuaMemoryKb {
+        reply: Reply<f64>,
+    },
+    Shutdown {
+        reply: Reply<()>,
+    },
+}
+
+impl WorkerCmd {
+    fn fail(self, msg: &str) {
+        match self {
+            WorkerCmd::SyncCharacter { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::GetCharacterSheet { reply } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::UpdateConfig { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::CompareItem { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::CompareItemsBatch { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ImportBuild { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ImportCharacterJson { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ExportBuild { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ComputeSlotWeights { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::SimulateUniques { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::RecommendRunes { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::RankAnoints { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ComputeNodePower { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::AnalyzeCraft { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::PreviewCraftMod { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ExportTreeAtlas { reply } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ListGems { reply } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ReloadBundle { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::LuaMemoryKb { reply } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::Shutdown { reply } => {
+                let _ = reply.send(Ok(()));
+            }
+        }
+    }
+}
+
+struct BoundedCache<K, V> {
+    cap: usize,
+    map: HashMap<K, V>,
+    order: VecDeque<K>,
+}
+
+impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
+    fn new(cap: usize) -> Self {
+        Self {
+            cap,
+            map: HashMap::with_capacity(cap),
+            order: VecDeque::with_capacity(cap),
+        }
+    }
+
+    fn get(&self, key: &K) -> Option<V> {
+        self.map.get(key).cloned()
+    }
+
+    fn get_lru(&mut self, key: &K) -> Option<V> {
+        let val = self.map.get(key).cloned()?;
+        if let Some(pos) = self.order.iter().position(|k| k == key) {
+            if let Some(k) = self.order.remove(pos) {
+                self.order.push_back(k);
+            }
+        }
+        Some(val)
+    }
+
+    fn insert(&mut self, key: K, val: V) {
+        if self.map.contains_key(&key) {
+            self.map.insert(key.clone(), val);
+            if let Some(pos) = self.order.iter().position(|k| k == &key) {
+                if let Some(k) = self.order.remove(pos) {
+                    self.order.push_back(k);
+                }
+            }
+            return;
+        }
+        if self.order.len() >= self.cap {
+            if let Some(old) = self.order.pop_front() {
+                self.map.remove(&old);
+            }
+        }
+        self.order.push_back(key.clone());
+        self.map.insert(key, val);
+    }
+
+    fn clear(&mut self) {
+        self.map.clear();
+        self.order.clear();
+    }
+
+    fn len(&self) -> usize {
+        self.map.len()
+    }
+}
+
+/// Ensures `status.ready` and `status.booting` are ALWAYS cleared if the worker exits or panics.
+struct WorkerExitGuard {
+    status: Arc<RwLock<PobEngineStatus>>,
+    clean_shutdown: bool,
+}
+
+impl Drop for WorkerExitGuard {
+    fn drop(&mut self) {
+        if let Ok(mut st) = self.status.write() {
+            st.ready = false;
+            st.booting = false;
+            if !self.clean_shutdown && st.error.is_none() {
+                st.error = Some(if thread::panicking() {
+                    "PoB2 worker thread panicked unexpectedly".to_string()
+                } else {
+                    "PoB2 worker thread exited unexpectedly".to_string()
+                });
+            }
+        }
+    }
+}
+
+fn stable_hash_tagged<T: Serialize>(tag: &str, val: &T) -> String {
+    let bytes = serde_json::to_vec(val).unwrap_or_default();
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    tag.hash(&mut h);
+    bytes.hash(&mut h);
+    format!("{tag}:{:016x}", h.finish())
+}
+
+fn read_manifest_commit(bundle_dir: &PathBuf) -> String {
+    let manifest_path = bundle_dir.join("manifest.json");
+    let Ok(raw) = std::fs::read_to_string(manifest_path) else {
+        return String::new();
+    };
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return String::new();
+    };
+    v.pointer("/upstream/commit")
+        .and_then(|s| s.as_str())
+        .map(|s| s.chars().take(12).collect())
+        .unwrap_or_default()
+}
+
+fn detect_tree_version(pob: &EmbeddedPoB2) -> String {
+    pob.lua()
+        .load("return tostring((rawget(_G, 'latestTreeVersion') or (build and build.spec and build.spec.treeVersion)) or '1_0')")
+        .eval::<String>()
+        .ok()
+        .filter(|s| !s.trim().is_empty() && s != "nil")
+        .unwrap_or_else(|| "1_0".to_string())
+}
+
+fn call_bridge<Req: Serialize, Resp: DeserializeOwned>(
+    pob: &EmbeddedPoB2,
+    fn_name: &str,
+    arg: &Req,
+) -> Result<Resp, String> {
+    let lua = pob.lua();
+    let bridge: LuaTable = lua
+        .globals()
+        .get("ARC_BRIDGE")
+        .map_err(|e| format!("ARC_BRIDGE global missing: {e}"))?;
+    let func: LuaFunction = bridge
+        .get(fn_name)
+        .map_err(|e| format!("ARC_BRIDGE.{fn_name} missing: {e}"))?;
+    // Critical (M2): serialize Option::None to Lua `nil` (never truthy lightuserdata NULL!)
+    let opts = SerializeOptions::new().serialize_none_to_null(false);
+    let lua_arg = lua
+        .to_value_with(arg, opts)
+        .map_err(|e| format!("serialize arg for {fn_name}: {e}"))?;
+    let res: LuaValue = func
+        .call(lua_arg)
+        .map_err(|e| format!("ARC_BRIDGE.{fn_name} failed: {e}"))?;
+    lua.from_value::<Resp>(res)
+        .map_err(|e| format!("deserialize response from {fn_name}: {e}"))
+}
+
+fn call_bridge_noarg<Resp: DeserializeOwned>(
+    pob: &EmbeddedPoB2,
+    fn_name: &str,
+) -> Result<Resp, String> {
+    let lua = pob.lua();
+    let bridge: LuaTable = lua
+        .globals()
+        .get("ARC_BRIDGE")
+        .map_err(|e| format!("ARC_BRIDGE global missing: {e}"))?;
+    let func: LuaFunction = bridge
+        .get(fn_name)
+        .map_err(|e| format!("ARC_BRIDGE.{fn_name} missing: {e}"))?;
+    let res: LuaValue = func
+        .call(())
+        .map_err(|e| format!("ARC_BRIDGE.{fn_name} failed: {e}"))?;
+    lua.from_value::<Resp>(res)
+        .map_err(|e| format!("deserialize response from {fn_name}: {e}"))
+}
+
+/// Thread-safe handle to the single persistent warm PoB2 LuaJIT worker thread.
+#[derive(Clone)]
+pub struct PoBEngineHandle {
+    tx: SyncSender<Envelope>,
+    status: Arc<RwLock<PobEngineStatus>>,
+    latest_sheet: Arc<RwLock<Option<PobCharacterSheet>>>,
+    shutdown_flag: Arc<AtomicBool>,
+}
+
+impl PoBEngineHandle {
+    /// Spawns the dedicated warm PoB2 worker thread in the background (non-blocking startup).
+    pub fn spawn(bundle_dir_override: Option<PathBuf>) -> Self {
+        let (tx, rx) = mpsc::sync_channel::<Envelope>(QUEUE_CAPACITY);
+        let status = Arc::new(RwLock::new(PobEngineStatus {
+            ready: false,
+            booting: true,
+            ..Default::default()
+        }));
+        let latest_sheet: Arc<RwLock<Option<PobCharacterSheet>>> = Arc::new(RwLock::new(None));
+        let shutdown_flag = Arc::new(AtomicBool::new(false));
+
+        let st_bg = status.clone();
+        let sheet_bg = latest_sheet.clone();
+        let stop_bg = shutdown_flag.clone();
+
+        let spawn_res = thread::Builder::new()
+            .name("arc-pob2-worker".to_string())
+            .stack_size(8 * 1024 * 1024)
+            .spawn(move || {
+                run_worker_loop(bundle_dir_override, rx, st_bg, sheet_bg, stop_bg);
+            });
+
+        if let Err(e) = spawn_res {
+            if let Ok(mut st) = status.write() {
+                st.booting = false;
+                st.ready = false;
+                st.error = Some(format!("Failed to spawn PoB2 worker thread: {e}"));
+            }
+        }
+
+        Self {
+            tx,
+            status,
+            latest_sheet,
+            shutdown_flag,
+        }
+    }
+
+    /// Non-blocking snapshot of engine boot/cache status.
+    pub fn status(&self) -> PobEngineStatus {
+        self.status
+            .read()
+            .map(|s| s.clone())
+            .unwrap_or_default()
+    }
+
+    /// Non-blocking read of the most recently calculated character sheet (if any).
+    pub fn cached_sheet(&self) -> Option<PobCharacterSheet> {
+        self.latest_sheet.read().ok().and_then(|g| g.clone())
+    }
+
+    /// Blocks until the worker finishes booting (or times out / errors). Useful for tests.
+    pub fn wait_until_ready(&self, timeout: Duration) -> Result<PobEngineStatus, String> {
+        let deadline = Instant::now() + timeout;
+        loop {
+            let st = self.status();
+            if st.ready {
+                return Ok(st);
+            }
+            if !st.booting {
+                return Err(st
+                    .error
+                    .unwrap_or_else(|| "PoB2 worker failed to boot".to_string()));
+            }
+            if Instant::now() >= deadline {
+                return Err("Timed out waiting for PoB2 worker boot".to_string());
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    fn send_and_wait<T>(
+        &self,
+        build_cmd: impl FnOnce(Reply<T>) -> WorkerCmd,
+        timeout: Duration,
+    ) -> Result<T, String> {
+        let (rtx, rrx) = mpsc::channel();
+        let env = Envelope {
+            deadline: Instant::now() + timeout,
+            cmd: build_cmd(rtx),
+        };
+        self.tx
+            .try_send(env)
+            .map_err(|e| format!("PoB2 worker queue unavailable: {e}"))?;
+        match rrx.recv_timeout(timeout) {
+            Ok(res) => res,
+            Err(RecvTimeoutError::Timeout) => {
+                Err(format!("PoB2 request timed out after {} ms", timeout.as_millis()))
+            }
+            Err(RecvTimeoutError::Disconnected) => {
+                Err("PoB2 worker disconnected unexpectedly".to_string())
+            }
+        }
+    }
+
+    pub fn sync_character(
+        &self,
+        input: PobCharacterInput,
+        force: bool,
+        timeout: Duration,
+    ) -> Result<PobCharacterSheet, String> {
+        self.send_and_wait(
+            |reply| WorkerCmd::SyncCharacter {
+                input,
+                force,
+                reply,
+            },
+            timeout,
+        )
+    }
+
+    pub fn get_character_sheet(&self, timeout: Duration) -> Result<PobCharacterSheet, String> {
+        self.send_and_wait(|reply| WorkerCmd::GetCharacterSheet { reply }, timeout)
+    }
+
+    pub fn update_config(
+        &self,
+        config: PobCombatConfig,
+        timeout: Duration,
+    ) -> Result<PobCharacterSheet, String> {
+        self.send_and_wait(|reply| WorkerCmd::UpdateConfig { config, reply }, timeout)
+    }
+
+    pub fn compare_item(
+        &self,
+        req: PobItemCompareRequest,
+        timeout: Duration,
+    ) -> Result<PobItemCompareResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::CompareItem { req, reply }, timeout)
+    }
+
+    pub fn compare_items_batch(
+        &self,
+        mut req: PobBatchCompareRequest,
+        timeout: Duration,
+    ) -> Result<PobBatchCompareResult, String> {
+        req.items.truncate(10);
+        self.send_and_wait(|reply| WorkerCmd::CompareItemsBatch { req, reply }, timeout)
+    }
+
+    pub fn import_build(
+        &self,
+        req: PobImportRequest,
+        timeout: Duration,
+    ) -> Result<PobImportResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::ImportBuild { req, reply }, timeout)
+    }
+
+    pub fn import_character_json(&self, json_str: String) -> Result<Value, String> {
+        self.send_and_wait(
+            |reply| WorkerCmd::ImportCharacterJson { json_str, reply },
+            Duration::from_secs(20),
+        )
+    }
+
+    pub fn export_build(
+        &self,
+        encode_share_code: bool,
+        timeout: Duration,
+    ) -> Result<PobExportResult, String> {
+        self.send_and_wait(
+            |reply| WorkerCmd::ExportBuild {
+                encode_share_code,
+                reply,
+            },
+            timeout,
+        )
+    }
+
+    pub fn compute_slot_weights(
+        &self,
+        req: PobSlotWeightsRequest,
+        timeout: Duration,
+    ) -> Result<PobSlotWeightsResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::ComputeSlotWeights { req, reply }, timeout)
+    }
+
+    pub fn simulate_uniques(
+        &self,
+        req: PobUniqueAdvisorRequest,
+        timeout: Duration,
+    ) -> Result<PobUniqueAdvisorResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::SimulateUniques { req, reply }, timeout)
+    }
+
+    pub fn recommend_runes(
+        &self,
+        req: PobRuneAdvisorRequest,
+        timeout: Duration,
+    ) -> Result<PobRuneAdvisorResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::RecommendRunes { req, reply }, timeout)
+    }
+
+    pub fn rank_anoints(
+        &self,
+        req: PobAnointRankRequest,
+        timeout: Duration,
+    ) -> Result<PobAnointRankResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::RankAnoints { req, reply }, timeout)
+    }
+
+    pub fn compute_node_power(
+        &self,
+        req: PobNodePowerRequest,
+        timeout: Duration,
+    ) -> Result<PobNodePowerResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::ComputeNodePower { req, reply }, timeout)
+    }
+
+    pub fn analyze_craft(
+        &self,
+        req: PobCraftAnalysisRequest,
+        timeout: Duration,
+    ) -> Result<PobCraftAnalysisResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::AnalyzeCraft { req, reply }, timeout)
+    }
+
+    pub fn preview_craft_mod(
+        &self,
+        req: PobCraftPreviewRequest,
+        timeout: Duration,
+    ) -> Result<PobCraftPreviewResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::PreviewCraftMod { req, reply }, timeout)
+    }
+
+    pub fn export_tree_atlas(&self, timeout: Duration) -> Result<PobTreeAtlas, String> {
+        self.send_and_wait(|reply| WorkerCmd::ExportTreeAtlas { reply }, timeout)
+    }
+
+    pub fn list_gems(&self, timeout: Duration) -> Result<PobGemCatalog, String> {
+        self.send_and_wait(|reply| WorkerCmd::ListGems { reply }, timeout)
+    }
+
+    pub fn reload_bundle(
+        &self,
+        bundle_dir: Option<PathBuf>,
+        timeout: Duration,
+    ) -> Result<PobEngineStatus, String> {
+        self.send_and_wait(|reply| WorkerCmd::ReloadBundle { bundle_dir, reply }, timeout)
+    }
+
+    pub fn lua_memory_kb(&self, timeout: Duration) -> Result<f64, String> {
+        self.send_and_wait(|reply| WorkerCmd::LuaMemoryKb { reply }, timeout)
+    }
+
+    /// Reliably shuts down the worker even if the bounded queue is full.
+    pub fn shutdown(&self) {
+        self.shutdown_flag.store(true, Ordering::SeqCst);
+        let (rtx, rrx) = mpsc::channel();
+        let env = Envelope {
+            deadline: Instant::now() + Duration::from_secs(5),
+            cmd: WorkerCmd::Shutdown { reply: rtx },
+        };
+        if self.tx.send(env).is_ok() {
+            let _ = rrx.recv_timeout(Duration::from_secs(5));
+        }
+    }
+}
+
+fn run_worker_loop(
+    bundle_override: Option<PathBuf>,
+    rx: mpsc::Receiver<Envelope>,
+    status: Arc<RwLock<PobEngineStatus>>,
+    latest_sheet: Arc<RwLock<Option<PobCharacterSheet>>>,
+    shutdown_flag: Arc<AtomicBool>,
+) {
+    let mut exit_guard = WorkerExitGuard {
+        status: status.clone(),
+        clean_shutdown: false,
+    };
+
+    let boot_dir = |dir: &PathBuf| -> Result<EmbeddedPoB2, String> {
+        let engine = EmbeddedPoB2::boot(dir.clone())?;
+        engine.load_bridge()?;
+        Ok(engine)
+    };
+
+    // Gate #2 CRITICAL-3: Never permanently brick the worker on a missing/corrupt user override!
+    // If the user override fails to boot, automatically fall back to the shipped bundled runtime;
+    // even if both fail, stay alive in `pob_opt = None` mode so `ReloadBundle` can always recover.
+    let mut pob_opt: Option<EmbeddedPoB2> = None;
+    let initial_bundle = bundle_override.clone().or_else(resolve_pob2_bundle_dir);
+
+    match initial_bundle {
+        Some(bundle_dir) => {
+            crate::pob_engine::Trade2StatCatalog::init_from_bundle_dir(&bundle_dir);
+            let commit = read_manifest_commit(&bundle_dir);
+            match boot_dir(&bundle_dir) {
+                Ok(engine) => {
+                    let tv = detect_tree_version(&engine);
+                    if let Ok(mut st) = status.write() {
+                        st.ready = true;
+                        st.booting = false;
+                        st.error = None;
+                        st.boot_ms = engine.boot_ms as u64;
+                        st.bundle_path = bundle_dir.display().to_string();
+                        st.pob_commit = commit;
+                        st.tree_version = tv;
+                        st.using_user_override = is_user_override_bundle(&bundle_dir);
+                    }
+                    pob_opt = Some(engine);
+                }
+                Err(first_err) => {
+                    let mut recovered = false;
+                    if bundle_override.is_none() && is_user_override_bundle(&bundle_dir) {
+                        if let Some(bundled_dir) = resolve_bundled_pob2_dir() {
+                            if let Ok(engine) = boot_dir(&bundled_dir) {
+                                crate::pob_engine::Trade2StatCatalog::reload_from_bundle_dir(
+                                    &bundled_dir,
+                                );
+                                let b_commit = read_manifest_commit(&bundled_dir);
+                                let tv = detect_tree_version(&engine);
+                                if let Ok(mut st) = status.write() {
+                                    st.ready = true;
+                                    st.booting = false;
+                                    st.error = Some(format!(
+                                        "User PoB2 override failed to boot (fell back to bundled runtime): {first_err}"
+                                    ));
+                                    st.boot_ms = engine.boot_ms as u64;
+                                    st.bundle_path = bundled_dir.display().to_string();
+                                    st.pob_commit = b_commit;
+                                    st.tree_version = tv;
+                                    st.using_user_override = false;
+                                }
+                                pob_opt = Some(engine);
+                                recovered = true;
+                            }
+                        }
+                    }
+                    if !recovered {
+                        if let Ok(mut st) = status.write() {
+                            st.booting = false;
+                            st.ready = false;
+                            st.bundle_path = bundle_dir.display().to_string();
+                            st.pob_commit = commit;
+                            st.using_user_override = is_user_override_bundle(&bundle_dir);
+                            st.error = Some(first_err);
+                        }
+                    }
+                }
+            }
+        }
+        None => {
+            if let Ok(mut st) = status.write() {
+                st.booting = false;
+                st.ready = false;
+                st.error = Some("pob2-runtime/bundle directory not found".to_string());
+            }
+        }
+    }
+
+    let mut current_state_hash = String::new();
+    // Complete key: (state_hash, slot_lower, simulate_fair_sockets, raw_hash)
+    let mut compare_cache: BoundedCache<(String, String, bool, String), PobItemCompareResult> =
+        BoundedCache::new(COMPARE_CACHE_MAX);
+    // Complete key (C6): (state_hash, slot_lower, mode_lower, item_category_lower, max_mods)
+    let mut weights_cache: BoundedCache<(String, String, String, String, Option<u32>), PobSlotWeightsResult> =
+        BoundedCache::new(WEIGHTS_CACHE_MAX);
+    // Complete key (C6): (state_hash, slot_lower, Option<max_level>, Option<limit>)
+    let mut unique_cache: BoundedCache<(String, String, Option<u32>, Option<u32>), PobUniqueAdvisorResult> =
+        BoundedCache::new(UNIQUE_CACHE_MAX);
+    let mut rune_cache: BoundedCache<(String, String, String, Option<u32>), PobRuneAdvisorResult> =
+        BoundedCache::new(RUNE_CACHE_MAX);
+    let mut anoint_cache: BoundedCache<(String, String, Option<u32>), PobAnointRankResult> =
+        BoundedCache::new(ANOINT_CACHE_MAX);
+    let mut node_power_cache: BoundedCache<(String, String, Option<u32>, String), PobNodePowerResult> =
+        BoundedCache::new(NODE_POWER_CACHE_MAX);
+    // Bounded 64-entry LRU cache keyed by (build_rev/state_hash, raw_text_hash, slot_name, mode)
+    let mut craft_cache: BoundedCache<(String, String, String, String), PobCraftAnalysisResult> =
+        BoundedCache::new(CRAFT_CACHE_MAX);
+    let mut tree_atlas_cache: Option<PobTreeAtlas> = None;
+    let mut gem_catalog_cache: Option<PobGemCatalog> = None;
+
+    let clear_all_caches = |compare_cache: &mut BoundedCache<_, _>,
+                            weights_cache: &mut BoundedCache<_, _>,
+                            unique_cache: &mut BoundedCache<_, _>,
+                            rune_cache: &mut BoundedCache<_, _>,
+                            anoint_cache: &mut BoundedCache<_, _>,
+                            node_power_cache: &mut BoundedCache<_, _>,
+                            craft_cache: &mut BoundedCache<_, _>| {
+        compare_cache.clear();
+        weights_cache.clear();
+        unique_cache.clear();
+        rune_cache.clear();
+        anoint_cache.clear();
+        node_power_cache.clear();
+        craft_cache.clear();
+    };
+
+    let reset_all_state = |current_state_hash: &mut String,
+                           compare_cache: &mut BoundedCache<_, _>,
+                           weights_cache: &mut BoundedCache<_, _>,
+                           unique_cache: &mut BoundedCache<_, _>,
+                           rune_cache: &mut BoundedCache<_, _>,
+                           anoint_cache: &mut BoundedCache<_, _>,
+                           node_power_cache: &mut BoundedCache<_, _>,
+                           craft_cache: &mut BoundedCache<_, _>| {
+        current_state_hash.clear();
+        clear_all_caches(
+            compare_cache,
+            weights_cache,
+            unique_cache,
+            rune_cache,
+            anoint_cache,
+            node_power_cache,
+            craft_cache,
+        );
+        if let Ok(mut g) = latest_sheet.write() {
+            *g = None;
+        }
+        if let Ok(mut st) = status.write() {
+            st.state_hash.clear();
+            st.compare_cache_entries = 0;
+        }
+    };
+
+    while let Ok(env) = rx.recv() {
+        // Respect shutdown flag promptly even if backlog exists
+        if shutdown_flag.load(Ordering::SeqCst) {
+            if let WorkerCmd::Shutdown { reply } = env.cmd {
+                if let Ok(mut st) = status.write() {
+                    st.ready = false;
+                    st.booting = false;
+                }
+                exit_guard.clean_shutdown = true;
+                let _ = reply.send(Ok(()));
+                break;
+            }
+            env.cmd.fail("PoB2 worker is shutting down");
+            continue;
+        }
+
+        // Skip non-shutdown commands whose caller already timed out (M6)
+        if !matches!(env.cmd, WorkerCmd::Shutdown { .. }) && Instant::now() > env.deadline {
+            env.cmd.fail("PoB2 request expired before execution");
+            continue;
+        }
+
+        let t0 = Instant::now();
+        // Handle Shutdown & ReloadBundle even when initial boot failed (Gate #2 CRITICAL-3!)
+        match env.cmd {
+            WorkerCmd::Shutdown { reply } => {
+                if let Ok(mut st) = status.write() {
+                    st.ready = false;
+                    st.booting = false;
+                }
+                exit_guard.clean_shutdown = true;
+                let _ = reply.send(Ok(()));
+                break;
+            }
+            WorkerCmd::ReloadBundle {
+                bundle_dir: target_dir_opt,
+                reply,
+            } => {
+                let target_dir = match target_dir_opt.or_else(resolve_pob2_bundle_dir) {
+                    Some(d) => d,
+                    None => {
+                        let _ = reply.send(Err("No valid PoB2 bundle directory found".to_string()));
+                        continue;
+                    }
+                };
+                // Boot the new VM BEFORE replacing the live VM so any failure keeps existing engine 100% intact!
+                let new_pob_res = boot_dir(&target_dir);
+                match new_pob_res {
+                    Ok(new_pob) => {
+                        let new_commit = read_manifest_commit(&target_dir);
+                        let new_tv = detect_tree_version(&new_pob);
+                        let new_boot_ms = new_pob.boot_ms as u64;
+                        pob_opt = Some(new_pob);
+                        crate::pob_engine::Trade2StatCatalog::reload_from_bundle_dir(&target_dir);
+                        tree_atlas_cache = None;
+                        gem_catalog_cache = None;
+                        reset_all_state(
+                            &mut current_state_hash,
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        let st_snapshot = if let Ok(mut st) = status.write() {
+                            st.ready = true;
+                            st.booting = false;
+                            st.error = None;
+                            st.boot_ms = new_boot_ms;
+                            st.bundle_path = target_dir.display().to_string();
+                            st.pob_commit = new_commit;
+                            st.tree_version = new_tv;
+                            st.reload_gen = st.reload_gen.saturating_add(1);
+                            st.using_user_override = is_user_override_bundle(&target_dir);
+                            st.clone()
+                        } else {
+                            PobEngineStatus::default()
+                        };
+                        let _ = reply.send(Ok(st_snapshot));
+                    }
+                    Err(e) => {
+                        let _ = reply.send(Err(format!("Failed to boot updated PoB2 runtime: {e}")));
+                    }
+                }
+                continue;
+            }
+            other_cmd => {
+                let Some(ref pob) = pob_opt else {
+                    let msg = status
+                        .read()
+                        .ok()
+                        .and_then(|s| s.error.clone())
+                        .unwrap_or_else(|| "PoB2 engine is not ready".to_string());
+                    other_cmd.fail(&msg);
+                    continue;
+                };
+                match other_cmd {
+            WorkerCmd::SyncCharacter {
+                input,
+                force,
+                reply,
+            } => {
+                let next_hash = stable_hash_tagged("sync", &input);
+                if !force && next_hash == current_state_hash {
+                    if let Some(sheet) = latest_sheet.read().ok().and_then(|g| g.clone()) {
+                        let _ = reply.send(Ok(sheet));
+                        continue;
+                    }
+                }
+                let res: Result<PobCharacterSheet, String> =
+                    call_bridge(&pob, "sync_character", &input);
+                match res {
+                    Ok(sheet) => {
+                        current_state_hash = next_hash;
+                        clear_all_caches(
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        if let Ok(mut g) = latest_sheet.write() {
+                            *g = Some(sheet.clone());
+                        }
+                        if let Ok(mut st) = status.write() {
+                            st.state_hash = current_state_hash.clone();
+                            st.tree_version = sheet.tree_version.clone();
+                            st.total_calcs += 1;
+                            st.compare_cache_entries = 0;
+                            st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                        }
+                        let _ = reply.send(Ok(sheet));
+                    }
+                    Err(e) => {
+                        // Invalidate memoization/caches on mutating failure so next sync heals VM (C5)
+                        reset_all_state(
+                            &mut current_state_hash,
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        let _ = reply.send(Err(e));
+                    }
+                }
+            }
+            WorkerCmd::GetCharacterSheet { reply } => {
+                let res: Result<PobCharacterSheet, String> =
+                    call_bridge_noarg(&pob, "get_character_sheet");
+                if let Ok(ref sheet) = res {
+                    if let Ok(mut g) = latest_sheet.write() {
+                        *g = Some(sheet.clone());
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::UpdateConfig { config, reply } => {
+                let res: Result<PobCharacterSheet, String> =
+                    call_bridge(&pob, "update_config", &config);
+                match res {
+                    Ok(sheet) => {
+                        current_state_hash =
+                            stable_hash_tagged("cfg", &(current_state_hash.clone(), &config));
+                        clear_all_caches(
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        if let Ok(mut g) = latest_sheet.write() {
+                            *g = Some(sheet.clone());
+                        }
+                        if let Ok(mut st) = status.write() {
+                            st.state_hash = current_state_hash.clone();
+                            st.total_calcs += 1;
+                            st.compare_cache_entries = 0;
+                            st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                        }
+                        let _ = reply.send(Ok(sheet));
+                    }
+                    Err(e) => {
+                        reset_all_state(
+                            &mut current_state_hash,
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        let _ = reply.send(Err(e));
+                    }
+                }
+            }
+            WorkerCmd::CompareItem { req, reply } => {
+                let slot_key = req
+                    .slot_name
+                    .as_deref()
+                    .unwrap_or("")
+                    .trim()
+                    .to_lowercase();
+                let raw_hash = stable_hash_tagged("item", &req.raw_text);
+                let cache_key = (
+                    current_state_hash.clone(),
+                    slot_key,
+                    req.simulate_fair_sockets,
+                    raw_hash,
+                );
+                if let Some(mut cached) = compare_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobItemCompareResult, String> =
+                    call_bridge(&pob, "compare_item", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        compare_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.compare_cache_entries = compare_cache.len();
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::CompareItemsBatch { mut req, reply } => {
+                req.items.truncate(10);
+                let res: Result<PobBatchCompareResult, String> =
+                    call_bridge(&pob, "compare_items_batch", &req);
+                if let Ok(ref val) = res {
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += val.evaluated_count as u64;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ImportBuild { req, reply } => {
+                let res: Result<PobImportResult, String> =
+                    call_bridge(&pob, "import_pob_xml", &req);
+                match res {
+                    Ok(imp) => {
+                        if imp.error.is_none() {
+                            current_state_hash = stable_hash_tagged("import", &req.code_or_xml);
+                            clear_all_caches(
+                                &mut compare_cache,
+                                &mut weights_cache,
+                                &mut unique_cache,
+                                &mut rune_cache,
+                                &mut anoint_cache,
+                                &mut node_power_cache,
+                                &mut craft_cache,
+                            );
+                            if let Some(ref sheet) = imp.sheet {
+                                if let Ok(mut g) = latest_sheet.write() {
+                                    *g = Some(sheet.clone());
+                                }
+                                if let Ok(mut st) = status.write() {
+                                    st.state_hash = current_state_hash.clone();
+                                    st.tree_version = sheet.tree_version.clone();
+                                    st.total_calcs += 1;
+                                    st.compare_cache_entries = 0;
+                                    st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                                }
+                            }
+                        } else if imp
+                            .error
+                            .as_deref()
+                            .map(|e| e.starts_with("PoB2 XML import error"))
+                            .unwrap_or(false)
+                        {
+                            // Post-mutation import failure recovered VM via arc_new_build(); clear stale hash (C5)
+                            reset_all_state(
+                                &mut current_state_hash,
+                                &mut compare_cache,
+                                &mut weights_cache,
+                                &mut unique_cache,
+                                &mut rune_cache,
+                                &mut anoint_cache,
+                                &mut node_power_cache,
+                                &mut craft_cache,
+                            );
+                        }
+                        let _ = reply.send(Ok(imp));
+                    }
+                    Err(e) => {
+                        reset_all_state(
+                            &mut current_state_hash,
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        let _ = reply.send(Err(e));
+                    }
+                }
+            }
+            WorkerCmd::ImportCharacterJson { json_str, reply } => {
+                let res: Result<Value, String> =
+                    call_bridge(&pob, "import_character_json", &json_str);
+                match res {
+                    Ok(val) => {
+                        let ok_flag = val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                        if ok_flag {
+                            current_state_hash = stable_hash_tagged("import_json", &json_str);
+                            clear_all_caches(
+                                &mut compare_cache,
+                                &mut weights_cache,
+                                &mut unique_cache,
+                                &mut rune_cache,
+                                &mut anoint_cache,
+                                &mut node_power_cache,
+                                &mut craft_cache,
+                            );
+                            if let Some(sheet_val) = val.get("sheet") {
+                                if let Ok(sheet) =
+                                    serde_json::from_value::<PobCharacterSheet>(sheet_val.clone())
+                                {
+                                    if let Ok(mut g) = latest_sheet.write() {
+                                        *g = Some(sheet.clone());
+                                    }
+                                    if let Ok(mut st) = status.write() {
+                                        st.state_hash = current_state_hash.clone();
+                                        st.tree_version = sheet.tree_version.clone();
+                                        st.total_calcs += 1;
+                                        st.compare_cache_entries = 0;
+                                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                                    }
+                                }
+                            }
+                        } else {
+                            reset_all_state(
+                                &mut current_state_hash,
+                                &mut compare_cache,
+                                &mut weights_cache,
+                                &mut unique_cache,
+                                &mut rune_cache,
+                                &mut anoint_cache,
+                                &mut node_power_cache,
+                                &mut craft_cache,
+                            );
+                        }
+                        let _ = reply.send(Ok(val));
+                    }
+                    Err(e) => {
+                        reset_all_state(
+                            &mut current_state_hash,
+                            &mut compare_cache,
+                            &mut weights_cache,
+                            &mut unique_cache,
+                            &mut rune_cache,
+                            &mut anoint_cache,
+                            &mut node_power_cache,
+                            &mut craft_cache,
+                        );
+                        let _ = reply.send(Err(e));
+                    }
+                }
+            }
+            WorkerCmd::ExportBuild {
+                encode_share_code,
+                reply,
+            } => {
+                let res: Result<PobExportResult, String> =
+                    call_bridge(&pob, "export_pob_xml", &encode_share_code);
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ComputeSlotWeights { req, reply } => {
+                let cache_key = (
+                    current_state_hash.clone(),
+                    req.slot_name.trim().to_lowercase(),
+                    req.mode.trim().to_lowercase(),
+                    req.item_category
+                        .as_deref()
+                        .unwrap_or("")
+                        .trim()
+                        .to_lowercase(),
+                    req.max_mods,
+                );
+                if let Some(mut cached) = weights_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobSlotWeightsResult, String> =
+                    call_bridge(&pob, "compute_slot_weights", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        weights_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::SimulateUniques { req, reply } => {
+                let cache_key = (
+                    current_state_hash.clone(),
+                    req.slot_name
+                        .as_deref()
+                        .unwrap_or("")
+                        .trim()
+                        .to_lowercase(),
+                    req.max_level,
+                    req.limit,
+                );
+                if let Some(mut cached) = unique_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobUniqueAdvisorResult, String> =
+                    call_bridge(&pob, "simulate_uniques", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        unique_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::RecommendRunes { req, reply } => {
+                let cache_key = (
+                    current_state_hash.clone(),
+                    req.mode.trim().to_lowercase(),
+                    req.slot_name
+                        .as_deref()
+                        .unwrap_or("")
+                        .trim()
+                        .to_lowercase(),
+                    req.limit,
+                );
+                if let Some(mut cached) = rune_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobRuneAdvisorResult, String> =
+                    call_bridge(&pob, "recommend_runes", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        rune_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::RankAnoints { req, reply } => {
+                let cache_key = (
+                    current_state_hash.clone(),
+                    req.mode.trim().to_lowercase(),
+                    req.limit,
+                );
+                if let Some(mut cached) = anoint_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobAnointRankResult, String> =
+                    call_bridge(&pob, "rank_anoints", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        anoint_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ComputeNodePower { req, reply } => {
+                let target_hash = stable_hash_tagged("np", &(&req.node_ids, &req.string_ids));
+                let cache_key = (
+                    current_state_hash.clone(),
+                    req.mode.trim().to_lowercase(),
+                    req.limit,
+                    target_hash,
+                );
+                if let Some(mut cached) = node_power_cache.get(&cache_key) {
+                    cached.cached = true;
+                    cached.calc_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobNodePowerResult, String> =
+                    call_bridge(&pob, "compute_node_power", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.error.is_none() {
+                        node_power_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::AnalyzeCraft { req, reply } => {
+                let raw_hash = stable_hash_tagged("craft_item", &req.raw_text);
+                let slot_key = req
+                    .slot_name
+                    .as_deref()
+                    .unwrap_or("")
+                    .trim()
+                    .to_lowercase();
+                let mode_key = if req.mode.trim().eq_ignore_ascii_case("full") {
+                    "full".to_string()
+                } else {
+                    "quick".to_string()
+                };
+                let cache_key = (
+                    current_state_hash.clone(),
+                    raw_hash,
+                    slot_key,
+                    mode_key,
+                );
+                if let Some(mut cached) = craft_cache.get_lru(&cache_key) {
+                    cached.cached = true;
+                    cached.elapsed_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<PobCraftAnalysisResult, String> =
+                    call_bridge(&pob, "analyze_craft", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.ok && val.error.is_none() {
+                        craft_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::PreviewCraftMod { req, reply } => {
+                let res: Result<PobCraftPreviewResult, String> =
+                    call_bridge(&pob, "preview_craft_mod", &req);
+                if let Ok(ref val) = res {
+                    if val.ok {
+                        if let Ok(mut st) = status.write() {
+                            st.total_calcs += 1;
+                            st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                        }
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ExportTreeAtlas { reply } => {
+                if let Some(ref cached) = tree_atlas_cache {
+                    let _ = reply.send(Ok(cached.clone()));
+                    continue;
+                }
+                let res: Result<PobTreeAtlas, String> =
+                    call_bridge_noarg(&pob, "export_tree_atlas");
+                if let Ok(ref val) = res {
+                    if val.ok && !val.nodes.is_empty() {
+                        tree_atlas_cache = Some(val.clone());
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ListGems { reply } => {
+                if let Some(ref cached) = gem_catalog_cache {
+                    let _ = reply.send(Ok(cached.clone()));
+                    continue;
+                }
+                let res: Result<PobGemCatalog, String> = call_bridge_noarg(&pob, "list_gems");
+                if let Ok(ref val) = res {
+                    if val.ok && !val.gems.is_empty() {
+                        gem_catalog_cache = Some(val.clone());
+                    }
+                }
+                let _ = reply.send(res);
+            }
+                WorkerCmd::LuaMemoryKb { reply } => {
+                    let res = pob
+                        .lua()
+                        .load("collectgarbage('collect'); return collectgarbage('count')")
+                        .eval::<f64>()
+                        .map_err(|e| e.to_string());
+                    let _ = reply.send(res);
+                }
+                WorkerCmd::ReloadBundle { .. } | WorkerCmd::Shutdown { .. } => unreachable!(),
+                }
+            }
+        }
+    }
+    exit_guard.clean_shutdown = true;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeMap;
+
+    fn sample_cnvert_input() -> PobCharacterInput {
+        let mut gear = BTreeMap::new();
+        gear.insert(
+            "Weapon 1".to_string(),
+            r#"Item Class: Crossbows
+Rarity: Rare
+Victory Core
+Bombard Crossbow
+--------
+Physical Damage: 25-83 (augmented)
+Elemental Damage: 13-21 (cold), 3-34 (lightning)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.55
+Reload Time: 0.80
+--------
+Requires: Level 20, 20 (augmented) Str, 20 (augmented) Dex
+--------
+Sockets: S S
+--------
+Item Level: 22
+--------
+28% increased Physical Damage (rune)
+--------
+{ Implicit Modifier }
+Rain Skills fire an additional Projectile
+--------
+47% increased Physical Damage
+Adds 13 to 21 Cold Damage
+Adds 3 to 34 Lightning Damage
+Grants 2 Life per Enemy Hit
+Leeches 5.63% of Physical Damage as Mana
++7 to Strength"#
+                .to_string(),
+        );
+        gear.insert(
+            "Gloves".to_string(),
+            r#"Item Class: Gloves
+Rarity: Rare
+Fate Palm
+Sombre Gloves
+--------
+Energy Shield: 34 (augmented)
+--------
+Requires: Level 16, 16 Int
+--------
+Item Level: 24
+--------
++19 to maximum Energy Shield
++12% to Fire Resistance
+Leech 6.46% of Physical Attack Damage as Life
+Gain 5 Mana per enemy killed"#
+                .to_string(),
+        );
+        gear.insert(
+            "Ring 1".to_string(),
+            r#"Item Class: Rings
+Rarity: Unique
+Blistering Bond
+Ruby Ring
+--------
+Requires: Level 8
+--------
+Item Level: 60
+--------
++24% to Fire Resistance
+--------
++40 to maximum Life
++24% to Fire Resistance
+-15% to Cold Resistance"#
+                .to_string(),
+        );
+        gear.insert(
+            "Ring 2".to_string(),
+            r#"Item Class: Rings
+Rarity: Unique
+Death Rush
+Emerald Ring
+--------
+Requires: Level 26
+--------
+Item Level: 80
+--------
++121 to Accuracy Rating
+--------
++117 to Accuracy Rating
++119 to Evasion Rating
+Leech 5% of Physical Attack Damage as Life
+You gain Onslaught for 4 seconds on Kill"#
+                .to_string(),
+        );
+        gear.insert(
+            "Amulet".to_string(),
+            r#"Item Class: Amulets
+Rarity: Unique
+Rondel of Fragility
+Lunar Amulet
+--------
+Requires: Level 14
+--------
+Item Level: 44
+--------
++28 to maximum Energy Shield
+--------
+10% increased Skill Speed
+14% increased Critical Hit Chance
+-10% to all Elemental Resistances
+30% increased Damage"#
+                .to_string(),
+        );
+        gear.insert(
+            "Body Armour".to_string(),
+            r#"Item Class: Body Armours
+Rarity: Unique
+Gloomform
+Waxed Jacket
+--------
+Evasion Rating: 131 (augmented)
+Energy Shield: 62 (augmented)
+--------
+Requires: Level 11, 12 Dex, 12 Int
+--------
+Item Level: 72
+--------
+147% increased Evasion and Energy Shield
++19 to Dexterity
++11% to Fire Resistance
+20% reduced Light Radius
+Evasion Rating is doubled while Sprinting
+Enemies in your Presence are Blinded"#
+                .to_string(),
+        );
+        gear.insert(
+            "Helmet".to_string(),
+            r#"Item Class: Helmets
+Rarity: Rare
+Blood Halo
+Hooded Mask
+--------
+Evasion Rating: 56 (augmented)
+Energy Shield: 23 (augmented)
+--------
+Requires: Level 16, 14 Dex, 14 Int
+--------
+Item Level: 22
+--------
+21% increased Evasion and Energy Shield
+17% increased Critical Hit Chance
++7% to Fire Resistance
++12% to Lightning Resistance"#
+                .to_string(),
+        );
+        gear.insert(
+            "Boots".to_string(),
+            r#"Item Class: Boots
+Rarity: Unique
+Gamblesprint
+Embossed Boots
+--------
+Evasion Rating: 141 (augmented)
+--------
+Requires: Level 16, 21 Dex
+--------
+Item Level: 79
+--------
+124% increased Evasion Rating
+14% increased Rarity of Items found
++10 to Dexterity
++25% to Lightning Resistance
+Gain 0% to 40% increased Movement Speed at random when Hit, until Hit again"#
+                .to_string(),
+        );
+        gear.insert(
+            "Belt".to_string(),
+            r#"Item Class: Belts
+Rarity: Unique
+Midnight Braid
+Linen Belt
+--------
+Item Level: 44
+--------
+33% increased Mana Recovery from Flasks
+Has 1 Charm Slot
+--------
++49 to maximum Mana
++15% to all Elemental Resistances
+50% of Damage taken Recouped as Mana"#
+                .to_string(),
+        );
+
+        PobCharacterInput {
+            class_name: "Mercenary".to_string(),
+            ascendancy_name: "Gemling Legionnaire".to_string(),
+            level: 39,
+            passive_node_ids: Vec::new(),
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            equipped_gear: gear,
+            skills: vec![
+                PobSkillGroupInput {
+                    label: "Rapid Shot".to_string(),
+                    role: "clear".to_string(),
+                    enabled: true,
+                    include_in_full_dps: true,
+                    weapon_set: 0,
+                    gems: vec![PobGemInput {
+                        name: "Rapid Shot".to_string(),
+                        game_id: None,
+                        level: 10,
+                        quality: 0,
+                        enabled: true,
+                        count: 1,
+                    }],
+                },
+                PobSkillGroupInput {
+                    label: "Shockburst Shards".to_string(),
+                    role: "boss".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![PobGemInput {
+                        name: "Shockburst Shards".to_string(),
+                        game_id: None,
+                        level: 10,
+                        quality: 0,
+                        enabled: true,
+                        count: 1,
+                    }],
+                },
+            ],
+            config: PobCombatConfig {
+                resistance_penalty: -20,
+                auto_resistance_penalty: false,
+                enemy_is_boss: "None".to_string(),
+                enemy_level: Some(44),
+                enemy_distance: 20,
+                full_mana: true,
+                onslaught: false,
+                leeching: true,
+                enemy_shocked: true,
+                enemy_blinded: true,
+                moving: false,
+                custom_mods: vec!["+10% to Cold Resistance".to_string()], // Beira quest
+                ..Default::default()
+            },
+        }
+    }
+
+    #[test]
+    fn pass2_worker_full_bridge_and_gate2_hardening() {
+        let handle = PoBEngineHandle::spawn(None);
+        let status = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("warm worker must boot");
+        assert!(status.ready);
+        println!("Worker ready in {} ms (commit {})", status.boot_ms, status.pob_commit);
+
+        // 1. Sync Cnvert Lv 39 (Clear: Rapid Shot, Boss: Shockburst Shards, Act 3 -20%, Beira +10% Cold)
+        let input = sample_cnvert_input();
+        let sheet = handle
+            .sync_character(input.clone(), false, Duration::from_secs(15))
+            .expect("sync_character must succeed");
+        println!(
+            "Synced Sheet: Clear {} = {:.1} DPS | Boss {:?} = {:?} DPS | Res F/C/L = {}/{}/{} | WorstMaxHit = {} ({}) | EHP = {:.1} | Evade = {:.1}%",
+            sheet.clear_skill_name,
+            sheet.metrics.combined_dps,
+            sheet.boss_skill_name,
+            sheet.boss_dps,
+            sheet.metrics.fire_res,
+            sheet.metrics.cold_res,
+            sheet.metrics.light_res,
+            sheet.metrics.worst_max_hit,
+            sheet.metrics.worst_max_hit_type,
+            sheet.metrics.total_ehp,
+            sheet.metrics.evade_chance,
+        );
+        assert_eq!(sheet.metrics.fire_res, 63);
+        assert_eq!(sheet.metrics.cold_res, -20);
+        assert_eq!(sheet.metrics.light_res, 22);
+        assert_eq!(sheet.metrics.worst_max_hit_type, "Cold");
+        assert!(sheet.boss_dps.unwrap_or(0.0) > 10.0);
+        assert_eq!(sheet.config.custom_mods, vec!["+10% to Cold Resistance"]);
+
+        // 2. Compare Idle Hands + check typed parsedItem
+        let idle_raw = r#"Item Class: Gloves
+Rarity: Unique
+Idle Hands
+Sectioned Bracers
+--------
+Evasion Rating: 116 (augmented)
+Energy Shield: 40 (augmented)
+--------
+Requires: Level 28, 33 Dex
+--------
+Item Level: 44
+--------
++48 to Evasion Rating
++40 to maximum Energy Shield
++18 to Intelligence
+You count as on Full Mana while at 90% of maximum Mana or above
+12% increased Skill Speed while on Full Mana"#;
+        let cmp_idle = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: idle_raw.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("compare_item must succeed");
+        let best = cmp_idle.best.as_ref().unwrap();
+        assert_eq!(best.slot_name, "Gloves");
+        assert!(best.clear_dps_pct > 5.0);
+        assert!(best.boss_dps_pct.unwrap_or(0.0) > 5.0);
+
+        // 2b. R1 regression check: Downgrade ring MUST only evaluate Ring 1 & Ring 2 (NO Ring 3!) and return DOWNGRADE!
+        let trash_ring_raw = r#"Item Class: Rings
+Rarity: Magic
+Iron Ring of the Worthy
+Iron Ring
+--------
+Item Level: 12
+--------
++2 to Light Radius"#;
+        let cmp_trash_ring = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: trash_ring_raw.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("trash ring compare must succeed");
+        assert_eq!(
+            cmp_trash_ring.all_slots.len(),
+            2,
+            "R1: Without Unseen Hand, ring compare MUST only test Ring 1 and Ring 2 (not Ring 3)!"
+        );
+        assert!(
+            cmp_trash_ring.all_slots.iter().all(|s| s.slot_name != "Ring 3"),
+            "R1: Ring 3 must not appear when AdditionalRingSlot is false"
+        );
+        let trash_best = cmp_trash_ring.best.as_ref().unwrap();
+        assert_eq!(
+            trash_best.verdict, "DOWNGRADE",
+            "R1: Trash ring replacing Death Rush / Blistering Bond MUST be DOWNGRADE (got {:?} on {})",
+            trash_best.verdict, trash_best.slot_name
+        );
+        println!(
+            "R1 Downgrade Ring check passed: slots={} best={} verdict={} score={:+.1}",
+            cmp_trash_ring.all_slots.len(),
+            trash_best.slot_name,
+            trash_best.verdict,
+            trash_best.composite_score
+        );
+
+        // 3. C2 verification: Shield/Quiver MUST be rejected when 2H Crossbow is equipped!
+        let shield_raw = r#"Item Class: Shields
+Rarity: Rare
+Bastion Wall
+Splintered Tower Shield
+--------
+Armour: 80
+--------
+Item Level: 35
+--------
++60 to maximum Life
++35% to Cold Resistance"#;
+        let cmp_shield = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: shield_raw.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("compare_item on blocked shield must return structured error, not crash");
+        assert!(
+            cmp_shield.error.is_some(),
+            "Shield MUST be rejected when 2H Crossbow is in Weapon 1! Got: {:?}",
+            cmp_shield.best
+        );
+        println!("C2 Shield vs 2H Crossbow blocked cleanly: {:?}", cmp_shield.error);
+
+        // 4. M1 verification: Normal/white item with ZERO mods must deserialize cleanly as Vec::new() -> JSON []!
+        let white_gloves = r#"Item Class: Gloves
+Rarity: Normal
+Sectioned Bracers
+--------
+Item Level: 30"#;
+        let cmp_white = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: white_gloves.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("white item compare must deserialize cleanly");
+        assert!(cmp_white.error.is_none());
+        let white_parsed = cmp_white.parsed_item.expect("must have parsed_item");
+        assert!(white_parsed.mod_lines.is_empty());
+        let white_json = serde_json::to_value(&white_parsed).unwrap();
+        assert!(white_json["modLines"].is_array(), "Empty modLines must serialize as JSON array []");
+
+        // 5. C1 + C3 + C4 verification: Weapon 1 local physical/ele/AS mods MUST rank at the top!
+        let wep_weights = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 1".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: Some(40),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Weapon 1 compute_slot_weights must succeed");
+        println!(
+            "C1 Weapon 1 Local+Global Weights (cat={} api={} tested={} in {} ms): top 6 = {:?}",
+            wep_weights.item_category,
+            wep_weights.trade_api_category,
+            wep_weights.tested_mods,
+            wep_weights.calc_ms,
+            wep_weights
+                .weights
+                .iter()
+                .take(6)
+                .map(|w| (&w.stat_id, &w.text, w.total_gain_pct))
+                .collect::<Vec<_>>()
+        );
+        assert!(wep_weights.error.is_none());
+        assert_eq!(wep_weights.item_category, "Crossbow");
+        assert_eq!(wep_weights.trade_api_category, "weapon.crossbow");
+        assert!(
+            wep_weights.weights.iter().take(8).any(|w| {
+                let lo = w.text.to_lowercase();
+                lo.contains("physical damage") || lo.contains("adds # to #") || lo.contains("attack speed")
+            }),
+            "Local Weapon 1 Phys/Flat/Attack Speed mods MUST be evaluated and rank in top 8 (C1)!"
+        );
+
+        // C3 verification: Empty Weapon 2 with 2H Crossbow must return a clean error (NOT crash on missing "Targe")!
+        let wep2_weights = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 2".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: Some(10),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Weapon 2 weight request must return clean error, not crash");
+        assert!(wep2_weights.error.is_some());
+        println!("C3 Empty Weapon 2 with 2H Crossbow handled cleanly: {:?}", wep2_weights.error);
+
+        // C6 verification: weights_cache MUST NOT collide when max_mods differs!
+        let ring_w_10 = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Ring 1".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: Some(10),
+                },
+                Duration::from_secs(20),
+            )
+            .unwrap();
+        let ring_w_40 = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Ring 1".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: Some(40),
+                },
+                Duration::from_secs(20),
+            )
+            .unwrap();
+        assert!(!ring_w_40.cached, "Different max_mods must NOT collide in weights_cache (C6)");
+        assert!(ring_w_40.tested_mods > ring_w_10.tested_mods);
+
+        // 6. C2 + C6 verification: simulate_uniques on Gloves (Lv<=39 vs Lv<=100 cache isolation + zero offhands!)
+        let u_gloves_39 = handle
+            .simulate_uniques(
+                PobUniqueAdvisorRequest {
+                    slot_name: Some("Gloves".to_string()),
+                    max_level: None,
+                    limit: Some(10),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("simulate_uniques Gloves must succeed");
+        println!(
+            "Gloves Unique Advisor (eval={} upgrades={} in {} ms): top 3 = {:?}",
+            u_gloves_39.evaluated_count,
+            u_gloves_39.upgrade_count,
+            u_gloves_39.calc_ms,
+            u_gloves_39
+                .recommendations
+                .iter()
+                .take(3)
+                .map(|r| (&r.name, r.req_level, r.clear_dps_pct, r.ehp_pct))
+                .collect::<Vec<_>>()
+        );
+        assert!(u_gloves_39.error.is_none());
+        assert!(u_gloves_39.recommendations.iter().all(|r| r.req_level <= 39));
+        assert!(
+            u_gloves_39.recommendations.iter().any(|r| r.name == "Idle Hands"),
+            "Idle Hands MUST appear as a simulated Gloves upgrade!"
+        );
+
+        let u_gloves_100 = handle
+            .simulate_uniques(
+                PobUniqueAdvisorRequest {
+                    slot_name: Some("Gloves".to_string()),
+                    max_level: Some(100),
+                    limit: Some(10),
+                },
+                Duration::from_secs(20),
+            )
+            .unwrap();
+        assert!(!u_gloves_100.cached, "max_level: None vs Some(100) must NOT collide (C6)");
+        assert!(u_gloves_100.evaluated_count >= u_gloves_39.evaluated_count);
+
+        // Verify Weapon 2 unique scan with 2H Crossbow returns 0 items (no Shields/Quivers/Foci!)
+        let u_wep2 = handle
+            .simulate_uniques(
+                PobUniqueAdvisorRequest {
+                    slot_name: Some("Weapon 2".to_string()),
+                    max_level: Some(100),
+                    limit: Some(10),
+                },
+                Duration::from_secs(15),
+            )
+            .unwrap();
+        assert_eq!(u_wep2.evaluated_count, 0, "C2: Zero Weapon 2 uniques allowed when 2H Crossbow is equipped");
+
+        // 7. C5 verification: Malformed XML import MUST recover cleanly without breaking export_build or sync_character!
+        let bad_imp = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: "<NotPoB><Broken></NotPoB>".to_string(),
+                    name: None,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("bad XML must return structured error");
+        assert!(bad_imp.error.is_some());
+        let bad_pob_xml = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: "<PathOfBuilding2><Tree><Spec nodes=\"bad\"/></Tree></PathOfBuilding2>".to_string(),
+                    name: None,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("unbundled treeVersion XML must return structured error");
+        assert!(bad_pob_xml.error.is_some());
+        let bad_pob_load = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: "<PathOfBuilding2><Tree activeSpec=\"1\"><Spec treeVersion=\"1_0\" nodes=\"123\"/></Tree></PathOfBuilding2>".to_string(),
+                    name: None,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("broken LoadDB XML must recover cleanly via arc_new_build");
+        assert!(bad_pob_load.error.is_some());
+        println!("C5 Malformed PoB2 XML imports handled cleanly: pre={:?} | post={:?}", bad_pob_xml.error, bad_pob_load.error);
+
+        // Subsequent export_build and sync_character MUST work cleanly!
+        let healed = handle
+            .sync_character(input.clone(), false, Duration::from_secs(15))
+            .expect("sync_character after failed import must heal cleanly");
+        assert_eq!(healed.metrics.fire_res, 63);
+        let exported = handle
+            .export_build(true, Duration::from_secs(10))
+            .expect("export_build after recovery must succeed");
+        assert!(exported.error.is_none());
+        let share_code = exported.share_code.expect("share_code");
+
+        // M5: Roundtrip share code with injected whitespace/newlines!
+        let wrapped_code = format!("  {}\n  {}  ", &share_code[..20], &share_code[20..]);
+        let roundtrip = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: wrapped_code,
+                    name: Some("Whitespace Roundtrip".to_string()),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("wrapped share_code import must succeed");
+        assert!(roundtrip.error.is_none(), "roundtrip err: {:?}", roundtrip.error);
+        assert_eq!(roundtrip.sheet.unwrap().metrics.fire_res, 63);
+
+        // 8. 100-swap GC stress test + clean shutdown status check (C7)
+        handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .unwrap();
+        let mem_before = handle.lua_memory_kb(Duration::from_secs(5)).unwrap();
+        let t_stress = Instant::now();
+        for i in 0..100 {
+            let synth_ring = format!(
+                "Item Class: Rings\nRarity: Rare\nStress Ring {i}\nSapphire Ring\n--------\nRequires: Level 20\n--------\nItem Level: 40\n--------\n+{}% to Cold Resistance\n--------\n+{} to maximum Life\n+{}% to Lightning Resistance",
+                20 + (i % 15),
+                30 + (i % 40),
+                10 + (i % 25)
+            );
+            let res = handle
+                .compare_item(
+                    PobItemCompareRequest {
+                        raw_text: synth_ring,
+                        slot_name: Some("Ring 1".to_string()),
+                        simulate_fair_sockets: false,
+                    },
+                    Duration::from_secs(10),
+                )
+                .unwrap();
+            assert!(res.error.is_none());
+        }
+        let stress_ms = t_stress.elapsed().as_millis();
+        let mem_after = handle.lua_memory_kb(Duration::from_secs(5)).unwrap();
+        let mem_growth_kb = mem_after - mem_before;
+        println!(
+            "100 uncached swaps: {} ms ({:.1} ms/swap) | Lua heap: {:.0} KB -> {:.0} KB ({:+.0} KB)",
+            stress_ms,
+            stress_ms as f64 / 100.0,
+            mem_before,
+            mem_after,
+            mem_growth_kb
+        );
+        assert!(mem_growth_kb < 15_000.0);
+
+        // 8b. R2 Weapon 2 sync regression check: Bow + Quiver must equip BOTH Weapon 1 and Weapon 2 without error!
+        let mut bow_input = input.clone();
+        bow_input.equipped_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Bows\nRarity: Rare\nWind Piercer\nShortbow\n--------\nItem Level: 35\n--------\n60% increased Physical Damage\n12% increased Attack Speed".to_string(),
+        );
+        bow_input.equipped_gear.insert(
+            "Weapon 2".to_string(),
+            "Item Class: Quivers\nRarity: Rare\nFeather Fletch\nBroadhead Quiver\n--------\nItem Level: 35\n--------\nAdds 4 to 8 Physical Damage to Attacks\n+40 to maximum Life".to_string(),
+        );
+        let bow_sheet = handle
+            .sync_character(bow_input, true, Duration::from_secs(15))
+            .expect("R2: Bow + Quiver sync_character must succeed");
+        assert!(
+            bow_sheet.equipped_slots.contains_key("Weapon 2"),
+            "R2: Weapon 2 Quiver must be equipped alongside Bow"
+        );
+
+        handle.shutdown();
+        let final_st = handle.status();
+        assert!(!final_st.ready && !final_st.booting, "C7: shutdown must clear ready & booting flags immediately");
+    }
+
+    #[test]
+    fn v51_pass1_runes_anoints_nodepower_breakpoints_and_config() {
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("warm worker boot");
+
+        let mut input = sample_cnvert_input();
+        // Give Weapon 1 two Iron Runes so Fair Compare on an unsocketed drop is clearly demonstrated!
+        input.equipped_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Crossbows\nRarity: Rare\nRuned Fang\nDyad Crossbow\n--------\nSockets: S S\n--------\nItem Level: 39\n--------\n40% increased Physical Damage (rune)\n--------\n80% increased Physical Damage\n14% increased Attack Speed\n+2 to Level of all Projectile Skills".to_string(),
+        );
+        // Add a 30-Spirit buff so Spirit shortfall testing works
+        input.skills.push(PobSkillGroupInput {
+            label: "Herald of Thunder".to_string(),
+            role: "buff".to_string(),
+            enabled: true,
+            include_in_full_dps: false,
+            weapon_set: 0,
+            gems: vec![PobGemInput {
+                name: "Herald of Thunder".to_string(),
+                game_id: None,
+                level: 10,
+                quality: 0,
+                enabled: true,
+                count: 1,
+            }],
+        });
+
+        let sheet = handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .expect("sync must succeed");
+        assert!(sheet.weapon_2_locked, "2H Crossbow must report weapon_2_locked=true");
+        assert!(!sheet.active_slots.is_empty());
+        assert!(!sheet.skills.is_empty());
+
+        // 1. Breakpoint warnings: Real endgame Gemini Crossbow (Lv 78, 89 Str, 89 Dex) triggers Level + Str/Dex shortfall warnings!
+        let high_req_xbow = "Item Class: Crossbows\nRarity: Rare\nTitan Repeater\nGemini Crossbow\n--------\nRequires: Level 78, 89 Str, 89 Dex\n--------\nItem Level: 79\n--------\n140% increased Physical Damage\n20% increased Attack Speed";
+        let cmp_req = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: high_req_xbow.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("high-req compare must succeed");
+        let best_req = cmp_req.best.as_ref().expect("best delta");
+        println!("Breakpoint warnings: {:?}", best_req.warnings);
+        assert!(
+            best_req.warnings.iter().any(|w| w.contains("Requires Level 78")),
+            "Must flag level requirement shortfall"
+        );
+        assert!(
+            best_req.warnings.iter().any(|w| w.contains("Str") || w.contains("Dex")),
+            "Must flag attribute requirement shortfall"
+        );
+
+        // 2. Fair-Compare Rune/Socket Simulation: Unsocketed drop vs 2-rune equipped Crossbow!
+        let unsocketed_drop = "Item Class: Crossbows\nRarity: Rare\nFresh Drop\nDyad Crossbow\n--------\nItem Level: 39\n--------\n95% increased Physical Damage\n14% increased Attack Speed\n+2 to Level of all Projectile Skills";
+        let cmp_fair = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: unsocketed_drop.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("fair compare must succeed");
+        let raw_dps = cmp_fair.best.as_ref().unwrap().clear_dps_pct;
+        let fc = cmp_fair
+            .fair_compare
+            .as_ref()
+            .expect("unsocketed crossbow drop must produce fairCompare simulation!");
+        println!(
+            "Fair Compare: raw={:+.1}% DPS -> with {} ({:?}) = {:+.1}% DPS ({}ms)",
+            raw_dps, fc.simulated_sockets, fc.added_runes, fc.delta.clear_dps_pct, cmp_fair.calc_ms
+        );
+        assert_eq!(fc.simulated_sockets, 2);
+        assert_eq!(fc.added_runes.len(), 2);
+        assert!(
+            fc.delta.clear_dps_pct > raw_dps + 5.0,
+            "Fair-compare runes must lift unsocketed crossbow DPS substantially (raw={raw_dps}, fair={})",
+            fc.delta.clear_dps_pct
+        );
+
+        // 3. Rune & Soul Core Advisor across equipped gear
+        let runes = handle
+            .recommend_runes(
+                PobRuneAdvisorRequest {
+                    mode: "balanced".to_string(),
+                    slot_name: None,
+                    limit: Some(12),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("recommend_runes must succeed");
+        println!(
+            "Rune Advisor: evaluated={} recs={} in {}ms | top={:?}",
+            runes.evaluated_count,
+            runes.recommendations.len(),
+            runes.calc_ms,
+            runes.recommendations.first().map(|r| (&r.slot_name, &r.rune_name, r.composite_score))
+        );
+        assert!(runes.evaluated_count > 10);
+        assert!(!runes.recommendations.is_empty());
+
+        // 4. Amulet Anoint Ranker (all ~500 PoE 2 Distilled Emotion notables!)
+        let anoints = handle
+            .rank_anoints(
+                PobAnointRankRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(10),
+                },
+                Duration::from_secs(25),
+            )
+            .expect("rank_anoints must succeed");
+        println!(
+            "Anoint Ranker: evaluated={} top10 in {}ms | #1={:?}",
+            anoints.evaluated_count,
+            anoints.calc_ms,
+            anoints.recommendations.first().map(|a| (&a.name, &a.recipe, a.clear_dps_pct, a.ehp_pct))
+        );
+        assert!(anoints.evaluated_count >= 300, "Must evaluate 300+ PoE 2 anoint notables");
+        assert!(!anoints.recommendations.is_empty());
+        assert_eq!(anoints.recommendations[0].recipe.len(), 3);
+
+        // 5. Passive Tree Node Power
+        let np = handle
+            .compute_node_power(
+                PobNodePowerRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(40),
+                    node_ids: Vec::new(),
+                    string_ids: Vec::new(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("compute_node_power must succeed");
+        println!(
+            "Node Power: evaluated={} returned={} in {}ms | #1={:?}",
+            np.evaluated_count,
+            np.nodes.len(),
+            np.calc_ms,
+            np.nodes.first().map(|n| (&n.name, n.clear_dps_pct, n.ehp_pct, n.normalized_power))
+        );
+        assert!(np.evaluated_count > 0);
+        assert!(!np.nodes.is_empty());
+        assert!(np.nodes[0].normalized_power >= 0.0 && np.nodes[0].normalized_power <= 1.0);
+
+        // 6. Extended Combat Config — C3 isolated verification of Rage, Exposure, Armour Broken, Shock, Tailwind!
+        let base_dps = sheet.metrics.combined_dps;
+
+        // 6a. Isolated Rage = 30 ALONE must increase Attack DPS via Condition:CanGainRage
+        let mut rage_cfg = input.config.clone();
+        rage_cfg.rage = Some(30);
+        let rage_sheet = handle
+            .update_config(rage_cfg, Duration::from_secs(15))
+            .expect("isolated Rage config must succeed");
+        println!(
+            "C3 Isolated Rage(30): {:.1} -> {:.1} (+{:.1}%)",
+            base_dps,
+            rage_sheet.metrics.combined_dps,
+            (rage_sheet.metrics.combined_dps / base_dps.max(1.0) - 1.0) * 100.0
+        );
+        assert!(
+            rage_sheet.metrics.combined_dps > base_dps * 1.15,
+            "C3: Rage 30 ALONE must grant substantial More Attack Damage (base={base_dps}, rage={})",
+            rage_sheet.metrics.combined_dps
+        );
+
+        // 6b. Isolated Armour Broken ALONE must increase Physical Hit DPS against boss/armoured enemy
+        let mut ab_cfg = input.config.clone();
+        ab_cfg.enemy_armour_broken = true;
+        let ab_sheet = handle
+            .update_config(ab_cfg, Duration::from_secs(15))
+            .expect("isolated Armour Broken config must succeed");
+        println!(
+            "C3 Isolated ArmourBroken: {:.1} -> {:.1} (+{:.1}%)",
+            base_dps,
+            ab_sheet.metrics.combined_dps,
+            (ab_sheet.metrics.combined_dps / base_dps.max(1.0) - 1.0) * 100.0
+        );
+        assert!(
+            ab_sheet.metrics.combined_dps > base_dps,
+            "C3: Armour Broken ALONE must increase Physical Hit DPS (base={base_dps}, ab={})",
+            ab_sheet.metrics.combined_dps
+        );
+
+        // 6c. Isolated Lightning Exposure ALONE (against Boss with Lightning resist & Lightning attack)
+        let mut light_input = input.clone();
+        light_input.equipped_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Crossbows\nRarity: Rare\nStorm Bolt\nDyad Crossbow\n--------\nItem Level: 45\n--------\nAdds 40 to 120 Lightning Damage\n14% increased Attack Speed".to_string(),
+        );
+        light_input.config.enemy_is_boss = "Boss".to_string();
+        let light_base = handle
+            .sync_character(light_input.clone(), true, Duration::from_secs(15))
+            .expect("lightning base sync");
+        let mut exp_cfg = light_input.config.clone();
+        exp_cfg.enemy_lightning_exposure = true;
+        let exp_sheet = handle
+            .update_config(exp_cfg, Duration::from_secs(15))
+            .expect("isolated Lightning Exposure must succeed");
+        println!(
+            "C3 Isolated Lightning Exposure: {:.1} -> {:.1} (+{:.1}%)",
+            light_base.metrics.combined_dps,
+            exp_sheet.metrics.combined_dps,
+            (exp_sheet.metrics.combined_dps / light_base.metrics.combined_dps.max(1.0) - 1.0) * 100.0
+        );
+        assert!(
+            exp_sheet.metrics.combined_dps > light_base.metrics.combined_dps * 1.05,
+            "C3: Lightning Exposure ALONE must lower boss lightning res & boost DPS (base={}, exp={})",
+            light_base.metrics.combined_dps,
+            exp_sheet.metrics.combined_dps
+        );
+
+        // 6d. Combined extended combat config round-trip
+        handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .unwrap();
+        let mut ext_cfg = input.config.clone();
+        ext_cfg.enemy_shocked = true;
+        ext_cfg.shock_effect = Some(40);
+        ext_cfg.enemy_armour_broken = true;
+        ext_cfg.tailwind_stacks = Some(10);
+        ext_cfg.rage = Some(30);
+        ext_cfg.use_frenzy_charges = true;
+        ext_cfg.frenzy_charges = Some(3);
+        let cfg_sheet = handle
+            .update_config(ext_cfg, Duration::from_secs(15))
+            .expect("extended combat config update must succeed");
+        println!(
+            "Extended Config DPS: {:.1} -> {:.1} | shock={:?} tailwind={:?} rage={:?} frenzy={}",
+            base_dps,
+            cfg_sheet.metrics.combined_dps,
+            cfg_sheet.config.shock_effect,
+            cfg_sheet.config.tailwind_stacks,
+            cfg_sheet.config.rage,
+            cfg_sheet.config.use_frenzy_charges
+        );
+        assert!(cfg_sheet.metrics.combined_dps > base_dps, "Shock 40% + Tailwind + Rage must increase DPS");
+        assert_eq!(cfg_sheet.config.shock_effect, Some(40));
+        assert_eq!(cfg_sheet.config.tailwind_stacks, Some(10));
+        assert_eq!(cfg_sheet.config.rage, Some(30));
+        assert!(cfg_sheet.config.use_frenzy_charges);
+        assert!(cfg_sheet.config.enemy_armour_broken);
+
+        // 7. C4: includeInFullDPS exact serde casing + round-trip through skills list
+        let mut c4_input = input.clone();
+        c4_input.skills[0].include_in_full_dps = true;
+        let serialized_skill = serde_json::to_string(&c4_input.skills[0]).unwrap();
+        assert!(
+            serialized_skill.contains("\"includeInFullDPS\":true"),
+            "C4: include_in_full_dps must serialize as includeInFullDPS, got: {serialized_skill}"
+        );
+        let c4_sheet = handle
+            .sync_character(c4_input, true, Duration::from_secs(15))
+            .expect("C4 sync must succeed");
+        assert!(
+            c4_sheet.skills[0].include_in_full_dps,
+            "C4: includeInFullDPS must round-trip as true from Lua get_character_sheet"
+        );
+
+        // 8. C1: Weapon Set II Boss skill must evaluate armed (via Weapon 1 Swap mirroring) and yield real boss_dps_pct!
+        let mut ws2_input = input.clone();
+        ws2_input.skills.push(PobSkillGroupInput {
+            label: "Weapon Set II Boss".to_string(),
+            role: "boss".to_string(),
+            enabled: true,
+            include_in_full_dps: false,
+            weapon_set: 2,
+            gems: vec![PobGemInput {
+                name: "High Velocity Rounds".to_string(),
+                game_id: None,
+                level: 10,
+                quality: 0,
+                enabled: true,
+                count: 1,
+            }],
+        });
+        let ws2_sheet = handle
+            .sync_character(ws2_input, true, Duration::from_secs(15))
+            .expect("C1 Weapon Set II sync must succeed");
+        let ws2_boss_dps = ws2_sheet.boss_dps.unwrap_or(0.0);
+        assert!(
+            ws2_boss_dps > 100.0,
+            "C1: Weapon Set II Boss skill must evaluate armed (got boss_dps={:?})",
+            ws2_sheet.boss_dps
+        );
+        let stronger_xbow = "Item Class: Crossbows\nRarity: Rare\nBoss Wrecker\nDyad Crossbow\n--------\nItem Level: 45\n--------\n160% increased Physical Damage\n25% increased Attack Speed\n+3 to Level of all Projectile Skills";
+        let ws2_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: stronger_xbow.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("C1 Weapon Set II compare must succeed");
+        let ws2_best = ws2_cmp.best.as_ref().expect("best delta");
+        let ws2_boss_pct = ws2_best.boss_dps_pct.unwrap_or(0.0);
+        println!(
+            "C1 Weapon Set II Boss Compare: boss_dps={:.1} | clear_pct={:+.1}% boss_pct={:+.1}%",
+            ws2_boss_dps, ws2_best.clear_dps_pct, ws2_boss_pct
+        );
+        assert!(
+            ws2_boss_pct > 5.0,
+            "C1: Comparing stronger Crossbow must yield positive boss_dps_pct for Set II boss skill (got {:?})",
+            ws2_best.boss_dps_pct
+        );
+
+        // 9. C5: Spell Staff must simulate 2 sockets AND Fair Compare must never stack two limit=1 AncientAugment runes
+        let staff_raw = "Item Class: Staves\nRarity: Rare\nArcane Spire\nAshen Staff\n--------\nItem Level: 50\n--------\n+2 to Level of all Spell Skills\n60% increased Spell Damage\n20% increased Cast Speed";
+        let staff_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: staff_raw.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("C5 Spell Staff fair compare must succeed");
+        if let Some(sfc) = staff_cmp.fair_compare.as_ref() {
+            println!(
+                "C5 Spell Staff Fair Compare: sockets={} runes={:?}",
+                sfc.simulated_sockets, sfc.added_runes
+            );
+            assert_eq!(sfc.simulated_sockets, 2, "C5: Spell Staff must have 2 natural sockets");
+        } else {
+            panic!("C5: Unsocketed Spell Staff must produce fair_compare with 2 sockets");
+        }
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v52_pass2_gate2_failed_boot_recovers_via_reload_bundle() {
+        let broken_dir = std::env::temp_dir().join(format!(
+            "arc-pob2-broken-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&broken_dir);
+        std::fs::create_dir_all(broken_dir.join("src")).unwrap();
+        // Corrupt HeadlessWrapper.lua triggers initial boot error
+        std::fs::write(broken_dir.join("src/HeadlessWrapper.lua"), "not valid lua @@@").unwrap();
+
+        let handle = PoBEngineHandle::spawn(Some(broken_dir.clone()));
+        // Wait briefly for initial boot failure to settle
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while handle.status().booting && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(25));
+        }
+        let st_fail = handle.status();
+        assert!(!st_fail.ready, "Broken bundle must not mark engine ready");
+        assert!(st_fail.error.is_some(), "Broken bundle must record boot error");
+
+        // Gate #2 CRITICAL-3: Worker MUST still accept ReloadBundle and recover cleanly!
+        let real_bundle = resolve_bundled_pob2_dir().expect("bundled pob2-runtime present");
+        let st_ok = handle
+            .reload_bundle(Some(real_bundle), Duration::from_secs(25))
+            .expect("ReloadBundle MUST recover worker after initial boot failure");
+        assert!(st_ok.ready, "Recovered worker must be ready");
+        assert_eq!(st_ok.reload_gen, 1);
+        assert!(st_ok.error.is_none());
+
+        handle.shutdown();
+        let _ = std::fs::remove_dir_all(&broken_dir);
+    }
+
+    #[test]
+    fn v60_math_engine_mana_spirit_shockburst_distance_anoint_and_json_import() {
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("warm worker boot");
+
+        // (d) Verify default PobCombatConfig has full_mana = false and enemy_distance = 40 (4.0m)
+        let def_cfg = PobCombatConfig::default();
+        assert!(!def_cfg.full_mana, "Default full_mana must be false");
+        assert_eq!(def_cfg.enemy_distance, 40, "Default enemy_distance must be 40 (4.0m)");
+
+        // Build a Lv 82 Endgame Gemling with Lv 18 Rapid Shot (+ Close Combat II for distance check),
+        // Lv 18 Q20 Shockburst Shards (+ Close Combat II) as Boss,
+        // and 4x 30-Spirit buffs including Surprise Attack (1.10x) & Charge Profusion II (1.20x) against 120 Spirit!
+        let mut gear = BTreeMap::new();
+        gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Crossbows\nRarity: Rare\nOverdrive Repeater\nIntricate Crossbow\n--------\nQuality: +20% (augmented)\nSockets: S S\n--------\nItem Level: 82\n--------\n40% increased Physical Damage (rune)\n--------\n140% increased Physical Damage\nAdds 24 to 55 Physical Damage\nAdds 15 to 95 Lightning Damage\n25% increased Attack Speed\n+2 to Level of all Projectile Skills".to_string(),
+        );
+        gear.insert(
+            "Body Armour".to_string(),
+            "Item Class: Body Armours\nRarity: Rare\nSpirit Vest\nWaxed Jacket\n--------\nItem Level: 80\n--------\n+100 to maximum Life\n+20 to Spirit\n+35% to Fire Resistance\n+35% to Cold Resistance\n+35% to Lightning Resistance".to_string(),
+        );
+
+        let make_gem = |name: &str, level: u32, quality: u32| PobGemInput {
+            name: name.to_string(),
+            game_id: None,
+            level,
+            quality,
+            enabled: true,
+            count: 1,
+        };
+
+        let base_input = PobCharacterInput {
+            class_name: "Mercenary".to_string(),
+            ascendancy_name: "Gemling Legionnaire".to_string(),
+            level: 82,
+            passive_node_ids: Vec::new(),
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            equipped_gear: gear,
+            skills: vec![
+                PobSkillGroupInput {
+                    label: "Rapid Shot".to_string(),
+                    role: "clear".to_string(),
+                    enabled: true,
+                    include_in_full_dps: true,
+                    weapon_set: 0,
+                    gems: vec![
+                        make_gem("Rapid Shot", 19, 0),
+                        make_gem("Rapid Attacks II", 1, 0),
+                        make_gem("Elemental Armament II", 1, 0),
+                        make_gem("Close Combat II", 1, 0),
+                        make_gem("Fork", 1, 0),
+                    ],
+                },
+                PobSkillGroupInput {
+                    label: "Shockburst Shards".to_string(),
+                    role: "boss".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![
+                        make_gem("Shockburst Shards", 18, 20),
+                        make_gem("Rapid Attacks II", 1, 0),
+                        make_gem("Elemental Armament II", 1, 0),
+                        make_gem("Close Combat II", 1, 0),
+                    ],
+                },
+                PobSkillGroupInput {
+                    label: "Herald of Thunder".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![make_gem("Herald of Thunder", 18, 0)],
+                },
+                PobSkillGroupInput {
+                    label: "Wind Dancer".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![
+                        make_gem("Wind Dancer", 18, 0),
+                        make_gem("Surprise Attack", 1, 0),
+                    ],
+                },
+                PobSkillGroupInput {
+                    label: "Combat Frenzy".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![
+                        make_gem("Combat Frenzy", 18, 0),
+                        make_gem("Charge Profusion II", 1, 0),
+                    ],
+                },
+                PobSkillGroupInput {
+                    label: "Charge Regulation".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![make_gem("Charge Regulation", 18, 0)],
+                },
+            ],
+            config: PobCombatConfig {
+                resistance_penalty: -60,
+                auto_resistance_penalty: false,
+                enemy_is_boss: "Boss".to_string(),
+                enemy_level: Some(82),
+                custom_mods: vec![
+                    "+30 to Spirit".to_string(),
+                    "+30 to Spirit".to_string(),
+                    "+40 to Spirit".to_string(),
+                ],
+                ..Default::default()
+            },
+        };
+
+        let sheet = handle
+            .sync_character(base_input.clone(), true, Duration::from_secs(15))
+            .expect("v6.0 baseline sync must succeed");
+
+        println!(
+            "v6.0 Baseline: Clear={} ({:.1} DPS @ dist={}, fullMana={}) | Mana: cost={:.1}, burn={:.1}/s, rec={:.1}/s, net={:+.1}/s | Spirit: {}/{} (strict reserved={}, unres={}, warn={:?}) | Boss={} merged={:?} (singleFrag={:?} x {:?} + pulse={:?})",
+            sheet.clear_skill_name,
+            sheet.metrics.combined_dps,
+            sheet.config.enemy_distance,
+            sheet.config.full_mana,
+            sheet.metrics.mana_cost,
+            sheet.metrics.mana_cost_per_sec,
+            sheet.metrics.boss_mana_recovery,
+            sheet.metrics.mana_sustain_net,
+            sheet.metrics.spirit_unreserved,
+            sheet.metrics.spirit,
+            sheet.metrics.spirit_reserved_strict,
+            sheet.metrics.spirit_unreserved_strict,
+            sheet.metrics.spirit_headroom_warning,
+            sheet.boss_skill_name.as_deref().unwrap_or("-"),
+            sheet.boss_dps_merged,
+            sheet.boss_dps_single_frag,
+            sheet.boss_proj_count,
+            sheet.boss_pulse_dps,
+        );
+
+        // (a) Real Rapid Shot Mana/sec > 100/s on Lv 17+ and drops >= 28% with Efficiency I
+        assert!(
+            sheet.metrics.mana_cost >= 8.0,
+            "Rapid Shot Lv 18+ per-shot mana cost must be reconstructed (got {})",
+            sheet.metrics.mana_cost
+        );
+        assert!(
+            sheet.metrics.mana_cost_per_sec > 100.0,
+            "Rapid Shot Lv 18+ sustained mana burn must exceed 100/s (got {:.1}/s)",
+            sheet.metrics.mana_cost_per_sec
+        );
+        assert!(
+            sheet.metrics.mana_sustain_net < 0.0,
+            "Rapid Shot without Efficiency/leech should show negative mana sustain net (got {:.1}/s)",
+            sheet.metrics.mana_sustain_net
+        );
+
+        let mut eff_input = base_input.clone();
+        eff_input.skills[0].gems.push(make_gem("Efficiency I", 1, 0));
+        let eff_sheet = handle
+            .sync_character(eff_input, true, Duration::from_secs(15))
+            .expect("Efficiency I sync must succeed");
+        let drop_pct =
+            (1.0 - (eff_sheet.metrics.mana_cost_per_sec / sheet.metrics.mana_cost_per_sec)) * 100.0;
+        println!(
+            "v6.0 Efficiency I: {:.1}/s -> {:.1}/s (drop {:.1}%)",
+            sheet.metrics.mana_cost_per_sec, eff_sheet.metrics.mana_cost_per_sec, drop_pct
+        );
+        assert!(
+            drop_pct >= 28.0,
+            "Efficiency I must drop Rapid Shot Mana/sec by >= 28% (got {:.1}%: {:.1}/s -> {:.1}/s)",
+            drop_pct,
+            sheet.metrics.mana_cost_per_sec,
+            eff_sheet.metrics.mana_cost_per_sec
+        );
+
+        // (b) Strict Spirit reservation catches Surprise Attack (110% = +3) & Charge Profusion II (120% = +6)!
+        // 30 (Herald) + 33 (Wind Dancer * 1.10) + 36 (Combat Frenzy * 1.20) + 30 (Charge Regulation) = 129 / 120!
+        assert_eq!(sheet.metrics.spirit, 120);
+        assert_eq!(
+            sheet.metrics.spirit_reserved_strict, 129,
+            "Strict Spirit must catch Surprise Attack 1.10x (+3) and Charge Profusion II 1.20x (+6) -> 129"
+        );
+        assert_eq!(
+            sheet.metrics.spirit_unreserved_strict, -9,
+            "Strict unreserved Spirit must report -9 overcap (while upstream PoB2 reports 0)"
+        );
+        assert!(
+            sheet
+                .metrics
+                .spirit_headroom_warning
+                .as_deref()
+                .unwrap_or("")
+                .contains("overcap"),
+            "Strict Spirit headroom warning must flag overcap, got: {:?}",
+            sheet.metrics.spirit_headroom_warning
+        );
+
+        // (c) True Shockburst Shards Point-Blank Boss DPS: bossDpsMerged > bossDpsSingleFrag * 5
+        let single_frag = sheet
+            .boss_dps_single_frag
+            .expect("Shockburst Shards must export boss_dps_single_frag");
+        let pulse_dps = sheet
+            .boss_pulse_dps
+            .expect("Shockburst Shards must export boss_pulse_dps");
+        let proj_count = sheet
+            .boss_proj_count
+            .expect("Shockburst Shards must export boss_proj_count");
+        let merged = sheet
+            .boss_dps_merged
+            .expect("Shockburst Shards must export boss_dps_merged");
+        assert!(single_frag > 0.0, "singleFrag DPS must be positive");
+        assert!(pulse_dps > 0.0, "Pulse DPS (statSet=2) must be positive");
+        assert!(
+            proj_count >= 10,
+            "Q20 Shockburst Shards must have >= 10 fragments (8 base + 2 from Q20), got {proj_count}"
+        );
+        assert!(
+            merged > single_frag * 5.0,
+            "Shockburst Shards merged DPS ({merged}) must exceed singleFrag * 5 ({})",
+            single_frag * 5.0
+        );
+        assert!(
+            (sheet.boss_dps.unwrap_or(0.0) - merged).abs() < 0.2,
+            "sheet.boss_dps must equal boss_dps_merged for Shockburst Shards"
+        );
+        assert_eq!(sheet.metrics.boss_dps_merged, Some(merged));
+
+        // Verify Clear vs Boss distance separation: Clear Rapid Shot at 4.0m (40) gets NO Close Combat II bonus,
+        // whereas moving Clear to 1.2m (12) lifts Clear DPS substantially!
+        let mut close_cfg = base_input.config.clone();
+        close_cfg.enemy_distance = 12;
+        handle
+            .sync_character(base_input.clone(), true, Duration::from_secs(15))
+            .unwrap();
+        let close_sheet = handle
+            .update_config(close_cfg, Duration::from_secs(15))
+            .expect("update_config to 1.2m must succeed");
+        println!(
+            "v6.0 Distance Separation: Clear @ 4.0m = {:.1} DPS vs @ 1.2m = {:.1} DPS (+{:.1}%)",
+            sheet.metrics.combined_dps,
+            close_sheet.metrics.combined_dps,
+            (close_sheet.metrics.combined_dps / sheet.metrics.combined_dps.max(1.0) - 1.0) * 100.0
+        );
+        assert!(
+            close_sheet.metrics.combined_dps > sheet.metrics.combined_dps * 1.15,
+            "Close Combat II must NOT inflate Clear DPS at default 4.0m distance!"
+        );
+
+        // (d) Anoint Ranker: Chakra of Thought must NOT hijack #1 on a mana-starved Rapid Shot build & carries manaWarning!
+        handle
+            .sync_character(base_input, true, Duration::from_secs(15))
+            .unwrap();
+        let anoints = handle
+            .rank_anoints(
+                PobAnointRankRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(500),
+                },
+                Duration::from_secs(25),
+            )
+            .expect("rank_anoints must succeed");
+        assert!(!anoints.recommendations.is_empty());
+        assert_ne!(
+            anoints.recommendations[0].name, "Chakra of Thought",
+            "Chakra of Thought must NOT hijack #1 anoint on a mana-starved Rapid Shot build!"
+        );
+        if let Some(chakra) = anoints
+            .recommendations
+            .iter()
+            .find(|a| a.name == "Chakra of Thought")
+        {
+            println!(
+                "v6.0 Chakra of Thought demoted: score={:.2}, warn={:?} (vs #1 {} score={:.2})",
+                chakra.composite_score,
+                chakra.mana_warning,
+                anoints.recommendations[0].name,
+                anoints.recommendations[0].composite_score
+            );
+            assert!(
+                chakra
+                    .mana_warning
+                    .as_deref()
+                    .unwrap_or("")
+                    .contains("Drains Rapid Shot mana"),
+                "Chakra of Thought must carry manaWarning, got: {:?}",
+                chakra.mana_warning
+            );
+        }
+
+        // (e) ARC_BRIDGE.import_character_json via PoBEngineHandle::import_character_json
+        let sample_char_json = serde_json::json!({
+            "character": {
+                "name": "ArcTestMerc",
+                "class": "Mercenary",
+                "league": "Standard",
+                "level": 42,
+                "equipment": [
+                    {
+                        "inventoryId": "Ring",
+                        "frameType": 2,
+                        "name": "Storm Band",
+                        "typeLine": "Ruby Ring",
+                        "ilvl": 40,
+                        "implicitMods": ["+25% to Fire Resistance"],
+                        "explicitMods": ["+50 to maximum Life", "+20% to Cold Resistance"]
+                    }
+                ],
+                "jewels": [],
+                "skills": [],
+                "passives": {
+                    "hashes": [],
+                    "specialisations": {},
+                    "skill_overrides": {},
+                    "jewel_data": {},
+                    "quest_stats": []
+                }
+            }
+        })
+        .to_string();
+        let imported = handle
+            .import_character_json(sample_char_json)
+            .expect("import_character_json must succeed");
+        println!(
+            "v6.0 import_character_json: ok={:?} name={:?} class={:?} lvl={:?} gear_keys={:?}",
+            imported["ok"],
+            imported["name"],
+            imported["className"],
+            imported["level"],
+            imported["equippedGear"]
+                .as_object()
+                .map(|m| m.keys().collect::<Vec<_>>())
+        );
+        assert_eq!(imported["ok"], Value::Bool(true), "import_character_json err: {imported}");
+        assert_eq!(imported["name"], Value::String("ArcTestMerc".to_string()));
+        assert_eq!(imported["className"], Value::String("Mercenary".to_string()));
+        assert_eq!(imported["level"].as_u64(), Some(42));
+        assert!(
+            imported["equippedGear"]["Ring 1"].is_string(),
+            "Ring 1 must be imported from GGG equipment JSON"
+        );
+        assert!(
+            imported["sheet"]["metrics"]["life"].as_i64().unwrap_or(0) > 100,
+            "Imported character sheet must compute live PoB2 metrics"
+        );
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v70_waystone_metrics_and_craft_simulator_full_matrix() {
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("warm worker boot");
+
+        // ------------------------------------------------------------------
+        // 1. Verify the 4 backwards-compatible Waystone Danger metrics
+        // ------------------------------------------------------------------
+        let mut input = sample_cnvert_input();
+        input.config.custom_mods.push("Damage Penetrates 15% Lightning Resistance".to_string());
+        let sheet_lpen = handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .expect("sync baseline character (light pen)");
+        assert!(
+            sheet_lpen.metrics.ele_pen_max > 0.5 && sheet_lpen.metrics.ele_pen_max < 12.0,
+            "15% Lightning Pen on Fire-dominant Rapid Shot must be share-weighted (got {})",
+            sheet_lpen.metrics.ele_pen_max
+        );
+        input.config.custom_mods.pop();
+        input.config.custom_mods.push("Damage Penetrates 15% Elemental Resistances".to_string());
+        let sheet = handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .expect("sync baseline character");
+        println!(
+            "v7.0 Waystone Metrics (Xbow): block={:.1}% esRech={:.1}/s elePenMax={:.1}% (lightPenWeighted={:.1}%) eleDpsShare={:.4}",
+            sheet.metrics.block_chance,
+            sheet.metrics.es_recharge_rate,
+            sheet.metrics.ele_pen_max,
+            sheet_lpen.metrics.ele_pen_max,
+            sheet.metrics.ele_dps_share,
+        );
+        assert!(sheet.metrics.block_chance >= 0.0 && sheet.metrics.block_chance <= 100.0);
+        assert!(
+            sheet.metrics.es_recharge_rate > 0.0,
+            "Character with Energy Shield gear must report positive es_recharge_rate (got {})",
+            sheet.metrics.es_recharge_rate
+        );
+        assert!(
+            sheet.metrics.ele_pen_max >= 14.5,
+            "Custom 15% Elemental Pen must surface at full share weight in ele_pen_max (got {})",
+            sheet.metrics.ele_pen_max
+        );
+        assert!(
+            sheet.metrics.ele_dps_share > 0.25 && sheet.metrics.ele_dps_share <= 1.0,
+            "Rapid Shot with Fire conversion + Cold/Light flat must have ele_dps_share in (0.25, 1.0] (got {})",
+            sheet.metrics.ele_dps_share
+        );
+
+        // Verify Shield Block Chance > 0 on a Sword+Shield setup
+        let mut shield_input = input.clone();
+        shield_input.equipped_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: One Hand Maces\nRarity: Normal\nWooden Club\n--------\nItem Level: 40".to_string(),
+        );
+        shield_input.equipped_gear.insert(
+            "Weapon 2".to_string(),
+            "Item Class: Shields\nRarity: Normal\nSplintered Tower Shield\n--------\nChance to Block: 25%\nArmour: 50\n--------\nItem Level: 40".to_string(),
+        );
+        let shield_sheet = handle
+            .sync_character(shield_input, true, Duration::from_secs(15))
+            .expect("sync shield character");
+        assert!(
+            shield_sheet.metrics.block_chance >= 20.0,
+            "Tower Shield must produce block_chance >= 20% (got {})",
+            shield_sheet.metrics.block_chance
+        );
+
+        // Restore Crossbow character for crafting tests
+        handle
+            .sync_character(input.clone(), true, Duration::from_secs(15))
+            .expect("restore xbow character");
+
+        // ------------------------------------------------------------------
+        // 2. Real Ctrl+Alt+C Crossbow (2P / 2S -> 1 open Prefix, 1 open Suffix)
+        // ------------------------------------------------------------------
+        let xbow_ctrl_alt_c = r#"Item Class: Crossbows
+Rarity: Rare
+Storm Repeater
+Bombard Crossbow
+--------
+Physical Damage: 68-174 (augmented)
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.75
+Reload Time: 0.72
+--------
+Requires: Level 58, 70 Str, 70 Dex
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Tyrannical" (Tier: 2) — Damage, Physical, Attack }
+155(155-169)% increased Physical Damage
+{ Prefix Modifier "Flaring" (Tier: 1) — Damage, Physical, Attack }
+Adds 24(21-28) to 46(41-52) Physical Damage
+{ Suffix Modifier "of Acclaim" (Tier: 2) — Attack, Speed }
+18(17-19)% increased Attack Speed
+{ Suffix Modifier "of the Bear" (Tier: 7) — Attribute }
++15(13-16) to Strength"#;
+
+        // First call warms mod parse cache; second call (after config change) measures warm quick latency
+        let xbow_cold = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: xbow_ctrl_alt_c.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("xbow craft analysis must succeed");
+        assert!(xbow_cold.ok, "err={:?}", xbow_cold.error);
+        assert!(xbow_cold.craftable);
+        assert!(!xbow_cold.cached);
+        assert!(!xbow_cold.inferred_affixes, "Ctrl+Alt+C must not set inferred_affixes");
+        assert_eq!(xbow_cold.rarity, "RARE");
+        assert_eq!(xbow_cold.item_level, 79);
+        assert_eq!(xbow_cold.max_prefixes, 3);
+        assert_eq!(xbow_cold.max_suffixes, 3);
+        assert_eq!(xbow_cold.prefix_count, 2);
+        assert_eq!(xbow_cold.suffix_count, 2);
+        assert_eq!(xbow_cold.open_prefixes, 1);
+        assert_eq!(xbow_cold.open_suffixes, 1);
+        assert_eq!(xbow_cold.weight_mode, "estimated_pool");
+
+        // Whittling target must be lowest-ilvl non-fractured explicit ("of the Bear", level 22!)
+        let wt = xbow_cold
+            .whittling_target
+            .as_ref()
+            .expect("whittling target must exist on Rare with 4 non-fractured mods");
+        assert_eq!(
+            wt.group, "Strength",
+            "Lowest-ilvl mod on Crossbow must be Strength ('of the Bear' lvl 22), got {:?}",
+            wt
+        );
+
+        // Verify ilvl breakpoints detected (ilvl 79 -> ilvl 80-83 unlocks exist on Crossbow!)
+        assert!(
+            !xbow_cold.ilvl_breakpoints.is_empty(),
+            "ilvl 79 Crossbow should detect ilvl 80-83 breakpoints"
+        );
+
+        // Verify all key craft actions computed & order-statistic math holds: 1-of-6 >= 1-of-3 >= single draw
+        let find_act = |res: &PobCraftAnalysisResult, id: &str| {
+            res.actions.iter().find(|a| a.id == id).cloned()
+        };
+        let exalt = find_act(&xbow_cold, "exalt").expect("exalt action");
+        let greater_ex = find_act(&xbow_cold, "greater_exalt").expect("greater_exalt action");
+        let perfect_ex = find_act(&xbow_cold, "perfect_exalt").expect("perfect_exalt action");
+        let sinistral = find_act(&xbow_cold, "sinistral_exalt").expect("sinistral_exalt action");
+        let dextral = find_act(&xbow_cold, "dextral_exalt").expect("dextral_exalt action");
+        let homog = find_act(&xbow_cold, "homogenising_exalt").expect("homogenising_exalt action");
+        let _homog_gr = find_act(&xbow_cold, "homog_greater_exalt").expect("homog_greater_exalt action");
+        let two_draw = find_act(&xbow_cold, "greater_exaltation_omen").expect("greater_exaltation_omen action");
+        let _whittle = find_act(&xbow_cold, "whittling_chaos").expect("whittling_chaos action");
+        let bone3 = find_act(&xbow_cold, "preserved_bone").expect("preserved_bone action");
+        let echoes6 = find_act(&xbow_cold, "abyssal_echoes").expect("abyssal_echoes action");
+
+        assert!(perfect_ex.ev_score >= exalt.ev_score - 0.05);
+        assert!(greater_ex.ev_score >= exalt.ev_score - 0.05);
+        assert!(two_draw.ev_score > exalt.ev_score, "2-draw Greater Exaltation EV must exceed single Exalt");
+        assert!(
+            echoes6.ev_score >= bone3.ev_score,
+            "1-of-6 Abyssal Echoes EV ({}) must be >= 1-of-3 Bone EV ({})",
+            echoes6.ev_score,
+            bone3.ev_score
+        );
+        assert!(
+            bone3.ev_score >= exalt.ev_score,
+            "1-of-3 Abyssal Bone EV ({}) must be >= single Exalt EV ({})",
+            bone3.ev_score,
+            exalt.ev_score
+        );
+        assert!(sinistral.pool_size > 0 && dextral.pool_size > 0 && homog.pool_size > 0);
+        // Occupied groups must NOT appear in exalt pool
+        assert!(
+            !xbow_cold.groups.iter().any(|g| g.pool == "normal" && g.group == "Strength"),
+            "Already-occupied Strength group must be excluded from rollable groups"
+        );
+
+        // Verify cache HIT returns cached = true
+        let xbow_cached = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: xbow_ctrl_alt_c.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("cached xbow craft analysis");
+        assert!(xbow_cached.cached, "Second identical call must hit 64-entry LRU cache");
+
+        // Bump build rev via update_config -> must invalidate craft cache AND measure warm latency
+        let mut cfg2 = input.config.clone();
+        cfg2.moving = true;
+        handle.update_config(cfg2, Duration::from_secs(10)).expect("update_config");
+        let xbow_warm = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: xbow_ctrl_alt_c.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("warm xbow craft analysis after config change");
+        assert!(!xbow_warm.cached, "Config update must invalidate craft cache");
+        println!(
+            "v7.0 Warm Quick Xbow Craft: {} ms (evaluated={} groups, budgetCapped={}, Exalt EV={:+.2}%, Homog EV={:+.2}%, Bone 1-of-3={:+.2}%, Echoes 1-of-6={:+.2}%)",
+            xbow_warm.elapsed_ms,
+            xbow_warm.evaluated_groups,
+            xbow_warm.budget_capped,
+            exalt.ev_score,
+            homog.ev_score,
+            bone3.ev_score,
+            echoes6.ev_score,
+        );
+        assert!(
+            xbow_warm.elapsed_ms < 450,
+            "Warm quick craft analysis must stay fast (~90ms uncontended, <450ms under 12-way debug test contention; got {} ms)",
+            xbow_warm.elapsed_ms
+        );
+
+        // Verify Preview Slam (`preview_craft_mod`)
+        let top_group = xbow_warm
+            .groups
+            .iter()
+            .find(|g| g.pool == "normal" && g.max_delta_dps_pct > 0.5)
+            .expect("must have at least one positive DPS rollable group on Crossbow");
+        let prev = handle
+            .preview_craft_mod(
+                PobCraftPreviewRequest {
+                    raw_text: xbow_ctrl_alt_c.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mod_id: top_group.top_mod_id.clone(),
+                    mod_text: top_group.top_text.clone(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("preview_craft_mod must succeed");
+        println!(
+            "v7.0 Preview Slam [{}]: {} (newDps={:.1}, newEhp={:.1}, manaNet={:+.1}, {} ms)",
+            prev.mod_id, prev.summary, prev.new_dps, prev.new_ehp, prev.new_mana_net, prev.elapsed_ms
+        );
+        assert!(prev.ok);
+        assert!(prev.delta_dps_pct > 0.0, "Preview slam of top DPS mod must yield positive DPS delta");
+
+        // ------------------------------------------------------------------
+        // 3. Caster Wand — CRITICAL Lightning Lockout Blocks Fire/Cold/Chaos/Phys Spell Mods!
+        // ------------------------------------------------------------------
+        let wand_ctrl_alt_c = r#"Item Class: Wands
+Rarity: Rare
+Tempest Branch
+Attuned Wand
+--------
+Item Level: 82
+--------
+Grants Skill: Level 18 Mana Drain
+--------
+{ Prefix Modifier "Storming" (Tier: 1) — Elemental, Lightning, Caster, Gem }
++4 to Level of all Lightning Spell Skills
+{ Suffix Modifier "of Finesse" (Tier: 3) — Caster, Speed }
+21(20-23)% increased Cast Speed"#;
+
+        let wand_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: wand_ctrl_alt_c.to_string(),
+                    slot_name: None,
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("wand craft analysis");
+        assert!(wand_res.ok && wand_res.craftable);
+        assert_eq!(wand_res.prefix_count, 1);
+        assert_eq!(wand_res.suffix_count, 1);
+        assert!(
+            wand_res.lockout_tags.contains(&"no_fire_spell_mods".to_string()),
+            "Lightning Spell Skill mod on Wand MUST inject no_fire_spell_mods into lockout_tags, got {:?}",
+            wand_res.lockout_tags
+        );
+        let fire_spell_leaked = wand_res.groups.iter().any(|g| {
+            g.group.contains("FireSpell")
+                || g.group.contains("ColdSpell")
+                || g.group.contains("ChaosSpell")
+                || g.group.contains("PhysicalSpell")
+        });
+        assert!(
+            !fire_spell_leaked,
+            "Caster element lockout MUST block all Fire/Cold/Chaos/Physical spell mods from rolling on Lightning Wand!"
+        );
+
+        // ------------------------------------------------------------------
+        // 4. Fractured + Desecrated Ring (full mode: Bloodvials + Fractured Whittling Exclusion)
+        // ------------------------------------------------------------------
+        let ring_frac_des = r#"Item Class: Rings
+Rarity: Rare
+Dusk Loop
+Ruby Ring
+--------
+Item Level: 82
+--------
+{ Implicit Modifier }
++25(20-30)% to Fire Resistance
+--------
+{ Fractured Prefix Modifier "Hale" (Tier: 13) — Resource, Life }
++15(10-19) to maximum Life
+{ Prefix Modifier "Athlete's" (Tier: 4) — Resource, Life }
++65(60-79) to maximum Mana
+{ Desecrated Suffix Modifier "of Ulaman" (Tier: 1) — Speed }
+5(3-6)% increased Skill Speed
+{ Suffix Modifier "of the Salamander" (Tier: 7) — Elemental, Fire, Resistance }
++13(11-15)% to Fire Resistance"#;
+
+        let ring_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: ring_frac_des.to_string(),
+                    slot_name: Some("Ring 1".to_string()),
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("ring full craft analysis");
+        assert!(ring_res.ok && ring_res.craftable);
+        assert!(ring_res.has_fractured, "Must detect Fractured mod");
+        assert!(ring_res.desecrated, "Must detect Desecrated mod");
+        // Whittling MUST NOT pick the lvl 1 Fractured Hale Life mod!
+        let ring_wt = ring_res.whittling_target.as_ref().expect("whittling target on ring");
+        assert_ne!(
+            ring_wt.group, "IncreasedLife",
+            "Fractured lvl 1 Life mod MUST be excluded from whittlingTarget!"
+        );
+        // Desecrated already present -> MUST NOT offer 2nd Preserved Bone!
+        assert!(
+            !ring_res.actions.iter().any(|a| a.id == "preserved_bone"),
+            "Already-Desecrated Ring must block 2nd Abyssal Bone!"
+        );
+        // Full mode on Ring with open Suffix & !hasBloodmarked MUST include Bloodvials!
+        assert!(
+            !ring_res.bloodvials.is_empty(),
+            "Ring with open Suffix in full mode must evaluate ModBloodmarked Bloodvials"
+        );
+        println!(
+            "v7.0 Fractured+Desecrated Ring (full, {} ms): whittleTarget={} (lvl {}), bloodvials={}, essences={}",
+            ring_res.elapsed_ms,
+            ring_wt.group,
+            ring_wt.level,
+            ring_res.bloodvials.len(),
+            ring_res.essences.len(),
+        );
+
+        // ------------------------------------------------------------------
+        // 5. Unrevealed "Desecrated Prefix" Rare Ring
+        // ------------------------------------------------------------------
+        let unrev_ring = r#"Item Class: Rings
+Rarity: Rare
+Abyss Band
+Ruby Ring
+--------
+Item Level: 82
+--------
++25% to Fire Resistance
+--------
++70 to maximum Life
++32% to Cold Resistance
+Desecrated Prefix"#;
+        let unrev_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: unrev_ring.to_string(),
+                    slot_name: Some("Ring 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("unrevealed desecrated ring");
+        assert!(unrev_res.ok && unrev_res.craftable);
+        assert!(unrev_res.has_unrevealed_desecrated);
+        assert!(unrev_res.inferred_affixes, "Plain Ctrl+C must set inferred_affixes = true");
+        assert_eq!(unrev_res.prefix_count, 2, "Life Prefix + Unrevealed Desecrated Prefix = 2 Prefixes");
+        assert!(
+            unrev_res.actions.iter().any(|a| a.id == "preserved_bone" || a.id == "abyssal_echoes"),
+            "Unrevealed Desecrated item must compute 1-of-3 / 1-of-6 Unveil EV"
+        );
+
+        // ------------------------------------------------------------------
+        // 6. Ruby Jewel (2P / 2S cap + ModJewel + LiquidEmotions in full mode)
+        // ------------------------------------------------------------------
+        let jewel_raw = r#"Item Class: Jewels
+Rarity: Rare
+Crimson Eye
+Ruby
+--------
+Item Level: 80
+--------
+{ Prefix Modifier "Combat" (Tier: 1) — Damage, Attack }
+10(8-12)% increased Attack Damage
+{ Suffix Modifier "of Potency" (Tier: 1) — Damage, Critical }
+15(12-18)% increased Critical Damage Bonus"#;
+        let jewel_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: jewel_raw.to_string(),
+                    slot_name: None,
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("jewel full craft analysis");
+        assert!(jewel_res.ok && jewel_res.craftable);
+        assert_eq!(jewel_res.base_type, "Jewel");
+        assert_eq!(jewel_res.max_prefixes, 2);
+        assert_eq!(jewel_res.max_suffixes, 2);
+        assert_eq!(jewel_res.open_prefixes, 1);
+        assert_eq!(jewel_res.open_suffixes, 1);
+        assert!(!jewel_res.groups.is_empty(), "Ruby Jewel must resolve ModJewel pool");
+        assert!(!jewel_res.emotions.is_empty(), "Ruby Jewel in full mode must evaluate LiquidEmotions");
+
+        // ------------------------------------------------------------------
+        // 7. Corrupted / Sanctified / Unique Lock Checks
+        // ------------------------------------------------------------------
+        let corrupted_raw = format!("{xbow_ctrl_alt_c}\n--------\nCorrupted");
+        let corr_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: corrupted_raw,
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("corrupted item craft analysis");
+        assert!(corr_res.ok);
+        assert!(!corr_res.craftable, "Corrupted item MUST set craftable == false");
+        assert!(corr_res.corrupted);
+        assert!(corr_res.lock_reason.is_some());
+        assert!(corr_res.actions.is_empty());
+
+        let unique_raw = r#"Item Class: Rings
+Rarity: Unique
+Blistering Bond
+Ruby Ring
+--------
+Item Level: 80
+--------
++24% to Fire Resistance
+--------
++40 to maximum Life
++24% to Fire Resistance"#;
+        let uniq_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: unique_raw.to_string(),
+                    slot_name: Some("Ring 1".to_string()),
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("unique item craft analysis");
+        assert!(uniq_res.ok);
+        assert!(!uniq_res.craftable, "Unique item MUST set craftable == false");
+        assert!(!uniq_res.corrupted_pool.is_empty(), "Uncorrupted Unique must expose ModCorrupted Vaal outcomes");
+
+        // ------------------------------------------------------------------
+        // 8. Magic Armour EssenceDisplayDefences Placeholder Expansion
+        // ------------------------------------------------------------------
+        let magic_armour = r#"Item Class: Body Armours
+Rarity: Magic
+Stout Waxed Jacket
+--------
+Evasion Rating: 110
+Energy Shield: 45
+--------
+Item Level: 75
+--------
++70 to maximum Life"#;
+        let magic_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: magic_armour.to_string(),
+                    slot_name: Some("Body Armour".to_string()),
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("magic armour full craft analysis");
+        assert!(magic_res.ok && magic_res.craftable);
+        assert_eq!(magic_res.max_prefixes, 1);
+        assert_eq!(magic_res.max_suffixes, 1);
+        let enh_ess = magic_res
+            .essences
+            .iter()
+            .find(|e| e["name"].as_str().unwrap_or("").contains("Essence of Enhancement"))
+            .expect("Magic Body Armour must evaluate Essence of Enhancement");
+        println!("v7.0 Magic Armour EssenceDisplayDefences expanded: {enh_ess}");
+        assert!(
+            enh_ess["modText"].as_str().unwrap_or("").contains("Evasion and Energy Shield"),
+            "EssenceDisplayDefences must expand to Evasion and Energy Shield on Waxed Jacket (dex_int_armour), got {enh_ess}"
+        );
+        assert!(
+            enh_ess["evEhpPct"].as_f64().unwrap_or(0.0) > 0.0,
+            "Expanded EssenceDisplayDefences must produce real non-zero PoB2 eHP gain!"
+        );
+
+        // ------------------------------------------------------------------
+        // 9. Sanctified, Mirrored, Flask (1P/1S), and 6-mod Rare (Whittling only)
+        // ------------------------------------------------------------------
+        let sanct_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: format!("{xbow_ctrl_alt_c}\n--------\nSanctified"),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("sanctified item");
+        assert!(sanct_res.ok && !sanct_res.craftable && sanct_res.sanctified);
+        assert!(sanct_res.corrupted_pool.is_empty(), "Sanctified item must lock Vaal outcomes too");
+
+        let mirror_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: format!("{xbow_ctrl_alt_c}\n--------\nMirrored"),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("mirrored item");
+        assert!(mirror_res.ok && !mirror_res.craftable && mirror_res.mirrored);
+
+        let flask_raw = r#"Item Class: Life Flasks
+Rarity: Magic
+Dense Ultimate Life Flask
+--------
+Item Level: 75
+--------
+{ Prefix Modifier "Dense" (Tier: 6) — Flask }
+44(41-45)% increased Recovery rate"#;
+        let flask_res = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: flask_raw.to_string(),
+                    slot_name: None,
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("magic flask");
+        assert!(flask_res.ok && flask_res.craftable);
+        assert_eq!(flask_res.max_prefixes, 1);
+        assert_eq!(flask_res.max_suffixes, 1);
+        assert_eq!(flask_res.open_prefixes, 0);
+        assert_eq!(flask_res.open_suffixes, 1);
+        assert!(flask_res.actions.iter().any(|a| a.id == "augment"));
+        assert!(!flask_res.actions.iter().any(|a| a.id == "exalt" || a.id == "regal"));
+
+        handle.shutdown();
+    }
+}

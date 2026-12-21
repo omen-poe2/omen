@@ -1,35 +1,173 @@
 use crate::build_loader::load_active_build;
+use crate::chat_macros;
+use crate::guide_pack::{
+    GuidePack, GuideRegistry, StarterGuideExportInput, BUNDLED_ARC_GUIDE_ID,
+};
 use crate::log_parser::{backfill_initial_log, poll_background_log, poll_clipboard, read_log_tail};
 use crate::pob::decode_pob2_code;
+use crate::pob_engine::{
+    build_character_input_from_live, build_equipment_filter_defaults, build_pseudo_mods_for_item,
+    build_public_market_upgrade_query, build_rare_price_check_query, build_weighted_upgrade_query,
+    compute_slot_priority_advisor,
+    enrich_unique_recommendations, fetch_live_trade2_listings, fetch_upgrade_candidates_for_query,
+    format_pob_weakness_note, get_pob_update_status, match_item_mods_to_trade2,
+    rollback_pob_runtime, run_pob_runtime_update, sync_live_to_pob, PobAnointRankRequest,
+    PobBatchCompareRequest, PobBatchCompareResult, PobBatchItemInput, PobCombatConfig,
+    PobCraftAnalysisRequest, PobCraftPreviewRequest, PobGemInput, PobImportedSkillGroup,
+    PobItemCompareRequest, PobNodePowerRequest, PobParsedItemInfo, PobRuneAdvisorRequest,
+    PobSkillGroupInput, PobSlotWeightsRequest, PobUniqueAdvisorRequest, Trade2EquipmentFilters,
+    Trade2QueryOptions, Trade2SelectedMod, Trade2StatCatalog, Trade2UpgradeCandidate,
+};
 use crate::poe_files::{
     backup_config_ini, get_config_health, read_overrides_state, write_overrides_file,
     FilterOverrides,
 };
-use crate::pricing::{ensure_price_cache, lookup_item_price};
-use crate::state::{AppRuntime, SharedRuntime, REGEX_PRESETS};
+use crate::pricing::{
+    ensure_price_cache, get_economy_rates, lookup_currency_ex_sync, lookup_item_price,
+    lookup_item_price_with_stack,
+};
+use crate::state::{
+    dynamic_vendor_regex_for_class, is_merc_family_class, AppRuntime, F10RegexSlot, SharedRuntime,
+    WhisperEntry,
+};
+use crate::waystone::{self, DangerTier, WaystoneProfileConfig};
 use crate::win32_bridge;
-use axum::extract::{Query, State};
-use axum::http::{header, StatusCode};
+use axum::extract::{Path, Query, State};
+use axum::http::{header, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
-use tower_http::cors::CorsLayer;
+use std::time::Duration;
+use tower_http::cors::{AllowHeaders, AllowMethods, AllowOrigin, CorsLayer};
+
+fn is_allowed_local_cors_origin(origin: &str) -> bool {
+    let o = origin.trim();
+    if o.eq_ignore_ascii_case("tauri://localhost")
+        || o.eq_ignore_ascii_case("https://tauri.localhost")
+        || o.eq_ignore_ascii_case("http://tauri.localhost")
+        || o.eq_ignore_ascii_case("http://127.0.0.1")
+        || o.eq_ignore_ascii_case("http://localhost")
+    {
+        return true;
+    }
+    let lower = o.to_ascii_lowercase();
+    if let Some(port_str) = lower
+        .strip_prefix("http://127.0.0.1:")
+        .or_else(|| lower.strip_prefix("http://localhost:"))
+    {
+        return !port_str.is_empty()
+            && port_str.bytes().all(|b| b.is_ascii_digit())
+            && port_str.parse::<u16>().map(|p| p > 0).unwrap_or(false);
+    }
+    false
+}
+
+fn build_local_cors_layer() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin(AllowOrigin::predicate(|origin, _req_parts| {
+            origin
+                .to_str()
+                .map(is_allowed_local_cors_origin)
+                .unwrap_or(false)
+        }))
+        .allow_methods(AllowMethods::list([
+            Method::GET,
+            Method::POST,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ]))
+        .allow_headers(AllowHeaders::list([
+            header::CONTENT_TYPE,
+            header::ACCEPT,
+            header::AUTHORIZATION,
+            header::ORIGIN,
+            header::HeaderName::from_static("x-requested-with"),
+        ]))
+}
 
 pub fn build_router(rt: SharedRuntime) -> Router {
     Router::new()
         .route("/api/status", get(api_status))
+        .route("/api/config", get(api_config_get))
         .route("/api/state", get(api_state))
         .route("/api/rescan", post(api_rescan))
         .route("/api/build", get(api_build))
         .route("/api/tree", get(api_tree))
         .route("/api/pob-import", post(api_pob_import))
+        .route("/api/gear/equip", post(api_gear_equip))
+        .route("/api/gem-advice", get(api_gem_advice))
+        .route("/api/sync/status", get(api_sync_status))
+        .route("/api/profile", post(api_post_profile))
+        .route("/api/clipboard-pob/dismiss", post(api_clipboard_pob_dismiss))
+        .route("/api/import/character-json", post(api_import_character_json))
+        .route("/api/oauth/status", get(api_oauth_status))
+        .route("/api/oauth/config", post(api_oauth_config))
+        .route("/api/oauth/login", post(api_oauth_login))
+        .route("/api/oauth/logout", post(api_oauth_logout))
+        .route("/api/oauth/characters", get(api_oauth_characters))
+        .route("/api/oauth/import", post(api_oauth_import))
+        .route(
+            "/api/pob/watcher",
+            get(api_pob_watcher_get).post(api_pob_watcher_post),
+        )
+        .route("/api/pob/import-file", post(api_pob_import_file))
+        .route("/api/calc/status", get(api_calc_status))
+        .route("/api/calc/character", get(api_calc_character))
+        .route("/api/calc/sync", post(api_calc_sync))
+        .route("/api/calc/config", post(api_calc_config))
+        .route("/api/calc/compare", post(api_calc_compare))
+        .route("/api/calc/craft-analysis", post(api_calc_craft_analysis))
+        .route("/api/calc/craft-preview", post(api_calc_craft_preview))
+        .route("/api/calc/trade-url", post(api_calc_trade_url))
+        .route("/api/calc/trade-listings", post(api_calc_trade_listings))
+        .route("/api/calc/market-upgrades", post(api_calc_market_upgrades))
+        .route("/api/calc/slot-weights", get(api_calc_slot_weights))
+        .route("/api/calc/advisor/slots", get(api_calc_advisor_slots))
+        .route("/api/calc/advisor/uniques", get(api_calc_advisor_uniques))
+        .route("/api/calc/advisor/runes", get(api_calc_advisor_runes))
+        .route("/api/calc/advisor/anoints", get(api_calc_advisor_anoints))
+        .route(
+            "/api/calc/tree/node-power",
+            get(api_calc_tree_node_power_get).post(api_calc_tree_node_power_post),
+        )
+        .route(
+            "/api/calc/skills",
+            get(api_calc_skills_get).post(api_calc_skills_post),
+        )
+        .route("/api/calc/gems", get(api_calc_gems_get))
+        .route("/api/calc/export-pob", post(api_calc_export_pob))
+        .route("/api/pob/update-status", get(api_pob_update_status))
+        .route("/api/pob/update", post(api_pob_update))
+        .route("/api/pob/rollback", post(api_pob_rollback))
+        .route(
+            "/api/waystone/profile",
+            get(api_waystone_profile_get).post(api_waystone_profile_post),
+        )
+        .route("/api/waystone/evaluate", post(api_waystone_evaluate))
+        .route("/api/waystone/regex", post(api_waystone_regex))
         .route("/api/league", get(api_league))
         .route("/api/price", get(api_price))
+        .route("/api/economy/rates", get(api_economy_rates))
+        .route("/api/roi/session", get(api_roi_session))
+        .route("/api/roi/log-drop", post(api_roi_log_drop))
+        .route("/api/roi/drop/:id", delete(api_roi_delete_drop))
+        .route("/api/roi/map-cost", post(api_roi_map_cost))
+        .route("/api/roi/dump-stage", post(api_roi_dump_stage))
+        .route("/api/roi/reset-session", post(api_roi_reset_session))
+        .route("/api/guides", get(api_guides_list))
+        .route("/api/guides/active", get(api_guides_active))
+        .route("/api/guides/import", post(api_guides_import))
+        .route("/api/guides/select", post(api_guides_select))
+        .route("/api/guides/export", post(api_guides_export))
+        .route("/api/guides/:id", delete(api_guides_delete))
+        .route("/api/macros", get(api_macros_get).post(api_macros_post))
+        .route("/api/macros/trigger", post(api_macros_trigger))
         .route("/api/tail", get(api_tail))
         .route("/api/clipboard", get(api_clipboard))
         .route("/api/config-health", get(api_config_health))
@@ -44,8 +182,115 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/popup-item", get(api_popup_item))
         .route("/api/whisper-bar", get(api_get_whisper_bar).post(api_dismiss_whisper_bar))
         .route("/api/send-chat", post(api_send_chat))
-        .layer(CorsLayer::permissive())
+        .layer(build_local_cors_layer())
         .with_state(rt)
+}
+
+fn active_class_and_weapon(rt: &AppRuntime) -> (String, Option<String>) {
+    let sheet_opt = rt.pob_engine.cached_sheet();
+    rt.live
+        .read()
+        .ok()
+        .map(|l| {
+            let sheet = sheet_opt.as_ref().or(l.pob_calc.as_ref());
+            let cls = if !l.character.class.trim().is_empty() {
+                l.character.class.clone()
+            } else {
+                sheet.map(|s| s.class_name.clone()).unwrap_or_default()
+            };
+            let wep = sheet
+                .and_then(|s| s.equipped_slots.get("Weapon 1"))
+                .map(|sl| sl.item_type.clone())
+                .or_else(|| {
+                    l.equipped_gear
+                        .get("Weapon")
+                        .and_then(|v| v.get("itemClass").and_then(|c| c.as_str()))
+                        .map(String::from)
+                });
+            (cls, wep)
+        })
+        .unwrap_or_default()
+}
+
+fn build_f10_regex_ring(rt: &AppRuntime) -> Vec<(String, String)> {
+    let (profile, user_slots) = rt
+        .config
+        .read()
+        .map(|c| (c.waystone_profile.clone(), c.f10_regex_slots.clone()))
+        .unwrap_or_default();
+    let budget = profile.normalized_budget();
+    let snap = rt.build_waystone_snapshot();
+    let (cls, wep) = active_class_and_weapon(rt);
+
+    // Slot 0: Live Class-Aware Vendor Regex strictly <= budget
+    let vendor_compiled =
+        waystone::compile_stash_regex("vendors", &profile, &snap, &cls, wep.as_deref(), budget);
+    let vendor_label = if cls.trim().is_empty() {
+        format!("Vendor Check ({}c)", budget)
+    } else {
+        format!("Vendor Check ({})", cls.trim())
+    };
+    let vendor_text = if !vendor_compiled.part1.is_empty() {
+        vendor_compiled.part1
+    } else {
+        "\"ent sp|ack sp|st sp|um li\"".to_string()
+    };
+
+    // Slot 1: Live PoB2 Safe Waystone Regex strictly <= budget
+    let waystone_compiled =
+        waystone::compile_stash_regex("waystones", &profile, &snap, &cls, wep.as_deref(), budget);
+    let waystone_text = if !waystone_compiled.part1.is_empty() {
+        waystone_compiled.part1
+    } else {
+        "!\"less rec|not be l|no dam\"".to_string()
+    };
+
+    // Slot 2: Salvage Bench (50-char vs 250-char budget)
+    let salvage_text = if budget <= 60 {
+        "\"lity:|kets:\"".to_string()
+    } else {
+        "\"quality:|sockets:\"".to_string()
+    };
+
+    let mut ring: Vec<(String, String)> = vec![
+        (vendor_label, vendor_text),
+        (format!("Safe Waystones ({}c)", budget), waystone_text),
+        ("Salvage Bench (Quality/Sockets)".to_string(), salvage_text),
+    ];
+
+    // Append user-pinned slots (capped cleanly at 6 total; never inject legacy Crossbow Hunter on non-Merc builds)
+    let is_merc = rt.is_arc_merc_profile() || is_merc_family_class(&cls);
+    for slot in user_slots.into_iter().take(6) {
+        if ring.len() >= 6 {
+            break;
+        }
+        let txt = slot.text.trim();
+        if txt.is_empty() {
+            continue;
+        }
+        let nm = slot.name.trim();
+        if !is_merc && nm.eq_ignore_ascii_case("Crossbow Hunter") {
+            continue;
+        }
+        if ring.iter().any(|(_, existing)| existing == txt) {
+            continue;
+        }
+        let label = if nm.is_empty() {
+            format!("Pinned Regex {}", ring.len() + 1)
+        } else {
+            nm.to_string()
+        };
+        ring.push((label, txt.to_string()));
+    }
+
+    ring
+}
+
+fn resolve_current_vendor_regex(rt: &AppRuntime) -> (String, String) {
+    let ring = build_f10_regex_ring(rt);
+    ring.into_iter()
+        .next()
+        .unwrap_or_else(|| ("Vendor Check".to_string(), "\"ent sp|um li\"".to_string()))
 }
 
 pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
@@ -54,33 +299,95 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
 
     match act {
         "cycle_regex" => {
-            let idx = rt.regex_index.fetch_add(1, Ordering::Relaxed) % REGEX_PRESETS.len();
-            let preset = &REGEX_PRESETS[idx];
-            if let Ok(mut live) = rt.live.write() {
-                live.character.vendor_check_pending = false;
+            let ring = build_f10_regex_ring(rt);
+            let prev_ms = rt.last_f10_press_ms.swap(now_ms, Ordering::SeqCst);
+            let (vendor_pending, level, zone, area_code) = rt
+                .live
+                .read()
+                .map(|l| {
+                    (
+                        l.character.vendor_check_pending,
+                        l.character.level,
+                        l.location.zone.clone(),
+                        l.location.area_code.clone(),
+                    )
+                })
+                .unwrap_or((false, 1, String::new(), String::new()));
+
+            let elapsed_ms = if prev_ms > 0 {
+                now_ms.saturating_sub(prev_ms)
+            } else {
+                i64::MAX
+            };
+
+            let idx = if elapsed_ms > 4000 {
+                let acl = area_code.to_ascii_lowercase();
+                let zl = zone.to_ascii_lowercase();
+                let in_town = crate::log_parser::is_town_zone(&zone) || acl.ends_with("_town");
+                let in_hideout_or_hub = zl.contains("hideout")
+                    || zl.contains("ziggurat refuge")
+                    || acl.starts_with("hideout")
+                    || acl.contains("endgame_hub")
+                    || acl.contains("refuge");
+
+                let chosen = if vendor_pending || (in_town && level < 65) {
+                    0
+                } else if in_hideout_or_hub && level >= 65 {
+                    1.min(ring.len().saturating_sub(1))
+                } else {
+                    0
+                };
+                rt.regex_index.store(chosen, Ordering::SeqCst);
+                chosen
+            } else {
+                let cur = rt.regex_index.load(Ordering::SeqCst);
+                let next = (cur + 1) % ring.len().max(1);
+                rt.regex_index.store(next, Ordering::SeqCst);
+                next
+            };
+
+            let (name, text) = ring
+                .get(idx)
+                .cloned()
+                .unwrap_or_else(|| ("Vendor Check".to_string(), "\"ent sp|um li\"".to_string()));
+            if idx == 0 {
+                if let Ok(mut live) = rt.live.write() {
+                    live.character.vendor_check_pending = false;
+                }
             }
-            win32_bridge::set_clipboard_text(preset.text);
+            win32_bridge::set_clipboard_text(&text);
             if let Ok(mut hud) = rt.hud.write() {
-                hud.toast_text = format!("Copied regex: {} (Ctrl+F -> Ctrl+V)", preset.name);
+                hud.toast_text = format!(
+                    "Copied regex [{}/{}]: {} (Ctrl+F -> Ctrl+V)",
+                    idx + 1,
+                    ring.len(),
+                    name
+                );
                 hud.toast_color = "#38BDF8".to_string();
                 hud.toast_expires_at = now_ms + 4000;
                 hud.force_visible_until = now_ms + 4000;
             }
-            json!({ "ok": true, "name": preset.name, "text": preset.text })
+            json!({
+                "ok": true,
+                "index": idx,
+                "total": ring.len(),
+                "name": name,
+                "text": text
+            })
         }
         "copy_vendor_regex" => {
-            let preset = &REGEX_PRESETS[0];
+            let (name, text) = resolve_current_vendor_regex(rt);
             if let Ok(mut live) = rt.live.write() {
                 live.character.vendor_check_pending = false;
             }
-            win32_bridge::set_clipboard_text(preset.text);
+            win32_bridge::set_clipboard_text(&text);
             if let Ok(mut hud) = rt.hud.write() {
-                hud.toast_text = format!("Copied: {}", preset.name);
+                hud.toast_text = format!("Copied: {}", name);
                 hud.toast_color = "#38BDF8".to_string();
                 hud.toast_expires_at = now_ms + 4000;
                 hud.force_visible_until = now_ms + 4000;
             }
-            json!({ "ok": true, "name": preset.name, "text": preset.text })
+            json!({ "ok": true, "name": name, "text": text })
         }
         "mark_zone_done" => {
             if let Ok(mut q) = rt.pending_actions.lock() {
@@ -121,7 +428,7 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
                 let v = body.get("value").and_then(|v| v.as_bool()).unwrap_or(!hud.scan_mode);
                 hud.scan_mode = v;
                 hud.toast_text = if v {
-                    "LOADOUT SCAN ON — Hover & Ctrl+C all equipped gear! (F6 when done)".to_string()
+                    "LOADOUT SCAN ON — Hover & Ctrl+C equipped gear or carved gems! (F6 when done)".to_string()
                 } else {
                     "LOADOUT SCAN OFF — Back to Upgrade Compare Mode!".to_string()
                 };
@@ -130,6 +437,15 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
                 hud.force_visible_until = now_ms + 4000;
                 v
             };
+            if new_val {
+                rt.reset_clipboard_dedup();
+                rt.sweep_ring_toggle.store(false, Ordering::SeqCst);
+                rt.sweep_charm_cursor.store(0, Ordering::SeqCst);
+                rt.sweep_jewel_cursor.store(0, Ordering::SeqCst);
+            } else {
+                // Force immediate flush on next debounce tick if any F6 captures are pending recalc
+                rt.sweep_last_capture_ms.store(0, Ordering::SeqCst);
+            }
             if let Ok(mut q) = rt.pending_actions.lock() {
                 q.push(json!({ "action": "set_scan_mode", "value": new_val, "ts": now_ms }));
             }
@@ -145,6 +461,9 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
                 }
                 v
             };
+            if let Ok(mut q) = rt.pending_actions.lock() {
+                q.push(json!({ "action": "set_move_mode", "value": new_val, "ts": now_ms }));
+            }
             json!({ "ok": true, "moveMode": new_val })
         }
         "set_overlay_pos" => {
@@ -174,6 +493,11 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
                 }
                 rt.save_config();
             }
+            if lock {
+                if let Ok(mut q) = rt.pending_actions.lock() {
+                    q.push(json!({ "action": "set_move_mode", "value": false, "ts": now_ms }));
+                }
+            }
             json!({ "ok": true, "left": left, "top": top, "moveMode": !lock })
         }
         "set_autohide" => {
@@ -194,6 +518,37 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
             rt.save_config();
             json!({ "ok": true, "autoHide": v })
         }
+        "open_craft_lab" => {
+            let raw_text = body
+                .get("rawText")
+                .or_else(|| body.get("raw"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let slot_name = body
+                .get("slotName")
+                .or_else(|| body.get("slot"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default();
+            if let Ok(mut q) = rt.pending_actions.lock() {
+                q.push(json!({
+                    "action": "open_craft_lab",
+                    "rawText": raw_text,
+                    "slotName": slot_name,
+                    "ts": now_ms
+                }));
+            }
+            if body.get("focus").and_then(|v| v.as_bool()).unwrap_or(true) {
+                let _ = win32_bridge::focus_main_window();
+            }
+            json!({
+                "ok": true,
+                "action": "open_craft_lab",
+                "slotName": slot_name,
+                "ts": now_ms
+            })
+        }
         _ => json!({ "ok": false, "error": "Unknown action" }),
     }
 }
@@ -212,28 +567,72 @@ async fn api_status(State(rt): State<SharedRuntime>) -> Json<Value> {
         }
         None => (String::new(), 0, String::new()),
     };
-    let league = rt
-        .price_cache
-        .read()
-        .map(|c| c.league.clone())
-        .unwrap_or_else(|_| "Conquerors of Wraeclast".to_string());
+    let league = rt.active_league();
+    let pob_st = rt.pob_engine.status();
+    let move_mode = rt.hud.read().map(|h| h.move_mode).unwrap_or(false);
     Json(json!({
         "ok": true,
         "nativeRust": true,
-        "version": "3.0-rust",
+        "version": "7.0-omen-pob2",
+        "pobReady": pob_st.ready,
+        "pobBooting": pob_st.booting,
+        "reloadGen": pob_st.reload_gen,
+        "usingUserOverride": pob_st.using_user_override,
+        "moveMode": move_mode,
         "path": path_str,
         "clientLogFound": !path_str.is_empty(),
         "size": size,
         "lastModifiedUtc": last_mod,
         "poe2Dir": rt.paths.poe2_docs_dir.to_string_lossy(),
         "stateFile": rt.paths.state_path.to_string_lossy(),
-        "league": league
+        "league": league,
+        "stateRev": rt.current_state_rev()
+    }))
+}
+
+async fn api_config_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let cfg = rt.config.read().map(|c| c.clone()).unwrap_or_default();
+    let active_profile = rt.resolve_active_profile();
+    Json(json!({
+        "ok": true,
+        "activeProfile": active_profile,
+        "configuredProfile": cfg.active_profile,
+        "activeGuideId": cfg.active_guide_id,
+        "waystoneProfile": cfg.waystone_profile,
+        "defaultMapCostEx": cfg.default_map_cost_ex,
+        "f10RegexSlots": cfg.f10_regex_slots,
+        "pobAutoWatch": cfg.pob_auto_watch,
+        "pobAutoWatchExplicit": cfg.pob_auto_watch_explicit,
+        "hudMode": cfg.hud_mode,
+        "autoHide": cfg.auto_hide,
+        "chatMacros": cfg.chat_macros
     }))
 }
 
 async fn api_state(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let rev = rt.current_state_rev();
+    let active_profile = rt.resolve_active_profile();
     let live = rt.live.read().unwrap().clone();
-    Json(serde_json::to_value(live).unwrap_or_else(|_| json!({})))
+    let (active_guide_id, waystone_profile, default_map_cost_ex) = rt
+        .config
+        .read()
+        .map(|c| {
+            (
+                c.active_guide_id.clone(),
+                c.waystone_profile.clone(),
+                c.default_map_cost_ex,
+            )
+        })
+        .unwrap_or_default();
+    let mut val = serde_json::to_value(live).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("stateRev".to_string(), json!(rev));
+        obj.insert("activeProfile".to_string(), json!(active_profile));
+        obj.insert("activeGuideId".to_string(), json!(active_guide_id));
+        obj.insert("waystoneProfile".to_string(), json!(waystone_profile));
+        obj.insert("defaultMapCostEx".to_string(), json!(default_map_cost_ex));
+    }
+    Json(val)
 }
 
 async fn api_rescan(State(rt): State<SharedRuntime>) -> Json<Value> {
@@ -243,7 +642,27 @@ async fn api_rescan(State(rt): State<SharedRuntime>) -> Json<Value> {
     ensure_price_cache(&rt, false).await;
     rt.save_live_state(true);
 
-    let st_val = serde_json::to_value(rt.live.read().unwrap().clone()).unwrap_or_else(|_| json!({}));
+    let rev = rt.current_state_rev();
+    let active_profile = rt.resolve_active_profile();
+    let (active_guide_id, waystone_profile, default_map_cost_ex) = rt
+        .config
+        .read()
+        .map(|c| {
+            (
+                c.active_guide_id.clone(),
+                c.waystone_profile.clone(),
+                c.default_map_cost_ex,
+            )
+        })
+        .unwrap_or_default();
+    let mut st_val = serde_json::to_value(rt.live.read().unwrap().clone()).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = st_val.as_object_mut() {
+        obj.insert("stateRev".to_string(), json!(rev));
+        obj.insert("activeProfile".to_string(), json!(active_profile));
+        obj.insert("activeGuideId".to_string(), json!(active_guide_id));
+        obj.insert("waystoneProfile".to_string(), json!(waystone_profile));
+        obj.insert("defaultMapCostEx".to_string(), json!(default_map_cost_ex));
+    }
     let log_opt = rt.client_log.read().ok().and_then(|g| g.clone());
     let (path_str, size, last_mod) = match log_opt {
         Some(ref p) => {
@@ -257,7 +676,9 @@ async fn api_rescan(State(rt): State<SharedRuntime>) -> Json<Value> {
         }
         None => (String::new(), 0, String::new()),
     };
-    let league = rt.price_cache.read().map(|c| c.league.clone()).unwrap_or_default();
+    let league = rt.active_league();
+    let pob_st = rt.pob_engine.status();
+    let move_mode = rt.hud.read().map(|h| h.move_mode).unwrap_or(false);
 
     Json(json!({
         "ok": true,
@@ -266,12 +687,18 @@ async fn api_rescan(State(rt): State<SharedRuntime>) -> Json<Value> {
         "status": {
             "ok": true,
             "nativeRust": true,
-            "version": "3.0-rust",
+            "version": "7.0-omen-pob2",
+            "pobReady": pob_st.ready,
+            "pobBooting": pob_st.booting,
+            "reloadGen": pob_st.reload_gen,
+            "usingUserOverride": pob_st.using_user_override,
+            "moveMode": move_mode,
             "path": path_str,
             "clientLogFound": !path_str.is_empty(),
             "size": size,
             "lastModifiedUtc": last_mod,
-            "league": league
+            "league": league,
+            "stateRev": rev
         }
     }))
 }
@@ -280,24 +707,560 @@ async fn api_build(State(rt): State<SharedRuntime>) -> Json<Value> {
     Json(load_active_build(&rt))
 }
 
-async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
+fn load_static_guide_tree_bytes(rt: &AppRuntime) -> Vec<u8> {
     if let Some(p) = rt.paths.resolve_resource("poe2_build_tree.json") {
         if let Ok(bytes) = std::fs::read(p) {
+            return bytes;
+        }
+    }
+    include_bytes!("../resources/poe2_build_tree.json").to_vec()
+}
+
+fn strip_build_markup(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_tag = false;
+    for ch in s.chars() {
+        match ch {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            '{' | '}' if !in_tag => {}
+            _ if !in_tag => out.push(ch),
+            _ => {}
+        }
+    }
+    out.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+fn merge_guide_overlay_into_atlas(
+    mut atlas: crate::pob_engine::PobTreeAtlas,
+    guide_bytes: &[u8],
+    active_build: Option<&Value>,
+    active_guide: Option<&GuidePack>,
+) -> crate::pob_engine::PobTreeAtlas {
+    let mut build_by_key: HashMap<String, Value> = HashMap::new();
+    let mut build_by_id: HashMap<String, Value> = HashMap::new();
+
+    if let Ok(guide) = serde_json::from_slice::<Value>(guide_bytes) {
+        if let Some(bn) = guide.get("buildName").and_then(|v| v.as_str()) {
+            atlas.build_name = bn.to_string();
+        }
+        atlas.main_count = guide.get("mainCount").and_then(|v| v.as_u64()).unwrap_or(101) as u32;
+        atlas.ws1_count = guide.get("ws1Count").and_then(|v| v.as_u64()).unwrap_or(19) as u32;
+        atlas.ws2_count = guide.get("ws2Count").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
+        atlas.asc_count = guide.get("ascCount").and_then(|v| v.as_u64()).unwrap_or(8) as u32;
+        atlas.bis_anoint = guide.get("bisAnoint").cloned();
+        if atlas.merc_start_key.is_empty() {
+            if let Some(k) = guide.get("mercStartKey").and_then(|v| v.as_str()) {
+                atlas.merc_start_key = k.to_string();
+            }
+        }
+        if atlas.gemling_start_key.is_empty() {
+            if let Some(k) = guide.get("gemlingStartKey").and_then(|v| v.as_str()) {
+                atlas.gemling_start_key = k.to_string();
+            }
+        }
+
+        // Priority 1: Non-ARC Community Guide Pack with tree.passives overlays cleanly onto the atlas
+        let mut used_overlay = false;
+        if let Some(pack) = active_guide {
+            if pack.id != BUNDLED_ARC_GUIDE_ID && !pack.tree.passives.is_empty() {
+                atlas.build_name = pack.name.clone();
+                if let Some(ref anoint) = pack.tree.bis_anoint {
+                    if !anoint.name.trim().is_empty() {
+                        atlas.bis_anoint = Some(json!({
+                            "name": anoint.name,
+                            "oils": anoint.oils
+                        }));
+                    }
+                }
+                let mut main_ord: u32 = 0;
+                let mut ws1_ord: u32 = 0;
+                let mut ws2_ord: u32 = 0;
+                let mut asc_ord: u32 = 0;
+                for p in &pack.tree.passives {
+                    let id = p.id.trim();
+                    let is_asc = id.starts_with("Ascendancy");
+                    let ws = p.weapon_set as i64;
+                    let ord = if is_asc {
+                        asc_ord += 1;
+                        asc_ord
+                    } else if ws == 1 {
+                        ws1_ord += 1;
+                        ws1_ord
+                    } else if ws == 2 {
+                        ws2_ord += 1;
+                        ws2_ord
+                    } else {
+                        main_ord += 1;
+                        main_ord
+                    };
+                    let bval = json!({
+                        "isAsc": is_asc,
+                        "note": strip_build_markup(&p.note),
+                        "minLevel": p.min_level,
+                        "maxLevel": p.max_level,
+                        "weaponSet": ws,
+                        "order": ord
+                    });
+                    if let Some(nid) = p.node_id {
+                        build_by_key.insert(nid.to_string(), bval.clone());
+                    }
+                    if !id.is_empty() {
+                        build_by_id.insert(id.to_string(), bval);
+                    }
+                }
+                atlas.main_count = main_ord;
+                atlas.ws1_count = ws1_ord;
+                atlas.ws2_count = ws2_ord;
+                atlas.asc_count = asc_ord;
+                used_overlay = true;
+            }
+        }
+
+        // Priority 2: Prefer live active .build passives so edits to ARC_Overdrive_Unified_AutoLevel.build always reflect immediately!
+        if !used_overlay {
+            if let Some(ab) = active_build.filter(|v| v["ok"].as_bool().unwrap_or(false)) {
+                if let Some(passives) = ab["passives"].as_array().filter(|a| !a.is_empty()) {
+                    if let Some(bn) = ab["name"].as_str().filter(|s| !s.is_empty()) {
+                        atlas.build_name = bn.to_string();
+                    }
+                    let mut main_ord: u32 = 0;
+                    let mut ws1_ord: u32 = 0;
+                    let mut ws2_ord: u32 = 0;
+                    let mut asc_ord: u32 = 0;
+                    for p in passives {
+                        let id = p["id"].as_str().unwrap_or("").trim();
+                        if id.is_empty() {
+                            continue;
+                        }
+                        let is_asc = id.starts_with("Ascendancy");
+                        let ws = p["weaponSet"].as_i64().unwrap_or(0);
+                        let ord = if is_asc {
+                            asc_ord += 1;
+                            asc_ord
+                        } else if ws == 1 {
+                            ws1_ord += 1;
+                            ws1_ord
+                        } else if ws == 2 {
+                            ws2_ord += 1;
+                            ws2_ord
+                        } else {
+                            main_ord += 1;
+                            main_ord
+                        };
+                        let bval = json!({
+                            "isAsc": is_asc,
+                            "note": strip_build_markup(p["text"].as_str().unwrap_or("")),
+                            "minLevel": p["minLevel"].as_i64().unwrap_or(1),
+                            "maxLevel": p["maxLevel"].as_i64().unwrap_or(100),
+                            "weaponSet": ws,
+                            "order": ord
+                        });
+                        build_by_id.insert(id.to_string(), bval);
+                    }
+                    atlas.main_count = main_ord;
+                    atlas.ws1_count = ws1_ord;
+                    atlas.ws2_count = ws2_ord;
+                    atlas.asc_count = asc_ord;
+                    used_overlay = true;
+                }
+            }
+        }
+
+        if !used_overlay {
+            if let Some(nodes) = guide.get("nodes").and_then(|v| v.as_array()) {
+                for gn in nodes {
+                    if let Some(bval) = gn.get("build").filter(|v| !v.is_null()) {
+                        if let Some(k) = gn.get("key").and_then(|v| v.as_str()) {
+                            build_by_key.insert(k.to_string(), bval.clone());
+                        }
+                        if let Some(id) = gn.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                            build_by_id.insert(id.to_string(), bval.clone());
+                        }
+                    }
+                }
+            }
+        }
+        for node in &mut atlas.nodes {
+            if let Some(bval) = build_by_key.get(&node.key).or_else(|| build_by_id.get(&node.id)) {
+                node.build = Some(bval.clone());
+            } else {
+                node.build = None;
+            }
+        }
+    }
+    atlas
+}
+
+async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
+    let st = rt.pob_engine.status();
+    if st.ready {
+        let active_build = load_active_build(&rt);
+        let active_guide = rt.active_guide_clone();
+        let guide_sig = active_guide
+            .as_ref()
+            .map(|g| format!("{}:{}", g.id, g.tree.passives.len()))
+            .unwrap_or_else(|| "none".to_string());
+        let build_sig = format!(
+            "{}|{}|{}",
+            active_build["name"].as_str().unwrap_or(""),
+            active_build["totalPassives"].as_u64().unwrap_or(0),
+            guide_sig
+        );
+        let cache_key = format!("{}|{}|{}|{}", st.bundle_path, st.pob_commit, st.reload_gen, build_sig);
+        if let Ok(guard) = rt.tree_atlas_cache.read() {
+            if let Some((ref k, ref bytes)) = *guard {
+                if k == &cache_key {
+                    return (
+                        StatusCode::OK,
+                        [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
+                        bytes.clone(),
+                    )
+                        .into_response();
+                }
+            }
+        }
+
+        let rt_bg = rt.clone();
+        let active_build_bg = active_build.clone();
+        let active_guide_bg = active_guide.clone();
+        let merged_res = tokio::task::spawn_blocking(move || {
+            let atlas = rt_bg.pob_engine.export_tree_atlas(Duration::from_secs(12))?;
+            if !atlas.ok || atlas.nodes.is_empty() {
+                return Err(atlas.error.unwrap_or_else(|| "Empty tree atlas".to_string()));
+            }
+            let guide_bytes = load_static_guide_tree_bytes(&rt_bg);
+            let merged = merge_guide_overlay_into_atlas(
+                atlas,
+                &guide_bytes,
+                Some(&active_build_bg),
+                active_guide_bg.as_ref(),
+            );
+            let mut val = serde_json::to_value(&merged).map_err(|e| e.to_string())?;
+            if let Some(ref pack) = active_guide_bg {
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert("activeGuideId".to_string(), json!(pack.id));
+                    if !pack.tree.passives.is_empty() {
+                        obj.insert("guidePassives".to_string(), json!(pack.tree.passives));
+                    }
+                }
+            }
+            serde_json::to_vec(&val).map_err(|e| e.to_string())
+        })
+        .await
+        .ok()
+        .and_then(|r| r.ok());
+
+        if let Some(bytes) = merged_res {
+            let shared_bytes = axum::body::Bytes::from(bytes);
+            // Gate #1 Fix #6: Re-verify bundle key after spawn_blocking to avoid TOCTOU across hot-reloads
+            let st_after = rt.pob_engine.status();
+            let after_key = format!("{}|{}|{}|{}", st_after.bundle_path, st_after.pob_commit, st_after.reload_gen, build_sig);
+            if st_after.ready && after_key == cache_key {
+                if let Ok(mut guard) = rt.tree_atlas_cache.write() {
+                    *guard = Some((cache_key, shared_bytes.clone()));
+                }
+            }
             return (
                 StatusCode::OK,
                 [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
-                bytes,
+                shared_bytes,
             )
                 .into_response();
         }
     }
-    let embedded: &'static [u8] = include_bytes!("../resources/poe2_build_tree.json");
+
+    // Fast fallback (<5ms) while PoB2 engine finishes initial 3s warm boot
+    let fallback = load_static_guide_tree_bytes(&rt);
     (
         StatusCode::OK,
         [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
-        embedded,
+        fallback,
     )
         .into_response()
+}
+
+/// Shared PoB2 share-code / URL / XML import pipeline (used by `/api/pob-import`, file picker & local watcher).
+pub async fn apply_pob_import_code(
+    rt: &SharedRuntime,
+    code: &str,
+    source_label: Option<&str>,
+) -> Value {
+    if crate::pob::is_ggg_character_json(code) {
+        return apply_character_json_import(rt, code.to_string(), source_label).await;
+    }
+
+    let mut decoded = decode_pob2_code(rt, code).await;
+    if decoded.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+        let imported_sheet = decoded
+            .get("pobCalc")
+            .and_then(|v| serde_json::from_value::<crate::pob_engine::PobCharacterSheet>(v.clone()).ok());
+        let weakness = imported_sheet
+            .as_ref()
+            .map(format_pob_weakness_note)
+            .unwrap_or_default();
+        if let Ok(mut live) = rt.live.write() {
+            live.pob_import = Some(decoded.clone());
+            // Clear stale manual skill overrides so the freshly imported PoB2 build's skills take effect cleanly
+            live.custom_skills = None;
+            if let Some(sheet) = imported_sheet {
+                live.pob_calc = Some(sheet);
+            }
+        }
+        if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
+            *cand = None;
+        }
+        if let Ok(mut hud) = rt.hud.write() {
+            if !weakness.is_empty() {
+                hud.weakness_note = weakness;
+            }
+            if let Some(src) = source_label {
+                let now_ms = AppRuntime::now_ms();
+                let spec = decoded
+                    .get("specTitle")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("PoB2 Build");
+                hud.toast_text = format!("Auto-imported PoB2 ({}): {}", src, spec);
+                hud.toast_color = "#34D399".to_string();
+                hud.toast_expires_at = now_ms + 4500;
+                hud.force_visible_until = hud.force_visible_until.max(now_ms + 4500);
+            }
+        }
+        let rev = rt.bump_state_rev();
+        rt.save_live_state(true);
+        if let Some(obj) = decoded.as_object_mut() {
+            obj.insert("stateRev".to_string(), json!(rev));
+        }
+    }
+    decoded
+}
+
+/// Shared GGG Official Character API JSON importer (`{"character": {...}}`) hydrating live gear,
+/// skills, passive tree, character class/level, and PoB2 character sheet atomically.
+pub async fn apply_character_json_import(
+    rt: &SharedRuntime,
+    json_str: String,
+    source_label: Option<&str>,
+) -> Value {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        });
+    }
+
+    let engine = rt.pob_engine.clone();
+    let imp_res = tokio::task::spawn_blocking(move || engine.import_character_json(json_str))
+        .await
+        .map_err(|e| format!("spawn_blocking join error: {e}"))
+        .and_then(|r| r);
+
+    let val = match imp_res {
+        Ok(v) => v,
+        Err(e) => return json!({ "ok": false, "error": e }),
+    };
+
+    if !val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+        return val;
+    }
+
+    let char_name = val
+        .get("name")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let class_name = val
+        .get("className")
+        .and_then(|v| v.as_str())
+        .unwrap_or("Mercenary")
+        .trim()
+        .to_string();
+    let asc_name = val
+        .get("ascendancyName")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let level = val.get("level").and_then(|v| v.as_i64()).unwrap_or(1).clamp(1, 100) as i32;
+
+    let reg_node_ids: Vec<String> = val
+        .get("allocatedNodeIds")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|n| n.as_u64().map(|x| x.to_string()).or_else(|| n.as_str().map(String::from)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let asc_node_ids: Vec<String> = val
+        .get("allocatedAscIds")
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|n| n.as_u64().map(|x| x.to_string()).or_else(|| n.as_str().map(String::from)))
+                .collect()
+        })
+        .unwrap_or_default();
+
+    let mut all_nodes = reg_node_ids.clone();
+    all_nodes.extend(asc_node_ids.iter().cloned());
+
+    let name_map = rt.get_node_names();
+    let mut resolved_names = serde_json::Map::new();
+    for ns in &all_nodes {
+        if let Some(nm) = name_map.get(ns) {
+            resolved_names.insert(ns.clone(), Value::String(nm.clone()));
+        }
+    }
+
+    let imported_sheet = val
+        .get("sheet")
+        .and_then(|v| serde_json::from_value::<crate::pob_engine::PobCharacterSheet>(v.clone()).ok());
+    let weakness = imported_sheet
+        .as_ref()
+        .map(format_pob_weakness_note)
+        .unwrap_or_default();
+
+    let imported_skills: Vec<PobImportedSkillGroup> = val
+        .get("skills")
+        .and_then(|v| serde_json::from_value::<Vec<PobImportedSkillGroup>>(v.clone()).ok())
+        .unwrap_or_default();
+    let custom_skill_inputs = sanitize_skill_groups(imported_skills_to_inputs(&imported_skills));
+    let skill_count = custom_skill_inputs.len();
+
+    let mut new_gear: HashMap<String, Value> = HashMap::new();
+    let mut new_xbow: Option<Value> = None;
+    if let Some(eq_map) = val.get("equippedGear").and_then(|v| v.as_object()) {
+        for (raw_slot, raw_val) in eq_map {
+            let Some(raw_txt) = raw_val.as_str() else {
+                continue;
+            };
+            let cleaned = strip_unusable_warning(raw_txt);
+            if cleaned.trim().is_empty() {
+                continue;
+            }
+            let canon_slot = canonical_equip_slot_key(raw_slot).unwrap_or_else(|| raw_slot.clone());
+            let meta = parse_item_header_meta(&cleaned);
+            let entry = json!({
+                "slot": canon_slot,
+                "raw": cleaned,
+                "name": meta.name,
+                "base": meta.base,
+                "rarity": meta.rarity,
+                "itemClass": meta.item_class,
+                "itemLevel": meta.item_level,
+                "source": "ggg-character-json",
+                "equippedAt": Utc::now().to_rfc3339(),
+            });
+            if canon_slot == "Weapon" && meta.item_class.to_ascii_lowercase().contains("crossbow") {
+                new_xbow = Some(entry.clone());
+            }
+            new_gear.insert(canon_slot, entry);
+        }
+    }
+    let gear_count = new_gear.len();
+
+    let spec_title = if asc_name.is_empty() {
+        class_name.clone()
+    } else {
+        format!("{} ({})", asc_name, class_name)
+    };
+
+    let pob_import_doc = json!({
+        "ok": true,
+        "engine": "pob2-character-json",
+        "source": source_label.unwrap_or("character-json"),
+        "importedAt": Utc::now().to_rfc3339(),
+        "name": char_name,
+        "level": level,
+        "className": class_name,
+        "ascendClassName": asc_name,
+        "specTitle": spec_title,
+        "nodeCount": all_nodes.len(),
+        "nodes": all_nodes,
+        "nodeNames": Value::Object(resolved_names),
+        "attributeOverrides": val.get("attributeOverrides").cloned().unwrap_or_else(|| json!({})),
+        "passiveWeaponSets": val.get("passiveWeaponSets").cloned().unwrap_or_else(|| json!({})),
+        "itemCount": gear_count,
+        "equippedGearRaw": val.get("equippedGear").cloned().unwrap_or_else(|| json!({})),
+        "skills": val.get("skills").cloned().unwrap_or_else(|| json!([])),
+        "pobCalc": val.get("sheet").cloned().unwrap_or(Value::Null),
+        "importMs": val.get("importMs").cloned().unwrap_or_else(|| json!(0)),
+    });
+
+    if let Ok(mut live) = rt.live.write() {
+        if !char_name.is_empty() {
+            live.character.name = char_name.clone();
+        }
+        live.character.class = if !asc_name.is_empty() {
+            asc_name.clone()
+        } else {
+            class_name.clone()
+        };
+        live.character.level = level;
+        live.character.allocated_node_ids = reg_node_ids.clone();
+        live.character.allocated_count = Some(reg_node_ids.len() as i32);
+        live.character.asc_allocated_count = asc_node_ids.len() as i32;
+        live.equipped_gear = new_gear;
+        live.equipped_xbow = new_xbow;
+        live.custom_skills = if custom_skill_inputs.is_empty() {
+            None
+        } else {
+            Some(custom_skill_inputs)
+        };
+        live.pob_import = Some(pob_import_doc.clone());
+        if let Some(sheet) = imported_sheet {
+            live.pob_calc = Some(sheet);
+        }
+    }
+    rt.fresh_skill_scan.store(false, Ordering::Relaxed);
+    if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
+        *cand = None;
+    }
+    if let Ok(mut hud) = rt.hud.write() {
+        hud.level = level;
+        if !weakness.is_empty() {
+            hud.weakness_note = weakness;
+        }
+        let now_ms = AppRuntime::now_ms();
+        let src_tag = source_label.map(|s| format!(" ({s})")).unwrap_or_default();
+        hud.toast_text = format!(
+            "Imported {}{} — Lv {} {} ({} gear, {} skills)",
+            if char_name.is_empty() { "Character" } else { &char_name },
+            src_tag,
+            level,
+            if asc_name.is_empty() { &class_name } else { &asc_name },
+            gear_count,
+            skill_count
+        );
+        hud.toast_color = "#34D399".to_string();
+        hud.toast_expires_at = now_ms + 5000;
+        hud.force_visible_until = hud.force_visible_until.max(now_ms + 5000);
+    }
+
+    let rev = rt.bump_state_rev();
+    rt.save_live_state(true);
+
+    json!({
+        "ok": true,
+        "engine": "pob2-character-json",
+        "name": char_name,
+        "className": class_name,
+        "ascendancyName": asc_name,
+        "level": level,
+        "gearCount": gear_count,
+        "skillCount": skill_count,
+        "allocatedCount": reg_node_ids.len(),
+        "ascAllocatedCount": asc_node_ids.len(),
+        "stateRev": rev,
+        "sheet": val.get("sheet").cloned().unwrap_or(Value::Null),
+        "pobImport": pob_import_doc,
+        "importMs": val.get("importMs").cloned().unwrap_or_else(|| json!(0))
+    })
 }
 
 async fn api_pob_import(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
@@ -305,18 +1268,20 @@ async fn api_pob_import(State(rt): State<SharedRuntime>, Json(body): Json<Value>
         if let Ok(mut live) = rt.live.write() {
             live.pob_import = None;
         }
+        let rev = rt.bump_state_rev();
         rt.save_live_state(true);
-        return Json(json!({ "ok": true, "cleared": true }));
-    }
-    let code = body.get("code").and_then(|v| v.as_str()).unwrap_or("");
-    let decoded = decode_pob2_code(&rt, code).await;
-    if decoded.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
-        if let Ok(mut live) = rt.live.write() {
-            live.pob_import = Some(decoded.clone());
+        if rt.pob_engine.status().ready {
+            let rt_bg = rt.clone();
+            let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true)).await;
         }
-        rt.save_live_state(true);
+        return Json(json!({ "ok": true, "cleared": true, "stateRev": rev }));
     }
-    Json(decoded)
+    let code = body
+        .get("code")
+        .or_else(|| body.get("raw"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    Json(apply_pob_import_code(&rt, code, None).await)
 }
 
 async fn api_league(State(rt): State<SharedRuntime>) -> Json<Value> {
@@ -340,18 +1305,35 @@ struct PriceQuery {
     rarity: Option<String>,
     #[serde(rename = "itemClass")]
     item_class: Option<String>,
+    #[serde(default)]
+    stack: Option<u32>,
 }
 
 async fn api_price(State(rt): State<SharedRuntime>, Query(q): Query<PriceQuery>) -> Json<Value> {
-    let res = lookup_item_price(
+    let res = lookup_item_price_with_stack(
         &rt,
         q.name.as_deref().unwrap_or(""),
         q.base_type.as_deref().unwrap_or(""),
         q.rarity.as_deref().unwrap_or(""),
         q.item_class.as_deref().unwrap_or(""),
+        q.stack.unwrap_or(1).max(1),
     )
     .await;
     Json(res)
+}
+
+#[derive(Deserialize, Default)]
+struct EconomyRatesQuery {
+    #[serde(default)]
+    category: Option<String>,
+}
+
+async fn api_economy_rates(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<EconomyRatesQuery>,
+) -> Json<Value> {
+    let cat = q.category.as_deref().unwrap_or("all");
+    Json(get_economy_rates(&rt, cat).await)
 }
 
 #[derive(Deserialize)]
@@ -402,12 +1384,28 @@ async fn api_post_overrides(
     State(rt): State<SharedRuntime>,
     Json(cfg): Json<FilterOverrides>,
 ) -> Json<Value> {
+    if let Some(ref arch) = cfg.coop_archetype {
+        let norm = crate::poe_files::normalize_coop_archetype(Some(arch)).to_string();
+        if let Ok(mut c) = rt.config.write() {
+            c.coop_archetype = Some(norm);
+        }
+        rt.save_config();
+    }
     let _ = write_overrides_file(&rt.paths, &cfg);
     Json(read_overrides_state(&rt.paths))
 }
 
 async fn api_post_action(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
-    Json(apply_action_value(&rt, &body))
+    let res = apply_action_value(&rt, &body);
+    if body["action"].as_str() == Some("toggle_scan_mode")
+        && res["scanMode"].as_bool() == Some(false)
+        && rt.pob_engine.status().ready
+        && rt.sweep_recalc_pending.swap(false, Ordering::SeqCst)
+    {
+        let rt_bg = rt.clone();
+        let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, false)).await;
+    }
+    Json(res)
 }
 
 async fn api_get_actions(State(rt): State<SharedRuntime>) -> Json<Value> {
@@ -420,14 +1418,233 @@ async fn api_get_actions(State(rt): State<SharedRuntime>) -> Json<Value> {
     Json(json!({ "actions": out }))
 }
 
+fn build_hud_sweep_payload(
+    rt: &AppRuntime,
+    scan_mode: bool,
+    sheet_opt: Option<&crate::pob_engine::PobCharacterSheet>,
+) -> Value {
+    const SWEEP_DEFS: &[(&str, &str, &[&str])] = &[
+        ("Weapon 1", "Wep", &["weapon", "weapon 1", "weapon1", "mainhand"]),
+        ("Helmet", "Helm", &["helm", "helmet"]),
+        ("Body Armour", "Body", &["bodyarmour", "body armour", "body", "chest"]),
+        ("Gloves", "Glov", &["gloves", "glov"]),
+        ("Boots", "Boot", &["boots", "boot"]),
+        ("Amulet", "Amu", &["amulet", "amu"]),
+        ("Ring 1", "R1", &["ring1", "ring 1", "r1"]),
+        ("Ring 2", "R2", &["ring2", "ring 2", "r2"]),
+        ("Belt", "Belt", &["belt"]),
+        ("Jewel 1", "Jwl", &["jewel1", "jewel 1", "jewel", "jewels", "jwl"]),
+    ];
+
+    let live_snap = rt.live.read().ok().map(|l| l.clone());
+    let mut slots_out = Vec::with_capacity(SWEEP_DEFS.len());
+    for &(canon_key, label, aliases) in SWEEP_DEFS {
+        let mut found_name: Option<String> = None;
+        if let Some(ref live) = live_snap {
+            for (k, v) in &live.equipped_gear {
+                let kl = k.trim().to_ascii_lowercase();
+                let is_jewel_match = canon_key == "Jewel 1" && kl.starts_with("jewel");
+                if is_jewel_match || aliases.iter().any(|a| *a == kl) {
+                    let nm = v
+                        .get("name")
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(String::from)
+                        .or_else(|| {
+                            v.get("raw")
+                                .and_then(|x| x.as_str())
+                                .map(quick_item_title)
+                                .filter(|s| !s.is_empty())
+                        })
+                        .unwrap_or_else(|| canon_key.to_string());
+                    found_name = Some(nm);
+                    break;
+                }
+            }
+            if found_name.is_none() && canon_key == "Weapon 1" {
+                if let Some(ref xb) = live.equipped_xbow {
+                    let nm = xb
+                        .get("name")
+                        .and_then(|x| x.as_str())
+                        .filter(|s| !s.is_empty())
+                        .map(String::from)
+                        .or_else(|| {
+                            xb.get("raw")
+                                .and_then(|x| x.as_str())
+                                .map(quick_item_title)
+                                .filter(|s| !s.is_empty())
+                        })
+                        .unwrap_or_else(|| "Crossbow".to_string());
+                    found_name = Some(nm);
+                }
+            }
+        }
+        if found_name.is_none() {
+            if let Some(sheet) = sheet_opt {
+                if canon_key == "Jewel 1" {
+                    if let Some((_, sl)) = sheet
+                        .equipped_slots
+                        .iter()
+                        .find(|(k, _)| k.to_ascii_lowercase().starts_with("jewel"))
+                    {
+                        found_name = Some(if !sl.name.is_empty() {
+                            sl.name.clone()
+                        } else {
+                            sl.base_name.clone()
+                        });
+                    }
+                } else if let Some(sl) = sheet.equipped_slots.get(canon_key) {
+                    found_name = Some(if !sl.name.is_empty() {
+                        sl.name.clone()
+                    } else {
+                        sl.base_name.clone()
+                    });
+                }
+            }
+        }
+        slots_out.push(json!({
+            "key": canon_key,
+            "label": label,
+            "filled": found_name.is_some(),
+            "name": found_name.unwrap_or_default(),
+        }));
+    }
+
+    let last_gi = rt.last_scanned_skill_group.read().ok().and_then(|g| *g);
+    let max_sups = rt.last_scanned_skill_sockets.load(Ordering::Relaxed);
+    let active_skill_group: Value = if let Some(ref live) = live_snap {
+        if let Some(ref csk) = live.custom_skills.as_ref().filter(|v| !v.is_empty()) {
+            let idx = last_gi.filter(|&i| i < csk.len()).unwrap_or(0);
+            let grp = &csk[idx];
+            let nm = if !grp.label.is_empty() {
+                grp.label.clone()
+            } else {
+                grp.gems.first().map(|g| g.name.clone()).unwrap_or_default()
+            };
+            let lv = grp.gems.first().map(|g| g.level).unwrap_or(0);
+            let sup_cnt = grp.gems.len().saturating_sub(1);
+            json!({
+                "name": nm,
+                "level": lv,
+                "supportCount": sup_cnt,
+                "maxSupports": max_sups,
+            })
+        } else if let Some(sheet) = sheet_opt.filter(|s| !s.skills.is_empty()) {
+            let idx = last_gi.filter(|&i| i < sheet.skills.len()).unwrap_or(0);
+            let grp = &sheet.skills[idx];
+            let nm = if !grp.label.is_empty() {
+                grp.label.clone()
+            } else {
+                grp.gems.first().map(|g| g.name.clone()).unwrap_or_default()
+            };
+            let lv = grp.gems.first().map(|g| g.level).unwrap_or(0);
+            let sup_cnt = grp.gems.len().saturating_sub(1);
+            json!({
+                "name": nm,
+                "level": lv,
+                "supportCount": sup_cnt,
+                "maxSupports": max_sups,
+            })
+        } else {
+            Value::Null
+        }
+    } else {
+        Value::Null
+    };
+
+    let last_event = rt
+        .sweep_last_event
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or(Value::Null);
+
+    json!({
+        "active": scan_mode,
+        "slots": slots_out,
+        "activeSkillGroup": active_skill_group,
+        "lastEvent": last_event,
+    })
+}
+
 async fn api_get_hud(State(rt): State<SharedRuntime>) -> Json<Value> {
     let h = rt.hud.read().unwrap().clone();
-    Json(serde_json::to_value(h).unwrap_or_else(|_| json!({})))
+    let scan_mode = h.scan_mode;
+    let mut val = serde_json::to_value(h).unwrap_or_else(|_| json!({}));
+    let sheet_opt = rt
+        .pob_engine
+        .cached_sheet()
+        .or_else(|| rt.live.read().ok().and_then(|l| l.pob_calc.clone()));
+
+    if let Some(ref sheet) = sheet_opt {
+        let m = &sheet.metrics;
+        let dps_str = if m.combined_dps >= 1000.0 {
+            format!("{:.1}k", m.combined_dps / 1000.0)
+        } else {
+            format!("{:.0}", m.combined_dps)
+        };
+        let ehp_str = if m.total_ehp >= 1000.0 {
+            format!("{:.1}k", m.total_ehp / 1000.0)
+        } else {
+            format!("{:.0}", m.total_ehp)
+        };
+        let summary = format!(
+            "{} {} DPS · {} eHP · F{}/C{}/L{}",
+            sheet.clear_skill_name, dps_str, ehp_str, m.fire_res, m.cold_res, m.light_res
+        );
+        let mana_net = if m.mana_cost_per_sec > 0.0 && m.mana_sustain_net == 0.0 {
+            m.mana_regen + m.mana_leech_rate - m.mana_cost_per_sec
+        } else {
+            m.mana_sustain_net
+        };
+        let spirit_free = m.spirit_unreserved_strict.min(m.spirit_unreserved);
+        if let Some(obj) = val.as_object_mut() {
+            obj.insert("pobSummary".to_string(), json!(summary));
+            obj.insert(
+                "pob".to_string(),
+                json!({
+                    "clearSkillName": sheet.clear_skill_name,
+                    "clearDps": m.combined_dps,
+                    "combinedDps": m.combined_dps,
+                    "bossDps": sheet.boss_dps.or(sheet.boss_dps_merged),
+                    "bossDpsMerged": sheet.boss_dps_merged,
+                    "totalEhp": m.total_ehp,
+                    "fireRes": m.fire_res,
+                    "coldRes": m.cold_res,
+                    "lightRes": m.light_res,
+                    "chaosRes": m.chaos_res,
+                    "fireResMax": m.fire_res_max,
+                    "coldResMax": m.cold_res_max,
+                    "lightResMax": m.light_res_max,
+                    "manaCostPerSec": m.mana_cost_per_sec,
+                    "manaRegen": m.mana_regen,
+                    "manaLeechRate": m.mana_leech_rate,
+                    "manaNetPerSec": mana_net,
+                    "spirit": m.spirit,
+                    "spiritFree": spirit_free,
+                    "spiritUnreservedStrict": m.spirit_unreserved_strict,
+                }),
+            );
+        }
+    }
+
+    let sweep_val = build_hud_sweep_payload(&rt, scan_mode, sheet_opt.as_ref());
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("sweep".to_string(), sweep_val);
+        obj.insert("stateRev".to_string(), json!(rt.current_state_rev()));
+    }
+    Json(val)
 }
 
 async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
     rt.last_browser_hud_ms
         .store(AppRuntime::now_ms(), Ordering::Relaxed);
+    let has_real_pob_calc = rt
+        .live
+        .read()
+        .ok()
+        .map(|l| l.pob_calc.is_some())
+        .unwrap_or(false);
 
     if let Ok(mut hud) = rt.hud.write() {
         if let Some(s) = body["zone"].as_str() { hud.zone = s.to_string(); }
@@ -441,7 +1658,9 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         if let Some(s) = body["itemColor"].as_str() { hud.item_color = s.to_string(); }
         if let Some(n) = body["itemExpiresAt"].as_i64() { hud.item_expires_at = n; }
         if let Some(s) = body["zoneTimer"].as_str() { hud.zone_timer = s.to_string(); }
-        if let Some(s) = body["weaknessNote"].as_str() { hud.weakness_note = s.to_string(); }
+        if !has_real_pob_calc {
+            if let Some(s) = body["weaknessNote"].as_str() { hud.weakness_note = s.to_string(); }
+        }
         if let Some(s) = body["passiveHint"].as_str() { hud.passive_hint = s.to_string(); }
         if let Some(n) = body["stepPct"].as_f64() { hud.step_pct = n; }
         if let Some(s) = body["stepLabel"].as_str() { hud.step_label = s.to_string(); }
@@ -456,6 +1675,12 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         }
         if let Some(n) = body["allocatedCount"].as_i64() {
             live.character.allocated_count = Some(n as i32);
+        }
+        if let Some(arr) = body["allocatedNodeIds"].as_array() {
+            live.character.allocated_node_ids = arr
+                .iter()
+                .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
+                .collect();
         }
         if let Some(n) = body["ascAllocatedCount"].as_i64() {
             live.character.asc_allocated_count = n as i32;
@@ -483,15 +1708,22 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         if let Some(arr) = body["checkedBonuses"].as_array() {
             live.checked_bonuses = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
         }
-        if let Some(v) = body.get("equippedXbow") {
-            if !v.is_null() { live.equipped_xbow = Some(v.clone()); }
-        }
-        if let Some(obj) = body.get("equippedGear").and_then(|v| v.as_object()) {
-            let mut eg = HashMap::new();
-            for (k, v) in obj {
-                eg.insert(k.clone(), v.clone());
+        let cur_rev = rt.current_state_rev();
+        let allow_gear_overwrite = match body.get("baseStateRev").and_then(|v| v.as_u64()) {
+            Some(br) => br >= cur_rev,
+            None => cur_rev == 0,
+        };
+        if allow_gear_overwrite {
+            if let Some(v) = body.get("equippedXbow") {
+                live.equipped_xbow = if v.is_null() { None } else { Some(v.clone()) };
             }
-            live.equipped_gear = eg;
+            if let Some(obj) = body.get("equippedGear").and_then(|v| v.as_object()) {
+                let mut eg = HashMap::new();
+                for (k, v) in obj {
+                    eg.insert(k.clone(), v.clone());
+                }
+                live.equipped_gear = eg;
+            }
         }
         if let Some(v) = body.get("gearSummary") {
             if !v.is_null() { live.gear_summary = Some(v.clone()); }
@@ -535,7 +1767,8 @@ async fn api_pick_client_log(State(rt): State<SharedRuntime>) -> Json<Value> {
             live.client_log = path_str.clone();
         }
         rt.save_config();
-        backfill_initial_log(&rt);
+        let rt_bf = rt.clone();
+        let _ = tokio::task::spawn_blocking(move || backfill_initial_log(&rt_bf)).await;
         return Json(json!({ "ok": true, "path": path_str }));
     }
     Json(json!({ "ok": false, "cancelled": true }))
@@ -550,42 +1783,7175 @@ async fn api_open_docs_folder(State(rt): State<SharedRuntime>) -> Json<Value> {
 async fn api_popup_item(State(rt): State<SharedRuntime>) -> Json<Value> {
     let popup = rt.popup_item_raw.read().ok().and_then(|g| g.clone());
     let eq_xbow = rt.live.read().ok().and_then(|l| l.equipped_xbow.clone());
-    let league = rt.price_cache.read().map(|c| c.league.clone()).unwrap_or_else(|_| "Conquerors of Wraeclast".to_string());
+    let league = rt
+        .price_cache
+        .read()
+        .ok()
+        .filter(|c| c.loaded && !c.league.trim().is_empty())
+        .map(|c| c.league.clone())
+        .unwrap_or_else(|| rt.active_league());
+    let pob_ready = rt.pob_engine.status().ready;
     match popup {
         Some((seq, raw)) => Json(json!({
             "ok": true,
             "seq": seq,
             "raw": raw,
             "equippedXbow": eq_xbow,
-            "league": league
+            "league": league,
+            "pobReady": pob_ready
         })),
-        None => Json(json!({ "ok": false, "seq": 0, "raw": "", "league": league })),
+        None => Json(json!({ "ok": false, "seq": 0, "raw": "", "league": league, "pobReady": pob_ready })),
     }
 }
 
 async fn api_get_whisper_bar(State(rt): State<SharedRuntime>) -> Json<Value> {
-    let w = rt.active_whisper.read().ok().and_then(|g| g.clone());
-    match w {
-        Some((seq, entry)) => Json(json!({
+    let mut whispers: Vec<Value> = rt
+        .whisper_queue
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+
+    if whispers.is_empty() {
+        if let Some((seq, entry)) = rt.active_whisper.read().ok().and_then(|g| g.clone()) {
+            whispers.push(json!({
+                "seq": seq,
+                "ts": entry.ts,
+                "from": entry.from,
+                "message": entry.message,
+                "isTrade": entry.is_trade,
+            }));
+        }
+    }
+
+    if let Some(latest) = whispers.last().cloned() {
+        let seq = latest.get("seq").and_then(|v| v.as_u64()).unwrap_or(0);
+        Json(json!({
             "ok": true,
             "seq": seq,
-            "whisper": entry
-        })),
-        None => Json(json!({ "ok": false, "seq": 0, "whisper": Value::Null })),
+            "whisper": latest,
+            "whispers": whispers
+        }))
+    } else {
+        Json(json!({
+            "ok": false,
+            "seq": 0,
+            "whisper": Value::Null,
+            "whispers": []
+        }))
     }
 }
 
-async fn api_dismiss_whisper_bar(State(rt): State<SharedRuntime>) -> Json<Value> {
-    if let Ok(mut w) = rt.active_whisper.write() {
-        *w = None;
-    }
-    Json(json!({ "ok": true }))
+async fn api_dismiss_whisper_bar(
+    State(rt): State<SharedRuntime>,
+    raw_body: axum::body::Bytes,
+) -> Json<Value> {
+    let parsed: Option<Value> = if raw_body.iter().all(|b| b.is_ascii_whitespace()) {
+        None
+    } else {
+        serde_json::from_slice::<Value>(&raw_body).ok()
+    };
+
+    let clear_all = parsed
+        .as_ref()
+        .and_then(|v| v.get("clearAll").and_then(|b| b.as_bool()))
+        .unwrap_or(false);
+    let target_seq = parsed
+        .as_ref()
+        .and_then(|v| v.get("seq").and_then(|s| s.as_u64()));
+
+    let remaining_list: Vec<Value> = if clear_all || target_seq.is_none() {
+        if let Ok(mut wq) = rt.whisper_queue.lock() {
+            wq.clear();
+        }
+        if let Ok(mut aw) = rt.active_whisper.write() {
+            *aw = None;
+        }
+        Vec::new()
+    } else {
+        let t_seq = target_seq.unwrap();
+        let remaining = if let Ok(mut wq) = rt.whisper_queue.lock() {
+            wq.retain(|v| v.get("seq").and_then(|s| s.as_u64()) != Some(t_seq));
+            wq.clone()
+        } else {
+            Vec::new()
+        };
+        if let Ok(mut aw) = rt.active_whisper.write() {
+            if let Some(last) = remaining.last() {
+                let l_seq = last.get("seq").and_then(|s| s.as_u64()).unwrap_or(0);
+                let l_entry = WhisperEntry {
+                    ts: last.get("ts").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    from: last.get("from").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    message: last.get("message").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                    is_trade: last.get("isTrade").and_then(|v| v.as_bool()).unwrap_or(false),
+                };
+                *aw = Some((l_seq, l_entry));
+            } else {
+                *aw = None;
+            }
+        }
+        remaining
+    };
+
+    Json(json!({
+        "ok": true,
+        "remaining": remaining_list.len(),
+        "whispers": remaining_list
+    }))
 }
 
-async fn api_send_chat(Json(body): Json<Value>) -> Json<Value> {
-    let cmd = body.get("command").and_then(|v| v.as_str()).unwrap_or("").to_string();
-    let ok = tokio::task::spawn_blocking(move || win32_bridge::send_poe2_chat_command(&cmd))
+async fn api_send_chat(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let cmd = body
+        .get("command")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+
+    if let Err(err) = chat_macros::validate_concrete_chat_command(&cmd) {
+        return Json(json!({ "ok": false, "error": err }));
+    }
+
+    {
+        let mut tracker = match rt.macro_cooldowns.lock() {
+            Ok(g) => g,
+            Err(_) => {
+                return Json(json!({
+                    "ok": false,
+                    "error": "Macro cooldown lock poisoned"
+                }));
+            }
+        };
+        if let Err(rem_ms) = tracker.check_and_record("__send_chat__") {
+            return Json(json!({
+                "ok": false,
+                "error": format!("Chat command on cooldown ({}ms remaining)", rem_ms),
+                "cooldownRemainingMs": rem_ms
+            }));
+        }
+    }
+
+    let cmd_send = cmd.clone();
+    let sent = tokio::task::spawn_blocking(move || win32_bridge::send_poe2_chat_command(&cmd_send))
         .await
         .unwrap_or(false);
-    Json(json!({ "ok": ok }))
+
+    if sent {
+        Json(json!({ "ok": true, "sent": cmd }))
+    } else {
+        Json(json!({
+            "ok": false,
+            "error": "Focus Path of Exile 2 (not minimized) before running chat command"
+        }))
+    }
+}
+
+// =========================================================================
+// EMBEDDED PATH OF BUILDING 2 CALCULATION & TRADE 2 ENDPOINTS (/api/calc/*)
+// =========================================================================
+
+fn current_league(rt: &AppRuntime) -> String {
+    rt.active_league()
+}
+
+async fn api_calc_status(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    let has_sheet = rt.pob_engine.cached_sheet().is_some()
+        || rt
+            .live
+            .read()
+            .ok()
+            .map(|l| l.pob_calc.is_some())
+            .unwrap_or(false);
+    let trade_stat_count = tokio::task::spawn_blocking(|| Trade2StatCatalog::global().total_entries)
+        .await
+        .unwrap_or(0);
+
+    Json(json!({
+        "ok": true,
+        "ready": st.ready,
+        "booting": st.booting,
+        "error": st.error,
+        "bootMs": st.boot_ms,
+        "pobCommit": st.pob_commit,
+        "treeVersion": st.tree_version,
+        "stateHash": st.state_hash,
+        "totalCalcs": st.total_calcs,
+        "compareCacheEntries": st.compare_cache_entries,
+        "lastCalcMs": st.last_calc_ms,
+        "reloadGen": st.reload_gen,
+        "usingUserOverride": st.using_user_override,
+        "tradeStatCount": trade_stat_count,
+        "hasSheet": has_sheet
+    }))
+}
+
+async fn api_calc_character(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        let fallback_sheet = rt.live.read().ok().and_then(|l| l.pob_calc.clone());
+        let weakness = fallback_sheet
+            .as_ref()
+            .map(format_pob_weakness_note)
+            .unwrap_or_default();
+        return Json(json!({
+            "ok": fallback_sheet.is_some(),
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error,
+            "sheet": fallback_sheet,
+            "weaknessNote": weakness,
+            "engineStatus": st
+        }));
+    }
+
+    let rt_bg = rt.clone();
+    let sheet_res = tokio::task::spawn_blocking(move || {
+        if let Some(cached) = rt_bg.pob_engine.cached_sheet() {
+            Ok(cached)
+        } else {
+            sync_live_to_pob(&rt_bg, false)
+        }
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match sheet_res {
+        Ok(sheet) => {
+            let weakness = format_pob_weakness_note(&sheet);
+            let st_now = rt.pob_engine.status();
+            Json(json!({
+                "ok": true,
+                "ready": true,
+                "booting": false,
+                "sheet": sheet,
+                "weaknessNote": weakness,
+                "config": sheet.config,
+                "engineStatus": st_now
+            }))
+        }
+        Err(err) => Json(json!({
+            "ok": false,
+            "ready": st.ready,
+            "booting": st.booting,
+            "error": err,
+            "engineStatus": st
+        })),
+    }
+}
+
+async fn api_calc_sync(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true))
+        .await
+        .map_err(|e| format!("spawn_blocking join error: {e}"))
+        .and_then(|r| r);
+
+    match res {
+        Ok(sheet) => {
+            let weakness = format_pob_weakness_note(&sheet);
+            Json(json!({
+                "ok": true,
+                "ready": true,
+                "sheet": sheet,
+                "weaknessNote": weakness
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
+    let reset = body.get("reset").and_then(|v| v.as_bool()).unwrap_or(false);
+
+    if reset {
+        if let Ok(mut cfg) = rt.pob_config.write() {
+            *cfg = None;
+        }
+        if let Ok(mut live) = rt.live.write() {
+            live.pob_config = None;
+        }
+    } else {
+        // Start from current user override, or seed cleanly from live computed config WITHOUT
+        // freezing derived quest custom_mods or current-zone enemy_level into permanent overrides (M2!)
+        let mut next_cfg: PobCombatConfig = match rt.pob_config.read().ok().and_then(|g| g.clone()) {
+            Some(existing) => existing,
+            None => {
+                let mut base = rt
+                    .live
+                    .read()
+                    .ok()
+                    .and_then(|l| {
+                        l.pob_calc
+                            .as_ref()
+                            .map(|s| s.config.clone())
+                            .or_else(|| Some(build_character_input_from_live(&l, None, None).config))
+                    })
+                    .unwrap_or_default();
+                base.custom_mods.clear();
+                base.enemy_level = None;
+                base
+            }
+        };
+
+        if let Some(auto_rp) = body.get("autoResistancePenalty").and_then(|v| v.as_bool()) {
+            next_cfg.auto_resistance_penalty = auto_rp;
+        }
+        if let Some(rp) = body.get("resistancePenalty").and_then(|v| v.as_i64()) {
+            next_cfg.resistance_penalty = rp.clamp(-60, 0) as i32;
+            if body.get("autoResistancePenalty").is_none() {
+                next_cfg.auto_resistance_penalty = false;
+            }
+        }
+        if let Some(boss) = body.get("enemyIsBoss").and_then(|v| v.as_str()) {
+            let valid = match boss {
+                "None" | "Boss" | "Pinnacle" | "Uber" => boss,
+                _ => "None",
+            };
+            next_cfg.enemy_is_boss = valid.to_string();
+        }
+        if let Some(v) = body.get("enemyLevel") {
+            if v.is_null() {
+                next_cfg.enemy_level = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.enemy_level = if n > 0 { Some(n.clamp(1, 100) as u32) } else { None };
+            }
+        }
+        if let Some(dist) = body.get("enemyDistance").and_then(|v| v.as_u64()) {
+            next_cfg.enemy_distance = dist.clamp(0, 200) as u32;
+        }
+        if let Some(b) = body.get("fullMana").and_then(|v| v.as_bool()) {
+            next_cfg.full_mana = b;
+        }
+        if let Some(b) = body.get("onslaught").and_then(|v| v.as_bool()) {
+            next_cfg.onslaught = b;
+        }
+        if let Some(b) = body.get("leeching").and_then(|v| v.as_bool()) {
+            next_cfg.leeching = b;
+        }
+        if let Some(b) = body.get("enemyShocked").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_shocked = b;
+        }
+        if let Some(b) = body.get("enemyBlinded").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_blinded = b;
+        }
+        if let Some(b) = body.get("moving").and_then(|v| v.as_bool()) {
+            next_cfg.moving = b;
+        }
+        // Extended PoE 2 combat mechanics (v5.1)
+        if let Some(b) = body.get("useFrenzyCharges").and_then(|v| v.as_bool()) {
+            next_cfg.use_frenzy_charges = b;
+        }
+        if let Some(v) = body.get("frenzyCharges") {
+            if v.is_null() {
+                next_cfg.frenzy_charges = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.frenzy_charges = if n > 0 { Some(n.clamp(1, 15) as u32) } else { None };
+            }
+        }
+        if let Some(b) = body.get("usePowerCharges").and_then(|v| v.as_bool()) {
+            next_cfg.use_power_charges = b;
+        }
+        if let Some(v) = body.get("powerCharges") {
+            if v.is_null() {
+                next_cfg.power_charges = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.power_charges = if n > 0 { Some(n.clamp(1, 15) as u32) } else { None };
+            }
+        }
+        if let Some(b) = body.get("useEnduranceCharges").and_then(|v| v.as_bool()) {
+            next_cfg.use_endurance_charges = b;
+        }
+        if let Some(v) = body.get("enduranceCharges") {
+            if v.is_null() {
+                next_cfg.endurance_charges = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.endurance_charges = if n > 0 { Some(n.clamp(1, 15) as u32) } else { None };
+            }
+        }
+        if let Some(v) = body.get("rage") {
+            if v.is_null() {
+                next_cfg.rage = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.rage = if n > 0 { Some(n.clamp(1, 100) as u32) } else { None };
+            }
+        }
+        if let Some(v) = body.get("shockEffect") {
+            if v.is_null() {
+                next_cfg.shock_effect = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.shock_effect = if n > 0 { Some(n.clamp(1, 100) as u32) } else { None };
+            }
+        }
+        if let Some(b) = body.get("enemyFireExposure").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_fire_exposure = b;
+        }
+        if let Some(b) = body.get("enemyColdExposure").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_cold_exposure = b;
+        }
+        if let Some(b) = body.get("enemyLightningExposure").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_lightning_exposure = b;
+        }
+        if let Some(b) = body.get("enemyArmourBroken").and_then(|v| v.as_bool()) {
+            next_cfg.enemy_armour_broken = b;
+        }
+        if let Some(v) = body.get("tailwindStacks") {
+            if v.is_null() {
+                next_cfg.tailwind_stacks = None;
+            } else if let Some(n) = v.as_u64() {
+                next_cfg.tailwind_stacks = if n > 0 { Some(n.clamp(1, 10) as u32) } else { None };
+            }
+        }
+        if let Some(b) = body.get("arcaneSurge").and_then(|v| v.as_bool()) {
+            next_cfg.arcane_surge = b;
+        }
+        if let Some(arr) = body.get("customMods").and_then(|v| v.as_array()) {
+            next_cfg.custom_mods = arr
+                .iter()
+                .filter_map(|v| v.as_str().map(|s| s.trim().chars().take(200).collect::<String>()))
+                .filter(|s| !s.is_empty())
+                .take(64)
+                .collect();
+        }
+
+        if let Ok(mut cfg) = rt.pob_config.write() {
+            *cfg = Some(next_cfg.clone());
+        }
+        if let Ok(mut live) = rt.live.write() {
+            live.pob_config = Some(next_cfg);
+        }
+    }
+
+    if !rt.pob_engine.status().ready {
+        rt.save_live_state(true);
+        let cfg = rt.pob_config.read().ok().and_then(|g| g.clone());
+        return Json(json!({ "ok": true, "ready": false, "config": cfg, "reset": reset }));
+    }
+
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = sync_live_to_pob(&rt_bg, true)?;
+        rt_bg.save_live_state(true);
+        Ok::<_, String>(sheet)
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(sheet) => {
+            let weakness = format_pob_weakness_note(&sheet);
+            Json(json!({
+                "ok": true,
+                "ready": true,
+                "reset": reset,
+                "sheet": sheet,
+                "config": sheet.config,
+                "weaknessNote": weakness
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalcCompareBody {
+    #[serde(alias = "raw")]
+    raw_text: String,
+    #[serde(default)]
+    slot_name: Option<String>,
+    #[serde(default)]
+    simulate_fair_sockets: Option<bool>,
+    #[serde(default)]
+    mirror_to_inspector: bool,
+}
+
+async fn api_calc_compare(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcCompareBody>,
+) -> Json<Value> {
+    if body.raw_text.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Empty item text" }));
+    }
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let league = current_league(&rt);
+    let rt_bg = rt.clone();
+    let league_bg = league.clone();
+    let raw_for_price = body.raw_text.clone();
+    let mirror_to_inspector = body.mirror_to_inspector;
+    let req = PobItemCompareRequest {
+        raw_text: body.raw_text,
+        slot_name: body.slot_name,
+        simulate_fair_sockets: body.simulate_fair_sockets.unwrap_or(true),
+    };
+
+    let calc_res = tokio::task::spawn_blocking(move || {
+        // State-hash memoized (<1ms no-op when unchanged) so cleared imports or gear swaps never serve stale sheets (LOW-3)
+        let _ = sync_live_to_pob(&rt_bg, false);
+        let cmp = rt_bg
+            .pob_engine
+            .compare_item(req, Duration::from_secs(12))?;
+        let (matched_mods, pseudo_mods, eq_defaults, default_trade_url, default_filter_count) =
+            if let Some(ref parsed) = cmp.parsed_item {
+                let matched = match_item_mods_to_trade2(parsed);
+                let pseudos = build_pseudo_mods_for_item(parsed);
+                let eq_defs = build_equipment_filter_defaults(parsed);
+                let selected: Vec<Trade2SelectedMod> = matched
+                    .iter()
+                    .filter(|m| m.default_checked)
+                    .map(|m| {
+                        if m.bound_is_max {
+                            Trade2SelectedMod {
+                                stat_id: m.stat_id.clone(),
+                                min: None,
+                                max: m.max_relaxed.or(m.max_exact),
+                            }
+                        } else {
+                            Trade2SelectedMod {
+                                stat_id: m.stat_id.clone(),
+                                min: m.min_relaxed.or(m.min_exact),
+                                max: None,
+                            }
+                        }
+                    })
+                    .collect();
+                let q = build_rare_price_check_query(parsed, &selected, None, &league_bg, false);
+                (matched, pseudos, eq_defs, q.url, q.filter_count)
+            } else {
+                (Vec::new(), Vec::new(), Vec::new(), String::new(), 0)
+            };
+        Ok::<_, String>((
+            cmp,
+            matched_mods,
+            pseudo_mods,
+            eq_defaults,
+            default_trade_url,
+            default_filter_count,
+        ))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match calc_res {
+        Ok((cmp, matched_mods, pseudo_mods, eq_defaults, default_trade_url, default_filter_count)) => {
+            // Gate #5 C3: Always price non-equippable bulk items (Currency, Runes, Soul Cores, Omens,
+            // Distilled Emotions, Tablets, Fragments) even when PoB2 returns parsed_item: None!
+            let price = if let Some(ref p) = cmp.parsed_item {
+                let lookup_name = if !p.title.is_empty() { &p.title } else { &p.name };
+                lookup_item_price(&rt, lookup_name, &p.base_name, &p.rarity, &p.item_type).await
+            } else {
+                let mut item_class = "";
+                let mut rarity = "";
+                let mut header_lines: Vec<&str> = Vec::new();
+                for ln in raw_for_price.lines() {
+                    let t = ln.trim();
+                    if t.starts_with("--------") {
+                        break;
+                    }
+                    if let Some(rest) = t.strip_prefix("Item Class:") {
+                        item_class = rest.trim();
+                    } else if let Some(rest) = t.strip_prefix("Rarity:") {
+                        rarity = rest.trim();
+                    } else if !t.is_empty() {
+                        header_lines.push(t);
+                    }
+                }
+                let name = header_lines.first().copied().unwrap_or("");
+                let base = header_lines.get(1).copied().unwrap_or(name);
+                if !name.is_empty() {
+                    lookup_item_price(&rt, name, base, rarity, item_class).await
+                } else {
+                    json!({ "found": false, "label": "Check Trade 2", "league": league })
+                }
+            };
+            let resolved_trade_url = if default_trade_url.is_empty() {
+                price["tradeUrl"].as_str().unwrap_or("").to_string()
+            } else {
+                default_trade_url
+            };
+
+            // Phase 0: Mirror Ctrl+D item cleanly into Tab 4 Inspector without mutating equipped_gear!
+            if mirror_to_inspector {
+                let best_slot = cmp.best_slot.clone().unwrap_or_default();
+                let best_verdict = cmp
+                    .best
+                    .as_ref()
+                    .map(|b| b.verdict.clone())
+                    .unwrap_or_default();
+                let best_dps_pct = cmp
+                    .best
+                    .as_ref()
+                    .map(|b| b.clear_dps_pct)
+                    .unwrap_or(0.0);
+                let best_ehp_pct = cmp.best.as_ref().map(|b| b.ehp_pct).unwrap_or(0.0);
+
+                let mirrored = if let Some(ref p) = cmp.parsed_item {
+                    let display_name = if !p.title.is_empty()
+                        && !p.base_name.is_empty()
+                        && p.title != p.base_name
+                    {
+                        format!("{} {}", p.title, p.base_name)
+                    } else if !p.name.is_empty() {
+                        p.name.clone()
+                    } else {
+                        p.base_name.clone()
+                    };
+                    let headline = if !best_verdict.is_empty() {
+                        format!(
+                            "{} ({:+.1}% DPS / {:+.1}% eHP)",
+                            best_verdict, best_dps_pct, best_ehp_pct
+                        )
+                    } else {
+                        display_name.clone()
+                    };
+                    let detail = if !best_slot.is_empty() {
+                        format!("Ctrl+D Inspector · {}", best_slot)
+                    } else {
+                        "Ctrl+D Inspector".to_string()
+                    };
+                    json!({
+                        "displayName": display_name,
+                        "name": if !p.title.is_empty() { &p.title } else { &p.name },
+                        "base": p.base_name,
+                        "itemClass": p.item_type,
+                        "rarity": p.rarity,
+                        "slot": best_slot,
+                        "ilvl": p.item_level,
+                        "totalDps": p.weapon.as_ref().map(|w| w.total_dps).unwrap_or(0.0),
+                        "physDps": p.weapon.as_ref().map(|w| w.phys_dps).unwrap_or(0.0),
+                        "eleDps": p.weapon.as_ref().map(|w| w.ele_dps).unwrap_or(0.0),
+                        "aps": p.weapon.as_ref().map(|w| w.attack_rate).unwrap_or(0.0),
+                        "headline": headline,
+                        "detail": detail,
+                        "raw": raw_for_price,
+                        "verdict": best_verdict,
+                        "clearDpsPct": best_dps_pct,
+                        "ehpPct": best_ehp_pct,
+                        "mirroredFromCtrlD": true,
+                        "mirroredAt": Utc::now().to_rfc3339()
+                    })
+                } else {
+                    let meta = parse_item_header_meta(&raw_for_price);
+                    json!({
+                        "displayName": meta.name,
+                        "name": meta.name,
+                        "base": meta.base,
+                        "itemClass": meta.item_class,
+                        "rarity": meta.rarity,
+                        "slot": best_slot,
+                        "ilvl": meta.item_level,
+                        "headline": meta.name,
+                        "detail": "Ctrl+D Inspector",
+                        "raw": raw_for_price,
+                        "mirroredFromCtrlD": true,
+                        "mirroredAt": Utc::now().to_rfc3339()
+                    })
+                };
+
+                if let Ok(mut live) = rt.live.write() {
+                    live.last_evaluated_item = Some(mirrored);
+                }
+                rt.bump_state_rev();
+                rt.save_live_state(false);
+            }
+
+            let ok = cmp.error.is_none();
+            Json(json!({
+                "ok": ok,
+                "ready": true,
+                "compare": cmp,
+                "matchedMods": matched_mods,
+                "pseudoMods": pseudo_mods,
+                "equipmentDefaults": eq_defaults,
+                "defaultTradeUrl": resolved_trade_url,
+                "defaultFilterCount": default_filter_count,
+                "price": price,
+                "league": league
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalcCraftAnalysisBody {
+    #[serde(alias = "raw")]
+    raw_text: String,
+    #[serde(default)]
+    slot_name: Option<String>,
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+async fn api_calc_craft_analysis(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcCraftAnalysisBody>,
+) -> Json<Value> {
+    if body.raw_text.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Empty item text" }));
+    }
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let mode = match body
+        .mode
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("full") => "full".to_string(),
+        _ => "quick".to_string(),
+    };
+
+    let req = PobCraftAnalysisRequest {
+        raw_text: body.raw_text,
+        slot_name: body.slot_name,
+        mode,
+    };
+
+    let rt_bg = rt.clone();
+    let calc_res = tokio::task::spawn_blocking(move || {
+        let _ = sync_live_to_pob(&rt_bg, false);
+        rt_bg.pob_engine.analyze_craft(req, Duration::from_secs(10))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    let mut result = match calc_res {
+        Ok(r) => r,
+        Err(err) => return Json(json!({ "ok": false, "ready": true, "error": err })),
+    };
+
+    // Non-blocking if price cache is already warm within 15m TTL
+    ensure_price_cache(&rt, false).await;
+
+    if let Ok(cache) = rt.price_cache.read() {
+        let div_rate = if cache.divine_price.is_finite() && cache.divine_price > 0.0 {
+            cache.divine_price
+        } else {
+            300.0
+        };
+
+        for action in &mut result.actions {
+            if action.currency_items.is_empty() {
+                continue;
+            }
+            let mut total_ex = 0.0f64;
+            let mut all_found = true;
+            let mut breakdown: Vec<String> = Vec::with_capacity(action.currency_items.len());
+
+            for item_name in &action.currency_items {
+                let px_opt = lookup_currency_ex_sync(&cache, item_name).or_else(|| {
+                    if item_name.eq_ignore_ascii_case("exalted orb") {
+                        Some(1.0)
+                    } else if item_name.eq_ignore_ascii_case("divine orb") {
+                        Some(div_rate)
+                    } else {
+                        None
+                    }
+                });
+                match px_opt {
+                    Some(px) if px.is_finite() && px >= 0.0 => {
+                        total_ex += px;
+                        breakdown.push(format!("{}: {:.1} Ex", item_name, px));
+                    }
+                    _ => {
+                        all_found = false;
+                        breakdown.push(format!("{}: ? Ex", item_name));
+                    }
+                }
+            }
+
+            action.price_breakdown = Some(json!(breakdown));
+            if all_found && total_ex.is_finite() && total_ex >= 0.0 {
+                let cost_ex = (total_ex * 100.0).round() / 100.0;
+                let cost_div = ((cost_ex / div_rate) * 1000.0).round() / 1000.0;
+                action.cost_ex = Some(cost_ex);
+                action.cost_div = Some(cost_div);
+                if cost_ex > 0.0 && action.ev_score.is_finite() {
+                    let ratio = action.ev_score / cost_ex;
+                    if ratio.is_finite() {
+                        action.ev_per_exalt = Some((ratio * 1000.0).round() / 1000.0);
+                    }
+                }
+            }
+        }
+
+        // Also enrich full-mode essence/bloodvial/emotion detail lists with live Exalt costs
+        for list in [
+            &mut result.essences,
+            &mut result.bloodvials,
+            &mut result.emotions,
+        ] {
+            for entry in list.iter_mut() {
+                if let Some(nm) = entry.get("name").and_then(|v| v.as_str()).map(String::from) {
+                    if let Some(px) = lookup_currency_ex_sync(&cache, &nm) {
+                        if px.is_finite() && px >= 0.0 {
+                            let cost_ex = (px * 100.0).round() / 100.0;
+                            if let Some(obj) = entry.as_object_mut() {
+                                obj.insert("costEx".to_string(), json!(cost_ex));
+                                if let Some(ev) = obj
+                                    .get("evScore")
+                                    .or_else(|| obj.get("deltaScore"))
+                                    .and_then(|v| v.as_f64())
+                                {
+                                    if cost_ex > 0.0 && ev.is_finite() {
+                                        let ratio = ev / cost_ex;
+                                        if ratio.is_finite() {
+                                            obj.insert(
+                                                "evPerExalt".to_string(),
+                                                json!((ratio * 1000.0).round() / 1000.0),
+                                            );
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let ok_flag = result.ok && result.error.is_none();
+    let mut val = serde_json::to_value(&result).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("ok".to_string(), json!(ok_flag));
+        obj.insert("ready".to_string(), json!(true));
+    }
+    Json(val)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalcCraftPreviewBody {
+    #[serde(alias = "raw")]
+    raw_text: String,
+    #[serde(default)]
+    slot_name: Option<String>,
+    #[serde(default)]
+    mod_id: String,
+    #[serde(default)]
+    mod_text: String,
+}
+
+async fn api_calc_craft_preview(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcCraftPreviewBody>,
+) -> Json<Value> {
+    if body.raw_text.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Empty item text" }));
+    }
+    if body.mod_id.trim().is_empty() && body.mod_text.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Missing modId or modText" }));
+    }
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let req = PobCraftPreviewRequest {
+        raw_text: body.raw_text,
+        slot_name: body.slot_name,
+        mod_id: body.mod_id,
+        mod_text: body.mod_text,
+    };
+
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let _ = sync_live_to_pob(&rt_bg, false);
+        rt_bg
+            .pob_engine
+            .preview_craft_mod(req, Duration::from_secs(10))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(preview) => Json(serde_json::to_value(preview).unwrap_or_else(|_| json!({ "ok": false }))),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CalcTradeUrlBody {
+    parsed_item: PobParsedItemInfo,
+    #[serde(default)]
+    selected_mods: Vec<Trade2SelectedMod>,
+    #[serde(default)]
+    equipment_filters: Option<Trade2EquipmentFilters>,
+    #[serde(default)]
+    include_base_type: bool,
+    #[serde(default)]
+    league: Option<String>,
+}
+
+async fn api_calc_trade_url(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcTradeUrlBody>,
+) -> Json<Value> {
+    let league = body
+        .league
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| current_league(&rt));
+
+    let res = tokio::task::spawn_blocking(move || {
+        build_rare_price_check_query(
+            &body.parsed_item,
+            &body.selected_mods,
+            body.equipment_filters.as_ref(),
+            &league,
+            body.include_base_type,
+        )
+    })
+    .await;
+
+    match res {
+        Ok(q) => Json(json!({
+            "ok": true,
+            "url": q.url,
+            "queryJson": q.query_json,
+            "filterCount": q.filter_count,
+            "complexityUsed": q.complexity_used,
+            "tradeApiCategory": q.trade_api_category
+        })),
+        Err(e) => Json(json!({ "ok": false, "error": format!("trade url error: {e}") })),
+    }
+}
+
+async fn api_calc_trade_listings(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcTradeUrlBody>,
+) -> Json<Value> {
+    // MEDIUM-4 fix: warm price cache BEFORE resolving league & building Trade 2 query URL!
+    ensure_price_cache(&rt, false).await;
+    let league = body
+        .league
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or_else(|| current_league(&rt));
+    let league_q = league.clone();
+
+    let query_res = tokio::task::spawn_blocking(move || {
+        build_rare_price_check_query(
+            &body.parsed_item,
+            &body.selected_mods,
+            body.equipment_filters.as_ref(),
+            &league_q,
+            body.include_base_type,
+        )
+    })
+    .await;
+
+    let q = match query_res {
+        Ok(q) => q,
+        Err(e) => {
+            return Json(json!({ "ok": false, "error": format!("trade query build error: {e}") }))
+        }
+    };
+
+    let price_snapshot = rt.price_cache.read().map(|c| c.clone()).unwrap_or_default();
+    let res = fetch_live_trade2_listings(
+        &rt.http_client,
+        &league,
+        &q.query_json,
+        &q.url,
+        &price_snapshot,
+    )
+    .await;
+
+    Json(serde_json::to_value(res).unwrap_or_else(|_| json!({ "ok": false, "error": "serialization error" })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SlotWeightsQuery {
+    slot: String,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    max_price: Option<u32>,
+    #[serde(default)]
+    item_category: Option<String>,
+}
+
+async fn api_calc_slot_weights(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<SlotWeightsQuery>,
+) -> Json<Value> {
+    if q.slot.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Missing slot parameter" }));
+    }
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let league = current_league(&rt);
+    let mode = q.mode.unwrap_or_else(|| "balanced".to_string());
+    let rt_bg = rt.clone();
+
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = match rt_bg.pob_engine.cached_sheet() {
+            Some(s) => s,
+            None => sync_live_to_pob(&rt_bg, false)?,
+        };
+        let weights = rt_bg.pob_engine.compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: q.slot,
+                mode,
+                item_category: q.item_category,
+                max_mods: Some(36),
+            },
+            Duration::from_secs(20),
+        )?;
+        let trade_query = build_weighted_upgrade_query(
+            &weights,
+            &league,
+            &Trade2QueryOptions {
+                max_level: Some(sheet.level),
+                max_price: q.max_price,
+                max_price_currency: None,
+                status: Some("available".to_string()),
+                min_weight: None,
+                non_unique_only: true,
+            },
+        );
+        Ok::<_, String>((weights, trade_query))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok((weights, trade_query)) => Json(json!({
+            "ok": weights.error.is_none(),
+            "ready": true,
+            "weights": weights,
+            "tradeQuery": trade_query
+        })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AdvisorSlotsQuery {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    max_price: Option<u32>,
+}
+
+async fn api_calc_advisor_slots(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<AdvisorSlotsQuery>,
+) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let league = current_league(&rt);
+    let mode = q.mode.unwrap_or_else(|| "balanced".to_string());
+    let rt_bg = rt.clone();
+
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = match rt_bg.pob_engine.cached_sheet() {
+            Some(s) => s,
+            None => sync_live_to_pob(&rt_bg, false)?,
+        };
+        compute_slot_priority_advisor(&rt_bg.pob_engine, &sheet, &league, &mode, q.max_price)
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(advisor) => Json(json!({ "ok": true, "ready": true, "advisor": advisor })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MarketUpgradesBody {
+    #[serde(default)]
+    slot: Option<String>,
+    #[serde(default)]
+    item_category: Option<String>,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    max_price: Option<f64>,
+    #[serde(default)]
+    max_price_currency: Option<String>,
+    #[serde(default)]
+    max_price_ex: Option<f64>,
+    #[serde(default)]
+    max_req_level: Option<u32>,
+    #[serde(default)]
+    min_gain_pct: Option<f64>,
+    #[serde(default)]
+    require_fit: Option<bool>,
+    #[serde(default)]
+    fair_sockets: Option<bool>,
+    #[serde(default)]
+    non_unique_only: Option<bool>,
+    #[serde(default)]
+    sort_by: Option<String>,
+    #[serde(default)]
+    max_candidates: Option<usize>,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct MarketUpgradeRankedItem {
+    id: String,
+    item_name: String,
+    base_type: String,
+    rarity: String,
+    slot_name: String,
+    price: f64,
+    currency: String,
+    price_display: String,
+    exalted_equiv: Option<f64>,
+    age_label: String,
+    seller: String,
+    corrupted: bool,
+    ilvl: u32,
+    req_level: u32,
+    levels_away: u32,
+    sockets: u32,
+    mode_gain_pct: f64,
+    gain_per_exalt: Option<f64>,
+    verdict: String,
+    clear_dps_pct: f64,
+    clear_dps_delta: f64,
+    boss_dps_pct: Option<f64>,
+    ehp_pct: f64,
+    ehp_delta: f64,
+    worst_max_hit_pct: f64,
+    worst_max_hit_delta: i64,
+    life_delta: i64,
+    es_delta: i64,
+    spirit_delta: i64,
+    fire_res_delta: i64,
+    cold_res_delta: i64,
+    light_res_delta: i64,
+    chaos_res_delta: i64,
+    fit_ok: bool,
+    warnings: Vec<String>,
+    fair_sockets_added: Vec<String>,
+    key_mods: Vec<String>,
+}
+
+struct MarketUpgradeFilterOpts<'a> {
+    char_level: u32,
+    max_req_level: Option<u32>,
+    max_price_ex: Option<f64>,
+    min_gain_pct: f64,
+    require_fit: bool,
+    sort_by: &'a str,
+}
+
+fn normalize_market_slot(raw: Option<&str>) -> Result<String, String> {
+    let s = raw.unwrap_or("Weapon 1").trim();
+    if s.is_empty() {
+        return Ok("Weapon 1".to_string());
+    }
+    let normalized = match s.to_ascii_lowercase().as_str() {
+        "weapon 1" | "weapon1" | "weapon" | "mainhand" | "crossbow" | "bow" | "staff" | "wand"
+        | "quarterstaff" | "spear" | "mace" | "sword" | "axe" | "flail" | "dagger" | "claw"
+        | "talisman" => "Weapon 1",
+        "weapon 2" | "weapon2" | "offhand" | "shield" | "quiver" | "focus" | "sceptre"
+        | "buckler" => "Weapon 2",
+        "helmet" | "helm" | "head" => "Helmet",
+        "body armour" | "bodyarmour" | "body" | "chest" | "armour" => "Body Armour",
+        "gloves" | "hands" => "Gloves",
+        "boots" | "feet" => "Boots",
+        "amulet" | "neck" => "Amulet",
+        "ring 1" | "ring1" | "ring" => "Ring 1",
+        "ring 2" | "ring2" => "Ring 2",
+        "ring 3" | "ring3" => "Ring 3",
+        "belt" | "waist" => "Belt",
+        _ => return Err(format!("Unsupported market scan slot: '{s}'")),
+    };
+    Ok(normalized.to_string())
+}
+
+/// Checks whether a candidate fits the character's current attributes, Spirit, and offhand setup.
+/// Intentionally does NOT fail on `"Requires Level X"` so `"Lvl + 3"` / `"Lvl + 5"` upcoming scans
+/// work cleanly while `Require Stat/Spirit Fit` is enabled (level cap is enforced by `max_req_level`).
+fn is_market_fit_ok(warnings: &[String]) -> bool {
+    for w in warnings {
+        let lo = w.to_ascii_lowercase();
+        if lo.starts_with("short -")
+            || lo.contains("spirit shortfall")
+            || lo.contains("drops spirit")
+            || lo.contains("unequips")
+        {
+            return false;
+        }
+    }
+    true
+}
+
+/// Filters and ranks PoB2-simulated Trade 2 candidates strictly by real PoB2 gain, level cap,
+/// budget, and Stat/Spirit fit (ZERO `ilvl` scoring or sorting bias).
+fn rank_market_upgrade_candidates(
+    candidates: &[Trade2UpgradeCandidate],
+    batch: &PobBatchCompareResult,
+    opts: &MarketUpgradeFilterOpts<'_>,
+) -> (Vec<MarketUpgradeRankedItem>, usize) {
+    let mut cand_map: HashMap<&str, &Trade2UpgradeCandidate> = HashMap::with_capacity(candidates.len());
+    for c in candidates {
+        cand_map.insert(c.id.as_str(), c);
+    }
+
+    let mut ranked = Vec::new();
+    let mut filtered_out = 0usize;
+
+    for ev in &batch.results {
+        let Some(cand) = cand_map.get(ev.id.as_str()) else {
+            continue;
+        };
+        if !ev.ok {
+            filtered_out += 1;
+            continue;
+        }
+        let Some(ref delta) = ev.delta else {
+            filtered_out += 1;
+            continue;
+        };
+
+        let effective_req_lvl = ev
+            .parsed_item
+            .as_ref()
+            .map(|p| p.requirements.level.max(cand.req_level))
+            .unwrap_or(cand.req_level);
+
+        if let Some(max_lvl) = opts.max_req_level {
+            if effective_req_lvl > max_lvl {
+                filtered_out += 1;
+                continue;
+            }
+        }
+
+        // Gate #3 C2: When user specifies a budget, reject BOTH over-budget AND unpriced/unknown-currency listings!
+        if let Some(budget_ex) = opts.max_price_ex {
+            match cand.exalted_equiv {
+                Some(ex) if ex <= budget_ex * 1.02 => {}
+                _ => {
+                    filtered_out += 1;
+                    continue;
+                }
+            }
+        }
+
+        let fit_ok = is_market_fit_ok(&delta.warnings);
+        if opts.require_fit && !fit_ok {
+            filtered_out += 1;
+            continue;
+        }
+
+        if !ev.mode_gain_pct.is_finite()
+            || ev.mode_gain_pct < opts.min_gain_pct
+            || (opts.min_gain_pct >= 0.0 && ev.mode_gain_pct <= 0.0)
+        {
+            filtered_out += 1;
+            continue;
+        }
+
+        let gain_per_exalt = cand.exalted_equiv.filter(|&ex| ex > 0.0).map(|ex| {
+            let v = ev.mode_gain_pct / ex.max(0.5);
+            (v * 100.0).round() / 100.0
+        });
+
+        let mut fair_sockets_added = ev
+            .fair_compare
+            .as_ref()
+            .map(|fc| fc.added_runes.clone())
+            .unwrap_or_default();
+        if let Some(q_add) = ev.fair_compare.as_ref().map(|fc| fc.added_quality).filter(|&q| q > 0) {
+            fair_sockets_added.insert(0, format!("+{q_add}% Quality"));
+        }
+
+        let key_mods: Vec<String> = ev
+            .parsed_item
+            .as_ref()
+            .map(|p| {
+                p.mod_lines
+                    .iter()
+                    .filter(|m| m.category != "enchant" || m.line.starts_with("Allocates "))
+                    .map(|m| m.line.clone())
+                    .take(6)
+                    .collect()
+            })
+            .unwrap_or_default();
+
+        ranked.push(MarketUpgradeRankedItem {
+            id: cand.id.clone(),
+            item_name: cand.item_name.clone(),
+            base_type: cand.base_type.clone(),
+            rarity: cand.rarity.clone(),
+            slot_name: ev.slot_name.clone(),
+            price: cand.price,
+            currency: cand.currency.clone(),
+            price_display: cand.display.clone(),
+            exalted_equiv: cand.exalted_equiv,
+            age_label: cand.age_label.clone(),
+            seller: cand.seller.clone(),
+            corrupted: cand.corrupted,
+            ilvl: cand.ilvl,
+            req_level: effective_req_lvl,
+            levels_away: effective_req_lvl.saturating_sub(opts.char_level),
+            sockets: cand.sockets,
+            mode_gain_pct: ev.mode_gain_pct,
+            gain_per_exalt,
+            verdict: delta.verdict.clone(),
+            clear_dps_pct: delta.clear_dps_pct,
+            clear_dps_delta: delta.clear_dps_delta,
+            boss_dps_pct: delta.boss_dps_pct,
+            ehp_pct: delta.ehp_pct,
+            ehp_delta: delta.ehp_delta,
+            worst_max_hit_pct: delta.worst_max_hit_pct,
+            worst_max_hit_delta: delta.worst_max_hit_delta,
+            life_delta: delta.life_delta,
+            es_delta: delta.es_delta,
+            spirit_delta: delta.spirit_delta,
+            fire_res_delta: delta.fire_res_delta,
+            cold_res_delta: delta.cold_res_delta,
+            light_res_delta: delta.light_res_delta,
+            chaos_res_delta: delta.chaos_res_delta,
+            fit_ok,
+            warnings: delta.warnings.clone(),
+            fair_sockets_added,
+            key_mods,
+        });
+    }
+
+    if opts.sort_by.eq_ignore_ascii_case("value") {
+        ranked.sort_by(|a, b| {
+            let va = a.gain_per_exalt.unwrap_or(-1.0);
+            let vb = b.gain_per_exalt.unwrap_or(-1.0);
+            vb.partial_cmp(&va)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    b.mode_gain_pct
+                        .partial_cmp(&a.mode_gain_pct)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+        });
+    } else {
+        ranked.sort_by(|a, b| {
+            b.mode_gain_pct
+                .partial_cmp(&a.mode_gain_pct)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| {
+                    let pa = a.exalted_equiv.unwrap_or(f64::MAX);
+                    let pb = b.exalted_equiv.unwrap_or(f64::MAX);
+                    pa.partial_cmp(&pb).unwrap_or(std::cmp::Ordering::Equal)
+                })
+        });
+    }
+
+    (ranked, filtered_out)
+}
+
+/// Strictly user-triggered, 100% GGG ToS-safe On-Demand PoB2 Market Upgrade Scanner.
+/// Executes at most 1 public Trade 2 search + 1 single batched fetch (<= 10 listings),
+/// batch-simulates them inside embedded PoB2 LuaJIT, and filters/ranks by Level Cap, Budget,
+/// Min +X% Increase, and Stat/Spirit Fit.
+async fn api_calc_market_upgrades(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<MarketUpgradesBody>,
+) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let slot = match normalize_market_slot(body.slot.as_deref()) {
+        Ok(s) => s,
+        Err(e) => return Json(json!({ "ok": false, "ready": true, "error": e })),
+    };
+
+    let mode = match body
+        .mode
+        .as_deref()
+        .unwrap_or("balanced")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "dps" | "max_dps" => "dps".to_string(),
+        "survival" | "ehp" => "survival".to_string(),
+        _ => "balanced".to_string(),
+    };
+
+    let min_gain_pct = body
+        .min_gain_pct
+        .filter(|v| v.is_finite())
+        .unwrap_or(3.0)
+        .clamp(-100.0, 500.0);
+    let require_fit = body.require_fit.unwrap_or(true);
+    let fair_sockets = body.fair_sockets.unwrap_or(false);
+    let non_unique_only = body.non_unique_only.unwrap_or(true);
+    let sort_by = body
+        .sort_by
+        .as_deref()
+        .unwrap_or("gain")
+        .trim()
+        .to_ascii_lowercase();
+    let max_candidates = body.max_candidates.unwrap_or(10).clamp(1, 10);
+    let max_req_level = body
+        .max_req_level
+        .filter(|&l| l > 0 && l <= 100);
+
+    ensure_price_cache(&rt, false).await;
+    let league = current_league(&rt);
+    let price_snapshot = rt.price_cache.read().map(|c| c.clone()).unwrap_or_default();
+    let div_ex = if price_snapshot.divine_price > 1.0 {
+        price_snapshot.divine_price
+    } else {
+        300.0
+    };
+    let chaos_per_div = if price_snapshot.chaos_divine_price > 0.5 {
+        price_snapshot.chaos_divine_price
+    } else {
+        20.0
+    };
+
+    // Gate #3 C2: Convert ALL budgets (Exalted, Divine incl. fractional 0.5 div, Chaos) into
+    // Exalted Orb Equivalent with trade_price_cur = None so GGG Trade 2 returns ALL currencies
+    // under the user's true budget instead of hiding cheaper Exalted/Chaos listings!
+    let (trade_max_price, trade_price_cur, budget_ex) =
+        if let Some(ex) = body.max_price_ex.filter(|v| v.is_finite() && *v > 0.0) {
+            let ex_clamped = ex.clamp(1.0, 100_000.0);
+            (Some(ex_clamped.ceil() as u32), None, Some(ex_clamped))
+        } else if let Some(mp) = body.max_price.filter(|v| v.is_finite() && *v > 0.0) {
+            let cur_lo = body
+                .max_price_currency
+                .as_deref()
+                .unwrap_or("exalted")
+                .trim()
+                .to_ascii_lowercase();
+            let ex_val = if cur_lo == "divine" || cur_lo == "div" {
+                mp.clamp(0.05, 500.0) * div_ex
+            } else if cur_lo == "chaos" || cur_lo == "c" {
+                mp.clamp(0.5, 50_000.0) * (div_ex / chaos_per_div)
+            } else {
+                mp.clamp(1.0, 100_000.0)
+            };
+            let ex_clamped = ex_val.clamp(1.0, 100_000.0);
+            (Some(ex_clamped.ceil() as u32), None, Some(ex_clamped))
+        } else {
+            (None, None, None)
+        };
+
+    // Gate #3 L3: Low min_weight for tight leveling/budget scans; auto threshold on broad uncapped endgame scans
+    let tight_scope = budget_ex.map(|b| b <= 50.0).unwrap_or(false)
+        || max_req_level.map(|l| l <= 65).unwrap_or(false);
+    let min_weight_opt = if tight_scope { Some(0.1) } else { None };
+    let item_cat_opt = body
+        .item_category
+        .as_deref()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+
+    // Step 1: Sync character (state-hash memoized <1ms no-op, Gate #3 C1) & compute PoB2 marginal stat weights
+    let rt_w = rt.clone();
+    let slot_w = slot.clone();
+    let mode_w = mode.clone();
+    let league_w = league.clone();
+    let weight_res = tokio::task::spawn_blocking(move || {
+        let sheet = sync_live_to_pob(&rt_w, false)?;
+        let weights = rt_w.pob_engine.compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: slot_w,
+                mode: mode_w,
+                item_category: item_cat_opt,
+                max_mods: Some(44),
+            },
+            Duration::from_secs(20),
+        )?;
+        if let Some(ref w_err) = weights.error {
+            return Err(w_err.clone());
+        }
+        let query_opts = Trade2QueryOptions {
+            max_price: trade_max_price,
+            max_price_currency: trade_price_cur,
+            max_level: max_req_level,
+            min_weight: min_weight_opt,
+            status: Some("available".to_string()),
+            non_unique_only,
+        };
+        // v5.2.3: Use GGG logged-out-compatible `count` + `dps`/`price` sort query for public unauthenticated API,
+        // while keeping full Weighted Sum URL for logged-in browser fallback!
+        let mut query = build_public_market_upgrade_query(&weights, &league_w, &query_opts);
+        let browser_weighted = build_weighted_upgrade_query(&weights, &league_w, &query_opts);
+        if !browser_weighted.url.is_empty() {
+            query.url = browser_weighted.url;
+        }
+        Ok::<_, String>((sheet.level, weights, query))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    let (char_level, weights, query) = match weight_res {
+        Ok(v) => v,
+        Err(err) => return Json(json!({ "ok": false, "ready": true, "error": err })),
+    };
+
+    if weights.trade_api_category.is_empty() {
+        return Json(json!({
+            "ok": false,
+            "ready": true,
+            "error": format!("No Trade 2 equipment category mapped for slot '{slot}'")
+        }));
+    }
+
+    // Step 2: Public rate-limited Trade 2 search + single batched fetch (<= 10 listings)
+    let fetched = fetch_upgrade_candidates_for_query(
+        &rt.http_client,
+        &league,
+        &query.query_json,
+        &query.url,
+        &price_snapshot,
+        max_candidates,
+    )
+    .await;
+
+    if !fetched.ok {
+        return Json(json!({
+            "ok": false,
+            "ready": true,
+            "slot": slot,
+            "mode": mode,
+            "league": fetched.league,
+            "charLevel": char_level,
+            "maxReqLevel": max_req_level,
+            "maxPriceEx": budget_ex,
+            "minGainPct": min_gain_pct,
+            "requireFit": require_fit,
+            "fairSockets": fair_sockets,
+            "searchId": fetched.search_id,
+            "tradeUrl": fetched.trade_url,
+            "totalMatches": fetched.total,
+            "fetchedCount": 0,
+            "evaluatedCount": 0,
+            "filteredOutCount": 0,
+            "cached": fetched.cached,
+            "rateLimited": fetched.rate_limited,
+            "retryAfterSec": fetched.retry_after_sec,
+            "results": [],
+            "error": fetched.error
+        }));
+    }
+
+    if fetched.candidates.is_empty() {
+        return Json(json!({
+            "ok": true,
+            "ready": true,
+            "slot": slot,
+            "mode": mode,
+            "league": fetched.league,
+            "charLevel": char_level,
+            "maxReqLevel": max_req_level,
+            "maxPriceEx": budget_ex,
+            "minGainPct": min_gain_pct,
+            "requireFit": require_fit,
+            "fairSockets": fair_sockets,
+            "searchId": fetched.search_id,
+            "tradeUrl": fetched.trade_url,
+            "totalMatches": fetched.total,
+            "fetchedCount": 0,
+            "evaluatedCount": 0,
+            "filteredOutCount": 0,
+            "cached": fetched.cached,
+            "rateLimited": false,
+            "retryAfterSec": Value::Null,
+            "calcMs": 0,
+            "results": []
+        }));
+    }
+
+    // Step 3: Batch-simulate all reconstructed Trade 2 candidates inside embedded PoB2 LuaJIT!
+    let batch_items: Vec<PobBatchItemInput> = fetched
+        .candidates
+        .iter()
+        .map(|c| PobBatchItemInput {
+            id: c.id.clone(),
+            raw_text: c.item_raw.clone(),
+        })
+        .collect();
+    let rt_sim = rt.clone();
+    let slot_sim = slot.clone();
+    let mode_sim = mode.clone();
+    let sim_timeout = if fair_sockets {
+        Duration::from_secs(30)
+    } else {
+        Duration::from_secs(15)
+    };
+    let batch_res = tokio::task::spawn_blocking(move || {
+        rt_sim.pob_engine.compare_items_batch(
+            PobBatchCompareRequest {
+                slot_name: Some(slot_sim),
+                mode: mode_sim,
+                simulate_fair_sockets: fair_sockets,
+                items: batch_items,
+            },
+            sim_timeout,
+        )
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    let batch = match batch_res {
+        Ok(b) => b,
+        Err(err) => {
+            return Json(json!({
+                "ok": false,
+                "ready": true,
+                "slot": slot,
+                "mode": mode,
+                "league": fetched.league,
+                "tradeUrl": fetched.trade_url,
+                "totalMatches": fetched.total,
+                "error": err
+            }));
+        }
+    };
+
+    // Step 4: Filter & rank strictly by real PoB2 gain, level cap, budget, and Stat/Spirit fit
+    let (ranked, filtered_out) = rank_market_upgrade_candidates(
+        &fetched.candidates,
+        &batch,
+        &MarketUpgradeFilterOpts {
+            char_level,
+            max_req_level,
+            max_price_ex: budget_ex,
+            min_gain_pct,
+            require_fit,
+            sort_by: &sort_by,
+        },
+    );
+
+    Json(json!({
+        "ok": true,
+        "ready": true,
+        "slot": slot,
+        "mode": mode,
+        "league": fetched.league,
+        "charLevel": char_level,
+        "maxReqLevel": max_req_level,
+        "maxPriceEx": budget_ex,
+        "minGainPct": min_gain_pct,
+        "requireFit": require_fit,
+        "fairSockets": fair_sockets,
+        "searchId": fetched.search_id,
+        "tradeUrl": fetched.trade_url,
+        "totalMatches": fetched.total,
+        "fetchedCount": fetched.candidates.len(),
+        "evaluatedCount": batch.evaluated_count,
+        "filteredOutCount": filtered_out,
+        "cached": fetched.cached,
+        "rateLimited": false,
+        "retryAfterSec": Value::Null,
+        "calcMs": batch.calc_ms,
+        "results": ranked
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AdvisorUniquesQuery {
+    #[serde(default)]
+    slot: Option<String>,
+    #[serde(default)]
+    max_level: Option<u32>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+async fn api_calc_advisor_uniques(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<AdvisorUniquesQuery>,
+) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    // Ensure poe2scout Exalted/Divine prices are warm (non-blocking async)
+    ensure_price_cache(&rt, false).await;
+    let league = current_league(&rt);
+    let price_snapshot = rt.price_cache.read().map(|c| c.clone()).unwrap_or_default();
+    let rt_bg = rt.clone();
+
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = match rt_bg.pob_engine.cached_sheet() {
+            Some(s) => s,
+            None => sync_live_to_pob(&rt_bg, false)?,
+        };
+        let sim = rt_bg.pob_engine.simulate_uniques(
+            PobUniqueAdvisorRequest {
+                slot_name: q.slot.filter(|s| !s.trim().is_empty()),
+                max_level: Some(q.max_level.unwrap_or(sheet.level)),
+                limit: Some(q.limit.unwrap_or(18).clamp(1, 50)),
+            },
+            Duration::from_secs(25),
+        )?;
+        Ok::<_, String>(enrich_unique_recommendations(sim, &price_snapshot, &league))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(advisor) => Json(json!({ "ok": true, "ready": true, "advisor": advisor })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AdvisorRunesQuery {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    slot: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+async fn api_calc_advisor_runes(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<AdvisorRunesQuery>,
+) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let rt_bg = rt.clone();
+    let req = PobRuneAdvisorRequest {
+        mode: q.mode.unwrap_or_else(|| "balanced".to_string()),
+        slot_name: q.slot.filter(|s| !s.trim().is_empty()),
+        limit: Some(q.limit.unwrap_or(20).clamp(1, 40)),
+    };
+
+    let res = tokio::task::spawn_blocking(move || {
+        let _ = sync_live_to_pob(&rt_bg, false);
+        rt_bg.pob_engine.recommend_runes(req, Duration::from_secs(25))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(advisor) => Json(json!({
+            "ok": advisor.error.is_none(),
+            "ready": true,
+            "advisor": advisor
+        })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AdvisorAnointsQuery {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+async fn api_calc_advisor_anoints(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<AdvisorAnointsQuery>,
+) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let rt_bg = rt.clone();
+    let req = PobAnointRankRequest {
+        mode: q.mode.unwrap_or_else(|| "balanced".to_string()),
+        limit: Some(q.limit.unwrap_or(20).clamp(1, 50)),
+    };
+
+    let res = tokio::task::spawn_blocking(move || {
+        let _ = sync_live_to_pob(&rt_bg, false);
+        rt_bg.pob_engine.rank_anoints(req, Duration::from_secs(30))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(advisor) => Json(json!({
+            "ok": advisor.error.is_none(),
+            "ready": true,
+            "advisor": advisor
+        })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct NodePowerQuery {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct NodePowerBody {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    limit: Option<u32>,
+    #[serde(default)]
+    node_ids: Vec<u32>,
+    #[serde(default)]
+    string_ids: Vec<String>,
+}
+
+async fn run_node_power(rt: SharedRuntime, req: PobNodePowerRequest) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let _ = sync_live_to_pob(&rt_bg, false);
+        rt_bg
+            .pob_engine
+            .compute_node_power(req, Duration::from_secs(20))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(power) => Json(json!({
+            "ok": power.error.is_none(),
+            "ready": true,
+            "power": power
+        })),
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+async fn api_calc_tree_node_power_get(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<NodePowerQuery>,
+) -> Json<Value> {
+    run_node_power(
+        rt,
+        PobNodePowerRequest {
+            mode: q.mode.unwrap_or_else(|| "balanced".to_string()),
+            limit: Some(q.limit.unwrap_or(120).clamp(1, 300)),
+            node_ids: Vec::new(),
+            string_ids: Vec::new(),
+        },
+    )
+    .await
+}
+
+async fn api_calc_tree_node_power_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<NodePowerBody>,
+) -> Json<Value> {
+    let mut node_ids = body.node_ids;
+    node_ids.truncate(200);
+    let mut string_ids = body.string_ids;
+    string_ids.truncate(200);
+    run_node_power(
+        rt,
+        PobNodePowerRequest {
+            mode: body.mode.unwrap_or_else(|| "balanced".to_string()),
+            limit: Some(body.limit.unwrap_or(120).clamp(1, 300)),
+            node_ids,
+            string_ids,
+        },
+    )
+    .await
+}
+
+/// Converts PoB2's read-back `PobImportedSkillGroup` list into editable `PobSkillGroupInput` items.
+fn imported_skills_to_inputs(list: &[PobImportedSkillGroup]) -> Vec<PobSkillGroupInput> {
+    list.iter()
+        .map(|g| {
+            let role = if g.is_main {
+                "clear".to_string()
+            } else if g.is_boss {
+                "boss".to_string()
+            } else {
+                "buff".to_string()
+            };
+            PobSkillGroupInput {
+                label: g.label.clone(),
+                role,
+                enabled: g.enabled,
+                include_in_full_dps: g.include_in_full_dps,
+                weapon_set: g.weapon_set.min(2),
+                gems: g
+                    .gems
+                    .iter()
+                    .map(|gm| PobGemInput {
+                        name: gm.name.clone(),
+                        game_id: None,
+                        level: gm.level.clamp(0, 40),
+                        quality: gm.quality.clamp(0, 30),
+                        enabled: gm.enabled,
+                        count: 1,
+                    })
+                    .collect(),
+            }
+        })
+        .collect()
+}
+
+fn sanitize_skill_groups(groups: Vec<PobSkillGroupInput>) -> Vec<PobSkillGroupInput> {
+    let mut out: Vec<PobSkillGroupInput> = groups
+        .into_iter()
+        .take(20)
+        .filter_map(|mut g| {
+            g.label = g.label.trim().chars().take(64).collect();
+            let r_lo = g.role.trim().to_ascii_lowercase();
+            g.role = match r_lo.as_str() {
+                "clear" | "main" => "clear".to_string(),
+                "boss" => "boss".to_string(),
+                "buff" => "buff".to_string(),
+                _ => String::new(),
+            };
+            g.weapon_set = g.weapon_set.min(2);
+            g.gems = g
+                .gems
+                .into_iter()
+                .take(10)
+                .filter_map(|mut gm| {
+                    gm.name = gm.name.trim().chars().take(80).collect();
+                    if gm.name.is_empty() {
+                        return None;
+                    }
+                    gm.level = gm.level.clamp(0, 40);
+                    gm.quality = gm.quality.clamp(0, 30);
+                    gm.count = gm.count.clamp(1, 20);
+                    Some(gm)
+                })
+                .collect();
+            if g.gems.is_empty() {
+                None
+            } else if g.gems.len() == 1
+                && (g.gems[0].name.eq_ignore_ascii_case("Crossbow Shot")
+                    || g.gems[0].name.eq_ignore_ascii_case("Default Attack"))
+            {
+                // v5.2.1: never persist PoB2's weapon-granted implicit skills as editable user skill groups
+                None
+            } else {
+                Some(g)
+            }
+        })
+        .collect();
+
+    if out.is_empty() {
+        return out;
+    }
+
+    // MEDIUM-3 fix: deduplicate "clear" (first enabled wins) & "boss" (first wins), and ensure
+    // at least one enabled group holds role="clear" so PoB2 never promotes a Spirit buff or 0-DPS disabled group!
+    let mut clear_idx: Option<usize> = None;
+    let mut boss_idx: Option<usize> = None;
+    for (i, g) in out.iter_mut().enumerate() {
+        if g.role == "clear" {
+            if g.enabled && clear_idx.is_none() {
+                clear_idx = Some(i);
+            } else {
+                g.role.clear();
+            }
+        } else if g.role == "boss" {
+            if boss_idx.is_none() {
+                boss_idx = Some(i);
+            } else {
+                g.role.clear();
+            }
+        }
+    }
+    if clear_idx.is_none() {
+        let promote = out
+            .iter()
+            .position(|g| g.enabled && g.role != "buff")
+            .or_else(|| out.iter().position(|g| g.enabled))
+            .unwrap_or(0);
+        out[promote].enabled = true;
+        out[promote].role = "clear".to_string();
+    }
+    out
+}
+
+/// Strips trailing PoE 2 support gem tier numerals (`I`..`V`) so upgraded tiers
+/// (e.g. `Rapid Attacks II`) replace lower tiers (`Rapid Attacks I`) in-place instead of duplicating!
+pub fn gem_base_family(name: &str) -> String {
+    let lo = name.trim().to_ascii_lowercase();
+    for suffix in [" iii", " ii", " iv", " v", " i"] {
+        if let Some(base) = lo.strip_suffix(suffix) {
+            return base.trim().to_string();
+        }
+    }
+    lo
+}
+
+#[derive(Debug, Clone)]
+struct ParsedGemClipboard {
+    name: String,
+    level: u32,
+    quality: u32,
+    is_support: bool,
+    is_spirit: bool,
+    socket_count: u32,
+}
+
+/// Parses a PoE 2 `Ctrl+C` Skill/Support/Spirit Gem clipboard block (`Rarity: Gem`),
+/// stripping `"You cannot use this item. Its stats will be ignored"` FIRST,
+/// strictly ignoring `Requirements:\nLevel: XX`, and rejecting Uncut Gems (CRITICAL-1 + v6.0 fix!).
+fn parse_poe2_gem_clipboard(raw: &str) -> Result<ParsedGemClipboard, String> {
+    let cleaned = strip_unusable_warning(raw);
+    let lines: Vec<&str> = cleaned
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
+    if lines.is_empty() {
+        return Err("Empty clipboard text".to_string());
+    }
+    let mut is_gem = false;
+    let mut is_support = false;
+    let mut is_spirit = false;
+    let mut name = String::new();
+    let mut level: u32 = 0;
+    let mut quality: u32 = 0;
+    let mut socket_count: u32 = 0;
+    let mut expect_name = false;
+    let mut expect_tags = false;
+    let mut in_requirements = false;
+
+    for line in &lines {
+        let lo = line.to_ascii_lowercase();
+        if line.starts_with("----") {
+            in_requirements = false;
+            expect_tags = false;
+            continue;
+        }
+        if lo == "requirements:" {
+            in_requirements = true;
+            continue;
+        }
+        if lo.starts_with("item class:") {
+            if lo.contains("uncut") {
+                return Err("Uncut gems have no carved skill yet — engrave it first before scanning".to_string());
+            }
+            if lo.contains("gem") {
+                is_gem = true;
+            }
+            if lo.contains("support") {
+                is_support = true;
+            }
+            if lo.contains("spirit") {
+                is_spirit = true;
+            }
+            continue;
+        }
+        if lo == "rarity: gem" {
+            is_gem = true;
+            expect_name = true;
+            continue;
+        }
+        if expect_name {
+            name = (*line).to_string();
+            expect_name = false;
+            expect_tags = true;
+            continue;
+        }
+        if expect_tags {
+            expect_tags = false;
+            // v5.2.8: PoE 2 1.0 Persistent/Spirit/Buff gems (Wind Dancer, Herald of Thunder,
+            // Combat Frenzy, Emergency Reload) copy with `Item Class: Skill Gems` and a tag line
+            // directly under the name — mark them as buff/spirit so they never steal `clear` role!
+            let tags: Vec<&str> = lo.split(',').map(|t| t.trim()).collect();
+            let has_persistent_or_herald = tags
+                .iter()
+                .any(|t| *t == "persistent" || *t == "herald" || *t == "aura" || *t == "mark" || *t == "curse");
+            let is_pure_buff = tags.iter().any(|t| *t == "buff")
+                && !tags.iter().any(|t| matches!(*t, "ammunition" | "projectile" | "strike" | "slam" | "spell" | "channelling"));
+            if has_persistent_or_herald || is_pure_buff {
+                is_spirit = true;
+            }
+        }
+        if in_requirements {
+            continue;
+        }
+        // v5.2.1: PoE 2 engraved Spirit/Persistent gems use `Item Class: Skill Gems` + `Reservation: XX Spirit`
+        if lo.starts_with("reservation:") && lo.contains("spirit") {
+            is_spirit = true;
+            continue;
+        }
+        if socket_count == 0 {
+            if let Some(rest) = line.strip_prefix("Sockets:") {
+                let cnt = rest
+                    .split(|c: char| c.is_whitespace() || c == '-')
+                    .filter(|tok| {
+                        tok.len() == 1
+                            && matches!(
+                                tok.as_bytes()[0].to_ascii_uppercase(),
+                                b'G' | b'R' | b'B' | b'W' | b'A' | b'D'
+                            )
+                    })
+                    .count();
+                socket_count = (cnt as u32).min(5);
+                continue;
+            }
+        }
+        if level == 0 {
+            if let Some(rest) = line.strip_prefix("Level:") {
+                let digits: String = rest
+                    .trim()
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
+                if let Ok(lv) = digits.parse::<u32>() {
+                    level = lv.clamp(1, 40);
+                }
+                continue;
+            }
+        }
+        if quality == 0 {
+            if let Some(rest) = line.strip_prefix("Quality:") {
+                let digits: String = rest
+                    .trim()
+                    .trim_start_matches('+')
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
+                if let Ok(q) = digits.parse::<u32>() {
+                    quality = q.clamp(0, 30);
+                }
+                continue;
+            }
+        }
+    }
+
+    if name.to_ascii_lowercase().starts_with("uncut ") {
+        return Err("Uncut gems have no carved skill yet — engrave it first before scanning".to_string());
+    }
+    if !is_gem || name.is_empty() {
+        return Err("Clipboard text is not a PoE 2 Skill or Support Gem (copy a gem with Ctrl+C)".to_string());
+    }
+    Ok(ParsedGemClipboard {
+        name,
+        level,
+        quality,
+        is_support,
+        is_spirit,
+        socket_count,
+    })
+}
+
+pub struct IngestGemOutcome {
+    pub name: String,
+    pub level: u32,
+    pub quality: u32,
+    pub is_support: bool,
+    pub is_spirit: bool,
+    pub socket_count: u32,
+    pub group_index: usize,
+    pub target_group_name: String,
+    pub group_gem_count: usize,
+    pub state_rev: u64,
+}
+
+fn find_group_index_by_name(
+    groups: &[PobSkillGroupInput],
+    target_name: &str,
+    hint_idx: Option<usize>,
+) -> Option<usize> {
+    let want = target_name.trim();
+    if want.is_empty() {
+        return None;
+    }
+    let matches_group = |g: &PobSkillGroupInput| -> bool {
+        g.label.eq_ignore_ascii_case(want)
+            || g.gems
+                .first()
+                .map(|gm| gm.name.eq_ignore_ascii_case(want))
+                .unwrap_or(false)
+    };
+    if let Some(hi) = hint_idx {
+        if let Some(g) = groups.get(hi) {
+            if matches_group(g) {
+                return Some(hi);
+            }
+        }
+    }
+    groups.iter().position(matches_group)
+}
+
+/// Shared synchronous PoE 2 gem intake used by BOTH `POST /api/calc/skills` AND F6 Guided Sweep (`log_parser.rs`).
+pub fn ingest_gem_sync(
+    rt: &AppRuntime,
+    raw_gem: &str,
+    target_group: Option<&str>,
+    group_index: Option<usize>,
+    replace_supports: bool,
+) -> Result<IngestGemOutcome, String> {
+    let parsed = parse_poe2_gem_clipboard(raw_gem)?;
+
+    let is_fresh_scan = rt.fresh_skill_scan.load(Ordering::Relaxed);
+    let prev_scanned_group = rt.last_scanned_skill_group.read().ok().and_then(|g| *g);
+
+    // Snapshot cached sheet BEFORE taking rt.live write lock (atomic read-modify-write, MEDIUM-3!)
+    let cached_fallback = if is_fresh_scan {
+        None
+    } else {
+        rt.pob_engine
+            .cached_sheet()
+            .map(|s| imported_skills_to_inputs(&s.skills))
+    };
+
+    let (updated_group, target_group_name, group_gem_count) = (|| -> Result<(usize, String, usize), String> {
+        let mut live = rt
+            .live
+            .write()
+            .map_err(|_| "Live state lock poisoned".to_string())?;
+        let mut groups: Vec<PobSkillGroupInput> = if is_fresh_scan {
+            Vec::new()
+        } else {
+            live.custom_skills
+                .clone()
+                .filter(|v| !v.is_empty())
+                .or(cached_fallback)
+                .or_else(|| {
+                    live.pob_calc
+                        .as_ref()
+                        .map(|s| imported_skills_to_inputs(&s.skills))
+                })
+                .unwrap_or_default()
+        };
+
+        let target_lo = parsed.name.to_ascii_lowercase();
+        let target_fam = gem_base_family(&parsed.name);
+        let resolved_by_name = target_group
+            .and_then(|tg| find_group_index_by_name(&groups, tg, group_index));
+        let updated_group: usize;
+
+        if parsed.is_support {
+            if groups.is_empty() {
+                return Err(
+                    "Scan a Skill Gem first (Ctrl+C), then Ctrl+C its linked Support Gems!"
+                        .to_string(),
+                );
+            }
+            let gi = resolved_by_name
+                .or(group_index)
+                .or(prev_scanned_group)
+                .filter(|&i| i < groups.len())
+                .unwrap_or(0);
+            let grp = &mut groups[gi];
+            if replace_supports && grp.gems.len() > 1 {
+                grp.gems.truncate(1);
+            }
+            // Match exact name OR same support tier family (e.g. Rapid Attacks I -> Rapid Attacks II replaces in-place!)
+            if let Some(gm) = grp.gems.iter_mut().skip(1).find(|g| {
+                g.name.eq_ignore_ascii_case(&target_lo)
+                    || (!target_fam.is_empty() && gem_base_family(&g.name) == target_fam)
+            }) {
+                gm.name = parsed.name.clone();
+                gm.game_id = None;
+                if parsed.level > 0 {
+                    gm.level = parsed.level;
+                }
+                gm.quality = parsed.quality;
+                gm.enabled = true;
+            } else {
+                if grp.gems.len() >= 10 {
+                    return Err(format!(
+                        "Skill group #{} already has the maximum of 10 gems",
+                        gi + 1
+                    ));
+                }
+                grp.gems.push(PobGemInput {
+                    name: parsed.name.clone(),
+                    game_id: None,
+                    level: parsed.level,
+                    quality: parsed.quality,
+                    enabled: true,
+                    count: 1,
+                });
+            }
+            updated_group = gi;
+        } else if let Some(gi) = resolved_by_name.or(group_index) {
+            let Some(grp) = groups.get_mut(gi) else {
+                return Err(format!("Target skill group #{gi} does not exist"));
+            };
+            if let Some(gm) = grp
+                .gems
+                .iter_mut()
+                .find(|g| g.name.eq_ignore_ascii_case(&target_lo))
+            {
+                if parsed.level > 0 {
+                    gm.level = parsed.level;
+                }
+                gm.quality = parsed.quality;
+                gm.enabled = true;
+                gm.game_id = None;
+            } else {
+                if grp.gems.len() >= 10 {
+                    return Err(format!("Skill group #{gi} already has the maximum of 10 gems"));
+                }
+                grp.gems.push(PobGemInput {
+                    name: parsed.name.clone(),
+                    game_id: None,
+                    level: parsed.level,
+                    quality: parsed.quality,
+                    enabled: true,
+                    count: 1,
+                });
+            }
+            if replace_supports && grp.gems.len() > 1 {
+                grp.gems.truncate(1);
+            }
+            updated_group = gi;
+        } else if let Some((gi, gm)) = groups.iter_mut().enumerate().find_map(|(i, grp)| {
+            grp.gems
+                .iter_mut()
+                .find(|g| g.name.eq_ignore_ascii_case(&target_lo))
+                .map(|g| (i, g))
+        }) {
+            if parsed.level > 0 {
+                gm.level = parsed.level;
+            }
+            gm.quality = parsed.quality;
+            gm.enabled = true;
+            gm.game_id = None;
+            groups[gi].enabled = true;
+            if replace_supports && groups[gi].gems.len() > 1 {
+                groups[gi].gems.truncate(1);
+            }
+            updated_group = gi;
+        } else {
+            // Unmatched Active Skill or Spirit Gem creates its own clean socket group (zero phantom supports!)
+            if groups.len() >= 20 {
+                return Err("Maximum of 20 skill groups reached".to_string());
+            }
+            let has_clear = groups.iter().any(|g| g.enabled && g.role == "clear");
+            let has_boss = groups.iter().any(|g| g.role == "boss");
+            let role = if parsed.is_spirit {
+                "buff"
+            } else if !has_clear {
+                "clear"
+            } else if !has_boss && target_lo.contains("shockburst") {
+                "boss"
+            } else {
+                ""
+            };
+            groups.push(PobSkillGroupInput {
+                label: parsed.name.clone(),
+                role: role.to_string(),
+                enabled: true,
+                include_in_full_dps: false,
+                weapon_set: 0,
+                gems: vec![PobGemInput {
+                    name: parsed.name.clone(),
+                    game_id: None,
+                    level: parsed.level,
+                    quality: parsed.quality,
+                    enabled: true,
+                    count: 1,
+                }],
+            });
+            updated_group = groups.len() - 1;
+        }
+
+        let sanitized = sanitize_skill_groups(groups);
+        let final_gi = updated_group.min(sanitized.len().saturating_sub(1));
+        let target_group_name = sanitized
+            .get(final_gi)
+            .map(|g| {
+                if !g.label.is_empty() {
+                    g.label.clone()
+                } else {
+                    g.gems.first().map(|gm| gm.name.clone()).unwrap_or_default()
+                }
+            })
+            .unwrap_or_default();
+        let group_gem_count = sanitized.get(final_gi).map(|g| g.gems.len()).unwrap_or(0);
+        live.custom_skills = Some(sanitized);
+        Ok((final_gi, target_group_name, group_gem_count))
+    })()?;
+
+    rt.fresh_skill_scan.store(false, Ordering::Relaxed);
+    if !parsed.is_support {
+        if let Ok(mut lg) = rt.last_scanned_skill_group.write() {
+            *lg = Some(updated_group);
+        }
+        rt.last_scanned_skill_sockets
+            .store(parsed.socket_count, Ordering::Relaxed);
+    }
+    if let Ok(mut hud) = rt.hud.write() {
+        let now_ms = Utc::now().timestamp_millis();
+        hud.toast_text = if parsed.is_support {
+            format!(
+                "Linked {} -> {} ({} gems)",
+                parsed.name, target_group_name, group_gem_count
+            )
+        } else if parsed.socket_count > 0 {
+            format!(
+                "Scanned {} Lv{} ({} sockets) — Ctrl+C its supports!",
+                parsed.name, parsed.level, parsed.socket_count
+            )
+        } else {
+            format!("Scanned {} Lv{}!", parsed.name, parsed.level)
+        };
+        hud.toast_color = "#62ab7a".to_string();
+        hud.toast_expires_at = now_ms + 3600;
+        hud.force_visible_until = hud.force_visible_until.max(now_ms + 3600);
+    }
+    let state_rev = rt.bump_state_rev();
+
+    Ok(IngestGemOutcome {
+        name: parsed.name,
+        level: parsed.level,
+        quality: parsed.quality,
+        is_support: parsed.is_support,
+        is_spirit: parsed.is_spirit,
+        socket_count: parsed.socket_count,
+        group_index: updated_group,
+        target_group_name,
+        group_gem_count,
+        state_rev,
+    })
+}
+
+async fn api_calc_gems_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "gems": []
+        }));
+    }
+    let eng = rt.pob_engine.clone();
+    let res = tokio::task::spawn_blocking(move || eng.list_gems(Duration::from_secs(10)))
+        .await
+        .map_err(|e| format!("spawn_blocking join error: {e}"))
+        .and_then(|r| r);
+    match res {
+        Ok(cat) => Json(serde_json::to_value(cat).unwrap_or_else(|_| json!({ "ok": false, "gems": [] }))),
+        Err(err) => Json(json!({ "ok": false, "error": err, "gems": [] })),
+    }
+}
+
+async fn api_calc_skills_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    let fresh_scan = rt.fresh_skill_scan.load(Ordering::Relaxed);
+    let last_group = rt.last_scanned_skill_group.read().ok().and_then(|g| *g);
+    let custom_active = rt
+        .live
+        .read()
+        .ok()
+        .and_then(|l| l.custom_skills.as_ref().map(|s| !s.is_empty()))
+        .unwrap_or(false);
+
+    if fresh_scan {
+        return Json(json!({
+            "ok": true,
+            "ready": st.ready,
+            "freshScan": true,
+            "lastScannedGroup": last_group,
+            "customActive": false,
+            "skills": []
+        }));
+    }
+
+    if let Some(sheet) = rt.pob_engine.cached_sheet() {
+        let inputs = imported_skills_to_inputs(&sheet.skills);
+        return Json(json!({
+            "ok": true,
+            "ready": st.ready,
+            "freshScan": false,
+            "lastScannedGroup": last_group,
+            "customActive": custom_active,
+            "skills": inputs,
+            "rawSheetSkills": sheet.skills
+        }));
+    }
+
+    let fallback = rt
+        .live
+        .read()
+        .ok()
+        .and_then(|l| {
+            l.custom_skills.clone().or_else(|| {
+                l.pob_calc
+                    .as_ref()
+                    .map(|s| imported_skills_to_inputs(&s.skills))
+            })
+        })
+        .unwrap_or_default();
+
+    Json(json!({
+        "ok": true,
+        "ready": st.ready,
+        "freshScan": false,
+        "lastScannedGroup": last_group,
+        "customActive": custom_active,
+        "skills": fallback
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct CalcSkillsPostBody {
+    #[serde(default)]
+    reset: bool,
+    #[serde(default)]
+    clear_for_scan: bool,
+    #[serde(default)]
+    skills: Option<Vec<PobSkillGroupInput>>,
+    #[serde(default)]
+    parse_gem_raw: Option<String>,
+    #[serde(default)]
+    target_group: Option<String>,
+    #[serde(default)]
+    group_index: Option<usize>,
+    #[serde(default)]
+    replace_supports: bool,
+}
+
+async fn api_calc_skills_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CalcSkillsPostBody>,
+) -> Json<Value> {
+    let mut parsed_gem_info: Option<Value> = None;
+
+    if body.clear_for_scan {
+        rt.fresh_skill_scan.store(true, Ordering::Relaxed);
+        if let Ok(mut lg) = rt.last_scanned_skill_group.write() {
+            *lg = None;
+        }
+        rt.last_scanned_skill_sockets.store(0, Ordering::Relaxed);
+        if let Ok(mut live) = rt.live.write() {
+            live.custom_skills = None;
+        }
+        if let Ok(mut hud) = rt.hud.write() {
+            let now_ms = Utc::now().timestamp_millis();
+            hud.toast_text = "Skills cleared — open G in PoE 2, Ctrl+C Skill Gem then its Supports!".to_string();
+            hud.toast_color = "#62ab7a".to_string();
+            hud.toast_expires_at = now_ms + 4500;
+            hud.force_visible_until = hud.force_visible_until.max(now_ms + 4500);
+        }
+        let rev = rt.bump_state_rev();
+        rt.save_live_state(true);
+        return Json(json!({
+            "ok": true,
+            "ready": rt.pob_engine.status().ready,
+            "freshScan": true,
+            "lastScannedGroup": null,
+            "customActive": false,
+            "stateRev": rev,
+            "skills": []
+        }));
+    } else if body.reset {
+        rt.fresh_skill_scan.store(false, Ordering::Relaxed);
+        if let Ok(mut lg) = rt.last_scanned_skill_group.write() {
+            *lg = None;
+        }
+        rt.last_scanned_skill_sockets.store(0, Ordering::Relaxed);
+        if let Ok(mut live) = rt.live.write() {
+            live.custom_skills = None;
+        }
+        rt.bump_state_rev();
+    } else if let Some(ref raw_gem) = body.parse_gem_raw {
+        let out = match ingest_gem_sync(
+            &rt,
+            raw_gem,
+            body.target_group.as_deref(),
+            body.group_index,
+            body.replace_supports,
+        ) {
+            Ok(o) => o,
+            Err(e) => return Json(json!({ "ok": false, "error": e })),
+        };
+        parsed_gem_info = Some(json!({
+            "name": out.name,
+            "level": out.level,
+            "quality": out.quality,
+            "isSupport": out.is_support,
+            "isSpirit": out.is_spirit,
+            "socketCount": out.socket_count,
+            "groupIndex": out.group_index,
+            "targetGroupName": out.target_group_name,
+            "groupGemCount": out.group_gem_count,
+            "stateRev": out.state_rev
+        }));
+    } else if let Some(skills_in) = body.skills {
+        let sanitized = sanitize_skill_groups(skills_in);
+        if sanitized.is_empty() {
+            return Json(json!({ "ok": false, "error": "At least one skill group with a gem is required" }));
+        }
+        rt.fresh_skill_scan.store(false, Ordering::Relaxed);
+        if let Ok(mut live) = rt.live.write() {
+            live.custom_skills = Some(sanitized);
+        }
+        rt.bump_state_rev();
+    } else {
+        return Json(json!({ "ok": false, "error": "Expected skills, parseGemRaw, clearForScan=true, or reset=true" }));
+    }
+
+    if !rt.pob_engine.status().ready {
+        rt.save_live_state(true);
+        let cur = rt.live.read().ok().and_then(|l| l.custom_skills.clone());
+        return Json(json!({
+            "ok": true,
+            "ready": false,
+            "reset": body.reset,
+            "customActive": cur.is_some(),
+            "skills": cur.unwrap_or_default(),
+            "parsedGem": parsed_gem_info
+        }));
+    }
+
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = sync_live_to_pob(&rt_bg, true)?;
+        rt_bg.save_live_state(true);
+        Ok::<_, String>(sheet)
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(sheet) => {
+            let weakness = format_pob_weakness_note(&sheet);
+            let inputs = imported_skills_to_inputs(&sheet.skills);
+            let custom_active = rt
+                .live
+                .read()
+                .ok()
+                .and_then(|l| l.custom_skills.as_ref().map(|s| !s.is_empty()))
+                .unwrap_or(false);
+            let last_group = rt.last_scanned_skill_group.read().ok().and_then(|g| *g);
+            Json(json!({
+                "ok": true,
+                "ready": true,
+                "reset": body.reset,
+                "freshScan": false,
+                "lastScannedGroup": last_group,
+                "customActive": custom_active,
+                "skills": inputs,
+                "parsedGem": parsed_gem_info,
+                "sheet": sheet,
+                "weaknessNote": weakness
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+async fn api_calc_export_pob(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || {
+        if rt_bg.pob_engine.cached_sheet().is_none() {
+            let _ = sync_live_to_pob(&rt_bg, false);
+        }
+        rt_bg.pob_engine.export_build(true, Duration::from_secs(12))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok(exp) => Json(json!({
+            "ok": exp.error.is_none(),
+            "xml": exp.xml,
+            "shareCode": exp.share_code,
+            "error": exp.error
+        })),
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+async fn api_pob_update_status(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<HashMap<String, String>>,
+) -> Json<Value> {
+    let check_remote = q
+        .get("checkRemote")
+        .map(|s| s == "1" || s.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    let status = get_pob_update_status(&rt, check_remote).await;
+    Json(serde_json::to_value(status).unwrap_or_else(|_| json!({ "ok": false })))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PobUpdateBody {
+    #[serde(default)]
+    mode: Option<String>,
+}
+
+async fn api_pob_update(
+    State(rt): State<SharedRuntime>,
+    raw_body: axum::body::Bytes,
+) -> Json<Value> {
+    let mode = if raw_body.iter().all(|b| b.is_ascii_whitespace()) {
+        "full".to_string()
+    } else {
+        match serde_json::from_slice::<PobUpdateBody>(&raw_body) {
+            Ok(b) => b.mode.unwrap_or_else(|| "full".to_string()),
+            Err(e) => {
+                return Json(json!({
+                    "ok": false,
+                    "error": format!("Invalid JSON body: {e}")
+                }));
+            }
+        }
+    };
+    let res = run_pob_runtime_update(&rt, &mode).await;
+    Json(serde_json::to_value(res).unwrap_or_else(|_| json!({ "ok": false })))
+}
+
+async fn api_pob_rollback(State(rt): State<SharedRuntime>) -> Json<Value> {
+    match rollback_pob_runtime(&rt).await {
+        Ok(st) => Json(serde_json::to_value(st).unwrap_or_else(|_| json!({ "ok": true }))),
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+// =========================================================================
+// v6.0 AUTHORITATIVE GEAR EQUIP, GEM ADVICE, SYNC HUB, OAUTH & WATCHER APIs
+// =========================================================================
+
+/// Strips PoE 2's `"You cannot use this item. Its stats will be ignored"` warning line
+/// (and any immediately redundant separator) BEFORE parsing item names, slots, or gems.
+pub fn strip_unusable_warning(raw: &str) -> String {
+    let lines: Vec<&str> = raw.lines().collect();
+    let mut out: Vec<&str> = Vec::with_capacity(lines.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let trimmed = lines[i].trim();
+        let lo = trimmed.to_ascii_lowercase();
+        if lo.starts_with("you cannot use this item") {
+            let prev_is_sep_or_empty = out
+                .last()
+                .map(|l| l.trim().starts_with("----"))
+                .unwrap_or(true);
+            if let Some(next) = lines.get(i + 1) {
+                if next.trim().starts_with("----") && prev_is_sep_or_empty {
+                    i += 2;
+                    continue;
+                }
+            }
+            i += 1;
+            continue;
+        }
+        out.push(lines[i]);
+        i += 1;
+    }
+    out.join("\n")
+}
+
+struct ItemHeaderMeta {
+    item_class: String,
+    rarity: String,
+    name: String,
+    base: String,
+    item_level: u32,
+}
+
+fn parse_item_header_meta(cleaned: &str) -> ItemHeaderMeta {
+    let mut item_class = String::new();
+    let mut rarity = String::new();
+    let mut header_lines: Vec<String> = Vec::new();
+    let mut item_level: u32 = 0;
+    let mut in_header = true;
+
+    for raw_ln in cleaned.lines() {
+        let t = raw_ln.trim();
+        if t.is_empty() {
+            continue;
+        }
+        if t.starts_with("----") {
+            in_header = false;
+            continue;
+        }
+        if in_header {
+            if let Some(rest) = t.strip_prefix("Item Class:") {
+                item_class = rest.trim().to_string();
+            } else if let Some(rest) = t.strip_prefix("Rarity:") {
+                rarity = rest.trim().to_string();
+            } else {
+                header_lines.push(t.to_string());
+            }
+        } else if item_level == 0 {
+            if let Some(rest) = t.strip_prefix("Item Level:") {
+                let digits: String = rest
+                    .trim()
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
+                if let Ok(il) = digits.parse::<u32>() {
+                    item_level = il;
+                }
+            }
+        }
+    }
+
+    let name = header_lines
+        .first()
+        .cloned()
+        .unwrap_or_else(|| item_class.clone());
+    let base = header_lines
+        .get(1)
+        .cloned()
+        .unwrap_or_else(|| name.clone());
+
+    ItemHeaderMeta {
+        item_class,
+        rarity,
+        name,
+        base,
+        item_level,
+    }
+}
+
+pub fn quick_item_title(raw: &str) -> String {
+    let cleaned = strip_unusable_warning(raw);
+    let meta = parse_item_header_meta(&cleaned);
+    if !meta.name.is_empty() {
+        meta.name
+    } else if !meta.item_class.is_empty() {
+        meta.item_class
+    } else {
+        "Item".to_string()
+    }
+}
+
+/// Detects the base equippable category from a cleaned PoE 2 `Item Class:` header.
+/// Returns `None` for non-equippable items (Currency, Gems, Waystones, Runes, Tablets, Omens, etc.).
+pub fn detect_equippable_slot_class(raw: &str) -> Option<&'static str> {
+    let cleaned = strip_unusable_warning(raw);
+    let meta = parse_item_header_meta(&cleaned);
+    let ic = meta.item_class.trim().to_ascii_lowercase();
+    if ic.is_empty()
+        || ic.contains("gem")
+        || ic.contains("currency")
+        || ic.contains("waystone")
+        || ic.contains("tablet")
+        || ic.contains("omen")
+        || ic.contains("fragment")
+        || ic.contains("socketable")
+        || ic.contains("augment")
+        || ic.contains("rune")
+        || ic.contains("soul core")
+        || ic.contains("quest")
+        || ic.contains("relic")
+        || ic.contains("logbook")
+        || ic.contains("inscribed")
+        || ic.contains("barya")
+    {
+        return None;
+    }
+
+    match ic.as_str() {
+        "crossbows" | "bows" | "staves" | "quarterstaves" | "wands" | "sceptres"
+        | "one hand swords" | "two hand swords" | "one hand maces" | "two hand maces"
+        | "one hand axes" | "two hand axes" | "daggers" | "claws" | "spears" | "flails"
+        | "talismans" => Some("Weapon"),
+        "shields" | "crest shields" | "tower shields" | "targes" | "bucklers" | "foci"
+        | "focus" | "quivers" => Some("Weapon2"),
+        "helmets" => Some("Helm"),
+        "body armours" => Some("BodyArmour"),
+        "gloves" => Some("Gloves"),
+        "boots" => Some("Boots"),
+        "amulets" => Some("Amulet"),
+        "rings" => Some("Rings"),
+        "belts" => Some("Belt"),
+        "life flasks" => Some("Flask1"),
+        "mana flasks" => Some("Flask2"),
+        "flasks" | "utility flasks" => {
+            if cleaned.to_ascii_lowercase().contains("mana flask") {
+                Some("Flask2")
+            } else {
+                Some("Flask1")
+            }
+        }
+        "charms" => Some("Charms"),
+        "jewels" => Some("Jewels"),
+        _ => None,
+    }
+}
+
+/// Maps any UI, PoB2, or Item Class slot name into canonical `live.equipped_gear` storage keys
+/// (`Weapon`, `Weapon2`, `Helm`, `BodyArmour`, `Gloves`, `Boots`, `Amulet`, `Ring1..3`, `Belt`, `Flask1..2`, `Charm1..3`, `Jewel1..`).
+pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
+    let trimmed = slot_or_class.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lo = trimmed.to_ascii_lowercase();
+    let mapped = match lo.as_str() {
+        "weapon" | "weapon 1" | "weapon1" | "mainhand" | "crossbow" | "crossbows" | "bows"
+        | "bow" | "staves" | "staff" | "quarterstaves" | "quarterstaff" | "wands" | "wand"
+        | "sceptres" | "sceptre" | "one hand swords" | "two hand swords" | "one hand maces"
+        | "two hand maces" | "one hand axes" | "two hand axes" | "daggers" | "claws"
+        | "spears" | "flails" | "talismans" => "Weapon",
+        "weapon2" | "weapon 2" | "offhand" | "shield" | "shields" | "crest shields"
+        | "tower shields" | "targes" | "buckler" | "bucklers" | "focus" | "foci" | "quiver"
+        | "quivers" => "Weapon2",
+        "helm" | "helmet" | "helmets" | "head" => "Helm",
+        "bodyarmour" | "body armour" | "body armours" | "body" | "chest" => "BodyArmour",
+        "gloves" | "hands" => "Gloves",
+        "boots" | "feet" => "Boots",
+        "amulet" | "amulets" | "neck" => "Amulet",
+        "ring1" | "ring 1" | "ring" | "rings" => "Ring1",
+        "ring2" | "ring 2" => "Ring2",
+        "ring3" | "ring 3" => "Ring3",
+        "belt" | "belts" | "waist" => "Belt",
+        "flask1" | "flask 1" | "flask" | "life flasks" => "Flask1",
+        "flask2" | "flask 2" | "mana flasks" => "Flask2",
+        "charm1" | "charm 1" | "charm" | "charms" => "Charm1",
+        "charm2" | "charm 2" => "Charm2",
+        "charm3" | "charm 3" => "Charm3",
+        "jewel1" | "jewel 1" | "jewel" | "jewels" => "Jewel1",
+        "jewel2" | "jewel 2" => "Jewel2",
+        "jewel3" | "jewel 3" => "Jewel3",
+        "jewel4" | "jewel 4" => "Jewel4",
+        _ => {
+            if lo.starts_with("jewel")
+                || lo.starts_with("weapon 1 swap")
+                || lo.starts_with("weapon 2 swap")
+            {
+                return Some(trimmed.to_string());
+            }
+            return None;
+        }
+    };
+    Some(mapped.to_string())
+}
+
+fn slot_aliases_for_canonical(canon: &str) -> &'static [&'static str] {
+    match canon {
+        "Weapon" => &["weapon", "weapon 1", "weapon1", "mainhand"],
+        "Weapon2" => &["weapon2", "weapon 2", "offhand"],
+        "Helm" => &["helm", "helmet"],
+        "BodyArmour" => &["bodyarmour", "body armour", "body", "chest"],
+        "Gloves" => &["gloves"],
+        "Boots" => &["boots"],
+        "Amulet" => &["amulet"],
+        "Ring1" => &["ring1", "ring 1"],
+        "Ring2" => &["ring2", "ring 2"],
+        "Ring3" => &["ring3", "ring 3"],
+        "Belt" => &["belt"],
+        "Flask1" => &["flask1", "flask 1"],
+        "Flask2" => &["flask2", "flask 2"],
+        "Charm1" => &["charm1", "charm 1", "charm", "charms"],
+        "Charm2" => &["charm2", "charm 2"],
+        "Charm3" => &["charm3", "charm 3"],
+        "Jewel1" => &["jewel1", "jewel 1", "jewel", "jewels"],
+        "Jewel2" => &["jewel2", "jewel 2"],
+        "Jewel3" => &["jewel3", "jewel 3"],
+        "Jewel4" => &["jewel4", "jewel 4"],
+        _ => &[],
+    }
+}
+
+fn has_gear_slot(gear: &HashMap<String, Value>, canon: &str) -> bool {
+    let aliases = slot_aliases_for_canonical(canon);
+    gear.keys().any(|k| {
+        let kl = k.trim().to_ascii_lowercase();
+        kl == canon.to_ascii_lowercase() || aliases.iter().any(|a| *a == kl)
+    })
+}
+
+pub struct EquipGearOutcome {
+    pub slot: String,
+    pub prev_raw: String,
+    pub state_rev: u64,
+    pub item_name: String,
+    pub cleared: bool,
+}
+
+/// Authoritative synchronous gear equip/undo helper used by BOTH `POST /api/gear/equip` AND F6 Sweep!
+pub fn equip_gear_sync(
+    rt: &AppRuntime,
+    raw_opt: Option<&str>,
+    slot_opt: Option<&str>,
+    undo: bool,
+    is_sweep: bool,
+) -> Result<EquipGearOutcome, String> {
+    let cleaned_opt: Option<String> = raw_opt
+        .map(strip_unusable_warning)
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty());
+
+    let mut live = rt
+        .live
+        .write()
+        .map_err(|_| "Live state lock poisoned".to_string())?;
+
+    // Resolve target canonical slot key
+    let target_slot: String = if let Some(explicit) = slot_opt.filter(|s| !s.trim().is_empty()) {
+        canonical_equip_slot_key(explicit)
+            .ok_or_else(|| format!("Unsupported gear slot: '{explicit}'"))?
+    } else if let Some(ref cleaned) = cleaned_opt {
+        let cls = detect_equippable_slot_class(cleaned).ok_or_else(|| {
+            "Item is not equippable gear (copy an equippable weapon, armour, jewellery, flask, charm, or jewel)".to_string()
+        })?;
+        match cls {
+            "Rings" => {
+                if !has_gear_slot(&live.equipped_gear, "Ring1") {
+                    rt.sweep_ring_toggle.store(true, Ordering::SeqCst);
+                    "Ring1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Ring2") {
+                    rt.sweep_ring_toggle.store(false, Ordering::SeqCst);
+                    "Ring2".to_string()
+                } else if is_sweep {
+                    let use_r2 = rt.sweep_ring_toggle.fetch_xor(true, Ordering::SeqCst);
+                    if use_r2 {
+                        "Ring2".to_string()
+                    } else {
+                        "Ring1".to_string()
+                    }
+                } else {
+                    "Ring1".to_string()
+                }
+            }
+            "Charms" => {
+                if !has_gear_slot(&live.equipped_gear, "Charm1") {
+                    "Charm1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Charm2") {
+                    "Charm2".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Charm3") {
+                    "Charm3".to_string()
+                } else if is_sweep {
+                    let idx = rt.sweep_charm_cursor.fetch_add(1, Ordering::Relaxed) % 3;
+                    format!("Charm{}", idx + 1)
+                } else {
+                    "Charm1".to_string()
+                }
+            }
+            "Jewels" => {
+                if !has_gear_slot(&live.equipped_gear, "Jewel1") {
+                    "Jewel1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Jewel2") {
+                    "Jewel2".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Jewel3") {
+                    "Jewel3".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Jewel4") {
+                    "Jewel4".to_string()
+                } else if is_sweep {
+                    let idx = rt.sweep_jewel_cursor.fetch_add(1, Ordering::Relaxed) % 4;
+                    format!("Jewel{}", idx + 1)
+                } else {
+                    "Jewel1".to_string()
+                }
+            }
+            other => other.to_string(),
+        }
+    } else {
+        return Err("Missing both `raw` item text and `slot` name".to_string());
+    };
+
+    // Capture `prev_raw` & purge duplicate alias keys so live_sync never reads stale keys!
+    let aliases = slot_aliases_for_canonical(&target_slot);
+    let matching_keys: Vec<String> = live
+        .equipped_gear
+        .keys()
+        .filter(|k| {
+            let kl = k.trim().to_ascii_lowercase();
+            kl == target_slot.to_ascii_lowercase() || aliases.iter().any(|a| *a == kl)
+        })
+        .cloned()
+        .collect();
+
+    let mut prev_raw = String::new();
+    for mk in matching_keys {
+        if let Some(old_val) = live.equipped_gear.remove(&mk) {
+            if prev_raw.is_empty() {
+                if let Some(r) = old_val.get("raw").and_then(|v| v.as_str()) {
+                    prev_raw = r.to_string();
+                }
+            }
+        }
+    }
+    if prev_raw.is_empty() && target_slot == "Weapon" {
+        if let Some(r) = live
+            .equipped_xbow
+            .as_ref()
+            .and_then(|v| v.get("raw").and_then(|x| x.as_str()))
+        {
+            prev_raw = r.to_string();
+        }
+    }
+
+    let (item_name, cleared) = if let Some(cleaned) = cleaned_opt {
+        let meta = parse_item_header_meta(&cleaned);
+        let entry = json!({
+            "slot": target_slot,
+            "raw": cleaned,
+            "name": meta.name,
+            "base": meta.base,
+            "rarity": meta.rarity,
+            "itemClass": meta.item_class,
+            "itemLevel": meta.item_level,
+            "equippedAt": Utc::now().to_rfc3339(),
+        });
+        if target_slot == "Weapon" {
+            if meta.item_class.to_ascii_lowercase().contains("crossbow") {
+                live.equipped_xbow = Some(entry.clone());
+            } else {
+                live.equipped_xbow = None;
+            }
+        }
+        live.equipped_gear.insert(target_slot.clone(), entry);
+        (meta.name, false)
+    } else {
+        // Undo to previously empty slot (or explicit clear)
+        if target_slot == "Weapon" {
+            live.equipped_xbow = None;
+        }
+        let _ = undo;
+        (String::new(), true)
+    };
+
+    let state_rev = rt.bump_state_rev();
+    drop(live);
+    Ok(EquipGearOutcome {
+        slot: target_slot,
+        prev_raw,
+        state_rev,
+        item_name,
+        cleared,
+    })
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct GearEquipBody {
+    #[serde(default)]
+    raw: Option<String>,
+    #[serde(default)]
+    slot: Option<String>,
+    #[serde(default)]
+    undo: bool,
+}
+
+async fn api_gear_equip(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<GearEquipBody>,
+) -> Json<Value> {
+    let outcome = match equip_gear_sync(
+        &rt,
+        body.raw.as_deref(),
+        body.slot.as_deref(),
+        body.undo,
+        false,
+    ) {
+        Ok(o) => o,
+        Err(e) => return Json(json!({ "ok": false, "error": e })),
+    };
+
+    rt.save_live_state(true);
+
+    if rt.pob_engine.status().ready {
+        let rt_bg = rt.clone();
+        let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, false)).await;
+    }
+
+    Json(json!({
+        "ok": true,
+        "slot": outcome.slot,
+        "prevRaw": outcome.prev_raw,
+        "stateRev": outcome.state_rev,
+        "itemName": outcome.item_name,
+        "cleared": outcome.cleared
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct GemAdviceQuery {
+    #[serde(default)]
+    kind: Option<String>,
+    #[serde(default)]
+    tier: Option<u32>,
+    #[serde(default)]
+    level: Option<u32>,
+    #[serde(default)]
+    profile: Option<String>,
+}
+
+async fn api_gem_advice(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<GemAdviceQuery>,
+) -> Json<Value> {
+    let profile = q
+        .profile
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto"))
+        .map(String::from)
+        .unwrap_or_else(|| rt.resolve_active_profile());
+
+    let live_lvl = rt
+        .live
+        .read()
+        .ok()
+        .map(|l| l.character.level.max(1) as u32)
+        .unwrap_or(1);
+    let level = q.level.filter(|&l| l > 0).unwrap_or(live_lvl);
+    let tier = q.tier.unwrap_or(0);
+    let kind = match q
+        .kind
+        .as_deref()
+        .unwrap_or("skill")
+        .trim()
+        .to_ascii_lowercase()
+        .as_str()
+    {
+        "spirit" => "spirit",
+        "support" => "support",
+        _ => "skill",
+    };
+
+    let sheet_opt = rt
+        .pob_engine
+        .cached_sheet()
+        .or_else(|| rt.live.read().ok().and_then(|l| l.pob_calc.clone()));
+
+    let (spirit_total, spirit_free) = sheet_opt
+        .as_ref()
+        .map(|s| {
+            let m = &s.metrics;
+            (Some(m.spirit), Some(m.spirit_unreserved_strict.min(m.spirit_unreserved)))
+        })
+        .unwrap_or((None, None));
+
+    let is_explicit_universal =
+        profile.eq_ignore_ascii_case("freeform") || profile.eq_ignore_ascii_case("imported");
+    let is_arc = profile.eq_ignore_ascii_case("arc_v2_merc");
+
+    let active_guide_opt = if is_explicit_universal {
+        None
+    } else {
+        rt.active_guide_clone()
+    };
+
+    let build_universal_advice = || -> (String, String, String, String, String) {
+        let active_names: Vec<String> = sheet_opt
+            .as_ref()
+            .map(|s| {
+                s.skills
+                    .iter()
+                    .filter(|g| g.enabled)
+                    .filter_map(|g| {
+                        let nm = if !g.label.is_empty() {
+                            g.label.clone()
+                        } else {
+                            g.gems.first().map(|gm| gm.name.clone()).unwrap_or_default()
+                        };
+                        (!nm.is_empty()).then_some(nm)
+                    })
+                    .take(3)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let sk_prefix = if active_names.is_empty() {
+            String::new()
+        } else {
+            format!("Active PoB2 Skills: {} — ", active_names.join(" · "))
+        };
+        let sk = format!(
+            "{}upgrade your primary clearing/bossing Skill Gem level first (+1 gem level is a major base scaling jump in PoE 2 1.0); verify attribute & Mana cost scaling before cutting higher tiers.",
+            sk_prefix
+        );
+        let sp = "Check unreserved Spirit before cutting or enabling a new persistent buff — remember support multipliers (e.g. 1.10x-1.20x) and flat supports (Clarity/Vitality/Cannibalism) also reserve Spirit!".to_string();
+        let sup = "Watch Support Gem Cost Multipliers (110%-140% Mana/Spirit) and skill-tag compatibility — slot Efficiency I/II (-30%/-40% Cost) if sustained Mana burn exceeds Regen + Leech.".to_string();
+        let bt = "Cap Elemental Resistances for your Act/Map penalty, apply your primary Exposure/Mark/Curse before boss burst windows, and check sustained Mana net/s in PoB2 Calc.".to_string();
+        let base_warn = if kind == "spirit" {
+            "Spirit Cap Check: Verify unreserved Spirit headroom before enabling another persistent aura or Spirit-taxing support.".to_string()
+        } else {
+            String::new()
+        };
+        (sk, sp, sup, bt, base_warn)
+    };
+
+    let mut guide_id_used: Option<String> = None;
+    let mut guide_name_used: Option<String> = None;
+
+    let (skill, spirit, support, boss_tip, mut warning) = if let Some(guide) = active_guide_opt {
+        let lvl_i32 = level as i32;
+        let (fb_sk, fb_sp, fb_sup, fb_bt, fb_warn) = build_universal_advice();
+        let g_sk = guide.gem_advice_for("skill", lvl_i32);
+        let g_sp = guide.gem_advice_for("spirit", lvl_i32);
+        let g_sup = guide.gem_advice_for("support", lvl_i32);
+        let g_bt = guide.gem_advice_for("bossTip", lvl_i32);
+        let g_req = guide.gem_advice_for(kind, lvl_i32);
+
+        guide_id_used = Some(guide.id.clone());
+        guide_name_used = Some(guide.name.clone());
+
+        let sk = g_sk
+            .map(|r| r.text.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(fb_sk);
+        let sp = g_sp
+            .map(|r| r.text.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(fb_sp);
+        let sup = g_sup
+            .map(|r| r.text.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(fb_sup);
+        let bt = g_bt
+            .map(|r| r.text.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(fb_bt);
+        let warn = g_req
+            .map(|r| r.warning.clone())
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| {
+                if kind == "spirit" {
+                    g_sp.map(|r| r.warning.clone())
+                        .filter(|s| !s.trim().is_empty())
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(fb_warn);
+
+        (sk, sp, sup, bt, warn)
+    } else if is_arc {
+        let sk = if level < 14 {
+            "Pre-14: Permafrost Bolts + Fragmentation Rounds (+ Frost Bomb on bosses) — save a Tier 5 Uncut Skill Gem for Rapid Shot + Galvanic Rounds at Lv 14!"
+        } else if level < 22 {
+            "Priority #1: Rapid Shot (RMB · Set I · NO Overheat in 1.0!) · #2 Galvanic Rounds (Q · Set II) — retire Permafrost/Frag. Save Tier 7 Uncut for Voltaic Mark at Lv 22!"
+        } else if level < 31 {
+            "Priority #1: Voltaic Mark (Tier 7 · W/T · +30% Extra Lightning boss burst!) · #2 Rapid Shot · #3 Galvanic Rounds."
+        } else if level < 41 {
+            "Priority #1: Shockburst Shards (Tier 9 · E · push 20%Q FIRST for +2 fragments!) · #2 Rapid Shot (keep using 5L Rapid Shot on Act 3-5 bosses until Shockburst is 5L+20%Q+WS2!) · #3 Voltaic Mark · #4 Galvanic Rounds."
+        } else {
+            "Priority #1: Shockburst Shards (20%Q FIRST for +2 fragments!) · #2 Voltaic Mark (20%Q 2nd) · #3 Rapid Shot (20%Q 3rd before Trial 4 Advanced Thaumaturgy) · #4 Emergency Reload (Tier 11 · R) · #5 Galvanic Rounds."
+        };
+
+        let sp = if level < 31 {
+            "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; link Lightning Attunement 0 Sp). Wait for Act 3 Azak Bog (60 Spirit) before enabling a 2nd 30-Spirit aura!"
+        } else if level < 58 {
+            "Priority #1: Herald of Thunder (30) · #2 Wind Dancer (30 -> 60/60 Spirit via Act 3 Azak Bog; link Pin + Maim 0 Sp; Surprise Attack costs 1.10x = 33 Sp!). Save Combat Frenzy + Charge Regulation for Lv 58 at 120 Spirit exact! Keep Virtuous Barrier BARE (0 Sp)."
+        } else {
+            "120-Spirit Exact Overdrive (Lv 58+): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! Drop Clarity/Cannibalism at 120 Sp exact; only socket Surprise Attack (33 Sp) or Charge Profusion (36 Sp) with extra +Spirit headroom. Keep Virtuous Barrier BARE (0 Sp)."
+        };
+
+        let sup = if level < 20 {
+            "Cut #1: Rapid Attacks I (G, 0% Mana) · #2 Elemental Armament I (R) · #3 Ammo Conservation I (G — swap to Fresh Clip at Lv 20, NEVER pair both!) · #4 Innervate (G on Galvanic). Boss mana tight? Efficiency I (R, -30% Cost)."
+        } else if level < 31 {
+            "Cut #1: Fresh Clip (T2 R on Rapid Shot ONLY — replace Ammo Conservation I) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (B) + Prolonged Duration I (R) on Voltaic Mark · Mana Bridge: Efficiency I (R, -30% Cost). Never slot Streamlined Rounds or Momentum!"
+        } else if level < 45 {
+            "Cut #1: Elemental Armament II (T2 R) · #2 Close Combat I (T3 G on Shockburst ONLY, <1.5m) · #3 Mobility (T3 G, 5L Rapid Shot — Human Rhoa core!) · #4 Fork (T3 G on Galvanic) · #5 Cooldown Recovery I (T3 G on Emergency Reload Lv 41). Boss mana bridge: Efficiency I/II (R)."
+        } else if level < 65 {
+            "Cut #1: Rapid Attacks II (T4 G on Rapid & Shockburst) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Mark of Siphoning II (T4 B on Voltaic Mark) · #4 Prolonged Electrocution (T3 B on Galvanic) · #5 Cooldown Recovery II (T4 G on Emergency Reload Lv 61). Boss mana bridge: Efficiency II (R, -40% Cost)."
+        } else {
+            "T5 Endgame: Shockburst -> Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R, +33% Boss DPS!) · Rapid Shot -> Rapid Attacks II + Ele Armament II + Fresh Clip + Mobility + Fork (6L) · Combat Frenzy -> Charge Profusion II (needs 126+ Sp!)."
+        };
+
+        let bt = if level < 31 {
+            "Early Bosses: Keep Frost Bomb / Galvanic Rounds Shock active and focus-fire with Rapid Shot (slot Efficiency I if mana runs dry!)."
+        } else if level < 65 {
+            "Lv 31-64 Boss Rotation: Keep using 5L Rapid Shot on bosses (swap Elemental Armament -> Efficiency I/II for boss mana bridge!) until Shockburst Shards is 5L + 20%Q + Weapon Set II!"
+        } else {
+            "Endgame Boss Nuke: 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q: Shock+Electrocute+Exposure+Innervate) -> 3) Emergency Reload (R) + Flask -> 4) Hold Shockburst Shards (E) point-blank (<1.5m)!"
+        };
+
+        let base_warn = if kind == "spirit" {
+            "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x).".to_string()
+        } else {
+            String::new()
+        };
+
+        (
+            sk.to_string(),
+            sp.to_string(),
+            sup.to_string(),
+            bt.to_string(),
+            base_warn,
+        )
+    } else {
+        build_universal_advice()
+    };
+
+    // Live strict Spirit headroom warning overrides static tip whenever Spirit is overcapped or at 0 headroom!
+    if let Some(sf) = spirit_free {
+        let stot = spirit_total.unwrap_or(0);
+        if sf < 0 {
+            warning = format!(
+                "SPIRIT OVERCAP ({}/{} Spirit free) — disable a Spirit-taxing support (Clarity/Cannibalism/Surprise Attack/Profusion) or add +Spirit on gear!",
+                sf, stot
+            );
+        } else if sf == 0 || (kind == "spirit" && sf < 30) {
+            warning = format!(
+                "0-Headroom Spirit Warning ({}/{} Spirit free) — do NOT enable another 30-Spirit aura or multiplier support (Surprise Attack 1.10x / Charge Profusion 1.20x) until you gain +Spirit!",
+                sf, stot
+            );
+        }
+    }
+
+    let advice = match kind {
+        "spirit" => spirit.clone(),
+        "support" => support.clone(),
+        _ => skill.clone(),
+    };
+
+    Json(json!({
+        "ok": true,
+        "profile": profile,
+        "guideId": guide_id_used,
+        "guideName": guide_name_used,
+        "level": level,
+        "tier": tier,
+        "kind": kind,
+        "spiritFree": spirit_free,
+        "spiritTotal": spirit_total,
+        "advice": advice,
+        "warning": warning,
+        "skill": skill,
+        "spirit": spirit,
+        "support": support,
+        "bossTip": boss_tip
+    }))
+}
+
+async fn api_sync_status(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let log_opt = rt.client_log.read().ok().and_then(|g| g.clone());
+    let (log_found, log_path, log_size) = match log_opt {
+        Some(ref p) => {
+            let sz = std::fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+            (p.is_file(), p.to_string_lossy().into_owned(), sz)
+        }
+        None => (false, String::new(), 0),
+    };
+
+    let pob_st = rt.pob_engine.status();
+    let sheet_opt = rt
+        .pob_engine
+        .cached_sheet()
+        .or_else(|| rt.live.read().ok().and_then(|l| l.pob_calc.clone()));
+
+    let (
+        gear_count,
+        skill_count,
+        allocated_count,
+        total_passive_points,
+        char_name,
+        char_class,
+        char_level,
+    ) = rt
+        .live
+        .read()
+        .map(|l| {
+            let gc = if !l.equipped_gear.is_empty() {
+                l.equipped_gear.len()
+            } else {
+                sheet_opt
+                    .as_ref()
+                    .map(|s| s.equipped_slots.len())
+                    .unwrap_or(0)
+            };
+            let sc = l
+                .custom_skills
+                .as_ref()
+                .map(|v| v.len())
+                .unwrap_or_else(|| sheet_opt.as_ref().map(|s| s.skills.len()).unwrap_or(0));
+            let ac = l
+                .character
+                .allocated_count
+                .unwrap_or_else(|| sheet_opt.as_ref().map(|s| s.allocated_passives as i32).unwrap_or(0));
+            (
+                gc,
+                sc,
+                ac,
+                l.character.total_passive_points,
+                l.character.name.clone(),
+                l.character.class.clone(),
+                l.character.level,
+            )
+        })
+        .unwrap_or_default();
+
+    let active_profile = rt.resolve_active_profile();
+    let active_league = rt.active_league();
+    let state_rev = rt.current_state_rev();
+
+    let (
+        oauth_cfg,
+        watch_enabled,
+        watch_custom,
+        configured_profile,
+        active_guide_id,
+        waystone_profile,
+        default_map_cost_ex,
+    ) = rt
+        .config
+        .read()
+        .map(|c| {
+            (
+                c.oauth.clone(),
+                c.pob_auto_watch,
+                c.custom_pob_watch_path.clone(),
+                c.active_profile.clone(),
+                c.active_guide_id.clone(),
+                c.waystone_profile.clone(),
+                c.default_map_cost_ex,
+            )
+        })
+        .unwrap_or_else(|_| {
+            (
+                crate::oauth::OAuthConfig::default(),
+                false,
+                None,
+                None,
+                None,
+                WaystoneProfileConfig::default(),
+                2.0,
+            )
+        });
+
+    let tok_path = rt.oauth_token_path();
+    let mut oauth_st = crate::oauth::oauth_status(&oauth_cfg, &tok_path);
+    let pending_url = rt.oauth_pending_login.lock().ok().and_then(|g| g.clone());
+    if let Some(obj) = oauth_st.as_object_mut() {
+        obj.insert("loginPending".to_string(), json!(pending_url.is_some()));
+        if let Some(u) = pending_url {
+            obj.insert("pendingAuthorizeUrl".to_string(), json!(u));
+        }
+    }
+
+    let watch_custom_bg = watch_custom.clone();
+    let discovery = tokio::task::spawn_blocking(move || {
+        crate::pob_watcher::PobWatcherState::discover_pob_paths_with_custom(
+            watch_custom_bg.as_deref().map(std::path::Path::new),
+        )
+    })
+    .await
+    .unwrap_or_else(|_| json!({ "ok": false }));
+
+    let clipboard_candidate = rt
+        .clipboard_pob_candidate
+        .lock()
+        .ok()
+        .and_then(|g| g.clone());
+
+    let wep_type = sheet_opt
+        .as_ref()
+        .and_then(|s| s.equipped_slots.get("Weapon 1"))
+        .map(|sl| sl.item_type.clone());
+    let dynamic_vendor_regex = dynamic_vendor_regex_for_class(&char_class, wep_type.as_deref());
+
+    Json(json!({
+        "ok": true,
+        "clientLog": {
+            "found": log_found,
+            "path": log_path,
+            "size": log_size,
+        },
+        "pobEngine": {
+            "ready": pob_st.ready,
+            "booting": pob_st.booting,
+            "treeVersion": pob_st.tree_version,
+            "pobCommit": pob_st.pob_commit,
+            "reloadGen": pob_st.reload_gen,
+            "error": pob_st.error,
+        },
+        "gearCount": gear_count,
+        "skillCount": skill_count,
+        "allocatedCount": allocated_count,
+        "totalPassivePoints": total_passive_points,
+        "characterName": char_name,
+        "characterClass": char_class,
+        "characterLevel": char_level,
+        "activeProfile": active_profile,
+        "configuredProfile": configured_profile,
+        "activeGuideId": active_guide_id,
+        "waystoneProfile": waystone_profile,
+        "defaultMapCostEx": default_map_cost_ex,
+        "activeLeague": active_league,
+        "stateRev": state_rev,
+        "oauth": oauth_st,
+        "pobWatcher": {
+            "enabled": watch_enabled,
+            "customPath": watch_custom,
+            "buildDirs": discovery.get("buildDirs").cloned().unwrap_or_else(|| json!([])),
+            "apiResponseFiles": discovery.get("apiResponseFiles").cloned().unwrap_or_else(|| json!([])),
+            "xmlBuildCount": discovery.get("xmlBuildCount").cloned().unwrap_or_else(|| json!(0)),
+            "latestXmlBuild": discovery.get("latestXmlBuild").cloned().unwrap_or(Value::Null),
+            "latestValidApiJson": discovery.get("latestValidApiJson").cloned().unwrap_or(Value::Null),
+            "oneDriveDetected": discovery.get("oneDriveDetected").cloned().unwrap_or_else(|| json!(false)),
+        },
+        "clipboardPobCandidate": clipboard_candidate,
+        "dynamicVendorRegex": dynamic_vendor_regex
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct ProfilePostBody {
+    #[serde(default)]
+    active_profile: Option<String>,
+}
+
+async fn api_post_profile(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<ProfilePostBody>,
+) -> Json<Value> {
+    let cleaned = body
+        .active_profile
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto"))
+        .map(|s| match s.to_ascii_lowercase().as_str() {
+            "arc_v2_merc" | "arc" | "merc" => "arc_v2_merc".to_string(),
+            "imported" => "imported".to_string(),
+            "freeform" | "universal" => "freeform".to_string(),
+            _ => s.chars().take(48).collect::<String>(),
+        });
+
+    if let Ok(mut cfg) = rt.config.write() {
+        cfg.active_profile = cleaned.clone();
+        match cleaned.as_deref() {
+            Some("arc_v2_merc") => {
+                cfg.active_guide_id = Some(BUNDLED_ARC_GUIDE_ID.to_string());
+            }
+            Some("freeform") | Some("imported") | None => {
+                cfg.active_guide_id = None;
+            }
+            Some(s) if s.starts_with("guide:") => {
+                let gid = s["guide:".len()..].trim();
+                cfg.active_guide_id = if gid.is_empty() {
+                    None
+                } else {
+                    Some(gid.to_string())
+                };
+            }
+            _ => {}
+        }
+    }
+    rt.save_config();
+    rt.reload_active_guide();
+    if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+        *tc = None;
+    }
+    let rev = rt.bump_state_rev();
+    let resolved = rt.resolve_active_profile();
+    let active_guide_id = rt.config.read().ok().and_then(|c| c.active_guide_id.clone());
+
+    Json(json!({
+        "ok": true,
+        "activeProfile": resolved,
+        "configuredProfile": cleaned,
+        "activeGuideId": active_guide_id,
+        "stateRev": rev
+    }))
+}
+
+async fn api_clipboard_pob_dismiss(State(rt): State<SharedRuntime>) -> Json<Value> {
+    if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
+        *cand = None;
+    }
+    Json(json!({ "ok": true, "dismissed": true }))
+}
+
+async fn api_import_character_json(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let json_str = if let Some(s) = body
+        .get("json")
+        .or_else(|| body.get("raw"))
+        .and_then(|v| v.as_str())
+    {
+        s.to_string()
+    } else if body.get("character").is_some() {
+        body.to_string()
+    } else {
+        return Json(json!({
+            "ok": false,
+            "error": "Expected `{ \"json\": \"...\" }` or a GGG Character API `{ \"character\": {...} }` JSON object."
+        }));
+    };
+    Json(apply_character_json_import(&rt, json_str, Some("manual-json")).await)
+}
+
+async fn api_oauth_status(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let oauth_cfg = rt
+        .config
+        .read()
+        .map(|c| c.oauth.clone())
+        .unwrap_or_default();
+    let tok_path = rt.oauth_token_path();
+    let mut st = crate::oauth::oauth_status(&oauth_cfg, &tok_path);
+    let pending_url = rt.oauth_pending_login.lock().ok().and_then(|g| g.clone());
+    if let Some(obj) = st.as_object_mut() {
+        obj.insert("loginPending".to_string(), json!(pending_url.is_some()));
+        if let Some(u) = pending_url {
+            obj.insert("pendingAuthorizeUrl".to_string(), json!(u));
+        }
+    }
+    Json(st)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct OAuthConfigBody {
+    #[serde(default)]
+    client_id: Option<String>,
+    #[serde(default)]
+    redirect_port: Option<u16>,
+}
+
+async fn api_oauth_config(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<OAuthConfigBody>,
+) -> Json<Value> {
+    let next_cid = match body.client_id {
+        Some(ref raw) if !raw.trim().is_empty() => match crate::oauth::validate_client_id(raw) {
+            Ok(valid) => Some(valid),
+            Err(err) => {
+                return Json(json!({
+                    "ok": false,
+                    "error": err,
+                    "registrationGuide": crate::oauth::REGISTRATION_GUIDE_PATH
+                }));
+            }
+        },
+        _ => None,
+    };
+
+    let oauth_cfg = {
+        let mut cfg = rt.config.write().unwrap();
+        cfg.oauth.client_id = next_cid;
+        if let Some(port) = body.redirect_port.filter(|&p| p >= 1024) {
+            cfg.oauth.redirect_port = port;
+        }
+        cfg.oauth.clone()
+    };
+    rt.save_config();
+    rt.bump_state_rev();
+    let tok_path = rt.oauth_token_path();
+    Json(crate::oauth::oauth_status(&oauth_cfg, &tok_path))
+}
+
+async fn api_oauth_login(
+    State(rt): State<SharedRuntime>,
+    raw_body: axum::body::Bytes,
+) -> Json<Value> {
+    let parsed: Option<Value> = if raw_body.iter().all(|b| b.is_ascii_whitespace()) {
+        None
+    } else {
+        serde_json::from_slice(&raw_body).ok()
+    };
+    let open_browser = parsed
+        .as_ref()
+        .and_then(|v| v.get("openBrowser").and_then(|b| b.as_bool()))
+        .unwrap_or(true);
+
+    let oauth_cfg = rt
+        .config
+        .read()
+        .map(|c| c.oauth.clone())
+        .unwrap_or_default();
+    let Some(client_id) = crate::oauth::resolve_client_id(&oauth_cfg) else {
+        return Json(json!({
+            "ok": false,
+            "configured": false,
+            "registrationGuide": crate::oauth::REGISTRATION_GUIDE_PATH,
+            "error": format!(
+                "GGG OAuth Client ID is not configured. See {} to register Omen with oauth@grindinggear.com.",
+                crate::oauth::REGISTRATION_GUIDE_PATH
+            )
+        }));
+    };
+
+    let mut ports: Vec<u16> = Vec::new();
+    if oauth_cfg.redirect_port >= 1024 {
+        ports.push(oauth_cfg.redirect_port);
+    }
+    for &p in crate::oauth::FALLBACK_REDIRECT_PORTS {
+        if !ports.contains(&p) {
+            ports.push(p);
+        }
+    }
+
+    let tok_path = rt.oauth_token_path();
+    match crate::oauth::start_pkce_login_with_ports(client_id, tok_path, &ports).await {
+        Ok((auth_url, handle)) => {
+            if let Ok(mut pending) = rt.oauth_pending_login.lock() {
+                *pending = Some(auth_url.clone());
+            }
+            let opened_browser = if open_browser {
+                win32_bridge::open_external_url(&auth_url)
+            } else {
+                false
+            };
+            let rt_bg = rt.clone();
+            tokio::spawn(async move {
+                let res = handle.await;
+                if let Ok(mut pending) = rt_bg.oauth_pending_login.lock() {
+                    *pending = None;
+                }
+                let now_ms = AppRuntime::now_ms();
+                match res {
+                    Ok(Ok(tok)) => {
+                        rt_bg.bump_state_rev();
+                        if let Ok(mut hud) = rt_bg.hud.write() {
+                            let who = tok.username.as_deref().unwrap_or("GGG Account");
+                            hud.toast_text = format!("Connected Path of Exile OAuth ({who})!");
+                            hud.toast_color = "#34D399".to_string();
+                            hud.toast_expires_at = now_ms + 5000;
+                            hud.force_visible_until = hud.force_visible_until.max(now_ms + 5000);
+                        }
+                    }
+                    Ok(Err(err)) => {
+                        if let Ok(mut hud) = rt_bg.hud.write() {
+                            hud.toast_text = format!("OAuth login cancelled/failed: {err}");
+                            hud.toast_color = "#F87171".to_string();
+                            hud.toast_expires_at = now_ms + 5000;
+                        }
+                    }
+                    Err(_) => {}
+                }
+            });
+            Json(json!({
+                "ok": true,
+                "authorizeUrl": auth_url,
+                "loginPending": true,
+                "openedBrowser": opened_browser
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+async fn api_oauth_logout(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let tok_path = rt.oauth_token_path();
+    crate::oauth::logout_token(&tok_path);
+    if let Ok(mut pending) = rt.oauth_pending_login.lock() {
+        *pending = None;
+    }
+    rt.bump_state_rev();
+    let oauth_cfg = rt
+        .config
+        .read()
+        .map(|c| c.oauth.clone())
+        .unwrap_or_default();
+    Json(json!({
+        "ok": true,
+        "loggedOut": true,
+        "status": crate::oauth::oauth_status(&oauth_cfg, &tok_path)
+    }))
+}
+
+async fn resolve_valid_oauth_creds(rt: &AppRuntime) -> Result<(String, String), String> {
+    let oauth_cfg = rt
+        .config
+        .read()
+        .map(|c| c.oauth.clone())
+        .unwrap_or_default();
+    let client_id = crate::oauth::resolve_client_id(&oauth_cfg).ok_or_else(|| {
+        format!(
+            "GGG OAuth Client ID is not configured. See {}.",
+            crate::oauth::REGISTRATION_GUIDE_PATH
+        )
+    })?;
+    let tok_path = rt.oauth_token_path();
+    let mut token = crate::oauth::load_stored_token(&tok_path)
+        .ok_or_else(|| "Not signed in to GGG OAuth — click Connect Account first.".to_string())?;
+    if token.is_expired() {
+        if let Some(ref refresh_tok) = token.refresh_token {
+            token = crate::oauth::refresh_oauth_token(&client_id, refresh_tok, &tok_path).await?;
+        } else {
+            return Err("GGG OAuth session expired — please reconnect your account.".to_string());
+        }
+    }
+    Ok((client_id, token.access_token))
+}
+
+async fn api_oauth_characters(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let (client_id, access_token) = match resolve_valid_oauth_creds(&rt).await {
+        Ok(c) => c,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+    match crate::oauth::fetch_poe2_characters(&client_id, &access_token).await {
+        Ok(val) => {
+            let chars = val
+                .get("characters")
+                .cloned()
+                .unwrap_or_else(|| val.clone());
+            Json(json!({ "ok": true, "characters": chars }))
+        }
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct OAuthImportBody {
+    #[serde(default, alias = "name")]
+    character_name: String,
+}
+
+async fn api_oauth_import(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<OAuthImportBody>,
+) -> Json<Value> {
+    let name = body.character_name.trim().to_string();
+    if name.is_empty() {
+        return Json(json!({ "ok": false, "error": "Missing characterName" }));
+    }
+    let (client_id, access_token) = match resolve_valid_oauth_creds(&rt).await {
+        Ok(c) => c,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+    let raw_json = match crate::oauth::fetch_poe2_character(&client_id, &access_token, &name).await {
+        Ok(j) => j,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+    Json(
+        apply_character_json_import(&rt, raw_json, Some(&format!("GGG OAuth ({name})"))).await,
+    )
+}
+
+async fn build_pob_watcher_response(rt: &SharedRuntime) -> Value {
+    let (enabled, explicit, custom_path) = rt
+        .config
+        .read()
+        .map(|c| {
+            (
+                c.pob_auto_watch,
+                c.pob_auto_watch_explicit,
+                c.custom_pob_watch_path.clone(),
+            )
+        })
+        .unwrap_or((false, false, None));
+    let cp_clone = custom_path.clone();
+    let (discovery, builds_val) = tokio::task::spawn_blocking(move || {
+        let p = cp_clone.as_deref().map(std::path::Path::new);
+        (
+            crate::pob_watcher::PobWatcherState::discover_pob_paths_with_custom(p),
+            crate::pob_watcher::PobWatcherState::list_local_builds(p),
+        )
+    })
+    .await
+    .unwrap_or_else(|_| (json!({ "ok": false }), json!({ "builds": [] })));
+
+    json!({
+        "ok": true,
+        "enabled": enabled,
+        "explicit": explicit,
+        "customPath": custom_path,
+        "builds": builds_val.get("builds").cloned().unwrap_or_else(|| json!([])),
+        "buildDirs": discovery.get("buildDirs").cloned().unwrap_or_else(|| json!([])),
+        "probedBuildDirs": discovery.get("probedBuildDirs").cloned().unwrap_or_else(|| json!([])),
+        "apiResponseFiles": discovery.get("apiResponseFiles").cloned().unwrap_or_else(|| json!([])),
+        "xmlBuildCount": discovery.get("xmlBuildCount").cloned().unwrap_or_else(|| json!(0)),
+        "latestXmlBuild": discovery.get("latestXmlBuild").cloned().unwrap_or(Value::Null),
+        "latestValidApiJson": discovery.get("latestValidApiJson").cloned().unwrap_or(Value::Null),
+        "oneDriveDetected": discovery.get("oneDriveDetected").cloned().unwrap_or_else(|| json!(false)),
+    })
+}
+
+async fn api_pob_watcher_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    Json(build_pob_watcher_response(&rt).await)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PobWatcherPostBody {
+    #[serde(default)]
+    enabled: Option<bool>,
+    #[serde(default)]
+    custom_path: Option<String>,
+}
+
+async fn api_pob_watcher_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<PobWatcherPostBody>,
+) -> Json<Value> {
+    let custom_after = {
+        let mut cfg = rt.config.write().unwrap();
+        if let Some(en) = body.enabled {
+            cfg.pob_auto_watch = en;
+            cfg.pob_auto_watch_explicit = true;
+        }
+        if let Some(cp) = body.custom_path {
+            let trimmed = cp.trim().to_string();
+            cfg.custom_pob_watch_path = if trimmed.is_empty() {
+                None
+            } else {
+                Some(trimmed)
+            };
+        }
+        cfg.custom_pob_watch_path.clone()
+    };
+    rt.save_config();
+
+    let rt_seed = rt.clone();
+    let _ = tokio::task::spawn_blocking(move || {
+        if let Ok(mut w) = rt_seed.pob_watcher.lock() {
+            w.reset();
+            w.seed_existing(custom_after.as_deref().map(std::path::Path::new));
+        }
+    })
+    .await;
+
+    rt.bump_state_rev();
+    Json(build_pob_watcher_response(&rt).await)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PobImportFileBody {
+    #[serde(default)]
+    path: String,
+}
+
+async fn api_pob_import_file(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<PobImportFileBody>,
+) -> Json<Value> {
+    let raw_path = body.path.trim().to_string();
+    if raw_path.is_empty() {
+        return Json(json!({ "ok": false, "error": "Missing local build file path" }));
+    }
+
+    let p = std::path::PathBuf::from(&raw_path);
+    let ext_lo = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(|s| s.to_ascii_lowercase())
+        .unwrap_or_default();
+    if ext_lo != "xml" && ext_lo != "json" {
+        return Json(json!({
+            "ok": false,
+            "error": "Only PoB2 `.xml` build files and `poe_api_response.json` character JSON files are supported."
+        }));
+    }
+
+    let p_bg = p.clone();
+    let read_res = tokio::task::spawn_blocking(move || {
+        let meta = std::fs::metadata(&p_bg).map_err(|e| format!("Could not access file: {e}"))?;
+        if !meta.is_file() {
+            return Err("Selected path is not a file".to_string());
+        }
+        if meta.len() > 16 * 1024 * 1024 {
+            return Err("Build file exceeds 16 MiB safety limit".to_string());
+        }
+        std::fs::read_to_string(&p_bg).map_err(|e| format!("Failed to read build file: {e}"))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking error: {e}"))
+    .and_then(|r| r);
+
+    let content = match read_res {
+        Ok(c) => c,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+
+    let file_name = p
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("local-build")
+        .to_string();
+
+    if ext_lo == "json" || crate::pob::is_ggg_character_json(&content) {
+        Json(apply_character_json_import(&rt, content, Some(&file_name)).await)
+    } else {
+        Json(apply_pob_import_code(&rt, &content, Some(&file_name)).await)
+    }
+}
+
+/// One-shot official GGG Trade 2 active PoE 2 challenge league fetcher.
+/// Returns the active softcore challenge league ID (e.g. `"Conquerors of Wraeclast"`) or `None` on failure.
+pub async fn fetch_active_poe2_league(client: &reqwest::Client) -> Option<String> {
+    let resp = client
+        .get("https://www.pathofexile.com/api/trade2/data/leagues")
+        .header("User-Agent", "Omen-PoE2-Companion/7.0")
+        .header("Accept", "application/json")
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let val: Value = resp.json().await.ok()?;
+    let arr = val.get("result").and_then(|v| v.as_array())?;
+    for entry in arr {
+        let realm = entry.get("realm").and_then(|v| v.as_str()).unwrap_or("poe2");
+        if !realm.eq_ignore_ascii_case("poe2") {
+            continue;
+        }
+        let id = entry.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+        if id.is_empty() {
+            continue;
+        }
+        let lo = id.to_ascii_lowercase();
+        if lo == "standard"
+            || lo == "hardcore"
+            || lo.starts_with("hc ")
+            || lo.contains("hardcore")
+            || lo.contains("ssf")
+            || lo.contains("solo self-found")
+        {
+            continue;
+        }
+        return Some(id.to_string());
+    }
+    None
+}
+
+// =========================================================================
+// OMEN v7.0 — AUTO-POB2 WAYSTONE DANGER & 50/250 STASH REGEX (/api/waystone/*)
+// =========================================================================
+
+fn want_catalog_json() -> Value {
+    let items: Vec<Value> = waystone::WANT_MOD_CATALOG
+        .iter()
+        .map(|w| {
+            json!({
+                "id": w.id,
+                "label": w.label,
+                "token50": w.token_50,
+                "token250": w.token_250
+            })
+        })
+        .collect();
+    Value::Array(items)
+}
+
+async fn api_waystone_profile_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let snap = rt.build_waystone_snapshot();
+    let (profile, f10_slots) = rt
+        .config
+        .read()
+        .map(|c| (c.waystone_profile.clone(), c.f10_regex_slots.clone()))
+        .unwrap_or_default();
+    let (class_name, weapon_type) = active_class_and_weapon(&rt);
+    let summary = waystone::build_profile_summary(
+        &snap,
+        &profile,
+        &class_name,
+        weapon_type.as_deref(),
+    );
+
+    Json(json!({
+        "ok": true,
+        "profile": summary,
+        "f10RegexSlots": f10_slots,
+        "config": profile,
+        "wantCatalog": want_catalog_json()
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct WaystoneProfilePostBody {
+    #[serde(default)]
+    preset: Option<String>,
+    #[serde(default)]
+    overrides: Option<HashMap<String, String>>,
+    #[serde(default)]
+    want_mods: Option<Vec<String>>,
+    #[serde(default)]
+    regex_budget: Option<u16>,
+    #[serde(default)]
+    f10_regex_slots: Option<Vec<F10RegexSlot>>,
+}
+
+async fn api_waystone_profile_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<WaystoneProfilePostBody>,
+) -> Json<Value> {
+    let (updated_profile, updated_slots) = {
+        let mut cfg = rt.config.write().unwrap();
+
+        if let Some(preset) = body.preset {
+            let trimmed = preset.trim();
+            if !trimmed.is_empty() {
+                cfg.waystone_profile.preset = trimmed.to_string();
+            }
+        }
+
+        if let Some(overrides) = body.overrides {
+            let mut clean_map = HashMap::new();
+            for (k, v) in overrides {
+                let key = k.trim().to_string();
+                if key.is_empty() {
+                    continue;
+                }
+                if let Some(tier) = DangerTier::parse_override(&v) {
+                    let norm_val = match tier {
+                        DangerTier::Brick => "brick",
+                        DangerTier::Dangerous => "warn",
+                        DangerTier::Caution => "caution",
+                        DangerTier::Safe => "safe",
+                    };
+                    clean_map.insert(key, norm_val.to_string());
+                }
+            }
+            cfg.waystone_profile.overrides = clean_map;
+        }
+
+        if let Some(want_mods) = body.want_mods {
+            let mut seen = std::collections::HashSet::new();
+            let mut clean_wants = Vec::new();
+            for w in want_mods {
+                let trimmed = w.trim().to_string();
+                if !trimmed.is_empty() && seen.insert(trimmed.to_ascii_lowercase()) {
+                    clean_wants.push(trimmed);
+                    if clean_wants.len() >= 24 {
+                        break;
+                    }
+                }
+            }
+            cfg.waystone_profile.want_mods = clean_wants;
+        }
+
+        if let Some(budget) = body.regex_budget {
+            cfg.waystone_profile.regex_budget = if budget == 0 {
+                50
+            } else if budget >= 250 {
+                250
+            } else {
+                budget.max(20)
+            };
+        }
+
+        if let Some(slots) = body.f10_regex_slots {
+            let mut clean_slots = Vec::new();
+            for s in slots.into_iter().take(6) {
+                let txt = s.text.trim().to_string();
+                if txt.is_empty() {
+                    continue;
+                }
+                clean_slots.push(F10RegexSlot {
+                    name: s.name.trim().chars().take(48).collect(),
+                    mode: s.mode.trim().chars().take(24).collect(),
+                    text: txt.chars().take(250).collect(),
+                });
+            }
+            cfg.f10_regex_slots = clean_slots;
+        }
+
+        (cfg.waystone_profile.clone(), cfg.f10_regex_slots.clone())
+    };
+
+    rt.save_config();
+    rt.bump_state_rev();
+
+    let snap = rt.build_waystone_snapshot();
+    let (class_name, weapon_type) = active_class_and_weapon(&rt);
+    let summary = waystone::build_profile_summary(
+        &snap,
+        &updated_profile,
+        &class_name,
+        weapon_type.as_deref(),
+    );
+
+    Json(json!({
+        "ok": true,
+        "profile": summary,
+        "f10RegexSlots": updated_slots,
+        "config": updated_profile,
+        "wantCatalog": want_catalog_json()
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct WaystoneEvaluateBody {
+    #[serde(alias = "raw")]
+    raw_text: String,
+    #[serde(default)]
+    log_inspect: Option<bool>,
+}
+
+async fn api_waystone_evaluate(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<WaystoneEvaluateBody>,
+) -> Json<Value> {
+    if body.raw_text.trim().is_empty() {
+        return Json(json!({ "ok": false, "error": "Empty item text" }));
+    }
+
+    let snap = rt.build_waystone_snapshot();
+    let (profile, default_map_cost_ex) = rt
+        .config
+        .read()
+        .map(|c| (c.waystone_profile.clone(), c.default_map_cost_ex))
+        .unwrap_or_else(|_| (WaystoneProfileConfig::default(), 2.0));
+
+    let eval = waystone::evaluate_waystone_or_tablet(&body.raw_text, &snap, &profile);
+
+    if eval.item_kind == "waystone"
+        && !eval.verdict.eq_ignore_ascii_case("BRICK")
+        && body.log_inspect.unwrap_or(true)
+    {
+        let tier = if eval.tier > 0 { eval.tier } else { 1 };
+        let cost_ex = rt
+            .price_cache
+            .read()
+            .ok()
+            .and_then(|cache| {
+                lookup_currency_ex_sync(&cache, &eval.base_type)
+                    .or_else(|| {
+                        lookup_currency_ex_sync(&cache, &format!("Waystone (Tier {})", tier))
+                    })
+                    .or_else(|| lookup_currency_ex_sync(&cache, &eval.name))
+            })
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or_else(|| {
+                if default_map_cost_ex.is_finite() && default_map_cost_ex >= 0.0 {
+                    default_map_cost_ex
+                } else {
+                    0.0
+                }
+            });
+
+        let ws_name = if !eval.name.trim().is_empty() {
+            eval.name.clone()
+        } else {
+            format!("Waystone (Tier {})", tier)
+        };
+        let mods_summary = format!(
+            "T{} · {} · +{}% Drop · +{}% Pack · {}B/{}W",
+            tier,
+            eval.verdict,
+            eval.waystone_drop_pct,
+            eval.pack_size_pct,
+            eval.brick_mods.len(),
+            eval.warn_mods.len()
+        );
+
+        if let Ok(mut ledger) = rt.session_ledger.write() {
+            ledger.record_waystone_inspect(
+                ws_name,
+                tier,
+                cost_ex,
+                mods_summary,
+                AppRuntime::now_ms(),
+            );
+        }
+        rt.save_session_ledger();
+    }
+
+    let mut val = serde_json::to_value(&eval).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("ok".to_string(), json!(true));
+    }
+    Json(val)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct WaystoneRegexBody {
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    budget: Option<u16>,
+    #[serde(default)]
+    preset: Option<String>,
+    #[serde(default)]
+    overrides: Option<HashMap<String, String>>,
+    #[serde(default)]
+    want_mods: Option<Vec<String>>,
+}
+
+async fn api_waystone_regex(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<WaystoneRegexBody>,
+) -> Json<Value> {
+    let mut ephemeral = rt
+        .config
+        .read()
+        .map(|c| c.waystone_profile.clone())
+        .unwrap_or_default();
+
+    if let Some(preset) = body.preset {
+        let trimmed = preset.trim();
+        if !trimmed.is_empty() {
+            ephemeral.preset = trimmed.to_string();
+        }
+    }
+    if let Some(overrides) = body.overrides {
+        let mut clean = HashMap::new();
+        for (k, v) in overrides {
+            let key = k.trim().to_string();
+            if !key.is_empty() && DangerTier::parse_override(&v).is_some() {
+                clean.insert(key, v);
+            }
+        }
+        ephemeral.overrides = clean;
+    }
+    if let Some(want_mods) = body.want_mods {
+        ephemeral.want_mods = want_mods
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .take(24)
+            .collect();
+    }
+    let budget = body
+        .budget
+        .filter(|&b| b > 0)
+        .unwrap_or_else(|| ephemeral.normalized_budget());
+    ephemeral.regex_budget = budget;
+
+    let snap = rt.build_waystone_snapshot();
+    let (class_name, weapon_type) = active_class_and_weapon(&rt);
+    let mode = body.mode.as_deref().unwrap_or("waystones");
+    let compiled = waystone::compile_stash_regex(
+        mode,
+        &ephemeral,
+        &snap,
+        &class_name,
+        weapon_type.as_deref(),
+        budget,
+    );
+
+    let mut val = serde_json::to_value(&compiled).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("ok".to_string(), json!(true));
+        obj.insert("regex".to_string(), json!(compiled));
+    }
+    Json(val)
+}
+
+// =========================================================================
+// OMEN v7.0 — ZERO-SCRAPE MAP-RUN PROFIT & ROI TRACKER (/api/roi/*)
+// =========================================================================
+
+fn infer_drop_category(item_name: &str, explicit_cat: Option<&str>) -> String {
+    if let Some(c) = explicit_cat.map(str::trim).filter(|s| !s.is_empty()) {
+        return c.to_ascii_lowercase();
+    }
+    let lo = item_name.trim().to_ascii_lowercase();
+    if lo.contains("soul core") {
+        "soul_core".to_string()
+    } else if lo.contains("rune") || lo.contains("idol") {
+        "rune".to_string()
+    } else if lo.contains("omen") {
+        "omen".to_string()
+    } else if lo.contains("essence") {
+        "essence".to_string()
+    } else if lo.contains("distilled") || lo.contains("liquid") {
+        "emotion".to_string()
+    } else if lo.contains("fragment")
+        || lo.contains("splinter")
+        || lo.contains("simulacrum")
+        || lo.contains("breachstone")
+        || lo.contains("logbook")
+        || lo.contains("tablet")
+        || lo.contains("waystone")
+    {
+        "fragment".to_string()
+    } else if lo.contains("orb") || lo.contains("mirror") || lo.contains("shard") {
+        "currency".to_string()
+    } else {
+        "other".to_string()
+    }
+}
+
+fn current_divine_price_sync(rt: &AppRuntime) -> f64 {
+    rt.price_cache
+        .read()
+        .ok()
+        .map(|c| c.divine_price)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(300.0)
+}
+
+fn resolve_drop_unit_ex(
+    rt: &AppRuntime,
+    item_name: &str,
+    qty: u32,
+    unit_ex_opt: Option<f64>,
+    total_ex_opt: Option<f64>,
+) -> f64 {
+    // When qty > 1 and caller supplied a positive total_ex (e.g. 300 splinters = 1.20 Ex),
+    // derive exact unrounded unit_ex = total_ex / qty so fractional-Exalt stacks never drift.
+    if qty > 1 {
+        if let Some(t) = total_ex_opt {
+            if t.is_finite() && t > 0.0 {
+                let derived = t / (qty as f64);
+                if derived.is_finite() && derived > 0.0 {
+                    return derived;
+                }
+            }
+        }
+    }
+    if let Some(u) = unit_ex_opt {
+        if u.is_finite() && u > 0.0 {
+            return u;
+        }
+    }
+    if let Some(t) = total_ex_opt {
+        if t.is_finite() && t > 0.0 {
+            let derived = t / (qty.max(1) as f64);
+            if derived.is_finite() && derived >= 0.0 {
+                return derived;
+            }
+        }
+    }
+    if let Ok(cache) = rt.price_cache.read() {
+        if let Some(px) = lookup_currency_ex_sync(&cache, item_name) {
+            if px.is_finite() && px >= 0.0 {
+                return px;
+            }
+        }
+        if item_name.eq_ignore_ascii_case("exalted orb") {
+            return 1.0;
+        }
+        if item_name.eq_ignore_ascii_case("divine orb") {
+            return if cache.divine_price.is_finite() && cache.divine_price > 0.0 {
+                cache.divine_price
+            } else {
+                300.0
+            };
+        }
+    }
+    0.0
+}
+
+async fn api_roi_session(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let divine_price = current_divine_price_sync(&rt);
+    let default_map_cost_ex = rt
+        .config
+        .read()
+        .map(|c| c.default_map_cost_ex)
+        .unwrap_or(2.0);
+    let summary = rt
+        .session_ledger
+        .read()
+        .map(|l| l.compute_summary(divine_price, AppRuntime::now_ms()))
+        .unwrap_or_else(|_| {
+            crate::roi_tracker::SessionLedger::default()
+                .compute_summary(divine_price, AppRuntime::now_ms())
+        });
+
+    let mut val = serde_json::to_value(&summary).unwrap_or_else(|_| json!({}));
+    if let Some(obj) = val.as_object_mut() {
+        obj.insert("ok".to_string(), json!(true));
+        obj.insert("defaultMapCostEx".to_string(), json!(default_map_cost_ex));
+    }
+    Json(val)
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RoiLogDropBody {
+    #[serde(default)]
+    item_name: String,
+    #[serde(default)]
+    qty: Option<u32>,
+    #[serde(default)]
+    unit_ex: Option<f64>,
+    #[serde(default)]
+    total_ex: Option<f64>,
+    #[serde(default)]
+    category: Option<String>,
+    #[serde(default)]
+    source: Option<String>,
+}
+
+async fn api_roi_log_drop(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<RoiLogDropBody>,
+) -> Json<Value> {
+    let item_name = body.item_name.trim().to_string();
+    if item_name.is_empty() {
+        return Json(json!({ "ok": false, "error": "Missing itemName" }));
+    }
+    let qty = body.qty.unwrap_or(1).max(1);
+    let unit_ex = resolve_drop_unit_ex(&rt, &item_name, qty, body.unit_ex, body.total_ex);
+    let category = infer_drop_category(&item_name, body.category.as_deref());
+    let source = body
+        .source
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("manual")
+        .to_string();
+
+    let divine_price = current_divine_price_sync(&rt);
+    let now_ms = AppRuntime::now_ms();
+    let (drop_rec, summary) = {
+        let mut ledger = rt.session_ledger.write().unwrap();
+        let rec = ledger.log_drop(item_name, qty, unit_ex, category, source, now_ms);
+        let sum = ledger.compute_summary(divine_price, now_ms);
+        (rec, sum)
+    };
+    rt.save_session_ledger();
+
+    Json(json!({
+        "ok": true,
+        "drop": drop_rec,
+        "summary": summary
+    }))
+}
+
+async fn api_roi_delete_drop(
+    State(rt): State<SharedRuntime>,
+    Path(id): Path<u64>,
+) -> Json<Value> {
+    let divine_price = current_divine_price_sync(&rt);
+    let now_ms = AppRuntime::now_ms();
+    let (removed, summary) = {
+        let mut ledger = rt.session_ledger.write().unwrap();
+        let rem = ledger.delete_drop(id);
+        let sum = ledger.compute_summary(divine_price, now_ms);
+        (rem, sum)
+    };
+    if removed {
+        rt.save_session_ledger();
+    }
+
+    Json(json!({
+        "ok": true,
+        "removed": removed,
+        "summary": summary
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RoiMapCostBody {
+    #[serde(default)]
+    run_id: Option<u64>,
+    #[serde(default)]
+    cost_ex: f64,
+    #[serde(default)]
+    set_default: bool,
+}
+
+async fn api_roi_map_cost(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<RoiMapCostBody>,
+) -> Json<Value> {
+    if !body.cost_ex.is_finite() || body.cost_ex < 0.0 {
+        return Json(json!({ "ok": false, "error": "costEx must be a finite number >= 0" }));
+    }
+    let clean_cost = (body.cost_ex * 100.0).round() / 100.0;
+
+    if body.set_default {
+        if let Ok(mut cfg) = rt.config.write() {
+            cfg.default_map_cost_ex = clean_cost;
+        }
+        rt.save_config();
+    }
+
+    let divine_price = current_divine_price_sync(&rt);
+    let now_ms = AppRuntime::now_ms();
+    let (updated, summary) = {
+        let mut ledger = rt.session_ledger.write().unwrap();
+        let upd = ledger.set_run_cost(body.run_id, clean_cost);
+        let sum = ledger.compute_summary(divine_price, now_ms);
+        (upd, sum)
+    };
+    if updated {
+        rt.save_session_ledger();
+    }
+
+    let default_map_cost_ex = rt
+        .config
+        .read()
+        .map(|c| c.default_map_cost_ex)
+        .unwrap_or(clean_cost);
+
+    Json(json!({
+        "ok": true,
+        "updated": updated,
+        "defaultMapCostEx": default_map_cost_ex,
+        "summary": summary
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RoiDumpStageBody {
+    #[serde(default)]
+    action: String,
+    #[serde(default)]
+    key: Option<String>,
+    #[serde(default)]
+    item_name: Option<String>,
+    #[serde(default)]
+    qty: Option<u32>,
+    #[serde(default)]
+    unit_ex: Option<f64>,
+    #[serde(default)]
+    category: Option<String>,
+}
+
+async fn api_roi_dump_stage(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<RoiDumpStageBody>,
+) -> Json<Value> {
+    let action = body.action.trim().to_ascii_lowercase();
+    let divine_price = current_divine_price_sync(&rt);
+    let now_ms = AppRuntime::now_ms();
+
+    match action.as_str() {
+        "add" => {
+            let item_name = body
+                .item_name
+                .as_deref()
+                .map(str::trim)
+                .unwrap_or("")
+                .to_string();
+            if item_name.is_empty() {
+                return Json(json!({ "ok": false, "error": "Missing itemName for dump-stage add" }));
+            }
+            let qty = body.qty.unwrap_or(1).max(1);
+            let unit_ex = resolve_drop_unit_ex(&rt, &item_name, qty, body.unit_ex, None);
+            let category = infer_drop_category(&item_name, body.category.as_deref());
+            let key = body
+                .key
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or_else(|| format!("{}|{}|{}", item_name.to_ascii_lowercase(), qty, now_ms));
+
+            let (added, summary) = {
+                let mut ledger = rt.session_ledger.write().unwrap();
+                let a = ledger.stage_dump_item(key, item_name, qty, unit_ex, category, now_ms);
+                let sum = ledger.compute_summary(divine_price, now_ms);
+                (a, sum)
+            };
+            if added {
+                rt.save_session_ledger();
+            }
+            Json(json!({
+                "ok": true,
+                "action": "add",
+                "added": added,
+                "summary": summary
+            }))
+        }
+        "commit" => {
+            let (committed, summary) = {
+                let mut ledger = rt.session_ledger.write().unwrap();
+                let c = ledger.commit_dump_stage(now_ms);
+                let sum = ledger.compute_summary(divine_price, now_ms);
+                (c, sum)
+            };
+            rt.save_session_ledger();
+            Json(json!({
+                "ok": true,
+                "action": "commit",
+                "committedCount": committed.len(),
+                "committed": committed,
+                "summary": summary
+            }))
+        }
+        "clear" => {
+            let summary = {
+                let mut ledger = rt.session_ledger.write().unwrap();
+                ledger.clear_dump_stage();
+                ledger.compute_summary(divine_price, now_ms)
+            };
+            rt.save_session_ledger();
+            Json(json!({
+                "ok": true,
+                "action": "clear",
+                "summary": summary
+            }))
+        }
+        _ => Json(json!({
+            "ok": false,
+            "error": "Unsupported dump-stage action (expected 'add', 'commit', or 'clear')"
+        })),
+    }
+}
+
+async fn api_roi_reset_session(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let divine_price = current_divine_price_sync(&rt);
+    let summary = {
+        let mut ledger = rt.session_ledger.write().unwrap();
+        ledger.reset_session();
+        ledger.compute_summary(divine_price, AppRuntime::now_ms())
+    };
+    rt.save_session_ledger();
+
+    Json(json!({
+        "ok": true,
+        "summary": summary
+    }))
+}
+
+// =========================================================================
+// OMEN v7.0 — PORTABLE COMMUNITY GUIDE PACKS (/api/guides/*)
+// =========================================================================
+
+async fn api_guides_list(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let guides_dir = crate::paths::guides_dir(&rt.paths);
+    let guides = GuideRegistry::load_all(&guides_dir);
+    let active_guide_id = rt.config.read().ok().and_then(|c| c.active_guide_id.clone());
+    Json(json!({
+        "ok": true,
+        "activeGuideId": active_guide_id,
+        "guides": guides
+    }))
+}
+
+async fn api_guides_active(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let active_guide_id = rt.config.read().ok().and_then(|c| c.active_guide_id.clone());
+    let guide = rt.active_guide_clone();
+    Json(json!({
+        "ok": true,
+        "activeGuideId": active_guide_id,
+        "guide": guide
+    }))
+}
+
+async fn api_guides_import(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<Value>,
+) -> Json<Value> {
+    let (raw_bytes, select) = if let Some(raw_str) = body.get("json").and_then(|v| v.as_str()) {
+        (
+            raw_str.as_bytes().to_vec(),
+            body.get("select").and_then(|v| v.as_bool()).unwrap_or(false),
+        )
+    } else if let Some(g_obj) = body.get("guide").filter(|v| v.is_object()) {
+        (
+            serde_json::to_vec(g_obj).unwrap_or_default(),
+            body.get("select").and_then(|v| v.as_bool()).unwrap_or(false),
+        )
+    } else if body.is_object() {
+        (serde_json::to_vec(&body).unwrap_or_default(), false)
+    } else {
+        return Json(json!({ "ok": false, "error": "Expected guide JSON payload" }));
+    };
+
+    let guides_dir = crate::paths::guides_dir(&rt.paths);
+    let guide = match GuideRegistry::import_guide_json(&raw_bytes, &guides_dir) {
+        Ok(g) => g,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+
+    if select {
+        let new_profile = if guide.id == BUNDLED_ARC_GUIDE_ID {
+            "arc_v2_merc".to_string()
+        } else {
+            format!("guide:{}", guide.id)
+        };
+        if let Ok(mut cfg) = rt.config.write() {
+            cfg.active_guide_id = Some(guide.id.clone());
+            cfg.active_profile = Some(new_profile.clone());
+        }
+        rt.save_config();
+        rt.reload_active_guide();
+        if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+            *tc = None;
+        }
+        let rev = rt.bump_state_rev();
+        if rt.pob_engine.status().ready {
+            let rt_bg = rt.clone();
+            let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true)).await;
+        }
+        return Json(json!({
+            "ok": true,
+            "selected": true,
+            "activeGuideId": guide.id,
+            "activeProfile": new_profile,
+            "guide": guide,
+            "stateRev": rev
+        }));
+    }
+
+    Json(json!({
+        "ok": true,
+        "selected": false,
+        "guide": guide
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct GuideSelectBody {
+    #[serde(default)]
+    id: Option<String>,
+}
+
+async fn api_guides_select(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<GuideSelectBody>,
+) -> Json<Value> {
+    let cleaned_id = body
+        .id
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| {
+            !s.is_empty()
+                && !s.eq_ignore_ascii_case("none")
+                && !s.eq_ignore_ascii_case("freeform")
+        })
+        .map(String::from);
+
+    if let Some(ref gid) = cleaned_id {
+        let guides_dir = crate::paths::guides_dir(&rt.paths);
+        if GuideRegistry::load_by_id(gid, &guides_dir).is_none() {
+            return Json(json!({
+                "ok": false,
+                "error": format!("Guide pack '{}' not found", gid)
+            }));
+        }
+    }
+
+    let new_profile = match cleaned_id.as_deref() {
+        Some(id) if id == BUNDLED_ARC_GUIDE_ID => "arc_v2_merc".to_string(),
+        Some(other) => format!("guide:{}", other),
+        None => "freeform".to_string(),
+    };
+
+    if let Ok(mut cfg) = rt.config.write() {
+        cfg.active_guide_id = cleaned_id.clone();
+        cfg.active_profile = Some(new_profile.clone());
+    }
+    rt.save_config();
+    rt.reload_active_guide();
+    if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+        *tc = None;
+    }
+    let rev = rt.bump_state_rev();
+
+    if rt.pob_engine.status().ready {
+        let rt_bg = rt.clone();
+        let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true)).await;
+    }
+
+    let guide = rt.active_guide_clone();
+    Json(json!({
+        "ok": true,
+        "activeGuideId": cleaned_id,
+        "activeProfile": new_profile,
+        "guide": guide,
+        "stateRev": rev
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct GuideExportBody {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    author: Option<String>,
+    #[serde(default)]
+    source_url: Option<String>,
+    #[serde(default)]
+    description: Option<String>,
+    #[serde(default)]
+    notes: Option<String>,
+    #[serde(default)]
+    tags: Option<Vec<String>>,
+}
+
+async fn api_guides_export(
+    State(rt): State<SharedRuntime>,
+    raw_body: axum::body::Bytes,
+) -> Json<Value> {
+    let body: GuideExportBody = if raw_body.iter().all(|b| b.is_ascii_whitespace()) {
+        GuideExportBody::default()
+    } else {
+        serde_json::from_slice(&raw_body).unwrap_or_default()
+    };
+
+    let sheet_opt = rt
+        .pob_engine
+        .cached_sheet()
+        .or_else(|| rt.live.read().ok().and_then(|l| l.pob_calc.clone()));
+
+    let (base_class, ascendancy, level, active_skills, passive_ids, passive_node_ids, mut tags, mut notes, imported_code) = {
+        let live = rt.live.read().unwrap();
+        let cls = sheet_opt
+            .as_ref()
+            .map(|s| s.class_name.clone())
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| live.character.class.clone());
+        let asc = sheet_opt
+            .as_ref()
+            .map(|s| s.ascendancy_name.clone())
+            .filter(|s| !s.trim().is_empty())
+            .or_else(|| {
+                live.pob_import.as_ref().and_then(|v| {
+                    v.get("ascendClassName")
+                        .and_then(|a| a.as_str())
+                        .filter(|s| !s.trim().is_empty())
+                        .or_else(|| {
+                            v.get("ascendancyName")
+                                .and_then(|a| a.as_str())
+                                .filter(|s| !s.trim().is_empty())
+                        })
+                        .map(String::from)
+                })
+            })
+            .unwrap_or_default();
+        let lvl = live.character.level.max(1);
+
+        let mut skills: Vec<String> = Vec::new();
+        if let Some(ref sh) = sheet_opt {
+            for grp in &sh.skills {
+                if !grp.enabled {
+                    continue;
+                }
+                let nm = if !grp.label.trim().is_empty() {
+                    grp.label.trim().to_string()
+                } else {
+                    grp.gems
+                        .first()
+                        .map(|g| g.name.trim().to_string())
+                        .unwrap_or_default()
+                };
+                if !nm.is_empty() && !skills.iter().any(|s| s.eq_ignore_ascii_case(&nm)) {
+                    skills.push(nm);
+                }
+            }
+        } else if let Some(ref csk) = live.custom_skills {
+            for grp in csk {
+                if !grp.enabled {
+                    continue;
+                }
+                if let Some(gm) = grp.gems.first() {
+                    let nm = gm.name.trim().to_string();
+                    if !nm.is_empty() && !skills.iter().any(|s| s.eq_ignore_ascii_case(&nm)) {
+                        skills.push(nm);
+                    }
+                }
+            }
+        }
+
+        let mut p_str_ids: Vec<String> = Vec::new();
+        let mut p_num_ids: Vec<u32> = Vec::new();
+        let mut seen_num = std::collections::HashSet::new();
+        let mut seen_str = std::collections::HashSet::new();
+
+        for raw_id in &live.character.allocated_node_ids {
+            let trimmed = raw_id.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            if let Ok(nid) = trimmed.parse::<u32>() {
+                if seen_num.insert(nid) {
+                    p_num_ids.push(nid);
+                }
+            } else if seen_str.insert(trimmed.to_string()) {
+                p_str_ids.push(trimmed.to_string());
+            }
+        }
+
+        if let Some(ref imp) = live.pob_import {
+            if let Some(nodes_arr) = imp.get("nodes").and_then(|v| v.as_array()) {
+                for nv in nodes_arr {
+                    if let Some(n) = nv.as_u64().and_then(|x| u32::try_from(x).ok()) {
+                        if seen_num.insert(n) {
+                            p_num_ids.push(n);
+                        }
+                    } else if let Some(s) = nv.as_str() {
+                        if let Ok(n) = s.trim().parse::<u32>() {
+                            if seen_num.insert(n) {
+                                p_num_ids.push(n);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut inferred_tags = Vec::new();
+        if let Some(wep) = sheet_opt
+            .as_ref()
+            .and_then(|s| s.equipped_slots.get("Weapon 1"))
+            .map(|sl| sl.item_type.trim().to_string())
+            .filter(|s| !s.is_empty())
+        {
+            inferred_tags.push(wep);
+        }
+        if !asc.trim().is_empty() {
+            inferred_tags.push(asc.clone());
+        } else if !cls.trim().is_empty() {
+            inferred_tags.push(cls.clone());
+        }
+
+        let gear_slots: Vec<String> = live.equipped_gear.keys().cloned().collect();
+        let default_notes = if !gear_slots.is_empty() {
+            format!(
+                "Exported from live Lv {} {} ({} equipped gear slots).",
+                lvl,
+                if asc.is_empty() { &cls } else { &asc },
+                gear_slots.len()
+            )
+        } else {
+            String::new()
+        };
+
+        let imp_code = live
+            .pob_import
+            .as_ref()
+            .and_then(|v| v.get("code").and_then(|c| c.as_str()))
+            .unwrap_or("")
+            .to_string();
+
+        (
+            cls,
+            asc,
+            lvl,
+            skills,
+            p_str_ids,
+            p_num_ids,
+            inferred_tags,
+            default_notes,
+            imp_code,
+        )
+    };
+
+    if let Some(user_tags) = body.tags {
+        let clean: Vec<String> = user_tags
+            .into_iter()
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .take(10)
+            .collect();
+        if !clean.is_empty() {
+            tags = clean;
+        }
+    }
+    if let Some(user_notes) = body.notes.filter(|s| !s.trim().is_empty()) {
+        notes = user_notes;
+    }
+
+    let pob_share_code = if rt.pob_engine.status().ready {
+        let eng = rt.pob_engine.clone();
+        tokio::task::spawn_blocking(move || eng.export_build(true, Duration::from_secs(4)))
+            .await
+            .ok()
+            .and_then(|r| r.ok())
+            .and_then(|exp| exp.share_code)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(imported_code)
+    } else {
+        imported_code
+    };
+
+    let input = StarterGuideExportInput {
+        id: body.id.unwrap_or_default(),
+        name: body.name.unwrap_or_default(),
+        author: body.author.unwrap_or_default(),
+        base_class,
+        ascendancy,
+        level,
+        tags,
+        source_url: body.source_url.unwrap_or_default(),
+        pob_share_code,
+        description: body.description.unwrap_or_default(),
+        active_skills,
+        passive_ids,
+        passive_node_ids,
+        notes,
+    };
+
+    match GuideRegistry::export_starter_guide(input) {
+        Ok(guide) => {
+            let filename = format!("{}.guide.json", guide.id);
+            Json(json!({
+                "ok": true,
+                "filename": filename,
+                "guide": guide
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "error": err })),
+    }
+}
+
+async fn api_guides_delete(
+    State(rt): State<SharedRuntime>,
+    Path(id): Path<String>,
+) -> Json<Value> {
+    let guides_dir = crate::paths::guides_dir(&rt.paths);
+    if let Err(err) = GuideRegistry::delete_user_guide(&id, &guides_dir) {
+        return Json(json!({ "ok": false, "error": err }));
+    }
+
+    let mut was_active = false;
+    if let Ok(mut cfg) = rt.config.write() {
+        if cfg.active_guide_id.as_deref() == Some(id.as_str()) {
+            cfg.active_guide_id = None;
+            if cfg.active_profile.as_deref() == Some(format!("guide:{}", id).as_str()) {
+                cfg.active_profile = Some("freeform".to_string());
+            }
+            was_active = true;
+        }
+    }
+    if was_active {
+        rt.save_config();
+        rt.reload_active_guide();
+        if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+            *tc = None;
+        }
+        rt.bump_state_rev();
+    }
+
+    Json(json!({
+        "ok": true,
+        "deletedId": id,
+        "wasActive": was_active
+    }))
+}
+
+// =========================================================================
+// OMEN v7.0 — SAFE 1-KEY CHAT QOL MACROS (/api/macros/*)
+// =========================================================================
+
+async fn api_macros_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let macros = rt
+        .config
+        .read()
+        .map(|c| c.chat_macros.clone())
+        .unwrap_or_else(|_| chat_macros::default_chat_macros());
+    Json(json!({
+        "ok": true,
+        "macros": macros,
+        "maxMacros": chat_macros::MAX_CHAT_MACROS,
+        "cooldownMs": chat_macros::MACRO_COOLDOWN_MS
+    }))
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MacrosPostBody {
+    macros: Vec<chat_macros::ChatMacroSlot>,
+}
+
+async fn api_macros_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<MacrosPostBody>,
+) -> Json<Value> {
+    let bindings = match chat_macros::validate_macro_list(&body.macros) {
+        Ok(b) => b,
+        Err(err) => return Json(json!({ "ok": false, "error": err })),
+    };
+
+    if let Ok(mut cfg) = rt.config.write() {
+        cfg.chat_macros = body.macros.clone();
+    }
+    rt.save_config();
+    rt.sync_macro_registry_from_config();
+
+    Json(json!({
+        "ok": true,
+        "macros": body.macros,
+        "activeBindings": bindings.len()
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct MacroTriggerBody {
+    #[serde(default)]
+    slot_index: Option<usize>,
+    #[serde(default)]
+    id: Option<String>,
+}
+
+async fn api_macros_trigger(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<MacroTriggerBody>,
+) -> Json<Value> {
+    let idx = if let Some(i) = body.slot_index {
+        i
+    } else if let Some(ref target_id) = body.id {
+        let needle = target_id.trim();
+        let found = rt.config.read().ok().and_then(|c| {
+            c.chat_macros
+                .iter()
+                .position(|m| m.id.eq_ignore_ascii_case(needle))
+        });
+        match found {
+            Some(i) => i,
+            None => {
+                return Json(json!({
+                    "ok": false,
+                    "error": format!("Chat macro '{}' not found", needle)
+                }));
+            }
+        }
+    } else {
+        return Json(json!({ "ok": false, "error": "Missing slotIndex or id" }));
+    };
+
+    let rt_bg = rt.clone();
+    let res = tokio::task::spawn_blocking(move || rt_bg.trigger_chat_macro(idx))
+        .await
+        .map_err(|e| format!("spawn_blocking error: {e}"))
+        .and_then(|r| r);
+
+    match res {
+        Ok(sent) => Json(json!({ "ok": true, "slotIndex": idx, "sent": sent })),
+        Err(err) => Json(json!({ "ok": false, "slotIndex": idx, "error": err })),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pob_engine::PoBEngineHandle;
+    use crate::state::{AppConfig, AppPaths, HudState, LiveState, LogParserContext, PriceCache};
+    use axum::body::Body;
+    use axum::http::Request;
+    use http_body_util::BodyExt;
+    use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize};
+    use std::sync::{Arc, Mutex, RwLock};
+    use tower::ServiceExt;
+
+    async fn call_json(router: &Router, method: Method, uri: &str, body: Option<Value>) -> Value {
+        let mut req_b = Request::builder().method(method).uri(uri);
+        let req_body = if let Some(v) = body {
+            req_b = req_b.header("content-type", "application/json");
+            Body::from(v.to_string())
+        } else {
+            Body::empty()
+        };
+        let resp = router
+            .clone()
+            .oneshot(req_b.body(req_body).unwrap())
+            .await
+            .unwrap();
+        assert_eq!(resp.status(), StatusCode::OK, "non-200 on {uri}");
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        serde_json::from_slice(&bytes).expect("valid json response")
+    }
+
+    #[tokio::test]
+    async fn pass5_http_calc_endpoints_end_to_end() {
+        let tmp = std::env::temp_dir().join(format!(
+            "arc-overdrive-http-test-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::create_dir_all(&tmp);
+
+        let mut live = LiveState::default();
+        live.character.name = "Cnvert".into();
+        live.character.class = "Mercenary".into();
+        live.character.level = 39;
+        live.character.allocated_count = Some(47);
+        live.character.asc_allocated_count = 4;
+        live.location.area_code = "G3_1".into();
+        live.achievements_seen = vec!["FRAct1Complete".into(), "FRAct2Complete".into()];
+        live.checked_bonuses = vec!["a1_beira".into(), "a1_freythorn".into(), "a3_ignagduk".into()];
+        live.equipped_gear.insert(
+            "Weapon".into(),
+            json!({
+                "raw": "Item Class: Crossbows\nRarity: Rare\nStorm Bolt\nDyad Crossbow\n--------\nPhysical Damage: 46-95\nAttacks per Second: 1.85\n--------\nItem Level: 36\n--------\n85% increased Physical Damage\n15% increased Attack Speed\n+2 to Level of all Projectile Skills\n"
+            }),
+        );
+
+        let engine = PoBEngineHandle::spawn(None);
+        engine
+            .wait_until_ready(Duration::from_secs(20))
+            .expect("PoB2 engine boot");
+
+        let rt: SharedRuntime = Arc::new(AppRuntime {
+            paths: AppPaths {
+                app_data_dir: tmp.clone(),
+                config_path: tmp.join("config.json"),
+                state_path: tmp.join("state.json"),
+                poe2_docs_dir: tmp.clone(),
+                build_planner_dir: tmp.clone(),
+                ini_path: tmp.join("poe2_production_Config.ini"),
+                overrides_path: tmp.join("overrides.filter"),
+                resource_dir: tmp.clone(),
+            },
+            config: RwLock::new(AppConfig::default()),
+            client_log: RwLock::new(None),
+            live: RwLock::new(live),
+            hud: RwLock::new(HudState::default()),
+            price_cache: RwLock::new(PriceCache::default()),
+            parser_ctx: Mutex::new(LogParserContext::default()),
+            last_written_sig: Mutex::new(String::new()),
+            pending_actions: Mutex::new(Vec::new()),
+            browser_clip_queue: Mutex::new(Vec::new()),
+            popup_item_raw: RwLock::new(None),
+            active_whisper: RwLock::new(None),
+            whisper_seq: AtomicU64::new(0),
+            ctrl_d_in_flight: AtomicBool::new(false),
+            last_ctrl_d_clip_seq: AtomicU32::new(0),
+            last_browser_hud_ms: AtomicI64::new(0),
+            regex_index: AtomicUsize::new(0),
+            api_port: AtomicU16::new(8765),
+            http_client: reqwest::Client::new(),
+            node_names: once_cell::sync::OnceCell::new(),
+            pob_engine: engine.clone(),
+            pob_config: RwLock::new(None),
+            tree_atlas_cache: RwLock::new(None),
+            last_scanned_skill_group: RwLock::new(None),
+            fresh_skill_scan: AtomicBool::new(false),
+            state_rev: AtomicU64::new(0),
+            sweep_seq: AtomicU64::new(0),
+            sweep_last_event: Mutex::new(None),
+            sweep_recalc_pending: AtomicBool::new(false),
+            sweep_last_capture_ms: AtomicU64::new(0),
+            clipboard_pob_candidate: Mutex::new(None),
+            whisper_queue: Mutex::new(Vec::new()),
+            active_league_cache: RwLock::new(None),
+            oauth_pending_login: Mutex::new(None),
+            pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new_custom_only()),
+            clip_hash_reset_pending: AtomicBool::new(false),
+            sweep_ring_toggle: AtomicBool::new(false),
+            last_scanned_skill_sockets: AtomicU32::new(0),
+            session_ledger: RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: Mutex::new(crate::chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: AtomicI64::new(0),
+            sweep_charm_cursor: AtomicUsize::new(0),
+            sweep_jewel_cursor: AtomicUsize::new(0),
+        });
+        rt.reload_active_guide();
+        rt.sync_macro_registry_from_config();
+
+        let router = build_router(rt.clone());
+
+        // 1. /api/calc/status
+        let st = call_json(&router, Method::GET, "/api/calc/status", None).await;
+        assert_eq!(st["ok"], true);
+        assert_eq!(st["ready"], true);
+        assert!(st["tradeStatCount"].as_u64().unwrap_or(0) >= 9000);
+
+        // 2. /api/calc/character
+        let ch = call_json(&router, Method::GET, "/api/calc/character", None).await;
+        assert_eq!(ch["ok"], true);
+        assert!(ch["sheet"]["metrics"]["combinedDps"].as_f64().unwrap_or(0.0) > 100.0);
+        assert_eq!(ch["sheet"]["config"]["autoResistancePenalty"], true);
+        assert_eq!(ch["sheet"]["config"]["resistancePenalty"], -20);
+
+        // 3. /api/calc/config (toggle Onslaught + explicit -60% penalty, verify M2 no frozen quest mods/enemyLevel, then reset)
+        let cfg = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/config",
+            Some(json!({ "onslaught": true, "resistancePenalty": -60 })),
+        )
+        .await;
+        assert_eq!(cfg["ok"], true);
+        assert_eq!(cfg["sheet"]["config"]["onslaught"], true);
+        assert_eq!(cfg["sheet"]["config"]["autoResistancePenalty"], false);
+        assert_eq!(cfg["sheet"]["config"]["resistancePenalty"], -60);
+        {
+            let stored = rt.pob_config.read().unwrap().clone().expect("pob_config stored");
+            assert!(stored.custom_mods.is_empty(), "M2: derived quest mods must NOT be frozen into pob_config");
+            assert!(stored.enemy_level.is_none(), "M2: derived enemy_level must NOT be frozen into pob_config");
+        }
+
+        let cfg_reset = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/config",
+            Some(json!({ "reset": true })),
+        )
+        .await;
+        assert_eq!(cfg_reset["ok"], true);
+        assert_eq!(cfg_reset["sheet"]["config"]["autoResistancePenalty"], true);
+        assert_eq!(cfg_reset["sheet"]["config"]["resistancePenalty"], -20);
+
+        // 4. /api/calc/compare + /api/calc/trade-url
+        let sample_gloves = "Item Class: Gloves\nRarity: Rare\nIdle Hands\nBolstered Mitts\n--------\nArmour: 48\nEvasion Rating: 52\n--------\nItem Level: 35\n--------\n+55 to maximum Life\n12% increased Attack Speed\n+28% to Cold Resistance\nAdds 6 to 11 Physical Damage to Attacks\n";
+        let cmp = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/compare",
+            Some(json!({ "rawText": sample_gloves })),
+        )
+        .await;
+        assert_eq!(cmp["ok"], true);
+        assert_eq!(cmp["compare"]["bestSlot"], "Gloves");
+        assert!(cmp["compare"]["best"]["clearDpsPct"].as_f64().unwrap_or(0.0) > 0.0);
+        assert!(cmp["matchedMods"].as_array().unwrap().len() >= 3);
+        assert!(cmp["defaultTradeUrl"].as_str().unwrap_or("").starts_with("https://www.pathofexile.com/trade2/search/poe2/"));
+
+        let turl = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/trade-url",
+            Some(json!({
+                "parsedItem": cmp["compare"]["parsedItem"],
+                "selectedMods": [
+                    { "statId": cmp["matchedMods"][0]["statId"], "min": cmp["matchedMods"][0]["minRelaxed"] }
+                ],
+                "equipmentFilters": { "ev": { "min": 45 } },
+                "includeBaseType": false
+            })),
+        )
+        .await;
+        assert_eq!(turl["ok"], true);
+        assert_eq!(turl["filterCount"], 2);
+        assert_eq!(
+            turl["queryJson"]["query"]["filters"]["equipment_filters"]["filters"]["ev"]["min"],
+            json!(45.0)
+        );
+        assert!(cmp["equipmentDefaults"].as_array().unwrap().iter().any(|d| d["key"] == "ar"));
+
+        // 4b. Pass 2 endpoints: extended combat config, rune advisor, anoint ranker, node power, live skills + Ctrl+C gem!
+        let ext_cfg = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/config",
+            Some(json!({
+                "rage": 30,
+                "enemyArmourBroken": true,
+                "tailwindStacks": 10,
+                "useFrenzyCharges": true,
+                "frenzyCharges": 3,
+                "enemyLightningExposure": true
+            })),
+        )
+        .await;
+        assert_eq!(ext_cfg["ok"], true);
+        assert_eq!(ext_cfg["sheet"]["config"]["rage"], 30);
+        assert_eq!(ext_cfg["sheet"]["config"]["enemyArmourBroken"], true);
+        assert_eq!(ext_cfg["sheet"]["config"]["tailwindStacks"], 10);
+        assert_eq!(ext_cfg["sheet"]["config"]["useFrenzyCharges"], true);
+        assert_eq!(ext_cfg["sheet"]["config"]["enemyLightningExposure"], true);
+        let _ = call_json(&router, Method::POST, "/api/calc/config", Some(json!({ "reset": true }))).await;
+
+        let rune_adv = call_json(&router, Method::GET, "/api/calc/advisor/runes?mode=balanced&limit=8", None).await;
+        assert_eq!(rune_adv["ok"], true);
+        assert!(rune_adv["advisor"]["evaluatedCount"].as_u64().unwrap_or(0) > 0);
+
+        let anoint_adv = call_json(&router, Method::GET, "/api/calc/advisor/anoints?mode=balanced&limit=8", None).await;
+        assert_eq!(anoint_adv["ok"], true);
+        assert!(anoint_adv["advisor"]["evaluatedCount"].as_u64().unwrap_or(0) >= 300);
+
+        let np_res = call_json(&router, Method::GET, "/api/calc/tree/node-power?mode=balanced&limit=30", None).await;
+        assert_eq!(np_res["ok"], true);
+        assert!(!np_res["power"]["nodes"].as_array().unwrap().is_empty());
+
+        let sk_get = call_json(&router, Method::GET, "/api/calc/skills", None).await;
+        assert_eq!(sk_get["ok"], true);
+        assert_eq!(sk_get["customActive"], false);
+        assert!(!sk_get["skills"].as_array().unwrap().is_empty());
+
+        // Ctrl+C Gem scanner with REAL PoE 2 Requirements:\nLevel: 58 block (CRITICAL-1 regression!)
+        let gem_raw = "Item Class: Skill Gems\nRarity: Gem\nRapid Shot\n--------\nAttack, Projectile, Fire, Crossbow\nLevel: 14 (Max)\nQuality: +14% (augmented)\n--------\nRequirements:\nLevel: 58\nStr: 65\nDex: 65\n--------\nCorrupted\n";
+        let sk_gem = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": gem_raw })),
+        )
+        .await;
+        assert_eq!(sk_gem["ok"], true);
+        assert_eq!(sk_gem["customActive"], true);
+        assert_eq!(sk_gem["parsedGem"]["name"], "Rapid Shot");
+        assert_eq!(sk_gem["parsedGem"]["level"], 14, "CRITICAL-1: Requirements Level: 58 MUST NOT overwrite gem Level: 14!");
+        assert_eq!(sk_gem["parsedGem"]["quality"], 14);
+
+        // Unleveled Support Gem with Requirements:\nLevel: 26 must parse level=0, is_support=true!
+        let sup_parsed = parse_poe2_gem_clipboard(
+            "Item Class: Support Gems\nRarity: Gem\nMartial Tempo\n--------\nSupport, Attack\n--------\nRequirements:\nLevel: 26\nDex: 32\n",
+        )
+        .expect("support gem parse");
+        assert_eq!(sup_parsed.name, "Martial Tempo");
+        assert_eq!(sup_parsed.level, 0, "CRITICAL-1: Support gem without Level: property must NOT adopt Requirements Level!");
+        assert!(sup_parsed.is_support);
+
+        // Uncut Skill Gem must be rejected cleanly!
+        assert!(parse_poe2_gem_clipboard(
+            "Item Class: Uncut Skill Gems\nRarity: Currency\nUncut Skill Gem\n--------\nLevel: 14\n"
+        ).is_err());
+
+        // CRITICAL-2 regression: End-to-end Ctrl+Alt+C Prismatic Ring with rolled implicit +(7-10)% & explicit rolls!
+        let ctrl_alt_c_ring = "Item Class: Rings\nRarity: Rare\nPrismatic Band\nPrismatic Ring\n--------\nItem Level: 75\n--------\n{ Implicit Modifier — Elemental, Resistance }\n+10(7-10)% to all Elemental Resistances (implicit)\n--------\n{ Prefix Modifier \"Vigorous\" (Tier: 2) — Life }\n+68(60-69) to maximum Life\n{ Suffix Modifier \"of the Magma\" (Tier: 2) — Elemental, Fire, Resistance }\n+35(31-35)% to Fire Resistance\n{ Suffix Modifier \"of the Gorilla\" (Tier: 3) — Attribute }\n+24(21-25) to Strength\n";
+        let cmp_alt = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/compare",
+            Some(json!({ "rawText": ctrl_alt_c_ring })),
+        )
+        .await;
+        assert_eq!(cmp_alt["ok"], true);
+        let alt_pseudos = cmp_alt["pseudoMods"].as_array().expect("pseudoMods array");
+        let p_ele = alt_pseudos
+            .iter()
+            .find(|m| m["statId"] == "pseudo.pseudo_total_elemental_resistance")
+            .expect("CRITICAL-2: Ctrl+Alt+C implicit +10(7-10)% all ele res MUST feed pseudo_total_elemental_resistance!");
+        assert_eq!(
+            p_ele["value"].as_f64(),
+            Some(65.0),
+            "CRITICAL-2: 10*3 + 35 = 65% total ele res (not 35% dropped or 7*3+35=56% tier-min!), got {:?}",
+            p_ele
+        );
+        let p_life = alt_pseudos
+            .iter()
+            .find(|m| m["statId"] == "pseudo.pseudo_total_life")
+            .expect("CRITICAL-2: Ctrl+Alt+C Life + Str MUST feed pseudo_total_life!");
+        assert_eq!(p_life["value"].as_f64(), Some(116.0), "68 + 24*2 = 116 total life");
+
+        let sk_reset = call_json(&router, Method::POST, "/api/calc/skills", Some(json!({ "reset": true }))).await;
+        assert_eq!(sk_reset["ok"], true);
+        assert_eq!(sk_reset["customActive"], false);
+
+        // 5. /api/calc/slot-weights
+        let sw = call_json(&router, Method::GET, "/api/calc/slot-weights?slot=Gloves&mode=balanced", None).await;
+        assert_eq!(sw["ok"], true);
+        assert!(!sw["weights"]["weights"].as_array().unwrap().is_empty());
+        assert!(sw["tradeQuery"]["url"].as_str().unwrap_or("").contains("trade2/search/poe2/"));
+
+        // 6. /api/calc/advisor/slots
+        let adv = call_json(&router, Method::GET, "/api/calc/advisor/slots?mode=balanced&maxPrice=15", None).await;
+        assert_eq!(adv["ok"], true);
+        assert!(!adv["advisor"]["slots"].as_array().unwrap().is_empty());
+
+        // 7. /api/calc/export-pob
+        let exp = call_json(&router, Method::POST, "/api/calc/export-pob", None).await;
+        assert_eq!(exp["ok"], true);
+        assert!(exp["shareCode"].as_str().unwrap_or("").len() > 20);
+
+        // 8. /api/hud protects real PoB2 weaknessNote from legacy browser overwrite, enforces baseStateRev race guard & C2 clears equippedXbow on null!
+        let cur_rev_8 = rt.current_state_rev();
+        assert!(cur_rev_8 > 0, "stateRev should already be > 0 after skill mutations");
+        let st_rev_check = call_json(&router, Method::GET, "/api/state", None).await;
+        assert_eq!(st_rev_check["stateRev"].as_u64(), Some(cur_rev_8), "P0-2: GET /api/state must inject stateRev");
+
+        // Missing or stale baseStateRev when stateRev > 0 MUST reject equippedGear/equippedXbow overwrite!
+        let _ = call_json(
+            &router,
+            Method::POST,
+            "/api/hud",
+            Some(json!({
+                "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nStale NoRev\nDyad Crossbow\n" },
+                "equippedGear": {}
+            })),
+        )
+        .await;
+        assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "P0-2: missing baseStateRev with stateRev > 0 must NOT overwrite equippedXbow");
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon"), "P0-2: missing baseStateRev with stateRev > 0 must NOT overwrite equippedGear");
+
+        let _ = call_json(
+            &router,
+            Method::POST,
+            "/api/hud",
+            Some(json!({
+                "baseStateRev": cur_rev_8.saturating_sub(1),
+                "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nStale OldRev\nDyad Crossbow\n" },
+                "equippedGear": {}
+            })),
+        )
+        .await;
+        assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "P0-2: stale baseStateRev must NOT overwrite equippedXbow");
+
+        let _ = call_json(
+            &router,
+            Method::POST,
+            "/api/hud",
+            Some(json!({
+                "baseStateRev": cur_rev_8,
+                "weaknessNote": "Fake ilvl outdated warning",
+                "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nGhost\nDyad Crossbow\n" }
+            })),
+        )
+        .await;
+        assert!(rt.live.read().unwrap().equipped_xbow.is_some());
+        let _ = call_json(
+            &router,
+            Method::POST,
+            "/api/hud",
+            Some(json!({
+                "baseStateRev": rt.current_state_rev(),
+                "equippedXbow": null,
+                "equippedGear": {}
+            })),
+        )
+        .await;
+        assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "C2: equippedXbow: null must clear live.equipped_xbow");
+        let cleared_sync = call_json(&router, Method::POST, "/api/calc/sync", None).await;
+        assert_eq!(cleared_sync["ok"], true);
+        assert!(cleared_sync["sheet"]["equippedSlots"]["Weapon 1"].is_null(), "C2: ghost weapon must not linger in PoB2");
+
+        let hud = call_json(&router, Method::GET, "/api/hud", None).await;
+        assert!(!hud["weaknessNote"].as_str().unwrap_or("").contains("Fake ilvl"));
+        assert!(hud["pobSummary"].as_str().unwrap_or("").contains("DPS"));
+
+        // 9. v5.2 Pass 1: /api/tree exports full multi-class PoE 2 1.0 atlas merged with ARC Overdrive guide!
+        let tree_v = call_json(&router, Method::GET, "/api/tree", None).await;
+        assert_eq!(tree_v["ok"], true);
+        assert_eq!(tree_v["fullAtlas"], true);
+        assert_eq!(tree_v["treeVersion"], "1_0");
+        assert_eq!(tree_v["mercStartKey"], "50986");
+        assert_eq!(tree_v["gemlingStartKey"], "55536");
+        assert!(tree_v["bisAnoint"].is_object());
+        let t_nodes = tree_v["nodes"].as_array().expect("nodes array");
+        let t_edges = tree_v["edges"].as_array().expect("edges array");
+        let t_classes = tree_v["classes"].as_array().expect("classes array");
+        let t_groups = tree_v["groups"].as_array().expect("groups array");
+        assert!(t_nodes.len() >= 3000, "Full PoE 2 1.0 atlas must have >= 3000 nodes, got {}", t_nodes.len());
+        assert!(t_edges.len() >= 3500, "Full PoE 2 1.0 atlas must have >= 3500 edges, got {}", t_edges.len());
+        assert!(t_classes.len() >= 6, "Must export all PoE 2 classes, got {}", t_classes.len());
+        assert!(
+            t_groups.iter().all(|g| g["radii"].as_array().map(|a| !a.is_empty()).unwrap_or(false)),
+            "Gate #1 Fix #5: empty-orbit groups must be omitted"
+        );
+        assert!(
+            t_edges.iter().any(|e| e.get("cx").is_some() && e.get("cy").is_some()),
+            "Full atlas must preserve curved orbital arc centers (cx/cy)"
+        );
+        let merged_build_count = t_nodes.iter().filter(|n| n.get("build").is_some()).count();
+        assert_eq!(merged_build_count, 148, "All 148 ARC Overdrive v2.0 build nodes must merge cleanly");
+        assert_eq!(tree_v["mainCount"], 101);
+        assert_eq!(tree_v["ws1Count"], 19);
+        assert_eq!(tree_v["ws2Count"], 20);
+        assert_eq!(tree_v["ascCount"], 8);
+        assert_eq!(tree_v["bisAnoint"]["name"], "Crushing Verdict");
+        let asc_set: std::collections::HashSet<&str> = t_nodes
+            .iter()
+            .filter_map(|n| n["asc"].as_str())
+            .filter(|s| !s.is_empty())
+            .collect();
+        assert!(asc_set.len() >= 12, "Full atlas must include >= 12 PoE 2 ascendancies, got {}", asc_set.len());
+        // Gate #1 Fix #3: Verify Abyssal Lich `replaces` and Gemling `internalId` metadata!
+        let all_ascs: Vec<&Value> = t_classes
+            .iter()
+            .filter_map(|c| c["ascendancies"].as_array())
+            .flatten()
+            .collect();
+        assert!(
+            all_ascs.iter().any(|a| a["name"] == "Abyssal Lich" && a["replaces"] == "Lich"),
+            "Abyssal Lich must export replaces='Lich'"
+        );
+        assert!(
+            all_ascs.iter().any(|a| a["name"] == "Gemling Legionnaire" && a["internalId"] == "Mercenary3"),
+            "Gemling Legionnaire must export internalId='Mercenary3'"
+        );
+
+        // 10. v5.2 Pass 2: /api/pob/update-status + hot-reload bundle smoke test!
+        let upd_st = call_json(&router, Method::GET, "/api/pob/update-status", None).await;
+        assert_eq!(upd_st["ok"], true);
+        assert_eq!(upd_st["reloadGen"], 0);
+        assert!(upd_st["tradeStatCount"].as_u64().unwrap_or(0) >= 9000);
+        assert_eq!(upd_st["bundledAvailable"], true);
+
+        // Trigger a live hot-reload against the active bundle and verify reloadGen increments & caches rebuild cleanly
+        let _ = call_json(
+            &router,
+            Method::POST,
+            "/api/hud",
+            Some(json!({
+                "baseStateRev": rt.current_state_rev(),
+                "equippedXbow": {
+                    "raw": "Item Class: Crossbows\nRarity: Rare\nReload Test Bow\nDyad Crossbow\n--------\nPhysical Damage: 35-65\nAttacks per Second: 1.85\n--------\n85% increased Physical Damage\nAdds 10 to 20 Lightning Damage\n"
+                }
+            })),
+        )
+        .await;
+        let eng_clone = engine.clone();
+        let reloaded = tokio::task::spawn_blocking(move || {
+            eng_clone.reload_bundle(None, Duration::from_secs(20))
+        })
+        .await
+        .unwrap()
+        .expect("hot reload_bundle must succeed");
+        assert_eq!(reloaded.reload_gen, 1, "reloadGen must increment after hot-reload");
+        if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+            *tc = None;
+        }
+        let st_after = call_json(&router, Method::GET, "/api/calc/status", None).await;
+        assert_eq!(st_after["reloadGen"], 1);
+        let ch_after = call_json(&router, Method::GET, "/api/calc/character", None).await;
+        assert_eq!(ch_after["ok"], true);
+        assert!(ch_after["sheet"]["metrics"]["combinedDps"].as_f64().unwrap_or(0.0) > 100.0);
+        let tree_after = call_json(&router, Method::GET, "/api/tree", None).await;
+        assert_eq!(tree_after["fullAtlas"], true);
+
+        // 11. v5.2 Pass 3: Offline end-to-end Market Upgrade Scanner (Trade 2 JSON -> PoB2 Batch Sim -> Scope Filtering)!
+        use crate::pob_engine::reconstruct_poe2_item_text_from_trade_json;
+        let glove_in_scope = json!({
+            "identified": true,
+            "rarity": "Rare",
+            "name": "Tempest Grip",
+            "typeLine": "Bolstered Mitts",
+            "ilvl": 40,
+            "sockets": [{ "group": 0, "type": "rune" }],
+            "properties": [
+                { "name": "Armour", "values": [["58", 0]] },
+                { "name": "Evasion Rating", "values": [["64", 0]] }
+            ],
+            "requirements": [{ "name": "Level", "values": [["41", 0]] }],
+            "explicitMods": [
+                "+65 to maximum Life",
+                "16% increased Attack Speed",
+                "Adds 8 to 15 [Lightning|Lightning Damage] to Attacks",
+                "+32% to [Cold|Cold Resistance]"
+            ]
+        });
+        let glove_over_level = json!({
+            "identified": true,
+            "rarity": "Rare",
+            "name": "Endgame Mitts",
+            "typeLine": "Bolstered Mitts",
+            "ilvl": 78,
+            "requirements": [{ "name": "Level", "values": [["62", 0]] }],
+            "explicitMods": ["+95 to maximum Life", "20% increased Attack Speed"]
+        });
+        let glove_over_budget = json!({
+            "identified": true,
+            "rarity": "Rare",
+            "name": "Expensive Mitts",
+            "typeLine": "Bolstered Mitts",
+            "ilvl": 44,
+            "requirements": [{ "name": "Level", "values": [["38", 0]] }],
+            "explicitMods": ["+70 to maximum Life", "15% increased Attack Speed"]
+        });
+
+        let cands = vec![
+            Trade2UpgradeCandidate {
+                id: "c_ok".into(),
+                item_raw: reconstruct_poe2_item_text_from_trade_json(&glove_in_scope).unwrap(),
+                item_name: "Tempest Grip Bolstered Mitts".into(),
+                base_type: "Bolstered Mitts".into(),
+                rarity: "Rare".into(),
+                price: 8.0,
+                currency: "exalted".into(),
+                display: "8 ex".into(),
+                exalted_equiv: Some(8.0),
+                indexed_at: String::new(),
+                age_label: "5m ago".into(),
+                seller: "TraderA".into(),
+                corrupted: false,
+                ilvl: 40,
+                req_level: 41,
+                sockets: 1,
+            },
+            Trade2UpgradeCandidate {
+                id: "c_hi_lvl".into(),
+                item_raw: reconstruct_poe2_item_text_from_trade_json(&glove_over_level).unwrap(),
+                item_name: "Endgame Mitts Bolstered Mitts".into(),
+                base_type: "Bolstered Mitts".into(),
+                rarity: "Rare".into(),
+                price: 5.0,
+                currency: "exalted".into(),
+                display: "5 ex".into(),
+                exalted_equiv: Some(5.0),
+                indexed_at: String::new(),
+                age_label: "2m ago".into(),
+                seller: "TraderB".into(),
+                corrupted: false,
+                ilvl: 78,
+                req_level: 62,
+                sockets: 0,
+            },
+            Trade2UpgradeCandidate {
+                id: "c_expensive".into(),
+                item_raw: reconstruct_poe2_item_text_from_trade_json(&glove_over_budget).unwrap(),
+                item_name: "Expensive Mitts Bolstered Mitts".into(),
+                base_type: "Bolstered Mitts".into(),
+                rarity: "Rare".into(),
+                price: 90.0,
+                currency: "exalted".into(),
+                display: "90 ex".into(),
+                exalted_equiv: Some(90.0),
+                indexed_at: String::new(),
+                age_label: "1m ago".into(),
+                seller: "TraderC".into(),
+                corrupted: false,
+                ilvl: 44,
+                req_level: 38,
+                sockets: 0,
+            },
+            Trade2UpgradeCandidate {
+                id: "c_unpriced".into(),
+                item_raw: reconstruct_poe2_item_text_from_trade_json(&glove_over_budget).unwrap(),
+                item_name: "Unpriced Mitts Bolstered Mitts".into(),
+                base_type: "Bolstered Mitts".into(),
+                rarity: "Rare".into(),
+                price: 0.0,
+                currency: String::new(),
+                display: "Unpriced".into(),
+                exalted_equiv: None,
+                indexed_at: String::new(),
+                age_label: "1m ago".into(),
+                seller: "TraderD".into(),
+                corrupted: false,
+                ilvl: 44,
+                req_level: 38,
+                sockets: 0,
+            },
+        ];
+
+        let batch_items: Vec<PobBatchItemInput> = cands
+            .iter()
+            .map(|c| PobBatchItemInput {
+                id: c.id.clone(),
+                raw_text: c.item_raw.clone(),
+            })
+            .collect();
+        let eng_b = engine.clone();
+        let batch_out = tokio::task::spawn_blocking(move || {
+            eng_b.compare_items_batch(
+                PobBatchCompareRequest {
+                    slot_name: Some("Gloves".into()),
+                    mode: "balanced".into(),
+                    simulate_fair_sockets: false,
+                    items: batch_items,
+                },
+                Duration::from_secs(15),
+            )
+        })
+        .await
+        .unwrap()
+        .expect("batch compare must succeed");
+        assert_eq!(batch_out.evaluated_count, 4);
+
+        // Scope: Lv 39 char, upcoming Level Cap <= 44 (+5), Budget <= 15 Ex, Min Gain >= 3%, Require Fit = true
+        // Gate #3 C2: c_unpriced MUST be filtered out when max_price_ex is set!
+        let (ranked, filtered_out) = rank_market_upgrade_candidates(
+            &cands,
+            &batch_out,
+            &MarketUpgradeFilterOpts {
+                char_level: 39,
+                max_req_level: Some(44),
+                max_price_ex: Some(15.0),
+                min_gain_pct: 3.0,
+                require_fit: true,
+                sort_by: "gain",
+            },
+        );
+        assert_eq!(ranked.len(), 1, "Only c_ok is within Level <= 44 and priced <= 15ex");
+        assert_eq!(filtered_out, 3);
+        assert_eq!(ranked[0].id, "c_ok");
+        assert_eq!(ranked[0].levels_away, 2, "Req Lv 41 on Lv 39 char = 2 levels away");
+        assert!(ranked[0].fit_ok, "Upcoming Lv 41 item within cap must STILL pass fitOk!");
+        assert!(ranked[0].mode_gain_pct >= 3.0);
+        assert!(ranked[0].gain_per_exalt.unwrap_or(0.0) > 0.0);
+
+        // Gate #3 M2: Inactive Ring 3 MUST fail cleanly BEFORE hitting Trade 2!
+        let ring3_res = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/market-upgrades",
+            Some(json!({ "slot": "Ring 3", "mode": "balanced" })),
+        )
+        .await;
+        assert_eq!(ring3_res["ok"], false);
+        assert!(
+            ring3_res["error"].as_str().unwrap_or("").to_ascii_lowercase().contains("not unlocked")
+                || ring3_res["error"].as_str().unwrap_or("").to_ascii_lowercase().contains("inactive"),
+            "Inactive Ring 3 must return clear error before live Trade 2 call, got {:?}",
+            ring3_res
+        );
+
+        // 13. v5.2.1 Regression: Clear & Scan Real Gems + Sequential Support Linking + Zero Crossbow Shot Duplication!
+        let clr_res = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "clearForScan": true })),
+        )
+        .await;
+        assert_eq!(clr_res["ok"], true);
+        assert_eq!(clr_res["freshScan"], true);
+        assert_eq!(clr_res["skills"].as_array().map(|a| a.len()), Some(0));
+
+        // Copying a support before any skill during fresh scan must explain clearly
+        let sup_first = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Support Gems\nRarity: Gem\nRapid Attacks I\n--------\nAttack" })),
+        )
+        .await;
+        assert_eq!(sup_first["ok"], false);
+
+        // Scan Rapid Shot Lv10 (Sockets: G G G) -> Group 0 with ZERO phantom guide supports & ZERO Crossbow Shot
+        let g1 = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Skill Gems\nRarity: Gem\nRapid Shot\n--------\nLevel: 10\n--------\nSockets: G G G \n" })),
+        )
+        .await;
+        assert_eq!(g1["ok"], true);
+        assert_eq!(g1["parsedGem"]["socketCount"], 3);
+        let sk1 = g1["skills"].as_array().expect("skills array");
+        assert_eq!(sk1.len(), 1, "Fresh scan must have ONLY Rapid Shot (zero phantom guide gems or Crossbow Shot!), got {:?}", sk1);
+        assert_eq!(sk1[0]["gems"].as_array().unwrap().len(), 1);
+
+        // Link Rapid Attacks I -> attaches to Group 0 (Rapid Shot)
+        let s1 = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Support Gems\nRarity: Gem\nRapid Attacks I\n--------\nSupport" })),
+        )
+        .await;
+        assert_eq!(s1["ok"], true);
+        assert_eq!(s1["parsedGem"]["groupIndex"], 0);
+        assert_eq!(s1["skills"][0]["gems"].as_array().unwrap().len(), 2);
+
+        // Scan Shockburst Shards Lv10 -> Group 1 (role = boss)
+        let g2 = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Skill Gems\nRarity: Gem\nShockburst Shards\n--------\nLevel: 10\n--------\nSockets: G G \n" })),
+        )
+        .await;
+        assert_eq!(g2["ok"], true);
+        assert_eq!(g2["parsedGem"]["groupIndex"], 1);
+        assert_eq!(g2["skills"].as_array().unwrap().len(), 2);
+
+        // Link Rapid Attacks I again -> MUST attach to Group 1 (Shockburst Shards), NOT hijack Group 0!
+        let s2 = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Support Gems\nRarity: Gem\nRapid Attacks I\n--------\nSupport" })),
+        )
+        .await;
+        assert_eq!(s2["ok"], true);
+        assert_eq!(s2["parsedGem"]["groupIndex"], 1);
+        assert_eq!(s2["skills"][1]["gems"].as_array().unwrap().len(), 2);
+
+        // Scan Herald of Thunder Lv10 (Item Class: Skill Gems + Reservation: 30 Spirit) -> Group 2, isSpirit=true
+        let g3 = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({ "parseGemRaw": "Item Class: Skill Gems\nRarity: Gem\nHerald of Thunder\n--------\nBuff, Persistent\nLevel: 10\nReservation: 30 Spirit\n--------\nSockets: G G \n" })),
+        )
+        .await;
+        assert_eq!(g3["ok"], true);
+        assert_eq!(g3["parsedGem"]["isSpirit"], true);
+        assert_eq!(g3["parsedGem"]["groupIndex"], 2);
+        let sk3 = g3["skills"].as_array().unwrap();
+        assert_eq!(sk3.len(), 3, "Must have exactly 3 real groups (zero Crossbow Shot duplicates!), got {:?}", sk3);
+        for grp in sk3 {
+            assert!(
+                !grp["gems"].as_array().unwrap().iter().any(|gm| gm["name"] == "Crossbow Shot"),
+                "Weapon-granted Crossbow Shot must never leak into sheet.skills!"
+            );
+        }
+
+        // 14. v5.2.2 Regression: /api/calc/gems returns full PoE 2 Skill, Spirit & Support gem catalog
+        let gems_res = call_json(&router, Method::GET, "/api/calc/gems", None).await;
+        assert_eq!(gems_res["ok"], true);
+        let g_arr = gems_res["gems"].as_array().expect("gems array");
+        assert!(g_arr.len() >= 300, "Expected >=300 real PoE 2 gems in catalog, got {}", g_arr.len());
+        assert!(g_arr.iter().any(|g| g["name"] == "Rapid Shot" && g["isSupport"] == false));
+        assert!(g_arr.iter().any(|g| g["name"] == "Rapid Attacks I" && g["isSupport"] == true));
+        assert!(g_arr.iter().any(|g| g["name"] == "Herald of Thunder" && g["isSpirit"] == true));
+
+        // =====================================================================
+        // 15. v6.0 Wave 2 End-to-End Regression Suite (All 7 Deliverables!)
+        // =====================================================================
+
+        // 15a. Authoritative POST /api/gear/equip + warning line stripping + canonical slot map + Undo
+        let warn_helm = "Item Class: Helmets\nRarity: Rare\nYou cannot use this item. Its stats will be ignored\nStorm Crown\nHooded Mask\n--------\nItem Level: 45\n--------\n+75 to maximum Life\n+30% to Cold Resistance\n";
+        let eq1 = call_json(
+            &router,
+            Method::POST,
+            "/api/gear/equip",
+            Some(json!({ "raw": warn_helm })),
+        )
+        .await;
+        assert_eq!(eq1["ok"], true);
+        assert_eq!(eq1["slot"], "Helm");
+        assert_eq!(eq1["itemName"], "Storm Crown");
+        assert_eq!(eq1["prevRaw"], "");
+        let rev_after_eq1 = eq1["stateRev"].as_u64().unwrap_or(0);
+        assert!(rev_after_eq1 > 0);
+
+        // Replace Helm via explicit "Helmet" alias -> maps cleanly to "Helm" and returns prevRaw!
+        let helm2 = "Item Class: Helmets\nRarity: Rare\nIron Visor\nHooded Mask\n--------\n+90 to maximum Life\n";
+        let eq2 = call_json(
+            &router,
+            Method::POST,
+            "/api/gear/equip",
+            Some(json!({ "raw": helm2, "slot": "Helmet" })),
+        )
+        .await;
+        assert_eq!(eq2["ok"], true);
+        assert_eq!(eq2["slot"], "Helm");
+        assert_eq!(eq2["itemName"], "Iron Visor");
+        assert!(eq2["prevRaw"].as_str().unwrap_or("").contains("Storm Crown"));
+        assert!(!eq2["prevRaw"].as_str().unwrap_or("").contains("You cannot use this item"));
+
+        // Undo Helm swap restores Storm Crown!
+        let eq_undo = call_json(
+            &router,
+            Method::POST,
+            "/api/gear/equip",
+            Some(json!({ "raw": eq2["prevRaw"], "slot": "Helm", "undo": true })),
+        )
+        .await;
+        assert_eq!(eq_undo["ok"], true);
+        assert_eq!(eq_undo["itemName"], "Storm Crown");
+
+        // 15b. parse_poe2_gem_clipboard strips "You cannot use this item..." warning cleanly!
+        let unusable_gem = "Item Class: Skill Gems\nRarity: Gem\nYou cannot use this item. Its stats will be ignored\nShockburst Shards\n--------\nAttack, Projectile, Lightning\nLevel: 12\nQuality: +20%\n--------\nRequirements:\nLevel: 52\n";
+        let parsed_unusable = parse_poe2_gem_clipboard(unusable_gem).expect("strip unusable warning on gem");
+        assert_eq!(parsed_unusable.name, "Shockburst Shards");
+        assert_eq!(parsed_unusable.level, 12);
+        assert_eq!(parsed_unusable.quality, 20);
+
+        // 15c. gem_base_family in-place support upgrade + targetGroup linking!
+        assert_eq!(gem_base_family("Rapid Attacks I"), "rapid attacks");
+        assert_eq!(gem_base_family("Rapid Attacks II"), "rapid attacks");
+        assert_eq!(gem_base_family("Double Barrel III"), "double barrel");
+        assert_eq!(gem_base_family("Efficiency IV"), "efficiency");
+        assert_eq!(gem_base_family("Vitality"), "vitality");
+
+        // Upgrade Rapid Attacks I -> Rapid Attacks II specifically on "Rapid Shot" via targetGroup!
+        let sup_upg = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/skills",
+            Some(json!({
+                "parseGemRaw": "Item Class: Support Gems\nRarity: Gem\nRapid Attacks II\n--------\nSupport",
+                "targetGroup": "Rapid Shot"
+            })),
+        )
+        .await;
+        assert_eq!(sup_upg["ok"], true);
+        assert_eq!(sup_upg["parsedGem"]["groupIndex"], 0);
+        let rs_gems = sup_upg["skills"][0]["gems"].as_array().unwrap();
+        assert_eq!(rs_gems.len(), 2, "Rapid Attacks II must replace Rapid Attacks I in-place (not duplicate!)");
+        assert!(
+            rs_gems.iter().any(|g| g["name"] == "Rapid Attacks II"),
+            "Expected Rapid Attacks II in Rapid Shot group, got {:?}",
+            rs_gems
+        );
+        assert!(
+            !rs_gems.iter().any(|g| g["name"] == "Rapid Attacks I"),
+            "Old Rapid Attacks I must be replaced in-place"
+        );
+
+        // 15d. Rust-owned F6 Guided Sweep Engine: toggle ON, gear + dup + gem + PoB candidate + combat auto-pause!
+        let scan_on = call_json(
+            &router,
+            Method::POST,
+            "/api/action",
+            Some(json!({ "action": "toggle_scan_mode", "value": true })),
+        )
+        .await;
+        assert_eq!(scan_on["ok"], true);
+        assert_eq!(scan_on["scanMode"], true);
+
+        let boots_raw = "Item Class: Boots\nRarity: Rare\nWind Striders\nEmbossed Boots\n--------\n30% increased Movement Speed\n+65 to maximum Life\n";
+        assert!(crate::log_parser::process_clipboard_text(&rt, boots_raw));
+        assert!(rt.sweep_recalc_pending.load(Ordering::SeqCst));
+        let hud_sweep = call_json(&router, Method::GET, "/api/hud", None).await;
+        assert_eq!(hud_sweep["sweep"]["active"], true);
+        assert_eq!(hud_sweep["sweep"]["lastEvent"]["kind"], "gear");
+        assert_eq!(hud_sweep["sweep"]["lastEvent"]["slot"], "Boots");
+        assert!(hud_sweep["pob"]["clearDps"].as_f64().unwrap_or(0.0) > 0.0);
+        assert!(hud_sweep["pob"]["fireRes"].is_i64());
+        assert!(hud_sweep["pob"]["spiritFree"].is_i64());
+
+        // Duplicate copy during F6 scan emits kind: "dup" feedback!
+        assert!(!crate::log_parser::process_clipboard_text(&rt, boots_raw));
+        let hud_dup = call_json(&router, Method::GET, "/api/hud", None).await;
+        assert_eq!(hud_dup["sweep"]["lastEvent"]["kind"], "dup");
+
+        // PoB2 URL copied to clipboard stores candidate WITHOUT overwriting live.pob_import!
+        assert!(!crate::log_parser::process_clipboard_text(&rt, "https://pobb.in/AbCdEf1234"));
+        let sync_st = call_json(&router, Method::GET, "/api/sync/status", None).await;
+        assert_eq!(sync_st["ok"], true);
+        assert_eq!(sync_st["activeProfile"], "arc_v2_merc");
+        assert_eq!(sync_st["clipboardPobCandidate"]["kind"], "url");
+        assert_eq!(sync_st["clipboardPobCandidate"]["raw"], "https://pobb.in/AbCdEf1234");
+        assert!(rt.live.read().unwrap().pob_import.is_none());
+
+        let dism = call_json(&router, Method::POST, "/api/clipboard-pob/dismiss", None).await;
+        assert_eq!(dism["ok"], true);
+        assert!(rt.clipboard_pob_candidate.lock().unwrap().is_none());
+
+        // Entering a combat zone via Client.txt auto-pauses F6 Scan Mode!
+        let combat_log = "2026/04/10 14:00:00 12345 [INFO Client 1] : You have entered Jungle Ruins.\n";
+        assert!(crate::log_parser::update_state_from_log_text(&rt, combat_log, false));
+        assert!(!rt.hud.read().unwrap().scan_mode, "F6 Scan Mode must auto-pause in combat zone!");
+        assert!(rt.hud.read().unwrap().toast_text.contains("auto-paused"));
+
+        // 15e. Profile-aware v2.0 level-up alerts (ZERO stale v1.0 traps!) + live whisper queue pop-by-seq!
+        let lvl_log = "2026/04/10 14:05:00 12345 [INFO Client 1] : Cnvert (Gemling Legionnaire) is now level 41\n\
+                       2026/04/10 14:05:05 12345 [INFO Client 1] @From BuyerOne: Hi, I would like to buy your ring\n\
+                       2026/04/10 14:05:08 12345 [INFO Client 1] @From BuyerTwo: Hi, I would like to buy your boots\n";
+        assert!(crate::log_parser::update_state_from_log_text(&rt, lvl_log, false));
+        let ms_body = rt.hud.read().unwrap().milestone_body.clone();
+        assert!(ms_body.contains("Emergency Reload") && ms_body.contains("Cooldown Recovery I"));
+        assert!(!ms_body.contains("Streamlined Rounds") && !ms_body.contains("Falcon Technique"));
+
+        let wh_get = call_json(&router, Method::GET, "/api/whisper-bar", None).await;
+        assert_eq!(wh_get["ok"], true);
+        assert_eq!(wh_get["whispers"].as_array().map(|a| a.len()), Some(2));
+        let first_seq = wh_get["whispers"][0]["seq"].as_u64().unwrap();
+        let wh_pop = call_json(
+            &router,
+            Method::POST,
+            "/api/whisper-bar",
+            Some(json!({ "seq": first_seq })),
+        )
+        .await;
+        assert_eq!(wh_pop["ok"], true);
+        assert_eq!(wh_pop["remaining"], 1);
+        let wh_get2 = call_json(&router, Method::GET, "/api/whisper-bar", None).await;
+        assert_eq!(wh_get2["whispers"].as_array().map(|a| a.len()), Some(1));
+        assert_eq!(wh_get2["whisper"]["from"], "BuyerTwo");
+
+        // 15f. Single-source GET /api/gem-advice (ARC v2.0 + Freeform universal + POST /api/profile)
+        let adv_arc = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&tier=9&level=39", None).await;
+        assert_eq!(adv_arc["ok"], true);
+        assert_eq!(adv_arc["profile"], "arc_v2_merc");
+        assert!(adv_arc["advice"].as_str().unwrap_or("").contains("Shockburst Shards"));
+        assert!(adv_arc["advice"].as_str().unwrap_or("").contains("20%Q FIRST"));
+        assert!(adv_arc["bossTip"].as_str().unwrap_or("").contains("Rapid Shot"));
+
+        let prof_set = call_json(
+            &router,
+            Method::POST,
+            "/api/profile",
+            Some(json!({ "activeProfile": "freeform" })),
+        )
+        .await;
+        assert_eq!(prof_set["ok"], true);
+        assert_eq!(prof_set["activeProfile"], "freeform");
+
+        let adv_free = call_json(&router, Method::GET, "/api/gem-advice?kind=support&tier=3&level=39", None).await;
+        assert_eq!(adv_free["ok"], true);
+        assert_eq!(adv_free["profile"], "freeform");
+        assert!(adv_free["advice"].as_str().unwrap_or("").contains("Cost Multipliers"));
+        let _ = call_json(&router, Method::POST, "/api/profile", Some(json!({ "activeProfile": null }))).await;
+
+        // 15g. Official GGG OAuth endpoints (ToS guard rejects "pob", accepts valid ID, clean status/logout)
+        let oa_st0 = call_json(&router, Method::GET, "/api/oauth/status", None).await;
+        assert_eq!(oa_st0["ok"], true);
+        assert_eq!(oa_st0["configured"], false);
+
+        let oa_spoof = call_json(
+            &router,
+            Method::POST,
+            "/api/oauth/config",
+            Some(json!({ "clientId": "pob" })),
+        )
+        .await;
+        assert_eq!(oa_spoof["ok"], false, "GGG ToS guard must reject spoofed client_id 'pob'!");
+
+        let oa_ok = call_json(
+            &router,
+            Method::POST,
+            "/api/oauth/config",
+            Some(json!({ "clientId": "arc_overdrive_test_client" })),
+        )
+        .await;
+        assert_eq!(oa_ok["ok"], true);
+        assert_eq!(oa_ok["configured"], true);
+        assert_eq!(oa_ok["clientId"], "arc_overdrive_test_client");
+
+        let oa_out = call_json(&router, Method::POST, "/api/oauth/logout", None).await;
+        assert_eq!(oa_out["ok"], true);
+
+        // 15h. PoB2 Local Watcher + /api/pob/import-file + /api/import/character-json
+        let watch_dir = tmp.join("watch_builds");
+        let _ = std::fs::create_dir_all(&watch_dir);
+        let sample_char_json = json!({
+            "character": {
+                "name": "JsonHero",
+                "class": "Ranger",
+                "league": "Conquerors of Wraeclast",
+                "level": 55,
+                "equipment": [],
+                "passives": { "hashes": [] },
+                "skills": []
+            }
+        });
+        let char_json_path = watch_dir.join("poe_api_response.json");
+        std::fs::write(&char_json_path, sample_char_json.to_string()).unwrap();
+
+        let w_post = call_json(
+            &router,
+            Method::POST,
+            "/api/pob/watcher",
+            Some(json!({ "enabled": true, "customPath": watch_dir.to_string_lossy() })),
+        )
+        .await;
+        assert_eq!(w_post["ok"], true);
+        assert_eq!(w_post["enabled"], true);
+
+        let imp_file = call_json(
+            &router,
+            Method::POST,
+            "/api/pob/import-file",
+            Some(json!({ "path": char_json_path.to_string_lossy() })),
+        )
+        .await;
+        assert_eq!(imp_file["ok"], true, "import-file poe_api_response.json failed: {:?}", imp_file);
+        assert_eq!(imp_file["name"], "JsonHero");
+        assert_eq!(imp_file["level"], 55);
+
+        // POST /api/pob-import routes GGG character JSON directly to import_character_json!
+        let imp_direct = call_json(
+            &router,
+            Method::POST,
+            "/api/pob-import",
+            Some(json!({ "code": sample_char_json.to_string() })),
+        )
+        .await;
+        assert_eq!(imp_direct["ok"], true);
+        assert_eq!(imp_direct["engine"], "pob2-character-json");
+        assert_eq!(imp_direct["name"], "JsonHero");
+
+        // 15i. Pass 2 Remediation Regression Checks (CORS allowlist, Charm1/Jewel2-4 aliases, popup dynamic league fallback)
+        assert!(is_allowed_local_cors_origin("tauri://localhost"));
+        assert!(is_allowed_local_cors_origin("https://tauri.localhost"));
+        assert!(is_allowed_local_cors_origin("http://tauri.localhost"));
+        assert!(is_allowed_local_cors_origin("http://127.0.0.1"));
+        assert!(is_allowed_local_cors_origin("http://localhost"));
+        assert!(is_allowed_local_cors_origin("http://127.0.0.1:8765"));
+        assert!(is_allowed_local_cors_origin("http://localhost:1420"));
+        assert!(!is_allowed_local_cors_origin("https://evil.example.com"));
+        assert!(!is_allowed_local_cors_origin("http://localhost.evil.com"));
+        assert!(!is_allowed_local_cors_origin("http://127.0.0.1:8765@evil.com"));
+        assert!(!is_allowed_local_cors_origin("http://localhost:0"));
+
+        // P1-2: Legacy "Charms" key purged when writing "Charm1"; Jewel2-4 aliases purge stale spaced keys!
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.equipped_gear.insert(
+                "Charms".into(),
+                json!({ "raw": "Item Class: Charms\nRarity: Magic\nOld Thawing Charm\n" }),
+            );
+            lv.equipped_gear.insert(
+                "Jewel 2".into(),
+                json!({ "raw": "Item Class: Jewels\nRarity: Rare\nOld Ruby\nRuby\n" }),
+            );
+        }
+        let charm_out = equip_gear_sync(
+            &rt,
+            Some("Item Class: Charms\nRarity: Magic\nNew Thawing Charm\n"),
+            Some("Charm1"),
+            false,
+            false,
+        )
+        .expect("Charm1 equip must succeed");
+        assert_eq!(charm_out.slot, "Charm1");
+        assert!(charm_out.prev_raw.contains("Old Thawing Charm"));
+        {
+            let lv = rt.live.read().unwrap();
+            assert!(!lv.equipped_gear.contains_key("Charms"), "P1-2: stale Charms key must be purged on Charm1 equip");
+            assert!(lv.equipped_gear.contains_key("Charm1"));
+        }
+        let j2_out = equip_gear_sync(
+            &rt,
+            Some("Item Class: Jewels\nRarity: Rare\nNew Emerald\nEmerald\n"),
+            Some("Jewel 2"),
+            false,
+            false,
+        )
+        .expect("Jewel2 equip must succeed");
+        assert_eq!(j2_out.slot, "Jewel2");
+        assert!(j2_out.prev_raw.contains("Old Ruby"));
+        {
+            let lv = rt.live.read().unwrap();
+            assert!(!lv.equipped_gear.contains_key("Jewel 2"), "P1-2: stale 'Jewel 2' key must be purged");
+            assert!(lv.equipped_gear.contains_key("Jewel2"));
+        }
+
+        // P2: api_popup_item falls back to rt.active_league() when price_cache.league is empty!
+        {
+            if let Ok(mut pc) = rt.price_cache.write() {
+                pc.league.clear();
+                pc.loaded = false;
+            }
+            if let Ok(mut lg) = rt.active_league_cache.write() {
+                *lg = Some("Dynamic Test League".to_string());
+            }
+        }
+        let pop_res = call_json(&router, Method::GET, "/api/popup-item", None).await;
+        assert_eq!(pop_res["league"], "Dynamic Test League");
+
+        // =====================================================================
+        // 16. Omen v7.0 Wave 2B End-to-End Integration Suite (All 6 Deliverables!)
+        // =====================================================================
+
+        // Warm price_cache deterministically so all pricing/craft/ROI tests run 100% offline!
+        {
+            let mut pc = rt.price_cache.write().unwrap();
+            pc.loaded = true;
+            pc.loaded_at = Some(Utc::now());
+            pc.league = "Conquerors of Wraeclast".to_string();
+            pc.divine_price = 300.0;
+            pc.chaos_divine_price = 20.0;
+            let entries = [
+                ("Exalted Orb", "currency", 1.0),
+                ("Greater Exalted Orb", "currency", 2.0),
+                ("Perfect Exalted Orb", "currency", 6.0),
+                ("Chaos Orb", "currency", 15.0),
+                ("Divine Orb", "currency", 300.0),
+                ("Omen of Homogenising Exaltation", "omen", 10.5),
+                ("Omen of Sinistral Exaltation", "omen", 8.0),
+                ("Omen of Dextral Exaltation", "omen", 8.0),
+                ("Omen of Greater Exaltation", "omen", 5.0),
+                ("Omen of Whittling", "omen", 25.0),
+                ("Preserved Jawbone", "currency", 12.0),
+                ("Waystone (Tier 15)", "waystone", 3.5),
+            ];
+            for (nm, cat, px) in entries {
+                let rec = crate::state::PriceItemRecord {
+                    name: nm.to_string(),
+                    text: nm.to_string(),
+                    current_price: px,
+                    category_api_id: cat.to_string(),
+                    icon_url: String::new(),
+                    item_id: None,
+                    chaos_price: (px / 15.0 * 100.0).round() / 100.0,
+                    divine_price: (px / 300.0 * 1000.0).round() / 1000.0,
+                    sparkline_7d: vec![px * 0.95, px * 0.98, px],
+                    change_7d_pct: Some(5.3),
+                    volume: Some(1200),
+                    source: "poe2scout".to_string(),
+                };
+                pc.by_name.insert(nm.to_ascii_lowercase(), rec.clone());
+                pc.by_text.insert(nm.to_ascii_lowercase(), rec);
+            }
+            pc.item_count = entries.len();
+        }
+
+        // 16a. Feature #1: POST /api/calc/craft-analysis (live currency pricing enrichment!) + /api/calc/craft-preview
+        let craft_xbow = "Item Class: Crossbows\nRarity: Rare\nStorm Bolt\nIntricate Crossbow\n--------\nPhysical Damage: 85-160\nAttacks per Second: 1.65\n--------\nItem Level: 82\n--------\n{ Prefix Modifier \"Cruel\" (Tier: 2) — Damage, Physical }\n135(135-154)% increased Physical Damage\n{ Suffix Modifier \"of Celebration\" (Tier: 2) — Attack, Speed }\n22(20-22)% increased Attack Speed\n{ Suffix Modifier \"of the Fox\" (Tier: 3) — Attribute }\n+22(21-25) to Dexterity\n";
+        let craft_res = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/craft-analysis",
+            Some(json!({ "rawText": craft_xbow, "mode": "quick" })),
+        )
+        .await;
+        assert_eq!(craft_res["ok"], true, "craft-analysis failed: {:?}", craft_res);
+        assert_eq!(craft_res["craftable"], true);
+        let actions = craft_res["actions"].as_array().expect("actions array");
+        assert!(!actions.is_empty(), "craft-analysis must return craft actions");
+        let exalt_act = actions
+            .iter()
+            .find(|a| {
+                a["currencyItems"]
+                    .as_array()
+                    .map(|arr| arr.iter().any(|c| c == "Exalted Orb"))
+                    .unwrap_or(false)
+            })
+            .expect("Exalted Orb craft action must exist");
+        assert!(exalt_act["costEx"].as_f64().unwrap_or(0.0) >= 1.0, "costEx must be enriched: {:?}", exalt_act);
+        assert!(exalt_act["costDiv"].as_f64().unwrap_or(0.0) > 0.0);
+        assert!(exalt_act["priceBreakdown"].as_array().map(|a| !a.is_empty()).unwrap_or(false));
+
+        let groups = craft_res["groups"].as_array().expect("groups array");
+        assert!(!groups.is_empty());
+        let first_mod_id = groups[0]["topModId"].as_str().unwrap_or("").to_string();
+        let first_mod_text = groups[0]["topText"].as_str().unwrap_or("").to_string();
+        let prev_res = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/craft-preview",
+            Some(json!({
+                "rawText": craft_xbow,
+                "modId": first_mod_id,
+                "modText": first_mod_text
+            })),
+        )
+        .await;
+        assert_eq!(prev_res["ok"], true, "craft-preview failed: {:?}", prev_res);
+
+        // 16b. Feature #2: Waystone Profile, Interactive Regex, Evaluate + 90s ROI correlation
+        let ws_prof = call_json(&router, Method::GET, "/api/waystone/profile", None).await;
+        assert_eq!(ws_prof["ok"], true);
+        assert_eq!(ws_prof["profile"]["mods"].as_array().map(|a| a.len()), Some(17));
+        assert!(ws_prof["profile"]["waystoneRegex"]["charCount"].as_u64().unwrap_or(99) <= 50);
+        assert_eq!(ws_prof["profile"]["waystoneRegex"]["valid"], true);
+
+        let ws_upd = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/profile",
+            Some(json!({
+                "preset": "strict_hc",
+                "overrides": { "temp_chains": "brick" },
+                "wantMods": ["pack_size"],
+                "regexBudget": 50,
+                "f10RegexSlots": [{ "name": "Boss Rush", "mode": "waystones", "text": "\"pack si\"" }]
+            })),
+        )
+        .await;
+        assert_eq!(ws_upd["ok"], true);
+        assert_eq!(ws_upd["profile"]["preset"], "strict_hc");
+        assert_eq!(ws_upd["f10RegexSlots"].as_array().map(|a| a.len()), Some(1));
+
+        let ws_rx = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/regex",
+            Some(json!({ "mode": "waystones", "budget": 250 })),
+        )
+        .await;
+        assert_eq!(ws_rx["ok"], true);
+        assert_eq!(ws_rx["budget"], 250);
+        assert_eq!(ws_rx["valid"], true);
+        // Must NOT overwrite saved 50-char budget
+        assert_eq!(rt.config.read().unwrap().waystone_profile.regex_budget, 50);
+
+        let brick_ws = "Item Class: Waystones\nRarity: Rare\nDoom Spire\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nWaystone Drop Chance: +180%\nMonster Pack Size: +24%\n--------\nPlayers are Cursed with Temporal Chains\n";
+        let ws_eval = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/evaluate",
+            Some(json!({ "rawText": brick_ws })),
+        )
+        .await;
+        assert_eq!(ws_eval["ok"], true);
+        assert_eq!(ws_eval["itemKind"], "waystone");
+        assert_eq!(ws_eval["verdict"], "BRICK");
+        assert_eq!(ws_eval["tier"], 15);
+        assert!(
+            rt.session_ledger.read().unwrap().pending_waystone.is_none(),
+            "BRICK Waystones must NOT pollute pending_waystone ROI correlation!"
+        );
+
+        let safe_ws = "Item Class: Waystones\nRarity: Rare\nCalm Spire\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nWaystone Drop Chance: +180%\nMonster Pack Size: +24%\n--------\n24% increased Monster Pack Size\n";
+        let safe_eval = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/evaluate",
+            Some(json!({ "rawText": safe_ws })),
+        )
+        .await;
+        assert_eq!(safe_eval["ok"], true);
+        assert_eq!(safe_eval["itemKind"], "waystone");
+        assert_eq!(safe_eval["verdict"], "SAFE");
+        assert_eq!(safe_eval["tier"], 15);
+        assert!(
+            rt.session_ledger.read().unwrap().pending_waystone.as_ref().map(|p| p.tier) == Some(15),
+            "Inspecting a SAFE T15 Waystone must record pending_waystone for 90s ROI auto-correlation!"
+        );
+
+        let tablet_raw = "Item Class: Tablet\nRarity: Magic\nBreach Precursor Tablet\n--------\nUses Remaining: 10\n--------\n10% increased Quantity of Items found in your Maps\n";
+        let tab_eval = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/evaluate",
+            Some(json!({ "rawText": tablet_raw })),
+        )
+        .await;
+        assert_eq!(tab_eval["ok"], true);
+        assert_eq!(tab_eval["itemKind"], "tablet");
+        assert_eq!(tab_eval["isTablet"], true);
+
+        // 16c. Phase 0 Context-Smart F10 (cycle_regex)
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.character.level = 22;
+            lv.character.vendor_check_pending = false;
+            lv.location.zone = "Clearfell Encampment".to_string();
+            lv.location.area_code = "G1_town".to_string();
+        }
+        rt.last_f10_press_ms.store(0, Ordering::SeqCst);
+        let f10_1 = call_json(&router, Method::POST, "/api/action", Some(json!({ "action": "cycle_regex" }))).await;
+        assert_eq!(f10_1["ok"], true);
+        assert_eq!(f10_1["index"], 0, "Town < Lv65 first F10 must select Slot 0 (Vendor Regex)");
+        assert!(f10_1["text"].as_str().unwrap().chars().count() <= 50);
+
+        // Double-tap within 4s advances to Slot 1 (Safe Waystones), triple-tap to Slot 2 (Salvage)
+        let f10_2 = call_json(&router, Method::POST, "/api/action", Some(json!({ "action": "cycle_regex" }))).await;
+        assert_eq!(f10_2["index"], 1);
+        let f10_3 = call_json(&router, Method::POST, "/api/action", Some(json!({ "action": "cycle_regex" }))).await;
+        assert_eq!(f10_3["index"], 2);
+        assert_eq!(f10_3["text"], "\"lity:|kets:\"");
+
+        // Idle > 4s in Endgame Hideout (Lv 82, !vendor_pending) -> Slot 1 (Safe Waystones)
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.character.level = 82;
+            lv.character.vendor_check_pending = false;
+            lv.location.zone = "Shoreline Hideout".to_string();
+            lv.location.area_code = "HideoutShoreline".to_string();
+        }
+        rt.last_f10_press_ms.store(AppRuntime::now_ms() - 10_000, Ordering::SeqCst);
+        let f10_end = call_json(&router, Method::POST, "/api/action", Some(json!({ "action": "cycle_regex" }))).await;
+        assert_eq!(f10_end["index"], 1, "Hideout >= Lv65 idle F10 must select Slot 1 (Waystone Regex)");
+
+        // With vendor_check_pending = true and idle > 4s -> resets to Slot 0 and clears flag!
+        rt.live.write().unwrap().character.vendor_check_pending = true;
+        rt.last_f10_press_ms.store(AppRuntime::now_ms() - 10_000, Ordering::SeqCst);
+        let f10_vp = call_json(&router, Method::POST, "/api/action", Some(json!({ "action": "cycle_regex" }))).await;
+        assert_eq!(f10_vp["index"], 0);
+        assert!(!rt.live.read().unwrap().character.vendor_check_pending);
+
+        // 16d. Feature #3: Economy Stack Pricing & Map ROI Ledger
+        let px_stack = call_json(
+            &router,
+            Method::GET,
+            "/api/price?name=Exalted%20Orb&rarity=Currency&itemClass=Stackable%20Currency&stack=14",
+            None,
+        )
+        .await;
+        assert_eq!(px_stack["found"], true);
+        assert_eq!(px_stack["stackQty"], 14);
+        assert_eq!(px_stack["stackEx"], 14.0);
+
+        let econ_rates = call_json(&router, Method::GET, "/api/economy/rates?category=currency", None).await;
+        assert_eq!(econ_rates["ok"], true);
+
+        let drop_res = call_json(
+            &router,
+            Method::POST,
+            "/api/roi/log-drop",
+            Some(json!({ "itemName": "Divine Orb", "qty": 1, "source": "ctrl_d" })),
+        )
+        .await;
+        assert_eq!(drop_res["ok"], true);
+        assert_eq!(drop_res["drop"]["totalEx"], 300.0);
+        let drop_id = drop_res["drop"]["id"].as_u64().unwrap();
+
+        let stage_add = call_json(
+            &router,
+            Method::POST,
+            "/api/roi/dump-stage",
+            Some(json!({ "action": "add", "key": "chaos_10", "itemName": "Chaos Orb", "qty": 10 })),
+        )
+        .await;
+        assert_eq!(stage_add["ok"], true);
+        assert_eq!(stage_add["added"], true);
+
+        let stage_commit = call_json(
+            &router,
+            Method::POST,
+            "/api/roi/dump-stage",
+            Some(json!({ "action": "commit" })),
+        )
+        .await;
+        assert_eq!(stage_commit["ok"], true);
+        assert_eq!(stage_commit["committedCount"], 1);
+        assert_eq!(stage_commit["summary"]["totalLootEx"], 450.0);
+
+        let cost_res = call_json(
+            &router,
+            Method::POST,
+            "/api/roi/map-cost",
+            Some(json!({ "costEx": 4.5, "setDefault": true })),
+        )
+        .await;
+        assert_eq!(cost_res["ok"], true);
+        assert_eq!(cost_res["defaultMapCostEx"], 4.5);
+
+        let del_drop = call_json(&router, Method::DELETE, &format!("/api/roi/drop/{}", drop_id), None).await;
+        assert_eq!(del_drop["ok"], true);
+        assert_eq!(del_drop["removed"], true);
+        assert_eq!(del_drop["summary"]["totalLootEx"], 150.0);
+
+        let roi_sess = call_json(&router, Method::GET, "/api/roi/session", None).await;
+        assert_eq!(roi_sess["ok"], true);
+        assert_eq!(roi_sess["defaultMapCostEx"], 4.5);
+
+        let roi_rst = call_json(&router, Method::POST, "/api/roi/reset-session", None).await;
+        assert_eq!(roi_rst["ok"], true);
+        assert_eq!(roi_rst["summary"]["totalLootEx"], 0.0);
+
+        // 16e. Feature #4: Portable Community Guide Packs & Safe Chat Macros
+        let g_list = call_json(&router, Method::GET, "/api/guides", None).await;
+        assert_eq!(g_list["ok"], true);
+        assert!(g_list["guides"].as_array().unwrap().iter().any(|g| g["id"] == BUNDLED_ARC_GUIDE_ID));
+
+        let g_exp = call_json(
+            &router,
+            Method::POST,
+            "/api/guides/export",
+            Some(json!({ "name": "Exported Test Build", "author": "QA" })),
+        )
+        .await;
+        assert_eq!(g_exp["ok"], true);
+        assert_eq!(g_exp["guide"]["schemaVersion"], 1);
+        assert!(g_exp["filename"].as_str().unwrap_or("").ends_with(".guide.json"));
+
+        let custom_guide_json = json!({
+            "schemaVersion": 1,
+            "id": "ice_monk_test_pack",
+            "name": "Ice Strike Monk Test",
+            "author": "CommunityQA",
+            "class": { "baseClass": "Monk", "ascendancy": "Invoker", "tags": ["Cold", "Quarterstaff"] },
+            "tree": {
+                "passives": [
+                    { "id": "node_50986", "nodeId": 50986, "weaponSet": 0, "minLevel": 1, "maxLevel": 100, "note": "Monk Start Node" }
+                ]
+            },
+            "gemAdvice": {
+                "skill": [{ "maxLevel": 100, "text": "Cut Ice Strike + Tempest Bell first!" }]
+            }
+        });
+        let g_imp = call_json(
+            &router,
+            Method::POST,
+            "/api/guides/import",
+            Some(json!({ "json": custom_guide_json.to_string(), "select": true })),
+        )
+        .await;
+        assert_eq!(g_imp["ok"], true, "guide import failed: {:?}", g_imp);
+        assert_eq!(g_imp["activeGuideId"], "ice_monk_test_pack");
+
+        let g_act = call_json(&router, Method::GET, "/api/guides/active", None).await;
+        assert_eq!(g_act["ok"], true);
+        assert_eq!(g_act["guide"]["id"], "ice_monk_test_pack");
+
+        // Active community guide powers Uncut Gem advice AND tree overlay!
+        let g_gem = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&level=50", None).await;
+        assert_eq!(g_gem["ok"], true);
+        assert_eq!(g_gem["guideId"], "ice_monk_test_pack");
+        assert!(g_gem["advice"].as_str().unwrap_or("").contains("Ice Strike"));
+
+        let g_tree = call_json(&router, Method::GET, "/api/tree", None).await;
+        assert_eq!(g_tree["activeGuideId"], "ice_monk_test_pack");
+        assert_eq!(g_tree["guidePassives"].as_array().map(|a| a.len()), Some(1));
+
+        // Selecting null switches cleanly to freeform
+        let g_sel_none = call_json(&router, Method::POST, "/api/guides/select", Some(json!({ "id": null }))).await;
+        assert_eq!(g_sel_none["ok"], true);
+        assert_eq!(g_sel_none["activeProfile"], "freeform");
+        assert!(g_sel_none["activeGuideId"].is_null());
+
+        // Deleting bundled guide fails; deleting custom guide succeeds!
+        let g_del_bundled = call_json(&router, Method::DELETE, &format!("/api/guides/{}", BUNDLED_ARC_GUIDE_ID), None).await;
+        assert_eq!(g_del_bundled["ok"], false);
+        let g_del_user = call_json(&router, Method::DELETE, "/api/guides/ice_monk_test_pack", None).await;
+        assert_eq!(g_del_user["ok"], true);
+
+        // Chat Macros GET + POST validation guardrails
+        let m_get = call_json(&router, Method::GET, "/api/macros", None).await;
+        assert_eq!(m_get["ok"], true);
+        assert_eq!(m_get["macros"].as_array().map(|a| a.len()), Some(8));
+
+        let m_bad = call_json(
+            &router,
+            Method::POST,
+            "/api/macros",
+            Some(json!({
+                "macros": [{
+                    "id": "bad",
+                    "label": "Bad",
+                    "hotkey": "F1",
+                    "template": "/remaining",
+                    "enabled": true,
+                    "builtin": false
+                }]
+            })),
+        )
+        .await;
+        assert_eq!(m_bad["ok"], false, "Reserved F1 hotkey MUST be rejected");
+
+        let m_bad_cmd = call_json(
+            &router,
+            Method::POST,
+            "/api/macros",
+            Some(json!({
+                "macros": [{
+                    "id": "bad_cmd",
+                    "label": "Chain",
+                    "hotkey": "F2",
+                    "template": "/remaining; /deaths",
+                    "enabled": true,
+                    "builtin": false
+                }]
+            })),
+        )
+        .await;
+        assert_eq!(m_bad_cmd["ok"], false, "Chained ';' command MUST be rejected");
+
+        let mut valid_macros = chat_macros::default_chat_macros();
+        valid_macros[1].enabled = true; // Enable F2 /remaining
+        let m_ok = call_json(
+            &router,
+            Method::POST,
+            "/api/macros",
+            Some(json!({ "macros": valid_macros })),
+        )
+        .await;
+        assert_eq!(m_ok["ok"], true);
+        assert_eq!(m_ok["activeBindings"], 2);
+
+        // 16f. Phase 0: mirrorToInspector, Charm/Jewel LRU rotation, pob_auto_watch_explicit, /api/config & /api/state
+        let gear_len_before = rt.live.read().unwrap().equipped_gear.len();
+        let cmp_mirror = call_json(
+            &router,
+            Method::POST,
+            "/api/calc/compare",
+            Some(json!({ "rawText": sample_gloves, "mirrorToInspector": true })),
+        )
+        .await;
+        assert_eq!(cmp_mirror["ok"], true);
+        {
+            let lv = rt.live.read().unwrap();
+            assert_eq!(lv.equipped_gear.len(), gear_len_before, "mirrorToInspector must NOT mutate equipped_gear");
+            let eval_item = lv.last_evaluated_item.as_ref().expect("last_evaluated_item populated");
+            assert_eq!(eval_item["mirroredFromCtrlD"], true);
+            assert!(eval_item["raw"].as_str().unwrap_or("").contains("Idle Hands"));
+        }
+
+        // Charm & Jewel F6 sweep LRU rotation when all slots are occupied!
+        for n in 1..=3 {
+            let _ = equip_gear_sync(
+                &rt,
+                Some(&format!("Item Class: Charms\nRarity: Magic\nSeed Charm {}\n", n)),
+                Some(&format!("Charm{}", n)),
+                false,
+                true,
+            )
+            .unwrap();
+        }
+        rt.sweep_charm_cursor.store(0, Ordering::SeqCst);
+        let c_rot1 = equip_gear_sync(&rt, Some("Item Class: Charms\nRarity: Magic\nRot Charm A\n"), None, false, true).unwrap();
+        let c_rot2 = equip_gear_sync(&rt, Some("Item Class: Charms\nRarity: Magic\nRot Charm B\n"), None, false, true).unwrap();
+        let c_rot3 = equip_gear_sync(&rt, Some("Item Class: Charms\nRarity: Magic\nRot Charm C\n"), None, false, true).unwrap();
+        let c_rot4 = equip_gear_sync(&rt, Some("Item Class: Charms\nRarity: Magic\nRot Charm D\n"), None, false, true).unwrap();
+        assert_eq!((c_rot1.slot.as_str(), c_rot2.slot.as_str(), c_rot3.slot.as_str(), c_rot4.slot.as_str()), ("Charm1", "Charm2", "Charm3", "Charm1"));
+
+        for n in 1..=4 {
+            let _ = equip_gear_sync(
+                &rt,
+                Some(&format!("Item Class: Jewels\nRarity: Rare\nSeed Jewel {}\nRuby\n", n)),
+                Some(&format!("Jewel{}", n)),
+                false,
+                true,
+            )
+            .unwrap();
+        }
+        rt.sweep_jewel_cursor.store(0, Ordering::SeqCst);
+        let j_rot1 = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRot J1\nRuby\n"), None, false, true).unwrap();
+        let j_rot2 = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRot J2\nRuby\n"), None, false, true).unwrap();
+        let j_rot3 = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRot J3\nRuby\n"), None, false, true).unwrap();
+        let j_rot4 = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRot J4\nRuby\n"), None, false, true).unwrap();
+        let j_rot5 = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRot J5\nRuby\n"), None, false, true).unwrap();
+        assert_eq!(
+            (j_rot1.slot.as_str(), j_rot2.slot.as_str(), j_rot3.slot.as_str(), j_rot4.slot.as_str(), j_rot5.slot.as_str()),
+            ("Jewel1", "Jewel2", "Jewel3", "Jewel4", "Jewel1")
+        );
+
+        // pob_auto_watch_explicit flag persisted when user toggles watcher
+        let w_off = call_json(&router, Method::POST, "/api/pob/watcher", Some(json!({ "enabled": false }))).await;
+        assert_eq!(w_off["ok"], true);
+        assert_eq!(w_off["enabled"], false);
+        assert_eq!(w_off["explicit"], true);
+        assert!(rt.config.read().unwrap().pob_auto_watch_explicit);
+
+        // /api/config & /api/state include activeGuideId, waystoneProfile, defaultMapCostEx
+        let cfg_get = call_json(&router, Method::GET, "/api/config", None).await;
+        assert_eq!(cfg_get["ok"], true);
+        assert!(cfg_get.get("activeGuideId").is_some());
+        assert!(cfg_get["waystoneProfile"].is_object());
+        assert_eq!(cfg_get["defaultMapCostEx"], 4.5);
+
+        let st_v7 = call_json(&router, Method::GET, "/api/state", None).await;
+        assert_eq!(st_v7["activeProfile"], "freeform");
+        assert!(st_v7.get("activeGuideId").is_some());
+        assert!(st_v7["waystoneProfile"].is_object());
+        assert_eq!(st_v7["defaultMapCostEx"], 4.5);
+
+        engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn remediation_b_send_chat_craft_handoff_roi_fraction_and_guide_export_ascendancy() {
+        let tmp = std::env::temp_dir().join(format!(
+            "omen-remediation-b-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&tmp);
+        let engine = crate::pob_engine::PoBEngineHandle::spawn(Some(tmp.join("no-bundle")));
+        let rt: SharedRuntime = std::sync::Arc::new(AppRuntime {
+            paths: crate::state::AppPaths {
+                app_data_dir: tmp.clone(),
+                resource_dir: tmp.clone(),
+                poe2_docs_dir: tmp.clone(),
+                build_planner_dir: tmp.clone(),
+                ini_path: tmp.join("ini"),
+                overrides_path: tmp.join("overrides.filter"),
+                config_path: tmp.join("config.json"),
+                state_path: tmp.join("state.json"),
+            },
+            client_log: std::sync::RwLock::new(None),
+            config: std::sync::RwLock::new(crate::state::AppConfig::default()),
+            live: std::sync::RwLock::new(crate::state::LiveState::default()),
+            hud: std::sync::RwLock::new(crate::state::HudState::default()),
+            price_cache: std::sync::RwLock::new(crate::state::PriceCache::default()),
+            pending_actions: std::sync::Mutex::new(Vec::new()),
+            browser_clip_queue: std::sync::Mutex::new(Vec::new()),
+            parser_ctx: std::sync::Mutex::new(crate::state::LogParserContext::default()),
+            last_written_sig: std::sync::Mutex::new(String::new()),
+            regex_index: std::sync::atomic::AtomicUsize::new(0),
+            api_port: std::sync::atomic::AtomicU16::new(8765),
+            last_browser_hud_ms: std::sync::atomic::AtomicI64::new(0),
+            popup_item_raw: std::sync::RwLock::new(None),
+            active_whisper: std::sync::RwLock::new(None),
+            whisper_seq: std::sync::atomic::AtomicU64::new(0),
+            ctrl_d_in_flight: std::sync::atomic::AtomicBool::new(false),
+            last_ctrl_d_clip_seq: std::sync::atomic::AtomicU32::new(0),
+            node_names: once_cell::sync::OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: engine.clone(),
+            pob_config: std::sync::RwLock::new(None),
+            tree_atlas_cache: std::sync::RwLock::new(None),
+            last_scanned_skill_group: std::sync::RwLock::new(None),
+            fresh_skill_scan: std::sync::atomic::AtomicBool::new(false),
+            state_rev: std::sync::atomic::AtomicU64::new(0),
+            sweep_seq: std::sync::atomic::AtomicU64::new(0),
+            sweep_last_event: std::sync::Mutex::new(None),
+            sweep_recalc_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_last_capture_ms: std::sync::atomic::AtomicU64::new(0),
+            clipboard_pob_candidate: std::sync::Mutex::new(None),
+            whisper_queue: std::sync::Mutex::new(Vec::new()),
+            active_league_cache: std::sync::RwLock::new(None),
+            oauth_pending_login: std::sync::Mutex::new(None),
+            pob_watcher: std::sync::Mutex::new(
+                crate::pob_watcher::PobWatcherState::new_custom_only(),
+            ),
+            clip_hash_reset_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_ring_toggle: std::sync::atomic::AtomicBool::new(false),
+            last_scanned_skill_sockets: std::sync::atomic::AtomicU32::new(0),
+            session_ledger: std::sync::RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: std::sync::RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: std::sync::Mutex::new(chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
+            sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
+            sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let router = build_router(rt.clone());
+
+        // 1. GET /api/state exposes activeProfile
+        let st = call_json(&router, Method::GET, "/api/state", None).await;
+        assert_eq!(st["activeProfile"], "arc_v2_merc");
+
+        // 2. POST /api/action open_craft_lab queues into GET /api/actions
+        let act_res = call_json(
+            &router,
+            Method::POST,
+            "/api/action",
+            Some(json!({
+                "action": "open_craft_lab",
+                "rawText": "Item Class: Crossbows\nRarity: Rare\nTest Bow\n",
+                "slotName": "Weapon 1",
+                "focus": false
+            })),
+        )
+        .await;
+        assert_eq!(act_res["ok"], true);
+        let acts = call_json(&router, Method::GET, "/api/actions", None).await;
+        let arr = acts["actions"].as_array().expect("actions array");
+        assert_eq!(arr.len(), 1);
+        assert_eq!(arr[0]["action"], "open_craft_lab");
+        assert_eq!(arr[0]["slotName"], "Weapon 1");
+        assert!(arr[0]["rawText"].as_str().unwrap_or("").contains("Test Bow"));
+
+        // 3. POST /api/send-chat validates commands and enforces >= 600ms cooldown
+        let bad_global = call_json(
+            &router,
+            Method::POST,
+            "/api/send-chat",
+            Some(json!({ "command": "/global 1 buy gold" })),
+        )
+        .await;
+        assert_eq!(bad_global["ok"], false);
+        assert!(bad_global["error"].as_str().unwrap_or("").contains("allowlist"));
+
+        let bad_chain = call_json(
+            &router,
+            Method::POST,
+            "/api/send-chat",
+            Some(json!({ "command": "@Buyer hi; /kick me" })),
+        )
+        .await;
+        assert_eq!(bad_chain["ok"], false);
+
+        // First valid command passes validation and records __send_chat__ cooldown
+        let first_ok_cmd = call_json(
+            &router,
+            Method::POST,
+            "/api/send-chat",
+            Some(json!({ "command": "/invite BuyerOne" })),
+        )
+        .await;
+        assert!(
+            first_ok_cmd.get("cooldownRemainingMs").is_none(),
+            "First valid command must not be throttled: {:?}",
+            first_ok_cmd
+        );
+
+        // Immediate second valid command MUST hit >= 600ms cooldown
+        let throttled = call_json(
+            &router,
+            Method::POST,
+            "/api/send-chat",
+            Some(json!({ "command": "@BuyerOne Thanks, GL!" })),
+        )
+        .await;
+        assert_eq!(throttled["ok"], false);
+        assert!(throttled["cooldownRemainingMs"].as_u64().unwrap_or(0) > 0);
+
+        // 4. resolve_drop_unit_ex derives exact unrounded 1.20 / 300 = 0.004 Ex when qty > 1 & totalEx supplied
+        let derived_unit = resolve_drop_unit_ex(&rt, "Breach Splinter", 300, Some(0.01), Some(1.20));
+        assert!(
+            (derived_unit - 0.004).abs() < 1e-9,
+            "Expected exact 0.004 unit_ex for 300x = 1.20 Ex, got {}",
+            derived_unit
+        );
+
+        // 5. POST /api/guides/export reads ascendClassName from live.pob_import when pob_calc is None
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.character.class = "Witch".to_string();
+            lv.pob_calc = None;
+            lv.pob_import = Some(json!({
+                "className": "Witch",
+                "ascendClassName": "Infernalist"
+            }));
+        }
+        let exp = call_json(
+            &router,
+            Method::POST,
+            "/api/guides/export",
+            Some(json!({ "name": "Demon Form Starter", "author": "QA" })),
+        )
+        .await;
+        assert_eq!(exp["ok"], true);
+        assert_eq!(exp["guide"]["class"]["ascendancy"], "Infernalist");
+
+        // 6. POST /api/roi/map-cost skips saving ledger when updated == false (no active/matching run)
+        let ledger_file = crate::paths::ledger_path(&rt.paths);
+        assert!(!ledger_file.exists());
+        let no_upd = call_json(
+            &router,
+            Method::POST,
+            "/api/roi/map-cost",
+            Some(json!({ "runId": 99999, "costEx": 3.0, "setDefault": false })),
+        )
+        .await;
+        assert_eq!(no_upd["ok"], true);
+        assert_eq!(no_upd["updated"], false);
+        assert!(!ledger_file.exists(), "Unchanged map-cost must NOT write session ledger to disk");
+
+        engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for ARC Overdrive main window, transparent HUD overlay, Ctrl+D cursor popup, and Trade Whisper bar",
+  "description": "Permissions for Omen main window, transparent HUD overlay, Ctrl+D cursor popup, and Trade Whisper bar",
   "windows": ["main", "overlay", "popup", "whisper"],
   "permissions": [
     "core:default",
@@ -11,7 +11,10 @@
     "core:window:allow-set-size",
     "core:window:allow-show",
     "core:window:allow-hide",
+    "core:window:allow-unminimize",
     "core:window:allow-set-focus",
-    "core:window:allow-set-ignore-cursor-events"
+    "core:window:allow-set-ignore-cursor-events",
+    "updater:default",
+    "process:default"
   ]
 }

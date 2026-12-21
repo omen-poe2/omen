@@ -4,24 +4,114 @@
 (() => {
   "use strict";
 
-  const VENDOR_REGEX = `"movement speed|attack speed|adds.*(phys|light)|projectile skills"`;
+  const VENDOR_REGEX = `"movement speed|movement speed penalty|attack speed|adds.*(phys|light|fire|cold)|leeched as mana|projectile skills"`;
+  const COOP_ARCHETYPES = {
+    minion_witch: {
+      label: "Minion Witch (Sceptres/Foci/Wands)",
+      desc: "Highlight Rattling Sceptres (all rarities) + Rare Sceptres, Foci & Wands",
+      match: (ic, raw) => /sceptre|focus|foci|wand/i.test(ic) || /\+\d+.*minion skills/i.test(raw)
+    },
+    bow_ranger: {
+      label: "Bow Ranger (Bows/Quivers)",
+      desc: "Highlight Rare Bows & Quivers",
+      match: (ic) => (/\bbows?\b|quiver/i.test(ic) && !/crossbow/i.test(ic))
+    },
+    caster: {
+      label: "Caster (Wands/Staves/Foci)",
+      desc: "Highlight Rare Wands, Staves & Foci",
+      match: (ic, raw) => (/wand|\bstaff|\bstaves|focus|foci/i.test(ic) && !/quarterstaff|warstaff/i.test(ic)) || /\+\d+.*spell skills/i.test(raw)
+    },
+    melee: {
+      label: "Melee (Maces/Swords/Staves)",
+      desc: "Highlight Rare Maces, Swords, Quarterstaves & Spears",
+      match: (ic) => /mace|sword|quarterstaff|warstaff|spear|axe/i.test(ic)
+    },
+    crossbow_merc: {
+      label: "Crossbow Merc (Crossbows)",
+      desc: "Highlight Rare Crossbows & Alloy/Intricate bases",
+      match: (ic) => /crossbow/i.test(ic)
+    }
+  };
+  function normalizeCoopArchetypeKey(raw) {
+    const k = String(raw || "").trim().toLowerCase();
+    if (k === "crossbow" || k === "crossbow_merc" || k === "mercenary" || k === "merc") return "crossbow_merc";
+    if (COOP_ARCHETYPES[k]) return k;
+    return "minion_witch";
+  }
   const TOWN_ZONES = [
     "clearfell encampment", "ardura caravan", "ziggurat encampment",
     "kingsmarch", "the hideaway", "hideout", "ziggurat refuge"
   ];
   const GEAR_SLOTS = [
-    { key: "Weapon", label: "Crossbow" }, { key: "Helm", label: "Helmet" },
-    { key: "BodyArmour", label: "Body Armour" }, { key: "Gloves", label: "Gloves" },
-    { key: "Boots", label: "Boots" }, { key: "Amulet", label: "Amulet" },
-    { key: "Ring1", label: "Ring 1" }, { key: "Ring2", label: "Ring 2" },
-    { key: "Belt", label: "Belt" }, { key: "Charms", label: "Charms" }
+    { key: "Weapon", label: "Weapon 1" }, { key: "Weapon2", label: "Weapon 2" },
+    { key: "Helm", label: "Helmet" }, { key: "BodyArmour", label: "Body Armour" },
+    { key: "Gloves", label: "Gloves" }, { key: "Boots", label: "Boots" },
+    { key: "Amulet", label: "Amulet" }, { key: "Ring1", label: "Ring 1" },
+    { key: "Ring2", label: "Ring 2" }, { key: "Ring3", label: "Ring 3" },
+    { key: "Belt", label: "Belt" }, { key: "Flask1", label: "Flask 1" },
+    { key: "Flask2", label: "Flask 2" }, { key: "Charms", label: "Charm 1" },
+    { key: "Charm2", label: "Charm 2" }, { key: "Charm3", label: "Charm 3" }
   ];
   const POE2_GEM_OVERRIDES = {
-    SkillGemShockburstRounds: "Galvanic Rounds (Shock Clear)",
-    SkillGemGalvanicShards: "Shockburst Shards (Boss Melt)",
+    SkillGemShockburstRounds: "Galvanic Rounds",
+    SkillGemGalvanicShards: "Shockburst Shards",
+    SkillGemVoltaicMark: "Voltaic Mark",
+    SkillGemAttrition: "Attrition",
     SkillGemChargeInfusion: "Charge Regulation",
+    SkillGemHeraldOfThunder: "Herald of Thunder",
+    SkillGemAscendancyVirtuousBarrier: "Virtuous Barrier",
     SupportGemMartialTempo: "Rapid Attacks I",
-    SupportGemMartialTempoTwo: "Rapid Attacks II"
+    SupportGemMartialTempoTwo: "Rapid Attacks II",
+    SupportGemScattershot: "Multishot I",
+    SupportGemDoubleBarrel: "Double Barrel I",
+    SupportGemDoubleBarrelThree: "Double Barrel III",
+    SupportGemPrimalArmament: "Elemental Armament I",
+    SupportGemPrimalArmamentTwo: "Elemental Armament II",
+    SupportGemPrimalArmamentThree: "Elemental Confluence",
+    SupportGemElementalFocus: "Elemental Focus",
+    SupportGemMagnifiedEffect: "Magnified Area I",
+    SupportGemAmmoConservation: "Ammo Conservation I",
+    SupportGemAmmoConservationTwo: "Ammo Conservation II",
+    SupportGemFreshClip: "Fresh Clip",
+    SupportGemFreshClipTwo: "Rapid Clip",
+    SupportGemMobility: "Mobility",
+    SupportGemFork: "Fork",
+    SupportGemStoicism: "Stoicism I",
+    SupportGemStoicismTwo: "Stoicism II",
+    SupportGemInnervate: "Innervate",
+    SupportGemLightningInfusion: "Lightning Attunement",
+    SupportGemFireInfusion: "Fire Attunement",
+    SupportGemProlongedElectrocution: "Prolonged Electrocution",
+    SupportGemMarkOfSiphoning: "Mark of Siphoning I",
+    SupportGemMarkOfSiphoningTwo: "Mark of Siphoning II",
+    SupportGemPersistence: "Prolonged Duration I",
+    SupportGemPersistenceTwo: "Prolonged Duration II",
+    SupportGemSecondWind: "Second Wind I",
+    SupportGemSecondWindTwo: "Second Wind II",
+    SupportGemIngenuity: "Cooldown Recovery I",
+    SupportGemIngenuityTwo: "Cooldown Recovery II",
+    SupportGemProfusion: "Charge Profusion I",
+    SupportGemProfusionTwo: "Charge Profusion II",
+    SupportGemWarmBlooded: "Warm Blooded",
+    SupportGemPrecision: "Precision I",
+    SupportGemPrecisionTwo: "Precision II",
+    SupportGemCannibalism: "Cannibalism I",
+    SupportGemCannibalismTwo: "Cannibalism II",
+    SupportGemBlind: "Surprise Attack",
+    SupportGemMaim: "Maim",
+    SupportGemTwofold: "Heightened Charges",
+    SupportGemCullingStrike: "Culling Strike I",
+    SupportGemHerbalismTwo: "Herbalism II",
+    SupportGemClarity: "Clarity I",
+    SupportGemClarityTwo: "Clarity II",
+    SupportGemVitalityTwo: "Vitality II",
+    SupportGemCloseCombat: "Close Combat I",
+    SupportGemCloseCombatTwo: "Close Combat II",
+    SupportGemChainTwo: "Chain II",
+    SupportGemPierceTwo: "Pierce II",
+    SupportGemPin: "Pin",
+    SupportGemInspiration: "Efficiency I",
+    SupportGemInspirationTwo: "Efficiency II"
   };
 
   const ZONE_GPS = [
@@ -57,18 +147,19 @@
     { key: "halls of the dead", name: "Halls of the Dead (Act 4)", goal: "3 Ancestral Tattoos + Yama The White (+2 Pts).", next: "Journey's End", boss: "Yama (Cold/Phys)", counter: "Tattoos can be respecced anytime." },
     { key: "the cisterns", name: "The Cisterns (Act 5)", goal: "Waterwheel Roach Nests → Mysterious Vial (+5% Max Life).", next: "Undercroft", boss: "Swarm Rares", counter: "Push all 3 Ele Res to 75%." },
     { key: "undercroft", name: "Undercroft (Act 5)", goal: "Talk to Rafe in Makeshift Prison (unlocks Blighted Crypt & Den).", next: "Plaza of Patrons", boss: "Lumerius later", counter: "Don't miss Rafe (+40 Spirit lead)." },
-    { key: "blighted crypt", name: "Blighted Crypt (Act 5 — Must Do)", goal: "Heart of the Blight → Gemcrust Skull (+40 Spirit = 100 total).", next: "Den of Pleasure", boss: "Blighted Revulsion (Chaos)", counter: "Run Herald + Wind Dancer + Combat Frenzy." },
+    { key: "blighted crypt", name: "Blighted Crypt (Act 5 — Must Do)", goal: "Heart of the Blight → Gemcrust Skull (+40 Spirit = 100 total).", next: "Den of Pleasure", boss: "Blighted Revulsion (Chaos)", counter: "Run Herald + Wind Dancer + Clarity II + Cannibalism I (save Combat Frenzy for Lvl 58 Charge Regulation)." },
     { key: "oriana's dream", name: "Oriana's Dream (Act 6)", goal: "Kill Oriana → wait ~30s for +2 Skill Book drop.", next: "Nexus of Nightmare", boss: "Oriana (Ele/Phys)", counter: "Don't portal out early." },
     { key: "nexus of nightmare", name: "Nexus of Nightmare (Act 6 Finale)", goal: "Defeat The Beast → +2 Skill Book (24/24) → Endgame Atlas.", next: "Ziggurat Refuge", boss: "The Beast (All Elements)", counter: "75% Ele Res + Shockburst Shards melt." }
   ];
 
-  const STAGES = [
-    { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb. Rapid Shot unlocks at Level 14." },
-    { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0). Tap Galvanic Rounds to chain lightning and Shock rares/bosses. Ascend into Gemling Legionnaire in Act 2 Sekhemas (Lvl 22–26)." },
-    { min: 31, max: 45, act: "Act 3 · Boss Melter (Lvl 31–45)", loop: "Clear with Rapid Shot; on bosses tap Galvanic Rounds (Shock) then unload Shockburst Shards. Add Emergency Reload at Level 41. Lock one Crossbow across Weapon Sets I & II." },
-    { min: 46, max: 64, act: "Act 4–6 · Overdrive Push (Lvl 46–64)", loop: "Share your best Crossbow across Weapon Set I (Rapid Shot) and Set II (Shockburst). Hit 100 base Spirit in Act 5 to run Herald + Wind Dancer + Combat Frenzy." },
-    { min: 65, max: 100, act: "Endgame · Atlas Waystones (Lvl 65+)", loop: "120 Spirit runs Herald + Wind Dancer + Combat Frenzy + Charge Regulation for permanent 0-button overdrive. Switch to Semi-Strict/Strict filter." }
+  const DEFAULT_STAGES = [
+    { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Rapid Shot unlocks at Level 14." },
+    { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0!). At Lvl 22 add Voltaic Mark (W) + Galvanic Rounds (Q, Electrocute + Innervate) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas." },
+    { min: 31, max: 45, act: "Act 3 · 5L Rapid Shot Bossing (Lvl 31–45)", loop: "Clear & boss with 5L Rapid Shot: Voltaic Mark (W) → Galvanic Rounds (Q: Shock+Electrocute) → Emergency Reload (R at Lvl 41) → Rapid Shot! Keep using Rapid Shot on bosses until Shockburst Shards is 5L + 20%Q + WS2." },
+    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "Use 5L Rapid Shot on bosses (Voltaic Mark → Galvanic → Emergency Reload → Rapid Shot) until Shockburst Shards is 5L + 20%Q + WS2! Respect strict Spirit headroom (0 headroom disables multiplier supports) until Lv 58+ Overdrive." },
+    { min: 65, max: 100, act: "Endgame · Human Rhoa Atlas (Lvl 65+)", loop: "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Stack Intricate Crossbow + of Unencumbrance + Corsair Coat + Belmund's Bandolier + Crushing Verdict anoint." }
   ];
+  let STAGES = DEFAULT_STAGES;
 
   const ACTS = [
     { act: "Act 1", items: [
@@ -122,143 +213,124 @@
 
   const REGEXES = [
     { title: "1. Campaign Vendor Check (Every Level-Up)", str: VENDOR_REGEX },
-    { title: "2. Crossbow Upgrade Hunter", str: `crossbow "(% increased physical|adds.*(phys|light)|attack speed|projectile skills)"` },
+    { title: "2. Crossbow Upgrade Hunter", str: `crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|movement speed penalty|leeched as mana|projectile skills)"` },
     { title: "3. Salvage Bench (Quality / Sockets)", str: `"quality:|sockets:"` },
     { title: "4. Safe Endgame Waystones (Lvl 65+)", str: `!"less recovery|cannot leech|temporal chains|less evasion|elemental weakness|penetrates"` },
-    { title: "5. Resistance & Spirit Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to spirit"` }
+    { title: "5. Resistance, Spirit & Mana Leech Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to spirit|leeched as mana"` }
   ];
 
-  const MAIN_TREE_STEPS = [
-    { idx: 1, start: 1, end: 9, dir: "← Go left", title: "Specialised Shots", lvl: "Lvl 1+", hasAttr: true,
-      benefit: "+20% Crossbow Damage & +15% Bolt Speed",
-      hint: "Take the left exit from Mercenary Start, curve down-left to center, then dip into Specialised Shots." },
-    { idx: 2, start: 10, end: 12, dir: "↖ Branch left", title: "Backup Plan", lvl: "Lvl 1+", hasAttr: true,
-      benefit: "+20% Armour & Evasion (+40% reactive defence)",
-      hint: "From the mid-left highway bend, branch left and up into Backup Plan." },
-    { idx: 3, start: 13, end: 16, dir: "↓ Straight down", title: "Adrenaline Rush", lvl: "Lvl 1+", hasAttr: true,
-      benefit: "+8% Attack Speed & +4% Move Speed on Kill",
-      hint: "Below Specialised Shots, follow the center spine straight down into Adrenaline Rush." },
-    { idx: 4, start: 17, end: 22, dir: "← Far left", title: "Voracious", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "+15% Attack Speed while Leeching Life",
-      hint: "From the Backup Plan junction, head far left into the Life Leech wheel." },
-    { idx: 5, start: 23, end: 25, dir: "↗ Inner left", title: "Fortifying Blood", lvl: "Lvl 15+", hasAttr: false,
-      benefit: "+15% Life Leeched & +40% Defences while Leeching",
-      hint: "Quick 3-point grab right inside the left bend next to Backup Plan." },
-    { idx: 6, start: 26, end: 31, dir: "→ Go right", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "+40% Crossbow Reload Speed",
-      hint: "From Adrenaline Rush, head right along the lower highway into the Reload wheel." },
-    { idx: 7, start: 32, end: 43, dir: "↓ Bottom-right", title: "Reusable Ammo, Jewel & Efficient Loading", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "30% free bolts, Jewel Socket, +15% Reload & 30% instant reload",
-      hint: "Go straight down the center spine to the bottom, turn right through Reusable Ammo → Jewel Socket → Reload → Efficient Loading." },
-    { idx: 8, start: 44, end: 48, dir: "↙ Below Voracious", title: "Combat Prowess", lvl: "Lvl 35+", hasAttr: true,
-      benefit: "+12% Skill Speed on Frenzy Charge consume",
-      hint: "Head down-left below Voracious into the Frenzy Charge wheel." },
-    { idx: 9, start: 49, end: 62, dir: "↗ Cross right", title: "Blur, Honed Instincts & Catlike Agility", lvl: "Lvl 35+", hasAttr: true,
-      benefit: "+6% Attack Speed, +4% Move Speed, less firing penalty",
-      hint: "Cross up-right from the upper center spine into the Ranger speed cluster." },
-    { idx: 10, start: 63, end: 75, dir: "→ Far right", title: "Precision Salvo & Freedom of Movement", lvl: "Lvl 35+", hasAttr: true,
-      benefit: "+6% Attack Speed, +3% Move Speed, -5% firing penalty",
-      hint: "Continue far right through Ranger for attack speed, evasion, and Escape Velocity." },
-    { idx: 11, start: 76, end: 82, dir: "↗ Top-right", title: "Agile Succession", lvl: "Lvl 35+", hasAttr: true,
-      benefit: "+6% Attack Speed & +30% Evasion on Hit",
-      hint: "Branch up-right off the Ranger highway into Agile Succession." },
-    { idx: 12, start: 83, end: 90, dir: "↘ Lower-right", title: "Forces of Nature", lvl: "Lvl 35+", hasAttr: true,
-      benefit: "15% Elemental Resistance Penetration",
-      hint: "Continue right past Rapid Reload into the Elemental Attack wheel." },
-    { idx: 13, start: 91, end: 94, dir: "↓ Left-mid", title: "Cruel Methods & Jewel Socket", lvl: "Lvl 35+", hasAttr: false,
-      benefit: "+40% Armour Break + Attack/Reload Jewel Socket",
-      hint: "Drop straight down below the left highway to grab Cruel Methods and your Jewel Socket." }
+  const DEFAULT_MAIN_TREE_STEPS = [
+    { idx: 1, start: 1, end: 5, dir: "→ Go right-down", title: "MercStart Projectile Wing & Remorseless", lvl: "Lvl 1+", hasAttr: false,
+      benefit: "+51% Projectile Damage, +30% Stun Buildup & +5 Str/Dex right from Level 1!",
+      hint: "Take the RIGHT Projectile exit from Mercenary Start through Remorseless (NEVER the empty left defence exit!)." },
+    { idx: 2, start: 6, end: 13, dir: "↓ Center spine", title: "Specialised Shots & Ricochet", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+20% Crossbow Dmg, +15% Bolt Speed, +15% Proj Dmg & terrain Chain",
+      hint: "Step down from Remorseless onto the center spine into Specialised Shots and Ricochet. Put your first 7 Attribute nodes into +5 Strength!" },
+    { idx: 3, start: 14, end: 21, dir: "↓↙ Speed & Defence", title: "Adrenaline Rush & Backup Plan", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+8% Attack Speed & +4% Move Speed on Kill + 20% Arm/Eva (+40% reactive)",
+      hint: "Drop down into Adrenaline Rush for clear speed, then branch left into Backup Plan for campaign tankiness." },
+    { idx: 4, start: 22, end: 34, dir: "↙↘ High-Value Damage", title: "Blazing Arms & Careful Aim", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+32% Fire/Attack Dmg, +50% wheel Proj Dmg & 100% Boss Hit Chance!",
+      hint: "Grab Blazing Arms (huge for 60%-Fire Rapid Shot) and the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity!" },
+    { idx: 5, start: 35, end: 40, dir: "→ Lower-right Reload", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+70% total Crossbow Reload Speed on wheel",
+      hint: "Head right below Adrenaline Rush along the lower highway into Rapid Reload." },
+    { idx: 6, start: 41, end: 51, dir: "↓ Bottom Crossbow", title: "Reusable Ammo & Full Salvo", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "30% free bolts + Full Salvo (+25% Crossbow Dmg per ammo type fired!)",
+      hint: "Follow the bottom highway into Reusable Ammunition, then loop up into Full Salvo (+50–75% Dmg!)." },
+    { idx: 7, start: 52, end: 54, dir: "↘ Jewel & Instant Reload", title: "Jewel Socket #1 & Efficient Loading", lvl: "Lvl 15+", hasAttr: false,
+      benefit: "Jewel Socket #1 + 30% chance for INSTANT reload",
+      hint: "Open Jewel Socket #1 (Attack/Reload Speed or 2% Mana on Kill Emerald!) and finish Efficient Loading." },
+    { idx: 8, start: 55, end: 64, dir: "↗ Human Rhoa Core", title: "Blur, Catlike Agility, 2× AS & Afterimage", lvl: "Lvl 35–51", hasAttr: true,
+      benefit: "+6% AS, +4% MS, -8% firing move penalty & +60% Eva on Hit (+47% eHP!)",
+      hint: "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage! (Exact 64-pt Lv 51 Champion!)" },
+    { idx: 9, start: 65, end: 76, dir: "→ Far-right Ranger", title: "Freedom of Movement, Escape Velocity & Vile Wounds", lvl: "Lvl 52+", hasAttr: true,
+      benefit: "-5% firing move penalty, +3% Move Speed, +50% Eva & +33% Hit Dmg vs Ailments",
+      hint: "Continue right through Ranger for Freedom of Movement, Escape Velocity, and Vile Wounds." },
+    { idx: 10, start: 77, end: 81, dir: "↙ Lv 58 Overdrive", title: "Combat Prowess (Take AT Lv 58!)", lvl: "Lvl 58+", hasAttr: true,
+      benefit: "+12% Skill Speed for 8s on Frenzy consume — unlocks WITH Charge Regulation!",
+      hint: "Only allocate this AT Level 58+ once Combat Frenzy + Charge Regulation (120 Spirit) are turned ON together!" },
+    { idx: 11, start: 82, end: 89, dir: "↘ Endgame Ele Pen", title: "Forces of Nature (Act 6 / Maps)", lvl: "Lvl 58+", hasAttr: true,
+      benefit: "15% Elemental Resistance Penetration (huge vs 30–50% res Map/Pinnacle bosses!)",
+      hint: "Head right past Rapid Reload into Forces of Nature right as you enter high-resistance Act 6 & Atlas Map bosses." },
+    { idx: 12, start: 90, end: 101, dir: "↗ Endgame Speed & Immune", title: "Precision Salvo, Shock Immunity & Unexpected Finesse", lvl: "Lvl 65+", hasAttr: false,
+      benefit: "+12% wheel Attack Speed, permanent Shock Immunity & +20% Moving Acc/Dmg",
+      hint: "Finish Precision Salvo, Crystallised Immunities (free Shock Immunity with Green supports!), and Unexpected Finesse (cancels Spray and Pray!)." }
   ];
+  let MAIN_TREE_STEPS = DEFAULT_MAIN_TREE_STEPS;
 
-  const ASC_TREE_STEPS = [
+  const DEFAULT_ASC_TREE_STEPS = [
     { idx: 1, start: 1, end: 2, dir: "→ Act 2 Trial", title: "Gem Studded", lvl: "Lvl 22–26", hasAttr: false,
-      benefit: "40% less Move Speed Penalty while firing (keep Green supports highest)",
+      benefit: "40% LESS Move Speed Penalty while firing (keep Green supports highest — or tie Green=Blue for -30% Skill Cost too!)",
       hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right." },
     { idx: 2, start: 3, end: 4, dir: "↗ Act 3 Trial", title: "Integrated Efficiency", lvl: "Lvl 38+", hasAttr: false,
-      benefit: "+6% Skill Speed per connected Green Support (+30% on Rapid Shot)",
+      benefit: "+6% Skill Speed (APS & Reload!) per Green support, +20% inc Dmg per Red support",
       hint: "Beat 4-round Temple of Chaos and continue up-right." },
     { idx: 3, start: 5, end: 6, dir: "← 3rd Trial", title: "Essence of Virtue", lvl: "Lvl 55+", hasAttr: false,
-      benefit: "Grants free 0-Spirit Virtuous Barrier defensive shield",
-      hint: "Beat 3-Floor Sekhemas and take the left branch from Gemling Start." },
+      benefit: "Run Virtuous Barrier BARE (0 Spirit) for Life/Eva/Arm Motes (do NOT put Clarity/Vitality in it!)",
+      hint: "Beat 3-Floor Sekhemas and take the left branch (required prerequisite for Trial 4!)." },
     { idx: 4, start: 7, end: 8, dir: "↖ 4th Trial", title: "Advanced Thaumaturgy", lvl: "Lvl 70+", hasAttr: false,
-      benefit: "Gem Quality grants Rapid Shot +20%+ more Attack Speed",
-      hint: "Beat 4-Floor Sekhemas and finish up-left." }
+      benefit: "20%Q Rapid Shot gains +24% MORE AS, 20%Q Shockburst gets 3-bolt clip, 20%Q Voltaic Mark grants +42% Extra Light!",
+      hint: "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex if not 20%Q yet)." }
   ];
+  let ASC_TREE_STEPS = DEFAULT_ASC_TREE_STEPS;
 
-  const LEVEL_UPGRADE_ROADMAP = [
+  const DEFAULT_LEVEL_UPGRADE_ROADMAP = [
     {
-      minLvl: 14, maxLvl: 17, label: "Lvl 14", title: "Minigun Online (Tier 5 Uncut Gems)",
+      minLvl: 14, maxLvl: 19, label: "Lvl 14", title: "Minigun Online (Tier 5 Uncut Gems · 30 Spirit)",
       items: [
-        { id: "up_14_rapid", kind: "skill", head: "Cut Rapid Shot (Tier 5 Uncut Gem · Right-Click)", note: "Main full-auto clear skill (never overheats in 1.0). Link: Rapid Attacks I (Green) + Ammo Conservation (Green)." },
-        { id: "up_14_galv", kind: "skill", head: "Cut Galvanic Rounds (Tier 5 Uncut Gem · Q)", note: "Chains lightning & applies Shock on packs/bosses. Link: Chain II (Green). Retire Permafrost/Frag/Frost Bomb." },
-        { id: "up_14_hot", kind: "spirit", head: "Turn ON Herald of Thunder (30 Spirit — Act 1 Freythorn)", note: "Link: Precision II (Green) for free Accuracy + Green support count." }
+        { id: "up_14_rapid", kind: "skill", head: "Cut Rapid Shot (Tier 5 · RMB · Set I)", note: "Link: Rapid Attacks I (T1 G) + Elemental Armament I (T1 R) + Ammo Conservation I (T2 G, swap to Fresh Clip at Lvl 20!). NEVER use Streamlined Rounds (-50% LESS Dmg) or Momentum (0% on non-channel Rapid Shot)!" },
+        { id: "up_14_galv", kind: "skill", head: "Cut Galvanic Rounds (Tier 5 · Q · Set II)", note: "Link: Innervate (T1 G — +25% Added Lightning buff for 5s on Shock!). Retire Permafrost/Frag/Frost Bomb." },
+        { id: "up_14_hot", kind: "spirit", head: "Turn ON Herald of Thunder (30/30 Spirit — Act 1 Freythorn)", note: "Link: Lightning Attunement (T1 G · 0 Spirit!). Add Clarity I (+10 Sp) only once gear gives +10 Spirit." }
       ]
     },
     {
-      minLvl: 18, maxLvl: 19, label: "Lvl 18", title: "Spirit Defence Buff",
+      minLvl: 20, maxLvl: 30, label: "Lvl 20–22", title: "Voltaic Mark Burst + 1st Ascendancy (30 Spirit)",
       items: [
-        { id: "up_18_wind", kind: "spirit", head: "Cut Wind Dancer (30 Spirit — active at 60 Spirit)", note: "Link: Pin (Green). Turn ON once you hit 60 Spirit (Act 3 Azak Bog skull or +30 Spirit on Chest/Amulet)." }
+        { id: "up_20_fc", kind: "support", head: "Rapid Shot: Swap Ammo Conservation I → Fresh Clip (T2 R · 0% Mana)", note: "Covers your full 100-bolt clip for 8s after reloading! Never pair Ammo Conservation + Fresh Clip together (-7% DPS anti-synergy)." },
+        { id: "up_22_vm", kind: "skill", head: "Cut Voltaic Mark (Tier 7 · W/T) + Electrocute (T2 G on Galvanic)", note: "Link Voltaic Mark: Mark of Siphoning I (T1 B · +8% Phys Mana Leech!) + Prolonged Duration I (T1 R). Boss Electrocute grants +30% Gain as Extra Lightning for 10s (+35% MORE Boss DPS)!" },
+        { id: "up_22_asc1", kind: "asc", head: "Trial of the Sekhemas → Gemling: Gem Studded (2/8)", note: "Keep Green supports highest for 40% LESS firing Move Penalty!" }
       ]
     },
     {
-      minLvl: 20, maxLvl: 23, label: "Lvl 20–22", title: "Core Supports + 1st Ascendancy",
+      minLvl: 31, maxLvl: 34, label: "Lvl 31", title: "5L Rapid Shot Bossing + Wind Dancer (60/60 Spirit!)",
       items: [
-        { id: "up_20_sups", kind: "support", head: "Add Momentum + Streamlined Rounds to Rapid Shot", note: "Both Green supports! Also add Pierce II (Green) to Galvanic Rounds and Blind (Green) to Wind Dancer." },
-        { id: "up_22_asc1", kind: "asc", head: "Trial of the Sekhemas → Gemling: Gem Studded (2/8)", note: "Keep Green supports ≥ Red & Blue for 40% less Move Speed Penalty while firing (tie Green = Blue for -30% Mana Cost too!)." }
+        { id: "up_31_shockburst", kind: "skill", head: "Cut Shockburst Shards (Tier 9 · E · Level in background + 20%Q FIRST!)", note: "Keep using 5L Rapid Shot on bosses (Voltaic Mark → Galvanic → Emergency Reload → Rapid Shot) until Shockburst Shards is 5L + 20%Q + WS2! NEVER put Fresh Clip on 1-bolt Shockburst." },
+        { id: "up_31_wind", kind: "spirit", head: "Turn ON Wind Dancer (30 Sp → 60/60 Spirit via Act 3 Azak Bog!)", note: "Link Pin (T1 G · 0 Sp). Only add Surprise Attack (110% mult = +3 Sp!) once you have ≥3 Spirit headroom — socketing it at 0 headroom disables Wind Dancer!" },
+        { id: "up_31_4link", kind: "gear", head: "Act 3 Sandswept Marsh: Free Lesser Jeweller's (4-Link)", note: "4-Link #1 Rapid Shot (carries bosses through Lv 64!), #2 Shockburst Shards. Hunt Alloy Crossbow (-10–15% firing penalty!) & lock it to Sets I & II." }
       ]
     },
     {
-      minLvl: 24, maxLvl: 29, label: "Lvl 24–26", title: "Electrocute + Combat Frenzy",
+      minLvl: 35, maxLvl: 44, label: "Lvl 35–41", title: "2nd Ascendancy + Emergency Reload + Mana Sustain",
       items: [
-        { id: "up_24_elec", kind: "support", head: "Add Electrocute (Green) + Lasting Shock (Green) to Galvanic Rounds", note: "Stun-locks rares/bosses and feeds Frenzy Charges automatically." },
-        { id: "up_26_frenzy", kind: "spirit", head: "Cut Combat Frenzy (30 Spirit — active at 90 Spirit)", note: "Link: Twofold (Green). Auto-generates Frenzy Charges from Electrocute & Wind Dancer Pin." }
+        { id: "up_35_sustain", kind: "support", head: "Only add Clarity I (+10 Sp) / Cannibalism I (+15 Sp) when Spirit headroom allows!", note: "Upgrade Voltaic Mark → Prolonged Duration II (T3 R). 5-Link Rapid Shot FIRST (Greater Jeweller's → Mobility T3 G, or swap Ele Armament → Efficiency I/II if burning mana faster than boss recovery)." },
+        { id: "up_38_asc2", kind: "asc", head: "Act 3 Temple of Chaos → Integrated Efficiency (4/8)", note: "+6% Skill Speed (APS & Reload!) per Green support + 20% inc Dmg per Red support!" },
+        { id: "up_41_reload", kind: "skill", head: "Cut Emergency Reload (Tier 11 · R) + Cooldown Recovery I (T3 G · 0 Sp)", note: "Lv 31–64 Boss loop: Voltaic Mark (W) → Galvanic (Q) → Emergency Reload (R) → 5L Rapid Shot! (Switch to Shockburst on bosses once 5L + 20%Q + WS2. Second Wind is illegal on Instant skills.)" }
       ]
     },
     {
-      minLvl: 30, maxLvl: 34, label: "Lvl 30–31", title: "Boss Melter Unlocked (Tier 9 Uncut Gem!)",
+      minLvl: 45, maxLvl: 54, label: "Lvl 45–51", title: "Act 4–5 Human Rhoa Power Spike (95–100 Spirit)",
       items: [
-        { id: "up_31_shockburst", kind: "skill", head: "Cut Shockburst Shards (Tier 9 Uncut Skill Gem · Bind to E)", note: "Huge single-target boss melter! Boss combo: tap Q (Galvanic Rounds) to Shock → hold E (Shockburst Shards) point-blank." },
-        { id: "up_31_sb_sups", kind: "support", head: "Link Shockburst Shards: Rapid Attacks I (G) + Fresh Clip (R) + Primal Armament II (R)", note: "If you still have 3 links, start with Rapid Attacks I + Fresh Clip, then add Primal Armament II once 4-linked." },
-        { id: "up_30_exp", kind: "support", head: "Add Lightning Exposure (G) to Galvanic Rounds & Nimble Reload (G) to Rapid Shot", note: "Lightning Exposure strips boss Lightning Resistance before you unload Shockburst Shards!" },
-        { id: "up_31_4link", kind: "gear", head: "Act 3 Sandswept Marsh (Hanging Tree): Free Lesser Jeweller's Orb", note: "4-link order: #1 Rapid Shot first, #2 Shockburst Shards second. Keep Green supports highest for Gem Studded!" }
+        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Starvation fix: swap Elemental Armament II → Efficiency I (-30%) or Efficiency II (-40%) in-place on Rapid Shot until Ring/Glove Physical Mana Leech covers Rapid Shot's real Mana/s!" },
+        { id: "up_45_anoint", kind: "gear", head: "Budget Campaign Anoint: Heavy Ammunition (Guilt + Greed + Greed) & Chase Belt: Belmund's Bandolier", note: "Check ilvl 55+ Crossbows for suffix 'of Unencumbrance' (-10–20% firing penalty). Push 20%Q on Shockburst Shards FIRST, then Voltaic Mark!" }
       ]
     },
     {
-      minLvl: 35, maxLvl: 37, label: "Lvl 35", title: "Mid-Campaign Supports & Death Rush Ring",
+      minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120–126 Spirit Overdrive!",
       items: [
-        { id: "up_35_sups", kind: "support", head: "Add Nimble Reload (G) to Shockburst Shards & Culling Strike (G) to Combat Frenzy", note: "Nimble Reload keeps Fresh Clip stacked; Culling Strike adds another Green support." },
-        { id: "up_35_ring", kind: "gear", head: "Optional BIS Ring unlocked: Death Rush (Emerald Ring)", note: "Grants permanent Onslaught on Kill (+20% Skill Speed + 10% Move Speed) + 5% Phys Life Leech!" }
+        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Upgrade Shockburst → Rapid Attacks II (T4 G) & Voltaic Mark → Mark of Siphoning II (T4 B). 6L Rapid Shot: Fork (T3 G)." },
+        { id: "up_58_charge", kind: "spirit", head: "AT Lvl 58 + 120+ Spirit: Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "4×30 = 120 Spirit base. Note: Charge Profusion I/II is a 120% Spirit multiplier (+6 Sp on Combat Frenzy = 36 Sp), so you need 126+ Spirit (or 129+ with Surprise Attack on Wind Dancer) before socketing it!" }
       ]
     },
     {
-      minLvl: 38, maxLvl: 44, label: "Lvl 38–41", title: "2nd Ascendancy + Emergency Reload Burst",
+      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Human Rhoa BIS, Trial 4 & Crushing Verdict",
       items: [
-        { id: "up_38_asc2", kind: "asc", head: "Act 3 Temple of Chaos (4-Round Ultimatum) → Integrated Efficiency (4/8)", note: "+6% Skill Speed per connected Green Support (+30% Skill Speed on 5-Green Rapid Shot!)." },
-        { id: "up_41_reload", kind: "skill", head: "Cut Emergency Reload (Bind to R) + Second Wind (Green)", note: "Boss burst button: tap Q (Shock) → tap R (Empowered instant reload) → hold E (Shockburst Shards)!" }
-      ]
-    },
-    {
-      minLvl: 45, maxLvl: 54, label: "Lvl 45", title: "Tier II Support Gem Upgrades",
-      items: [
-        { id: "up_45_rapid", kind: "support", head: "Upgrade Rapid Shot supports → Rapid Attacks II (G) + Ammo Conservation II (G)", note: "Direct Tier II upgrades to your main clearing minigun." },
-        { id: "up_45_extra", kind: "support", head: "Add Close Combat II (G) to Shockburst Shards & Cannibalism II (R) to Herald of Thunder", note: "Huge point-blank boss multiplier + passive Life on Kill sustain." }
-      ]
-    },
-    {
-      minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120-Spirit Overdrive",
-      items: [
-        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) + Rapid Attacks II on Shockburst", note: "Unlocks 0-Spirit Virtuous Barrier — socket free Clarity II (Blue) + Vitality II (Red) inside it!" },
-        { id: "up_58_charge", kind: "spirit", head: "Cut Charge Regulation (30 Spirit — 120 Spirit total) + Herbalism II (Red)", note: "Consumes Combat Frenzy charges automatically for permanent 0-button Skill Speed + Combat Prowess!" }
-      ]
-    },
-    {
-      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Tier III, Weapon Lock & Falcon Technique",
-      items: [
-        { id: "up_65_t3", kind: "support", head: "Upgrade Shockburst → Rapid Clip (Fresh Clip II) + Elemental Confluence (Primal Armament III)", note: "Also upgrade Emergency Reload → Second Wind II and push Rapid Shot to 20% Quality (for 4th Ascendancy)." },
-        { id: "up_65_lock", kind: "gear", head: "Right-Click Lock Crossbow to Sets I & II + Anoint Falcon Technique on Amulet", note: "1 Crossbow drives both Rapid Shot (Set I) and Shockburst (Set II); Falcon Technique adds +1% AS per 20 Dex!" }
+        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G) on Combat Frenzy. Keep Fresh Clip (8s) on Rapid Shot unless 25+ APS!" },
+        { id: "up_70_end", kind: "gear", head: "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Corsair Coat + Crushing Verdict Anoint", note: "Crushing Verdict (Envy+Suffering+Ire) beats nerfed Falcon Technique by +7.7%! Socket Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET. Optional Chase: Constricting Command (-4 Surrounded)!" }
       ]
     }
   ];
+  let LEVEL_UPGRADE_ROADMAP = DEFAULT_LEVEL_UPGRADE_ROADMAP;
 
   // =========================================================================
   // PERSISTED STATE & RUNTIME GLOBALS
@@ -270,26 +342,43 @@
   const hasLocalAscAllocated = !!(rawSaved && typeof rawSaved.ascAllocatedCount === "number");
 
   let state = {
-    level: 15, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "tree", actFilter: "ALL", hideDone: false,
-    tradeBudget: "15ex", advisorView: "top",
+    level: 1, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "overview", actFilter: "AUTO", hideDone: false,
+    tradeBudget: "15ex", advisorView: "slots", advisorShowAllSlots: false, inspectorTab: "compare",
+    buildProfile: "arc_v2", coopArchetype: "minion_witch", onboardingDismissed: false,
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
-    allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0,
+    allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0, freeformNodeIds: [],
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
     zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
   };
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
+  if (!Array.isArray(state.freeformNodeIds)) state.freeformNodeIds = [];
+  state.freeformNodeIds = [...new Set(state.freeformNodeIds.map(String).filter(Boolean))];
   if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
   if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
-  if (!["any", "5ex", "15ex", "1div"].includes(state.tradeBudget)) state.tradeBudget = "15ex";
-  if (!["top", "all", "uniques"].includes(state.advisorView)) state.advisorView = "top";
+  if (!["any", "5ex", "15ex", "50ex", "1div"].includes(state.tradeBudget)) state.tradeBudget = "15ex";
+  // Migrate legacy 6-tab advisorView keys cleanly to v6.0 4-tab model
+  if (state.advisorView === "top") { state.advisorView = "slots"; state.advisorShowAllSlots = false; }
+  else if (state.advisorView === "all") { state.advisorView = "slots"; state.advisorShowAllSlots = true; }
+  else if (state.advisorView === "runes" || state.advisorView === "anoints") { state.advisorView = "augments"; }
+  if (!["slots", "market", "uniques", "augments"].includes(state.advisorView)) state.advisorView = "slots";
+  if (!["compare", "price", "craft"].includes(state.inspectorTab)) state.inspectorTab = "compare";
+  if (!["arc_v2", "imported", "freeform"].includes(state.buildProfile) && !String(state.buildProfile || "").startsWith("guide:")) state.buildProfile = "arc_v2";
+  state.coopArchetype = normalizeCoopArchetypeKey(state.coopArchetype);
+  if (!["overview", "tree", "skills", "gear"].includes(state.activeTab)) state.activeTab = "overview";
+  if (state.actFilter === "ALL" && !rawSaved?.actFilterUserChosen) state.actFilter = "AUTO";
+  const DEFAULT_MAIN_TARGET = 101;
   if (!Array.isArray(state.allocatedOrders)) {
-    const n = Math.max(0, Math.min(94, Number(state.allocatedCount) || 0));
+    const n = Math.max(0, Math.min(DEFAULT_MAIN_TARGET, Number(state.allocatedCount) || 0));
     state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
   } else {
-    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 94))].sort((a, b) => a - b);
+    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= DEFAULT_MAIN_TARGET))].sort((a, b) => a - b);
     state.allocatedCount = state.allocatedOrders.length;
   }
   if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
+  if (state.equippedGear.Charm1 && !state.equippedGear.Charms) {
+    state.equippedGear.Charms = state.equippedGear.Charm1;
+    delete state.equippedGear.Charm1;
+  }
   if (state.equippedXbow && !state.equippedGear.Weapon) state.equippedGear.Weapon = state.equippedXbow;
 
   let isLocalBridge = false;
@@ -339,6 +428,26 @@
     });
   }
   let scanMode = false;
+  let scanSessionSeq = new Map();
+  let scanSessionCounter = 0;
+  function setScanModeState(nextVal) {
+    const prev = scanMode;
+    scanMode = !!nextVal;
+    if (scanMode && !prev) {
+      scanSessionSeq.clear();
+      scanSessionCounter = 0;
+    }
+    const btn = document.getElementById("toggleScanModeBtn");
+    if (btn) {
+      btn.textContent = scanMode ? "Scan (F6): ON" : "Scan (F6): OFF";
+      btn.classList.toggle("active", scanMode);
+    }
+    const syncBtn = document.getElementById("syncToggleScanBtn");
+    if (syncBtn) {
+      syncBtn.textContent = scanMode ? "F6 Sweep: ON" : "F6 Sweep: OFF";
+      syncBtn.classList.toggle("active", scanMode);
+    }
+  }
   let lastItemAlertUntil = 0;
   let liveBuildData = null;
   let liveTreeData = null;
@@ -353,9 +462,529 @@
   let lastEarnedRendered = null;
   let lastAllocRendered = null;
   let pobImportState = null; // { nodes: Set<string>, nodeNames: {}, level, className, ascendClassName, specTitle }
+  let pobImportedGear = {}; // H1: parsed equippedGearRaw fallback from imported PoB2 share code
   let hoveredRoadmapStepIdx = null;
-  let showTreeStatsDrawer = false;
-  let showPobDiffDrawer = false;
+  let lastCustomSkillsSig = "";
+  let pobCfgReqSeq = 0;
+  let hudMoveMode = false;
+  let lastTreeDirectiveSig = "";
+  let lastTelemetrySig = "";
+  let showNonMercGuideRef = false;
+  let pobSkillsAutoOpenedNonMerc = false;
+  // v6.0 Sync Center, OAuth, Local PoB2 Watcher, Tools Drawer & Authoritative Gear Rev
+  let syncCenterOpen = false;
+  let toolsDrawerOpen = false;
+  let toolsDrawerTab = "utilities";
+  let pobConfigOpen = false;
+  let syncStatusData = null;
+  let oauthStatusData = null;
+  let oauthCharacters = [];
+  let oauthLoginPollTimer = null;
+  let pobWatcherData = null;
+  let activeClipCandidate = null;
+  let dismissedClipCandidate = "";
+  let canvasDiffDismissed = false;
+  let canvasDiffExpanded = false;
+  let lastServerStateRev = -1;
+  let lastServerGearSig = "";
+  let overviewZoneOverrideKey = null;
+
+  // Omen v7.0 Runtime State (Craft Lab, Waystone Builder, Economy Popover, ROI Ledger, Guide Packs, Chat Macros)
+  let lastAppliedPobImportHash = "";
+  let lastMirroredItemSig = "";
+  let lastSyncCompletedAt = Date.now();
+  let skillsViewFilter = "all";
+  let skillsRailTab = "links";
+  let skillsSearchQuery = "";
+  let treeTopAnointCache = null; // { sig, advisor }
+  let treeTopAnointLoadingSig = "";
+  let treeTopAnointFailedSig = "";
+  let overviewSlotWeightsFetchSig = "";
+  let economyPopoverOpen = false;
+  let economyActiveCat = "currency";
+  let economyRatesCache = {};
+  let economyRatesLoading = false;
+  let economyError = "";
+  let waystoneProfileData = null;
+  let waystoneWantCatalog = [];
+  let waystoneF10Slots = [];
+  let waystoneBuilderMode = "waystones";
+  let waystoneBuilderCustomRegex = null;
+  let waystoneLoading = false;
+  let waystoneError = "";
+  let roiSessionData = null;
+  let roiDefaultMapCostEx = 2;
+  let roiLoading = false;
+  let roiError = "";
+  let dumpStageActive = false;
+  let activeGuidePack = null;
+  let installedGuidePacks = [];
+  let chatMacrosDraft = [];
+  let chatMacrosLoading = false;
+  let chatMacrosError = "";
+  let craftLabCache = { key: "", data: null, loading: false, error: "" };
+  let craftLabUi = { pool: "all", minIlvl: 0, tag: "", sort: "impact", expanded: new Set(), preview: null, previewLoadingId: "" };
+  let userManuallyToggledMercFilters = false;
+  let omenRingUid = 0;
+
+  function hasActiveGuidePack() {
+    return !!(activeGuidePack && activeGuidePack.id);
+  }
+  function isCustomGuidePackActive() {
+    return !!(activeGuidePack && activeGuidePack.id && activeGuidePack.id !== "arc_overdrive_v2_gemling");
+  }
+  function getFreeformNodeSet() {
+    return new Set(Array.isArray(state.freeformNodeIds) ? state.freeformNodeIds.map(String) : []);
+  }
+  function formatSafeGuideText(raw) {
+    let s = escHtml(raw == null ? "" : String(raw));
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>");
+    s = s.replace(/`([^`\n]+)`/g, "<code>$1</code>");
+    return s;
+  }
+
+  function getPobSyncSig() {
+    const h = (pobEngineStatus && pobEngineStatus.stateHash) || "init";
+    const g = Number((pobEngineStatus && pobEngineStatus.reloadGen) || 0);
+    return `${h}|${g}`;
+  }
+
+  function renderEmotionChipHtml(emotionName) {
+    const raw = String(emotionName || "").trim();
+    const base = raw.replace(/^distilled\s+/i, "").trim() || "Greed";
+    const icons = window.ICONS || window.ARC_ICONS || {};
+    const crystalSvg = typeof icons.emotionCrystal === "function"
+      ? icons.emotionCrystal(base)
+      : `<svg class="omen-emotion-crystal-svg" viewBox="0 0 14 14" width="13" height="13" fill="none" aria-hidden="true"><path d="M7 1L12.5 7L7 13L1.5 7L7 1Z" fill="#c89e4f" stroke="#e8c57b" stroke-width="0.9"/></svg>`;
+    const label = `Distilled ${base}`;
+    return `<span class="omen-emotion-chip" title="${escHtml(label)}">${crystalSvg}<span>${escHtml(label)}</span></span>`;
+  }
+
+  // Reusable PoE 2 Wraeclast Ring Gauge SVG
+  // Default: Burnished Gold (#e8c57b) -> Arcane Sapphire (#5b9ee6)
+  // Supports danger:true (Crimson #c94a4a), tone:"health-good" (Gold -> Emerald #48a870), tone:"health-warn" (Amber -> Crimson)
+  function renderRingGaugeHtml({ pct = 0, valueText = "0", subText = "", size = 100, idSuffix = "", large = false, danger = false, tone = "" } = {}) {
+    const safePct = Number.isFinite(Number(pct)) ? Math.max(0, Math.min(100, Number(pct))) : 0;
+    const isLg = Boolean(large) || (Number.isFinite(Number(size)) && Number(size) >= 126);
+    const dim = isLg
+      ? (Number.isFinite(Number(size)) && Number(size) >= 120 ? Number(size) : 132)
+      : (Number.isFinite(Number(size)) && Number(size) >= 48 ? Number(size) : 100);
+    const strokeW = isLg ? 7.5 : Math.max(6, Math.round(dim * 0.072));
+    const r = Math.max(16, (dim / 2) - 9);
+    const cx = dim / 2;
+    const cy = dim / 2;
+    const circ = 2 * Math.PI * r;
+    const dashOffset = circ * (1 - safePct / 100);
+    const uid = `omenRg_${idSuffix || (++omenRingUid)}`;
+
+    const isDanger = Boolean(danger) || tone === "danger";
+    const gradStops = isDanger
+      ? [
+          { off: "0%", col: "#e38686" },
+          { off: "48%", col: "#c94a4a" },
+          { off: "100%", col: "#993232" }
+        ]
+      : (tone === "health-good"
+        ? [
+            { off: "0%", col: "#e8c57b" },
+            { off: "46%", col: "#c89e4f" },
+            { off: "100%", col: "#48a870" }
+          ]
+        : (tone === "health-warn"
+          ? [
+              { off: "0%", col: "#e3a64b" },
+              { off: "54%", col: "#cc763b" },
+              { off: "100%", col: "#c94a4a" }
+            ]
+          : [
+              { off: "0%", col: "#e8c57b" },
+              { off: "46%", col: "#c89e4f" },
+              { off: "100%", col: "#5b9ee6" }
+            ]));
+
+    // Smart unit split ("51 / 72 pts" or "63 / 30 Sp") prevents stroke overlap & preserves crisp typography
+    const rawVal = String(valueText == null ? "0" : valueText);
+    const unitMatch = rawVal.match(/^(.+?)\s+(pts|Sp|%)$/i);
+    const valFontSize = isLg
+      ? (rawVal.length > 10 ? 15 : 17)
+      : Math.max(13, Math.round(dim * 0.165));
+    const unitFontSize = Math.max(10, Math.round(valFontSize * 0.68));
+    const subFontSize = isLg ? 10.5 : Math.max(9.5, Math.round(dim * 0.095));
+    const valColor = isDanger
+      ? "#e89494"
+      : (tone === "health-good" ? "#e8c57b" : (tone === "health-warn" ? "#e3a64b" : "var(--gold-bright,#e8c57b)"));
+    const formattedValHtml = unitMatch
+      ? `<span class="omen-ring-num">${escHtml(unitMatch[1])}</span><span class="omen-ring-unit" style="font-size:${unitFontSize}px;font-weight:500;color:var(--text-2,#b5afa4);margin-left:2px;">${escHtml(unitMatch[2])}</span>`
+      : escHtml(rawVal);
+
+    return `<div class="omen-ring-gauge${isLg ? " is-lg" : ""}${isDanger ? " is-overcap" : ""}" style="width:${dim}px;height:${dim}px;position:relative;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+      <svg class="omen-ring-svg-el" viewBox="0 0 ${dim} ${dim}" width="${dim}" height="${dim}" fill="none" aria-hidden="true" style="display:block;overflow:visible;">
+        <defs>
+          <linearGradient id="${uid}_grad" x1="12%" y1="8%" x2="88%" y2="92%">
+            ${gradStops.map(s => `<stop offset="${s.off}" stop-color="${s.col}"/>`).join("")}
+          </linearGradient>
+          <filter id="${uid}_glow" x="-28%" y="-28%" width="156%" height="156%">
+            <feGaussianBlur stdDeviation="2.2" result="blur"/>
+            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+          </filter>
+        </defs>
+        <circle cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" stroke="rgba(232,197,123,0.12)" stroke-width="${strokeW}" fill="rgba(10,12,16,0.72)"/>
+        <circle cx="${cx}" cy="${cy}" r="${(r - strokeW * 0.64).toFixed(2)}" stroke="${isDanger ? "rgba(201,74,74,0.22)" : "rgba(200,158,79,0.18)"}" stroke-width="0.75" stroke-dasharray="2 4.5" fill="none"/>
+        <circle class="omen-ring-progress" cx="${cx}" cy="${cy}" r="${r.toFixed(2)}" stroke="url(#${uid}_grad)" stroke-width="${strokeW}" stroke-linecap="round"
+          stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${dashOffset.toFixed(2)}"
+          transform="rotate(-90 ${cx} ${cy})" filter="url(#${uid}_glow)" style="transition:stroke-dashoffset 480ms cubic-bezier(0.22,1,0.36,1);"/>
+      </svg>
+      <div class="omen-ring-center" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:${isLg ? "12px" : "8px"};">
+        <div class="omen-ring-val num" style="font-size:${valFontSize}px;font-weight:700;color:${valColor};line-height:1.12;letter-spacing:-0.02em;">${formattedValHtml}</div>
+        ${subText ? `<div class="omen-ring-sub" style="font-size:${subFontSize}px;color:${isDanger ? "#e38686" : "var(--text-2,#b5afa4)"};margin-top:3px;line-height:1.18;max-width:${Math.round(dim * 0.80)}px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(subText)}</div>` : ""}
+      </div>
+    </div>`;
+  }
+
+  function computePobImportHash(imp) {
+    if (!imp || !Array.isArray(imp.nodes) || !imp.nodes.length) return "";
+    const gearKeys = imp.equippedGearRaw && typeof imp.equippedGearRaw === "object"
+      ? Object.keys(imp.equippedGearRaw).sort().map(k => `${k}:${String(imp.equippedGearRaw[k] || "").length}`).join(",")
+      : "";
+    return [
+      imp.nodes.length,
+      imp.nodes.slice(0, 12).join(","),
+      imp.nodes.slice(-6).join(","),
+      imp.level || 0,
+      imp.className || "",
+      imp.ascendClassName || "",
+      imp.specTitle || "",
+      imp.importedAt || imp.source || "",
+      gearKeys
+    ].join("|");
+  }
+
+  function maybeApplyBackgroundPobImport(stObj) {
+    if (!stObj) return false;
+    const imp = (stObj.pobImport && stObj.pobImport.ok && Array.isArray(stObj.pobImport.nodes) && stObj.pobImport.nodes.length)
+      ? stObj.pobImport : null;
+    const nextHash = computePobImportHash(imp);
+    if (nextHash === lastAppliedPobImportHash) return false;
+    lastAppliedPobImportHash = nextHash;
+    applyPobImportData(imp);
+    return true;
+  }
+
+  function maybeHydrateMirroredItem(stObj) {
+    const mItem = stObj && stObj.lastEvaluatedItem;
+    if (!mItem || !mItem.mirroredFromCtrlD || !mItem.raw) return false;
+    const sig = `${mItem.mirroredAt || ""}|${mItem.raw}`;
+    if (sig === lastMirroredItemSig) return false;
+    lastMirroredItemSig = sig;
+    const parsed = parsePoE2Item(mItem.raw);
+    if (!parsed) return false;
+    parsed.headline = mItem.headline || parsed.displayName;
+    parsed.detail = mItem.detail || "";
+    parsed.verdictColor = mItem.verdict ? pobVerdictColor(mItem.verdict) : "var(--gold-bright)";
+    parsed._mirroredFromCtrlD = true;
+    state.lastEvaluated = parsed;
+    selectedPaperdollSlot = null;
+    craftLabCache.key = "";
+    craftLabUi.preview = null;
+    saveState();
+    // Refresh Tab 4 Inspector & Craft Lab cleanly WITHOUT stealing active tab focus!
+    if (state.activeTab === "gear") {
+      renderGear();
+      if (state.inspectorTab === "craft") ensureCraftAnalysis(true);
+    }
+    if (isLocalBridge && !/waystone|tablet/i.test(parsed.itemClass || "")) {
+      fetchPobCompareAsync(parsed, false);
+    }
+    return true;
+  }
+
+  function advanceServerStateRev(rev) {
+    if (typeof rev === "number" && Number.isFinite(rev) && rev >= 0 && rev > lastServerStateRev) {
+      lastServerStateRev = rev;
+      return true;
+    }
+    return false;
+  }
+
+  function syncMoveHudBtnUi(val) {
+    hudMoveMode = !!val;
+    const btn = document.getElementById("moveHudBtn");
+    if (btn) {
+      btn.textContent = hudMoveMode ? "Lock HUD (F11)" : "HUD (F11)";
+      btn.classList.toggle("btn-brass", hudMoveMode);
+    }
+  }
+
+  function isArcMercBuild() {
+    if (isCustomGuidePackActive()) return false;
+    if (state.buildProfile === "freeform" || state.buildProfile === "imported" || String(state.buildProfile || "").startsWith("guide:")) return false;
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) return false;
+    const cls = String((pobSheet && (pobSheet.ascendancyName || pobSheet.className)) || (liveServerState && liveServerState.character && liveServerState.character.class) || "");
+    return !cls || /mercenary|gemling|witchhunter|tactician/i.test(cls);
+  }
+  function getActiveClassLabel() {
+    return String(
+      (pobImportState && (pobImportState.ascendClassName || pobImportState.className)) ||
+      (pobSheet && (pobSheet.ascendancyName || pobSheet.className)) ||
+      (activeGuidePack && activeGuidePack.class && (activeGuidePack.class.ascendancy || activeGuidePack.class.baseClass)) ||
+      (liveServerState && liveServerState.character && liveServerState.character.class) ||
+      (state.buildProfile === "arc_v2" ? "Gemling Legionnaire" : "All Classes")
+    );
+  }
+  function getBossDpsInfo(sheet) {
+    if (!sheet) return null;
+    const m = sheet.metrics || {};
+    const merged = Number(sheet.bossDpsMerged ?? m.bossDpsMerged ?? 0);
+    const rawBoss = Number(sheet.bossDps ?? 0);
+    const projCnt = Number(sheet.bossProjCount ?? m.bossProjCount ?? 0);
+    const singleFrag = Number(sheet.bossDpsSingleFrag ?? m.bossDpsSingleFrag ?? 0);
+    const pulse = Number(sheet.bossPulseDps ?? m.bossPulseDps ?? 0);
+    const dps = merged > 0 ? merged : rawBoss;
+    if (dps <= 0) return null;
+    const isShockburst = /shockburst/i.test(sheet.bossSkillName || "");
+    const tip = (merged > 0 && projCnt > 0)
+      ? `${sheet.bossSkillName || "Boss"} point-blank: ${projCnt} frags (${fmtPobNum(singleFrag)} ea) + 1 Pulse (${fmtPobNum(pulse)})`
+      : (isShockburst ? `${sheet.bossSkillName} point-blank DPS` : `${sheet.bossSkillName || "Boss"} DPS`);
+    const sub = (merged > 0 && projCnt > 0) ? `${projCnt} frags + 1 Pulse` : "";
+    return { dps, name: sheet.bossSkillName || "Boss", tip, sub, isMerged: merged > 0 };
+  }
+  function getManaSustainInfo(sheet) {
+    const m = sheet && sheet.metrics;
+    if (!m) return null;
+    const burn = Number(m.manaCostPerSec ?? 0);
+    const rec = Number(m.bossManaRecovery ?? ((Number(m.manaRegen || 0)) + (Number(m.manaLeechRate || 0))));
+    const net = (m.manaSustainNet != null && (burn > 0 || m.manaSustainNet !== 0))
+      ? Number(m.manaSustainNet)
+      : (rec - burn);
+    const manaCost = Number(m.manaCost ?? 0);
+    return {
+      burn, rec, net, manaCost,
+      regen: Number(m.manaRegen || 0),
+      leech: Number(m.manaLeechRate || 0),
+      sustainable: burn <= 0 || net >= 0,
+      starving: burn > 0 && net < -10
+    };
+  }
+  function getStrictSpiritInfo(sheet) {
+    const m = sheet && sheet.metrics;
+    if (!m) return { total: 0, used: 0, free: 0, overcap: false, zeroHeadroom: false, warning: "" };
+    const total = Math.round(Number(m.spirit || 0));
+    const hasStrict = (m.spiritReservedStrict != null && m.spiritReservedStrict > 0) ||
+      (m.spiritUnreservedStrict != null && m.spiritUnreservedStrict !== 0) ||
+      !!m.spiritHeadroomWarning;
+    const free = Math.round(Number(hasStrict ? m.spiritUnreservedStrict : (m.spiritUnreserved ?? 0)));
+    const used = Math.round(Number(hasStrict && m.spiritReservedStrict != null ? m.spiritReservedStrict : Math.max(0, total - free)));
+    const overcap = free < 0;
+    const zeroHeadroom = !overcap && total > 0 && free <= 0;
+    const warning = m.spiritHeadroomWarning || (overcap
+      ? `Spirit OVERCAP (${free}/${total}) — a persistent buff is disabled!`
+      : (zeroHeadroom ? "0 headroom — don't add mult supports!" : ""));
+    return { total, used, free, overcap, zeroHeadroom, warning };
+  }
+  function getBaseSpiritCostForSkillName(skillName) {
+    const lo = String(skillName || "").toLowerCase();
+    if (/cast on|blasphemy|blink|archmage|grim feast/.test(lo)) return 60;
+    if (/virtuous barrier/.test(lo)) return 0;
+    if (/herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|lingering illusion|time of need|alchemist|magma barrier|arctic armour|barkskin|convalescence|elemental conflux|raging spirits|banner|withering presence|siphon elements/.test(lo)) return 30;
+    return 0;
+  }
+  function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30) {
+    const lo = String(gemName || "").toLowerCase().trim();
+    const isT2 = /\bii$/.test(lo) || /two$/i.test(lo);
+    if (lo.includes("clarity")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
+    if (lo.includes("cannibalism")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
+    if (lo.includes("vitality")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
+    if (lo.includes("precision")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
+    if (lo.includes("herbalism") || lo.includes("mysticism") || lo.includes("upwelling") || lo.includes("puppetmaster")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
+    if (lo.includes("direstrike") || lo.includes("thornskin")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
+    if (lo.includes("warm blooded") || lo.includes("warmblooded") || lo.includes("stronghearted") || lo.includes("coolheaded")) return { flat: 15, mult: 1.0, total: 15 };
+    if (lo.includes("deadly herald") || lo.includes("deadlyherald")) return { flat: 20, mult: 1.0, total: 20 };
+    if (lo.includes("atmospheric mana")) return { flat: 30, mult: 1.0, total: 30 };
+    if (lo.includes("refraction") || lo.includes("subjugation")) return { flat: 10, mult: 1.0, total: 10 };
+    if (lo.includes("charge profusion") || lo.includes("profusion")) {
+      return { flat: 0, mult: 1.20, total: Math.ceil(baseBuffSpirit * 0.20) };
+    }
+    if (lo.includes("surprise attack") || lo.includes("blinding potency")) {
+      return { flat: 0, mult: 1.10, total: Math.ceil(baseBuffSpirit * 0.10) };
+    }
+    return { flat: 0, mult: 1.0, total: 0 };
+  }
+  function getClassAwareVendorRegex() {
+    const cls = getActiveClassLabel().toLowerCase();
+    const w1 = getEffectiveGearSlot("Weapon");
+    const wCls = (w1 && w1.itemClass ? w1.itemClass : "").toLowerCase();
+    if (isArcMercBuild() || /crossbow/.test(wCls) || /mercenary|gemling|witchhunter|tactician/.test(cls)) {
+      return {
+        label: "Class-Aware Vendor Regex · Crossbow / Mercenary",
+        str: VENDOR_REGEX
+      };
+    }
+    if (/witch|infernalist|lich|blood mage|minion/.test(cls) || /sceptre/.test(wCls)) {
+      return {
+        label: "Class-Aware Vendor Regex · Minion / Witch",
+        str: `"movement speed|minion skills|\\+\\d+ to spirit|allies in your presence|maximum life|to (fire|cold|lightning) resistance"`
+      };
+    }
+    if (/sorceress|stormweaver|chronomancer/.test(cls) || /wand|\bstaff|\bstaves/.test(wCls)) {
+      return {
+        label: "Class-Aware Vendor Regex · Spellcaster",
+        str: `"movement speed|cast speed|spell skills|spell damage|mana regeneration|to (fire|cold|lightning) resistance"`
+      };
+    }
+    if (/ranger|deadeye|pathfinder/.test(cls) || (/\bbow/.test(wCls) && !/crossbow/.test(wCls))) {
+      return {
+        label: "Class-Aware Vendor Regex · Bow Ranger",
+        str: `"movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|leeched as mana"`
+      };
+    }
+    if (/warrior|titan|warbringer|monk|invoker|acolyte|huntress/.test(cls) || /mace|sword|quarterstaff|spear/.test(wCls)) {
+      return {
+        label: "Class-Aware Vendor Regex · Melee / Attack",
+        str: `"movement speed|attack speed|% increased physical|adds.*(phys|fire|cold|light)|melee skills|leeched as mana"`
+      };
+    }
+    return {
+      label: "Class-Aware Vendor Regex · Universal",
+      str: `"movement speed|attack speed|cast speed|to level of|maximum life|to (fire|cold|lightning) resistance"`
+    };
+  }
+  function detectCurrentActKey() {
+    const zl = (state.currentZone || "").toLowerCase();
+    if (zl) {
+      for (const a of ACTS) {
+        if (a.items.some(it => (it.matchZones || []).some(mz => zoneMatches(zl, mz)))) return a.act;
+      }
+      const gps = ZONE_GPS.find(z => zoneMatches(zl, z.key));
+      if (gps) {
+        const m = gps.name.match(/Act\s+(\d)/i);
+        if (m) return `Act ${m[1]}`;
+      }
+    }
+    const splits = liveServerState && liveServerState.campaignSplits;
+    if (splits) {
+      for (const ak of ["Act 6", "Act 5", "Act 4", "Act 3", "Act 2", "Act 1"]) {
+        if (splits[ak]) return ak;
+      }
+    }
+    const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    if (lvl >= 55) return "Act 6";
+    if (lvl >= 45) return "Act 5";
+    if (lvl >= 36) return "Act 4";
+    if (lvl >= 26) return "Act 3";
+    if (lvl >= 16) return "Act 2";
+    return "Act 1";
+  }
+  function isAnointManaWarning(a) {
+    if (!a) return "";
+    if (a.manaWarning) return String(a.manaWarning);
+    const txt = `${a.name || ""} ${(a.stats || []).join(" ")}`.toLowerCase();
+    if (/chakra of thought|mind over matter|taken from mana before life|not on low mana|while on full mana/.test(txt)) {
+      return "MoM / Mana-threshold condition conflicts with high-APS mana-burning skills";
+    }
+    return "";
+  }
+  function hasCustomTreeAllocation() {
+    const s = getAllocatedOrderSet();
+    for (let o = 1; o <= s.size; o++) {
+      if (!s.has(o)) return true;
+    }
+    return false;
+  }
+  function syncTreeToLevel(btnEl = null) {
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      showToast("Clear your imported PoB2 tree first to sync the step guide.");
+      return;
+    }
+    const doSync = () => {
+      const target = Math.min(getMainTargetCount(), getTotalEarnedPoints().total);
+      const s = getAllocatedOrderSet();
+      if (target > s.size) {
+        for (const o of getNextUnallocatedOrders(target - s.size)) s.add(o);
+      } else if (target < s.size) {
+        const arr = [...s].sort((a, b) => a - b);
+        while (arr.length > target) s.delete(arr.pop());
+      }
+      setAllocatedOrderSet(s);
+      saveState();
+      updateTreeDirective(true);
+      drawTree();
+      renderOverview();
+      renderGear();
+      syncHud();
+      schedulePobResync(220);
+      showToast(`Synced Passive Tree to Lv ${state.level} (${s.size} pts)!`);
+    };
+    if (hasCustomTreeAllocation() && btnEl) {
+      confirmTwice(btnEl, `Sync to Lv ${state.level}`, doSync);
+    } else {
+      doSync();
+    }
+  }
+  function hydrateEquippedGearFromServer(stObj, force = false) {
+    if (!stObj || typeof stObj !== "object") return false;
+    const rev = typeof stObj.stateRev === "number" ? stObj.stateRev : -1;
+    const rawMap = (stObj.equippedGear && typeof stObj.equippedGear === "object") ? stObj.equippedGear : {};
+    const keys = Object.keys(rawMap).sort();
+    const sig = keys.map(k => `${k}:${(rawMap[k] && rawMap[k].raw) || ""}`).join("|");
+    const revAdvanced = rev >= 0 && rev > lastServerStateRev;
+    if (!force && !revAdvanced && sig === lastServerGearSig) {
+      if (rev >= 0) advanceServerStateRev(rev);
+      return false;
+    }
+    if (keys.length === 0 && !revAdvanced && !force) {
+      if (rev >= 0) advanceServerStateRev(rev);
+      return false;
+    }
+    // On initial load, only adopt server gear when server actually has items (or rev > 0);
+    // once server rev advances (Ctrl+D Equip / Rust FIFO F6 Sweep), Rust is 100% authoritative!
+    if (keys.length > 0 || (revAdvanced && lastServerStateRev >= 0)) {
+      const nextGear = {};
+      for (const rawKey of keys) {
+        const entry = rawMap[rawKey];
+        const rawTxt = typeof entry === "string" ? entry : (entry && entry.raw ? entry.raw : "");
+        if (!rawTxt) continue;
+        const uiKey = UI_SLOT_FROM_POB[rawKey] || (rawKey === "Charm1" ? "Charms" : rawKey);
+        const parsed = parsePoE2Item(rawTxt);
+        if (parsed) {
+          if (entry && entry.price) parsed.price = entry.price;
+          nextGear[uiKey] = parsed;
+        }
+      }
+      state.equippedGear = nextGear;
+      state.equippedXbow = nextGear.Weapon || null;
+      lastServerGearSig = sig;
+      if (rev >= 0) advanceServerStateRev(rev);
+      saveState();
+      return true;
+    }
+    if (rev >= 0) advanceServerStateRev(rev);
+    return false;
+  }
+  function getEffectiveGearSlot(key) {
+    return (state.equippedGear && state.equippedGear[key]) || pobImportedGear[key] || null;
+  }
+  function getEffectiveGearMap() {
+    return { ...pobImportedGear, ...(state.equippedGear || {}) };
+  }
+  function confirmTwice(btn, label, fn) {
+    if (!btn) return fn();
+    if (btn.dataset.confirming === "1") {
+      clearTimeout(Number(btn.dataset.confirmTimer || 0));
+      delete btn.dataset.confirming;
+      btn.textContent = btn.dataset.origLabel || label;
+      btn.classList.remove("btn-red");
+      return fn();
+    }
+    btn.dataset.origLabel = btn.textContent;
+    btn.dataset.confirming = "1";
+    btn.textContent = "Sure?";
+    btn.classList.add("btn-red");
+    btn.dataset.confirmTimer = String(setTimeout(() => {
+      delete btn.dataset.confirming;
+      btn.textContent = btn.dataset.origLabel || label;
+      btn.classList.remove("btn-red");
+    }, 3000));
+  }
 
   // =========================================================================
   // UTILITIES
@@ -364,7 +993,14 @@
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
   }
   function escHtml(s) {
-    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+  function ico(name) {
+    const lib = window.ICONS || window.ARC_ICONS || {};
+    return lib[name] || "";
+  }
+  function renderSkeletonRows(count = 3, cls = "omen-skeleton-row") {
+    return `<div class="omen-skeleton-stack" aria-busy="true">${Array.from({ length: count }, () => `<div class="omen-skeleton ${cls}"></div>`).join("")}</div>`;
   }
   function stripBuildMarkup(raw) {
     return String(raw || "").replace(/<[^>]+>/g, "").replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
@@ -453,15 +1089,20 @@
       ? Number(liveServerState.character.weaponSetPoints) : 0;
     return { lvlPts, qPts, total: lvlPts + qPts, wsPts };
   }
+  function getMainTargetCount() {
+    return (liveTreeData && Number(liveTreeData.mainCount)) || DEFAULT_MAIN_TARGET;
+  }
   function getAllocatedOrderSet() {
+    const cap = getMainTargetCount();
     if (!Array.isArray(state.allocatedOrders)) {
-      const n = Math.max(0, Math.min(94, Number(state.allocatedCount) || 0));
+      const n = Math.max(0, Math.min(cap, Number(state.allocatedCount) || 0));
       state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
     }
     return new Set(state.allocatedOrders);
   }
   function setAllocatedOrderSet(setObj) {
-    state.allocatedOrders = [...setObj].map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= 94).sort((a, b) => a - b);
+    const cap = getMainTargetCount();
+    state.allocatedOrders = [...setObj].map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= cap).sort((a, b) => a - b);
     state.allocatedCount = state.allocatedOrders.length;
   }
   function getAllocatedCount() {
@@ -566,8 +1207,9 @@
 
   function getNextUnallocatedOrders(count) {
     const s = getAllocatedOrderSet();
+    const cap = getMainTargetCount();
     const out = [];
-    for (let o = 1; o <= 94 && out.length < count; o++) {
+    for (let o = 1; o <= cap && out.length < count; o++) {
       if (!s.has(o)) out.push(o);
     }
     return out;
@@ -612,16 +1254,207 @@
     velX: 0, velY: 0, velZ: 0,
     lerping: false,
     showWeaponSets: false,
+    showNodePower: false,
     focusedStepIdx: null,
     dragging: false, dragMoved: false,
     dragStartX: 0, dragStartY: 0, camStartX: 0, camStartY: 0,
     hoverNode: null,
     nodeByKey: {}, mainNodes: [], ascNodes: [],
+    ascNodesByName: {}, ascAliasToName: {}, ascReplacesToBucket: {},
+    ascList: [], selectedAscName: "",
+    mainEdges: [], ascEdgesByName: {},
+    mainGroups: [], ascGroupsByName: {},
+    allStartKeys: new Set(),
+    atlasReloadGen: -1,
     animTime: 0, lastFrameTs: 0,
     initializedCamera: false,
     ripples: [],
     searchHighlight: null
   };
+
+  function normalizeAscName(raw) {
+    if (!raw) return "";
+    const s = String(raw).trim();
+    if (!s) return "";
+    return treeState.ascAliasToName[s] || treeState.ascAliasToName[s.toLowerCase()] || s;
+  }
+
+  function resolveAscBucketName(displayName) {
+    const norm = normalizeAscName(displayName);
+    if (!norm) return "";
+    return treeState.ascReplacesToBucket[norm] || norm;
+  }
+
+  function getEffectiveSelectedAscName() {
+    if (treeState.selectedAscName && treeState.ascNodesByName[resolveAscBucketName(treeState.selectedAscName)]) {
+      return treeState.selectedAscName;
+    }
+    const charAsc = normalizeAscName(
+      (pobSheet && pobSheet.ascendancyName)
+      || (pobImportState && pobImportState.ascendClassName)
+      || ""
+    );
+    if (charAsc && treeState.ascNodesByName[resolveAscBucketName(charAsc)]) {
+      return charAsc;
+    }
+    if (treeState.ascNodesByName["Gemling Legionnaire"]) return "Gemling Legionnaire";
+    const firstKey = Object.keys(treeState.ascNodesByName)[0];
+    return firstKey || "Gemling Legionnaire";
+  }
+
+  function syncTreeAscSelectUi() {
+    const sel = document.getElementById("treeAscSelect");
+    if (!sel) return;
+    const isAsc = treeState.mode === "asc";
+    const hasMulti = treeState.ascList.length > 1;
+    sel.style.display = (isAsc && hasMulti) ? "inline-block" : "none";
+    if (!hasMulti) return;
+    const active = getEffectiveSelectedAscName();
+    if (sel.value !== active) sel.value = active;
+  }
+
+  function applyTreeAtlasData(treeRes) {
+    if (!treeRes || !treeRes.ok || !Array.isArray(treeRes.nodes)) return;
+    liveTreeData = treeRes;
+    treeState.nodeByKey = {};
+    treeState.mainNodes = [];
+    treeState.ascNodesByName = {};
+    treeState.ascAliasToName = {
+      "Mercenary3": "Gemling Legionnaire",
+      "mercenary3": "Gemling Legionnaire",
+      "gemling": "Gemling Legionnaire"
+    };
+    treeState.ascReplacesToBucket = {};
+    treeState.ascList = [];
+    treeState.allStartKeys = new Set();
+
+    if (treeRes.mercStartKey) treeState.allStartKeys.add(String(treeRes.mercStartKey));
+    if (treeRes.gemlingStartKey) treeState.allStartKeys.add(String(treeRes.gemlingStartKey));
+
+    // Build ascendancy metadata maps (internalId + Abyssal Lich replaces="Lich")
+    if (Array.isArray(treeRes.classes)) {
+      for (const cls of treeRes.classes) {
+        const clsName = cls && cls.name ? String(cls.name) : "";
+        for (const asc of (cls && Array.isArray(cls.ascendancies) ? cls.ascendancies : [])) {
+          if (!asc || !asc.name) continue;
+          const nm = String(asc.name);
+          treeState.ascAliasToName[nm] = nm;
+          treeState.ascAliasToName[nm.toLowerCase()] = nm;
+          if (asc.internalId) {
+            treeState.ascAliasToName[String(asc.internalId)] = nm;
+            treeState.ascAliasToName[String(asc.internalId).toLowerCase()] = nm;
+          }
+          if (asc.replaces) {
+            treeState.ascReplacesToBucket[nm] = String(asc.replaces);
+          }
+          treeState.ascList.push({
+            className: clsName,
+            name: nm,
+            internalId: asc.internalId || "",
+            replaces: asc.replaces || ""
+          });
+        }
+      }
+    }
+
+    for (const n of treeRes.nodes) {
+      treeState.nodeByKey[n.key] = n;
+      if (n.kind === "classStart" || n.kind === "ascStart") {
+        treeState.allStartKeys.add(n.key);
+      }
+      if (n.asc) {
+        const ascNorm = normalizeAscName(n.asc);
+        if (!treeState.ascNodesByName[ascNorm]) treeState.ascNodesByName[ascNorm] = [];
+        treeState.ascNodesByName[ascNorm].push(n);
+      } else {
+        treeState.mainNodes.push(n);
+      }
+    }
+
+    // Keep legacy treeState.ascNodes pointing to Gemling Legionnaire for ARC Overdrive Trials guide
+    treeState.ascNodes = treeState.ascNodesByName["Gemling Legionnaire"]
+      || Object.values(treeState.ascNodesByName)[0]
+      || [];
+
+    // Pre-partition edges once for 60 FPS canvas rendering (zero per-frame Set allocations!)
+    treeState.mainEdges = [];
+    treeState.ascEdgesByName = {};
+    for (const e of (treeRes.edges || [])) {
+      const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
+      if (!na || !nb) continue;
+      if (na.asc || nb.asc) {
+        const ascA = normalizeAscName(na.asc);
+        const ascB = normalizeAscName(nb.asc);
+        if (ascA && ascA === ascB) {
+          if (!treeState.ascEdgesByName[ascA]) treeState.ascEdgesByName[ascA] = [];
+          treeState.ascEdgesByName[ascA].push({ na, nb, e });
+        }
+      } else {
+        treeState.mainEdges.push({ na, nb, e });
+      }
+    }
+
+    // Pre-partition cluster groups once for 60 FPS rendering & per-ascendancy isolation!
+    treeState.mainGroups = [];
+    treeState.ascGroupsByName = {};
+    for (const g of (treeRes.groups || [])) {
+      if (g.isAsc) {
+        const gAsc = normalizeAscName(g.asc || "");
+        const bucket = gAsc || "Gemling Legionnaire";
+        if (!treeState.ascGroupsByName[bucket]) treeState.ascGroupsByName[bucket] = [];
+        treeState.ascGroupsByName[bucket].push(g);
+      } else {
+        treeState.mainGroups.push(g);
+      }
+    }
+
+    // Populate #treeAscSelect dropdown grouped by class
+    const sel = document.getElementById("treeAscSelect");
+    if (sel && treeState.ascList.length > 0) {
+      const byClass = new Map();
+      for (const item of treeState.ascList) {
+        const bucket = resolveAscBucketName(item.name);
+        if (!treeState.ascNodesByName[bucket] || !treeState.ascNodesByName[bucket].length) continue;
+        const c = item.className || "Ascendancies";
+        if (!byClass.has(c)) byClass.set(c, []);
+        byClass.get(c).push(item);
+      }
+      let optsHtml = "";
+      for (const [clsName, list] of byClass.entries()) {
+        optsHtml += `<optgroup label="${escHtml(clsName)}">`;
+        for (const a of list) {
+          optsHtml += `<option value="${escHtml(a.name)}">${escHtml(a.name)}</option>`;
+        }
+        optsHtml += `</optgroup>`;
+      }
+      sel.innerHTML = optsHtml;
+      sel.value = getEffectiveSelectedAscName();
+    }
+    syncTreeAscSelectUi();
+  }
+
+  let treeAtlasRefreshing = false;
+  async function refreshTreeAtlas(preserveCamera = true) {
+    if (!isLocalBridge || treeAtlasRefreshing) return;
+    treeAtlasRefreshing = true;
+    try {
+      const treeRes = await (await apiFetch("/api/tree", { cache: "no-store" })).json();
+      if (treeRes && treeRes.ok && Array.isArray(treeRes.nodes)) {
+        const hadCam = treeState.initializedCamera;
+        applyTreeAtlasData(treeRes);
+        treeState.atlasReloadGen = Number(pobEngineStatus.reloadGen || 0);
+        if (!preserveCamera || !hadCam) {
+          focusNextPassiveNode(false);
+        }
+        updateTreeDirective();
+        drawTree();
+        renderPobUpdaterCard();
+      }
+    } catch (_) {
+    } finally {
+      treeAtlasRefreshing = false;
+    }
+  }
 
   const canvas = document.getElementById("treeCanvas");
   const ctx = canvas.getContext("2d");
@@ -653,17 +1486,41 @@
   }
   function getActiveTreeNodes() {
     if (!liveTreeData) return [];
-    return treeState.mode === "asc"
-      ? liveTreeData.nodes.filter(n => n.asc === "Mercenary3")
-      : liveTreeData.nodes.filter(n => !n.asc);
+    if (treeState.mode === "asc") {
+      const bucket = resolveAscBucketName(getEffectiveSelectedAscName());
+      return treeState.ascNodesByName[bucket] || treeState.ascNodes || [];
+    }
+    return treeState.mainNodes;
+  }
+  function getActiveTreeEdges() {
+    if (!liveTreeData) return [];
+    if (treeState.mode === "asc") {
+      const bucket = resolveAscBucketName(getEffectiveSelectedAscName());
+      return treeState.ascEdgesByName[bucket] || [];
+    }
+    return treeState.mainEdges;
+  }
+  function getActiveTreeGroups() {
+    if (!liveTreeData) return [];
+    if (treeState.mode === "asc") {
+      const bucket = resolveAscBucketName(getEffectiveSelectedAscName());
+      return treeState.ascGroupsByName[bucket] || [];
+    }
+    return treeState.mainGroups;
   }
   function getOrderedSteps() { return treeState.mode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS; }
   function getCurrentActiveStep(forMode = treeState.mode) {
     const steps = forMode === "asc" ? ASC_TREE_STEPS : MAIN_TREE_STEPS;
     return steps.find(s => !getStepCompletion(s, forMode).complete) || steps[steps.length - 1];
   }
+  function isViewingGemlingAscGuide() {
+    return resolveAscBucketName(getEffectiveSelectedAscName()) === "Gemling Legionnaire" && isArcMercBuild();
+  }
   function getStepNodes(step) {
     if (!liveTreeData || !step) return [];
+    if (treeState.mode === "asc" && !isViewingGemlingAscGuide()) {
+      return getActiveTreeNodes();
+    }
     const src = treeState.mode === "asc" ? treeState.ascNodes : treeState.mainNodes;
     const list = src.filter(n => n.build && (treeState.mode === "asc" ? n.build.isAsc : (!n.build.isAsc && n.build.weaponSet === 0)) && n.build.order >= step.start && n.build.order <= step.end)
       .sort((a, b) => a.build.order - b.build.order);
@@ -734,6 +1591,12 @@
       fitNodesInView(getActiveTreeNodes(), 100, smooth);
       return;
     }
+    const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    // Non-Mercenary imported builds and freeform/non-Mercenary neutral builds never zoom to Mercenary Step 1!
+    if ((hasPob && !isPobImportArcGuide()) || (!hasPob && !isArcMercBuild())) {
+      fitBuildNodes(smooth);
+      return;
+    }
     const cur = getCurrentActiveStep("main");
     if (cur) focusStep(cur, smooth);
     else fitNodesInView(liveTreeData.nodes.filter(n => !n.asc && n.build), 80, smooth);
@@ -742,26 +1605,40 @@
   function fitBuildNodes(smooth = true) {
     if (!liveTreeData) return;
     treeState.focusedStepIdx = null;
-    const ns = treeState.mode === "asc"
-      ? getActiveTreeNodes()
-      : treeState.mainNodes.filter(n => n.build && (treeState.showWeaponSets || n.build.weaponSet === 0));
-    fitNodesInView(ns, 72, smooth);
+    let ns;
+    if (treeState.mode === "asc") {
+      ns = getActiveTreeNodes();
+    } else if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      ns = treeState.mainNodes.filter(n => pobImportState.nodes.has(n.key));
+      if (!ns.length) ns = getActiveTreeNodes();
+    } else if (!isArcMercBuild()) {
+      ns = getActiveTreeNodes();
+    } else {
+      ns = treeState.mainNodes.filter(n => n.build && !n.build.isAsc && (treeState.showWeaponSets || n.build.weaponSet === 0));
+    }
+    fitNodesInView(ns.length ? ns : getActiveTreeNodes(), 72, smooth);
     updateTreeDirective();
     drawTree();
   }
 
   function flyToNode(node) {
     if (!node || !liveTreeData) return;
-    const isAscNode = node.asc === "Mercenary3";
-    if (isAscNode && treeState.mode !== "asc") {
-      treeState.mode = "asc";
-      document.getElementById("viewAscBtn").classList.add("active");
-      document.getElementById("viewMainBtn").classList.remove("active");
+    const isAscNode = Boolean(node.asc);
+    if (isAscNode) {
+      const normAsc = normalizeAscName(node.asc);
+      if (normAsc) treeState.selectedAscName = normAsc;
+      if (treeState.mode !== "asc") {
+        treeState.mode = "asc";
+        document.getElementById("viewAscBtn").classList.add("active");
+        document.getElementById("viewMainBtn").classList.remove("active");
+      }
+      syncTreeAscSelectUi();
       updateTreeDirective();
-    } else if (!isAscNode && treeState.mode !== "main") {
+    } else if (treeState.mode !== "main") {
       treeState.mode = "main";
       document.getElementById("viewMainBtn").classList.add("active");
       document.getElementById("viewAscBtn").classList.remove("active");
+      syncTreeAscSelectUi();
       updateTreeDirective();
     }
     if (node.build && (node.build.weaponSet === 1 || node.build.weaponSet === 2) && !treeState.showWeaponSets) {
@@ -777,38 +1654,78 @@
     drawTree();
   }
 
-  function getNodeState(node) {
-    if (node.kind === "classStart" || node.kind === "ascStart") return "start";
-    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
-      const hasInPob = pobImportState.nodes.has(node.key);
-      if (!node.build) return hasInPob ? "refund" : "bg";
-      if (node.build.isAsc) {
-        if (hasInPob) return "allocated";
-        return node.build.order <= (state.ascAllocatedCount || 0) + 2 ? "next" : "planned";
-      }
-      if (node.build.weaponSet === 1) return hasInPob ? "allocated" : (treeState.showWeaponSets ? "ws1" : "bg");
-      if (node.build.weaponSet === 2) return hasInPob ? "allocated" : (treeState.showWeaponSets ? "ws2" : "bg");
-      if (hasInPob) return "allocated";
+  // Gate #4 M4: Only diff against the ARC Mercenary/Gemling guide when an imported PoB2 build is Mercenary (or unknown)
+  function isPobImportArcGuide() {
+    if (!pobImportState) return true;
+    const cn = String(pobImportState.className || "").trim().toLowerCase();
+    return !cn || cn === "mercenary";
+  }
+
+  // Gate #4 CRITICAL-2: O(1) per-node state lookup built ONCE per frame (eliminates 1.35M filter/sort/Set ops/frame!)
+  function buildNodeStateFrameCtx() {
+    const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const pobIsArc = isPobImportArcGuide();
+    const showArcGuide = !hasPob && isArcMercBuild();
+    let pobNextMainKeys = null;
+    if (hasPob && pobIsArc) {
       const missingMain = treeState.mainNodes
         .filter(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && !pobImportState.nodes.has(n.key))
         .sort((a, b) => a.build.order - b.build.order);
-      const nextSlice = new Set(missingMain.slice(0, 4).map(n => n.key));
-      return nextSlice.has(node.key) ? "next" : "planned";
+      pobNextMainKeys = new Set(missingMain.slice(0, 4).map(n => n.key));
+    }
+    const allocOrderSet = showArcGuide ? getAllocatedOrderSet() : null;
+    let nextMainOrder = null;
+    if (showArcGuide && allocOrderSet) {
+      const cap = getMainTargetCount();
+      for (let o = 1; o <= cap; o++) {
+        if (!allocOrderSet.has(o)) { nextMainOrder = o; break; }
+      }
+    }
+    return {
+      hasPob,
+      pobNodes: hasPob ? pobImportState.nodes : null,
+      pobIsArc,
+      showArcGuide,
+      freeformSet: (!hasPob && !showArcGuide) ? getFreeformNodeSet() : null,
+      pobNextMainKeys,
+      allocOrderSet,
+      nextMainOrder,
+      ascDone: state.ascAllocatedCount || 0,
+      showWs: !!treeState.showWeaponSets
+    };
+  }
+
+  function getNodeState(node, fctx = null) {
+    if (node.kind === "classStart" || node.kind === "ascStart") return "start";
+    const ctxObj = fctx || buildNodeStateFrameCtx();
+    if (ctxObj.hasPob) {
+      const hasInPob = ctxObj.pobNodes.has(node.key);
+      // Gate #4 M4: Non-Mercenary imported builds render their allocated nodes in Gold cleanly without false crimson refunds!
+      if (!ctxObj.pobIsArc) return hasInPob ? "allocated" : "bg";
+      if (!node.build) return hasInPob ? "refund" : "bg";
+      if (node.build.isAsc) {
+        if (hasInPob) return "allocated";
+        return node.build.order <= ctxObj.ascDone + 2 ? "next" : "planned";
+      }
+      if (node.build.weaponSet === 1) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws1" : "bg");
+      if (node.build.weaponSet === 2) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws2" : "bg");
+      if (hasInPob) return "allocated";
+      return (ctxObj.pobNextMainKeys && ctxObj.pobNextMainKeys.has(node.key)) ? "next" : "planned";
+    }
+    if (!ctxObj.showArcGuide) {
+      return (ctxObj.freeformSet && ctxObj.freeformSet.has(String(node.key))) ? "allocated" : "bg";
     }
     if (!node.build) return "bg";
     if (node.build.isAsc) {
-      const ascDone = state.ascAllocatedCount || 0;
-      if (node.build.order <= ascDone) return "allocated";
-      if (node.build.order <= ascDone + 2) return "next";
+      if (node.build.order <= ctxObj.ascDone) return "allocated";
+      if (node.build.order <= ctxObj.ascDone + 2) return "next";
       return "planned";
     }
-    if (node.build.weaponSet === 1) return treeState.showWeaponSets ? "ws1" : "bg";
-    if (node.build.weaponSet === 2) return treeState.showWeaponSets ? "ws2" : "bg";
-    const allocSet = getAllocatedOrderSet();
-    if (allocSet.has(node.build.order)) return "allocated";
+    if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
+    if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
+    if (ctxObj.allocOrderSet && ctxObj.allocOrderSet.has(node.build.order)) return "allocated";
     // ONLY highlight the single immediate next unallocated node as "next"; all other unallocated build nodes stay clean PoE 2 Blue "planned"!
-    const nextOne = getNextUnallocatedOrders(1);
-    if (nextOne.length && node.build.order === nextOne[0]) return "next";
+    if (ctxObj.nextMainOrder !== null && node.build.order === ctxObj.nextMainOrder) return "next";
     return "planned";
   }
 
@@ -821,6 +1738,7 @@
 
   function isNodeInFocusedStep(node) {
     if (!treeState.focusedStepIdx || !node || !node.build) return false;
+    if (!pobImportState && !isArcMercBuild()) return false;
     const step = getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx);
     return isNodeInStep(node, step);
   }
@@ -905,12 +1823,45 @@
     ctxObj.restore();
   }
 
+  function computeEdgeCtrlPt(p1, p2, e) {
+    if (!e || typeof e.cx !== "number" || typeof e.cy !== "number") return null;
+    const pc = worldToScreen(e.cx, e.cy);
+    const mx = (p1.x + p2.x) * 0.5, my = (p1.y + p2.y) * 0.5;
+    const dx = mx - pc.x, dy = my - pc.y;
+    const dLen = Math.hypot(dx, dy);
+    const r1 = Math.hypot(p1.x - pc.x, p1.y - pc.y);
+    if (dLen > 1 && r1 > 2 && r1 < 1200) {
+      return { cpX: pc.x + (dx / dLen) * r1 * 1.04, cpY: pc.y + (dy / dLen) * r1 * 1.04 };
+    }
+    return null;
+  }
+
+  function mapTreeGlyphToAstrolabe(glyph) {
+    const g = String(glyph || "").toLowerCase();
+    if (g === "crossbow" || g === "projectile") return "bolt";
+    if (g === "lightning") return "lightning";
+    if (g === "shield") return "shield";
+    if (g === "jewel") return "jewel";
+    if (g === "leech") return "spirit";
+    if (g === "speed" || g === "boot") return "wind";
+    if (g === "crit" || g === "elemental") return "burst";
+    return "star";
+  }
+
   function drawTree() {
     const r = treeWrap.getBoundingClientRect();
     if (r.width <= 0 || r.height <= 0) return;
     ctx.clearRect(0, 0, r.width, r.height);
+    const ast = window.OMEN_ASTROLABE;
+    if (ast && typeof ast.drawAstrolabeBackdrop === "function") {
+      ast.drawAstrolabeBackdrop(ctx, r.width, r.height, treeState.camX, treeState.camY, treeState.zoom, {
+        pobPowerOn: !!treeState.showNodePower,
+        showMandala: treeState.mode === "main",
+        mandalaAlpha: 0.42
+      });
+    }
     if (!liveTreeData) {
-      ctx.fillStyle = "#736859";
+      ctx.fillStyle = "#64748b";
       ctx.font = '500 13px "Inter", "Segoe UI", sans-serif';
       ctx.textAlign = "center";
       ctx.fillText("Loading PoE 2 Skill Tree…", r.width / 2, r.height / 2);
@@ -918,75 +1869,102 @@
     }
 
     const nodes = getActiveTreeNodes();
-    const visibleKeys = new Set(nodes.map(n => n.key));
+    const activeEdges = getActiveTreeEdges();
+    const activeGroups = getActiveTreeGroups();
+    const frameCtx = buildNodeStateFrameCtx();
     const pulse = 0.5 + 0.5 * Math.sin(treeState.animTime * 3.2);
     const activeStep = treeState.focusedStepIdx
       ? (getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx) || getCurrentActiveStep())
       : getCurrentActiveStep();
 
-    // Hover shortest-path preview when hovering an unallocated build node
+    // 60 FPS viewport bounding box in world coordinates (with generous margin for curved orbital arcs!)
+    const padWorld = 320 / Math.max(0.04, treeState.zoom);
+    const halfW = (r.width * 0.5) / treeState.zoom + padWorld;
+    const halfH = (r.height * 0.5) / treeState.zoom + padWorld;
+    const viewMinX = treeState.camX - halfW;
+    const viewMaxX = treeState.camX + halfW;
+    const viewMinY = treeState.camY - halfH;
+    const viewMaxY = treeState.camY + halfH;
+    const lowZoomLod = treeState.zoom < 0.09;
+
+    // Hover shortest-path preview when hovering an unallocated build node (ARC Mercenary step guide only)
     const hoverPathKeys = new Set();
-    if (treeState.mode === "main" && treeState.hoverNode && treeState.hoverNode.build &&
+    if (treeState.mode === "main" && !pobImportState && isArcMercBuild() && treeState.hoverNode && treeState.hoverNode.build &&
         !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0 &&
         !getAllocatedOrderSet().has(treeState.hoverNode.build.order)) {
       for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
     }
 
-    // 0. Authentic PoE 2 Constellation Cluster Plates & Brass Orbit Rings
-    const isAscMode = treeState.mode === "asc";
-    if (Array.isArray(liveTreeData.groups)) {
+    // 0. Subtle PoE 2 Constellation Cluster Orbit Hairlines (complements engraved brass Astrolabe backdrop!)
+    if (activeGroups.length) {
       ctx.save();
-      for (const g of liveTreeData.groups) {
-        if (!!g.isAsc !== isAscMode) continue;
+      for (const g of activeGroups) {
         const gc = worldToScreen(g.x, g.y);
         const maxRad = (g.radii && g.radii.length) ? Math.max(...g.radii) * treeState.zoom : 0;
         if (gc.x + maxRad < -80 || gc.x - maxRad > r.width + 80 || gc.y + maxRad < -80 || gc.y - maxRad > r.height + 80) continue;
 
-        // Subtle dark stone cluster core medallion
-        if (maxRad >= 14) {
-          const coreR = Math.min(maxRad * 0.52, 42 * Math.max(0.5, treeState.zoom * 4.2));
+        if (!lowZoomLod && maxRad >= 16) {
+          const coreR = Math.min(maxRad * 0.48, 36 * Math.max(0.5, treeState.zoom * 4.0));
           const cGrad = ctx.createRadialGradient(gc.x, gc.y, coreR * 0.1, gc.x, gc.y, coreR);
-          cGrad.addColorStop(0, "rgba(42, 35, 27, 0.42)");
-          cGrad.addColorStop(0.75, "rgba(22, 18, 14, 0.28)");
-          cGrad.addColorStop(1, "rgba(12, 11, 10, 0)");
+          cGrad.addColorStop(0, "rgba(24, 36, 62, 0.26)");
+          cGrad.addColorStop(1, "rgba(9, 13, 23, 0)");
           ctx.fillStyle = cGrad;
           ctx.beginPath();
           ctx.arc(gc.x, gc.y, coreR, 0, Math.PI * 2);
           ctx.fill();
         }
 
-        // Thin antique-brass orbit rings
         for (const radW of (g.radii || [])) {
           const radS = radW * treeState.zoom;
-          if (radS < 12 || radS > 650) continue;
+          if (radS < 14 || radS > 650) continue;
           ctx.beginPath();
           ctx.arc(gc.x, gc.y, radS, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(200, 164, 93, 0.085)";
-          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
+          ctx.lineWidth = 0.9;
           ctx.stroke();
         }
       }
       ctx.restore();
     }
 
-    // 1. Classify Edges
-    const edgeLayers = { bg: [], planned: [], ws1: [], ws2: [], refund: [], next: [], allocated: [] };
+    // 1. Classify Viewport-Culled Edges (60 FPS on full 5,671-edge PoE 2 1.0 atlas!)
+    const edgeLayers = { bg: [], planned: [], ws1: [], ws2: [], power: [], refund: [], next: [], allocated: [] };
     const flowEdges = [];
-    for (const e of liveTreeData.edges) {
-      if (!visibleKeys.has(e.a) || !visibleKeys.has(e.b)) continue;
-      const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
-      if (!na || !nb) continue;
-      const sa = getNodeState(na), sb = getNodeState(nb);
+    const powerOn = !!treeState.showNodePower;
+    for (const item of activeEdges) {
+      const { na, nb, e } = item;
+      if ((na.x < viewMinX && nb.x < viewMinX) || (na.x > viewMaxX && nb.x > viewMaxX) ||
+          (na.y < viewMinY && nb.y < viewMinY) || (na.y > viewMaxY && nb.y > viewMaxY)) {
+        continue;
+      }
+      const sa = getNodeState(na, frameCtx), sb = getNodeState(nb, frameCtx);
       let layer = "bg";
       if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated")) ||
-          (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated"))) layer = "refund";
-      else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) layer = "allocated";
-      else if ((sa === "next" || sb === "next") && sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund" &&
-        (sa === "allocated" || sb === "allocated" || (sa === "next" && sb === "next") || sa === "start" || sb === "start")) layer = "next";
-      else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg") layer = "ws1";
-      else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg") layer = "ws2";
-      else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") layer = "planned";
-      edgeLayers[layer].push({ na, nb, e });
+          (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated"))) {
+        layer = "refund";
+      } else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) {
+        layer = "allocated";
+      } else if ((sa === "next" || sb === "next") && sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund" &&
+        (sa === "allocated" || sb === "allocated" || (sa === "next" && sb === "next") || sa === "start" || sb === "start")) {
+        layer = "next";
+      } else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg") {
+        layer = "ws1";
+      } else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg") {
+        layer = "ws2";
+      } else if (powerOn) {
+        const npA = (sa !== "allocated" && sa !== "start") ? getNodePowerForNode(na) : null;
+        const npB = (sb !== "allocated" && sb !== "start") ? getNodePowerForNode(nb) : null;
+        const pwA = npA ? Number(npA.normalizedPower || 0) : 0;
+        const pwB = npB ? Number(npB.normalizedPower || 0) : 0;
+        if (pwA >= 0.25 || pwB >= 0.25) {
+          layer = "power";
+        } else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") {
+          layer = "planned";
+        }
+      } else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") {
+        layer = "planned";
+      }
+      edgeLayers[layer].push(item);
 
       const inActiveStep = (isNodeInStep(na, activeStep) || sa === "start") && isNodeInStep(nb, activeStep) ||
         (isNodeInStep(nb, activeStep) || sb === "start") && isNodeInStep(na, activeStep);
@@ -999,89 +1977,123 @@
       }
     }
 
-    const edgeStyles = {
-      bg:        { color: "rgba(135, 118, 96, 0.20)", width: 1.1 },
-      planned:   { color: "rgba(96, 165, 250, 0.54)", width: 2.3, dash: [6, 5] },
-      ws1:       { color: "rgba(194, 75, 75, 0.65)", width: 2.2 },
-      ws2:       { color: "rgba(116, 148, 204, 0.65)", width: 2.2 },
-      refund:    { color: `rgba(194, 75, 75, ${0.72 + pulse * 0.25})`, width: 3.0 },
-      next:      { color: "#4ade80", width: 3.0 },
-      allocated: { color: "#e5c687", width: 3.4 }
-    };
+    const zoomLineMul = Math.max(0.55, Math.min(1.42, treeState.zoom * 4.4));
+    const useAstEdge = Boolean(ast && typeof ast.drawConstellationEdge === "function");
 
-    const zoomLineMul = Math.min(1.35, treeState.zoom * 4.2);
-    for (const lname of ["bg", "planned", "ws1", "ws2", "refund", "next", "allocated"]) {
-      const list = edgeLayers[lname];
-      if (!list.length) continue;
-      const st = edgeStyles[lname];
-      ctx.save();
-      ctx.strokeStyle = st.color;
-      ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
-      ctx.lineCap = "round";
-      if (st.dash) ctx.setLineDash(st.dash);
-      ctx.beginPath();
-      for (const { na, nb, e } of list) {
-        traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
-      }
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    // 1b. Crisp Highlight Overlay on Active Step Guide Edges
-    if (flowEdges.length) {
-      ctx.save();
-      ctx.lineCap = "round";
-      ctx.lineWidth = Math.max(1.4, 2.2 * zoomLineMul);
-      for (const isNextPass of [false, true]) {
-        const subset = flowEdges.filter(f => f.isNext === isNextPass);
-        if (!subset.length) continue;
-        ctx.strokeStyle = isNextPass ? "rgba(74, 222, 128, 0.9)" : "rgba(125, 211, 252, 0.62)";
-        ctx.beginPath();
-        for (const { fromN, toN, e } of subset) {
-          traceEdgePath(ctx, worldToScreen(fromN.x, fromN.y), worldToScreen(toN.x, toN.y), e);
+    if (useAstEdge) {
+      const layerMap = [
+        { key: "bg", kind: "inactive", widthScale: Math.max(0.6, zoomLineMul * 0.85), alpha: lowZoomLod ? 0.65 : 0.9 },
+        { key: "planned", kind: "guide", widthScale: zoomLineMul * 0.95, dashed: [6, 5], alpha: 0.86 },
+        { key: "ws1", kind: "weapon1", widthScale: zoomLineMul * 0.95, alpha: 0.85 },
+        { key: "ws2", kind: "weapon2", widthScale: zoomLineMul * 0.95, alpha: 0.85 },
+        { key: "power", kind: "power", widthScale: zoomLineMul * 1.05, alpha: 0.92 },
+        { key: "refund", kind: "weapon1", widthScale: zoomLineMul * 1.15, alpha: 0.72 + pulse * 0.28 },
+        { key: "next", kind: "next", widthScale: zoomLineMul * 1.15, alpha: 0.98 },
+        { key: "allocated", kind: "allocated", widthScale: zoomLineMul * 1.12, alpha: 1.0 }
+      ];
+      for (const spec of layerMap) {
+        const list = edgeLayers[spec.key];
+        if (!list.length) continue;
+        // Fast batch for thousands of inactive edges at ultra-low zoom while routing active/zoomed edges through OMEN_ASTROLABE
+        if (spec.key === "bg" && lowZoomLod && list.length > 900) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(110, 132, 172, 0.20)";
+          ctx.lineWidth = Math.max(0.85, zoomLineMul * 0.9);
+          ctx.beginPath();
+          for (const { na, nb, e } of list) {
+            traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
+          }
+          ctx.stroke();
+          ctx.restore();
+          continue;
         }
-        ctx.stroke();
+        for (const { na, nb, e } of list) {
+          const p1 = worldToScreen(na.x, na.y);
+          const p2 = worldToScreen(nb.x, nb.y);
+          const ctrl = computeEdgeCtrlPt(p1, p2, e);
+          const edgeStyle = ctrl
+            ? { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha, cpX: ctrl.cpX, cpY: ctrl.cpY }
+            : { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha };
+          ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
+        }
       }
-      ctx.restore();
-    }
-
-    // 1c. Hover Auto-Path Preview (shows exact prerequisite nodes that 1 click will allocate!)
-    if (hoverPathKeys.size) {
-      ctx.save();
-      ctx.strokeStyle = "rgba(250, 204, 21, 0.88)";
-      ctx.lineWidth = Math.max(2.2, 3.2 * zoomLineMul);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      for (const e of liveTreeData.edges) {
-        if (!visibleKeys.has(e.a) || !visibleKeys.has(e.b)) continue;
-        const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
-        if (!na || !nb) continue;
-        const aIn = hoverPathKeys.has(e.a);
-        const bIn = hoverPathKeys.has(e.b);
-        if ((aIn && bIn) ||
-            (aIn && (getNodeState(nb) === "allocated" || getNodeState(nb) === "start")) ||
-            (bIn && (getNodeState(na) === "allocated" || getNodeState(na) === "start"))) {
+      // Active step highlight conduits
+      if (flowEdges.length) {
+        for (const { fromN, toN, e, isNext } of flowEdges) {
+          const p1 = worldToScreen(fromN.x, fromN.y);
+          const p2 = worldToScreen(toN.x, toN.y);
+          const ctrl = computeEdgeCtrlPt(p1, p2, e);
+          const edgeStyle = ctrl
+            ? { kind: isNext ? "next" : "guide", widthScale: zoomLineMul * (isNext ? 1.18 : 0.96), alpha: isNext ? 0.96 : 0.72, cpX: ctrl.cpX, cpY: ctrl.cpY }
+            : { kind: isNext ? "next" : "guide", widthScale: zoomLineMul * (isNext ? 1.18 : 0.96), alpha: isNext ? 0.96 : 0.72 };
+          ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
+        }
+      }
+      // Hover auto-path preview conduits (Solar Gold glow!)
+      if (hoverPathKeys.size) {
+        for (const { na, nb, e } of activeEdges) {
+          const aIn = hoverPathKeys.has(e.a);
+          const bIn = hoverPathKeys.has(e.b);
+          if ((aIn && bIn) ||
+              (aIn && (getNodeState(nb, frameCtx) === "allocated" || getNodeState(nb, frameCtx) === "start")) ||
+              (bIn && (getNodeState(na, frameCtx) === "allocated" || getNodeState(na, frameCtx) === "start"))) {
+            const p1 = worldToScreen(na.x, na.y);
+            const p2 = worldToScreen(nb.x, nb.y);
+            const ctrl = computeEdgeCtrlPt(p1, p2, e);
+            const edgeStyle = ctrl
+              ? { kind: "allocated", widthScale: zoomLineMul * 1.15, alpha: 0.92, cpX: ctrl.cpX, cpY: ctrl.cpY }
+              : { kind: "allocated", widthScale: zoomLineMul * 1.15, alpha: 0.92 };
+            ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
+          }
+        }
+      }
+    } else {
+      const edgeStyles = {
+        bg:        { color: "rgba(100, 116, 139, 0.24)", width: 1.1 },
+        planned:   { color: "rgba(79, 209, 255, 0.56)", width: 2.3, dash: [6, 5] },
+        ws1:       { color: "rgba(244, 63, 94, 0.68)", width: 2.2 },
+        ws2:       { color: "rgba(192, 132, 252, 0.72)", width: 2.2 },
+        power:     { color: "rgba(224, 86, 253, 0.78)", width: 2.6 },
+        refund:    { color: `rgba(244, 63, 94, ${0.72 + pulse * 0.25})`, width: 3.0 },
+        next:      { color: "#34d399", width: 3.0 },
+        allocated: { color: "#f2cf8d", width: 3.4 }
+      };
+      for (const lname of ["bg", "planned", "ws1", "ws2", "power", "refund", "next", "allocated"]) {
+        const list = edgeLayers[lname];
+        if (!list.length) continue;
+        const st = edgeStyles[lname];
+        ctx.save();
+        ctx.strokeStyle = st.color;
+        ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
+        ctx.lineCap = "round";
+        if (st.dash) ctx.setLineDash(st.dash);
+        ctx.beginPath();
+        for (const { na, nb, e } of list) {
           traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
         }
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.stroke();
-      ctx.restore();
     }
 
-    // 2. Handcrafted Metallic Nodes & Vector Glyphs
+    // 2. Ornate Celestial Constellation Nodes (Medallions, Glowing Sockets, Diamond Jewels — ZERO ugly X's!)
     const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
     const nowPerf = performance.now();
     const activeSearchKey = (treeState.searchHighlight && nowPerf < treeState.searchHighlight.until)
       ? treeState.searchHighlight.key : null;
+    const useAstNode = Boolean(ast && typeof ast.drawConstellationNode === "function");
 
     let calloutTargetNode = null;
     for (const n of nodes) {
       const p = worldToScreen(n.x, n.y);
       if (p.x < -70 || p.x > r.width + 70 || p.y < -70 || p.y > r.height + 70) continue;
-      const st = getNodeState(n);
-      const isHover = treeState.hoverNode && treeState.hoverNode.key === n.key;
+      const st = getNodeState(n, frameCtx);
+      const isHover = Boolean(treeState.hoverNode && treeState.hoverNode.key === n.key);
       const isFocused = isNodeInFocusedStep(n);
-      const isSearchTarget = activeSearchKey && activeSearchKey === n.key;
+      const isSearchTarget = Boolean(activeSearchKey && activeSearchKey === n.key);
+      const np = (powerOn && st !== "allocated" && st !== "start") ? getNodePowerForNode(n) : null;
+      const npNorm = np ? Number(np.normalizedPower || 0) : 0;
+      const hasPower = Boolean(np && npNorm > 0.05);
 
       if (st === "next") {
         const curOrd = (n.build && n.build.order) || 9999;
@@ -1089,164 +2101,161 @@
         if (!calloutTargetNode || curOrd < bestOrd) calloutTargetNode = n;
       }
 
-      let baseRad = 8;
-      if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 22;
-      else if (n.kind === "keystone") baseRad = 18.5;
-      else if (n.kind === "notable") baseRad = 14.5;
-      else if (n.kind === "jewel") baseRad = 13.5;
+      let baseRad = 7.6;
+      if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 21;
+      else if (n.kind === "keystone") baseRad = 18;
+      else if (n.kind === "notable") baseRad = 14;
+      else if (n.kind === "jewel") baseRad = 13;
       const rad = baseRad * scale;
-
-      ctx.save();
-      if (isSearchTarget) {
-        const ringR = rad + (7 + pulse * 8) * scale;
-        ctx.beginPath(); ctx.arc(p.x, p.y, ringR, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(231, 201, 137, ${0.55 + pulse * 0.45})`;
-        ctx.lineWidth = 2.4; ctx.stroke();
-      } else if (st === "refund") {
-        const halo = rad + (5 + pulse * 6) * scale;
-        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
-        grad.addColorStop(0, "rgba(194, 75, 75, 0.72)"); grad.addColorStop(1, "rgba(194, 75, 75, 0)");
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
-      } else if (st === "next") {
-        const halo = rad + 9 * scale;
-        const grad = ctx.createRadialGradient(p.x, p.y, rad * 0.3, p.x, p.y, halo);
-        grad.addColorStop(0, "rgba(74, 222, 128, 0.78)"); grad.addColorStop(1, "rgba(74, 222, 128, 0)");
-        ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, Math.PI * 2); ctx.fill();
-      } else if (hoverPathKeys.has(n.key)) {
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad + 5.5 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(250, 204, 21, 0.9)"; ctx.lineWidth = 2.0; ctx.stroke();
-      } else if (isFocused && st === "planned") {
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(96, 165, 250, 0.55)"; ctx.lineWidth = 1.6; ctx.stroke();
-      } else if (st === "allocated" || st === "start") {
-        ctx.beginPath(); ctx.arc(p.x, p.y, rad + (n.kind === "notable" ? 5 : 3) * scale, 0, Math.PI * 2);
-        ctx.fillStyle = n.kind === "notable" ? "rgba(200, 164, 93, 0.24)" : "rgba(200, 164, 93, 0.16)";
-        ctx.fill();
-      }
-
-      // Draw socket frame shape (beveled diamond for Jewel/Keystone, circle for Notable/Small)
-      ctx.beginPath();
-      if (n.kind === "jewel" || n.kind === "keystone") {
-        const kr = n.kind === "keystone" ? rad * 1.08 : rad;
-        ctx.moveTo(p.x, p.y - kr); ctx.lineTo(p.x + kr, p.y);
-        ctx.lineTo(p.x, p.y + kr); ctx.lineTo(p.x - kr, p.y); ctx.closePath();
-      } else {
-        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-      }
-
-      let glyphCol = "#7d705d";
-      if (st === "bg") {
-        ctx.fillStyle = isSearchTarget ? "#282016" : "#141210";
-        ctx.strokeStyle = isSearchTarget ? "#e7c989" : (isHover ? "#b6a58b" : "#3a3228");
-        ctx.lineWidth = isSearchTarget ? 2.4 : (isHover ? 1.6 : 1.15);
-        glyphCol = isSearchTarget ? "#e7c989" : "#6b5f4f";
-      } else if (st === "start") {
-        ctx.fillStyle = "#1f1a13"; ctx.strokeStyle = "#e5c687"; ctx.lineWidth = 2.6;
-        glyphCol = "#e5c687";
-      } else if (st === "allocated") {
-        ctx.fillStyle = n.kind === "notable" ? "#3b2d18" : "#7c602e";
-        ctx.strokeStyle = "#f0d494";
-        ctx.lineWidth = n.kind === "notable" ? 2.4 : 1.9;
-        glyphCol = "#f3dba0";
-      } else if (st === "refund") {
-        ctx.fillStyle = "#311414"; ctx.strokeStyle = "#d96262"; ctx.lineWidth = 2.5;
-        glyphCol = "#f09999";
-      } else if (st === "next") {
-        ctx.fillStyle = "#143522"; ctx.strokeStyle = "#86efac"; ctx.lineWidth = 2.8;
-        glyphCol = "#dcfce7";
-      } else if (st === "ws1") {
-        ctx.fillStyle = "#2a1515"; ctx.strokeStyle = "#c24b4b"; ctx.lineWidth = 2.0;
-        glyphCol = "#e68e8e";
-      } else if (st === "ws2") {
-        ctx.fillStyle = "#141d2e"; ctx.strokeStyle = "#7494cc"; ctx.lineWidth = 2.0;
-        glyphCol = "#a9c4f2";
-      } else {
-        ctx.fillStyle = n.kind === "notable" ? "#152030" : "#111924";
-        ctx.strokeStyle = isHover ? "#93c5fd" : "#60a5fa";
-        ctx.lineWidth = n.kind === "notable" ? 2.1 : 1.5;
-        glyphCol = "#93c5fd";
-      }
-      ctx.fill();
-      ctx.stroke();
-
-      // Ornate notched brass outer bezel on Notables, Keystones & Class Start
-      if (n.kind === "notable" || n.kind === "classStart" || n.kind === "ascStart") {
-        const outerR = rad + 3.4 * scale;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, outerR, 0, Math.PI * 2);
-        ctx.strokeStyle = st === "bg" ? "rgba(96, 82, 62, 0.4)"
-          : (st === "next" ? "rgba(134, 239, 172, 0.85)" : (st === "allocated" || st === "start" ? "rgba(231, 201, 137, 0.72)" : "rgba(96, 165, 250, 0.55)"));
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
-        // 4 subtle cardinal brass notches
-        if (scale >= 0.72) {
-          ctx.beginPath();
-          for (const ang of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-            ctx.moveTo(p.x + Math.cos(ang) * (rad + 1 * scale), p.y + Math.sin(ang) * (rad + 1 * scale));
-            ctx.lineTo(p.x + Math.cos(ang) * (outerR + 2.2 * scale), p.y + Math.sin(ang) * (outerR + 2.2 * scale));
-          }
-          ctx.stroke();
-        }
-      }
-      ctx.restore();
-
-      // Vector glyph inside Notable / Keystone / Jewel / Start medallions
-      if (n.kind === "notable" || n.kind === "keystone" || n.kind === "jewel" || n.kind === "classStart" || n.kind === "ascStart") {
-        drawNodeGlyph(ctx, p.x, p.y, rad, n.glyph || "sword", glyphCol);
-      } else if ((st === "next" || (isFocused && st === "planned")) && n.build) {
-        ctx.fillStyle = st === "next" ? "#fff2d1" : "#d8be84";
-        ctx.font = `600 ${Math.max(8.5, Math.round(9 * scale))}px "JetBrains Mono", Consolas, monospace`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(n.build.order), p.x, p.y + 0.5);
-      }
 
       const showLabel = isSearchTarget ||
         (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.13) ||
         (n.kind === "classStart" || n.kind === "ascStart") ||
+        (hasPower && npNorm >= 0.55 && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.12) ||
         (n.build && st !== "bg" && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
-      if (showLabel) {
-        const lbl = n.kind === "classStart" ? "Mercenary Start" : (n.kind === "ascStart" ? "Gemling Start" : n.name);
-        ctx.font = `600 ${Math.max(10, Math.round(11 * Math.min(1.2, scale)))}px "Cinzel", "Inter", serif`;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "top";
-        ctx.fillStyle = "rgba(8, 7, 6, 0.92)";
-        ctx.fillText(lbl, p.x + 1, p.y + rad + 6);
-        ctx.fillStyle = isSearchTarget ? "#f8ecd0"
-          : (st === "refund" ? "#e88383" : (st === "next" ? "#86efac" : (st === "allocated" || st === "start" ? "#e7c989" : (st === "ws1" ? "#e88383" : (st === "ws2" ? "#9ab9ee" : "#93c5fd")))));
-        ctx.fillText(lbl, p.x, p.y + rad + 5);
+      const lbl = showLabel
+        ? (n.kind === "classStart"
+          ? ((Array.isArray(n.classesStart) && n.classesStart.length) ? `${n.classesStart.join(" / ")} Start` : (n.name || "Class Start"))
+          : (n.kind === "ascStart" ? (n.asc ? `${normalizeAscName(n.asc)} Start` : (n.name || "Ascendancy Start")) : n.name))
+        : null;
+
+      if (useAstNode) {
+        const astKind = (n.kind === "classStart" || n.kind === "ascStart")
+          ? "start"
+          : (n.kind === "keystone" || n.kind === "notable" || n.kind === "jewel" ? n.kind : "small");
+        const baseAstState = (st === "allocated" || st === "start") ? "allocated"
+          : (st === "next" ? "next"
+          : (st === "refund" ? "disabled"
+          : (st === "ws1" ? "weapon1"
+          : (st === "ws2" ? "weapon2"
+          : (st === "planned" ? "guide"
+          : (hasPower ? "power" : "inactive"))))));
+        const astState = isHover ? "hovered" : baseAstState;
+
+        // Crisp search pulse / hover auto-path preview rings underneath node
+        if (isSearchTarget) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + (7 + pulse * 8) * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(242, 207, 141, ${(0.55 + pulse * 0.45).toFixed(2)})`;
+          ctx.lineWidth = 2.4;
+          ctx.stroke();
+          ctx.restore();
+        } else if (hoverPathKeys.has(n.key)) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + 5.5 * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(250, 204, 21, 0.90)";
+          ctx.lineWidth = 2.0;
+          ctx.stroke();
+          ctx.restore();
+        } else if (isFocused && st === "planned") {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(79, 209, 255, 0.56)";
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        ast.drawConstellationNode(ctx, p.x, p.y, rad, {
+          state: astState,
+          baseState: baseAstState === "inactive" ? "gold" : baseAstState,
+          kind: astKind,
+          powerPct: hasPower ? Math.max(0.22, npNorm) : 0,
+          glyph: mapTreeGlyphToAstrolabe(n.glyph),
+          pulse,
+          selected: isSearchTarget,
+          label: lbl
+        });
+
+        // Subtle step order badge on next / focused small nodes
+        if (astKind === "small" && (st === "next" || (isFocused && st === "planned")) && n.build) {
+          ctx.save();
+          ctx.fillStyle = st === "next" ? "#fff2d1" : "#bae6fd";
+          ctx.font = `600 ${Math.max(8.5, Math.round(9 * scale))}px "JetBrains Mono", Consolas, monospace`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(String(n.build.order), p.x, p.y + 0.5);
+          ctx.restore();
+        }
+      } else {
+        // Fallback path if astrolabe_canvas.js isn't loaded
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        ctx.fillStyle = st === "allocated" || st === "start" ? "#273552" : "#0b1220";
+        ctx.strokeStyle = st === "allocated" || st === "start" ? "#f2cf8d" : (st === "next" ? "#5ef2d6" : (hasPower ? "#e056fd" : "#334155"));
+        ctx.lineWidth = 1.8;
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
     }
 
-    // 2b. Crisp "NEXT: #N <Node>" Engraved Callout Tag beside Single Next Node
-    if (calloutTargetNode && treeState.zoom >= 0.12) {
-      const cp = worldToScreen(calloutTargetNode.x, calloutTargetNode.y);
-      if (cp.x > 40 && cp.x < r.width - 170 && cp.y > 40 && cp.y < r.height - 40) {
-        const ordTag = (calloutTargetNode.build && calloutTargetNode.build.order) ? `#${calloutTargetNode.build.order} ` : "";
-        const tagText = `NEXT: ${ordTag}${calloutTargetNode.name}`;
-        ctx.save();
-        ctx.font = '600 11.5px "Inter", "Segoe UI", sans-serif';
-        const tw = ctx.measureText(tagText).width;
-        const bx = cp.x + (calloutTargetNode.kind === "notable" ? 24 : 18) * scale;
-        const by = cp.y - 13;
-        const bw = tw + 18, bh = 26;
-        ctx.fillStyle = "rgba(13, 28, 19, 0.96)";
-        ctx.strokeStyle = "#4ade80";
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.rect(bx, by, bw, bh);
-        ctx.fill();
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(cp.x + 14 * scale, cp.y);
-        ctx.lineTo(bx, cp.y);
-        ctx.strokeStyle = "#4ade80";
-        ctx.stroke();
-        ctx.fillStyle = "#dcfce7";
-        ctx.textAlign = "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(tagText, bx + 9, by + bh / 2 + 0.5);
-        ctx.restore();
+    // 2b. Floating Frosted-Glass Callout (Hovered Notable OR #1 PoB2 Power Notable OR Next Guide Node — Image #3!)
+    const useAstCallout = Boolean(ast && typeof ast.drawFloatingCallout === "function");
+    if (useAstCallout) {
+      let calloutDrawn = false;
+
+      // Priority 1: Hovered notable / keystone (or hovered PoB2 Power node)
+      if (treeState.hoverNode) {
+        const hn = treeState.hoverNode;
+        const hState = getNodeState(hn, frameCtx);
+        const hNp = (powerOn && hState !== "allocated" && hState !== "start") ? getNodePowerForNode(hn) : null;
+        if (hNp && (Math.abs(Number(hNp.clearDpsPct || 0)) >= 0.05 || Math.abs(Number(hNp.ehpPct || 0)) >= 0.05)) {
+          const hp = worldToScreen(hn.x, hn.y);
+          const dDps = Number(hNp.clearDpsPct || 0);
+          const dEhp = Number(hNp.ehpPct || 0);
+          const leadStr = Math.abs(dDps) >= Math.abs(dEhp) ? `${fmtPobPct(dDps)} DPS` : `${fmtPobPct(dEhp)} eHP`;
+          const subParts = [];
+          if (Math.abs(dDps) >= 0.05) subParts.push(`${fmtPobPct(dDps)} DPS`);
+          if (Math.abs(dEhp) >= 0.05) subParts.push(`${fmtPobPct(dEhp)} eHP`);
+          if (hn.stats && hn.stats[0]) subParts.push(hn.stats[0].slice(0, 44));
+          ast.drawFloatingCallout(ctx, hp.x, hp.y, `${leadStr} · ${hn.name}`, subParts.slice(0, 2).join("\n"), "#e056fd", r.width, r.height);
+          calloutDrawn = true;
+        }
+      }
+
+      // Priority 2: When PoB2 Power is ON, pin sleek floating callout right beside #1 visible DPS notable (Image #3!)
+      if (!calloutDrawn && powerOn && Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) {
+        let bestTop = null;
+        let bestNodeObj = null;
+        for (const cand of pobNodePowerNodes.slice(0, 24)) {
+          const nObj = treeState.nodeByKey[String(cand.nodeId)] ||
+            (cand.stringId ? treeState.nodeByKey[String(cand.stringId)] : null) ||
+            nodes.find(x => (x.name || "").toLowerCase() === (cand.name || "").toLowerCase());
+          if (!nObj) continue;
+          const cp = worldToScreen(nObj.x, nObj.y);
+          if (cp.x < 36 || cp.x > r.width - 36 || cp.y < 36 || cp.y > r.height - 36) continue;
+          bestTop = cand;
+          bestNodeObj = nObj;
+          if (nObj.kind === "notable" || nObj.kind === "keystone") break;
+        }
+        if (bestTop && bestNodeObj) {
+          const cp = worldToScreen(bestNodeObj.x, bestNodeObj.y);
+          const dDps = Number(bestTop.clearDpsPct || 0);
+          const dEhp = Number(bestTop.ehpPct || 0);
+          const leadStr = Math.abs(dDps) >= Math.abs(dEhp) && Math.abs(dDps) >= 0.05
+            ? `${fmtPobPct(dDps)} DPS`
+            : `${fmtPobPct(dEhp)} eHP`;
+          const subLine = (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05)
+            ? `${fmtPobPct(dDps)} DPS · ${fmtPobPct(dEhp)} eHP`
+            : leadStr;
+          ast.drawFloatingCallout(ctx, cp.x, cp.y, `${leadStr} · ${bestNodeObj.name || bestTop.name}`, subLine, "#e056fd", r.width, r.height);
+          calloutDrawn = true;
+        }
+      }
+
+      // Priority 3: Next guide node callout when not in PoB2 Power mode
+      if (!calloutDrawn && calloutTargetNode && treeState.zoom >= 0.12) {
+        const cp = worldToScreen(calloutTargetNode.x, calloutTargetNode.y);
+        if (cp.x > 40 && cp.x < r.width - 80 && cp.y > 40 && cp.y < r.height - 40) {
+          const ordTag = (calloutTargetNode.build && calloutTargetNode.build.order) ? `#${calloutTargetNode.build.order} ` : "";
+          const statPreview = (calloutTargetNode.stats && calloutTargetNode.stats[0]) ? calloutTargetNode.stats[0].slice(0, 44) : "Next passive point";
+          ast.drawFloatingCallout(ctx, cp.x, cp.y, `NEXT: ${ordTag}${calloutTargetNode.name}`, statPreview, "#5ef2d6", r.width, r.height);
+        }
       }
     }
 
@@ -1272,28 +2281,28 @@
       treeState.ripples = alive;
     }
 
-    // 4. Subtle "← Go left (blue line)" Directional Cue near Mercenary Start
-    if (treeState.mode === "main" && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey] && treeState.zoom >= 0.14) {
+    // 4. Subtle "→ Go right (Proj Wing!)" Directional Cue near Mercenary Start (ARC Overdrive v2.0!)
+    if (treeState.mode === "main" && isArcMercBuild() && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey] && treeState.zoom >= 0.14) {
       const ms = treeState.nodeByKey[liveTreeData.mercStartKey];
-      const mp = worldToScreen(ms.x - 360, ms.y + 150);
+      const mp = worldToScreen(ms.x + 360, ms.y + 150);
       if (mp.x > 0 && mp.x < r.width && mp.y > 0 && mp.y < r.height) {
         ctx.save();
-        const cueText = "← Go left (blue line)";
-        ctx.font = '600 11.5px "Segoe UI", system-ui, sans-serif';
+        const cueText = "→ Go right (Proj Wing!)";
+        ctx.font = '600 11.5px "Inter", "Segoe UI", system-ui, sans-serif';
         const tw = ctx.measureText(cueText).width;
-        const bx = mp.x - tw - 16, by = mp.y - 12, bw = tw + 16, bh = 24;
-        ctx.fillStyle = "rgba(17, 20, 29, 0.82)";
-        ctx.strokeStyle = "rgba(56, 189, 248, 0.4)";
+        const bx = mp.x, by = mp.y - 12, bw = tw + 16, bh = 24;
+        ctx.fillStyle = "rgba(13, 18, 30, 0.86)";
+        ctx.strokeStyle = "rgba(79, 209, 255, 0.45)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 6);
         else ctx.rect(bx, by, bw, bh);
         ctx.fill();
         ctx.stroke();
-        ctx.textAlign = "right";
+        ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#7dd3fc";
-        ctx.fillText(cueText, mp.x - 8, mp.y);
+        ctx.fillStyle = "#8bbef0";
+        ctx.fillText(cueText, mp.x + 8, mp.y);
         ctx.restore();
       }
     }
@@ -1302,7 +2311,7 @@
   // =========================================================================
   // SKILL TREE DIRECTIVE, PROGRESS BAR & STEP ROADMAP
   // =========================================================================
-  function updateTreeDirective() {
+  function updateTreeDirective(force = false) {
     const earnedEl = document.getElementById("earnedSummary");
     const budgetEl = document.getElementById("ptBudgetLine");
     const pillEl = document.getElementById("unspentPill");
@@ -1313,6 +2322,8 @@
     const progLbl = document.getElementById("stepProgressLabel");
     const progPct = document.getElementById("stepProgressPct");
     const progFill = document.getElementById("stepProgressFill");
+    const allocBarEl = document.getElementById("allocBarWrap");
+    const routeHintEl = document.getElementById("routeListHint");
     if (!dirEl) return;
 
     const { lvlPts, qPts, total, wsPts } = getTotalEarnedPoints();
@@ -1320,64 +2331,348 @@
     const alloc = isAsc ? (state.ascAllocatedCount || 0) : getAllocatedCount();
     const maxPts = isAsc ? 8 : total;
     const unspent = Math.max(0, maxPts - alloc);
+    const activeAscName = getEffectiveSelectedAscName();
+    const viewingGemlingGuide = isViewingGemlingAscGuide();
+    const hasPobImport = Boolean(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const pobIsArc = hasPobImport && isPobImportArcGuide();
+    const isArcMerc = isArcMercBuild();
+    const detectedCls = String(
+      (pobImportState && (pobImportState.ascendClassName || pobImportState.className)) ||
+      (pobSheet && (pobSheet.ascendancyName || pobSheet.className)) ||
+      (liveServerState && liveServerState.character && liveServerState.character.class) || ""
+    );
+
+    const dirSig = JSON.stringify([
+      treeState.mode, activeAscName, viewingGemlingGuide, state.level || 1,
+      total, qPts, wsPts, state.ascAllocatedCount || 0,
+      Array.isArray(state.allocatedOrders) ? state.allocatedOrders.join(",") : String(state.allocatedCount || 0),
+      Array.isArray(state.freeformNodeIds) ? state.freeformNodeIds.length : 0,
+      treeState.focusedStepIdx || 0,
+      hasPobImport ? pobImportState.nodes.size : 0, pobIsArc, detectedCls,
+      liveTreeData ? (liveTreeData.nodes ? liveTreeData.nodes.length : 0) : 0,
+      activeGuidePack ? activeGuidePack.id : "",
+      pobAnointAdvisor && pobAnointAdvisor.recommendations && pobAnointAdvisor.recommendations[0] ? pobAnointAdvisor.recommendations[0].name : ""
+    ]);
+    if (!force && dirSig === lastTreeDirectiveSig) return;
+    lastTreeDirectiveSig = dirSig;
+
+    // Populate Omen Astrolabe 132px Hero Ring Gauge (matching Image #3 right rail! Single Sync CTA sits directly below!)
+    const ringSlot = document.getElementById("treeRingGaugeSlot");
+    if (ringSlot) {
+      const startKeysRing = new Set(treeState.allStartKeys);
+      let ringAlloc = alloc;
+      let ringMax = Math.max(1, maxPts);
+      if (!isAsc && hasPobImport) {
+        let cnt = 0;
+        for (const nk of pobImportState.nodes) { if (!startKeysRing.has(nk)) cnt++; }
+        ringAlloc = cnt;
+        ringMax = Math.max(cnt, total, 1);
+      } else if (!isAsc && !isArcMerc) {
+        ringAlloc = (state.freeformNodeIds || []).length;
+        ringMax = Math.max(ringAlloc, total, 1);
+      }
+      const ringPct = ringMax > 0 ? Math.min(100, Math.round((ringAlloc / ringMax) * 100)) : 0;
+      const showFreeformClear = !isAsc && !hasPobImport && !isArcMerc && ringAlloc > 0;
+      ringSlot.innerHTML = `
+        ${renderRingGaugeHtml({
+          pct: ringPct,
+          valueText: `${ringAlloc} / ${ringMax} pts`,
+          subText: isAsc ? "Ascendancy Pts" : "Allocated Passives",
+          size: 132,
+          large: true,
+          idSuffix: "treePts"
+        })}
+        ${showFreeformClear ? `<button id="ringClearFreeformBtn" class="btn btn-sm btn-ghost" type="button" style="margin-top:6px;">Reset Freeform (${ringAlloc})</button>` : ""}
+      `;
+      const rcb = document.getElementById("ringClearFreeformBtn");
+      if (rcb) rcb.onclick = (ev) => confirmTwice(ev.currentTarget, "Reset Freeform", () => {
+        state.freeformNodeIds = [];
+        lastTreeDirectiveSig = "";
+        saveState(); updateTreeDirective(true); drawTree(); renderOverview(); syncHud(); schedulePobResync(220);
+        showToast("Cleared freeform passive nodes");
+      });
+    }
+
+    const routeTabBtnEl = document.getElementById("toggleRouteTabBtn");
+    const syncToLvlBtn = document.getElementById("syncTreeToLvlBtn");
+    if (syncToLvlBtn) {
+      const showSyncLvl = !isAsc && !hasPobImport && isArcMerc && total > alloc;
+      syncToLvlBtn.style.display = showSyncLvl ? "inline-flex" : "none";
+      if (showSyncLvl && syncToLvlBtn.dataset.confirming !== "1") {
+        syncToLvlBtn.textContent = `Sync to Lv ${state.level}`;
+      }
+    }
+
+    const showAllocBar = isAsc ? viewingGemlingGuide : (!hasPobImport && isArcMerc);
+    if (allocBarEl) allocBarEl.style.display = showAllocBar ? "flex" : "none";
+
+    // Gate #5 C1: Multi-class & imported PoB2 main-tree inspector (never show Mercenary Step 1 for non-Merc builds!)
+    if (!isAsc && ((hasPobImport && !pobIsArc) || (!hasPobImport && !isArcMerc))) {
+      if (!liveTreeData || !treeState.mainNodes.length) {
+        dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
+        return;
+      }
+      if (hasPobImport && !pobIsArc) {
+        const startKeys = new Set(treeState.allStartKeys);
+        const allocNodes = liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key) && !startKeys.has(n.key));
+        const majors = allocNodes
+          .filter(n => n.kind === "keystone" || n.kind === "notable")
+          .sort((a, b) => (a.kind === "keystone" ? -1 : 0) - (b.kind === "keystone" ? -1 : 0) || (a.name || "").localeCompare(b.name || ""));
+        const clsTitle = pobImportState.ascendClassName || pobImportState.className || "Imported PoB2 Build";
+        const impLvl = pobImportState.level || state.level || 1;
+        earnedEl.textContent = `${allocNodes.length} Allocated`;
+        budgetEl.textContent = `${clsTitle} · Lvl ${impLvl} · Full PoE 2 Atlas`;
+        pillEl.className = "pill pill-amber num";
+        pillEl.textContent = `PoB2 Active`;
+        roadLbl.textContent = `${clsTitle} Notables (${majors.length})`;
+        if (routeTabBtnEl) routeTabBtnEl.textContent = `Notables (${majors.length})`;
+        if (progLbl) progLbl.textContent = `${clsTitle} · ${allocNodes.length} passives`;
+        if (progPct) progPct.textContent = "PoB2";
+        if (progFill) progFill.style.transform = "scaleX(1)";
+        if (routeHintEl) routeHintEl.textContent = `Allocated Keystones & Notables from your imported ${clsTitle} tree — click any row to jump to it.`;
+        latestStepPct = 100;
+        latestStepLabel = `${clsTitle} · ${allocNodes.length} pts`;
+        latestPassiveHint = `${clsTitle} · ${allocNodes.length} passives (PoB2)`;
+
+        dirEl.innerHTML = `
+          <div class="step-meta-row">
+            <span class="step-kicker">Imported PoB2 Build</span>
+            <span class="pill pill-amber">Lvl ${impLvl}</span>
+          </div>
+          <div class="step-title">${escHtml(clsTitle)}</div>
+          <div class="step-benefit"><b>${allocNodes.length}</b> passive nodes (${majors.length} Keystones &amp; Notables) highlighted in Gold across the full PoE 2 atlas.</div>
+          <div class="step-actions">
+            <button id="heroFitPobBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Build</button>
+            <button id="heroOpenPobDiffBtn" class="btn" type="button">PoB2 Diff</button>
+          </div>
+        `;
+        const fitB = document.getElementById("heroFitPobBtn");
+        if (fitB) fitB.onclick = () => fitBuildNodes(true);
+        const diffB = document.getElementById("heroOpenPobDiffBtn");
+        if (diffB) diffB.onclick = () => openSyncCenter(true);
+
+        listEl.innerHTML = majors.length ? majors.map((n, idx) => {
+          const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
+          return `<div class="road-row done" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
+            <span class="road-badge num">${n.kind === "keystone" ? ico("star") : idx + 1}</span>
+            <div class="road-info">
+              <div class="road-name">${escHtml(n.name)}</div>
+              <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+            </div>
+          </div>`;
+        }).join("") : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">No Keystones or Notables allocated yet in this PoB2 tree.</div>`;
+        listEl.querySelectorAll("[data-pob-node-key]").forEach(row => {
+          const go = () => {
+            const nd = treeState.nodeByKey[row.dataset.pobNodeKey];
+            if (nd) flyToNode(nd);
+          };
+          row.onclick = go;
+          row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+        });
+        renderTreeStats();
+        renderPobDiff();
+        return;
+      }
+
+      // Live non-Mercenary / Freeform character without a PoB2 import yet (interactive 5,009-node clicking!)
+      const clsLbl = detectedCls || "PoE 2 Character";
+      const ffSet = getFreeformNodeSet();
+      const ffNodes = liveTreeData.nodes.filter(n => ffSet.has(String(n.key)));
+      const ffMajors = ffNodes
+        .filter(n => n.kind === "keystone" || n.kind === "notable")
+        .sort((a, b) => (a.kind === "keystone" ? -1 : 0) - (b.kind === "keystone" ? -1 : 0) || (a.name || "").localeCompare(b.name || ""));
+      earnedEl.textContent = `${ffNodes.length} / ${total} pts`;
+      budgetEl.textContent = `${lvlPts} lvl + ${qPts} quest${wsPts ? ` · ${wsPts} wep set` : ""}`;
+      pillEl.className = ffNodes.length > 0 ? "pill pill-green num" : "pill pill-blue num";
+      pillEl.textContent = ffNodes.length > 0 ? `${ffNodes.length} allocated` : clsLbl;
+      roadLbl.textContent = ffMajors.length ? `Allocated Notables (${ffMajors.length})` : "Freeform Atlas";
+      if (routeTabBtnEl) routeTabBtnEl.textContent = ffMajors.length ? `Notables (${ffMajors.length})` : "Atlas";
+      if (progLbl) progLbl.textContent = `${clsLbl} · ${ffNodes.length} / ${total} passives`;
+      if (progPct) progPct.textContent = total > 0 ? `${Math.min(100, Math.round((ffNodes.length / total) * 100))}%` : "Atlas";
+      if (progFill) progFill.style.transform = `scaleX(${total > 0 ? Math.min(1, ffNodes.length / total).toFixed(4) : 0})`;
+      if (routeHintEl) routeHintEl.textContent = "Click ANY node on the 5,009-node atlas to allocate/unallocate — syncs live to PoB2!";
+      latestStepPct = total > 0 ? Math.min(100, Math.round((ffNodes.length / total) * 100)) : 0;
+      latestStepLabel = `${clsLbl} · ${ffNodes.length}/${total} pts`;
+      latestPassiveHint = ffNodes.length > 0 ? `${clsLbl} · ${ffNodes.length} freeform passives active` : `${clsLbl} — click any passive node or import PoB2`;
+
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">Interactive Multi-Class Atlas</span>
+          <span class="pill pill-blue">${escHtml(clsLbl)}</span>
+        </div>
+        <div class="step-title">${escHtml(clsLbl)} · ${ffNodes.length} Allocated</div>
+        <div class="step-benefit">Click <b>any passive node</b> on the atlas to toggle allocation live in PoB2, or import a Path of Building 2 share code / <code>*.guide.json</code>.</div>
+        <div class="step-actions">
+          <button id="heroOpenPobImportBtn" class="btn btn-primary" style="flex:1;" type="button">Import PoB2</button>
+          <button id="heroFitAtlasBtn" class="btn" type="button">Fit</button>
+        </div>
+      `;
+      const impB = document.getElementById("heroOpenPobImportBtn");
+      if (impB) impB.onclick = () => openSyncCenter(true, true);
+      const fitA = document.getElementById("heroFitAtlasBtn");
+      if (fitA) fitA.onclick = () => fitBuildNodes(true);
+      listEl.innerHTML = ffMajors.length ? ffMajors.map((n, idx) => {
+        const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
+        return `<div class="road-row done" tabindex="0" role="button" data-ff-node-key="${escHtml(n.key)}">
+          <span class="road-badge num">${n.kind === "keystone" ? ico("star") : idx + 1}</span>
+          <div class="road-info">
+            <div class="road-name">${escHtml(n.name)}</div>
+            <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+          </div>
+        </div>`;
+      }).join("") : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">Use search (<code>/</code>) or click any of the ${liveTreeData.nodes.length.toLocaleString()} PoE 2 passives to allocate them live in PoB2.</div>`;
+      listEl.querySelectorAll("[data-ff-node-key]").forEach(row => {
+        const go = () => {
+          const nd = treeState.nodeByKey[row.dataset.ffNodeKey];
+          if (nd) flyToNode(nd);
+        };
+        row.onclick = go;
+        row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+      });
+      renderTreeStats();
+      renderPobDiff();
+      return;
+    }
 
     if (isAsc) {
-      earnedEl.textContent = "Gemling Ascendancy";
-      budgetEl.textContent = "4 Trials · 8 Ascendancy Points";
+      earnedEl.textContent = `${activeAscName} Ascendancy`;
+      budgetEl.textContent = viewingGemlingGuide ? "4 Trials · 8 Ascendancy Points" : "Full PoE 2 Atlas · 26 Ascendancies";
       badgeEl.textContent = `${alloc} / 8`;
       pillEl.className = "pill pill-blue num";
-      pillEl.textContent = `${Math.max(0, 8 - alloc)} left`;
-      roadLbl.textContent = "Ascendancy Trials (4)";
+      pillEl.textContent = viewingGemlingGuide ? `${Math.max(0, 8 - alloc)} left` : `${getActiveTreeNodes().length} nodes`;
+      roadLbl.textContent = viewingGemlingGuide ? "Ascendancy Trials (4)" : `${activeAscName} Notables`;
+      if (routeTabBtnEl) routeTabBtnEl.textContent = viewingGemlingGuide ? "Trials (4)" : "Notables";
+      if (routeHintEl) {
+        routeHintEl.innerHTML = viewingGemlingGuide
+          ? "Click a trial badge (<b>1–4</b>) to check/uncheck it, or click any Gemling node on the tree."
+          : `Browse all <b>${escHtml(activeAscName)}</b> notables — click any row to jump to it on the tree.`;
+      }
     } else {
       earnedEl.textContent = `${total} Earned`;
       budgetEl.textContent = `${lvlPts} lvl + ${qPts} quest${wsPts ? ` · ${wsPts} wep set` : ""}`;
       badgeEl.textContent = `${alloc} / ${total}`;
       pillEl.className = unspent > 0 ? "pill pill-green num" : "pill num";
       pillEl.textContent = unspent > 0 ? `${unspent} ready` : "All spent";
-      roadLbl.textContent = "Build Route (13 Steps)";
+      roadLbl.textContent = `Build Route (${MAIN_TREE_STEPS.length} Steps)`;
+      if (routeTabBtnEl) routeTabBtnEl.textContent = `Route (${MAIN_TREE_STEPS.length})`;
+      if (routeHintEl) {
+        routeHintEl.innerHTML = hasPobImport
+          ? "PoB2 Diff mode active — Gold nodes match the guide, Red nodes are off-path. Click a step to focus it, or clear PoB2 Diff to edit steps manually."
+          : `Click a step badge (<b>1–${MAIN_TREE_STEPS.length}</b>) to check/uncheck it, or click any node on the tree.`;
+      }
       if (lastEarnedRendered !== null && lastEarnedRendered !== total) pulseElement(earnedEl);
       if (lastAllocRendered !== null && lastAllocRendered !== alloc) pulseElement(badgeEl);
       lastEarnedRendered = total;
       lastAllocRendered = alloc;
     }
 
-    // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy
+    // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy (Mercenary guide only!)
+    const useMercSteps = (!hasPobImport && isArcMerc) || pobIsArc;
+    const mainTargetCnt = getMainTargetCount();
     const mainAlloc = getAllocatedCount();
     const mainCurStep = getCurrentActiveStep("main");
-    const mainAllDone = mainAlloc >= 94;
+    const mainAllDone = mainAlloc >= mainTargetCnt;
     const mainComp = getStepCompletion(mainCurStep, "main");
-    latestStepPct = mainAllDone ? 100 : Math.round((mainComp.done / mainComp.total) * 100);
-    latestStepLabel = mainAllDone
-      ? "Build Complete (94/94)"
-      : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`;
+    if (useMercSteps) {
+      latestStepPct = mainAllDone ? 100 : Math.round((mainComp.done / mainComp.total) * 100);
+      latestStepLabel = mainAllDone
+        ? `Build Complete (${mainTargetCnt}/${mainTargetCnt})`
+        : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`;
+    } else if (hasPobImport) {
+      const clsLbl = detectedCls || activeAscName || "PoB2 Build";
+      const startKeys = new Set(treeState.allStartKeys);
+      let allocCnt = 0;
+      for (const nk of pobImportState.nodes) { if (!startKeys.has(nk)) allocCnt++; }
+      latestStepPct = 100;
+      latestStepLabel = `${clsLbl} · ${allocCnt} pts`;
+      latestPassiveHint = `${clsLbl} · ${allocCnt} passives (PoB2)`;
+    } else {
+      const clsLbl = detectedCls || activeAscName || "PoE 2 Character";
+      latestStepPct = 0;
+      latestStepLabel = `${clsLbl} · Lvl ${state.level || 1}`;
+      latestPassiveHint = `${clsLbl} — import a PoB2 code to track passives`;
+    }
 
     const steps = getOrderedSteps();
     const curStep = getCurrentActiveStep();
-    const allComplete = isAsc ? alloc >= 8 : alloc >= 94;
+    const allComplete = isAsc ? alloc >= 8 : alloc >= mainTargetCnt;
     const curComp = getStepCompletion(curStep, treeState.mode);
     const curPct = allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100);
 
     if (progLbl) {
-      progLbl.textContent = allComplete
-        ? (isAsc ? "All 4 Trials Complete (8/8)" : "All 13 Steps Complete (94/94)")
-        : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`;
+      progLbl.textContent = (isAsc && !viewingGemlingGuide)
+        ? `${activeAscName} · Full PoE 2 Atlas`
+        : (allComplete
+          ? (isAsc ? "All 4 Trials Complete (8/8)" : `All ${MAIN_TREE_STEPS.length} Steps Complete (${mainTargetCnt}/${mainTargetCnt})`)
+          : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`);
     }
-    if (progPct) progPct.textContent = `${curPct}%`;
-    if (progFill) progFill.style.width = `${curPct}%`;
+    if (progPct) progPct.textContent = (isAsc && !viewingGemlingGuide) ? "Atlas" : `${curPct}%`;
+    if (progFill) progFill.style.transform = `scaleX(${((isAsc && !viewingGemlingGuide) ? 1 : (curPct / 100)).toFixed(4)})`;
 
-    const mainUnspent = Math.max(0, total - mainAlloc);
-    latestPassiveHint = mainAllDone
-      ? "All 94 core build passives allocated!"
-      : (mainUnspent > 0
-        ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
-        : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+    if (useMercSteps) {
+      const mainUnspent = Math.max(0, total - mainAlloc);
+      latestPassiveHint = mainAllDone
+        ? `All ${mainTargetCnt} core build passives allocated!`
+        : (mainUnspent > 0
+          ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
+          : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+    }
 
     if (!liveTreeData || !treeState.mainNodes.length) {
       dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
       return;
     }
 
+    // Gate #4 CRITICAL-1: Non-Gemling ascendancies display their own real notables & fit button (never Gemling Trials!)
+    if (isAsc && !viewingGemlingGuide) {
+      const ascNodesNow = getActiveTreeNodes();
+      const majors = ascNodesNow
+        .filter(n => n.kind === "notable" || n.kind === "keystone")
+        .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      const pobSet = (pobImportState && pobImportState.nodes) ? pobImportState.nodes : null;
+      const pobAllocAscCount = pobSet ? ascNodesNow.filter(n => pobSet.has(n.key) && n.kind !== "ascStart").length : 0;
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">PoE 2 Ascendancy Atlas</span>
+          <span class="pill pill-blue">${majors.length} Major Nodes</span>
+        </div>
+        <div class="step-title">${escHtml(activeAscName)}</div>
+        <div class="step-benefit">${pobAllocAscCount ? `<b>${pobAllocAscCount}</b> allocated nodes imported from your PoB2 build.` : `Browse all ${ascNodesNow.length} ${escHtml(activeAscName)} passives. Hover any node for exact PoE 2 stats, or click a notable below to jump to it.`}</div>
+        <div class="step-actions">
+          <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">Fit ${escHtml(activeAscName)} Tree</button>
+        </div>
+      `;
+      const hs = document.getElementById("heroShowStepBtn");
+      if (hs) hs.onclick = () => fitNodesInView(getActiveTreeNodes(), 100, true);
+
+      listEl.innerHTML = majors.map((n, idx) => {
+        const isAlloc = !!(pobSet && pobSet.has(n.key));
+        const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : "Ascendancy Notable";
+        return `<div class="road-row ${isAlloc ? "done" : ""}" tabindex="0" role="button" data-asc-node-key="${escHtml(n.key)}">
+          <span class="road-badge num">${isAlloc ? ico("check") : idx + 1}</span>
+          <div class="road-info">
+            <div class="road-name">${escHtml(n.name)}</div>
+            <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+          </div>
+        </div>`;
+      }).join("");
+      listEl.querySelectorAll("[data-asc-node-key]").forEach(row => {
+        const go = () => {
+          const nd = treeState.nodeByKey[row.dataset.ascNodeKey];
+          if (nd) flyToNode(nd);
+        };
+        row.onclick = go;
+        row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+      });
+      renderTreeStats();
+      renderPobDiff();
+      return;
+    }
+
     const ptsLeftInStep = Math.max(0, curComp.total - curComp.done);
+    const attrHintText = (curStep.idx === 2 || curStep.idx === 3)
+      ? "Attribute travel nodes: pick 7× +5 Strength first → 51 Str, then +5 Dexterity."
+      : "Attribute travel nodes: pick +5 Dexterity (or +5 Strength if needed for gear).";
     dirEl.innerHTML = `
       <div class="step-meta-row">
         <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
@@ -1386,7 +2681,7 @@
       <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(curStep.title)}</div>
       <div class="step-benefit">${escHtml(curStep.benefit)}</div>
       <div class="step-hint">${escHtml(curStep.hint)}</div>
-      ${curStep.hasAttr ? `<div class="step-attr">Attribute travel nodes: pick +5 Dexterity (or +5 Strength for gear).</div>` : ""}
+      ${curStep.hasAttr ? `<div class="step-attr">${escHtml(attrHintText)}</div>` : ""}
       <div class="step-actions">
         <button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button>
         <button id="heroShowStepBtn" class="btn" type="button">Focus</button>
@@ -1405,7 +2700,7 @@
       const isCur = !allComplete && s.idx === curStep.idx;
       const isFoc = treeState.focusedStepIdx === s.idx;
       return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
-        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="Click to toggle Step ${s.idx} done/undone independently">${done ? "✓" : s.idx}</button>
+        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="Click to toggle Step ${s.idx} done/undone independently">${done ? ico("check") : s.idx}</button>
         <div class="road-info">
           <div class="road-name">${escHtml(s.title)}</div>
           <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}${partial ? ` · ${comp.done}/${comp.total}` : ""}</div>
@@ -1446,23 +2741,35 @@
   // =========================================================================
   function tallyNodesStats(nodeList) {
     const t = {
-      attackSpeed: 0, skillSpeed: 0, reloadSpeed: 0, crossbowDmg: 0,
-      elePen: 0, moveSpeed: 0, movePenaltyRed: 0, armourEva: 0,
+      attackSpeed: 0, castSpeed: 0, skillSpeed: 0, reloadSpeed: 0, crossbowDmg: 0,
+      spellDmg: 0, genericDmg: 0, critChance: 0, critBonus: 0,
+      elePen: 0, moveSpeed: 0, movePenaltyRed: 0, armourEva: 0, energyShield: 0,
+      maxLifePct: 0, flatLife: 0, eleRes: 0, blockChance: 0,
       boltSpeed: 0, attrPoints: 0, instantReload: 0, freeAmmo: 0
     };
     for (const n of nodeList) {
       for (const s of (n.stats || [])) {
         let m;
         if ((m = s.match(/(\d+)%\s+increased Attack Speed/i))) t.attackSpeed += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Cast Speed/i))) t.castSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Skill Speed/i))) t.skillSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Crossbow Reload speed/i))) t.reloadSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased (?:Damage with Crossbows|Projectile Damage|Elemental Damage with Attacks|Attack Damage|Physical Damage)/i))) t.crossbowDmg += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased (?:Spell|Elemental|Lightning|Cold|Fire|Chaos|Minion) Damage/i))) t.spellDmg += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased Damage\b/i))) t.genericDmg += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased (?:Critical Hit Chance|Spell Critical Hit Chance)/i))) t.critChance += Number(m[1]);
+        if ((m = s.match(/\+?(\d+)%\s+to Critical Damage Bonus/i))) t.critBonus += Number(m[1]);
         if ((m = s.match(/Penetrates (\d+)%.*Resistance/i))) t.elePen += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Movement Speed/i))) t.moveSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+reduced Movement Speed Penalty/i))) t.movePenaltyRed += Number(m[1]);
-        if ((m = s.match(/(\d+)%\s+increased (?:Armour and Evasion|Evasion Rating)/i))) t.armourEva += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased (?:Armour and Evasion|Evasion Rating|Armour)/i))) t.armourEva += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased maximum Energy Shield/i))) t.energyShield += Number(m[1]);
+        if ((m = s.match(/(\d+)%\s+increased maximum Life/i))) t.maxLifePct += Number(m[1]);
+        if ((m = s.match(/\+(\d+)\s+to maximum Life/i))) t.flatLife += Number(m[1]);
+        if ((m = s.match(/\+(\d+)%\s+to (?:all Elemental|Fire|Cold|Lightning|Chaos) Resistances?/i))) t.eleRes += Number(m[1]);
+        if ((m = s.match(/\+?(\d+)%\s+(?:increased )?Block chance/i))) t.blockChance += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Bolt Speed/i))) t.boltSpeed += Number(m[1]);
-        if (/(\+5 to any Attribute)/i.test(s)) t.attrPoints += 5;
+        if ((m = s.match(/\+(\d+)\s+to (?:any Attribute|Strength|Dexterity|Intelligence)/i))) t.attrPoints += Number(m[1]);
         if (/immediate/i.test(s) && /Reload/i.test(s)) t.instantReload = 30;
         if (/not[\s\r\n]+expend Ammunition/i.test(s)) t.freeAmmo = 30;
       }
@@ -1474,6 +2781,10 @@
     if (!liveTreeData) return [];
     if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       return liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key));
+    }
+    if (!isArcMercBuild()) {
+      const fSet = getFreeformNodeSet();
+      return fSet.size ? liveTreeData.nodes.filter(n => fSet.has(String(n.key))) : [];
     }
     const allocSet = getAllocatedOrderSet();
     const ascAlloc = state.ascAllocatedCount || 0;
@@ -1511,39 +2822,145 @@
     const speedTot = base.attackSpeed + base.skillSpeed;
     const speedDelta = delta ? (delta.attackSpeed + delta.skillSpeed) : 0;
 
-    grid.innerHTML = `
-      <div class="tstat-row"><span class="tstat-lbl">Attack / Skill Speed</span><span class="tstat-val">+${speedTot}%${dTag(speedDelta)}</span></div>
-      <div class="tstat-row"><span class="tstat-lbl">Crossbow Reload</span><span class="tstat-val">+${base.reloadSpeed}%${dTag(delta ? delta.reloadSpeed : 0)}</span></div>
-      <div class="tstat-row"><span class="tstat-lbl">Crossbow / Ele Dmg</span><span class="tstat-val">+${base.crossbowDmg}%${dTag(delta ? delta.crossbowDmg : 0)}</span></div>
-      <div class="tstat-row"><span class="tstat-lbl">Move / Strafe Speed</span><span class="tstat-val">+${base.moveSpeed}%${base.movePenaltyRed ? ` · -${base.movePenaltyRed}%` : ""}${dTag(delta ? delta.moveSpeed : 0)}</span></div>
-      <div class="tstat-row"><span class="tstat-lbl">Armour &amp; Evasion</span><span class="tstat-val">+${base.armourEva}%${dTag(delta ? delta.armourEva : 0)}</span></div>
-      <div class="tstat-row"><span class="tstat-lbl">Ele Pen · Attributes</span><span class="tstat-val">${base.elePen}% · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</span></div>
-    `;
+    if (!isArcMercBuild()) {
+      const dmgTot = base.spellDmg + base.crossbowDmg + base.genericDmg;
+      const spdAll = base.attackSpeed + base.castSpeed + base.skillSpeed;
+      const defStr = [
+        base.energyShield ? `+${base.energyShield}% ES` : "",
+        base.armourEva ? `+${base.armourEva}% AR/EV` : "",
+        base.blockChance ? `+${base.blockChance}% Block` : ""
+      ].filter(Boolean).join(" · ") || "—";
+      const lifeStr = [
+        base.maxLifePct ? `+${base.maxLifePct}%` : "",
+        base.flatLife ? `+${base.flatLife}` : ""
+      ].filter(Boolean).join(" ") || "0";
+      grid.innerHTML = `
+        <div class="tstat-row"><span class="tstat-lbl">Offense / Spell &amp; Attack Dmg</span><span class="tstat-val">+${dmgTot}%</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Attack / Cast / Skill Speed</span><span class="tstat-val">+${spdAll}%</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Crit Chance · Crit Bonus</span><span class="tstat-val">+${base.critChance}% · +${base.critBonus}%</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Defenses (ES / AR / EV / Block)</span><span class="tstat-val">${defStr}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Life · Move Speed</span><span class="tstat-val">${lifeStr} · +${base.moveSpeed}% MS</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Res · Pen · Attributes</span><span class="tstat-val">+${base.eleRes}% · ${base.elePen}% · +${base.attrPoints}</span></div>
+      `;
+    } else {
+      grid.innerHTML = `
+        <div class="tstat-row"><span class="tstat-lbl">Attack / Skill Speed</span><span class="tstat-val">+${speedTot}%${dTag(speedDelta)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Crossbow Reload</span><span class="tstat-val">+${base.reloadSpeed}%${dTag(delta ? delta.reloadSpeed : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Crossbow / Ele Dmg</span><span class="tstat-val">+${base.crossbowDmg}%${dTag(delta ? delta.crossbowDmg : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Move / Strafe Speed</span><span class="tstat-val">+${base.moveSpeed}%${base.movePenaltyRed ? ` · -${base.movePenaltyRed}%` : ""}${dTag(delta ? delta.moveSpeed : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Armour &amp; Evasion</span><span class="tstat-val">+${base.armourEva}%${dTag(delta ? delta.armourEva : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Ele Pen · Attributes</span><span class="tstat-val">${base.elePen}% · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</span></div>
+      `;
+    }
 
     if (bisEl) {
-      const bis = liveTreeData.bisAnoint;
-      const icons = window.ARC_ICONS;
-      if (bis && bis.name) {
-        const vials = (bis.recipe || []).map(r => icons ? icons.vial(r) : "").join("");
-        bisEl.innerHTML = `
-          <div class="anoint-vials-row" title="${escHtml(((bis.stats || [])[0] || "") + " — " + (bis.recipe || []).join(" · "))}">
-            ${vials}
-            <div class="anoint-desc">
-              <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;">
-                <span class="anoint-lbl">ANOINT</span>
-                <span class="anoint-name">${escHtml(bis.name)}</span>
-              </div>
-              <div class="dim" style="font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml((bis.recipe || []).join(" · "))}</div>
-            </div>
-          </div>
-        `;
+      const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+      if (effLvl < 40) {
+        bisEl.style.display = "none";
       } else {
-        bisEl.innerHTML = `<div class="anoint-footer-hdr"><span class="anoint-lbl">ANOINT</span><span class="anoint-name">Falcon Technique</span></div>`;
+        bisEl.style.display = "block";
+        const icons = window.ICONS || window.ARC_ICONS || {};
+        const amuletIco = icons.amulet || "";
+        const sig = getPobSyncSig();
+        if (state.activeTab === "tree" && isLocalBridge && pobEngineStatus && pobEngineStatus.ready) {
+          ensureTreeTopAnoint(false);
+        }
+
+        const cachedTreeRecs = (treeTopAnointCache && treeTopAnointCache.sig === sig && treeTopAnointCache.advisor && Array.isArray(treeTopAnointCache.advisor.recommendations) && treeTopAnointCache.advisor.recommendations.length)
+          ? treeTopAnointCache.advisor.recommendations : null;
+        const advRecs = (!cachedTreeRecs && pobAnointAdvisor && pobAnointAdvisorKey.startsWith(`${(pobEngineStatus && pobEngineStatus.stateHash) || "init"}|`) && Array.isArray(pobAnointAdvisor.recommendations) && pobAnointAdvisor.recommendations.length)
+          ? pobAnointAdvisor.recommendations : null;
+        const liveRecs = cachedTreeRecs || advRecs;
+        const liveTop = liveRecs && liveRecs[0] && liveRecs[0].name ? liveRecs[0] : null;
+
+        if (liveTop) {
+          const dpsPct = Number(liveTop.clearDpsPct || 0);
+          const ehpPct = Number(liveTop.ehpPct || 0);
+          const gainParts = [];
+          if (Math.abs(dpsPct) >= 0.05) gainParts.push(`${fmtPobPct(dpsPct)} DPS`);
+          if (Math.abs(ehpPct) >= 0.1) gainParts.push(`${fmtPobPct(ehpPct)} eHP`);
+          const gainBadge = gainParts.length ? gainParts.join(" · ") : "PoB2 #1";
+          const statLine = Array.isArray(liveTop.stats) ? liveTop.stats.filter(Boolean).join(" · ") : "";
+          const warnTxt = isAnointManaWarning(liveTop);
+          const chipsHtml = (liveTop.recipe || []).slice(0, 3).map(renderEmotionChipHtml).join("");
+          bisEl.innerHTML = `
+            <div class="omen-anoint-inner" title="${escHtml((statLine || liveTop.name) + (warnTxt ? " · " + warnTxt : "") + " — Click to compare all PoB2 Amulet Anoints")}">
+              <div class="omen-anoint-hdr">
+                <span class="omen-anoint-title-row" style="min-width:0;">${amuletIco}<span class="anoint-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(liveTop.name)}</span></span>
+                <span class="omen-anoint-gain num">${escHtml(gainBadge)}</span>
+              </div>
+              ${statLine ? `<div class="omen-anoint-stats" title="${escHtml(statLine)}">${escHtml(statLine)}</div>` : ""}
+              ${chipsHtml ? `<div class="omen-emotion-chips">${chipsHtml}</div>` : ""}
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;font-size:10px;">
+                <span class="dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${warnTxt ? `<span style="color:#dfa04b;">${ico("warn")} Mana note</span>` : "Live PoB2 #1 Anoint"}</span>
+                <span class="omen-anoint-compare">Compare All ↗</span>
+              </div>
+            </div>
+          `;
+        } else if (treeTopAnointLoadingSig === sig) {
+          bisEl.innerHTML = `
+            <div class="omen-anoint-inner" aria-busy="true">
+              <div class="omen-anoint-hdr">
+                <span class="omen-anoint-title-row">${amuletIco}<span class="anoint-name">Ranking Amulet Anoints…</span></span>
+                <span class="omen-anoint-kicker">PoB2</span>
+              </div>
+              <div class="omen-skeleton" style="height:12px;width:88%;border-radius:4px;"></div>
+              <div style="display:flex;gap:5px;">
+                <div class="omen-skeleton" style="height:22px;flex:1;border-radius:6px;"></div>
+                <div class="omen-skeleton" style="height:22px;flex:1;border-radius:6px;"></div>
+                <div class="omen-skeleton" style="height:22px;flex:1;border-radius:6px;"></div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:10px;">
+                <span class="dim">Simulating live DPS gain</span>
+                <span class="omen-anoint-compare">Compare All ↗</span>
+              </div>
+            </div>
+          `;
+        } else {
+          const packAnoint = activeGuidePack && activeGuidePack.tree && activeGuidePack.tree.bisAnoint && activeGuidePack.tree.bisAnoint.name
+            ? activeGuidePack.tree.bisAnoint : null;
+          if (packAnoint || isArcMercBuild()) {
+            const bis = packAnoint
+              ? { name: packAnoint.name, recipe: packAnoint.oils || [], stats: packAnoint.stats || (packAnoint.note ? [packAnoint.note] : []) }
+              : ((liveTreeData && liveTreeData.bisAnoint && liveTreeData.bisAnoint.name)
+                ? liveTreeData.bisAnoint
+                : { name: "Crushing Verdict", recipe: ["Envy", "Suffering", "Ire"], stats: ["50% increased Attack Damage", "5% reduced Attack Speed"] });
+            const statLine = Array.isArray(bis.stats) ? bis.stats.filter(Boolean).join(" · ") : "";
+            const chipsHtml = (bis.recipe || []).slice(0, 3).map(renderEmotionChipHtml).join("");
+            bisEl.innerHTML = `
+              <div class="omen-anoint-inner" title="${escHtml((statLine || bis.name) + " — Click to rank live PoB2 Amulet Anoints")}">
+                <div class="omen-anoint-hdr">
+                  <span class="omen-anoint-title-row" style="min-width:0;">${amuletIco}<span class="anoint-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(bis.name)}</span></span>
+                  <span class="omen-anoint-kicker" style="padding:2px 7px;border-radius:99px;border:1px solid rgba(200,158,79,0.34);background:rgba(200,158,79,0.12);white-space:nowrap;flex-shrink:0;">Guide Anoint</span>
+                </div>
+                ${statLine ? `<div class="omen-anoint-stats" title="${escHtml(statLine)}">${escHtml(statLine)}</div>` : ""}
+                ${chipsHtml ? `<div class="omen-emotion-chips">${chipsHtml}</div>` : ""}
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;font-size:10px;">
+                  <span class="dim">Guide fallback (PoB2 offline)</span>
+                  <span class="omen-anoint-compare">Compare All ↗</span>
+                </div>
+              </div>
+            `;
+          } else {
+            bisEl.innerHTML = `
+              <div class="omen-anoint-inner">
+                <div class="omen-anoint-hdr">
+                  <span class="omen-anoint-title-row">${amuletIco}<span class="anoint-name">Amulet Anoint</span></span>
+                  <span class="omen-anoint-compare">Compare All ↗</span>
+                </div>
+                <div class="dim" style="font-size:10.5px;">Open Runes &amp; Anoints Advisor to rank Distilled Emotion notables in PoB2.</div>
+              </div>
+            `;
+          }
+        }
       }
     }
   }
 
   function applyPobImportData(data) {
+    pobImportedGear = {};
+    lastAppliedPobImportHash = computePobImportHash(data);
+    lastSyncCompletedAt = Date.now();
     if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
       pobImportState = null;
     } else {
@@ -1555,32 +2972,119 @@
         ascendClassName: data.ascendClassName || "",
         specTitle: data.specTitle || ""
       };
+      // H1 fix: hydrate imported PoB2 gear into Paperdoll fallback layer!
+      if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
+        for (const [rawSlot, rawTxt] of Object.entries(data.equippedGearRaw)) {
+          if (!rawTxt || typeof rawTxt !== "string") continue;
+          const uiKey = UI_SLOT_FROM_POB[rawSlot] || rawSlot;
+          const parsed = parsePoE2Item(rawTxt);
+          if (parsed) {
+            parsed._fromPobImport = true;
+            pobImportedGear[uiKey] = parsed;
+          }
+        }
+      }
+      if (data.pobCalc) {
+        pobSheet = data.pobCalc;
+      }
     }
+    invalidatePobCaches();
+    pobSkillsDirty = false;
+    // Gate #4 M3 & Gate #5 C2: Reset manual ascendancy override, refresh tree/skills/HUD & frame imported build!
+    treeState.selectedAscName = "";
+    lastTreeDirectiveSig = "";
+    if (!data) pobSkillsAutoOpenedNonMerc = false;
+    syncTreeAscSelectUi();
     renderPobDiff();
-    updateTreeDirective();
-    drawTree();
+    updateTreeDirective(true);
+    if (data && pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0 && liveTreeData) {
+      fitBuildNodes(true);
+    } else {
+      drawTree();
+    }
+    renderSkillsAndZone();
     renderGear();
+    renderOverview();
+    renderSyncCenter();
+    updateBrandProfileBadge();
+    syncHud();
+    if (data) {
+      pollPobCharacterSheet(false);
+      fetchPobSkills(true);
+    } else {
+      schedulePobResync(200);
+      setTimeout(() => fetchPobSkills(true), 350);
+    }
   }
 
   function renderPobDiff() {
     const sumEl = document.getElementById("pobDiffSummary");
     const clrBtn = document.getElementById("clearPobDiffBtn");
     const refLeg = document.getElementById("refundLegendSpan");
-    const tabBtn = document.getElementById("togglePobDiffBtn");
-    if (!sumEl) return;
+    const canvasPill = document.getElementById("canvasPobDiffPill");
 
     if (!pobImportState || !pobImportState.nodes || pobImportState.nodes.size === 0) {
       if (clrBtn) clrBtn.style.display = "none";
       if (refLeg) refLeg.style.display = "none";
-      if (tabBtn) tabBtn.textContent = "PoB2 Diff";
-      sumEl.innerHTML = "";
+      if (sumEl) sumEl.innerHTML = "";
+      if (canvasPill) { canvasPill.style.display = "none"; canvasPill.innerHTML = ""; }
+      canvasDiffDismissed = false;
       return;
     }
 
     if (clrBtn) clrBtn.style.display = "inline-flex";
-    const startKeys = new Set([liveTreeData && liveTreeData.mercStartKey, liveTreeData && liveTreeData.gemlingStartKey].filter(Boolean));
-    const buildKeys = new Set((liveTreeData ? liveTreeData.nodes : []).filter(n => n.build).map(n => n.key));
+    const startKeys = new Set(treeState.allStartKeys);
+    if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
+    if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
 
+    const wireRefundChips = (container) => {
+      if (!container) return;
+      container.querySelectorAll(".refund-chip").forEach(ch => {
+        ch.onclick = () => {
+          const target = treeState.nodeByKey[ch.dataset.refundKey];
+          if (target) flyToNode(target);
+          else showToast(`${ch.textContent} is outside the visible sector — search it in PoE 2's passive search bar.`);
+        };
+      });
+    };
+
+    // Gate #4 M4: Non-Mercenary imported builds show their active Gold build summary cleanly (no false crimson refund diff!)
+    if (!isPobImportArcGuide()) {
+      let allocatedCnt = 0;
+      for (const nk of pobImportState.nodes) {
+        if (!startKeys.has(nk)) allocatedCnt++;
+      }
+      if (refLeg) refLeg.style.display = "none";
+      const clsTxt = pobImportState.ascendClassName || pobImportState.className || "PoB2 Build";
+      if (sumEl) {
+        sumEl.innerHTML = `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="pill pill-amber pill-xs num">${allocatedCnt} Allocated</span>
+            ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(clsTxt)}</span>` : ""}
+          </div>
+          <div style="margin-top:5px;font-size:11px;color:var(--gold-bright);">Full PoE 2 atlas active — your ${escHtml(clsTxt)} tree is highlighted in Gold.</div>
+        `;
+      }
+      if (canvasPill) {
+        if (canvasDiffDismissed) {
+          canvasPill.style.display = "none";
+        } else {
+          canvasPill.style.display = "block";
+          canvasPill.innerHTML = `
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="pill pill-amber pill-xs">PoB2 Import</span>
+              <span style="color:var(--text);font-weight:600;">${escHtml(clsTxt)} · ${allocatedCnt} pts</span>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Dismiss pill">×</button>
+            </div>
+          `;
+          const db = document.getElementById("canvasDiffDismissBtn");
+          if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
+        }
+      }
+      return;
+    }
+
+    const buildKeys = new Set((liveTreeData ? liveTreeData.nodes : []).filter(n => n.build).map(n => n.key));
     const matched = [];
     const refunds = [];
     for (const nk of pobImportState.nodes) {
@@ -1590,37 +3094,60 @@
     }
 
     if (refLeg) refLeg.style.display = refunds.length ? "inline" : "none";
-    if (tabBtn) tabBtn.textContent = `PoB2 Diff (${refunds.length ? `${refunds.length} refund` : "✓"})`;
 
     const refundChips = refunds.map(nk => {
       const nObj = treeState.nodeByKey[nk];
       const nm = (nObj && nObj.name) || pobImportState.nodeNames[nk] || `Node #${nk}`;
-      return `<span class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</span>`;
+      return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
     }).join("");
 
-    sumEl.innerHTML = `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-        <span class="pill pill-amber pill-xs num">${matched.length} Matched</span>
-        <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} To Refund</span>
-        ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(pobImportState.ascendClassName || pobImportState.className)}</span>` : ""}
-      </div>
-      ${refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:6px;font-size:11.5px;color:var(--green);">100% on-path! Zero off-build nodes to refund.</div>`}
-    `;
+    if (sumEl) {
+      sumEl.innerHTML = `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          <span class="pill pill-amber pill-xs num">${matched.length} Matched</span>
+          <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} To Refund</span>
+          ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(pobImportState.ascendClassName || pobImportState.className)}</span>` : ""}
+        </div>
+        ${refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:5px;font-size:11px;color:var(--green);">100% on-path! Zero off-build nodes to refund.</div>`}
+      `;
+      wireRefundChips(sumEl);
+    }
 
-    sumEl.querySelectorAll(".refund-chip").forEach(ch => {
-      ch.onclick = () => {
-        const target = treeState.nodeByKey[ch.dataset.refundKey];
-        if (target) flyToNode(target);
-        else showToast(`${ch.textContent} is outside the Mercenary/Ranger sector — search it in PoE 2's passive search bar.`);
-      };
-    });
+    if (canvasPill) {
+      if (canvasDiffDismissed) {
+        canvasPill.style.display = "none";
+      } else {
+        canvasPill.style.display = "block";
+        canvasPill.innerHTML = `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="pill pill-amber pill-xs">PoB2 Diff</span>
+            <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
+            <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
+            ${refunds.length ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
+            <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
+            <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Hide banner">×</button>
+          </div>
+          ${refunds.length && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}</div>` : ""}
+        `;
+        wireRefundChips(canvasPill);
+        const tb = document.getElementById("canvasDiffToggleBtn");
+        if (tb) tb.onclick = () => { canvasDiffExpanded = !canvasDiffExpanded; renderPobDiff(); };
+        const cb = document.getElementById("canvasDiffClearBtn");
+        if (cb) cb.onclick = () => {
+          const origClr = document.getElementById("clearPobDiffBtn");
+          if (origClr) origClr.click();
+        };
+        const db = document.getElementById("canvasDiffDismissBtn");
+        if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
+      }
+    }
   }
 
   function toggleStepAllocated(step) {
     if (treeState.mode === "asc") {
       const comp = getStepCompletion(step, "asc");
       state.ascAllocatedCount = comp.complete ? Math.max(0, step.start - 1) : Math.min(8, step.end);
-      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
       showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
       return;
     }
@@ -1634,7 +3161,7 @@
     const stepNodes = getStepNodes(step);
     const lastNode = stepNodes.length ? stepNodes[stepNodes.length - 1] : null;
     if (lastNode) spawnRipple(lastNode, comp.complete ? "#38bdf8" : "#f5b942");
-    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
     showToast(comp.complete
       ? `Unchecked Step ${step.idx} (${step.title}) · ${state.allocatedCount} spent`
       : `Marked Step ${step.idx} (${step.title}) done · ${state.allocatedCount} spent`);
@@ -1648,7 +3175,7 @@
 
     if (treeState.mode === "asc") {
       state.ascAllocatedCount = Math.max(0, Math.min(8, endOrder));
-      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
+      saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
       showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
     } else {
       const s = getAllocatedOrderSet();
@@ -1660,6 +3187,7 @@
       else { updateTreeDirective(); drawTree(); }
       renderGear();
       syncHud();
+      schedulePobResync(220);
       showToast(`Marked Step ${step.idx} (${step.title}) done · ${state.allocatedCount} spent`);
     }
   }
@@ -1685,7 +3213,8 @@
       const nameLow = n.name.toLowerCase();
       const statsStr = (n.stats || []).join(" ").toLowerCase();
       const noteLow = (n.build && n.build.note) ? n.build.note.toLowerCase() : "";
-      const hay = `${nameLow} ${statsStr} ${noteLow}`;
+      const ascLow = n.asc ? normalizeAscName(n.asc).toLowerCase() : "";
+      const hay = `${nameLow} ${ascLow} ${statsStr} ${noteLow}`;
       if (!tokens.every(t => hay.includes(t))) continue;
 
       let score = 0;
@@ -1728,7 +3257,8 @@
         else if (n.build.weaponSet === 1) badge = `<span class="pill pill-red pill-xs">Set I #${n.build.order}</span>`;
         else if (n.build.weaponSet === 2) badge = `<span class="pill pill-blue pill-xs">Set II #${n.build.order}</span>`;
         else badge = `<span class="pill pill-blue pill-xs">Build #${n.build.order}</span>`;
-      } else if (n.kind === "keystone") badge = `<span class="pill pill-amber pill-xs">Keystone</span>`;
+      } else if (n.asc) badge = `<span class="pill pill-blue pill-xs">${escHtml(normalizeAscName(n.asc))}</span>`;
+      else if (n.kind === "keystone") badge = `<span class="pill pill-amber pill-xs">Keystone</span>`;
       else if (n.kind === "notable") badge = `<span class="pill pill-xs">Notable</span>`;
       else if (n.kind === "jewel") badge = `<span class="pill pill-xs">Jewel</span>`;
       const statPreview = (n.stats && n.stats.length) ? n.stats[0].replace(/\n/g, " ") : (n.build && n.build.note ? n.build.note : "Passive Node");
@@ -1804,10 +3334,13 @@
   function findNodeAtScreen(sx, sy) {
     const nodes = getActiveTreeNodes();
     const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
+    const wPos = screenToWorld(sx, sy);
+    const maxHitWorld = (26 * scale + 6) / Math.max(0.04, treeState.zoom);
     let best = null, bestDist = Infinity;
     for (const n of nodes) {
+      if (Math.abs(n.x - wPos.x) > maxHitWorld || Math.abs(n.y - wPos.y) > maxHitWorld) continue;
       const p = worldToScreen(n.x, n.y);
-      const rHit = (n.kind === "notable" || n.kind === "keystone" ? 18 : 13) * scale + 4;
+      const rHit = ((n.kind === "classStart" || n.kind === "ascStart") ? 22 : (n.kind === "notable" || n.kind === "keystone" ? 18 : 13)) * scale + 4;
       const d = Math.hypot(sx - p.x, sy - p.y);
       if (d <= rHit && d < bestDist) { best = n; bestDist = d; }
     }
@@ -1817,33 +3350,55 @@
   function showNodeTooltip(node, clientX, clientY) {
     const tt = document.getElementById("nodeTooltip");
     if (!node) { tt.style.display = "none"; return; }
-    document.getElementById("ttHdr").textContent = node.kind === "classStart" ? "Mercenary Start" : node.name;
+    const hdrTitle = node.kind === "classStart"
+      ? ((Array.isArray(node.classesStart) && node.classesStart.length) ? `${node.classesStart.join(" / ")} Start` : (node.name || "Class Start"))
+      : (node.kind === "ascStart" ? (node.asc ? `${normalizeAscName(node.asc)} Start` : (node.name || "Ascendancy Start")) : node.name);
+    document.getElementById("ttHdr").textContent = hdrTitle;
     const statsHtml = (node.stats || []).map(s => `<div class="tt-stat">${escHtml(s)}</div>`).join("");
     let meta = "";
     const nState = getNodeState(node);
     if (nState === "refund") {
       meta += `<div class="tt-refund">OFF-PATH (PoB2) — Refund at The Hooded One</div>`;
     }
+    const npEntry = (treeState.showNodePower && nState !== "allocated" && nState !== "start")
+      ? getNodePowerForNode(node) : null;
+    if (npEntry) {
+      const pBits = [];
+      if (Math.abs(npEntry.clearDpsPct || 0) >= 0.05) pBits.push(`${fmtPobPct(npEntry.clearDpsPct)} DPS`);
+      if (Math.abs(npEntry.ehpPct || 0) >= 0.05) pBits.push(`${fmtPobPct(npEntry.ehpPct)} eHP`);
+      if (Math.abs(npEntry.worstMaxHitDelta || 0) >= 1) pBits.push(`${fmtPobInt(npEntry.worstMaxHitDelta)} Max Hit`);
+      meta += `<div class="tt-power"><b>PoB2 Power (${Math.round((npEntry.normalizedPower || 0) * 100)}%):</b> ${escHtml(pBits.length ? pBits.join(" · ") : "Neutral")}</div>`;
+    }
     if (node.recipe && node.recipe.length) {
       meta += `<div class="tt-anoint"><b>Amulet Anoint:</b> ${escHtml(node.recipe.join(" + "))}</div>`;
     }
-    if (node.build) {
+    const showArcBuildMeta = pobImportState ? isPobImportArcGuide() : isArcMercBuild();
+    if (node.build && showArcBuildMeta) {
       const tag = node.build.isAsc ? `Gemling Ascendancy #${node.build.order}`
         : (node.build.weaponSet === 1 ? `Weapon Set I (Rapid Shot) #${node.build.order}`
         : (node.build.weaponSet === 2 ? `Weapon Set II (Shockburst) #${node.build.order}`
         : `Point #${node.build.order} · Level ${node.build.minLevel}+`));
       meta += `<div class="tt-note"><b>${tag}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
-      if (!node.build.isAsc && node.build.weaponSet === 0) {
-        const isAlloc = getAllocatedOrderSet().has(node.build.order);
-        if (isAlloc) {
-          meta += `<div class="tt-hint">Click to unallocate (auto-prunes disconnected branch)</div>`;
-        } else {
-          const path = computePathToAllocateNode(node);
-          const extra = Math.max(0, path.length - 1);
-          meta += `<div class="tt-hint">Click to allocate${extra > 0 ? ` (+${extra} path node${extra > 1 ? "s" : ""} automatically)` : ` (#${node.build.order})`}</div>`;
+      if (!pobImportState && isArcMercBuild()) {
+        if (!node.build.isAsc && node.build.weaponSet === 0) {
+          const isAlloc = getAllocatedOrderSet().has(node.build.order);
+          if (isAlloc) {
+            meta += `<div class="tt-hint">Click to unallocate (auto-prunes disconnected branch)</div>`;
+          } else {
+            const path = computePathToAllocateNode(node);
+            const extra = Math.max(0, path.length - 1);
+            meta += `<div class="tt-hint">Click to allocate${extra > 0 ? ` (+${extra} path node${extra > 1 ? "s" : ""} automatically)` : ` (#${node.build.order})`}</div>`;
+          }
+        } else if (node.build.isAsc) {
+          meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
         }
-      } else if (node.build.isAsc) {
-        meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
+      } else if (pobImportState) {
+        meta += `<div class="tt-hint">Click to toggle this node live in your PoB2 imported tree</div>`;
+      }
+    } else if (node.kind !== "classStart" && node.kind !== "ascStart") {
+      const isAllocFree = (pobImportState && pobImportState.nodes && pobImportState.nodes.has(node.key)) || (!isArcMercBuild() && getFreeformNodeSet().has(String(node.key)));
+      if (pobImportState || !isArcMercBuild()) {
+        meta += `<div class="tt-hint">${isAllocFree ? "Click to unallocate (syncs live to PoB2)" : "Click to allocate on atlas (syncs live to PoB2)"}</div>`;
       }
     }
     document.getElementById("ttBody").innerHTML = (statsHtml || `<div class="dim">Passive Node</div>`) + meta;
@@ -1896,34 +3451,59 @@
     if (!treeState.dragMoved && e.target === canvas) {
       const r = canvas.getBoundingClientRect();
       const hit = findNodeAtScreen(e.clientX - r.left, e.clientY - r.top);
-      if (hit && hit.build) {
-        if (hit.build.isAsc) {
-          const togglingOff = state.ascAllocatedCount === hit.build.order;
-          state.ascAllocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
-          spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
-          saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-          showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
-        } else if (hit.build.weaponSet === 0) {
-          const s = getAllocatedOrderSet();
-          const togglingOff = s.has(hit.build.order);
-          if (togglingOff) {
-            const beforeCount = s.size;
-            s.delete(hit.build.order);
-            const pruned = pruneDisconnectedAllocatedOrders(s);
-            const removedCount = beforeCount - pruned.size;
-            setAllocatedOrderSet(pruned);
-            spawnRipple(hit, "#38bdf8");
-            saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-            showToast(`Removed ${hit.name}${removedCount > 1 ? ` (+${removedCount - 1} disconnected)` : ""} · ${state.allocatedCount} spent`);
-          } else {
-            const path = computePathToAllocateNode(hit);
-            for (const pn of path) {
-              if (pn.build) s.add(pn.build.order);
+      if (hit && hit.kind !== "classStart" && hit.kind !== "ascStart") {
+        if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+          // Phase 0 Fix #3: Imported tree users can toggle ANY passive node on the 5,009-node atlas live!
+          const keyStr = String(hit.key);
+          const removing = pobImportState.nodes.has(keyStr);
+          if (removing) pobImportState.nodes.delete(keyStr);
+          else pobImportState.nodes.add(keyStr);
+          state.freeformNodeIds = [...pobImportState.nodes];
+          lastTreeDirectiveSig = "";
+          spawnRipple(hit, removing ? "#5b9ee6" : "#e8c57b");
+          saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
+          showToast(`${removing ? "Removed" : "Allocated"} ${hit.name || `Node #${keyStr}`} · ${pobImportState.nodes.size} pts (syncing to PoB2)`);
+        } else if (!isArcMercBuild()) {
+          // Phase 0 Fix #3: Freeform / Multi-Class users can click ANY passive node on the 5,009-node atlas!
+          const keyStr = String(hit.key);
+          const fSet = getFreeformNodeSet();
+          const removing = fSet.has(keyStr);
+          if (removing) fSet.delete(keyStr);
+          else fSet.add(keyStr);
+          state.freeformNodeIds = [...fSet];
+          lastTreeDirectiveSig = "";
+          spawnRipple(hit, removing ? "#5b9ee6" : "#e8c57b");
+          saveState(); updateTreeDirective(true); drawTree(); renderOverview(); syncHud(); schedulePobResync(220);
+          showToast(`${removing ? "Removed" : "Allocated"} ${hit.name || `Node #${keyStr}`} · ${state.freeformNodeIds.length} pts (syncing to PoB2)`);
+        } else if (hit.build) {
+          if (hit.build.isAsc) {
+            const togglingOff = state.ascAllocatedCount === hit.build.order;
+            state.ascAllocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
+            spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
+            saveState(); updateTreeDirective(true); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
+            showToast(`Ascendancy synced to ${state.ascAllocatedCount}/8`);
+          } else if (hit.build.weaponSet === 0) {
+            const s = getAllocatedOrderSet();
+            const togglingOff = s.has(hit.build.order);
+            if (togglingOff) {
+              const beforeCount = s.size;
+              s.delete(hit.build.order);
+              const pruned = pruneDisconnectedAllocatedOrders(s);
+              const removedCount = beforeCount - pruned.size;
+              setAllocatedOrderSet(pruned);
+              spawnRipple(hit, "#38bdf8");
+              saveState(); updateTreeDirective(true); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
+              showToast(`Removed ${hit.name}${removedCount > 1 ? ` (+${removedCount - 1} disconnected)` : ""} · ${state.allocatedCount} spent`);
+            } else {
+              const path = computePathToAllocateNode(hit);
+              for (const pn of path) {
+                if (pn.build) s.add(pn.build.order);
+              }
+              setAllocatedOrderSet(s);
+              spawnRipple(hit, "#f5b942");
+              saveState(); updateTreeDirective(true); drawTree(); renderGear(); syncHud(); schedulePobResync(220);
+              showToast(`Allocated ${hit.name}${path.length > 1 ? ` (+${path.length - 1} path nodes)` : ""} · ${state.allocatedCount} spent`);
             }
-            setAllocatedOrderSet(s);
-            spawnRipple(hit, "#f5b942");
-            saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-            showToast(`Allocated ${hit.name}${path.length > 1 ? ` (+${path.length - 1} path nodes)` : ""} · ${state.allocatedCount} spent`);
           }
         }
       }
@@ -2006,7 +3586,10 @@
   // =========================================================================
   function detectGearSlot(itemClass) {
     const ic = (itemClass || "").toLowerCase();
-    if (/crossbow/.test(ic)) return "Weapon";
+    if (/shield|buckler|focus|foci|quiver/.test(ic)) return "Weapon2";
+    if (/sceptre/.test(ic)) return "OneHandWeapon";
+    if (/crossbow|bow|two hand|quarterstaff|warstaff|staff|staves|talisman/.test(ic)) return "Weapon";
+    if (/one hand|wand|dagger|claw|spear|flail|trap/.test(ic)) return "OneHandWeapon";
     if (/helmet/.test(ic)) return "Helm";
     if (/body armour/.test(ic)) return "BodyArmour";
     if (/glove/.test(ic)) return "Gloves";
@@ -2014,19 +3597,30 @@
     if (/amulet/.test(ic)) return "Amulet";
     if (/ring/.test(ic)) return "Ring";
     if (/belt/.test(ic)) return "Belt";
-    if (/charm/.test(ic)) return "Charms";
+    if (/life flask/.test(ic)) return "Flask1";
+    if (/mana flask/.test(ic)) return "Flask2";
+    if (/flask/.test(ic)) return "Flask";
+    if (/charm/.test(ic)) return "Charm";
+    if (/jewel/.test(ic)) return "Jewel";
     return null;
   }
 
   function parsePoE2Item(raw) {
     if (!raw || !raw.includes("Item Class:")) return null;
-    const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    // Strip PoE 2's unusable-item banner ("You cannot use this item. Its stats will be ignored") BEFORE extracting name/base!
+    const lines = raw
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(l => l && !/^You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?$/i.test(l));
     const itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
     const rarityLine = lines.find(l => l.startsWith("Rarity:")) || "";
     const rarity = rarityLine.replace("Rarity:", "").trim() || "Normal";
     const rIdx = lines.indexOf(rarityLine);
-    const name = lines[rIdx + 1] || itemClass;
-    const base = (lines[rIdx + 2] && !lines[rIdx + 2].startsWith("----") && !lines[rIdx + 2].includes(":")) ? lines[rIdx + 2] : "";
+    let nameIdx = rIdx >= 0 ? rIdx + 1 : 0;
+    while (nameIdx < lines.length && lines[nameIdx].startsWith("----")) nameIdx++;
+    const name = (lines[nameIdx] && !lines[nameIdx].includes(":")) ? lines[nameIdx] : itemClass;
+    const baseCand = lines[nameIdx + 1] || "";
+    const base = (baseCand && !baseCand.startsWith("----") && !baseCand.includes(":")) ? baseCand : "";
     const displayName = base ? `${name} (${base})` : name;
     const slot = detectGearSlot(itemClass);
     const ilvlM = raw.match(/Item Level:\s*(\d+)/i);
@@ -2055,14 +3649,22 @@
 
     const tags = [];
     let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
-    const projM = raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (?:Projectile|Attack|Crossbow) Skills/i);
-    if (projM) { projLvls = Number(projM[1]); tags.push(`+${projLvls} Projectile Skills`); }
+    let skillLvlTag = "";
+    const skillLvlM = raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)?\s*Skills/i);
+    if (skillLvlM) {
+      projLvls = Number(skillLvlM[1]);
+      const kindLbl = skillLvlM[2] ? `${skillLvlM[2]} ` : "";
+      skillLvlTag = `+${projLvls} ${kindLbl}Skills`;
+      tags.push(skillLvlTag);
+    }
     let isRandomMoveSpeed = false;
+    let randMsMax = 0;
     const randMsM = raw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
     if (randMsM) {
       isRandomMoveSpeed = true;
-      moveSpeed = Math.round(Number(randMsM[1]) / 2);
-      tags.push(`0–${randMsM[1]}% Random Move Speed (~${moveSpeed}% avg)`);
+      randMsMax = Number(randMsM[1]);
+      moveSpeed = Math.round(randMsMax / 2);
+      tags.push(`0–${randMsMax}% Random Move Speed (~${moveSpeed}% avg)`);
     } else {
       for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
       if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
@@ -2089,8 +3691,10 @@
 
     const isInfiniteAmmoUnique = /not\s*\r?\n?\s*expend Ammunition if you've Reloaded Recently/i.test(raw);
     if (isInfiniteAmmoUnique) tags.push("Free Ammo Burst (+25% Sustained)");
-    const isShadowLoot = /dagger|trap|quarterstaff|buckler/i.test(itemClass) && (rarity === "Rare" || rarity === "Unique");
-    if (isShadowLoot) tags.push("Co-Op: Great for Shadow Partner");
+    const coopOptIn = !!(document.getElementById("ovCoopPartner") && document.getElementById("ovCoopPartner").checked);
+    const coopArch = COOP_ARCHETYPES[state.coopArchetype || "minion_witch"] || COOP_ARCHETYPES.minion_witch;
+    const isShadowLoot = coopOptIn && coopArch.match(itemClass, raw) && (rarity === "Rare" || rarity === "Unique" || /rattling sceptre/i.test(base + " " + name));
+    if (isShadowLoot) tags.push(`Co-Op Loot (${coopArch.label.split(" ")[0]})`);
 
     // Parse PoE 2 Prefix / Suffix Affix Tiers ({ Prefix Modifier "Hale" (Tier: 10) — Life }\n+14(10-19) to maximum Life)
     const parsedMods = [];
@@ -2114,116 +3718,694 @@
         j++;
       }
       const cleanModText = modStatLines.join(" / ").replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
-      const tradeSpec = matchTrade2Stat(cleanModText, isWeapon);
-      parsedMods.push({ kind, name: modName, tier, text: cleanModText || modName, isTopTier: tier > 0 && tier <= 2, tradeSpec });
+      parsedMods.push({ kind, name: modName, tier, text: cleanModText || modName, isTopTier: tier > 0 && tier <= 2 });
     }
     const maxAffix = rarity === "Magic" ? 1 : (rarity === "Rare" ? 3 : 0);
     const hasAdvancedTiers = parsedMods.length > 0;
-    // Fallback for plain Ctrl+C (without Alt): extract searchable explicit lines so Trade 2 checkboxes still work
-    if (!hasAdvancedTiers && (rarity === "Rare" || rarity === "Magic")) {
-      const blocks = raw.split(/\r?\n-{4,}\r?\n/);
-      const modBlock = blocks[blocks.length - 1] || "";
-      for (const ln of modBlock.split(/\r?\n/)) {
-        const clean = ln.trim().replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
-        if (!clean || clean.includes(":") || /^\(/.test(clean)) continue;
-        const ts = matchTrade2Stat(clean, isWeapon);
-        if (ts) parsedMods.push({ kind: "Mod", name: "", tier: 0, text: clean, isTopTier: false, tradeSpec: ts });
-      }
-    }
     const openPrefixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - prefixCount) : 0;
     const openSuffixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - suffixCount) : 0;
-    if (topTierCount > 0) tags.unshift(`★ ${topTierCount}× T1–T2 Mod${topTierCount > 1 ? "s" : ""}`);
+    if (topTierCount > 0) tags.unshift(`${topTierCount}× T1–T2 Mod${topTierCount > 1 ? "s" : ""}`);
 
-    const effDps = isWeapon ? +(totalDps * (1 + projLvls * 0.10) * (isInfiniteAmmoUnique ? 1.25 : 1.0)).toFixed(1) : 0;
     return {
       raw, itemClass, rarity, name, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
-      physDps, eleDps, totalDps, effDps, projLvls, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
-      life, spirit, moveSpeed, isRandomMoveSpeed, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
+      physDps, eleDps, totalDps, projLvls, skillLvlTag, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
+      life, spirit, moveSpeed, isRandomMoveSpeed, randMsMax, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
       parsedMods, hasAdvancedTiers, prefixCount, suffixCount, openPrefixes, openSuffixes, topTierCount,
-      price: null
+      price: null, pobCompare: null, pobMatchedMods: null, pobDefaultTradeUrl: "", pobLeague: null
     };
   }
 
-  // Verified Official PoE 2 1.0 Trade 2 Stat IDs (fetched from pathofexile.com/api/trade2/data/stats)
-  const TRADE2_STATS = {
-    life: "explicit.stat_3299347043",
-    moveSpeedPseudo: "pseudo.pseudo_increased_movement_speed",
-    moveSpeed: "explicit.stat_2250533757",
-    attackSpeedLocal: "explicit.stat_210067635",
-    attackSpeedGlobal: "explicit.stat_681332047",
-    fireResPseudo: "pseudo.pseudo_total_fire_resistance",
-    coldResPseudo: "pseudo.pseudo_total_cold_resistance",
-    lightResPseudo: "pseudo.pseudo_total_lightning_resistance",
-    chaosResPseudo: "pseudo.pseudo_total_chaos_resistance",
-    allEleResPseudo: "pseudo.pseudo_total_all_elemental_resistances",
-    spirit: "explicit.stat_3981240776",
-    projSkills: "explicit.stat_1202301673",
-    manaLeech: "explicit.stat_707457662",
-    manaOnKill: "explicit.stat_1368271171",
-    flatPhysAtk: "explicit.stat_3032590688",
-    flatLightAtk: "explicit.stat_1754445556",
-    flatFireAtk: "explicit.stat_1573130764"
+  // =========================================================================
+  // EMBEDDED PATH OF BUILDING 2 ENGINE STATE, LIVE SHEET & ADVISORS
+  // =========================================================================
+  const POB_SLOT_FROM_UI = {
+    Weapon: "Weapon 1", Weapon2: "Weapon 2", Helm: "Helmet", BodyArmour: "Body Armour",
+    Gloves: "Gloves", Boots: "Boots", Amulet: "Amulet",
+    Ring1: "Ring 1", Ring2: "Ring 2", Ring3: "Ring 3", Belt: "Belt",
+    Flask1: "Flask 1", Flask2: "Flask 2",
+    Charms: "Charm 1", Charm1: "Charm 1", Charm2: "Charm 2", Charm3: "Charm 3"
   };
+  const UI_SLOT_FROM_POB = {
+    "Weapon 1": "Weapon", "Weapon 2": "Weapon2", "Helmet": "Helm", "Body Armour": "BodyArmour",
+    "Gloves": "Gloves", "Boots": "Boots", "Amulet": "Amulet",
+    "Ring 1": "Ring1", "Ring 2": "Ring2", "Ring 3": "Ring3", "Belt": "Belt",
+    "Flask 1": "Flask1", "Flask 2": "Flask2",
+    "Charm 1": "Charms", "Charm1": "Charms", "Charm 2": "Charm2", "Charm 3": "Charm3"
+  };
+  function toPobSlotName(uiKey) {
+    if (!uiKey) return "";
+    return POB_SLOT_FROM_UI[uiKey] || uiKey;
+  }
+  function isUtilitySlot(uiKey) {
+    return uiKey === "Charms" || uiKey === "Charm1" || uiKey === "Charm2" || uiKey === "Charm3"
+      || uiKey === "Flask1" || uiKey === "Flask2" || /^Jewel/i.test(String(uiKey || ""));
+  }
 
-  function matchTrade2Stat(cleanText, isWeapon = false) {
-    if (!cleanText) return null;
-    let m;
-    if ((m = cleanText.match(/\+(\d+)\s+to maximum Life/i))) return { id: TRADE2_STATS.life, min: Math.max(1, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/(\d+)%\s+increased Movement Speed/i))) return { id: TRADE2_STATS.moveSpeedPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/(\d+)%\s+increased Attack Speed/i))) return { id: isWeapon ? TRADE2_STATS.attackSpeedLocal : TRADE2_STATS.attackSpeedGlobal, min: Math.max(3, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)\s+to Level of all Projectile Skills/i))) return { id: TRADE2_STATS.projSkills, min: Number(m[1]), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)\s+to Spirit/i))) return { id: TRADE2_STATS.spirit, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/(?:Leeche?s?\s+([\d.]+)%\s+of Physical(?:\s+Attack)? Damage as Mana|([\d.]+)%\s+of Physical(?:\s+Attack)? Damage Leeched as Mana)/i))) {
-      const lv = parseFloat(m[1] || m[2]);
-      return { id: TRADE2_STATS.manaLeech, min: Math.max(1, Math.floor(lv * 0.8)), defaultChecked: true };
+  let liveDivinePrice = 300;
+  let pobEngineStatus = { ready: false, booting: true, error: null, stateHash: "", pobCommit: "", tradeStatCount: 0, reloadGen: 0, usingUserOverride: false };
+  let pobSheet = null;
+  let pobWeaknessNote = "";
+  let pobSlotAdvisor = null;
+  let pobSlotAdvisorKey = "";
+  let pobSlotAdvisorLoadingKey = "";
+  let pobSlotAdvisorError = "";
+  let pobUniqueAdvisor = null;
+  let pobUniqueAdvisorKey = "";
+  let pobUniqueAdvisorLoadingKey = "";
+  let pobUniqueAdvisorError = "";
+  let pobRuneAdvisor = null;
+  let pobRuneAdvisorKey = "";
+  let pobRuneAdvisorLoadingKey = "";
+  let pobRuneAdvisorError = "";
+  let pobAnointAdvisor = null;
+  let pobAnointAdvisorKey = "";
+  let pobAnointAdvisorLoadingKey = "";
+  let pobAnointAdvisorError = "";
+  // v5.2 Pass 3/4: On-Demand PoB2 Market Upgrade Scanner state (strictly user-triggered!)
+  let marketScanSlot = "";
+  let marketScanLevelMode = "plus3"; // "now" | "plus3" | "plus5" | "any"
+  let marketScanBudget = "15ex";     // "5ex" | "15ex" | "50ex" | "1div" | "2div" | "any"
+  let marketScanMinGain = 5;         // 3 | 5 | 10 | 20
+  let marketScanSort = "gain";       // "gain" | "value"
+  let marketScanRequireFit = true;
+  let marketScanFairSockets = false;
+  let marketScanNonUnique = true;
+  let marketScanLoading = false;
+  let marketScanResult = null;
+  let marketScanError = "";
+  let marketScanLastSig = "";
+  let marketScanSeq = 0;
+  // v7.0 Signed Desktop App Auto-Updater (Tauri v2 Ed25519 + GitHub Releases)
+  const OMEN_RELEASES_URL = "https://github.com/poggywoggy123/omen/releases/latest";
+  let appUpdateInfo = null;
+  let appUpdateBusy = false;
+  let appUpdateInstalling = false;
+  let appUpdateCheckedAt = "";
+  let appUpdateError = "";
+  // v5.2 Pass 2/4: 1-Click PoB2 Runtime & Trade 2 Data Updater state
+  let pobUpdateStatus = null;
+  let pobUpdateBusy = false;
+  let pobUpdateModeLabel = "";
+  let pobUpdateLastMsg = "";
+  let pobUpdateError = "";
+  let pobNodePowerMap = new Map();
+  let pobNodePowerNodes = [];
+  let pobNodePowerKey = "";
+  let pobNodePowerLoadingKey = "";
+  let pobSkillsDraft = null;
+  let pobSkillsCustomActive = false;
+  let pobSkillsFreshScan = false;
+  let pobSkillsLastGroup = null;
+  let pobSkillsDirty = false;
+  let pobSkillsLoading = false;
+  let pobGemCatalog = [];
+  let pobGemCatalogReloadGen = -1;
+  let pobGemCatalogLoading = false;
+
+  async function fetchPobGemCatalog(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready || pobGemCatalogLoading) return;
+    const gen = Number(pobEngineStatus.reloadGen || 0);
+    if (!force && pobGemCatalog.length > 0 && pobGemCatalogReloadGen === gen) return;
+    pobGemCatalogLoading = true;
+    try {
+      const res = await (await apiFetch("/api/calc/gems", { cache: "no-store" })).json();
+      if (res && res.ok && Array.isArray(res.gems) && res.gems.length) {
+        pobGemCatalog = res.gems;
+        pobGemCatalogReloadGen = gen;
+        renderPobSkillsManager();
+      }
+    } catch (_) {
+    } finally {
+      pobGemCatalogLoading = false;
     }
-    if ((m = cleanText.match(/Gain\s+(\d+)\s+Mana per enemy killed/i))) return { id: TRADE2_STATS.manaOnKill, min: Math.max(1, Math.floor(Number(m[1]) * 0.8)), defaultChecked: false };
-    if ((m = cleanText.match(/\+(\d+)%\s+to Fire Resistance/i))) return { id: TRADE2_STATS.fireResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)%\s+to Cold Resistance/i))) return { id: TRADE2_STATS.coldResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)%\s+to Lightning Resistance/i))) return { id: TRADE2_STATS.lightResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)%\s+to Chaos Resistance/i))) return { id: TRADE2_STATS.chaosResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if ((m = cleanText.match(/\+(\d+)%\s+to all Elemental Resistances/i))) return { id: TRADE2_STATS.allEleResPseudo, min: Math.max(5, Math.floor(Number(m[1]) * 0.85)), defaultChecked: true };
-    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Physical damage to Attacks/i))) return { id: TRADE2_STATS.flatPhysAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: true };
-    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Lightning damage to Attacks/i))) return { id: TRADE2_STATS.flatLightAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: true };
-    if (!isWeapon && (m = cleanText.match(/Adds (\d+)\s+to\s+(\d+)\s+Fire damage to Attacks/i))) return { id: TRADE2_STATS.flatFireAtk, min: Math.max(1, Math.floor(((Number(m[1]) + Number(m[2])) / 2) * 0.8)), defaultChecked: false };
+  }
+
+  function lookupGemMeta(name) {
+    const lo = String(name || "").trim().toLowerCase();
+    if (!lo) return null;
+    return pobGemCatalog.find(g => g.name.toLowerCase() === lo) || null;
+  }
+
+  function gemColorOrbClass(name) {
+    const lo = String(name || "").toLowerCase();
+    const hit = lookupGemMeta(lo);
+    if (hit && hit.color) return `orb-${hit.color}`;
+    if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration/.test(lo)) return "orb-r";
+    if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|mana leech|oisin|arcane|energy|frost bomb/.test(lo)) return "orb-b";
+    return "orb-g";
+  }
+  let showGuideTargetsInGPanel = true;
+  const pobSlotWeightsCache = {};
+  let pobInspectorRangeMode = "relaxed"; // "exact" | "relaxed" | "any"
+  let pobInspectorSlotIdx = 0;
+  let pobInspectorUseFair = false;
+  let pobInspectorModItemKey = "";
+  let pobInspectorCheckedMap = new Map();
+  let pobInspectorEqCheckedMap = new Map();
+  let pobInspectorPseudoCheckedMap = new Map();
+  let pobInspectorExactBase = false;
+  let pobInspectorLiveListings = null;
+  let pobInspectorListingsLoading = false;
+  let pobInspectorListingsSeq = 0;
+  let pobPasteGemDraft = "";
+  let pobResyncTimer = null;
+
+  function invalidatePobCaches() {
+    pobSlotAdvisorKey = "";
+    pobSlotAdvisorError = "";
+    pobUniqueAdvisorKey = "";
+    pobUniqueAdvisorError = "";
+    pobRuneAdvisorKey = "";
+    pobRuneAdvisorError = "";
+    pobAnointAdvisorKey = "";
+    pobAnointAdvisorError = "";
+    pobNodePowerKey = "";
+    pobNodePowerMap.clear();
+    pobNodePowerNodes = [];
+    treeTopAnointFailedSig = "";
+    overviewSlotWeightsFetchSig = "";
+    Object.keys(pobSlotWeightsCache).forEach(k => delete pobSlotWeightsCache[k]);
+    if (state.activeTab === "tree" && treeState.showNodePower) drawTree();
+  }
+
+  function getNodePowerForNode(node) {
+    if (!node || !pobNodePowerMap.size) return null;
+    return pobNodePowerMap.get(String(node.key)) || (node.id ? pobNodePowerMap.get(String(node.id)) : null) || null;
+  }
+
+  function renderNodePowerList() {
+    const el = document.getElementById("nodePowerListDrawer");
+    if (!el) return;
+    const mode = state.advisorMode || "balanced";
+    const loading = !!pobNodePowerLoadingKey;
+    const hdr = `
+      <div class="pob-drawer-hdr" style="margin-bottom:6px;">
+        <b>Top PoB2 Nodes</b>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <select id="npModeSel" class="pob-cfg-select" aria-label="Node Power mode">
+            <option value="balanced" ${mode === "balanced" ? "selected" : ""}>Balanced</option>
+            <option value="dps" ${mode === "dps" ? "selected" : ""}>Max DPS</option>
+            <option value="survival" ${mode === "survival" ? "selected" : ""}>Survival</option>
+          </select>
+          <button id="npRefreshBtn" class="btn btn-sm btn-ghost" type="button" ${loading ? "disabled" : ""} aria-label="Refresh PoB2 Node Power">${loading ? "…" : ico("refresh")}</button>
+        </div>
+      </div>
+    `;
+    let body = "";
+    if (!pobEngineStatus.ready) {
+      body = `<div class="dim" style="font-size:11px;">Waiting for embedded PoB2 engine to boot…</div>`;
+    } else if (loading && !pobNodePowerNodes.length) {
+      body = renderSkeletonRows(4, "omen-skeleton-row");
+    } else if (!pobNodePowerNodes.length) {
+      body = `<div class="dim" style="font-size:11px;">Click <b>Refresh</b> or enable <b>PoB2 Power</b> to rank your strongest next passive nodes.</div>`;
+    } else {
+      const icons = window.ICONS || window.ARC_ICONS || {};
+      body = `<div style="display:flex;flex-direction:column;gap:7px;">${pobNodePowerNodes.slice(0, 12).map((nd, i) => {
+        const dDps = Number(nd.clearDpsPct || 0);
+        const dEhp = Number(nd.ehpPct || 0);
+        const isDpsLead = Math.abs(dDps) >= Math.abs(dEhp);
+        const badgeTxt = isDpsLead && Math.abs(dDps) >= 0.05
+          ? `${fmtPobPct(dDps)} DPS`
+          : (Math.abs(dEhp) >= 0.05 ? `${fmtPobPct(dEhp)} eHP` : "Utility");
+        const badgeCls = isDpsLead && dDps > 0 ? "is-violet" : (dEhp > 0 ? "is-cyan" : "is-gold");
+        const subParts = [nd.nodeType || "Notable"];
+        if (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05) subParts.push(isDpsLead ? `${fmtPobPct(dEhp)} eHP` : `${fmtPobPct(dDps)} DPS`);
+        else if (nd.nodeId) subParts.push(`#${i + 1} PoB2 Rank`);
+        const emblemSvg = typeof icons.skillEmblem === "function"
+          ? icons.skillEmblem(nd.name || nd.nodeType || "default")
+          : `<span class="np-rank num">#${i + 1}</span>`;
+        const emblemBorder = badgeCls === "is-violet"
+          ? "rgba(192,132,252,0.44)"
+          : (badgeCls === "is-cyan" ? "rgba(79,209,255,0.44)" : "rgba(220,169,88,0.44)");
+        return `<div class="np-list-item omen-notable-card" tabindex="0" role="button" data-np-id="${escHtml(String(nd.nodeId || ""))}" data-np-name="${escHtml(nd.name || "")}" title="Click to locate on Passive Tree (or copy name if off-sector)">
+          <span class="omen-notable-icon ${badgeCls}">${emblemSvg}</span>
+          <div class="omen-notable-info">
+            <div class="omen-notable-name np-name">${escHtml(nd.name || `Node ${nd.nodeId}`)}</div>
+            <div class="omen-notable-sub">${escHtml(subParts.join(" · "))}</div>
+          </div>
+          <span class="omen-dps-badge ${badgeCls} num">${escHtml(badgeTxt)}</span>
+        </div>`;
+      }).join("")}</div>`;
+    }
+    el.innerHTML = hdr + body;
+    const ms = document.getElementById("npModeSel");
+    if (ms) {
+      ms.onchange = () => {
+        state.advisorMode = ms.value;
+        saveState();
+        ensurePobNodePower(true);
+      };
+    }
+    const rb = document.getElementById("npRefreshBtn");
+    if (rb) rb.onclick = () => ensurePobNodePower(true);
+    el.querySelectorAll(".np-list-item").forEach(row => {
+      const go = () => {
+        const nid = row.dataset.npId;
+        const nm = row.dataset.npName || "";
+        const found = (liveTreeData && liveTreeData.nodes)
+          ? (treeState.nodeByKey[nid] || liveTreeData.nodes.find(n => (n.name || "").toLowerCase() === nm.toLowerCase()))
+          : null;
+        if (found) {
+          flyToNode(found);
+          showToast(`Located ${found.name}`);
+        } else if (nm) {
+          copyText(nm, `Copied "${nm}" (off-sector) — Ctrl+F in PoE 2's passive tree!`);
+        }
+      };
+      row.onclick = go;
+      row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+    });
+  }
+
+  async function ensurePobNodePower(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready) return;
+    const mode = state.advisorMode || "balanced";
+    const reqKey = `${pobEngineStatus.stateHash || "init"}|${mode}`;
+    if (!force && (pobNodePowerKey === reqKey || pobNodePowerLoadingKey === reqKey)) return;
+    pobNodePowerLoadingKey = reqKey;
+    const npBtn = document.getElementById("toggleNodePowerBtn");
+    if (npBtn) npBtn.disabled = true;
+    renderNodePowerList();
+    try {
+      const res = await (await apiFetch(`/api/calc/tree/node-power?mode=${encodeURIComponent(mode)}&limit=150`, { cache: "no-store" })).json();
+      if (pobNodePowerLoadingKey !== reqKey) return;
+      if (res && res.ok && res.power && Array.isArray(res.power.nodes)) {
+        const nextMap = new Map();
+        for (const nd of res.power.nodes) {
+          if (nd.nodeId != null) nextMap.set(String(nd.nodeId), nd);
+          if (nd.stringId) nextMap.set(String(nd.stringId), nd);
+        }
+        pobNodePowerMap = nextMap;
+        pobNodePowerNodes = res.power.nodes;
+        pobNodePowerKey = reqKey;
+        drawTree();
+        if (state.activeTab === "overview") renderOverview();
+      }
+    } catch (_) {
+    } finally {
+      if (pobNodePowerLoadingKey === reqKey) pobNodePowerLoadingKey = "";
+      if (npBtn) npBtn.disabled = false;
+      renderNodePowerList();
+    }
+  }
+
+  async function ensurePobRuneAdvisor(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready) return;
+    const mode = state.advisorMode || "balanced";
+    const reqKey = `${pobEngineStatus.stateHash || "init"}|${mode}`;
+    if (!force && (pobRuneAdvisorKey === reqKey || pobRuneAdvisorLoadingKey === reqKey)) return;
+    pobRuneAdvisorLoadingKey = reqKey;
+    pobRuneAdvisorError = "";
+    renderUpgradeAdvisor(computeGearSummary());
+    try {
+      const res = await (await apiFetch(`/api/calc/advisor/runes?mode=${encodeURIComponent(mode)}&limit=18`, { cache: "no-store" })).json();
+      if (pobRuneAdvisorLoadingKey !== reqKey) return;
+      if (res && res.ok && res.advisor) {
+        pobRuneAdvisor = res.advisor;
+        pobRuneAdvisorKey = reqKey;
+        pobRuneAdvisorError = "";
+      } else {
+        pobRuneAdvisorError = (res && res.error) || "Rune advisor unavailable";
+      }
+    } catch (e) {
+      if (pobRuneAdvisorLoadingKey !== reqKey) return;
+      pobRuneAdvisorError = String(e || "Rune advisor failed");
+    } finally {
+      if (pobRuneAdvisorLoadingKey === reqKey) pobRuneAdvisorLoadingKey = "";
+      renderUpgradeAdvisor(computeGearSummary());
+    }
+  }
+
+  async function ensurePobAnointAdvisor(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready) return;
+    const mode = state.advisorMode || "balanced";
+    const reqKey = `${pobEngineStatus.stateHash || "init"}|${mode}`;
+    if (!force && (pobAnointAdvisorKey === reqKey || pobAnointAdvisorLoadingKey === reqKey)) return;
+    pobAnointAdvisorLoadingKey = reqKey;
+    pobAnointAdvisorError = "";
+    renderUpgradeAdvisor(computeGearSummary());
+    try {
+      const res = await (await apiFetch(`/api/calc/advisor/anoints?mode=${encodeURIComponent(mode)}&limit=18`, { cache: "no-store" })).json();
+      if (pobAnointAdvisorLoadingKey !== reqKey) return;
+      if (res && res.ok && res.advisor) {
+        pobAnointAdvisor = res.advisor;
+        pobAnointAdvisorKey = reqKey;
+        pobAnointAdvisorError = "";
+      } else {
+        pobAnointAdvisorError = (res && res.error) || "Anoint ranker unavailable";
+      }
+    } catch (e) {
+      if (pobAnointAdvisorLoadingKey !== reqKey) return;
+      pobAnointAdvisorError = String(e || "Anoint ranker failed");
+    } finally {
+      if (pobAnointAdvisorLoadingKey === reqKey) pobAnointAdvisorLoadingKey = "";
+      renderUpgradeAdvisor(computeGearSummary());
+      renderTreeStats();
+    }
+  }
+
+  async function ensureTreeTopAnoint(force = false) {
+    if (!isLocalBridge || !pobEngineStatus || !pobEngineStatus.ready) return;
+    const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    if (effLvl < 40) return;
+    const sig = getPobSyncSig();
+    if (!force && (
+      (treeTopAnointCache && treeTopAnointCache.sig === sig) ||
+      treeTopAnointLoadingSig === sig ||
+      treeTopAnointFailedSig === sig
+    )) {
+      return;
+    }
+    treeTopAnointLoadingSig = sig;
+    renderTreeStats();
+    try {
+      const res = await (await apiFetch("/api/calc/advisor/anoints?mode=dps&limit=3", { cache: "no-store" })).json();
+      if (treeTopAnointLoadingSig !== sig) return;
+      if (res && res.ok && res.advisor && Array.isArray(res.advisor.recommendations)) {
+        treeTopAnointCache = { sig, advisor: res.advisor };
+        treeTopAnointFailedSig = "";
+      } else {
+        treeTopAnointFailedSig = sig;
+      }
+    } catch (_) {
+      if (treeTopAnointLoadingSig === sig) treeTopAnointFailedSig = sig;
+    } finally {
+      if (treeTopAnointLoadingSig === sig) treeTopAnointLoadingSig = "";
+      renderTreeStats();
+    }
+  }
+
+  async function fetchPobSkills(force = false) {
+    if (!isLocalBridge || (pobSkillsDirty && !force)) return;
+    try {
+      const res = await (await apiFetch("/api/calc/skills", { cache: "no-store" })).json();
+      if (res && res.ok && Array.isArray(res.skills)) {
+        pobSkillsDraft = JSON.parse(JSON.stringify(res.skills));
+        pobSkillsCustomActive = !!res.customActive;
+        pobSkillsFreshScan = !!res.freshScan;
+        pobSkillsLastGroup = (typeof res.lastScannedGroup === "number") ? res.lastScannedGroup : null;
+        pobSkillsDirty = false;
+        if (!pobGemCatalog.length && pobEngineStatus.ready) fetchPobGemCatalog(false);
+        renderPobSkillsManager();
+      }
+    } catch (_) {}
+  }
+
+  async function postPobSkills(payload, toastLabel) {
+    if (!isLocalBridge) return false;
+    pobSkillsLoading = true;
+    renderPobSkillsManager(true);
+    let ok = false;
+    try {
+      const res = await (await apiFetch("/api/calc/skills", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })).json();
+      if (res && res.ok) {
+        ok = true;
+        if (payload && payload.parseGemRaw) pobPasteGemDraft = "";
+        if (Array.isArray(res.skills)) pobSkillsDraft = JSON.parse(JSON.stringify(res.skills));
+        pobSkillsCustomActive = !!res.customActive;
+        pobSkillsFreshScan = !!res.freshScan;
+        pobSkillsLastGroup = (typeof res.lastScannedGroup === "number") ? res.lastScannedGroup : null;
+        pobSkillsDirty = false;
+        if (res.sheet) pobSheet = res.sheet;
+        if (typeof res.weaknessNote === "string") pobWeaknessNote = res.weaknessNote;
+        const st = await (await apiFetch("/api/calc/status", { cache: "no-store" })).json().catch(() => null);
+        if (st && st.ok) pobEngineStatus = st;
+        invalidatePobCaches();
+        renderGear();
+        renderOverview();
+        renderSyncCenter();
+        if (treeState.showNodePower) ensurePobNodePower(true);
+        const dpsTxt = (res.sheet && res.sheet.metrics) ? ` · ${fmtPobNum(res.sheet.metrics.combinedDps)} DPS` : "";
+        let msg = toastLabel || "Updated PoB2 skills";
+        if (res.parsedGem) {
+          const pg = res.parsedGem;
+          if (pg.isSupport) {
+            msg = `Linked ${pg.name} → ${pg.targetGroupName || "Skill"} (${pg.groupGemCount || 2} gems)`;
+          } else if (pg.socketCount > 0) {
+            msg = `Scanned ${pg.name} Lv${pg.level || 1} (${pg.socketCount} sockets) — Ctrl+C its supports!`;
+          } else {
+            msg = `Scanned ${pg.name} Lv${pg.level || 1}`;
+          }
+        }
+        showToast(msg + dpsTxt);
+      } else {
+        showToast((res && res.error) || "Could not update PoB2 skills");
+      }
+    } catch (e) {
+      showToast(`Skill update failed: ${e}`);
+    } finally {
+      pobSkillsLoading = false;
+      renderPobSkillsManager(true);
+    }
+    return ok;
+  }
+
+  function fmtPobNum(v) {
+    const n = Number(v || 0);
+    if (!Number.isFinite(n)) return "0";
+    if (Math.abs(n) >= 10000) return `${(n / 1000).toFixed(1)}k`;
+    if (Math.abs(n) >= 1000) return Math.round(n).toLocaleString();
+    return n >= 100 ? Math.round(n).toString() : n.toFixed(1).replace(/\.0$/, "");
+  }
+  function fmtPobPct(v) {
+    const n = Number(v || 0);
+    return `${n >= 0 ? "+" : ""}${n.toFixed(1)}%`;
+  }
+  function fmtPobInt(v) {
+    const n = Math.round(Number(v || 0));
+    return `${n >= 0 ? "+" : ""}${n}`;
+  }
+  function pobVerdictColor(v) {
+    const up = String(v || "").toUpperCase();
+    if (up === "UPGRADE" || up === "DPS_UPGRADE" || up === "SURVIVAL_UPGRADE") return "#34d399";
+    if (up === "DOWNGRADE") return "#f87171";
+    return "#f5b942";
+  }
+
+  function budgetToMaxPriceEx(budgetKey) {
+    if (budgetKey === "5ex") return 5;
+    if (budgetKey === "15ex") return 15;
+    if (budgetKey === "50ex") return 50;
+    if (budgetKey === "1div") return Math.max(50, Math.round(liveDivinePrice || 300));
     return null;
   }
 
-  function computeEffectiveXbowMetrics(item) {
-    if (!item || !item.isWeapon) return null;
-    const tree = computeCurrentTreeStats();
-    const ascDone = state.ascAllocatedCount || 0;
-    const gemlingSkillSpd = ascDone >= 4 ? 24 : 0; // Integrated Efficiency (4-5 green supports)
-    const totalIncAs = tree.attackSpeed + tree.skillSpeed + gemlingSkillSpd;
-    const totalIncDmg = tree.crossbowDmg;
-    const totalIncReload = tree.reloadSpeed;
+  function schedulePobResync(delayMs = 220) {
+    if (!isLocalBridge) return;
+    clearTimeout(pobResyncTimer);
+    pobResyncTimer = setTimeout(async () => {
+      try {
+        const res = await (await apiFetch("/api/calc/sync", { method: "POST" })).json();
+        if (res && res.ok && res.sheet) {
+          pobSheet = res.sheet;
+          pobWeaknessNote = res.weaknessNote || "";
+          const st = await (await apiFetch("/api/calc/status", { cache: "no-store" })).json().catch(() => null);
+          if (st && st.ok) pobEngineStatus = st;
+          invalidatePobCaches();
+          renderGear();
+          if (treeState.showNodePower) ensurePobNodePower(true);
+        }
+      } catch (_) {}
+    }, delayMs);
+  }
 
-    const effAps = +(item.aps * (1 + totalIncAs / 100)).toFixed(2);
-    const baseReload = item.reload || 0.85;
-    let effReload = baseReload / Math.max(0.4, 1 + totalIncReload / 100);
-    if (tree.instantReload > 0) effReload *= (1 - tree.instantReload / 100);
-    effReload = +Math.max(0.12, effReload).toFixed(2);
+  async function pollPobCharacterSheet(retryOnBoot = true) {
+    if (!isLocalBridge) return;
+    try {
+      const [stRes, chRes] = await Promise.all([
+        apiFetch("/api/calc/status", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/calc/character", { cache: "no-store" }).then(r => r.json()).catch(() => null)
+      ]);
+      const prevHash = pobEngineStatus && pobEngineStatus.stateHash;
+      const prevReloadGen = Number((pobEngineStatus && pobEngineStatus.reloadGen) || 0);
+      const wasReady = !!(pobEngineStatus && pobEngineStatus.ready);
+      if (stRes && stRes.ok) pobEngineStatus = stRes;
+      const nextReloadGen = Number((pobEngineStatus && pobEngineStatus.reloadGen) || 0);
+      // v5.2 Pass 4: Automatically upgrade static fallback to full 5,009-node PoE 2 1.0 atlas once PoB2 boots,
+      // AND automatically reload tree atlas whenever PoB2 hot-reloads (reloadGen increments)!
+      if (pobEngineStatus.ready && ((!liveTreeData || !liveTreeData.fullAtlas) || nextReloadGen !== prevReloadGen || treeState.atlasReloadGen !== nextReloadGen)) {
+        refreshTreeAtlas(true);
+      }
+      if (chRes && chRes.sheet) {
+        pobSheet = chRes.sheet;
+        pobWeaknessNote = chRes.weaknessNote || "";
+        syncTreeAscSelectUi();
+        if (!wasReady && pobEngineStatus.ready || (pobEngineStatus.stateHash && pobEngineStatus.stateHash !== prevHash) || nextReloadGen !== prevReloadGen) {
+          invalidatePobCaches();
+          fetchPobSkills(false);
+          fetchPobGemCatalog(nextReloadGen !== prevReloadGen);
+          if (treeState.showNodePower && state.activeTab === "tree") ensurePobNodePower(false);
+        }
+        renderGear();
+        renderOverview();
+        renderSyncCenter();
+        updateBrandProfileBadge();
+        if (pobEngineStatus.ready && (state.activeTab === "overview" || state.activeTab === "gear")) {
+          ensurePobSlotAdvisor(false);
+        }
+        if (pobEngineStatus.ready && state.activeTab === "tree") {
+          ensureTreeTopAnoint(false);
+        }
+      } else {
+        renderPobConfigBar();
+        renderOverview();
+        renderSyncCenter();
+      }
+      // C1 fix: ALWAYS keep polling while PoB2 is booting, even when a persisted fallback sheet was loaded!
+      if (stRes && !stRes.ready && stRes.booting && retryOnBoot) {
+        setTimeout(() => pollPobCharacterSheet(true), 650);
+      }
+    } catch (_) {}
+  }
 
-    // Sustained firing cycle uptime (Rapid Shot ~15-bolt clip + Reusable Ammo + Rampart Raptor 4s infinite burst)
-    const clipEffectiveBolts = 15 / (1 - (tree.freeAmmo || 0) / 100);
-    const baseFireSec = clipEffectiveBolts / Math.max(0.5, effAps);
-    const fireSec = baseFireSec + (item.isInfiniteAmmoUnique ? 4.0 : 0);
-    const uptime = fireSec / (fireSec + effReload);
+  async function updatePobCombatConfig(patch) {
+    if (!isLocalBridge) return;
+    const mySeq = ++pobCfgReqSeq;
+    const bar = document.getElementById("pobConfigPopover") || document.getElementById("gearVitalsStrip");
+    if (bar) bar.style.opacity = "0.72";
+    try {
+      const res = await (await apiFetch("/api/calc/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      })).json();
+      if (mySeq !== pobCfgReqSeq) return;
+      if (res && res.ok) {
+        if (res.sheet) pobSheet = res.sheet;
+        if (typeof res.weaknessNote === "string") pobWeaknessNote = res.weaknessNote;
+        const st = await (await apiFetch("/api/calc/status", { cache: "no-store" })).json().catch(() => null);
+        if (mySeq !== pobCfgReqSeq) return;
+        if (st && st.ok) pobEngineStatus = st;
+        invalidatePobCaches();
+        renderGear();
+        renderOverview();
+        if (treeState.showNodePower) ensurePobNodePower(true);
+        if (state.lastEvaluated && state.lastEvaluated.raw) {
+          fetchPobCompareAsync(state.lastEvaluated, false);
+        }
+        showToast(patch.reset ? "PoB2 combat config reset to smart Act defaults" : "Updated PoB2 combat configuration");
+      } else if (res && res.error) {
+        showToast(`PoB2 config error: ${res.error}`);
+      }
+    } catch (e) {
+      if (mySeq === pobCfgReqSeq) showToast(`PoB2 config error: ${e}`);
+    } finally {
+      if (mySeq === pobCfgReqSeq && bar) bar.style.opacity = "";
+    }
+  }
 
-    const projMul = 1 + (item.projLvls || 0) * 0.11;
-    const penMul = 1 + (tree.elePen || 0) * 0.008;
-    const scaledDps = +(item.totalDps * (1 + totalIncDmg / 100) * (1 + totalIncAs / 100) * projMul * penMul * uptime).toFixed(1);
-    return {
-      sheetDps: item.totalDps,
-      scaledDps,
-      effAps,
-      baseReload: +baseReload.toFixed(2),
-      effReload,
-      uptimePct: Math.round(uptime * 100),
-      treeIncAs: totalIncAs,
-      treeIncDmg: totalIncDmg,
-      treeIncReload: totalIncReload
-    };
+  async function ensurePobSlotAdvisor(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready) return;
+    const mode = state.advisorMode || "balanced";
+    const budgetKey = state.tradeBudget || "15ex";
+    const reqKey = `${pobEngineStatus.stateHash || "init"}|${mode}|${budgetKey}`;
+    if (!force && (pobSlotAdvisorKey === reqKey || pobSlotAdvisorLoadingKey === reqKey)) return;
+    pobSlotAdvisorLoadingKey = reqKey;
+    pobSlotAdvisorError = "";
+    renderUpgradeAdvisor(computeGearSummary());
+    try {
+      const qs = new URLSearchParams({ mode });
+      const mp = budgetToMaxPriceEx(budgetKey);
+      if (mp != null) qs.set("maxPrice", String(mp));
+      const res = await (await apiFetch(`/api/calc/advisor/slots?${qs}`, { cache: "no-store" })).json();
+      if (pobSlotAdvisorLoadingKey !== reqKey) return;
+      if (res && res.ok && res.advisor) {
+        pobSlotAdvisor = res.advisor;
+        pobSlotAdvisorKey = reqKey;
+        pobSlotAdvisorError = "";
+      } else {
+        pobSlotAdvisorError = (res && res.error) || "Slot advisor unavailable";
+      }
+    } catch (e) {
+      if (pobSlotAdvisorLoadingKey !== reqKey) return;
+      pobSlotAdvisorError = String(e || "Slot advisor failed");
+    } finally {
+      if (pobSlotAdvisorLoadingKey === reqKey) pobSlotAdvisorLoadingKey = "";
+      renderGear();
+      renderOverview();
+    }
+  }
+
+  async function ensurePobUniqueAdvisor(force = false) {
+    if (!isLocalBridge || !pobEngineStatus.ready) return;
+    const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const reqKey = `${pobEngineStatus.stateHash || "init"}|${effLvl}`;
+    if (!force && (pobUniqueAdvisorKey === reqKey || pobUniqueAdvisorLoadingKey === reqKey)) return;
+    pobUniqueAdvisorLoadingKey = reqKey;
+    pobUniqueAdvisorError = "";
+    renderUpgradeAdvisor(computeGearSummary());
+    try {
+      const res = await (await apiFetch(`/api/calc/advisor/uniques?limit=18`, { cache: "no-store" })).json();
+      if (pobUniqueAdvisorLoadingKey !== reqKey) return;
+      if (res && res.ok && res.advisor) {
+        pobUniqueAdvisor = res.advisor;
+        pobUniqueAdvisorKey = reqKey;
+        pobUniqueAdvisorError = "";
+      } else {
+        pobUniqueAdvisorError = (res && res.error) || "Unique advisor unavailable";
+      }
+    } catch (e) {
+      if (pobUniqueAdvisorLoadingKey !== reqKey) return;
+      pobUniqueAdvisorError = String(e || "Unique advisor failed");
+    } finally {
+      if (pobUniqueAdvisorLoadingKey === reqKey) pobUniqueAdvisorLoadingKey = "";
+      renderUpgradeAdvisor(computeGearSummary());
+    }
+  }
+
+  async function fetchSlotWeightsForInspector(uiSlotKey) {
+    const pobSlot = toPobSlotName(uiSlotKey);
+    if (!isLocalBridge || !pobEngineStatus.ready || !pobSlot || isUtilitySlot(uiSlotKey)) return;
+    const mode = state.advisorMode || "balanced";
+    const budgetKey = state.tradeBudget || "15ex";
+    const cacheKey = `${pobEngineStatus.stateHash || "init"}|${pobSlot}|${mode}|${budgetKey}`;
+    if (pobSlotWeightsCache[cacheKey]) return;
+    pobSlotWeightsCache[cacheKey] = { loading: true };
+    try {
+      const qs = new URLSearchParams({ slot: pobSlot, mode });
+      const mp = budgetToMaxPriceEx(budgetKey);
+      if (mp != null) qs.set("maxPrice", String(mp));
+      const res = await (await apiFetch(`/api/calc/slot-weights?${qs}`, { cache: "no-store" })).json();
+      if (res && res.ok) {
+        pobSlotWeightsCache[cacheKey] = res;
+        renderGear();
+        if (state.activeTab === "overview") renderOverview();
+      } else {
+        delete pobSlotWeightsCache[cacheKey];
+      }
+    } catch (_) {
+      delete pobSlotWeightsCache[cacheKey];
+    }
+  }
+
+  async function ensureOverviewSlotWeights(pobSlotName) {
+    if (!isLocalBridge || !pobEngineStatus || !pobEngineStatus.ready) return;
+    const targetSlot = pobSlotName || "Weapon 1";
+    const mode = state.advisorMode || "balanced";
+    const budgetKey = state.tradeBudget || "15ex";
+    const sig = `${getPobSyncSig()}|${targetSlot}|${mode}|${budgetKey}`;
+    const cacheKey = `${pobEngineStatus.stateHash || "init"}|${targetSlot}|${mode}|${budgetKey}`;
+    if (pobSlotWeightsCache[cacheKey] || overviewSlotWeightsFetchSig === sig) return;
+    overviewSlotWeightsFetchSig = sig;
+    pobSlotWeightsCache[cacheKey] = { loading: true };
+    try {
+      const qs = new URLSearchParams({ slot: targetSlot, mode });
+      const mp = budgetToMaxPriceEx(budgetKey);
+      if (mp != null) qs.set("maxPrice", String(mp));
+      const res = await (await apiFetch(`/api/calc/slot-weights?${qs}`, { cache: "no-store" })).json();
+      if (res && res.ok) {
+        pobSlotWeightsCache[cacheKey] = res;
+        if (state.activeTab === "overview") renderOverview();
+      } else {
+        delete pobSlotWeightsCache[cacheKey];
+      }
+    } catch (_) {
+      delete pobSlotWeightsCache[cacheKey];
+    }
   }
 
   function itemManaLeechPct(it) {
@@ -2264,15 +4446,11 @@
     if (l >= 18) return 35;
     return 25;
   }
-  function expectedXbowDps(lvl) {
-    const l = Math.max(1, lvl || 1);
-    return Math.round(18 + l * 3.2 + Math.pow(Math.max(0, l - 15), 1.38) * 0.85);
-  }
   function getNextSpiritTier(spirit) {
     if (spirit < 30) return { tier: 30, buff: "Herald of Thunder" };
     if (spirit < 60) return { tier: 60, buff: "Wind Dancer" };
-    if (spirit < 90) return { tier: 90, buff: "Combat Frenzy" };
-    if (spirit < 120) return { tier: 120, buff: "Charge Regulation" };
+    if (spirit < 95) return { tier: 95, buff: "Clarity II + Cannibalism I" };
+    if (spirit < 120) return { tier: 120, buff: "Combat Frenzy + Charge Reg (Lvl 58)" };
     return { tier: 120, buff: "Full Overdrive" };
   }
 
@@ -2280,7 +4458,6 @@
     let fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0, spirit = 0, moveSpeed = 0, totalGearLife = 0, equippedCount = 0;
     const charmRes = { fire: 0, cold: 0, light: 0, chaos: 0 };
     let hasRandomMoveSpeed = false;
-    let oldestSlot = null, oldestIlvl = 999;
     const manaLeechSlots = [], lifeLeechSlots = [], manaOnKillSlots = [];
     let hasManaOnHit = false;
 
@@ -2292,16 +4469,19 @@
     if (state.checked.a3_ignagduk) spirit += 30;
     if (state.checked.a5_skull) spirit += 40;
 
-    for (const s of GEAR_SLOTS) {
-      const it = state.equippedGear[s.key];
+    const effGear = getEffectiveGearMap();
+    for (const k of Object.keys(effGear)) {
+      const it = effGear[k];
       if (!it) continue;
       equippedCount++;
-      if (s.key === "Charms") {
-        // Charms grant temporary resistance on hit, NOT permanent passive resistance
+      if (k === "Charms" || k === "Charm1" || k === "Charm2" || k === "Charm3") {
         charmRes.fire += it.fireRes || 0;
         charmRes.cold += it.coldRes || 0;
         charmRes.light += it.lightRes || 0;
         charmRes.chaos += it.chaosRes || 0;
+        continue;
+      }
+      if (k === "Flask1" || k === "Flask2") {
         continue;
       }
       fireRes += it.fireRes || 0; coldRes += it.coldRes || 0; lightRes += it.lightRes || 0;
@@ -2309,720 +4489,1140 @@
       totalGearLife += it.life || 0;
       moveSpeed += itemEffectiveMs(it);
       if (itemIsRandomMs(it)) hasRandomMoveSpeed = true;
-      if (itemHasManaLeech(it)) manaLeechSlots.push(s.key);
-      if (itemHasLifeLeech(it)) lifeLeechSlots.push(s.key);
+      if (itemHasManaLeech(it)) manaLeechSlots.push(k);
+      if (itemHasLifeLeech(it)) lifeLeechSlots.push(k);
       if (itemHasManaOnHit(it)) hasManaOnHit = true;
-      if (itemHasManaOnKill(it)) manaOnKillSlots.push(s.key);
-      if (it.ilvl && it.ilvl < oldestIlvl) { oldestIlvl = it.ilvl; oldestSlot = `${s.label} (ilvl ${it.ilvl})`; }
+      if (itemHasManaOnKill(it)) manaOnKillSlots.push(k);
     }
-    const hasManaLeech = manaLeechSlots.length > 0;
-    const hasLifeLeech = lifeLeechSlots.length > 0;
+
+    // Prefer literal Act-penalized Path of Building 2 totals whenever the engine is synced!
+    const pm = pobSheet && pobSheet.metrics ? pobSheet.metrics : null;
+    if (pm) {
+      fireRes = pm.fireRes;
+      coldRes = pm.coldRes;
+      lightRes = pm.lightRes;
+      chaosRes = pm.chaosRes;
+      spirit = pm.spirit;
+      moveSpeed = Math.round(pm.moveSpeedPct || 0);
+    }
+
+    const hasManaLeech = manaLeechSlots.length > 0 || (pm && pm.manaLeechRate > 0);
+    const hasLifeLeech = lifeLeechSlots.length > 0 || (pm && pm.lifeLeechRate > 0);
     const nextSp = getNextSpiritTier(spirit);
     const warnings = [];
     const lvl = state.level || 1;
     const targetRes = getTargetEleRes(lvl);
 
-    if (equippedCount > 0) {
-      if (lvl >= 12 && lvl <= 18 && coldRes < 35) warnings.push(`Cold Res ${coldRes}% — equip a Sapphire Ring + Thawing Charm before Count Geonor.`);
-      else if (coldRes < Math.min(25, targetRes - 15)) warnings.push(`Permanent Cold Res is only ${coldRes}%${charmRes.cold ? ` (+${charmRes.cold}% temporary via Charm)` : ""} — upgrade Helmet or Ring for Cold Res.`);
-      if (lvl >= 24 && lvl <= 34 && lightRes < 45) warnings.push(`Lightning Res ${lightRes}% — equip a Topaz Ring before Jamanra.`);
-      if (lvl >= 35 && lvl <= 46 && fireRes < 50) warnings.push(`Fire Res ${fireRes}% — stack Fire Res for Act 3 bosses.`);
-      if (state.equippedGear.Boots && !moveSpeed) warnings.push(`Equipped Boots have 0% Move Speed — grab 15–25% MS boots from vendors (F10).`);
-      if (lvl >= 14 && !hasManaLeech && !hasManaOnHit) warnings.push(`No Physical Mana Leech on Ring/Gloves yet — 1 line solves Rapid Shot mana forever!`);
-      for (const s of GEAR_SLOTS) {
-        const it = state.equippedGear[s.key];
-        if (it && it.ilvl && s.key !== "Charms" && s.key !== "Weapon" && (lvl - it.ilvl) >= 12) {
-          warnings.push(`${s.label} is outdated (ilvl ${it.ilvl} at Lvl ${lvl}) — check town vendors or Trade 2.`);
-          break;
-        }
-      }
+    if (pobWeaknessNote) {
+      warnings.push(pobWeaknessNote);
+    } else if (equippedCount > 0) {
+      if (coldRes < Math.min(25, targetRes - 15)) warnings.push(`Cold Res is ${coldRes}% — upgrade Helmet or Ring for Cold Res.`);
+      if (effGear.Boots && !moveSpeed) warnings.push(`Equipped Boots have 0% Move Speed — grab 15–25% MS boots.`);
     }
+    if (equippedCount > 0 && isArcMercBuild() && lvl >= 14 && !hasManaLeech && !hasManaOnHit) {
+      warnings.push(`No Physical Mana Leech on Ring/Gloves yet — 1 line solves attack mana sustain!`);
+    }
+
     return {
       equippedCount, fireRes, coldRes, lightRes, chaosRes, charmRes, spirit, moveSpeed, hasRandomMoveSpeed,
       totalGearLife, hasManaLeech, hasLifeLeech, hasManaOnHit, manaLeechSlots, lifeLeechSlots, manaOnKillSlots,
       nextSpiritTier: nextSp.tier, nextSpiritBuff: nextSp.buff, spiritNeeded: Math.max(0, nextSp.tier - spirit),
       targetRes,
-      xbowDps: state.equippedGear.Weapon ? state.equippedGear.Weapon.totalDps : 0,
-      oldestSlot, warnings, weaknessNote: warnings[0] || ""
+      xbowDps: pm ? pm.combinedDps : (effGear.Weapon ? effGear.Weapon.totalDps : 0),
+      warnings, weaknessNote: pobWeaknessNote || warnings[0] || ""
     };
   }
 
   const TRADE_BUDGETS = {
-    any: { key: "any", label: "Any", short: "Any", filter: null },
-    "5ex": { key: "5ex", label: "≤ 5 Ex", short: "≤5 Ex", filter: { option: "exalted", max: 5 } },
-    "15ex": { key: "15ex", label: "≤ 15 Ex", short: "≤15 Ex", filter: { option: "exalted", max: 15 } },
-    "1div": { key: "1div", label: "≤ 1 Div", short: "≤1 Div", filter: { option: "divine", max: 1 } }
+    any: { key: "any", label: "Any" },
+    "5ex": { key: "5ex", label: "≤ 5 Ex" },
+    "15ex": { key: "15ex", label: "≤ 15 Ex" },
+    "50ex": { key: "50ex", label: "≤ 50 Ex" },
+    "1div": { key: "1div", label: "≤ 1 Div" }
   };
 
-  function simulateUnequipSlot(slotKeys, baseSum = null) {
-    const sum = baseSum || computeGearSummary();
-    const keys = Array.isArray(slotKeys) ? slotKeys : [slotKeys];
-    let dFire = 0, dCold = 0, dLight = 0, dChaos = 0, dLife = 0, dSpirit = 0, dMoveSpeed = 0;
-    let removedManaLeechCount = 0, removedLifeLeechCount = 0, removedManaLeechPct = 0;
-    const removedItems = [];
-    for (const k of keys) {
-      const it = state.equippedGear[k];
-      if (!it || k === "Charms") continue;
-      removedItems.push(it);
-      dFire -= (it.fireRes || 0);
-      dCold -= (it.coldRes || 0);
-      dLight -= (it.lightRes || 0);
-      dChaos -= (it.chaosRes || 0);
-      dLife -= (it.life || 0);
-      dSpirit -= (it.spirit || 0);
-      dMoveSpeed -= itemEffectiveMs(it);
-      const mlPct = itemManaLeechPct(it);
-      if (mlPct > 0) { removedManaLeechCount++; removedManaLeechPct = Math.max(removedManaLeechPct, mlPct); }
-      if (itemHasLifeLeech(it)) removedLifeLeechCount++;
-    }
-    const afterFire = sum.fireRes + dFire;
-    const afterCold = sum.coldRes + dCold;
-    const afterLight = sum.lightRes + dLight;
-    const afterChaos = sum.chaosRes + dChaos;
-    const afterLife = sum.totalGearLife + dLife;
-    const afterSpirit = sum.spirit + dSpirit;
-    const afterMoveSpeed = Math.max(0, sum.moveSpeed + dMoveSpeed);
-    const targetRes = sum.targetRes;
-    const missingRes = {
-      fire: Math.max(0, targetRes - afterFire),
-      cold: Math.max(0, targetRes - afterCold),
-      light: Math.max(0, targetRes - afterLight)
-    };
-    const losesOnlyManaLeech = !sum.hasManaOnHit && sum.manaLeechSlots.length > 0 && removedManaLeechCount >= sum.manaLeechSlots.length;
-    const losesOnlyLifeLeech = sum.lifeLeechSlots.length > 0 && removedLifeLeechCount >= sum.lifeLeechSlots.length;
-    const curSpTier = sum.spirit >= 120 ? 120 : (sum.spirit >= 90 ? 90 : (sum.spirit >= 60 ? 60 : (sum.spirit >= 30 ? 30 : 0)));
-    const dropsSpiritTier = dSpirit < 0 && afterSpirit < curSpTier;
-
-    const traps = [];
-    if (losesOnlyManaLeech) {
-      traps.push({
-        sev: "danger",
-        text: `Only Mana Leech source (${removedManaLeechPct ? `${removedManaLeechPct}%` : "Phys"}) — move Mana Leech to Ring/Gloves first!`
-      });
-    }
-    if (dFire <= -20 && afterFire < targetRes) {
-      traps.push({ sev: "warn", text: `Drops Fire Res ${dFire}% (to ${afterFire}%) — replace Fire Res or cover on Helm/Chest first` });
-    }
-    if (dCold <= -20 && afterCold < targetRes) {
-      traps.push({ sev: "warn", text: `Drops Cold Res ${dCold}% (to ${afterCold}%) — cover Cold Res on replacement` });
-    }
-    if (dLight <= -20 && afterLight < targetRes) {
-      traps.push({ sev: "warn", text: `Drops Light Res ${dLight}% (to ${afterLight}%) — cover Light Res on replacement` });
-    }
-    if (losesOnlyLifeLeech) {
-      traps.push({ sev: "warn", text: `Only Life Leech source (triggers Voracious +15% AS) — grab Death Rush or Life Leech` });
-    }
-    if (dropsSpiritTier) {
-      traps.push({ sev: "warn", text: `Drops Spirit ${dSpirit} (below ${curSpTier} tier) — keep +Spirit on replacement` });
-    }
-    // Positive upside notes when removing negative-res or RNG items
-    if (dFire > 0 && dCold > 0 && dLight > 0) {
-      traps.push({ sev: "good", text: `Unequipping immediately reclaims +${dFire}% All Ele Res` });
-    } else if (dCold >= 10) {
-      traps.push({ sev: "good", text: `Unequipping reclaims +${dCold}% Cold Res` });
-    } else if (removedItems.some(itemIsRandomMs)) {
-      traps.push({ sev: "good", text: `Replaces random 0–40% MS with reliable Movement Speed` });
-    }
-
-    return {
-      keys, removedItems,
-      afterFire, afterCold, afterLight, afterChaos, afterLife, afterSpirit, afterMoveSpeed,
-      dFire, dCold, dLight, dChaos, dLife, dSpirit, dMoveSpeed,
-      targetRes, missingRes, losesOnlyManaLeech, losesOnlyLifeLeech, dropsSpiritTier, traps
-    };
+  function getAdvisorSlotEntry(uiSlotKey) {
+    const pobSlot = toPobSlotName(uiSlotKey);
+    if (!pobSlot || !pobSlotAdvisor || !Array.isArray(pobSlotAdvisor.slots)) return null;
+    return pobSlotAdvisor.slots.find(s => s.slotName === pobSlot) || null;
   }
 
-  function buildSlotTradeSpec(slotKey, gearSum = null, opts = {}) {
-    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
-    const lvl = state.level || 15;
-    const sum = gearSum || computeGearSummary();
-    const sim = opts.sim || simulateUnequipSlot(slotKey, sum);
-    const budgetKey = opts.budget || state.tradeBudget || "15ex";
-    const budgetObj = TRADE_BUDGETS[budgetKey] || TRADE_BUDGETS.any;
-    const typeMap = {
-      Weapon: "weapon.crossbow", Helm: "armour.helmet", BodyArmour: "armour.chest",
-      Gloves: "armour.gloves", Boots: "armour.boots", Amulet: "accessory.amulet",
-      Ring1: "accessory.ring", Ring2: "accessory.ring", Belt: "accessory.belt", Charms: "flask.charm"
-    };
+  function renderPobConfigBar() {
+    const strip = document.getElementById("gearVitalsStrip");
+    const pop = document.getElementById("pobConfigPopover");
+    const toggleBtn = document.getElementById("pobConfigToggleBtn");
+    const countBadge = document.getElementById("pobConfigCountBadge");
+    const icons = window.ARC_ICONS || {};
+    const sum = computeGearSummary();
+    const pm = pobSheet && pobSheet.metrics ? pobSheet.metrics : null;
 
-    const filters = {
-      type_filters: { filters: { category: { option: typeMap[slotKey] || "weapon.crossbow" } } },
-      req_filters: { filters: { lvl: { max: lvl } } }
-    };
-    if (budgetObj.filter) {
-      filters.trade_filters = { filters: { price: { ...budgetObj.filter } } };
+    if (strip) {
+      if (!pobEngineStatus.ready && pobEngineStatus.booting) {
+        strip.innerHTML = `<span class="pill pill-amber pill-xs">PoB2 Booting…</span><span class="dim">Warming up embedded Path of Building 2 LuaJIT VM (~3s)</span>`;
+      } else if (!pobEngineStatus.ready && pobEngineStatus.error) {
+        strip.innerHTML = `<span class="pill pill-red pill-xs">PoB2 Error</span><span class="dim">${escHtml(pobEngineStatus.error)}</span>`;
+      } else if (pm) {
+        const bossInfo = getBossDpsInfo(pobSheet);
+        const manaInfo = getManaSustainInfo(pobSheet);
+        const spInfo = getStrictSpiritInfo(pobSheet);
+        const rColor = (v, maxR = 75) => v >= maxR ? "var(--sage-bright)" : v >= 35 ? "var(--gold-bright)" : "var(--crimson-bright)";
+        const manaColor = manaInfo && manaInfo.burn > 0 ? (manaInfo.sustainable ? "var(--sage-bright)" : "var(--crimson-bright)") : "var(--text-2)";
+        const manaTxt = manaInfo && manaInfo.burn > 0
+          ? `${manaInfo.net >= 0 ? "+" : ""}${Math.round(manaInfo.net)}/s`
+          : `+${Math.round(pm.manaRegen || 0)}/s`;
+        const manaTip = manaInfo
+          ? `Mana Burn ${manaInfo.burn.toFixed(1)}/s vs Boss Recovery ${manaInfo.rec.toFixed(1)}/s (Regen ${manaInfo.regen.toFixed(1)} + Leech ${manaInfo.leech.toFixed(1)})`
+          : "Mana Regen";
+        const spColor = spInfo.overcap ? "var(--crimson-bright)" : (spInfo.zeroHeadroom ? "var(--amber)" : "var(--gold-bright)");
+        const attrDef = (c, r) => (r > 0 && c < r) ? "color:var(--crimson-bright);font-weight:700;" : "";
+        strip.innerHTML = `
+          <span class="gv-item num" title="${escHtml(pobSheet.clearSkillName || "Clear")} (${pm.speed.toFixed(2)} APS · ${Math.round(pm.hitChance)}% hit)">
+            <span class="dps-inline-lbl">${escHtml((pobSheet.clearSkillName || "CLEAR").toUpperCase())}:</span>
+            <b style="color:var(--gold-bright);">${fmtPobNum(pm.combinedDps)}</b>
+          </span>
+          ${bossInfo ? `<span class="gv-sep"></span><span class="gv-item num" title="${escHtml(bossInfo.tip)}"><span class="dps-inline-lbl">BOSS:</span><b style="color:#f0a473;">${fmtPobNum(bossInfo.dps)}</b>${bossInfo.sub ? `<span class="dim" style="font-size:10px;">(${escHtml(bossInfo.sub)})</span>` : ""}</span>` : ""}
+          <span class="gv-sep"></span>
+          <span class="gv-item num" title="Life ${pm.life}${pm.energyShield ? ` · ES ${pm.energyShield}` : ""} · Evade ${pm.evadeChance}% · Worst Max Hit ${pm.worstMaxHitType} ${pm.worstMaxHit}">
+            <span class="dim">eHP</span> <b>${fmtPobNum(pm.totalEhp)}</b>
+            <span class="dim">·</span>
+            <span style="color:${pm.worstMaxHit < 1000 ? "var(--crimson-bright)" : "var(--text)"};">${escHtml(pm.worstMaxHitType)} ${pm.worstMaxHit}</span>
+          </span>
+          <span class="gv-sep"></span>
+          <span class="gv-item num" title="Act-Penalized Resistances (Fire / Cold / Light / Chaos)">
+            <span style="color:${rColor(pm.fireRes, pm.fireResMax || 75)}">F${pm.fireRes}</span>
+            <span style="color:${rColor(pm.coldRes, pm.coldResMax || 75)}">C${pm.coldRes}</span>
+            <span style="color:${rColor(pm.lightRes, pm.lightResMax || 75)}">L${pm.lightRes}</span>
+            <span style="color:${pm.chaosRes >= 20 ? "var(--sage-bright)" : "var(--text-2)"}">Ch${pm.chaosRes}</span>
+          </span>
+          <span class="gv-sep"></span>
+          <span class="gv-item num" title="${escHtml(manaTip)}"><span class="dim">Mana</span> <b style="color:${manaColor};">${escHtml(manaTxt)}</b></span>
+          <span class="gv-sep"></span>
+          <span class="gv-item num" title="${escHtml(spInfo.warning || `Strict Spirit Free: ${spInfo.free}/${spInfo.total}`)}">${icons.spirit || ""}<b style="color:${spColor};">${spInfo.free}/${spInfo.total}</b></span>
+          <span class="gv-sep"></span>
+          <span class="gv-item num" style="font-size:10.5px;color:var(--text-2);" title="Attributes vs Requirements (STR / DEX / INT)">
+            <span style="${attrDef(pm.str, pm.reqStr)}">S${pm.str}</span>/<span style="${attrDef(pm.dex, pm.reqDex)}">D${pm.dex}</span>/<span style="${attrDef(pm.intel, pm.reqInt)}">I${pm.intel}</span>
+          </span>
+        `;
+      } else {
+        strip.innerHTML = `<span class="dps-inline-lbl">POB2 LIVE</span><span class="dim">Scan gear with F6 + Ctrl+C or import a PoB2 build in Sync Center</span>`;
+      }
     }
 
-    const stats = [];
-    const chips = [];
-    let weightIdx = -1;
-    let minDps = null;
-
-    // Post-removal resistance weights — puts heaviest weight ONLY on uncapped resists!
-    const resEntries = [
-      { id: TRADE2_STATS.coldResPseudo, label: "Cold Res", gap: sim.missingRes.cold },
-      { id: TRADE2_STATS.lightResPseudo, label: "Light Res", gap: sim.missingRes.light },
-      { id: TRADE2_STATS.fireResPseudo, label: "Fire Res", gap: sim.missingRes.fire }
-    ].sort((a, b) => b.gap - a.gap);
-
-    const addResWeights = (wf, maxCount = 2) => {
-      let added = 0;
-      for (const r of resEntries) {
-        if (added >= maxCount) break;
-        if (r.gap <= 0 && added > 0) continue;
-        const w = r.gap >= 30 ? 3.0 : (r.gap >= 15 ? 2.2 : (r.gap > 0 ? 1.4 : 0.8));
-        wf.push({ id: r.id, value: { weight: w } });
-        chips.push(`${r.label} ×${w}`);
-        added++;
-      }
-      if (added === 0) {
-        wf.push({ id: TRADE2_STATS.allEleResPseudo, value: { weight: 1.5 } });
-        chips.push("All Res ×1.5");
-      }
+    const cfg = (pobSheet && pobSheet.config) || {
+      autoResistancePenalty: true, resistancePenalty: 0, enemyIsBoss: "None", enemyDistance: 40,
+      fullMana: false, onslaught: false, leeching: true, enemyShocked: false, enemyBlinded: false, moving: false,
+      useFrenzyCharges: false, frenzyCharges: null, usePowerCharges: false, powerCharges: null,
+      useEnduranceCharges: false, enduranceCharges: null, rage: null, shockEffect: null,
+      enemyFireExposure: false, enemyColdExposure: false, enemyLightningExposure: false,
+      enemyArmourBroken: false, tailwindStacks: null, arcaneSurge: false
     };
+    const activeOverridesCount = [
+      !cfg.autoResistancePenalty,
+      cfg.enemyIsBoss && cfg.enemyIsBoss !== "None",
+      cfg.fullMana, cfg.onslaught, cfg.enemyShocked,
+      cfg.useFrenzyCharges, cfg.usePowerCharges, cfg.useEnduranceCharges,
+      (cfg.rage || 0) > 0, (cfg.shockEffect || 0) > 0, cfg.enemyArmourBroken,
+      cfg.enemyFireExposure, cfg.enemyColdExposure, cfg.enemyLightningExposure,
+      (cfg.tailwindStacks || 0) > 0, cfg.arcaneSurge, cfg.enemyBlinded, cfg.moving,
+      cfg.enemyDistance != null && Math.round(cfg.enemyDistance) !== 40
+    ].filter(Boolean).length;
 
-    const weaponHoldsOnlyLeech = sum.manaLeechSlots.length === 1 && sum.manaLeechSlots[0] === "Weapon";
-
-    if (slotKey === "Weapon") {
-      const eqW = state.equippedGear.Weapon || state.equippedXbow;
-      minDps = opts.overrideMinDps || (eqW && eqW.totalDps ? Math.round(eqW.totalDps * 1.20) : Math.max(40, Math.round(expectedXbowDps(lvl) * 0.85)));
-      filters.equipment_filters = { filters: { dps: { min: minDps } } };
-      chips.push(`DPS ≥ ${minDps}`);
-      const wf = [
-        { id: TRADE2_STATS.attackSpeedLocal, value: { weight: 3 } },
-        { id: TRADE2_STATS.projSkills, value: { weight: 28 } }
-      ];
-      chips.push("AS ×3", "+Proj ×28");
-      weightIdx = stats.length;
-      // Omit weight min on Crossbow so high-DPS phys/ele bows without local AS/+Proj are never hidden
-      stats.push({ type: "weight", filters: wf });
-    } else if (slotKey === "Boots") {
-      const minMs = lvl >= 50 ? 25 : (lvl >= 25 ? 20 : 15);
-      stats.push({ type: "and", filters: [{ id: TRADE2_STATS.moveSpeedPseudo, value: { min: minMs } }] });
-      chips.push(`MS ≥ ${minMs}%`);
-      const wf = [{ id: TRADE2_STATS.life, value: { weight: 1.4 } }];
-      chips.push("Life ×1.4");
-      addResWeights(wf, 2);
-      weightIdx = stats.length;
-      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 30 }, filters: wf });
-    } else if (slotKey === "Ring1" || slotKey === "Ring2") {
-      const needHardLeech = !!opts.requireManaLeech || (!sum.hasManaLeech && !sum.hasManaOnHit && lvl >= 14);
-      if (needHardLeech) {
-        const minLeech = lvl >= 25 ? 4 : 2;
-        stats.push({ type: "and", filters: [{ id: TRADE2_STATS.manaLeech, value: { min: minLeech } }] });
-        chips.push(`Mana Leech ≥ ${minLeech}%`);
-      }
-      const wf = [];
-      addResWeights(wf, 2);
-      wf.push({ id: TRADE2_STATS.life, value: { weight: 1.3 } });
-      chips.push("Life ×1.3");
-      wf.push({ id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } });
-      wf.push({ id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } });
-      chips.push("Flat Dmg ×3");
-      if (!needHardLeech && weaponHoldsOnlyLeech) {
-        wf.push({ id: TRADE2_STATS.manaLeech, value: { weight: 9 } });
-        chips.push("Mana Leech ×9");
-      }
-      weightIdx = stats.length;
-      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 28 }, filters: wf });
-    } else if (slotKey === "Gloves") {
-      if (opts.requireManaLeech) {
-        const minLeech = lvl >= 25 ? 4 : 2;
-        stats.push({ type: "and", filters: [{ id: TRADE2_STATS.manaLeech, value: { min: minLeech } }] });
-        chips.push(`Mana Leech ≥ ${minLeech}%`);
-      }
-      const wf = [
-        { id: TRADE2_STATS.attackSpeedGlobal, value: { weight: 4 } },
-        { id: TRADE2_STATS.flatPhysAtk, value: { weight: 3 } },
-        { id: TRADE2_STATS.flatLightAtk, value: { weight: 2.5 } },
-        { id: TRADE2_STATS.life, value: { weight: 1.3 } }
-      ];
-      chips.push("AS ×4", "Flat Dmg ×3", "Life ×1.3");
-      if (!opts.requireManaLeech && (weaponHoldsOnlyLeech || !sum.hasManaLeech)) {
-        wf.push({ id: TRADE2_STATS.manaLeech, value: { weight: 9 } });
-        chips.push("Mana Leech ×9");
-      }
-      addResWeights(wf, 1);
-      weightIdx = stats.length;
-      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 28 }, filters: wf });
-    } else if (slotKey === "Amulet") {
-      const needSp = sim.afterSpirit < sum.nextSpiritTier && lvl >= 24;
-      const spW = sim.dropsSpiritTier ? 3.5 : (needSp ? 2.5 : 1.5);
-      const wf = [
-        { id: TRADE2_STATS.projSkills, value: { weight: 32 } },
-        { id: TRADE2_STATS.spirit, value: { weight: spW } },
-        { id: TRADE2_STATS.life, value: { weight: 1.3 } }
-      ];
-      chips.push("+Proj ×32", `Spirit ×${spW}`, "Life ×1.3");
-      addResWeights(wf, 2);
-      weightIdx = stats.length;
-      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 32 }, filters: wf });
-    } else if (slotKey === "BodyArmour" || slotKey === "Helm" || slotKey === "Belt") {
-      const wf = [{ id: TRADE2_STATS.life, value: { weight: 1.5 } }];
-      chips.push("Life ×1.5");
-      addResWeights(wf, 2);
-      if (slotKey === "BodyArmour" && lvl >= 24 && (sim.afterSpirit < sum.nextSpiritTier || sim.dropsSpiritTier)) {
-        const spW = sim.dropsSpiritTier ? 3.5 : 2.6;
-        wf.push({ id: TRADE2_STATS.spirit, value: { weight: spW } });
-        chips.push(`Spirit ×${spW}`);
-      }
-      weightIdx = stats.length;
-      stats.push({ type: "weight", value: { min: budgetObj.filter ? 1 : 35 }, filters: wf });
+    if (countBadge) {
+      countBadge.style.display = activeOverridesCount > 0 ? "inline-flex" : "none";
+      countBadge.textContent = String(activeOverridesCount);
     }
-
-    chips.push(`Lvl ≤ ${lvl}`);
-    if (budgetObj.filter) chips.push(budgetObj.label);
-
-    let sort = { price: "asc" };
-    if (budgetObj.filter) {
-      if (slotKey === "Weapon") sort = { dps: "desc" };
-      else if (weightIdx >= 0) sort = { [`statgroup.${weightIdx}`]: "desc" };
+    if (toggleBtn) {
+      toggleBtn.classList.toggle("btn-brass", pobConfigOpen || activeOverridesCount > 0);
+      toggleBtn.setAttribute("aria-expanded", String(pobConfigOpen));
     }
+    if (!pop) return;
+    if (!pobConfigOpen) {
+      pop.style.display = "none";
+      return;
+    }
+    pop.style.display = "flex";
+    const ae = document.activeElement;
+    if (ae && pop.contains(ae) && (ae.tagName === "INPUT" || ae.tagName === "SELECT")) return;
 
-    const q = { query: { status: { option: "online" }, filters, ...(stats.length ? { stats } : {}) }, sort };
-    const url = `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
-    return { url, chips, minDps, budgetLabel: budgetObj.label, sortMode: budgetObj.filter ? (slotKey === "Weapon" ? "Highest DPS in budget" : "Highest Weighted Score in budget") : "Cheapest matching" };
+    const rpVal = cfg.autoResistancePenalty ? "auto" : String(cfg.resistancePenalty || 0);
+    const distMetres = ((cfg.enemyDistance != null ? Number(cfg.enemyDistance) : 40) / 10).toFixed(1);
+    const primaryToggles = [
+      { k: "fullMana", lbl: "Full Mana", on: !!cfg.fullMana },
+      { k: "onslaught", lbl: "Onslaught", on: !!cfg.onslaught },
+      { k: "leeching", lbl: "Leeching", on: !!cfg.leeching },
+      { k: "enemyShocked", lbl: "Shocked", on: !!cfg.enemyShocked },
+      { k: "moving", lbl: "Moving", on: !!cfg.moving },
+      { k: "enemyBlinded", lbl: "Blinded", on: !!cfg.enemyBlinded },
+      { k: "enemyArmourBroken", lbl: "Armour Broken", on: !!cfg.enemyArmourBroken },
+      { k: "enemyFireExposure", lbl: "Fire Exp", on: !!cfg.enemyFireExposure },
+      { k: "enemyColdExposure", lbl: "Cold Exp", on: !!cfg.enemyColdExposure },
+      { k: "enemyLightningExposure", lbl: "Light Exp", on: !!cfg.enemyLightningExposure },
+      { k: "arcaneSurge", lbl: "Arcane Surge", on: !!cfg.arcaneSurge }
+    ];
+
+    pop.innerHTML = `
+      <div class="pob-cfg-pop-hdr">
+        <span class="card-title" style="font-size:12px;">PoB2 Combat Configuration</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button id="pobResetCfgBtn" class="btn btn-sm btn-ghost" type="button" title="Reset combat config to smart Act defaults">Reset Defaults</button>
+          <button id="pobCloseCfgBtn" class="btn btn-icon btn-ghost" style="width:24px;height:24px;" type="button" aria-label="Close config">×</button>
+        </div>
+      </div>
+      <div class="pob-cfg-grid">
+        <label class="pob-cfg-inline">
+          <span>Enemy:</span>
+          <select id="pobEnemySel" class="pob-cfg-select">
+            ${["None", "Boss", "Pinnacle", "Uber"].map(v => `<option value="${v}" ${cfg.enemyIsBoss === v ? "selected" : ""}>${v === "None" ? "Normal" : v}</option>`).join("")}
+          </select>
+        </label>
+        <label class="pob-cfg-inline">
+          <span>Res Pen:</span>
+          <select id="pobResPenSel" class="pob-cfg-select">
+            <option value="auto" ${rpVal === "auto" ? "selected" : ""}>Auto (${cfg.resistancePenalty || 0}%)</option>
+            <option value="0" ${rpVal === "0" ? "selected" : ""}>Act 1 (0%)</option>
+            <option value="-10" ${rpVal === "-10" ? "selected" : ""}>Act 2 (-10%)</option>
+            <option value="-20" ${rpVal === "-20" ? "selected" : ""}>Act 3 (-20%)</option>
+            <option value="-30" ${rpVal === "-30" ? "selected" : ""}>Act 4 (-30%)</option>
+            <option value="-40" ${rpVal === "-40" ? "selected" : ""}>Act 5 (-40%)</option>
+            <option value="-50" ${rpVal === "-50" ? "selected" : ""}>Act 6 (-50%)</option>
+            <option value="-60" ${rpVal === "-60" ? "selected" : ""}>Endgame (-60%)</option>
+          </select>
+        </label>
+        <label class="pob-cfg-inline" title="Real metres (converted ×10 to PoB2 decimetres internally — Clear defaults to 4.0 m, Boss Shockburst evaluates point-blank)">
+          <span>Distance (m):</span>
+          <input type="number" min="0" max="20" step="0.5" class="pob-cfg-num" style="width:54px;" data-pob-metres="enemyDistance" value="${distMetres}" />
+        </label>
+      </div>
+      <div class="pob-cfg-grid">
+        ${primaryToggles.map(t => `<label class="pob-cfg-pill ${t.on ? "on" : ""}"><input type="checkbox" data-pob-toggle="${t.k}" ${t.on ? "checked" : ""} />${t.lbl}</label>`).join("")}
+      </div>
+      <div class="pob-cfg-grid">
+        <span class="pob-cfg-inline">
+          <label class="pob-cfg-pill ${cfg.useFrenzyCharges ? "on" : ""}"><input type="checkbox" data-pob-toggle="useFrenzyCharges" ${cfg.useFrenzyCharges ? "checked" : ""} />Frenzy</label>
+          <input type="number" min="0" max="15" class="pob-cfg-num" data-pob-num="frenzyCharges" value="${cfg.frenzyCharges ?? ""}" placeholder="max" />
+        </span>
+        <span class="pob-cfg-inline">
+          <label class="pob-cfg-pill ${cfg.usePowerCharges ? "on" : ""}"><input type="checkbox" data-pob-toggle="usePowerCharges" ${cfg.usePowerCharges ? "checked" : ""} />Power</label>
+          <input type="number" min="0" max="15" class="pob-cfg-num" data-pob-num="powerCharges" value="${cfg.powerCharges ?? ""}" placeholder="max" />
+        </span>
+        <span class="pob-cfg-inline">
+          <label class="pob-cfg-pill ${cfg.useEnduranceCharges ? "on" : ""}"><input type="checkbox" data-pob-toggle="useEnduranceCharges" ${cfg.useEnduranceCharges ? "checked" : ""} />Endur</label>
+          <input type="number" min="0" max="15" class="pob-cfg-num" data-pob-num="enduranceCharges" value="${cfg.enduranceCharges ?? ""}" placeholder="max" />
+        </span>
+        <span class="pob-cfg-inline">
+          <span>Rage</span>
+          <input type="number" min="0" max="100" class="pob-cfg-num" data-pob-num="rage" value="${cfg.rage ?? ""}" placeholder="0" />
+        </span>
+        <span class="pob-cfg-inline">
+          <span>Shock%</span>
+          <input type="number" min="0" max="100" class="pob-cfg-num" data-pob-num="shockEffect" value="${cfg.shockEffect ?? ""}" placeholder="20" />
+        </span>
+        <span class="pob-cfg-inline">
+          <span>Tailwind</span>
+          <input type="number" min="0" max="10" class="pob-cfg-num" data-pob-num="tailwindStacks" value="${cfg.tailwindStacks ?? ""}" placeholder="0" />
+        </span>
+      </div>
+    `;
+
+    const enemySel = document.getElementById("pobEnemySel");
+    if (enemySel) enemySel.onchange = () => updatePobCombatConfig({ enemyIsBoss: enemySel.value });
+    const rpSel = document.getElementById("pobResPenSel");
+    if (rpSel) {
+      rpSel.onchange = () => {
+        if (rpSel.value === "auto") updatePobCombatConfig({ autoResistancePenalty: true });
+        else updatePobCombatConfig({ autoResistancePenalty: false, resistancePenalty: Number(rpSel.value) });
+      };
+    }
+    pop.querySelectorAll("[data-pob-toggle]").forEach(cb => {
+      cb.onchange = () => {
+        const k = cb.dataset.pobToggle;
+        const patch = { [k]: cb.checked };
+        if (!cb.checked) {
+          if (k === "enemyShocked") patch.shockEffect = null;
+          if (k === "useFrenzyCharges") patch.frenzyCharges = null;
+          if (k === "usePowerCharges") patch.powerCharges = null;
+          if (k === "useEnduranceCharges") patch.enduranceCharges = null;
+        }
+        updatePobCombatConfig(patch);
+      };
+    });
+    pop.querySelectorAll("[data-pob-metres]").forEach(inp => {
+      inp.onchange = () => {
+        const rawV = parseFloat(inp.value);
+        const metres = Number.isFinite(rawV) ? Math.max(0, Math.min(20, rawV)) : 4.0;
+        const decimetres = Math.round(metres * 10);
+        updatePobCombatConfig({ enemyDistance: decimetres });
+      };
+    });
+    pop.querySelectorAll("[data-pob-num]").forEach(inp => {
+      inp.onchange = () => {
+        const key = inp.dataset.pobNum;
+        const rawV = inp.value.trim();
+        const numVal = rawV === "" ? null : Math.max(0, Math.round(Number(rawV) || 0));
+        const patch = { [key]: numVal };
+        if (key === "shockEffect" && numVal && numVal > 0) patch.enemyShocked = true;
+        if (key === "frenzyCharges" && numVal && numVal > 0) patch.useFrenzyCharges = true;
+        if (key === "powerCharges" && numVal && numVal > 0) patch.usePowerCharges = true;
+        if (key === "enduranceCharges" && numVal && numVal > 0) patch.useEnduranceCharges = true;
+        updatePobCombatConfig(patch);
+      };
+    });
+    const resetBtn = document.getElementById("pobResetCfgBtn");
+    if (resetBtn) resetBtn.onclick = () => updatePobCombatConfig({ reset: true });
+    const closeBtn = document.getElementById("pobCloseCfgBtn");
+    if (closeBtn) closeBtn.onclick = () => { pobConfigOpen = false; renderPobConfigBar(); };
   }
 
-  function buildSlotTradeUrl(slotKey, gearSum = null, opts = {}) {
-    return buildSlotTradeSpec(slotKey, gearSum, opts).url;
+  function currentMarketScanSig(slotOverride) {
+    return JSON.stringify({
+      slot: slotOverride || marketScanSlot || "",
+      mode: state.advisorMode || "balanced",
+      levelMode: marketScanLevelMode,
+      budget: marketScanBudget,
+      minGain: Number(marketScanMinGain) || 0,
+      sort: marketScanSort || "gain",
+      requireFit: !!marketScanRequireFit,
+      fairSockets: !!marketScanFairSockets,
+      nonUnique: !!marketScanNonUnique,
+      stateHash: (pobEngineStatus && pobEngineStatus.stateHash) || ""
+    });
   }
 
-  function buildUniqueTradeUrl(uniqueName, uniqueBase, budgetKey = null) {
-    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
-    const bKey = budgetKey || state.tradeBudget || "any";
-    const budgetObj = TRADE_BUDGETS[bKey] || TRADE_BUDGETS.any;
-    const query = {
-      status: { option: "online" },
-      name: uniqueName,
-      ...(uniqueBase ? { type: uniqueBase } : {})
+  async function runMarketUpgradeScan() {
+    if (!isLocalBridge || !pobEngineStatus.ready || marketScanLoading) return;
+    const seq = ++marketScanSeq;
+    const charLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const defaultSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0])
+      ? pobSlotAdvisor.slots[0].slotName
+      : "Weapon 1";
+    const slot = marketScanSlot || defaultSlot;
+    marketScanSlot = slot;
+    const scanSig = currentMarketScanSig(slot);
+
+    let maxReqLevel = null;
+    if (marketScanLevelMode === "now") maxReqLevel = charLvl;
+    else if (marketScanLevelMode === "plus3") maxReqLevel = Math.min(100, charLvl + 3);
+    else if (marketScanLevelMode === "plus5") maxReqLevel = Math.min(100, charLvl + 5);
+
+    const payload = {
+      slot,
+      mode: state.advisorMode || "balanced",
+      minGainPct: Number(marketScanMinGain) || 0,
+      requireFit: !!marketScanRequireFit,
+      fairSockets: !!marketScanFairSockets,
+      nonUniqueOnly: !!marketScanNonUnique,
+      sortBy: marketScanSort || "gain",
+      maxCandidates: 10
     };
-    if (budgetObj.filter) {
-      query.filters = { trade_filters: { filters: { price: { ...budgetObj.filter } } } };
-    }
-    const q = { query, sort: { price: "asc" } };
-    return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
-  }
+    if (maxReqLevel != null) payload.maxReqLevel = maxReqLevel;
+    if (marketScanBudget === "5ex") payload.maxPriceEx = 5;
+    else if (marketScanBudget === "15ex") payload.maxPriceEx = 15;
+    else if (marketScanBudget === "50ex") payload.maxPriceEx = 50;
+    else if (marketScanBudget === "1div") { payload.maxPrice = 1; payload.maxPriceCurrency = "divine"; }
+    else if (marketScanBudget === "2div") { payload.maxPrice = 2; payload.maxPriceCurrency = "divine"; }
 
-  const BUILD_UNIQUE_RECOMMENDATIONS = [
-    {
-      name: "Death Rush", base: "Emerald Ring", itemClass: "Rings", slot: "Ring",
-      minLvl: 26, maxLvl: 85,
-      headline: "Onslaught on Kill (+20% AS / +10% MS) + 5% Phys Life Leech",
-      why: "Massive mapping speed boost AND triggers Voracious (+15% AS while Leeching Life), freeing up your Gloves slot!",
-      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 0, givesLifeLeech: true, givesManaOnHit: false, blocksOtherRing: false }
-    },
-    {
-      name: "Goldrim", base: "Felt Cap", itemClass: "Helmets", slot: "Helm",
-      minLvl: 10, maxLvl: 65,
-      headline: "+25–35% to ALL Elemental Resistances (+90% total Res!)",
-      why: "Fixes low Cold/Light/Fire Res in one slot and lets you drop Fire-only rings safely.",
-      stats: { fireRes: 30, coldRes: 30, lightRes: 30, life: 0, spirit: 0, moveSpeed: 0 }
-    },
-    {
-      name: "Thief's Torment", base: "Emerald Ring", itemClass: "Rings", slot: "Ring",
-      minLvl: 26, maxLvl: 68,
-      headline: "15 Mana & 25 Life on Hit + 10–15% All Res (uses both Ring slots)",
-      why: "Infinite Rapid Shot mana on bosses & clear — lets you immediately run ANY high-DPS Crossbow without Mana Leech!",
-      stats: { fireRes: 12, coldRes: 12, lightRes: 12, life: 0, spirit: 0, moveSpeed: 0, givesManaOnHit: true, blocksOtherRing: true }
-    },
-    {
-      name: "Lochtonial Caress", base: "Tempered Mitts", itemClass: "Gloves", slot: "Gloves",
-      minLvl: 16, maxLvl: 58,
-      headline: "+10–15% Skill Speed + 40–60 Life + Share Charges with Party",
-      why: "Cheap Attack Speed & Life boost (great for co-op!). Pair with Death Rush if Gloves hold your only Life Leech.",
-      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 50, spirit: 0, moveSpeed: 0 }
-    },
-    {
-      name: "Foxshade", base: "Quilted Vest", itemClass: "Body Armours", slot: "BodyArmour",
-      minLvl: 4, maxLvl: 54,
-      headline: "+20% Move Speed & +100% Evasion on Full Life + 20–30 Dex",
-      why: "Fastest campaign zooming chest (trade-off: 0 Life, 0 Spirit, 0 Res).",
-      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 20 }
-    },
-    {
-      name: "Wanderlust", base: "Wrapped Sandals", itemClass: "Boots", slot: "Boots",
-      minLvl: 1, maxLvl: 48,
-      headline: "+20% Reliable Move Speed · Cannot be Slowed",
-      why: "1 Ex reliable 20% MS upgrade if your Boots have 0% MS or random Gamblesprint speed.",
-      stats: { fireRes: 0, coldRes: 0, lightRes: 0, life: 0, spirit: 0, moveSpeed: 20 }
-    }
-  ];
-
-  const uniquePriceCache = {};
-  let uniquePricesFetching = false;
-
-  async function fetchUniqueAdvisorPrices() {
-    if (!isLocalBridge || uniquePricesFetching) return;
-    const missing = BUILD_UNIQUE_RECOMMENDATIONS.filter(u => !uniquePriceCache[u.name]);
-    if (!missing.length) return;
-    uniquePricesFetching = true;
-    try {
-      await Promise.all(missing.map(async u => {
-        try {
-          const qs = new URLSearchParams({ name: u.name, type: u.base, rarity: "Unique", itemClass: u.itemClass });
-          const res = await apiFetch(`/api/price?${qs}`, { cache: "no-store" });
-          const p = await res.json();
-          if (p && typeof p === "object") uniquePriceCache[u.name] = p;
-        } catch (_) {}
-      }));
-    } finally {
-      uniquePricesFetching = false;
-    }
+    marketScanLoading = true;
+    marketScanError = "";
     renderUpgradeAdvisor(computeGearSummary());
+    try {
+      const res = await (await apiFetch("/api/calc/market-upgrades", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })).json();
+      if (seq !== marketScanSeq) return;
+      marketScanResult = res;
+      marketScanLastSig = scanSig;
+      if (!res || !res.ok) {
+        marketScanError = (res && res.error) || "Market upgrade scan failed";
+      } else {
+        marketScanError = "";
+      }
+    } catch (e) {
+      if (seq !== marketScanSeq) return;
+      marketScanError = String(e || "Market upgrade scan failed");
+    } finally {
+      if (seq === marketScanSeq) {
+        marketScanLoading = false;
+        renderUpgradeAdvisor(computeGearSummary());
+      }
+    }
   }
 
-  function simulateUniqueSwap(u, sum) {
-    let targetKeys = [u.slot];
-    let targetLabel = u.slot;
-    if (u.slot === "Ring") {
-      if (u.stats.blocksOtherRing) {
-        targetKeys = ["Ring1", "Ring2"];
-        targetLabel = "Ring 1 + Ring 2";
-      } else {
-        // Choose whichever Ring slot causes less resistance/life loss
-        const s1 = simulateUnequipSlot("Ring1", sum);
-        const s2 = simulateUnequipSlot("Ring2", sum);
-        const cost = (sim) => (sim.losesOnlyManaLeech ? 200 : 0) + Math.max(0, -sim.dFire) + Math.max(0, -sim.dCold) + Math.max(0, -sim.dLight) + Math.max(0, -sim.dLife) * 0.4;
-        const pick = (!state.equippedGear.Ring2 || cost(s2) <= cost(s1)) ? "Ring2" : "Ring1";
-        targetKeys = [pick];
-        targetLabel = pick === "Ring1" ? "Ring 1" : "Ring 2";
+  async function fetchPobUpdateStatus(checkRemote = false) {
+    if (!isLocalBridge) return;
+    if (checkRemote) {
+      pobUpdateBusy = true;
+      pobUpdateModeLabel = "Checking GitHub…";
+      pobUpdateError = "";
+      renderPobUpdaterCard();
+    }
+    try {
+      const url = checkRemote ? "/api/pob/update-status?checkRemote=1" : "/api/pob/update-status";
+      const res = await (await apiFetch(url, { cache: "no-store" })).json();
+      if (res && res.ok) {
+        pobUpdateStatus = res;
+        if (checkRemote && res.error) pobUpdateError = res.error;
+        else if (checkRemote && res.remote) {
+          pobUpdateLastMsg = res.remote.updateAvailable
+            ? `Update available: upstream PoB2 ${res.remote.shortCommit} (${res.remote.subject || "new commits"})`
+            : `PoB2 engine is up to date (${res.remote.shortCommit})!`;
+          showToast(pobUpdateLastMsg);
+        }
+      } else if (checkRemote) {
+        pobUpdateError = (res && res.error) || "Update status check returned an error";
       }
-    } else {
-      const sm = GEAR_SLOTS.find(g => g.key === u.slot);
-      targetLabel = sm ? sm.label : u.slot;
+    } catch (e) {
+      if (checkRemote) pobUpdateError = String(e || "Update check failed");
+    } finally {
+      if (checkRemote) {
+        pobUpdateBusy = false;
+        pobUpdateModeLabel = "";
+      }
+      renderPobUpdaterCard();
     }
-    const sim = simulateUnequipSlot(targetKeys, sum);
-    const netFire = sim.dFire + (u.stats.fireRes || 0);
-    const netCold = sim.dCold + (u.stats.coldRes || 0);
-    const netLight = sim.dLight + (u.stats.lightRes || 0);
-    const netLife = sim.dLife + (u.stats.life || 0);
-    const finalFire = sum.fireRes + netFire;
-    const finalCold = sum.coldRes + netCold;
-    const finalLight = sum.lightRes + netLight;
-
-    const deltas = [];
-    if (netFire && netFire === netCold && netCold === netLight) {
-      deltas.push({ txt: `${netFire > 0 ? "+" : ""}${netFire}% All Res`, good: netFire > 0 });
-    } else {
-      if (netFire) deltas.push({ txt: `${netFire > 0 ? "+" : ""}${netFire}% Fire`, good: netFire > 0 });
-      if (netCold) deltas.push({ txt: `${netCold > 0 ? "+" : ""}${netCold}% Cold`, good: netCold > 0 });
-      if (netLight) deltas.push({ txt: `${netLight > 0 ? "+" : ""}${netLight}% Light`, good: netLight > 0 });
-    }
-    if (netLife) deltas.push({ txt: `${netLife > 0 ? "+" : ""}${netLife} Life`, good: netLife > 0 });
-    if (u.stats.moveSpeed) {
-      const netMs = sim.dMoveSpeed + u.stats.moveSpeed;
-      if (netMs) deltas.push({ txt: `${netMs > 0 ? "+" : ""}${netMs}% MS`, good: netMs > 0 });
-      else if (sim.removedItems.some(itemIsRandomMs)) deltas.push({ txt: `Reliable ${u.stats.moveSpeed}% MS`, good: true });
-    }
-
-    const warnings = [];
-    if (sim.losesOnlyManaLeech && !u.stats.givesManaOnHit) {
-      warnings.push({ sev: "danger", text: "Drops your ONLY Mana Leech!" });
-    }
-    if (sim.losesOnlyLifeLeech && !u.stats.givesLifeLeech) {
-      warnings.push({ sev: "warn", text: "Drops your only Life Leech (Voracious +15% AS)" });
-    }
-    if (netFire <= -20 && finalFire < sum.targetRes) warnings.push({ sev: "warn", text: `Fire Res drops to ${finalFire}% (${netFire}%)` });
-    if (netCold <= -15 && finalCold < sum.targetRes) warnings.push({ sev: "warn", text: `Cold Res drops to ${finalCold}% (${netCold}%)` });
-    if (netLight <= -15 && finalLight < sum.targetRes) warnings.push({ sev: "warn", text: `Light Res drops to ${finalLight}% (${netLight}%)` });
-
-    // Relevance score so best unique shows first
-    const lvl = state.level || 1;
-    let fitScore = 50;
-    if (u.name === "Death Rush") fitScore = 92;
-    if (u.name === "Goldrim") fitScore = (sum.coldRes < 20 || sum.lightRes < 25 || sum.fireRes < 25) ? 88 : 42;
-    if (u.name === "Thief's Torment") fitScore = (!sum.hasManaLeech || (sum.manaLeechSlots.length === 1 && sum.manaLeechSlots[0] === "Weapon")) ? 78 : 35;
-    if (u.name === "Lochtonial Caress") fitScore = (!state.equippedGear.Gloves || !(state.equippedGear.Gloves.attackSpeed)) ? 74 : 40;
-    if (u.name === "Wanderlust") fitScore = (!state.equippedGear.Boots || sum.moveSpeed < 15 || sum.hasRandomMoveSpeed) ? 62 : 20;
-    if (u.name === "Foxshade") fitScore = (lvl <= 45 && sum.spirit >= 60) ? 60 : 38;
-    if (warnings.some(w => w.sev === "danger")) fitScore -= 35;
-    else if (warnings.some(w => w.sev === "warn")) fitScore -= 12;
-
-    const replacingNames = sim.removedItems.map(i => i.name || i.displayName).join(" + ") || "Empty";
-    return { u, targetKeys, targetLabel, replacingNames, deltas, warnings, fitScore, safe: warnings.length === 0 };
   }
 
-  function computeUpgradeRecommendations(sum) {
-    const lvl = state.level || 1;
-    const expDps = expectedXbowDps(lvl);
-    const mainSlots = GEAR_SLOTS.filter(s => s.key !== "Charms");
-    const recs = [];
-
-    for (const s of mainSlots) {
-      const it = state.equippedGear[s.key];
-      const sim = simulateUnequipSlot(s.key, sum);
-      const spec = buildSlotTradeSpec(s.key, sum, { sim });
-      let score = 20;
-      const reasons = [];
-
-      if (!it) {
-        score = s.key === "Weapon" ? 99 : 88;
-        reasons.push("Slot empty — scan with F6 or grab a quick upgrade.");
-      } else if (s.key === "Weapon") {
-        const dps = it.totalDps || 0;
-        const ratio = dps / Math.max(1, expDps);
-        if (ratio < 0.78) { score = 94; reasons.push(`${dps} DPS is well behind Lvl ${lvl} target (~${expDps} DPS)`); }
-        else if (ratio < 0.92) { score = 78; reasons.push(`${dps} DPS — upgrading to ${spec.minDps}+ DPS boosts clear & boss speed`); }
-        else { score = 38; reasons.push(`${dps} DPS is strong for Lvl ${lvl} (next jump: ${spec.minDps}+ DPS)`); }
-        if (it.ilvl && (lvl - it.ilvl) >= 10) { score = Math.min(98, score + 6); reasons.push(`ilvl ${it.ilvl} (${lvl - it.ilvl} lvls behind)`); }
+  async function triggerPobRuntimeUpdate(mode) {
+    if (!isLocalBridge || pobUpdateBusy) return;
+    pobUpdateBusy = true;
+    pobUpdateError = "";
+    pobUpdateLastMsg = "";
+    pobUpdateModeLabel = mode === "trade_only"
+      ? "Refreshing official Trade 2 catalogs & league prices…"
+      : "Streaming upstream PoB2 + normalizing Lua + verifying LuaJIT boot (may take ~30–90s)…";
+    renderPobUpdaterCard();
+    try {
+      const res = await (await apiFetch("/api/pob/update", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode })
+      })).json();
+      if (res && res.ok) {
+        pobUpdateLastMsg = mode === "trade_only"
+          ? `Refreshed ${res.tradeStatEntries.toLocaleString()} Trade 2 stats & ${res.league} prices (${(res.elapsedMs / 1000).toFixed(1)}s)`
+          : `Updated PoB2 to ${res.commit} (${res.luaFileCount} Lua files, ${res.tradeStatEntries.toLocaleString()} Trade 2 stats) in ${(res.elapsedMs / 1000).toFixed(1)}s!`;
+        invalidatePobCaches();
+        // Gate #4 L11: await pollPobCharacterSheet first so pobEngineStatus.reloadGen is updated before refreshTreeAtlas!
+        await pollPobCharacterSheet(false);
+        await Promise.all([
+          refreshTreeAtlas(true),
+          fetchPobUpdateStatus(false),
+          apiFetch("/api/league", { cache: "no-store" }).then(r => r.json()).then(lgRes => {
+            if (lgRes && lgRes.league) {
+              if (lgRes.divinePrice > 0) liveDivinePrice = Number(lgRes.divinePrice);
+              const lp = document.getElementById("leaguePill");
+              if (lp) {
+                lp.style.display = "inline-flex";
+                lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(lgRes.divinePrice)} Ex</span>`;
+              }
+            }
+          }).catch(() => {})
+        ]);
+        showToast(pobUpdateLastMsg);
       } else {
-        const ilvlGap = it.ilvl ? (lvl - it.ilvl) : 0;
-        const isUnique = (it.rarity || "").toLowerCase() === "unique";
-        const totalRes = (it.fireRes || 0) + (it.coldRes || 0) + (it.lightRes || 0);
-        if (!isUnique && ilvlGap >= 12) { score += 34; reasons.push(`Outdated ilvl ${it.ilvl} (-${ilvlGap} lvls behind)`); }
-        else if (!isUnique && ilvlGap >= 8) { score += 18; reasons.push(`Aging ilvl ${it.ilvl}`); }
-
-        if ((it.life || 0) === 0 && s.key !== "Amulet") {
-          score += (sum.totalGearLife < lvl * 5 ? 24 : 14);
-          reasons.push("0 maximum Life");
-        }
-        if (s.key === "Boots") {
-          if (itemIsRandomMs(it)) { score += 22; reasons.push("Random 0–40% MS drops to 0% on bad hits"); }
-          else if ((it.moveSpeed || 0) < (lvl >= 35 ? 20 : 15)) { score += 32; reasons.push(`Only +${it.moveSpeed || 0}% Move Speed`); }
-        }
-        if (s.key === "Gloves") {
-          if (!(it.attackSpeed || 0)) { score += 18; reasons.push("0% Attack Speed & 0 Flat Attack Dmg"); }
-        }
-        if (s.key === "BodyArmour" && lvl >= 24 && sum.spirit < sum.nextSpiritTier && !(it.spirit || 0)) {
-          score += 18;
-          reasons.push(`0 Spirit (need +${sum.spiritNeeded} for ${sum.nextSpiritBuff})`);
-        }
-        if (s.key === "Amulet") {
-          if (totalRes < 0) { score += 16; reasons.push(`${totalRes}% Ele Res penalty (glass cannon)`); }
-          if (!(it.projLvls || 0) && lvl >= 32) { score += 12; reasons.push("No +Projectile Skills or +Spirit"); }
-        }
-        if ((s.key === "Helm" || s.key === "Belt") && totalRes < 25) {
-          score += 22;
-          reasons.push(`Low resists (${totalRes >= 0 ? "+" : ""}${totalRes}% total Ele Res)`);
-        }
-        if ((s.key === "Ring1" || s.key === "Ring2")) {
-          if (totalRes < 15 && (it.life || 0) < 35) {
-            score += 24;
-            reasons.push(`Low stats (+${it.life || 0} Life, ${totalRes >= 0 ? "+" : ""}${totalRes}% Res) — easy swap slot`);
-          } else if (sim.traps.some(t => t.sev === "warn" && /Fire Res|Cold Res|Light Res/.test(t.text))) {
-            score = Math.max(25, score - 14);
-            reasons.push(`Carrying heavy resists — fix Helm/Chest before replacing`);
-          }
-        }
-        // Boost slots that can fix an urgent resistance hole without a swap cliff
-        const worstGap = Math.max(sim.missingRes.cold, sim.missingRes.light, sim.missingRes.fire);
-        if (worstGap >= 25 && !sim.traps.some(t => t.sev === "warn")) {
-          score += 10;
-        }
-        if (!reasons.length) reasons.push("Solid for current level — optional upgrade.");
+        pobUpdateError = (res && res.error) || "PoB2 runtime update failed";
+        showToast(`Update failed: ${pobUpdateError}`);
       }
+    } catch (e) {
+      pobUpdateError = String(e || "Update request failed");
+      showToast(`Update failed: ${pobUpdateError}`);
+    } finally {
+      pobUpdateBusy = false;
+      pobUpdateModeLabel = "";
+      renderPobUpdaterCard();
+    }
+  }
 
-      score = Math.max(10, Math.min(99, Math.round(score)));
-      let tierLabel = "SOLID", tierCls = "adv-tier-low";
-      if (score >= 82) { tierLabel = "PRIORITY"; tierCls = "adv-tier-crit"; }
-      else if (score >= 65) { tierLabel = "HIGH"; tierCls = "adv-tier-high"; }
-      else if (score >= 48) { tierLabel = "UPGRADE"; tierCls = "adv-tier-med"; }
-
-      let helperAction = null;
-      if (s.key === "Weapon" && sim.losesOnlyManaLeech) {
-        const ringSlot = (!state.equippedGear.Ring2 || ((state.equippedGear.Ring2.fireRes || 0) + (state.equippedGear.Ring2.coldRes || 0) + (state.equippedGear.Ring2.lightRes || 0)) <= ((state.equippedGear.Ring1 && ((state.equippedGear.Ring1.fireRes || 0) + (state.equippedGear.Ring1.coldRes || 0) + (state.equippedGear.Ring1.lightRes || 0))) || 999)) ? "Ring2" : "Ring1";
-        const mlSpec = buildSlotTradeSpec(ringSlot, sum, { requireManaLeech: true });
-        helperAction = { label: `Step 1: Mana Leech Ring ↗`, url: mlSpec.url, title: `Buy a Mana Leech ring first (${mlSpec.budgetLabel}) so you can equip any higher-DPS Crossbow safely!` };
+  async function triggerPobRuntimeRollback() {
+    if (!isLocalBridge || pobUpdateBusy) return;
+    pobUpdateBusy = true;
+    pobUpdateError = "";
+    pobUpdateModeLabel = "Rolling back to shipped bundled PoB2 runtime…";
+    renderPobUpdaterCard();
+    try {
+      const res = await (await apiFetch("/api/pob/rollback", { method: "POST" })).json();
+      if (res && res.ok) {
+        pobUpdateStatus = res;
+        pobUpdateLastMsg = `Rolled back to bundled PoB2 runtime (${res.commit || "shipped"})!`;
+        invalidatePobCaches();
+        await pollPobCharacterSheet(false);
+        await refreshTreeAtlas(true);
+        showToast(pobUpdateLastMsg);
+      } else {
+        pobUpdateError = (res && res.error) || "Rollback failed";
+        showToast(`Rollback failed: ${pobUpdateError}`);
       }
+    } catch (e) {
+      pobUpdateError = String(e || "Rollback request failed");
+      showToast(`Rollback failed: ${pobUpdateError}`);
+    } finally {
+      pobUpdateBusy = false;
+      pobUpdateModeLabel = "";
+      renderPobUpdaterCard();
+    }
+  }
 
-      recs.push({
-        slotKey: s.key,
-        slotLabel: s.label,
-        item: it,
-        score,
-        tierLabel,
-        tierCls,
-        reason: reasons.slice(0, 2).join(" · "),
-        sim,
-        spec,
-        helperAction
-      });
+  function renderPobUpdaterCard() {
+    const card = document.getElementById("pobUpdaterCard");
+    if (!card) return;
+    // Gate #5 M2: Preserve active Rollback confirmation state ("Sure?") across background refreshes!
+    const rbExisting = document.getElementById("pobRollbackBtn");
+    if (rbExisting && rbExisting.dataset.confirming === "1" && !pobUpdateBusy) return;
+    const st = pobUpdateStatus || {};
+    // Gate #4 M8: prefer authoritative boolean from /api/pob/update-status or /api/pob/rollback!
+    const usingOverride = typeof st.usingUserOverride === "boolean"
+      ? st.usingUserOverride
+      : Boolean(pobEngineStatus.usingUserOverride);
+    const isBusyNow = pobUpdateBusy || Boolean(st.updateInProgress);
+    const commitTxt = st.commit || pobEngineStatus.pobCommit || "1.0";
+    const tvTxt = String(st.treeVersion || pobEngineStatus.treeVersion || "1_0").replace(/_/g, ".");
+    const statsCount = st.tradeStatCount || pobEngineStatus.tradeStatCount || 0;
+    const leagueTxt = st.league || (liveStatusInfo && liveStatusInfo.league) || "Auto-detected";
+    const syncedTxt = st.syncedAtUtc ? st.syncedAtUtc.replace("T", " ").slice(0, 16) + " UTC" : "Bundled";
+    const atlasCount = (liveTreeData && liveTreeData.fullAtlas && Array.isArray(liveTreeData.nodes))
+      ? `${liveTreeData.nodes.length.toLocaleString()} nodes`
+      : "Full Atlas";
+
+    let remoteHtml = "";
+    if (st.remote) {
+      const r = st.remote;
+      remoteHtml = `<div class="updater-remote-box ${r.updateAvailable ? "has-update" : "up-to-date"}">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span><b>Upstream PathOfBuilding-PoE2:</b> <code>${escHtml(r.shortCommit)}</code> · ${escHtml(r.subject || "Latest dev commit")}</span>
+          <span class="pill ${r.updateAvailable ? "pill-amber" : "pill-green"} pill-xs">${r.updateAvailable ? "Update Available" : `${ico("check")} Up to Date`}</span>
+        </div>
+      </div>`;
     }
 
-    recs.sort((a, b) => b.score - a.score);
+    const msgHtml = pobUpdateBusy
+      ? `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} ${escHtml(pobUpdateModeLabel || "Working…")}</div>`
+      : (pobUpdateError
+        ? `<div class="pob-warn-box" style="margin-bottom:10px;">${ico("warn")} ${escHtml(pobUpdateError)}</div>`
+        : (pobUpdateLastMsg ? `<div class="subbox" style="margin-bottom:10px;border-color:var(--sage);color:var(--sage-bright);">${ico("check")} ${escHtml(pobUpdateLastMsg)}</div>` : ""));
 
-    // Unique recommendations (level-gated, skipping any already equipped)
-    const equippedNames = new Set(Object.values(state.equippedGear).filter(Boolean).map(i => (i.name || "").toLowerCase()));
-    const uniques = BUILD_UNIQUE_RECOMMENDATIONS
-      .filter(u => lvl >= u.minLvl && lvl <= u.maxLvl && !equippedNames.has(u.name.toLowerCase()))
-      .map(u => simulateUniqueSwap(u, sum))
-      .sort((a, b) => b.fitScore - a.fitScore);
+    card.innerHTML = `
+      <div class="card-hdr">
+        <div class="hdr-left">
+          <span class="card-title">PoB2 Engine &amp; Official Trade 2 Data Updater</span>
+          <span class="pill ${usingOverride ? "pill-green" : "pill-amber"} pill-xs">${usingOverride ? "User Updated Runtime" : "Bundled Runtime"}</span>
+        </div>
+        <span class="dim" style="font-size:11px;">100% User-Triggered · Pre-Flight LuaJIT Verified · Safe Rollback</span>
+      </div>
+      <div class="updater-meta-grid num">
+        <div class="stat-tile"><div class="stat-tile-lbl">PoB2 Commit</div><div class="stat-tile-val" style="font-size:14px;">${escHtml(commitTxt)}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">Passive Atlas</div><div class="stat-tile-val" style="font-size:14px;">v${escHtml(tvTxt)} · ${escHtml(atlasCount)}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">Trade 2 Stats</div><div class="stat-tile-val" style="font-size:14px;">${statsCount ? statsCount.toLocaleString() : "—"}</div></div>
+        <div class="stat-tile"><div class="stat-tile-lbl">League · Synced</div><div class="stat-tile-val" style="font-size:12px;">${escHtml(leagueTxt)}<div class="dim" style="font-size:10px;font-weight:400;">${escHtml(syncedTxt)}</div></div></div>
+      </div>
+      ${remoteHtml}
+      ${msgHtml}
+      <div class="updater-actions-row">
+        <button id="pobCheckUpdateBtn" class="btn btn-sm" type="button" ${isBusyNow ? "disabled" : ""}>Check for Updates</button>
+        <button id="pobUpdateTradeBtn" class="btn btn-sm btn-blue" type="button" ${isBusyNow ? "disabled" : ""} title="Fast (~2s): refresh official Trade 2 stats, items &amp; live league currency ratios">Refresh Trade 2 &amp; League</button>
+        <button id="pobUpdateFullBtn" class="btn btn-sm btn-brass" type="button" ${isBusyNow ? "disabled" : ""} title="Download latest PathOfBuilding-PoE2 + Trade 2 schemas, verify LuaJIT boot, and hot-reload">Update PoB2 + Trade 2</button>
+        ${usingOverride && st.bundledAvailable !== false ? `<button id="pobRollbackBtn" class="btn btn-sm btn-ghost" type="button" ${isBusyNow ? "disabled" : ""} title="Click twice to revert to shipped bundled runtime">Rollback to Bundled</button>` : ""}
+      </div>
+    `;
 
-    return { recs, uniques };
+    const chkBtn = document.getElementById("pobCheckUpdateBtn");
+    if (chkBtn) chkBtn.onclick = () => fetchPobUpdateStatus(true);
+    const trBtn = document.getElementById("pobUpdateTradeBtn");
+    if (trBtn) trBtn.onclick = () => triggerPobRuntimeUpdate("trade_only");
+    const fullBtn = document.getElementById("pobUpdateFullBtn");
+    if (fullBtn) fullBtn.onclick = () => triggerPobRuntimeUpdate("full");
+    const rbBtn = document.getElementById("pobRollbackBtn");
+    if (rbBtn) rbBtn.onclick = (e) => confirmTwice(e.currentTarget, "Rollback to Bundled", () => triggerPobRuntimeRollback());
+    syncToolsUpdateDot();
+  }
+
+  function syncToolsUpdateDot() {
+    const updDot = document.getElementById("toolsUpdateDot");
+    if (!updDot) return;
+    const hasPobUpd = Boolean(pobUpdateStatus && pobUpdateStatus.remote && pobUpdateStatus.remote.updateAvailable);
+    const hasAppUpd = Boolean(appUpdateInfo && appUpdateInfo.available);
+    updDot.style.display = (hasPobUpd || hasAppUpd) ? "block" : "none";
+  }
+
+  async function checkAppUpdate(silent = false) {
+    const inv = getTauriInvoke();
+    if (!inv || appUpdateBusy || appUpdateInstalling) {
+      if (!silent) renderAppUpdaterCard();
+      return;
+    }
+    appUpdateBusy = true;
+    if (!silent) appUpdateError = "";
+    renderAppUpdaterCard();
+    try {
+      const res = await inv("check_app_update");
+      appUpdateCheckedAt = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      if (res && res.ok) {
+        appUpdateInfo = res;
+        appUpdateError = "";
+        if (res.available && !silent) {
+          showToast(`Omen v${res.version} is ready to install!`);
+        } else if (!res.available && !silent) {
+          showToast(`Omen v${res.currentVersion || "7.0.0"} is up to date.`);
+        }
+      } else {
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.0" };
+        const rawErr = String((res && res.error) || "Update manifest unavailable");
+        appUpdateError = silent ? "" : rawErr;
+      }
+    } catch (e) {
+      if (!silent) appUpdateError = String(e || "Update check failed");
+    } finally {
+      appUpdateBusy = false;
+      renderAppUpdaterCard();
+      syncToolsUpdateDot();
+    }
+  }
+
+  async function installAppUpdate() {
+    const inv = getTauriInvoke();
+    if (!inv || appUpdateInstalling) return;
+    appUpdateInstalling = true;
+    appUpdateError = "";
+    renderAppUpdaterCard();
+    try {
+      const res = await inv("install_app_update");
+      if (res && res.installed) {
+        showToast(`Installing Omen v${res.version} — restarting…`);
+      } else {
+        showToast((res && res.message) || "Omen is already up to date.");
+        appUpdateInstalling = false;
+        renderAppUpdaterCard();
+      }
+    } catch (e) {
+      appUpdateInstalling = false;
+      appUpdateError = String(e || "Auto-update install failed — use GitHub Releases link below.");
+      showToast("App update failed — see Diagnostics for details.");
+      renderAppUpdaterCard();
+    }
+  }
+
+  function renderAppUpdaterCard() {
+    const card = document.getElementById("appUpdaterCard");
+    if (!card) return;
+    const inv = getTauriInvoke();
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.0";
+    const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
+    const isBusy = appUpdateBusy || appUpdateInstalling;
+
+    if (!inv) {
+      card.innerHTML = `
+        <div class="card-hdr">
+          <div class="hdr-left">
+            <span class="card-title">Omen Desktop App Updates</span>
+            <span class="pill pill-amber pill-xs num">v${escHtml(curVer)}</span>
+          </div>
+          <span class="dim" style="font-size:11px;">Browser Preview Mode</span>
+        </div>
+        <div class="subbox" style="margin-bottom:10px;font-size:12px;">
+          1-click Ed25519-signed auto-updates run inside the native Windows <b>Omen</b> app.
+        </div>
+        <div class="updater-actions-row">
+          <button id="appOpenReleasesBtn" class="btn btn-sm btn-ghost" type="button">Open GitHub Releases</button>
+        </div>
+      `;
+      const relBtn = document.getElementById("appOpenReleasesBtn");
+      if (relBtn) relBtn.onclick = () => openExternalUrl(OMEN_RELEASES_URL);
+      return;
+    }
+
+    let statusHtml = "";
+    if (appUpdateInstalling) {
+      statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} Downloading signed update &amp; restarting Omen…</div>`;
+    } else if (appUpdateBusy) {
+      statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} Checking GitHub Releases for signed updates…</div>`;
+    } else if (hasUpdate) {
+      const notes = String(appUpdateInfo.body || "").trim().slice(0, 260);
+      statusHtml = `<div class="updater-remote-box has-update">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span><b>New Release Ready:</b> <code>v${escHtml(appUpdateInfo.version)}</code>${appUpdateInfo.date ? ` · ${escHtml(String(appUpdateInfo.date).slice(0, 10))}` : ""}</span>
+          <span class="pill pill-amber pill-xs">Ed25519 Verified</span>
+        </div>
+        ${notes ? `<div class="dim" style="font-size:11px;margin-top:6px;white-space:pre-line;">${escHtml(notes)}</div>` : ""}
+      </div>`;
+    } else if (appUpdateError) {
+      statusHtml = `<div class="subbox" style="margin-bottom:10px;font-size:11.5px;color:var(--text-muted);">${ico("warn")} ${escHtml(appUpdateError)}</div>`;
+    } else if (appUpdateInfo && appUpdateInfo.ok) {
+      statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--sage);color:var(--sage-bright);">${ico("check")} Omen v${escHtml(curVer)} is up to date${appUpdateCheckedAt ? ` (checked ${escHtml(appUpdateCheckedAt)})` : ""}.</div>`;
+    }
+
+    card.innerHTML = `
+      <div class="card-hdr">
+        <div class="hdr-left">
+          <span class="card-title">Omen Desktop App Updates</span>
+          <span class="pill ${hasUpdate ? "pill-amber" : "pill-green"} pill-xs num">v${escHtml(curVer)}</span>
+        </div>
+        <span class="dim" style="font-size:11px;">Ed25519 Signed · GitHub Releases</span>
+      </div>
+      ${statusHtml}
+      <div class="updater-actions-row">
+        <button id="appCheckUpdateBtn" class="btn btn-sm" type="button" ${isBusy ? "disabled" : ""}>Check App Updates</button>
+        ${hasUpdate ? `<button id="appInstallUpdateBtn" class="btn btn-sm btn-brass" type="button" ${isBusy ? "disabled" : ""}>Download &amp; Restart (v${escHtml(appUpdateInfo.version)})</button>` : ""}
+        <button id="appOpenReleasesBtn" class="btn btn-sm btn-ghost" type="button">GitHub Releases</button>
+      </div>
+    `;
+
+    const chkBtn = document.getElementById("appCheckUpdateBtn");
+    if (chkBtn) chkBtn.onclick = () => checkAppUpdate(false);
+    const instBtn = document.getElementById("appInstallUpdateBtn");
+    if (instBtn) instBtn.onclick = () => installAppUpdate();
+    const relBtn = document.getElementById("appOpenReleasesBtn");
+    if (relBtn) relBtn.onclick = () => openExternalUrl(OMEN_RELEASES_URL);
   }
 
   function renderUpgradeAdvisor(sum) {
     const card = document.getElementById("upgradeAdvisorCard");
     if (!card) return;
-    if (!sum || sum.equippedCount === 0) {
-      card.innerHTML = `
-        <div class="card-hdr">
-          <div>
-            <div class="card-title">Upgrade Advisor &amp; Market Finder</div>
-            <div class="card-subtitle">Press <b>F6</b> and hover your equipped items with <b>Ctrl+C</b> — ARC Overdrive will simulate unequipping each slot, flag leech/resistance cliffs, and build PoB2-style Weighted Sum Trade 2 searches.</div>
-          </div>
-        </div>
-      `;
-      return;
-    }
+    const icons = window.ARC_ICONS || {};
 
-    const { recs, uniques } = computeUpgradeRecommendations(sum);
+    const viewMode = ["slots", "market", "uniques", "augments"].includes(state.advisorView) ? state.advisorView : "slots";
+    const advMode = state.advisorMode || "balanced";
     const budgetKey = state.tradeBudget || "15ex";
-    const viewMode = state.advisorView || "top";
-    const top3 = recs.slice(0, 3);
-    const topUnique = uniques[0] || null;
 
-    const budgetPills = Object.values(TRADE_BUDGETS).map(b =>
-      `<button type="button" class="seg-btn ${budgetKey === b.key ? "active" : ""}" data-adv-budget="${b.key}">${escHtml(b.label)}</button>`
-    ).join("");
-
+    // Consolidated 4-tab Upgrade Advisor: Slot Upgrades · Market Scan · Uniques · Runes & Anoints
     const viewPills = [
-      { k: "top", lbl: "Top 3 Priorities" },
-      { k: "all", lbl: `All 9 Slots` },
-      { k: "uniques", lbl: `Unique Swaps (${uniques.length})` }
-    ].map(v =>
-      `<button type="button" class="seg-btn ${viewMode === v.k ? "active" : ""}" data-adv-view="${v.k}">${escHtml(v.lbl)}</button>`
-    ).join("");
+      { k: "slots", lbl: "Slot Upgrades" },
+      { k: "market", lbl: "Market Scan" },
+      { k: "uniques", lbl: "Uniques" },
+      { k: "augments", lbl: "Runes & Anoints" }
+    ].map(v => `<button type="button" class="seg-btn ${viewMode === v.k ? "active" : ""}" data-adv-view="${v.k}">${escHtml(v.lbl)}</button>`).join("");
+
+    // Kick off lazy local PoB2 advisor computation ONLY for local views (NEVER auto-fires Market Scanner!)
+    if ((state.activeTab === "gear" || state.activeTab === "overview") && pobEngineStatus.ready && viewMode !== "market") {
+      if (state.activeTab === "gear" && viewMode === "uniques") {
+        const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+        const uKey = `${pobEngineStatus.stateHash || "init"}|${effLvl}`;
+        if (pobUniqueAdvisorKey !== uKey && pobUniqueAdvisorLoadingKey !== uKey && !pobUniqueAdvisorError) {
+          ensurePobUniqueAdvisor(false);
+        }
+      } else if (state.activeTab === "gear" && viewMode === "augments") {
+        const rKey = `${pobEngineStatus.stateHash || "init"}|${advMode}`;
+        if (pobRuneAdvisorKey !== rKey && pobRuneAdvisorLoadingKey !== rKey && !pobRuneAdvisorError) {
+          ensurePobRuneAdvisor(false);
+        }
+        if (pobAnointAdvisorKey !== rKey && pobAnointAdvisorLoadingKey !== rKey && !pobAnointAdvisorError) {
+          ensurePobAnointAdvisor(false);
+        }
+      } else {
+        const sKey = `${pobEngineStatus.stateHash || "init"}|${advMode}|${budgetKey}`;
+        if (pobSlotAdvisorKey !== sKey && pobSlotAdvisorLoadingKey !== sKey && !pobSlotAdvisorError) {
+          ensurePobSlotAdvisor(false);
+        }
+      }
+    }
 
     let bodyHtml = "";
-    if (viewMode === "top") {
-      bodyHtml = `
-        <div class="advisor-grid">
-          ${top3.map((r, idx) => {
-            const curLine = r.item
-              ? (r.slotKey === "Weapon"
-                ? `${r.item.name} · ${r.item.totalDps} DPS · ilvl ${r.item.ilvl || "?"}`
-                : `${r.item.name} · ilvl ${r.item.ilvl || "?"}${r.item.life ? ` · +${r.item.life} HP` : ""}`)
-              : "Empty Slot";
-            const trapHtml = r.sim.traps.slice(0, 1).map(t =>
-              `<div class="advisor-cliff sev-${t.sev}">${t.sev === "good" ? "✓" : "⚠"} ${escHtml(t.text)}</div>`
-            ).join("");
-            const chipHtml = r.spec.chips.slice(0, 6).map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("");
-            return `<div class="advisor-slot-card ${r.tierCls}">
-              <div class="advisor-slot-top">
-                <span class="advisor-rank">#${idx + 1} ${escHtml(r.slotLabel)}</span>
-                <span class="pill pill-xs ${r.score >= 82 ? "pill-red" : (r.score >= 65 ? "pill-amber" : "pill-blue")}">${escHtml(r.tierLabel)}</span>
-              </div>
-              <div class="advisor-cur" title="${escHtml(curLine)}">${escHtml(curLine)}</div>
-              <div class="advisor-why">${escHtml(r.reason)}</div>
-              ${trapHtml}
-              <div class="advisor-weights">${chipHtml}</div>
-              <div class="advisor-actions">
-                <a href="${escHtml(r.spec.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta" title="${escHtml(r.spec.sortMode)}">Find ${escHtml(r.slotLabel)} ↗</a>
-                ${r.helperAction ? `<a href="${escHtml(r.helperAction.url)}" target="_blank" rel="noopener" class="btn btn-sm advisor-helper" title="${escHtml(r.helperAction.title)}">${escHtml(r.helperAction.label)}</a>` : ""}
-              </div>
-            </div>`;
-          }).join("")}
+    const activeErr = viewMode === "market" ? marketScanError
+      : (viewMode === "uniques" ? pobUniqueAdvisorError
+        : (viewMode === "augments" ? (pobRuneAdvisorError || pobAnointAdvisorError) : pobSlotAdvisorError));
+    const errBannerHtml = activeErr
+      ? `<div class="pob-warn-box" style="margin-bottom:6px;">${ico("warn")} ${escHtml(activeErr)}</div>`
+      : "";
+    if (!pobEngineStatus.ready) {
+      bodyHtml = `<div class="subbox muted" style="text-align:center;">Waiting for embedded Path of Building 2 engine to finish booting…</div>`;
+    } else if (viewMode === "market") {
+      const charLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+      const activeSlotsList = (pobSheet && Array.isArray(pobSheet.activeSlots)) ? pobSheet.activeSlots : [];
+      const slotChoices = ["Weapon 1"];
+      if (!(pobSheet && pobSheet.weapon2Locked)) slotChoices.push("Weapon 2");
+      slotChoices.push("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2");
+      if (activeSlotsList.includes("Ring 3")) slotChoices.push("Ring 3");
+      slotChoices.push("Belt");
+      if (!marketScanSlot || !slotChoices.includes(marketScanSlot)) {
+        const prioSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0])
+          ? pobSlotAdvisor.slots[0].slotName : "Weapon 1";
+        marketScanSlot = slotChoices.includes(prioSlot) ? prioSlot : "Weapon 1";
+      }
+      const mktScopeStale = Boolean(marketScanResult && marketScanLastSig && currentMarketScanSig(marketScanSlot) !== marketScanLastSig);
+      const advFiltersSummary = `Min +${marketScanMinGain}% · ${marketScanSort === "value" ? "%/Exalt" : "Best %"} · ${marketScanRequireFit ? "Fit" : "Any Fit"}${marketScanFairSockets ? " · Fair Runes" : ""}${!marketScanNonUnique ? " · +Uniques" : ""}`;
+
+      const scopeHtml = `
+        <div class="market-scope-bar">
+          <label class="market-scope-field">
+            <span>Slot</span>
+            <select id="mktSlotSel" class="pob-cfg-select">
+              ${slotChoices.map(sl => `<option value="${escHtml(sl)}" ${marketScanSlot === sl ? "selected" : ""}>${escHtml(sl)}</option>`).join("")}
+            </select>
+          </label>
+          <label class="market-scope-field">
+            <span>Level</span>
+            <select id="mktLvlSel" class="pob-cfg-select">
+              <option value="now" ${marketScanLevelMode === "now" ? "selected" : ""}>Now (≤ Lv ${charLvl})</option>
+              <option value="plus3" ${marketScanLevelMode === "plus3" ? "selected" : ""}>Up to +3 (≤ Lv ${Math.min(100, charLvl + 3)})</option>
+              <option value="plus5" ${marketScanLevelMode === "plus5" ? "selected" : ""}>Up to +5 (≤ Lv ${Math.min(100, charLvl + 5)})</option>
+              <option value="any" ${marketScanLevelMode === "any" ? "selected" : ""}>Any Level</option>
+            </select>
+          </label>
+          <div class="seg-group" role="group" aria-label="Market scan budget">
+            ${[["5ex", "≤5 Ex"], ["15ex", "≤15 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["2div", "≤2 Div"], ["any", "Any"]].map(([bk, bl]) =>
+              `<button type="button" class="seg-btn ${marketScanBudget === bk ? "active" : ""}" data-mkt-budget="${bk}">${bl}</button>`
+            ).join("")}
+          </div>
+          <button id="runMarketScanBtn" type="button" class="btn btn-sm btn-brass" style="margin-left:auto;" ${marketScanLoading ? "disabled" : ""}>${marketScanLoading ? "Scanning Trade 2…" : "Scan Market Upgrades"}</button>
         </div>
+        <details class="market-adv-details">
+          <summary>
+            <span>Advanced Filters</span>
+            <span class="dim num" style="font-size:10.5px;">${escHtml(advFiltersSummary)} ▾</span>
+          </summary>
+          <div class="pob-cfg-grid mt-8">
+            <label class="market-scope-field">
+              <span>Min Gain</span>
+              <select id="mktMinGainSel" class="pob-cfg-select">
+                <option value="1" ${Number(marketScanMinGain) === 1 ? "selected" : ""}>≥ +1%</option>
+                <option value="3" ${Number(marketScanMinGain) === 3 ? "selected" : ""}>≥ +3%</option>
+                <option value="5" ${Number(marketScanMinGain) === 5 ? "selected" : ""}>≥ +5%</option>
+                <option value="10" ${Number(marketScanMinGain) === 10 ? "selected" : ""}>≥ +10%</option>
+                <option value="20" ${Number(marketScanMinGain) === 20 ? "selected" : ""}>≥ +20%</option>
+              </select>
+            </label>
+            <label class="market-scope-field">
+              <span>Sort</span>
+              <select id="mktSortSel" class="pob-cfg-select">
+                <option value="gain" ${marketScanSort === "gain" ? "selected" : ""}>Best % Gain</option>
+                <option value="value" ${marketScanSort === "value" ? "selected" : ""}>Best % / Exalt</option>
+              </select>
+            </label>
+            <label class="market-scope-check ${marketScanRequireFit ? "on" : ""}" title="Require zero Str/Dex/Int, Spirit, or offhand-unequip shortfalls">
+              <input id="mktRequireFitCb" type="checkbox" ${marketScanRequireFit ? "checked" : ""} />Fit Build
+            </label>
+            <label class="market-scope-check ${marketScanFairSockets ? "on" : ""}" title="Simulate filling empty rune sockets with best PoB2 runes">
+              <input id="mktFairSocketsCb" type="checkbox" ${marketScanFairSockets ? "checked" : ""} />Fair Runes
+            </label>
+            <label class="market-scope-check ${!marketScanNonUnique ? "on" : ""}" title="Include Unique items in Trade 2 market scan">
+              <input id="mktIncludeUniquesCb" type="checkbox" ${!marketScanNonUnique ? "checked" : ""} />Include Uniques
+            </label>
+          </div>
+        </details>
+        <div class="market-tos-note">
+          <span>100% GGG ToS-Safe: on-demand public Trade 2 lookup (max 10 listings) · simulated locally in PoB2.</span>
+          ${marketScanResult && marketScanResult.tradeUrl ? `<a href="${escHtml(marketScanResult.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost">Open Trade 2 Search ↗</a>` : ""}
+        </div>
+        ${mktScopeStale ? `<div class="subbox" style="padding:6px 10px;border-color:var(--border-brass);color:var(--gold-bright);font-size:11.5px;">Scope changed since last scan (showing previous <b>${escHtml(marketScanResult.slot || "")}</b> results) — click <b>Scan Market Upgrades</b> to refresh.</div>` : ""}
       `;
-      if (topUnique) {
-        const up = uniquePriceCache[topUnique.u.name];
-        const priceBadge = up && up.found ? `<span class="pill pill-green pill-xs num">~${escHtml(up.label)}</span>` : `<span class="pill pill-xs">Unique</span>`;
-        const deltaStr = topUnique.deltas.length ? topUnique.deltas.map(d => d.txt).join(" · ") : "Clean swap";
-        const uUrl = buildUniqueTradeUrl(topUnique.u.name, topUnique.u.base, budgetKey);
-        bodyHtml += `
-          <div class="advisor-unique-spotlight">
-            <div class="adv-spot-left">
-              <span class="adv-spot-tag">★ UNIQUE PICK</span>
-              <b style="color:#e89361;">${escHtml(topUnique.u.name)}</b>
-              ${priceBadge}
-              <span class="muted" style="font-size:11.5px;">→ ${escHtml(topUnique.targetLabel)} (${escHtml(topUnique.u.headline)}) · <span class="num">${escHtml(deltaStr)}</span></span>
+
+      let mktContent = "";
+      if (marketScanLoading) {
+        mktContent = `<div class="subbox muted" style="text-align:center;padding:18px;">Searching public PoE 2 Trade 2 listings for <b>${escHtml(marketScanSlot)}</b> and simulating top candidates in embedded Path of Building 2…</div>`;
+      } else if (marketScanResult) {
+        const mr = marketScanResult;
+        const items = Array.isArray(mr.results) ? mr.results : [];
+        const scannedMinGain = mr.minGainPct ?? marketScanMinGain;
+        const summaryLine = mr.ok
+          ? `<div class="dim" style="font-size:11px;margin-bottom:6px;">
+              <b>${escHtml(mr.slot || marketScanSlot)}</b> (${escHtml(mr.mode || advMode)}) · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> listings in <b>${escHtml(mr.league || "")}</b> · Simulated <b>${mr.evaluatedCount || 0}</b> in <b>${mr.calcMs || 0}ms</b>${mr.cached ? " (45s cache)" : ""} · <b>${items.length}</b> matched
+            </div>`
+          : "";
+        if (mr.rateLimited) {
+          mktContent = `<div class="pob-warn-box">${ico("clock")} GGG Trade 2 rate-limit cooldown (${mr.retryAfterSec || 5}s) — click <b>Open Trade 2 Search ↗</b> or retry shortly.</div>`;
+        } else if (!mr.ok) {
+          mktContent = errBannerHtml;
+        } else if (!items.length) {
+          mktContent = `${errBannerHtml}${summaryLine}<div class="subbox muted" style="text-align:center;padding:16px;">
+            No listings in the top ${mr.fetchedCount || 0} Trade 2 matches beat your <b>≥ +${scannedMinGain}%</b> / budget / fit thresholds for <b>${escHtml(mr.slot || marketScanSlot)}</b>.<br/>
+            Try adjusting <b>Budget</b>, expanding <b>Advanced Filters</b>, or opening the search on Trade 2.
+          </div>`;
+        } else {
+          mktContent = `${errBannerHtml}${summaryLine}
+            <div class="market-results-grid">
+              ${items.map((it, idx) => {
+                const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
+                const lvlBadge = it.levelsAway > 0
+                  ? `<span class="pill pill-amber pill-xs num">Req Lv ${it.reqLevel} (+${it.levelsAway} lvl${it.levelsAway === 1 ? "" : "s"})</span>`
+                  : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`;
+                const chips = [];
+                if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(it.clearDpsPct)} Clear DPS`, good: it.clearDpsPct > 0 });
+                if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(it.bossDpsPct)} Boss DPS`, good: it.bossDpsPct > 0 });
+                if (Math.abs(it.ehpPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(it.ehpPct)} eHP`, good: it.ehpPct > 0 });
+                if (Math.abs(it.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(it.worstMaxHitDelta)} Max Hit`, good: it.worstMaxHitDelta > 0 });
+                if (it.lifeDelta) chips.push({ txt: `${fmtPobInt(it.lifeDelta)} Life`, good: it.lifeDelta > 0 });
+                if (it.esDelta) chips.push({ txt: `${fmtPobInt(it.esDelta)} ES`, good: it.esDelta > 0 });
+                if (it.spiritDelta) chips.push({ txt: `${fmtPobInt(it.spiritDelta)} Spirit`, good: it.spiritDelta > 0 });
+                if (it.fireResDelta) chips.push({ txt: `${fmtPobInt(it.fireResDelta)}% Fire`, good: it.fireResDelta > 0 });
+                if (it.coldResDelta) chips.push({ txt: `${fmtPobInt(it.coldResDelta)}% Cold`, good: it.coldResDelta > 0 });
+                if (it.lightResDelta) chips.push({ txt: `${fmtPobInt(it.lightResDelta)}% Light`, good: it.lightResDelta > 0 });
+                if (it.chaosResDelta) chips.push({ txt: `${fmtPobInt(it.chaosResDelta)}% Chaos`, good: it.chaosResDelta > 0 });
+                const nonLvlWarns = (it.warnings || []).filter(w => !/^Requires Level /i.test(w));
+                const mktModeLbl = (mr.mode || advMode) === "dps" ? "Max DPS" : ((mr.mode || advMode) === "survival" ? "Survival" : "Balanced");
+                return `<div class="market-item-card ${idx === 0 ? "top-pick" : ""}">
+                  <div class="market-item-top">
+                    <div style="min-width:0;flex:1;">
+                      <div class="market-item-name ${rarCls}">#${idx + 1} ${escHtml(it.itemName)}</div>
+                      <div class="market-meta-row" style="margin-top:3px;">
+                        <span class="pill pill-green pill-xs num">${escHtml(it.priceDisplay || "—")}</span>
+                        ${lvlBadge}
+                        ${it.fitOk ? `<span class="pill pill-green pill-xs">${ico("check")} Fits Build</span>` : ""}
+                        ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
+                        ${it.ageLabel ? `<span class="dim">${escHtml(it.ageLabel)}</span>` : ""}
+                        ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
+                      </div>
+                    </div>
+                    <div class="market-gain-hero">
+                      <span class="market-gain-pct">${fmtPobPct(it.modeGainPct)}</span>
+                      <span class="dim" style="font-size:9.5px;">${escHtml(mktModeLbl)}</span>
+                      ${it.gainPerExalt != null ? `<span class="dim num" style="font-size:10px;">+${Number(it.gainPerExalt).toFixed(2)}% / ex</span>` : ""}
+                    </div>
+                  </div>
+                  <div class="advisor-weights">${chips.slice(0, 7).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${escHtml(c.txt)}</span>`).join("")}</div>
+                  ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Runes simulated: +${escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
+                  ${nonLvlWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ico("warn")} ${nonLvlWarns.map(w => escHtml(w)).join(" · ")}</div>` : ""}
+                  ${Array.isArray(it.keyMods) && it.keyMods.length ? `<div class="market-mods-list">${it.keyMods.slice(0, 5).map(m => `<div>${escHtml(m)}</div>`).join("")}</div>` : ""}
+                  ${mr.tradeUrl ? `<div class="advisor-actions">
+                    <a href="${escHtml(mr.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">View on Trade 2${it.seller ? ` (${escHtml(it.seller)})` : ""} ↗</a>
+                  </div>` : ""}
+                </div>`;
+              }).join("")}
             </div>
-            <div class="adv-spot-right">
-              <a href="${escHtml(uUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
-              <button type="button" class="btn btn-sm btn-ghost" data-adv-view="uniques">All ${uniques.length} Uniques</button>
-            </div>
+          `;
+        }
+      } else {
+        mktContent = `${errBannerHtml}<div class="subbox muted" style="text-align:center;padding:18px;">
+          Pick your <b>Slot</b>, <b>Level Cap</b>, and <b>Budget</b> above, then click <b style="color:var(--gold-bright);">Scan Market Upgrades</b>.<br/>
+          Omen fetches up to 10 weighted public listings and simulates each directly on your live character in Path of Building 2!
+        </div>`;
+      }
+
+      bodyHtml = `${scopeHtml}${mktContent}`;
+    } else if (viewMode === "augments") {
+      // Merged Runes & Soul Cores + Amulet Anoints tab (renders amber manaWarning badges on MoM/Low-Mana anoints!)
+      let runesHtml = "";
+      if (pobRuneAdvisorLoadingKey && !pobRuneAdvisor) {
+        runesHtml = `<div class="subbox muted" style="text-align:center;">Simulating PoE 2 Runes &amp; Soul Cores across your equipped gear…</div>`;
+      } else if (pobRuneAdvisor && Array.isArray(pobRuneAdvisor.recommendations) && pobRuneAdvisor.recommendations.length) {
+        runesHtml = `
+          <div class="advisor-list">
+            ${pobRuneAdvisor.recommendations.slice(0, 8).map((r, i) => {
+              const chips = [];
+              if (Math.abs(r.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(r.clearDpsPct)} Clear DPS`, good: r.clearDpsPct > 0 });
+              if (r.bossDpsPct != null && Math.abs(r.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(r.bossDpsPct)} Boss DPS`, good: r.bossDpsPct > 0 });
+              if (Math.abs(r.ehpPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(r.ehpPct)} eHP`, good: r.ehpPct > 0 });
+              if (Math.abs(r.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(r.worstMaxHitDelta)} Max Hit`, good: r.worstMaxHitDelta > 0 });
+              const sockBadge = r.needsArtificerOrb
+                ? `<span class="pill pill-amber pill-xs">Needs Artificer's Orb</span>`
+                : (r.isEmptySocket ? `<span class="pill pill-green pill-xs">Empty Socket</span>` : "");
+              return `<div class="advisor-row">
+                <div class="adv-row-main">
+                  <div class="adv-row-head">
+                    <span class="num muted" style="width:20px;">#${i + 1}</span>
+                    <b style="color:var(--gold-bright);">${escHtml(r.runeName)}</b>
+                    <span class="pill pill-xs">${escHtml(r.augmentType || "Rune")}</span>
+                    ${sockBadge}
+                    <span class="dim" style="font-size:11.5px;">→ <b>${escHtml(r.slotName)}</b> (${escHtml(r.equippedName)}${r.replacesRune ? `, replacing ${escHtml(r.replacesRune)}` : ""})</span>
+                  </div>
+                  ${r.modSummary ? `<div class="adv-row-sub">${escHtml(r.modSummary)}</div>` : ""}
+                  ${r.manaWarning ? `<div class="mana-warn-badge mt-8">${ico("warn")} ${escHtml(r.manaWarning)}</div>` : ""}
+                  <div class="advisor-weights" style="margin-top:4px;">${chips.map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${escHtml(c.txt)}</span>`).join("")}</div>
+                </div>
+                <span class="pill pill-green pill-xs num">+${Number(r.compositeScore || 0).toFixed(1)}</span>
+              </div>`;
+            }).join("")}
           </div>
         `;
+      } else {
+        runesHtml = `<div class="subbox muted" style="text-align:center;">Equip gear with sockets (or scan with F6 + Ctrl+C) to see PoB2 Rune &amp; Soul Core swaps.</div>`;
       }
-    } else if (viewMode === "all") {
-      bodyHtml = `
-        <div class="advisor-list">
-          ${recs.map((r, idx) => {
-            const cur = r.item ? `${r.item.name}${r.slotKey === "Weapon" ? ` (${r.item.totalDps} DPS)` : (r.item.ilvl ? ` (ilvl ${r.item.ilvl})` : "")}` : "Empty";
-            const trap = r.sim.traps[0];
-            return `<div class="advisor-row">
-              <div class="adv-row-main">
-                <div class="adv-row-head">
-                  <span class="num muted" style="width:20px;">#${idx + 1}</span>
-                  <b style="color:var(--text);">${escHtml(r.slotLabel)}</b>
-                  <span class="dim" style="font-size:11.5px;">${escHtml(cur)}</span>
-                  <span class="pill pill-xs ${r.score >= 82 ? "pill-red" : (r.score >= 65 ? "pill-amber" : "pill-blue")}">${escHtml(r.tierLabel)}</span>
+
+      let anointsHtml = "";
+      if (pobAnointAdvisorLoadingKey && !pobAnointAdvisor) {
+        anointsHtml = `<div class="subbox muted" style="text-align:center;">Ranking ~950 PoE 2 Distilled Emotion Amulet Anoints in Path of Building 2…</div>`;
+      } else if (pobAnointAdvisor && Array.isArray(pobAnointAdvisor.recommendations) && pobAnointAdvisor.recommendations.length) {
+        anointsHtml = `
+          <div class="anoint-adv-grid">
+            ${pobAnointAdvisor.recommendations.slice(0, 9).map((a, i) => {
+              const chips = [];
+              if (Math.abs(a.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(a.clearDpsPct)} Clear DPS`, good: a.clearDpsPct > 0 });
+              if (a.bossDpsPct != null && Math.abs(a.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(a.bossDpsPct)} Boss DPS`, good: a.bossDpsPct > 0 });
+              if (Math.abs(a.ehpPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(a.ehpPct)} eHP`, good: a.ehpPct > 0 });
+              if (Math.abs(a.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(a.worstMaxHitDelta)} Max Hit`, good: a.worstMaxHitDelta > 0 });
+              const emotionChips = (a.recipe || []).map(renderEmotionChipHtml).join("");
+              const manaWarn = isAnointManaWarning(a);
+              return `<div class="anoint-adv-card" ${manaWarn ? 'style="border-color:var(--border-brass);"' : ""}>
+                <div class="advisor-slot-top">
+                  <span class="advisor-rank">#${i + 1} ${escHtml(a.name)}</span>
+                  <button type="button" class="btn btn-sm btn-ghost locate-anoint-btn" data-anoint-id="${escHtml(String(a.nodeId || ""))}" data-anoint-name="${escHtml(a.name)}" title="Jump to notable on Passive Tree">Tree ↗</button>
                 </div>
-                <div class="adv-row-sub">${escHtml(r.reason)}${trap ? ` · <span class="adv-inline-sev sev-${trap.sev}">${trap.sev === "good" ? "✓" : "⚠"} ${escHtml(trap.text)}</span>` : ""}</div>
-                <div class="advisor-weights" style="margin-top:4px;">${r.spec.chips.map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("")}</div>
-              </div>
-              <div class="adv-row-btns">
-                ${r.helperAction ? `<a href="${escHtml(r.helperAction.url)}" target="_blank" rel="noopener" class="btn btn-sm" title="${escHtml(r.helperAction.title)}">Leech Ring ↗</a>` : ""}
-                <a href="${escHtml(r.spec.url)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
-              </div>
-            </div>`;
-          }).join("")}
+                <div class="omen-emotion-chips" style="display:flex;flex-wrap:wrap;gap:4px;">${emotionChips}</div>
+                ${manaWarn ? `<div class="mana-warn-badge" title="${escHtml(manaWarn)}">${ico("warn")} ${escHtml(manaWarn)}</div>` : ""}
+                <div class="advisor-weights">${chips.map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${escHtml(c.txt)}</span>`).join("")}</div>
+                ${a.stats && a.stats.length ? `<div class="dim" style="font-size:10.5px;line-height:1.35;">${a.stats.slice(0, 3).map(s => escHtml(s)).join("<br>")}</div>` : ""}
+              </div>`;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        anointsHtml = `<div class="subbox muted" style="text-align:center;">Click <b>Refresh</b> to rank PoE 2 Amulet Anoints for your live character.</div>`;
+      }
+
+      bodyHtml = `${errBannerHtml}
+        <div class="augments-sections">
+          <div>
+            <div class="aug-sub-hdr">
+              <span class="section-kicker" style="font-size:12px;">Runes &amp; Soul Cores</span>
+              <span class="dim" style="font-size:11px;">${pobRuneAdvisor ? `${pobRuneAdvisor.evaluatedCount} swaps evaluated in ${pobRuneAdvisor.calcMs}ms` : ""}</span>
+            </div>
+            ${runesHtml}
+          </div>
+          <div>
+            <div class="aug-sub-hdr">
+              <span class="section-kicker" style="font-size:12px;">Amulet Anoints (Distilled Emotions)</span>
+              <span class="dim" style="font-size:11px;">${isArcMercBuild() ? "ARC v2.0 BIS: Crushing Verdict (Budget: Heavy Ammunition)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")}</span>
+            </div>
+            ${anointsHtml}
+          </div>
         </div>
       `;
-    } else {
-      bodyHtml = uniques.length ? `
-        <div class="advisor-unique-grid">
-          ${uniques.map(uRes => {
-            const u = uRes.u;
-            const up = uniquePriceCache[u.name];
-            const priceHtml = up && up.found
-              ? `<span class="pill pill-green pill-xs num">~${escHtml(up.label)}</span>`
-              : `<span class="pill pill-xs dim">Check Trade</span>`;
-            const iconHtml = up && up.iconUrl ? `<img class="adv-u-icon" src="${escHtml(up.iconUrl)}" alt="" loading="lazy" />` : "";
-            const uUrl = buildUniqueTradeUrl(u.name, u.base, budgetKey);
-            const deltaChips = uRes.deltas.length
-              ? uRes.deltas.map(d => `<span class="adv-chip ${d.good ? "chip-good" : "chip-bad"}">${escHtml(d.txt)}</span>`).join("")
-              : `<span class="adv-chip chip-good">Zero stat loss</span>`;
-            const warnHtml = uRes.warnings.slice(0, 2).map(w =>
-              `<div class="advisor-cliff sev-${w.sev}">⚠ ${escHtml(w.text)}</div>`
-            ).join("");
-            return `<div class="advisor-unique-card">
-              <div class="adv-u-top">
-                ${iconHtml}
-                <div style="min-width:0;flex:1;">
-                  <div class="adv-u-title">
-                    <span class="adv-u-name">${escHtml(u.name)}</span>
-                    ${priceHtml}
+    } else if (viewMode === "uniques") {
+      if (pobUniqueAdvisorLoadingKey && !pobUniqueAdvisor) {
+        bodyHtml = `<div class="subbox muted" style="text-align:center;">Simulating PoE 2 uniques inside Path of Building 2 &amp; fetching live Exalted/Divine prices…</div>`;
+      } else if (pobUniqueAdvisorError && !pobUniqueAdvisor) {
+        bodyHtml = `<div class="subbox muted" style="text-align:center;">${escHtml(pobUniqueAdvisorError)}</div>`;
+      } else if (pobUniqueAdvisor && pobUniqueAdvisor.recommendations && pobUniqueAdvisor.recommendations.length) {
+        bodyHtml = `${errBannerHtml}
+          <div class="dim" style="font-size:11px;margin-bottom:6px;">Evaluated <b>${pobUniqueAdvisor.evaluatedCount}</b> PoE 2 uniques in <b>${pobUniqueAdvisor.calcMs}ms</b> · <b>${pobUniqueAdvisor.upgradeCount}</b> real upgrades for your live character</div>
+          <div class="advisor-unique-grid">
+            ${pobUniqueAdvisor.recommendations.slice(0, 12).map(u => {
+              const deltas = [];
+              if (Math.abs(u.clearDpsPct || 0) >= 0.1) deltas.push({ txt: `${fmtPobPct(u.clearDpsPct)} Clear DPS`, good: u.clearDpsPct > 0 });
+              if (u.bossDpsPct != null && Math.abs(u.bossDpsPct) >= 0.1) deltas.push({ txt: `${fmtPobPct(u.bossDpsPct)} Boss DPS`, good: u.bossDpsPct > 0 });
+              if (Math.abs(u.ehpPct || 0) >= 0.1) deltas.push({ txt: `${fmtPobPct(u.ehpPct)} eHP`, good: u.ehpPct > 0 });
+              if (Math.abs(u.worstMaxHitPct || 0) >= 0.5) deltas.push({ txt: `${fmtPobPct(u.worstMaxHitPct)} Max Hit`, good: u.worstMaxHitPct > 0 });
+              if (u.coldResDelta) deltas.push({ txt: `${fmtPobInt(u.coldResDelta)}% Cold`, good: u.coldResDelta > 0 });
+              if (u.fireResDelta) deltas.push({ txt: `${fmtPobInt(u.fireResDelta)}% Fire`, good: u.fireResDelta > 0 });
+              if (u.lightResDelta) deltas.push({ txt: `${fmtPobInt(u.lightResDelta)}% Light`, good: u.lightResDelta > 0 });
+              if (u.lifeDelta) deltas.push({ txt: `${fmtPobInt(u.lifeDelta)} Life`, good: u.lifeDelta > 0 });
+              if (Math.abs(u.moveSpeedDeltaPct || 0) >= 1) deltas.push({ txt: `${fmtPobInt(u.moveSpeedDeltaPct)}% MS`, good: u.moveSpeedDeltaPct > 0 });
+              return `<div class="advisor-unique-card">
+                <div class="adv-u-top">
+                  <div style="min-width:0;flex:1;">
+                    <div class="adv-u-title">
+                      <span class="adv-u-name">${escHtml(u.name)}</span>
+                      <span class="pill ${u.priceExalted ? "pill-green" : ""} pill-xs num">${escHtml(u.priceDisplay || "Check Trade")}</span>
+                    </div>
+                    <div class="dim" style="font-size:11px;">${escHtml(u.baseName)} → <b>${escHtml(u.slotName)}</b>${u.reqLevel ? ` · Req Lv ${u.reqLevel}` : ""}</div>
                   </div>
-                  <div class="dim" style="font-size:11px;">${escHtml(u.base)} · Replaces ${escHtml(uRes.targetLabel)} (${escHtml(uRes.replacingNames)})</div>
                 </div>
-              </div>
-              <div class="adv-u-gain">${escHtml(u.headline)}</div>
-              <div class="advisor-why">${escHtml(u.why)}</div>
-              <div class="advisor-weights">${deltaChips}</div>
-              ${warnHtml}
-              <div class="advisor-actions">
-                <a href="${escHtml(uUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Buy ${escHtml(u.name)} on Trade 2 ↗</a>
-              </div>
-            </div>`;
-          }).join("")}
-        </div>
-      ` : `<div class="subbox muted" style="text-align:center;">No pending leveling uniques for Level ${state.level} — focus on high-ilvl Rare weighted upgrades!</div>`;
+                <div class="adv-u-gain" style="color:${pobVerdictColor(u.verdict)};">${escHtml(String(u.verdict || "UPGRADE").replace(/_/g, " "))}</div>
+                <div class="advisor-weights">${deltas.slice(0, 6).map(d => `<span class="adv-chip ${d.good ? "chip-good" : "chip-bad"}">${escHtml(d.txt)}</span>`).join("")}</div>
+                <div class="advisor-actions">
+                  <a href="${escHtml(u.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Buy ${escHtml(u.name)} on Trade 2 ↗</a>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>
+        `;
+      } else {
+        const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+        bodyHtml = `${errBannerHtml}<div class="subbox muted" style="text-align:center;">No Unique upgrades beat your current gear at Level ${effLvl} — focus on Weighted Rare upgrades!</div>`;
+      }
+    } else {
+      // Slot Upgrades (Top 3 cards by default + Show All Slots toggle!)
+      if (pobSlotAdvisorLoadingKey && !pobSlotAdvisor) {
+        bodyHtml = `<div class="subbox muted" style="text-align:center;">Computing real Path of Building 2 marginal stat weights across every gear slot…</div>`;
+      } else if (pobSlotAdvisorError && !pobSlotAdvisor) {
+        bodyHtml = `<div class="subbox muted" style="text-align:center;">${escHtml(pobSlotAdvisorError)}</div>`;
+      } else if (pobSlotAdvisor && pobSlotAdvisor.slots && pobSlotAdvisor.slots.length) {
+        const slots = pobSlotAdvisor.slots;
+        const badgeForHeadroom = (h) => h >= 25
+          ? { lbl: "PRIORITY", cls: "pill-red", cardCls: "adv-tier-crit" }
+          : (h >= 12 ? { lbl: "HIGH", cls: "pill-amber", cardCls: "adv-tier-high" }
+            : (h >= 5 ? { lbl: "UPGRADE", cls: "pill-blue", cardCls: "adv-tier-med" }
+              : { lbl: "SOLID", cls: "pill-green", cardCls: "adv-tier-low" }));
+        const showAll = !!state.advisorShowAllSlots;
+        const barHdr = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <div class="dim" style="font-size:11px;">Bottleneck: <b style="color:var(--gold-bright);">${escHtml(pobSlotAdvisor.worstBottleneck)}</b> · Computed in ${pobSlotAdvisor.calcMs}ms (${escHtml(pobSlotAdvisor.mode)})</div>
+          <button id="toggleAllSlotsBtn" type="button" class="btn btn-sm ${showAll ? "btn-brass" : ""}">${showAll ? `Showing All ${slots.length} Slots (Switch to Top 3)` : `Show All ${slots.length} Slots`}</button>
+        </div>`;
+
+        if (!showAll) {
+          bodyHtml = `${errBannerHtml}${barHdr}
+            <div class="advisor-grid">
+              ${slots.slice(0, 3).map(s => {
+                const b = badgeForHeadroom(s.headroomScore);
+                const modChips = (s.topMods || []).slice(0, 5).map(w => {
+                  const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
+                  return `<span class="adv-chip" title="${escHtml(w.text)} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)">${escHtml(short)} (${fmtPobPct(w.totalGainPct)})</span>`;
+                }).join("");
+                return `<div class="advisor-slot-card ${b.cardCls}">
+                  <div class="advisor-slot-top">
+                    <span class="advisor-rank">#${s.rank} ${escHtml(s.slotName)}</span>
+                    <span class="pill pill-xs ${b.cls}">${b.lbl} · +${s.headroomScore.toFixed(1)}%</span>
+                  </div>
+                  <div class="advisor-cur" title="${escHtml(s.equippedName)}">${escHtml(s.equippedName)} · <span class="dim">${escHtml(s.itemCategory)}</span></div>
+                  <div class="advisor-why">${escHtml(s.reason)}</div>
+                  <div class="advisor-weights">${modChips}</div>
+                  <div class="advisor-actions">
+                    <a href="${escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Trade 2 (${escHtml(TRADE_BUDGETS[budgetKey]?.label || "Any")}) ↗</a>
+                    <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${escHtml(s.slotName)}" title="Open On-Demand PoB2 Market Scan for ${escHtml(s.slotName)}">Scan Market</button>
+                  </div>
+                </div>`;
+              }).join("")}
+            </div>
+          `;
+        } else {
+          bodyHtml = `${errBannerHtml}${barHdr}
+            <div class="advisor-list">
+              ${slots.map(s => {
+                const b = badgeForHeadroom(s.headroomScore);
+                const modChips = (s.topMods || []).slice(0, 4).map(w => {
+                  const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
+                  return `<span class="adv-chip">${escHtml(short)} (${fmtPobPct(w.totalGainPct)})</span>`;
+                }).join("");
+                return `<div class="advisor-row">
+                  <div class="adv-row-main">
+                    <div class="adv-row-head">
+                      <span class="num muted" style="width:20px;">#${s.rank}</span>
+                      <b style="color:var(--text);">${escHtml(s.slotName)}</b>
+                      <span class="dim" style="font-size:11.5px;">${escHtml(s.equippedName)}</span>
+                      <span class="pill pill-xs ${b.cls}">${b.lbl} (+${s.headroomScore.toFixed(1)}%)</span>
+                    </div>
+                    <div class="adv-row-sub">${escHtml(s.reason)}</div>
+                    <div class="advisor-weights" style="margin-top:4px;">${modChips}</div>
+                  </div>
+                  <div class="adv-row-btns">
+                    <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${escHtml(s.slotName)}">Scan</button>
+                    <a href="${escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
+                  </div>
+                </div>`;
+              }).join("")}
+            </div>
+          `;
+        }
+      } else {
+        bodyHtml = `${errBannerHtml}<div class="subbox muted" style="text-align:center;">Click <b>Refresh</b> to compute real PoB2 marginal stat weights across all slots.</div>`;
+      }
     }
 
+    const isAdvLoading = !!(pobSlotAdvisorLoadingKey || pobUniqueAdvisorLoadingKey || pobRuneAdvisorLoadingKey || pobAnointAdvisorLoadingKey || marketScanLoading);
+    const loadingSpinner = isAdvLoading ? " (Calculating…)" : "";
+    const showModeSel = viewMode !== "uniques";
+    const showBudgetSel = viewMode === "slots";
+    const showRefreshBtn = viewMode !== "market";
     card.innerHTML = `
       <div class="advisor-hdr">
         <div>
-          <div class="card-title">Smart Upgrade Advisor &amp; Market Finder</div>
-          <div class="card-subtitle">Simulates unequipping each slot · flags leech &amp; res cliffs · PoB2-style Weighted Sum Trade 2 searches</div>
+          <div class="card-title">PoB2 Upgrade Advisor${loadingSpinner}</div>
+          <div class="card-subtitle">Marginal stat weights · Live Market Scan · Uniques · Runes &amp; Anoints</div>
         </div>
         <div class="advisor-controls">
           <div class="seg-group" role="group" aria-label="Advisor view">${viewPills}</div>
-          <div class="seg-group" role="group" aria-label="Trade budget cap" title="Max price cap on Trade 2 (sorts by highest weighted score inside budget)">${budgetPills}</div>
+          ${showModeSel ? `<select id="advModeSel" class="pob-cfg-select" aria-label="Scoring mode">
+            <option value="balanced" ${advMode === "balanced" ? "selected" : ""}>Mode: Balanced</option>
+            <option value="dps" ${advMode === "dps" ? "selected" : ""}>Mode: Max DPS</option>
+            <option value="survival" ${advMode === "survival" ? "selected" : ""}>Mode: Survival</option>
+          </select>` : ""}
+          ${showBudgetSel ? `<select id="advBudgetSel" class="pob-cfg-select" aria-label="Trade budget cap">
+            ${Object.values(TRADE_BUDGETS).map(b => `<option value="${b.key}" ${budgetKey === b.key ? "selected" : ""}>Budget: ${escHtml(b.label)}</option>`).join("")}
+          </select>` : ""}
+          ${showRefreshBtn ? `<button id="refreshPobAdvisorBtn" type="button" class="btn btn-sm" ${isAdvLoading ? "disabled" : ""}>${isAdvLoading ? "Calculating…" : "Refresh"}</button>` : ""}
         </div>
       </div>
       ${bodyHtml}
     `;
 
-    card.querySelectorAll("[data-adv-budget]").forEach(btn => {
-      btn.onclick = () => {
-        state.tradeBudget = btn.dataset.advBudget;
-        saveState();
-        renderGear();
-      };
-    });
     card.querySelectorAll("[data-adv-view]").forEach(btn => {
       btn.onclick = () => {
         state.advisorView = btn.dataset.advView;
@@ -3030,33 +5630,99 @@
         renderUpgradeAdvisor(computeGearSummary());
       };
     });
-    fetchUniqueAdvisorPrices();
-  }
+    const toggleAllBtn = document.getElementById("toggleAllSlotsBtn");
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        state.advisorShowAllSlots = !state.advisorShowAllSlots;
+        saveState();
+        renderUpgradeAdvisor(computeGearSummary());
+      };
+    }
+    card.querySelectorAll(".open-market-slot-btn").forEach(btn => {
+      btn.onclick = () => {
+        marketScanSlot = btn.dataset.mktSlot || "Weapon 1";
+        marketScanBudget = state.tradeBudget || "15ex";
+        state.advisorView = "market";
+        saveState();
+        renderUpgradeAdvisor(computeGearSummary());
+      };
+    });
+    card.querySelectorAll("[data-mkt-budget]").forEach(btn => {
+      btn.onclick = () => {
+        marketScanBudget = btn.dataset.mktBudget;
+        renderUpgradeAdvisor(computeGearSummary());
+      };
+    });
+    const rerenderMktScope = () => renderUpgradeAdvisor(computeGearSummary());
+    const mktSlotSel = document.getElementById("mktSlotSel");
+    if (mktSlotSel) mktSlotSel.onchange = () => { marketScanSlot = mktSlotSel.value; rerenderMktScope(); };
+    const mktLvlSel = document.getElementById("mktLvlSel");
+    if (mktLvlSel) mktLvlSel.onchange = () => { marketScanLevelMode = mktLvlSel.value; rerenderMktScope(); };
+    const mktMinGainSel = document.getElementById("mktMinGainSel");
+    if (mktMinGainSel) mktMinGainSel.onchange = () => { marketScanMinGain = Number(mktMinGainSel.value) || 0; rerenderMktScope(); };
+    const mktSortSel = document.getElementById("mktSortSel");
+    if (mktSortSel) mktSortSel.onchange = () => { marketScanSort = mktSortSel.value; rerenderMktScope(); };
+    const mktFitCb = document.getElementById("mktRequireFitCb");
+    if (mktFitCb) mktFitCb.onchange = () => { marketScanRequireFit = mktFitCb.checked; rerenderMktScope(); };
+    const mktFairCb = document.getElementById("mktFairSocketsCb");
+    if (mktFairCb) mktFairCb.onchange = () => { marketScanFairSockets = mktFairCb.checked; rerenderMktScope(); };
+    const mktUniqCb = document.getElementById("mktIncludeUniquesCb");
+    if (mktUniqCb) mktUniqCb.onchange = () => { marketScanNonUnique = !mktUniqCb.checked; rerenderMktScope(); };
+    const mktScanBtn = document.getElementById("runMarketScanBtn");
+    if (mktScanBtn) mktScanBtn.onclick = () => runMarketUpgradeScan();
 
-  function buildCustomRareTradeUrl(item, selectedSpecs) {
-    const lg = (liveServerState && liveServerState.league) ? liveServerState.league : "Conquerors of Wraeclast";
-    const typeMap = {
-      Weapon: "weapon.crossbow", Helm: "armour.helmet", BodyArmour: "armour.chest",
-      Gloves: "armour.gloves", Boots: "armour.boots", Amulet: "accessory.amulet",
-      Ring: "accessory.ring", Belt: "accessory.belt", Charms: "flask.charm"
-    };
-    const filters = {};
-    if (item.slot && typeMap[item.slot]) {
-      filters.type_filters = { filters: { category: { option: typeMap[item.slot] } } };
+    const modeSel = document.getElementById("advModeSel");
+    if (modeSel) {
+      modeSel.onchange = () => {
+        state.advisorMode = modeSel.value;
+        saveState();
+        if (viewMode === "market") { renderUpgradeAdvisor(computeGearSummary()); return; }
+        if (viewMode === "augments") { ensurePobRuneAdvisor(true); ensurePobAnointAdvisor(true); }
+        else ensurePobSlotAdvisor(true);
+        if (treeState.showNodePower) ensurePobNodePower(true);
+        if (selectedPaperdollSlot) fetchSlotWeightsForInspector(selectedPaperdollSlot);
+      };
     }
-    if (item.isWeapon && item.totalDps > 0) {
-      filters.equipment_filters = { filters: { dps: { min: Math.floor(item.totalDps * 0.85) } } };
+    const budgetSel = document.getElementById("advBudgetSel");
+    if (budgetSel) {
+      budgetSel.onchange = () => {
+        state.tradeBudget = budgetSel.value;
+        saveState();
+        ensurePobSlotAdvisor(true);
+        if (selectedPaperdollSlot) fetchSlotWeightsForInspector(selectedPaperdollSlot);
+      };
     }
-    const statFilters = (selectedSpecs || []).filter(Boolean).map(sp => ({ id: sp.id, value: { min: sp.min } }));
-    const q = {
-      query: {
-        status: { option: "online" },
-        filters,
-        ...(statFilters.length ? { stats: [{ type: "and", filters: statFilters }] } : {})
-      },
-      sort: { price: "asc" }
-    };
-    return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+    card.querySelectorAll(".locate-anoint-btn").forEach(btn => {
+      btn.onclick = () => {
+        const nid = btn.dataset.anointId;
+        const rawName = btn.dataset.anointName || "";
+        const nm = rawName.toLowerCase();
+        const found = (liveTreeData && liveTreeData.nodes)
+          ? (treeState.nodeByKey[nid] || liveTreeData.nodes.find(n => (n.name || "").toLowerCase() === nm))
+          : null;
+        if (found) {
+          setTab("tree");
+          flyToNode(found);
+          showToast(`Located Amulet Anoint: ${found.name}`);
+        } else if (rawName) {
+          copyText(rawName, `Copied "${rawName}" (off-sector) — Ctrl+F in PoE 2's passive tree!`);
+        } else {
+          showToast("Notable not found on loaded passive tree");
+        }
+      };
+    });
+    const refBtn = document.getElementById("refreshPobAdvisorBtn");
+    if (refBtn) {
+      refBtn.onclick = () => {
+        if (viewMode === "uniques") ensurePobUniqueAdvisor(true);
+        else if (viewMode === "augments") { ensurePobRuneAdvisor(true); ensurePobAnointAdvisor(true); }
+        else ensurePobSlotAdvisor(true);
+      };
+    }
+    if (viewMode === "augments" && pobAnointAdvisor && pobAnointAdvisor.recommendations && pobAnointAdvisor.recommendations.length) {
+      renderTreeStats();
+    }
+    if (state.activeTab === "overview") renderOverview();
   }
 
   let selectedPaperdollSlot = null;
@@ -3064,307 +5730,510 @@
   function renderGear() {
     const sum = computeGearSummary();
     const icons = window.ARC_ICONS || {};
-    const hdr = document.getElementById("headerXbowDps");
-    const eqW = state.equippedGear.Weapon || state.equippedXbow;
-    if (hdr) hdr.textContent = eqW ? `Crossbow: ${eqW.totalDps} DPS (${eqW.aps} APS)` : "Crossbow: —";
-
-    const rColor = (v) => v >= 75 ? "var(--sage-bright)" : v >= 35 ? "var(--gold-bright)" : "var(--crimson-bright)";
-    const coldTip = sum.charmRes.cold ? `Permanent Cold Resistance (+${sum.charmRes.cold}% temp on Cold hit via Charm)` : "Permanent Cold Resistance";
-    const msTxt = sum.hasRandomMoveSpeed ? `~${sum.moveSpeed}% RNG` : `+${sum.moveSpeed}% Move`;
-    const msTip = sum.hasRandomMoveSpeed ? "Movement Speed (Gamblesprint rolls 0–40% randomly on hit)" : "Movement Speed";
-    document.getElementById("weaknessRadarBar").innerHTML = `
-      <span class="res-chip num" title="Permanent Fire Resistance">${icons.fire || ""}<span style="color:${rColor(sum.fireRes)}">${sum.fireRes}%</span></span>
-      <span class="res-chip num" title="${escHtml(coldTip)}">${icons.cold || ""}<span style="color:${rColor(sum.coldRes)}">${sum.coldRes}%</span></span>
-      <span class="res-chip num" title="Permanent Lightning Resistance">${icons.light || ""}<span style="color:${rColor(sum.lightRes)}">${sum.lightRes}%</span></span>
-      <span class="res-chip num" title="Chaos Resistance">${icons.chaos || ""}<span style="color:${sum.chaosRes >= 20 ? "var(--sage-bright)" : "var(--text-2)"}">${sum.chaosRes}%</span></span>
-      <span class="res-sep"></span>
-      <span class="res-chip num" title="Spirit (Next buff tier: ${sum.nextSpiritTier} for ${escHtml(sum.nextSpiritBuff)})">${icons.spirit || ""}<span style="color:var(--gold-bright)">${sum.spirit} Spirit</span></span>
-      <span class="res-chip num" title="${escHtml(msTip)}">${icons.boot || ""}<span style="color:${(!sum.hasRandomMoveSpeed && sum.moveSpeed >= 15) ? "var(--sage-bright)" : "var(--gold)"}">${msTxt}</span></span>
-    `;
-
-    // Single-line Crossbow Sustained DPS Telemetry
-    const dpsStrip = document.getElementById("xbowDpsBreakdown");
-    if (dpsStrip) {
-      const xm = eqW ? computeEffectiveXbowMetrics(eqW) : null;
-      if (xm) {
-        dpsStrip.style.display = "flex";
-        dpsStrip.innerHTML = `
-          <span class="dps-inline-lbl">CROSSBOW SUSTAINED DPS:</span>
-          <span class="dps-inline-val">${xm.sheetDps} Sheet</span>
-          <span>→</span>
-          <span class="dps-inline-val dps-inline-hi">${xm.scaledDps} Tree-Scaled</span>
-          <span>·</span>
-          <span class="dps-inline-val">${xm.effAps} APS</span>
-          <span>·</span>
-          <span class="dps-inline-val">${xm.effReload}s Reload</span>
-          <span class="dim num">(${xm.uptimePct}% up)</span>
-        `;
-      } else {
-        dpsStrip.style.display = "flex";
-        dpsStrip.innerHTML = `<span class="dps-inline-lbl">CROSSBOW:</span><span class="dim">Hover weapon + Ctrl+C to calculate Tree-Scaled DPS</span>`;
-      }
+    const effGear = getEffectiveGearMap();
+    const hasPobImport = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const clrAllBtn = document.getElementById("clearAllGearBtn");
+    if (clrAllBtn && clrAllBtn.dataset.confirming !== "1") {
+      clrAllBtn.textContent = hasPobImport ? "Clear Scanned" : "Clear";
     }
 
-    // Boss Readiness Strip
-    const brEl = document.getElementById("bossReadinessStrip");
-    if (brEl) {
-      const lvl = state.level || 1;
-      let bossName = "", checks = [];
-      if (lvl <= 19) {
-        bossName = "Act 1 Boss: Count Geonor";
-        checks = [
-          { ok: sum.coldRes >= 35, label: `Cold Res ${sum.coldRes}%/35%` },
-          { ok: sum.moveSpeed >= 10, label: `Boots MS +${sum.moveSpeed}%` },
-          { ok: !!state.equippedGear.Charms, label: state.equippedGear.Charms ? "Charm Equipped" : "Thawing Charm" }
-        ];
-      } else if (lvl <= 34) {
-        bossName = "Act 2 Boss: Jamanra";
-        checks = [
-          { ok: sum.lightRes >= 45, label: `Light Res ${sum.lightRes}%/45%` },
-          { ok: sum.hasManaLeech || sum.hasManaOnHit, label: (sum.hasManaLeech || sum.hasManaOnHit) ? "Mana Sustain OK" : "Need Mana Leech" },
-          { ok: sum.moveSpeed >= 15 && !sum.hasRandomMoveSpeed, label: sum.hasRandomMoveSpeed ? "RNG Boots MS" : `Boots MS +${sum.moveSpeed}%` }
-        ];
-      } else if (lvl <= 48) {
-        bossName = "Act 3 Bosses: Ignagduk & Doryani";
-        checks = [
-          { ok: sum.fireRes >= 50, label: `Fire Res ${sum.fireRes}%/50%` },
-          { ok: sum.coldRes >= 30, label: `Cold Res ${sum.coldRes}%/30%` },
-          { ok: sum.spirit >= 60, label: `Spirit ${sum.spirit}/60` },
-          { ok: sum.hasManaLeech || sum.hasManaOnHit, label: (sum.hasManaLeech || sum.hasManaOnHit) ? "Mana Sustain OK" : "Need Mana Leech" }
-        ];
-      } else {
-        bossName = "Endgame Readiness";
-        checks = [
-          { ok: sum.fireRes >= 75 && sum.coldRes >= 75 && sum.lightRes >= 75, label: "75% All Ele Res" },
-          { ok: sum.spirit >= 100, label: `Spirit ${sum.spirit}/120` },
-          { ok: sum.moveSpeed >= 25 && !sum.hasRandomMoveSpeed, label: `MS +${sum.moveSpeed}%` }
-        ];
-      }
-      if (sum.equippedCount > 0) {
-        brEl.style.display = "flex";
-        brEl.innerHTML = `
-          <div><b style="font-family:var(--font-display);font-size:12px;color:var(--gold);">${escHtml(bossName)}</b></div>
-          <div class="boss-ready-checks">
-            ${checks.map(c => `<span class="pill ${c.ok ? "pill-green" : "pill-red"} pill-xs">${c.ok ? "✓" : "✕"} ${escHtml(c.label)}</span>`).join("")}
-          </div>
-        `;
-      } else {
-        brEl.style.display = "none";
-      }
-    }
-
-    // Keep heads-up strip minimal (only critical res/mana warnings, since Upgrade Advisor handles outdated slots)
-    const critWarnings = sum.warnings.filter(w => !/is outdated/i.test(w)).slice(0, 1);
-    document.getElementById("weaknessAlertsBox").innerHTML = critWarnings.map(w =>
-      `<div class="subbox" style="border-color:#7d3636;background:var(--crimson-bg);color:#f3c4c4;font-size:12px;"><b>Heads up:</b> ${escHtml(w)}</div>`
-    ).join("");
-
-    // Render Build-Aware Upgrade Advisor & Weighted Trade 2 Finder
+    // Single slim Vitals row + PoB2 Config popover (replaces 5-banner vertical stack!)
+    renderPobConfigBar();
     renderUpgradeAdvisor(sum);
 
-    // Authentic PoE 2 Equipment Paperdoll
+    // Top 3 weakest slot rank map for #1 (crimson) / #2 (amber) / #3 (brass) corner badges on Paperdoll
+    const slotPriorityRank = new Map();
+    if (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots)) {
+      pobSlotAdvisor.slots.slice(0, 3).forEach((s, idx) => {
+        const uiKey = UI_SLOT_FROM_POB[s.slotName] || s.slotName;
+        if (uiKey) slotPriorityRank.set(uiKey, { rank: idx + 1, reason: s.reason || "", headroom: s.headroomScore || 0 });
+      });
+    }
+
+    // Dynamic Multi-Class PoE 2 Equipment Paperdoll (H1: renders scanned gear OR PoB2 imported fallback!)
+    const activeSlotsList = (pobSheet && Array.isArray(pobSheet.activeSlots)) ? pobSheet.activeSlots : [];
+    const hasRing3 = activeSlotsList.includes("Ring 3") || !!effGear.Ring3;
+    const pobWep2Locked = !!(pobSheet && pobSheet.weapon2Locked);
+    const isWeapon2Locked = pobWep2Locked && !effGear.Weapon2;
+    const isWeapon2Conflict = pobWep2Locked && !!effGear.Weapon2;
+    const jewelSlotKeys = [...new Set([
+      ...activeSlotsList.filter(s => /^Jewel\s+/i.test(s)),
+      ...Object.keys(effGear).filter(k => /^Jewel\s+/i.test(k))
+    ])];
+    const singularizeItemClass = (cls, fallback) => {
+      if (!cls) return fallback;
+      return String(cls)
+        .replace(/Quarterstaves/i, "Quarterstaff")
+        .replace(/Warstaves/i, "Warstaff")
+        .replace(/Staves/i, "Staff")
+        .replace(/Foci/i, "Focus")
+        .replace(/Focuses/i, "Focus")
+        .replace(/s$/i, "");
+    };
+
     const slotMeta = Object.fromEntries(GEAR_SLOTS.map(s => [s.key, s]));
-    function renderPdSlot(key, extraCls = "") {
-      const s = slotMeta[key] || { key, label: key };
-      const it = state.equippedGear[key];
-      const tradeUrl = buildSlotTradeUrl(key, sum);
-      const artSvg = (icons.slots && icons.slots[key]) ? icons.slots[key] : "";
+    function renderPdSlot(key, extraCls = "", customLabel = null) {
+      const s = slotMeta[key] || { key, label: customLabel || key };
+      const labelTxt = customLabel || s.label;
+      const scannedIt = state.equippedGear && state.equippedGear[key];
+      const importedIt = !scannedIt ? pobImportedGear[key] : null;
+      const it = scannedIt || importedIt;
+      const advEntry = !isUtilitySlot(key) ? getAdvisorSlotEntry(key) : null;
+      const tradeUrl = advEntry ? advEntry.tradeUrl : "";
+      const prioRank = slotPriorityRank.get(key) || null;
+      const rankPillHtml = prioRank
+        ? `<span class="pd-rank-pill rank-${prioRank.rank}" title="#${prioRank.rank} Upgrade Bottleneck (+${prioRank.headroom.toFixed(1)}% headroom): ${escHtml(prioRank.reason)}">#${prioRank.rank}</span>`
+        : "";
+      const iconKey = /^Jewel/i.test(key) ? "Jewel" : key;
+      const artSvg = (icons.slots && icons.slots[iconKey]) ? icons.slots[iconKey] : "";
       const isSel = selectedPaperdollSlot === key;
       if (!it) {
-        return `<div class="pd-slot empty ${extraCls}" data-inspect-slot="${key}">
-          <div class="pd-corner-actions">
-            <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search weighted Trade 2 upgrades for ${s.label}">↗</a>
-          </div>
+        return `<div class="pd-slot empty ${prioRank ? "has-rank-pill" : ""} ${extraCls}" tabindex="0" role="button" data-inspect-slot="${escHtml(key)}" title="Empty ${escHtml(labelTxt)} — click to paste or press F6 + Ctrl+C in PoE 2">
+          ${rankPillHtml}
+          ${tradeUrl ? `<div class="pd-corner-actions"><a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Weighted PoB2 Trade 2 upgrade for ${escHtml(labelTxt)}" onclick="event.stopPropagation()">↗</a></div>` : ""}
           ${artSvg}
-          <div class="pd-kicker">${s.label}</div>
+          <div class="pd-kicker">${escHtml(labelTxt)}</div>
         </div>`;
       }
       const rarLow = (it.rarity || "normal").toLowerCase();
-      const rarCls = rarLow === "unique" ? "rarity-unique" : (rarLow === "rare" ? "rarity-rare" : (rarLow === "magic" ? "rarity-magic" : ""));
-      const stale = it.ilvl && key !== "Charms" && key !== "Weapon" && ((state.level || 1) - it.ilvl >= 12);
-      const msLbl = itemIsRandomMs(it) ? `0–40% RNG MS` : (it.moveSpeed ? `+${it.moveSpeed}% MS` : "");
-      const statLine = key === "Weapon"
-        ? (() => { const xm = computeEffectiveXbowMetrics(it); return xm ? `${xm.scaledDps} DPS` : `${it.totalDps} DPS`; })()
-        : [msLbl, it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || `ilvl ${it.ilvl || "?"}`;
+      const rarCls = (rarLow === "unique" || rarLow === "relic") ? "rarity-unique" : (rarLow === "rare" ? "rarity-rare" : (rarLow === "magic" ? "rarity-magic" : ""));
+      const impCls = importedIt ? "pob-imported" : "";
+      const msLbl = itemIsRandomMs(it) ? `0–${it.randMsMax || 40}% RNG MS` : (it.moveSpeed ? `+${it.moveSpeed}% MS` : "");
+      const statLine = ((key === "Weapon" || key === "Weapon2") && it.isWeapon)
+        ? `${it.totalDps} DPS · ${it.aps} APS`
+        : [it.skillLvlTag || "", msLbl, it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || (it.base || it.itemClass);
       const visual = (it.price && it.price.iconUrl)
         ? `<img class="slot-item-img" src="${escHtml(it.price.iconUrl)}" alt="" loading="lazy" />`
         : artSvg;
-      return `<div class="pd-slot ${rarCls} ${stale ? "stale" : ""} ${isSel ? "selected" : ""} ${extraCls}" data-inspect-slot="${key}" title="${escHtml(it.displayName)} — click to inspect">
+      return `<div class="pd-slot ${rarCls} ${impCls} ${isSel ? "selected" : ""} ${prioRank ? "has-rank-pill" : ""} ${extraCls}" tabindex="0" role="button" data-inspect-slot="${escHtml(key)}" title="${escHtml(it.displayName)}${importedIt ? " (from imported PoB2 build)" : ""} — click to inspect">
+        ${rankPillHtml}
+        ${importedIt ? `<span class="pob-slot-tag" title="Loaded from imported PoB2 build — scan in-game with F6 to override">PoB2</span>` : ""}
         <div class="pd-corner-actions">
-          <a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Search weighted Trade 2 upgrades for ${s.label}" onclick="event.stopPropagation()">↗</a>
-          <button type="button" data-clear-slot="${key}" class="pd-micro-btn clear-slot-btn" title="Clear ${s.label}">×</button>
+          ${tradeUrl ? `<a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="pd-micro-btn" title="Weighted PoB2 Trade 2 upgrade for ${escHtml(labelTxt)}" onclick="event.stopPropagation()">↗</a>` : ""}
+          ${scannedIt ? `<button type="button" data-clear-slot="${escHtml(key)}" class="pd-micro-btn clear-slot-btn" title="Clear scanned ${escHtml(labelTxt)}" aria-label="Clear ${escHtml(labelTxt)}">×</button>` : ""}
         </div>
         ${visual}
+        ${extraCls.includes("locked-conflict") ? `<div class="pill pill-red pill-xs" style="font-size:9px;padding:0 4px;margin-bottom:2px;">2H Locked</div>` : ""}
         <div class="pd-name">${escHtml(it.name || it.displayName)}</div>
         <div class="pd-stat num">${escHtml(statLine)}</div>
       </div>`;
     }
 
+    const w1Label = effGear.Weapon ? singularizeItemClass(effGear.Weapon.itemClass, "Weapon 1") : "Weapon 1";
+    const offhandHtml = isWeapon2Locked
+      ? `<div class="pd-slot locked-offhand pd-offhand" title="Two-Handed weapon in Weapon 1 locks the Offhand slot (unlocks automatically with Bow, 1H, Wand, or Giant's Blood)">
+          ${icons.lock || ""}
+          <div class="pd-kicker" style="margin-top:6px;">Offhand</div>
+          <div class="pd-stat">2H Locked</div>
+        </div>`
+      : renderPdSlot(
+          "Weapon2",
+          `pd-offhand${isWeapon2Conflict ? " locked-conflict" : ""}`,
+          isWeapon2Conflict
+            ? "2H Locked (Inactive)"
+            : (effGear.Weapon2 ? singularizeItemClass(effGear.Weapon2.itemClass, "Offhand") : "Offhand")
+        );
+
     const grid = document.getElementById("paperdollGrid");
+    if (!grid) return;
     grid.innerHTML = `
-      ${renderPdSlot("Weapon", "pd-weapon")}
+      ${renderPdSlot("Weapon", "pd-weapon", w1Label)}
       <div class="pd-helm-amulet">
         ${renderPdSlot("Helm")}
         ${renderPdSlot("Amulet")}
       </div>
-      <div class="pd-slot locked-offhand pd-offhand" title="Two-Handed Crossbow locks the offhand slot">
-        ${icons.lock || ""}
-        <div class="pd-kicker" style="margin-top:6px;">Offhand</div>
-        <div class="pd-stat">2H Locked</div>
-      </div>
+      ${offhandHtml}
       ${renderPdSlot("BodyArmour", "pd-body")}
       ${renderPdSlot("Gloves", "pd-gloves")}
-      <div class="pd-belt-rings">
+      <div class="pd-belt-rings ${hasRing3 ? "has-ring3" : ""}">
         ${renderPdSlot("Ring1")}
         ${renderPdSlot("Belt")}
         ${renderPdSlot("Ring2")}
+        ${hasRing3 ? renderPdSlot("Ring3") : ""}
       </div>
       ${renderPdSlot("Boots", "pd-boots")}
-      ${renderPdSlot("Charms", "pd-charms")}
+      <div class="pd-utility-row">
+        ${renderPdSlot("Flask1")}
+        ${renderPdSlot("Flask2")}
+        ${renderPdSlot("Charms", "", "Charm 1")}
+        ${renderPdSlot("Charm2")}
+        ${renderPdSlot("Charm3")}
+      </div>
+      ${jewelSlotKeys.length ? `<div class="pd-jewels-row">${jewelSlotKeys.slice(0, 6).map((jk, ji) => renderPdSlot(jk, "", `Jewel ${ji + 1}`)).join("")}</div>` : ""}
     `;
 
     grid.querySelectorAll(".clear-slot-btn").forEach(b => {
       b.onclick = (e) => {
         e.stopPropagation();
-        delete state.equippedGear[b.dataset.clearSlot];
-        if (b.dataset.clearSlot === "Weapon") state.equippedXbow = null;
-        if (selectedPaperdollSlot === b.dataset.clearSlot) selectedPaperdollSlot = null;
-        saveState(); renderGear(); syncHud();
+        const clrKey = b.dataset.clearSlot;
+        const clearedRaw = state.equippedGear[clrKey] && state.equippedGear[clrKey].raw;
+        delete state.equippedGear[clrKey];
+        if (clrKey === "Weapon") state.equippedXbow = null;
+        if (selectedPaperdollSlot === clrKey) selectedPaperdollSlot = null;
+        if (state.lastEvaluated && clearedRaw && state.lastEvaluated.raw === clearedRaw) state.lastEvaluated = null;
+        if (isLocalBridge) {
+          apiFetch("/api/gear/equip", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slot: toPobSlotName(clrKey), raw: "" })
+          }).then(r => r.json()).then(res => {
+            if (res && typeof res.stateRev === "number" && advanceServerStateRev(res.stateRev)) {
+              lastHudPostBody = "";
+            }
+          }).catch(() => {});
+        }
+        saveState(); renderGear(); syncHud(); schedulePobResync(180);
       };
     });
+    const BUILD_SLOT_FOR_UI = {
+      Weapon: "Weapon1", Weapon2: "Weapon2", Helm: "Helm", BodyArmour: "BodyArmour",
+      Gloves: "Gloves", Boots: "Boots", Amulet: "Amulet",
+      Ring1: "Ring1", Ring2: "Ring2", Ring3: "Ring2", Belt: "Belt"
+    };
     grid.querySelectorAll("[data-inspect-slot]").forEach(el => {
-      el.onclick = () => {
+      const activateSlot = () => {
         const k = el.dataset.inspectSlot;
-        const eqItem = state.equippedGear[k];
-        if (!eqItem) return;
+        if (BUILD_SLOT_FOR_UI[k]) selectedBuildSlot = BUILD_SLOT_FOR_UI[k];
+        const eqItem = getEffectiveGearSlot(k);
+        if (!eqItem) {
+          const lbl = (slotMeta[k] && slotMeta[k].label) || k;
+          const pasteDetails = document.getElementById("manualItemPaste") && document.getElementById("manualItemPaste").closest("details");
+          if (pasteDetails) pasteDetails.open = true;
+          const ta = document.getElementById("manualItemPaste");
+          if (ta) ta.focus();
+          showToast(`${lbl} is empty — press F6 + Ctrl+C in PoE 2 or paste item text below`);
+          renderCraftingNotesPane();
+          return;
+        }
         selectedPaperdollSlot = k;
+        pobInspectorSlotIdx = 0;
+        pobInspectorUseFair = false;
         const clone = { ...eqItem, _equippedSlotKey: k };
-        if (!clone.headline) clone.headline = `Equipped ${slotMeta[k] ? slotMeta[k].label : k}`;
+        if (!clone.headline) clone.headline = `${eqItem._fromPobImport ? "PoB2 " : "Equipped "}${slotMeta[k] ? slotMeta[k].label : k}`;
         clone.verdictColor = "var(--gold-bright)";
         state.lastEvaluated = clone;
+        fetchSlotWeightsForInspector(k);
+        if (!clone.pobMatchedMods && clone.raw) fetchPobCompareAsync(clone, false);
         renderGear();
       };
+      el.onclick = activateSlot;
+      el.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); activateSlot(); } };
     });
 
+    // Split 3-Tab Item Inspector: Compare | Price Check | Crafting Notes
+    const inspTab = ["compare", "price", "craft"].includes(state.inspectorTab) ? state.inspectorTab : "compare";
+    const tabBar = document.getElementById("inspTabBar");
+    if (tabBar) {
+      tabBar.querySelectorAll("[data-insp-tab]").forEach(b => {
+        const on = b.dataset.inspTab === inspTab;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", String(on));
+      });
+    }
     const box = document.getElementById("gearEvalResult");
-    const item = state.lastEvaluated || state.equippedGear.Weapon || Object.values(state.equippedGear)[0];
-    if (!item) return;
-    const matchedEqEntry = Object.entries(state.equippedGear).find(([, eq]) => eq && eq.raw && item.raw && eq.raw === item.raw);
+    const craftPane = document.getElementById("inspCraftPane");
+    renderCraftingNotesPane();
+    if (inspTab === "craft") {
+      if (box) box.style.display = "none";
+      if (craftPane) craftPane.style.display = "block";
+      renderCraftLabPane();
+      return;
+    }
+    if (craftPane) craftPane.style.display = "none";
+    if (box) box.style.display = "block";
+
+    const item = state.lastEvaluated || effGear.Weapon || Object.values(effGear)[0];
+    if (!item) {
+      box.innerHTML = `<div class="subbox muted" style="text-align:center;padding:24px 16px;">
+        Hover any item, gem, or waystone in Path of Exile 2 and press <b style="color:var(--gold-bright);">Ctrl+D</b> (in-game popup) or <b style="color:var(--gold-bright);">Ctrl+Alt+C</b> for exact Prefix/Suffix tiers, PoB2 DPS %, live Exalted/Divine price, and Trade 2 search — or click any equipped slot on the left.
+      </div>`;
+      return;
+    }
+    const matchedEqEntry = Object.entries(effGear).find(([, eq]) => eq && eq.raw && item.raw && eq.raw === item.raw);
     const isAlreadyEq = !!matchedEqEntry;
     const eqSlotKey = item._equippedSlotKey || (matchedEqEntry ? matchedEqEntry[0] : null);
     let eqBtns = "";
     if (!isAlreadyEq) {
-      if (item.slot === "Ring") eqBtns = `<button id="equipR1" class="btn btn-sm btn-green" type="button">Equip Ring 1</button> <button id="equipR2" class="btn btn-sm" type="button">Equip Ring 2</button>`;
-      else if (item.slot) eqBtns = `<button id="equipSlotBtn" class="btn btn-sm btn-green" type="button">Equip ${item.slot}</button>`;
+      if (item.slot === "Ring") {
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Ring1" type="button">Equip Ring 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Ring2" type="button">Equip Ring 2</button>${hasRing3 ? ` <button class="btn btn-sm eq-target-btn" data-eq-target="Ring3" type="button">Equip Ring 3</button>` : ""}`;
+      } else if (item.slot === "OneHandWeapon") {
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Weapon" type="button">Equip Main Hand</button>${!pobWep2Locked ? ` <button class="btn btn-sm eq-target-btn" data-eq-target="Weapon2" type="button">Equip Offhand</button>` : ""}`;
+      } else if (item.slot === "Weapon" && !pobWep2Locked && /two hand (mace|sword|axe)/i.test(item.itemClass || "")) {
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Weapon" type="button">Equip Main Hand</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Weapon2" type="button">Equip Offhand</button>`;
+      } else if (item.isCarvedGem) {
+        eqBtns = `<button id="syncInspGemBtn" class="btn btn-sm btn-green" type="button">Sync to PoB2 Skills</button>`;
+      } else if (item.slot === "Flask") {
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Flask1" type="button">Equip Flask 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Flask2" type="button">Equip Flask 2</button>`;
+      } else if (item.slot === "Charm" || item.slot === "Charms") {
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Charms" type="button">Charm 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Charm2" type="button">Charm 2</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Charm3" type="button">Charm 3</button>`;
+      } else if (item.slot === "Jewel") {
+        if (jewelSlotKeys.length > 0 && jewelSlotKeys.length <= 3) {
+          eqBtns = jewelSlotKeys.map((jk, ji) => `<button class="btn btn-sm ${ji === 0 ? "btn-green" : ""} eq-target-btn" data-eq-target="${escHtml(jk)}" type="button">Equip Jewel ${ji + 1}</button>`).join(" ");
+        } else if (jewelSlotKeys.length > 3) {
+          eqBtns = `<select id="jewelTargetSel" class="pob-cfg-select" aria-label="Choose jewel socket">${jewelSlotKeys.map((jk, ji) => `<option value="${escHtml(jk)}">Jewel ${ji + 1}</option>`).join("")}</select> <button id="equipJewelSelBtn" class="btn btn-sm btn-green" type="button">Equip Jewel</button>`;
+        } else {
+          eqBtns = `<span class="dim" style="font-size:11px;">Allocate a Jewel Socket on your Passive Tree to equip</span>`;
+        }
+      } else if (item.slot) {
+        const lbl = (slotMeta[item.slot] && slotMeta[item.slot].label) || item.slot;
+        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="${escHtml(item.slot)}" type="button">Equip ${escHtml(lbl)}</button>`;
+      }
     } else {
-      eqBtns = `<span class="pill pill-green pill-xs">Equipped</span>`;
+      eqBtns = `<span class="pill ${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "pill-blue" : "pill-green"} pill-xs">${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "PoB2 Build" : "Equipped"}</span>`;
     }
     if (item.isShadowLoot) {
       eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
     }
 
     const rarLow = (item.rarity || "rare").toLowerCase();
-    const rarCls = rarLow === "unique" ? "rarity-unique" : (rarLow === "magic" ? "rarity-magic" : (rarLow === "normal" ? "rarity-normal" : "rarity-rare"));
+    const rarCls = (rarLow === "unique" || rarLow === "relic") ? "rarity-unique" : (rarLow === "magic" ? "rarity-magic" : (rarLow === "normal" ? "rarity-normal" : "rarity-rare"));
 
-    const priceRow = item.price ? `<div class="poe-price-bar">
-      <span style="display:inline-flex;align-items:center;gap:6px;">${icons.coin || ""}<b>${escHtml(item.price.label)}</b> <span class="dim" style="font-size:11px;">(${escHtml(item.price.league)})</span></span>
-      ${item.price.tradeUrl ? `<a href="${escHtml(item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
-    </div>` : "";
+    const itemModKey = item.raw || item.displayName || "";
+    if (itemModKey !== pobInspectorModItemKey) {
+      pobInspectorModItemKey = itemModKey;
+      pobInspectorCheckedMap = new Map();
+      pobInspectorEqCheckedMap = new Map();
+      pobInspectorPseudoCheckedMap = new Map();
+      pobInspectorExactBase = false;
+      const initCmp = item.pobCompare;
+      const initBest = initCmp && initCmp.best;
+      const initFc = (initCmp && initCmp.fairCompare && initBest && initCmp.fairCompare.slotName === initBest.slotName && initCmp.fairCompare.delta)
+        ? initCmp.fairCompare : null;
+      const initFairIsWeapon = /^Weapon/i.test((initFc && initFc.slotName) || "");
+      pobInspectorUseFair = Boolean(
+        initFc &&
+        /UPGRADE/i.test(initFc.delta.verdict || "") &&
+        (initFc.delta.compositeScore || 0) >= 0 &&
+        (!initFairIsWeapon || (initFc.delta.clearDpsPct || 0) >= 0) && (
+          !/UPGRADE/i.test(initBest.verdict || "") ||
+          (initFc.delta.clearDpsPct - (initBest.clearDpsPct || 0)) >= 5 ||
+          (initFc.delta.ehpPct - (initBest.ehpPct || 0)) >= 5
+        )
+      );
+      pobInspectorLiveListings = null;
+      pobInspectorListingsLoading = false;
+    }
 
-    // Build-Aware Swap Impact & Weighted Upgrade Bar for any inspected equipped slot
+    // Real PoB2 Delta Chips (suppress noisy "0.0% Exact Delta (Identical)" when inspecting an already-equipped item!)
+    let pobDeltaHtml = "";
+    const cmp = item.pobCompare;
+    if (cmp && (cmp.best || (cmp.allSlots && cmp.allSlots.length))) {
+      const slots = cmp.allSlots && cmp.allSlots.length ? cmp.allSlots : [cmp.best];
+      if (pobInspectorSlotIdx >= slots.length) pobInspectorSlotIdx = 0;
+      const rawDelta = slots[pobInspectorSlotIdx] || cmp.best;
+      const fc = cmp.fairCompare && rawDelta && cmp.fairCompare.slotName === rawDelta.slotName ? cmp.fairCompare : null;
+      const d = (fc && pobInspectorUseFair && fc.delta) ? fc.delta : rawDelta;
+      if (d) {
+        const chips = [];
+        if (Math.abs(d.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(d.clearDpsPct)} Clear DPS`, cls: d.clearDpsPct > 0 ? "pos" : "neg" });
+        if (d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(d.bossDpsPct)} Boss DPS`, cls: d.bossDpsPct > 0 ? "pos" : "neg" });
+        if (Math.abs(d.ehpPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(d.ehpPct)} eHP`, cls: d.ehpPct > 0 ? "pos" : "neg" });
+        if (Math.abs(d.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(d.worstMaxHitDelta)} ${d.newWorstMaxHitType} Max Hit`, cls: d.worstMaxHitDelta > 0 ? "pos" : "neg" });
+        if (d.lifeDelta) chips.push({ txt: `${fmtPobInt(d.lifeDelta)} Life`, cls: d.lifeDelta > 0 ? "pos" : "neg" });
+        if (d.esDelta) chips.push({ txt: `${fmtPobInt(d.esDelta)} ES`, cls: d.esDelta > 0 ? "pos" : "neg" });
+        if (d.fireResDelta) chips.push({ txt: `${fmtPobInt(d.fireResDelta)}% Fire`, cls: d.fireResDelta > 0 ? "pos" : "neg" });
+        if (d.coldResDelta) chips.push({ txt: `${fmtPobInt(d.coldResDelta)}% Cold`, cls: d.coldResDelta > 0 ? "pos" : "neg" });
+        if (d.lightResDelta) chips.push({ txt: `${fmtPobInt(d.lightResDelta)}% Light`, cls: d.lightResDelta > 0 ? "pos" : "neg" });
+        if (d.chaosResDelta) chips.push({ txt: `${fmtPobInt(d.chaosResDelta)}% Chaos`, cls: d.chaosResDelta > 0 ? "pos" : "neg" });
+        if (d.spiritDelta) chips.push({ txt: `${fmtPobInt(d.spiritDelta)} Spirit`, cls: d.spiritDelta > 0 ? "pos" : "neg" });
+        if (Math.abs(d.moveSpeedDeltaPct || 0) >= 0.5) chips.push({ txt: `${fmtPobInt(d.moveSpeedDeltaPct)}% MS`, cls: d.moveSpeedDeltaPct > 0 ? "pos" : "neg" });
+        if (!chips.length && !isAlreadyEq) chips.push({ txt: "0.0% Exact Delta (Identical)", cls: "" });
+
+        const warnHtml = (Array.isArray(d.warnings) && d.warnings.length)
+          ? `<div class="pob-warn-box">${d.warnings.map(w => `<div>${ico("warn")} ${escHtml(w)}</div>`).join("")}</div>`
+          : "";
+        const fairPotParts = [];
+        if (fc && fc.addedQuality > 0) fairPotParts.push(`+${fc.simulatedQuality}% Q`);
+        if (fc && Array.isArray(fc.addedRunes) && fc.addedRunes.length) fairPotParts.push(`${fc.simulatedSockets}× Runes`);
+        const fairPotLbl = fairPotParts.join(" + ") || "Upgraded";
+        const fairRuneDesc = (fc && Array.isArray(fc.addedRunes) && fc.addedRunes.length) ? ` (${fc.addedRunes.join(" + ")})` : "";
+        const fairHtml = fc && !isAlreadyEq
+          ? `<div class="pob-fair-banner">
+              <div>
+                <b style="color:var(--sage-bright);">Fair Potential (${escHtml(fairPotLbl)}):</b>
+                <span class="muted">Raw ${fmtPobPct(rawDelta.clearDpsPct)} DPS → Upgraded${escHtml(fairRuneDesc)}: <b style="color:${fc.delta.clearDpsPct >= 0 ? "var(--sage-bright)" : "var(--crimson-bright)"};">${fmtPobPct(fc.delta.clearDpsPct)} DPS</b> / ${fmtPobPct(fc.delta.ehpPct)} eHP</span>
+              </div>
+              <button id="toggleInspFairBtn" type="button" class="btn btn-sm ${pobInspectorUseFair ? "btn-green" : ""}">${pobInspectorUseFair ? "View Raw" : "View Potential"}</button>
+            </div>`
+          : "";
+
+        const swHtml = !isAlreadyEq && slots.length > 1
+          ? `<div class="pob-slot-switch">${slots.map((s, idx) => `<button type="button" class="btn btn-sm ${idx === pobInspectorSlotIdx ? "btn-brass" : "btn-ghost"}" data-insp-slot-idx="${idx}">${escHtml(s.slotName)}</button>`).join("")}</div>`
+          : "";
+        if (swHtml || warnHtml || fairHtml || chips.length) {
+          pobDeltaHtml = `
+            ${swHtml}
+            ${warnHtml}
+            ${fairHtml}
+            ${chips.length ? `<div class="pob-delta-grid">${chips.map(c => `<span class="pob-delta-chip ${c.cls}">${escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+          `;
+        }
+      }
+    }
+
+    // Real PoB2 Marginal Weights & Single Weighted Upgrade CTA (Compare tab only — zero duplicate CTAs!)
     let swapImpactBox = "";
-    if (eqSlotKey && eqSlotKey !== "Charms") {
-      const sim = simulateUnequipSlot(eqSlotKey, sum);
-      const spec = buildSlotTradeSpec(eqSlotKey, sum, { sim });
+    if (eqSlotKey && !isUtilitySlot(eqSlotKey)) {
+      const pobSlot = toPobSlotName(eqSlotKey);
+      const mode = state.advisorMode || "balanced";
+      const budgetKey = state.tradeBudget || "15ex";
+      const cacheKey = `${pobEngineStatus.stateHash || "init"}|${pobSlot}|${mode}|${budgetKey}`;
+      const swData = pobSlotWeightsCache[cacheKey];
+      const advEntry = getAdvisorSlotEntry(eqSlotKey);
       const slotLbl = (slotMeta[eqSlotKey] && slotMeta[eqSlotKey].label) || eqSlotKey;
-      const impactBits = [];
-      if (sim.dFire) impactBits.push(`Fire ${sim.afterFire}% (${sim.dFire > 0 ? "+" : ""}${sim.dFire}%)`);
-      if (sim.dCold) impactBits.push(`Cold ${sim.afterCold}% (${sim.dCold > 0 ? "+" : ""}${sim.dCold}%)`);
-      if (sim.dLight) impactBits.push(`Light ${sim.afterLight}% (${sim.dLight > 0 ? "+" : ""}${sim.dLight}%)`);
-      if (sim.dLife) impactBits.push(`Life ${sim.dLife}`);
-      if (sim.dSpirit) impactBits.push(`Spirit ${sim.dSpirit}`);
-      const trapsHtml = sim.traps.slice(0, 2).map(t =>
-        `<div class="advisor-cliff sev-${t.sev}">${t.sev === "good" ? "✓" : "⚠"} ${escHtml(t.text)}</div>`
-      ).join("");
+      const weights = (swData && swData.weights && swData.weights.weights) || (advEntry && advEntry.topMods) || [];
+      const tradeUrl = (swData && swData.tradeQuery && swData.tradeQuery.url) || (advEntry && advEntry.tradeUrl) || "";
+      const contribTxt = (swData && swData.weights)
+        ? `Slot adds +${Math.max(0, -swData.weights.blankDeltaDpsPct).toFixed(1)}% DPS / +${Math.max(0, -swData.weights.blankDeltaEhpPct).toFixed(1)}% eHP`
+        : (advEntry ? `Slot adds +${advEntry.currentDpsContributionPct.toFixed(1)}% DPS / +${advEntry.currentEhpContributionPct.toFixed(1)}% eHP` : "Computing PoB2 slot weights…");
+      const chips = weights.slice(0, 6).map(w => {
+        const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
+        return `<span class="adv-chip">${escHtml(short)} (${fmtPobPct(w.totalGainPct)})</span>`;
+      }).join("");
       swapImpactBox = `
         <div class="inspector-swap-box">
           <div class="inspector-swap-hdr">
-            <span class="inspector-swap-lbl">IF UNEQUIPPED (${escHtml(slotLbl.toUpperCase())})</span>
-            <span class="dim num" style="font-size:11px;">${escHtml(impactBits.length ? impactBits.join(" · ") : "No resist/life drop")}</span>
+            <span class="inspector-swap-lbl">POB2 MARGINAL WEIGHTS (${escHtml(slotLbl.toUpperCase())})</span>
+            <span class="dim num" style="font-size:11px;">${escHtml(contribTxt)}</span>
           </div>
-          ${trapsHtml}
-          <div class="advisor-weights">${spec.chips.map(c => `<span class="adv-chip">${escHtml(c)}</span>`).join("")}</div>
-          <a href="${escHtml(spec.url)}" target="_blank" rel="noopener" class="btn btn-brass poe-trade-cta" style="text-decoration:none;text-align:center;">FIND WEIGHTED ${escHtml(slotLbl.toUpperCase())} UPGRADE (${escHtml(spec.budgetLabel)}) ↗</a>
+          ${chips ? `<div class="advisor-weights">${chips}</div>` : ""}
+          ${tradeUrl ? `<a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="btn btn-brass poe-trade-cta" style="text-decoration:none;text-align:center;">FIND WEIGHTED ${escHtml(slotLbl.toUpperCase())} UPGRADE (${escHtml(TRADE_BUDGETS[budgetKey]?.label || "Any")}) ↗</a>` : ""}
         </div>
       `;
     }
 
-    let affixBlock = "";
-    if (item.parsedMods && item.parsedMods.length > 0 && (item.rarity === "Rare" || item.rarity === "Magic")) {
-      const maxAf = item.rarity === "Magic" ? 1 : 3;
-      const summaryLeft = item.hasAdvancedTiers
-        ? `<span>Prefixes <b class="num" style="color:var(--text);">${item.prefixCount}/${maxAf}</b> · Suffixes <b class="num" style="color:var(--text);">${item.suffixCount}/${maxAf}</b></span>
-           <span class="dim">${escHtml((item.openPrefixes > 0 || item.openSuffixes > 0)
-             ? `${item.openPrefixes ? `${item.openPrefixes} Open Pre` : ""}${item.openPrefixes && item.openSuffixes ? " · " : ""}${item.openSuffixes ? `${item.openSuffixes} Open Suf` : ""}`
-             : "Full affixes")}</span>`
-        : `<span class="dim">Press <b>Ctrl+Alt+C</b> (or <b>Ctrl+D</b>) in PoE 2 for exact T1–T10 tiers.</span>`;
-      const hasSearchable = item.parsedMods.some(m => m.tradeSpec);
-      let pIdx = 0, sIdx = 0;
-      affixBlock = `
-        <div class="affix-summary-row">${summaryLeft}</div>
-        <div class="mod-check-list">
-          ${item.parsedMods.map((m, idx) => {
-            const tCls = m.tier === 1 ? "tier-t1" : (m.tier === 2 ? "tier-t2" : "tier-mid");
-            const tLbl = m.tier > 0 ? `T${m.tier}` : "Mod";
-            const kindLbl = m.kind === "Prefix" ? `P${++pIdx}` : (m.kind === "Suffix" ? `S${++sIdx}` : "M");
-            const chk = m.tradeSpec ? `<input type="checkbox" class="mod-trade-chk" data-midx="${idx}" ${m.tradeSpec.defaultChecked ? "checked" : ""} />` : `<span style="width:14px;display:inline-block;"></span>`;
-            return `<label class="mod-check-row ${m.isTopTier ? "top-tier" : ""}">
-              ${chk}
-              <span class="affix-kind">${kindLbl}</span>
-              <span style="flex:1;min-width:0;color:var(--text);">${escHtml(m.text)}</span>
-              <span class="tier-tag ${tCls}">${tLbl}</span>
-              ${m.tradeSpec ? `<span class="dim num" style="font-size:10.5px;">≥${m.tradeSpec.min}</span>` : ""}
-            </label>`;
+    let advancedTiersHtml = "";
+    if (item.hasAdvancedTiers && Array.isArray(item.parsedMods) && item.parsedMods.length) {
+      const openParts = [];
+      if (item.openPrefixes > 0) openParts.push(`${item.openPrefixes} Open Prefix${item.openPrefixes > 1 ? "es" : ""}`);
+      if (item.openSuffixes > 0) openParts.push(`${item.openSuffixes} Open Suffix${item.openSuffixes > 1 ? "es" : ""}`);
+      advancedTiersHtml = `
+        <div class="affix-summary-row">
+          <span class="pill pill-xs num">${item.prefixCount}P / ${item.suffixCount}S</span>
+          ${openParts.length ? `<span class="pill pill-green pill-xs">${escHtml(openParts.join(" · "))}</span>` : `<span class="pill pill-xs">Full Affixes</span>`}
+          ${item.parsedMods.map(pm => {
+            const tCls = pm.tier === 1 ? "tier-t1" : (pm.tier === 2 ? "tier-t2" : "");
+            return `<span class="tier-tag ${tCls}" title="${escHtml(pm.name)}: ${escHtml(pm.text)}">${pm.kind[0]}${pm.tier ? ` T${pm.tier}` : ""} ${escHtml(pm.name)}</span>`;
           }).join("")}
         </div>
-        ${hasSearchable ? `<button id="searchCheckedModsBtn" class="btn poe-trade-cta" type="button">Price-Check Checked Mods on Trade 2 ↗</button>` : ""}
       `;
     }
 
-    // Extract clean Unique/Explicit modifier lines when item is Unique (so Unique cards look rich like PoE 2!)
-    let uniqueModLinesHtml = "";
-    if (item.rarity === "Unique" && item.raw) {
-      const uLines = [];
-      const rl = item.raw.split(/\r?\n/);
-      for (let i = 0; i < rl.length; i++) {
-        const t = rl[i].trim();
-        if (/^\{\s*(?:Unique|Implicit)\s+Modifier/i.test(t)) {
-          let j = i + 1;
-          const acc = [];
-          while (j < rl.length) {
-            const nx = rl[j].trim();
-            if (!nx || nx.startsWith("{") || nx.startsWith("----")) break;
-            acc.push(nx.replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, ""));
-            j++;
+    // Price Check Tab content (cleanly isolated from Compare tab — zero duplicate Trade 2 CTA buttons!)
+    let affixBlock = "";
+    const matchedMods = Array.isArray(item.pobMatchedMods) ? item.pobMatchedMods : [];
+    const pseudoMods = Array.isArray(item.pobPseudoMods) ? item.pobPseudoMods : [];
+    const eqDefaults = Array.isArray(item.pobEquipmentDefaults) ? item.pobEquipmentDefaults : [];
+    const hasAffixTradeBtn = matchedMods.length > 0 || eqDefaults.length > 0 || pseudoMods.length > 0;
+    const priceRow = item.price ? `<div class="poe-price-bar">
+      <span style="display:inline-flex;align-items:center;gap:6px;">${icons.coin || ""}<b>${escHtml(item.price.label)}</b> <span class="dim" style="font-size:11px;">(${escHtml(item.price.league)})</span></span>
+      ${(inspTab === "price" && !hasAffixTradeBtn && (item.pobDefaultTradeUrl || item.price.tradeUrl)) ? `<a href="${escHtml(item.pobDefaultTradeUrl || item.price.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="text-decoration:none;">Trade 2 ↗</a>` : ""}
+    </div>` : "";
+    if (inspTab === "price") {
+      if (hasAffixTradeBtn) {
+        const boundFor = (m) => {
+          if (pobInspectorRangeMode === "any") return { min: null, max: null, lbl: "Any" };
+          if (m.boundIsMax) {
+            const mx = pobInspectorRangeMode === "exact" ? m.maxExact : (m.maxRelaxed != null ? m.maxRelaxed : m.maxExact);
+            return { min: null, max: mx, lbl: mx != null ? `≤${mx}` : "" };
           }
-          if (acc.length) uLines.push(acc.join(" "));
+          const mn = pobInspectorRangeMode === "exact" ? m.minExact : (m.minRelaxed != null ? m.minRelaxed : m.minExact);
+          return { min: mn, max: null, lbl: mn != null ? `≥${mn}` : "" };
+        };
+        const eqBoundFor = (d) => pobInspectorRangeMode === "any" ? null : (pobInspectorRangeMode === "exact" ? d.minExact : d.minRelaxed);
+        const isUnique = rarLow === "unique" || rarLow === "relic";
+
+        const eqPillsHtml = eqDefaults.length ? `
+          <div class="eq-filter-pills">
+            ${eqDefaults.map((ed, idx) => {
+              const isChk = pobInspectorEqCheckedMap.has(ed.key) ? pobInspectorEqCheckedMap.get(ed.key) : !!ed.defaultChecked;
+              const bv = eqBoundFor(ed);
+              return `<label class="eq-filter-pill ${isChk ? "checked" : ""}">
+                <input type="checkbox" class="eq-filter-chk" data-eqkey="${escHtml(ed.key)}" data-eqidx="${idx}" ${isChk ? "checked" : ""} />
+                <span>${escHtml(ed.label)}</span>
+                ${bv != null ? `<span class="num" style="color:var(--gold);">≥${bv}</span>` : ""}
+              </label>`;
+            }).join("")}
+          </div>
+        ` : "";
+
+        const pseudoRowsHtml = pseudoMods.map((pm, idx) => {
+          const b = boundFor(pm);
+          const isChk = pobInspectorPseudoCheckedMap.has(idx) ? pobInspectorPseudoCheckedMap.get(idx) : false;
+          return `<label class="mod-check-row pseudo-row">
+            <input type="checkbox" class="pseudo-trade-chk" data-pidx="${idx}" ${isChk ? "checked" : ""} />
+            <span class="affix-kind" style="color:#9ab9ee;">PSE</span>
+            <span style="flex:1;min-width:0;color:var(--text);">${escHtml(pm.rawLine)}</span>
+            ${b.lbl ? `<span class="dim num" style="font-size:10.5px;color:#9ab9ee;">${escHtml(b.lbl)}</span>` : ""}
+          </label>`;
+        }).join("");
+
+        let listingsHtml = "";
+        if (pobInspectorListingsLoading) {
+          listingsHtml = `<div class="live-listings-box muted">Querying public PoE 2 Trade 2 listings (rate-limit safe)…</div>`;
+        } else if (pobInspectorLiveListings) {
+          const lr = pobInspectorLiveListings;
+          if (!lr.ok) {
+            listingsHtml = `<div class="live-listings-box" style="border-color:var(--crimson);color:var(--crimson-bright);">${escHtml(lr.error || "Live listings unavailable")}</div>`;
+          } else if (!lr.listings || !lr.listings.length) {
+            const emptyMsg = lr.error
+              ? `<span style="color:var(--crimson-bright);">${ico("warn")} ${escHtml(lr.error)}</span>`
+              : `0 exact matches (${lr.total} total) — relax filters or uncheck a mod.`;
+            listingsHtml = `<div class="live-listings-box muted" ${lr.error ? 'style="border-color:var(--crimson);"' : ""}>${emptyMsg} ${lr.tradeUrl ? `<a href="${escHtml(lr.tradeUrl)}" target="_blank" rel="noopener" style="color:var(--gold-bright);">Open Trade 2 ↗</a>` : ""}</div>`;
+          } else {
+            listingsHtml = `<div class="live-listings-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span><b style="color:var(--gold-bright);">Floor ${escHtml(lr.minPriceDisplay || "—")}</b> · Median <b>${escHtml(lr.medianPriceDisplay || "—")}</b> <span class="dim">(${lr.total} matches${lr.cached ? ", cached" : ""})</span></span>
+                ${lr.tradeUrl ? `<a href="${escHtml(lr.tradeUrl)}" target="_blank" rel="noopener" style="color:var(--gold-bright);text-decoration:none;">Open Search ↗</a>` : ""}
+              </div>
+              ${lr.listings.slice(0, 5).map(l => `<div class="live-listing-row">
+                <span class="num" style="color:var(--gold-bright);font-weight:700;">${escHtml(l.display)}</span>
+                <span class="dim" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(l.itemName || "")}${l.corrupted ? " · Corrupted" : ""}</span>
+                <span class="dim num" style="font-size:10.5px;">${escHtml(l.ageLabel || "")}</span>
+              </div>`).join("")}
+            </div>`;
+          }
         }
-      }
-      if (uLines.length) {
-        uniqueModLinesHtml = `<div style="border-top:1px solid #2b241d;padding-top:8px;display:flex;flex-direction:column;gap:4px;text-align:center;font-size:12px;color:#b7c6e0;">
-          ${uLines.map(l => `<div>${escHtml(l)}</div>`).join("")}
-        </div>`;
+
+        affixBlock = `
+          <div class="pob-mod-toolbar">
+            <div class="seg-group">
+              ${[["exact", "Exact"], ["relaxed", "-15%"], ["any", "Any"]].map(([k, lbl]) =>
+                `<button type="button" class="seg-btn ${pobInspectorRangeMode === k ? "active" : ""}" data-insp-rmode="${k}">${lbl}</button>`
+              ).join("")}
+            </div>
+            ${!isUnique ? `<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-2);cursor:pointer;"><input type="checkbox" id="inspExactBaseChk" ${pobInspectorExactBase ? "checked" : ""} /> Exact Base</label>` : ""}
+          </div>
+          ${eqPillsHtml}
+          <div class="mod-check-list">
+            ${pseudoRowsHtml}
+            ${matchedMods.map((m, idx) => {
+              const b = boundFor(m);
+              const catLbl = String(m.category || "exp").slice(0, 3).toUpperCase();
+              const isChk = pobInspectorCheckedMap.has(idx) ? pobInspectorCheckedMap.get(idx) : (!isUnique && !!m.defaultChecked);
+              return `<label class="mod-check-row">
+                <input type="checkbox" class="mod-trade-chk" data-midx="${idx}" ${isChk ? "checked" : ""} />
+                <span class="affix-kind">${escHtml(catLbl)}</span>
+                <span style="flex:1;min-width:0;color:var(--text);">${escHtml(m.rawLine)}</span>
+                ${b.lbl ? `<span class="dim num" style="font-size:10.5px;color:var(--gold);">${escHtml(b.lbl)}</span>` : ""}
+              </label>`;
+            }).join("")}
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="searchCheckedModsBtn" class="btn btn-brass" style="flex:1 1 180px;" type="button">Price-Check on Trade 2 ↗</button>
+            <button id="checkLiveListingsBtn" class="btn" style="flex:0 1 auto;" type="button" ${pobInspectorListingsLoading ? "disabled" : ""}>${pobInspectorListingsLoading ? "Checking…" : "Live Listings"}</button>
+          </div>
+          ${listingsHtml}
+        `;
+      } else {
+        affixBlock = `<div class="subbox muted" style="text-align:center;font-size:11.5px;">No Trade 2 stat filters parsed for this item yet — hover in PoE 2 with <b>Ctrl+Alt+C</b> or wait for PoB2 engine sync.</div>`;
       }
     }
 
     const baseLine = [item.base || item.itemClass, item.ilvl ? `ilvl ${item.ilvl}` : "", item.isWeapon ? `${item.totalDps} Sheet DPS · ${item.aps} APS` : ""].filter(Boolean).join(" · ");
-    box.innerHTML = `
-      <div class="poe-tooltip-card ${rarCls}">
-        <div class="poe-tt-banner">
-          <div class="poe-tt-name">${escHtml(item.name || item.displayName)}</div>
-          <div class="poe-tt-base">${escHtml(baseLine)}</div>
-        </div>
-        <div class="poe-tt-body">
+    const tabInnerBody = inspTab === "price"
+      ? `${affixBlock}${priceRow}`
+      : `
           <div class="poe-verdict-row">
             <div>
               <div class="poe-verdict-text" style="color:${item.verdictColor || "var(--gold-bright)"};">${escHtml(item.headline || item.displayName)}</div>
@@ -3372,32 +6241,171 @@
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
           </div>
+          ${pobDeltaHtml}
+          ${advancedTiersHtml}
           ${item.tags && item.tags.length ? `<div style="display:flex;flex-wrap:wrap;gap:5px;">${item.tags.map(t => `<span class="pill">${escHtml(t)}</span>`).join("")}</div>` : ""}
-          ${uniqueModLinesHtml}
           ${swapImpactBox}
-          ${affixBlock}
           ${priceRow}
+      `;
+    box.innerHTML = `
+      <div class="poe-tooltip-card ${rarCls}">
+        <div class="poe-tt-banner">
+          <div class="poe-tt-name">${escHtml(item.name || item.displayName)}</div>
+          <div class="poe-tt-base">${escHtml(baseLine)}</div>
+        </div>
+        <div class="poe-tt-body">
+          ${tabInnerBody}
         </div>
       </div>
     `;
-    const scm = document.getElementById("searchCheckedModsBtn");
-    if (scm) {
-      scm.onclick = () => {
-        const chosen = [];
-        box.querySelectorAll(".mod-trade-chk:checked").forEach(cb => {
-          const mod = item.parsedMods[Number(cb.dataset.midx)];
-          if (mod && mod.tradeSpec) chosen.push(mod.tradeSpec);
-        });
-        const url = buildCustomRareTradeUrl(item, chosen);
-        openExternalUrl(url);
+
+    const buildInspTradePayload = () => {
+      const selectedMods = [];
+      box.querySelectorAll(".pseudo-trade-chk:checked").forEach(cb => {
+        const pm = pseudoMods[Number(cb.dataset.pidx)];
+        if (!pm) return;
+        const mn = pobInspectorRangeMode === "any" ? null : (pobInspectorRangeMode === "exact" ? pm.minExact : (pm.minRelaxed ?? pm.minExact));
+        selectedMods.push({ statId: pm.statId, min: mn, max: null });
+      });
+      box.querySelectorAll(".mod-trade-chk:checked").forEach(cb => {
+        const m = matchedMods[Number(cb.dataset.midx)];
+        if (!m) return;
+        if (pobInspectorRangeMode === "any") {
+          selectedMods.push({ statId: m.statId, min: null, max: null });
+        } else if (m.boundIsMax) {
+          const mx = pobInspectorRangeMode === "exact" ? m.maxExact : (m.maxRelaxed != null ? m.maxRelaxed : m.maxExact);
+          selectedMods.push({ statId: m.statId, min: null, max: mx });
+        } else {
+          const mn = pobInspectorRangeMode === "exact" ? m.minExact : (m.minRelaxed != null ? m.minRelaxed : m.minExact);
+          selectedMods.push({ statId: m.statId, min: mn, max: null });
+        }
+      });
+      const equipmentFilters = {};
+      let eqAny = false;
+      box.querySelectorAll(".eq-filter-chk:checked").forEach(cb => {
+        const ed = eqDefaults[Number(cb.dataset.eqidx)];
+        if (!ed) return;
+        const mn = pobInspectorRangeMode === "any" ? null : (pobInspectorRangeMode === "exact" ? ed.minExact : ed.minRelaxed);
+        if (mn != null) {
+          equipmentFilters[ed.key] = { min: mn };
+          eqAny = true;
+        }
+      });
+      const includeBaseType = !!(document.getElementById("inspExactBaseChk") && document.getElementById("inspExactBaseChk").checked);
+      return {
+        parsedItem: cmp.parsedItem,
+        selectedMods,
+        equipmentFilters: eqAny ? equipmentFilters : null,
+        includeBaseType,
+        league: item.pobLeague
+      };
+    };
+
+    box.querySelectorAll(".mod-trade-chk").forEach(cb => {
+      cb.onchange = () => {
+        pobInspectorCheckedMap.set(Number(cb.dataset.midx), cb.checked);
+        if (pobInspectorLiveListings) { pobInspectorLiveListings = null; renderGear(); }
+      };
+    });
+    box.querySelectorAll(".pseudo-trade-chk").forEach(cb => {
+      cb.onchange = () => {
+        pobInspectorPseudoCheckedMap.set(Number(cb.dataset.pidx), cb.checked);
+        if (pobInspectorLiveListings) { pobInspectorLiveListings = null; renderGear(); }
+      };
+    });
+    box.querySelectorAll(".eq-filter-chk").forEach(cb => {
+      cb.onchange = () => {
+        pobInspectorEqCheckedMap.set(cb.dataset.eqkey, cb.checked);
+        if (cb.parentElement) cb.parentElement.classList.toggle("checked", cb.checked);
+        if (pobInspectorLiveListings) { pobInspectorLiveListings = null; renderGear(); }
+      };
+    });
+    const baseChkEl = document.getElementById("inspExactBaseChk");
+    if (baseChkEl) {
+      baseChkEl.onchange = () => {
+        pobInspectorExactBase = baseChkEl.checked;
+        if (pobInspectorLiveListings) { pobInspectorLiveListings = null; renderGear(); }
       };
     }
-    const eb = document.getElementById("equipSlotBtn");
-    if (eb) eb.onclick = () => equipToSlot(item, item.slot);
-    const r1 = document.getElementById("equipR1");
-    if (r1) r1.onclick = () => equipToSlot(item, "Ring1");
-    const r2 = document.getElementById("equipR2");
-    if (r2) r2.onclick = () => equipToSlot(item, "Ring2");
+    const fairBtn = document.getElementById("toggleInspFairBtn");
+    if (fairBtn) fairBtn.onclick = () => { pobInspectorUseFair = !pobInspectorUseFair; renderGear(); };
+    box.querySelectorAll("[data-insp-slot-idx]").forEach(b => {
+      b.onclick = () => {
+        pobInspectorSlotIdx = Number(b.dataset.inspSlotIdx);
+        pobInspectorUseFair = false;
+        renderGear();
+      };
+    });
+    box.querySelectorAll("[data-insp-rmode]").forEach(b => {
+      b.onclick = () => {
+        pobInspectorRangeMode = b.dataset.inspRmode;
+        pobInspectorLiveListings = null;
+        renderGear();
+      };
+    });
+    const scm = document.getElementById("searchCheckedModsBtn");
+    if (scm && cmp && cmp.parsedItem) {
+      scm.onclick = async () => {
+        scm.disabled = true;
+        const origTxt = scm.textContent;
+        scm.textContent = "Opening Trade 2…";
+        try {
+          const r = await (await apiFetch("/api/calc/trade-url", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(buildInspTradePayload())
+          })).json();
+          if (r && r.ok && r.url) openExternalUrl(r.url);
+          else showToast((r && r.error) || "Could not build Trade 2 search URL");
+        } catch (e) {
+          showToast(`Trade 2 error: ${e}`);
+        } finally {
+          scm.disabled = false;
+          scm.textContent = origTxt;
+        }
+      };
+    }
+    const cll = document.getElementById("checkLiveListingsBtn");
+    if (cll && cmp && cmp.parsedItem) {
+      cll.onclick = async () => {
+        const reqKey = pobInspectorModItemKey;
+        const seq = ++pobInspectorListingsSeq;
+        const payload = buildInspTradePayload();
+        pobInspectorListingsLoading = true;
+        renderGear();
+        try {
+          const r = await (await apiFetch("/api/calc/trade-listings", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          })).json();
+          if (pobInspectorModItemKey !== reqKey || seq !== pobInspectorListingsSeq) return;
+          pobInspectorLiveListings = r;
+        } catch (e) {
+          if (pobInspectorModItemKey !== reqKey || seq !== pobInspectorListingsSeq) return;
+          pobInspectorLiveListings = { ok: false, error: String(e || "Trade listings lookup failed") };
+        } finally {
+          if (pobInspectorModItemKey === reqKey && seq === pobInspectorListingsSeq) {
+            pobInspectorListingsLoading = false;
+            renderGear();
+          }
+        }
+      };
+    }
+    const syncGemBtn = document.getElementById("syncInspGemBtn");
+    if (syncGemBtn && item && item.raw) {
+      syncGemBtn.onclick = () => postPobSkills({ parseGemRaw: item.raw }, `Synced ${item.name} to PoB2 Skills`);
+    }
+    box.querySelectorAll(".eq-target-btn").forEach(b => {
+      b.onclick = () => equipToSlot(item, b.dataset.eqTarget);
+    });
+    const eqJewelSelBtn = document.getElementById("equipJewelSelBtn");
+    if (eqJewelSelBtn) {
+      eqJewelSelBtn.onclick = () => {
+        const sel = document.getElementById("jewelTargetSel");
+        if (sel && sel.value) equipToSlot(item, sel.value);
+      };
+    }
     const ccp = document.getElementById("copyCoopPingBtn");
     if (ccp) {
       ccp.onclick = () => {
@@ -3407,17 +6415,511 @@
     }
   }
 
+  function getCraftLabTargetItem() {
+    const effGear = getEffectiveGearMap();
+    if (state.lastEvaluated && state.lastEvaluated.raw) {
+      const slKey = state.lastEvaluated._equippedSlotKey || selectedPaperdollSlot || state.lastEvaluated.slot || null;
+      return { item: state.lastEvaluated, slotName: slKey ? toPobSlotName(slKey) : null };
+    }
+    if (selectedPaperdollSlot && effGear[selectedPaperdollSlot] && effGear[selectedPaperdollSlot].raw) {
+      return { item: effGear[selectedPaperdollSlot], slotName: toPobSlotName(selectedPaperdollSlot) };
+    }
+    const firstKey = effGear.Weapon ? "Weapon" : Object.keys(effGear).find(k => effGear[k] && effGear[k].raw);
+    if (firstKey) {
+      return { item: effGear[firstKey], slotName: toPobSlotName(firstKey) };
+    }
+    return { item: null, slotName: null };
+  }
+
+  async function ensureCraftAnalysis(force = false) {
+    const target = getCraftLabTargetItem();
+    if (!target.item || !target.item.raw || !isLocalBridge) return;
+    if (!pobEngineStatus.ready) return;
+    const key = `${pobEngineStatus.stateHash || "init"}|${target.slotName || ""}|${target.item.raw}`;
+    if (!force && (craftLabCache.key === key || (craftLabCache.loading && craftLabCache.pendingKey === key))) return;
+    craftLabCache.pendingKey = key;
+    craftLabCache.loading = true;
+    craftLabCache.error = "";
+    renderCraftLabPane();
+    try {
+      const res = await (await apiFetch("/api/calc/craft-analysis", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rawText: target.item.raw,
+          slotName: target.slotName || undefined,
+          mode: "full"
+        })
+      })).json();
+      if (craftLabCache.pendingKey !== key) return;
+      if (res && res.ok) {
+        craftLabCache.key = key;
+        craftLabCache.data = res;
+        craftLabCache.error = "";
+        craftLabUi.preview = null;
+      } else {
+        craftLabCache.error = (res && res.error) || "Could not analyze craft pool for this item.";
+      }
+    } catch (err) {
+      if (craftLabCache.pendingKey === key) {
+        craftLabCache.error = `Craft analysis error: ${err}`;
+      }
+    } finally {
+      if (craftLabCache.pendingKey === key) {
+        craftLabCache.loading = false;
+        renderCraftLabPane();
+      }
+    }
+  }
+
+  async function triggerCraftPreviewSlam(modId, modText) {
+    const target = getCraftLabTargetItem();
+    if (!target.item || !target.item.raw || !isLocalBridge) return;
+    craftLabUi.previewLoadingId = modId || modText;
+    renderCraftLabPane();
+    try {
+      const res = await (await apiFetch("/api/calc/craft-preview", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          rawText: target.item.raw,
+          slotName: target.slotName || undefined,
+          modId: modId || "",
+          modText: modText || ""
+        })
+      })).json();
+      craftLabUi.preview = res && res.ok ? res : { ok: false, error: (res && res.error) || "Preview unavailable" };
+    } catch (err) {
+      craftLabUi.preview = { ok: false, error: `Preview failed: ${err}` };
+    } finally {
+      craftLabUi.previewLoadingId = "";
+      renderCraftLabPane();
+    }
+  }
+
+  function renderCraftLabPane() {
+    const root = document.getElementById("craftLabRoot");
+    if (!root) return;
+    const target = getCraftLabTargetItem();
+    if (!target.item || !target.item.raw) {
+      root.innerHTML = `<div class="subbox muted" style="text-align:center;padding:20px 14px;">
+        Hover any craftable item in PoE 2 and press <b style="color:var(--gold-bright);">Ctrl+D</b> / <b style="color:var(--gold-bright);">Ctrl+Alt+C</b>, or click any equipped Paperdoll slot on the left to open the <b>PoB2 Craft Lab</b>.
+      </div>`;
+      return;
+    }
+
+    const expectedKey = `${pobEngineStatus.stateHash || "init"}|${target.slotName || ""}|${target.item.raw}`;
+    if (!pobEngineStatus.ready) {
+      root.innerHTML = `<div class="subbox muted" style="padding:14px;">Waiting for embedded Path of Building 2 engine to boot before analyzing <b>${escHtml(target.item.displayName)}</b>…</div>`;
+      return;
+    }
+    if (craftLabCache.key !== expectedKey && !craftLabCache.loading && !craftLabCache.error) {
+      ensureCraftAnalysis(false);
+    }
+    if (craftLabCache.loading) {
+      root.innerHTML = `<div style="display:flex;flex-direction:column;gap:8px;padding:4px 0;" aria-busy="true">
+        <div class="dim" style="font-size:11px;">Simulating PoB2 Craft Pool for <b style="color:var(--gold-bright);">${escHtml(target.item.displayName)}</b>…</div>
+        ${renderSkeletonRows(4, "omen-skeleton-row")}
+      </div>`;
+      return;
+    }
+    if (craftLabCache.error && (!craftLabCache.data || craftLabCache.key !== expectedKey)) {
+      root.innerHTML = `<div class="subbox" style="border-color:var(--crimson,#c24b4b);padding:12px;">
+        <div style="color:#f87171;font-weight:600;">${escHtml(craftLabCache.error)}</div>
+        <button id="craftLabRetryBtn" type="button" class="btn btn-sm mt-8">Retry Craft Analysis</button>
+      </div>`;
+      const rb = document.getElementById("craftLabRetryBtn");
+      if (rb) rb.onclick = () => ensureCraftAnalysis(true);
+      return;
+    }
+
+    const d = craftLabCache.data;
+    if (!d) return;
+
+    const isWeighted = String(d.weightMode || "").toLowerCase() === "weighted";
+    const weightBadge = isWeighted
+      ? `<span class="craft-badge-weighted" title="True community spawn weights loaded (${escHtml(d.weightSource || "craft_weights.json")})">Weighted Odds</span>`
+      : `<span class="craft-badge-est" title="PoB2 client data masks spawn weights to {0,1} — showing transparent equal-share pool estimates">Est. Pool</span>`;
+
+    const flags = [];
+    if (d.hasFractured) flags.push(`<span class="pill pill-amber pill-xs">Fractured</span>`);
+    if (d.desecrated) flags.push(`<span class="pill pill-blue pill-xs">${d.hasUnrevealedDesecrated ? "Unrevealed Desecrated" : "Desecrated"}</span>`);
+    if (d.hasBloodmarked) flags.push(`<span class="pill pill-red pill-xs">Bloodmarked</span>`);
+    if (d.corrupted || d.doubleCorrupted) flags.push(`<span class="pill pill-red pill-xs">${d.doubleCorrupted ? "Twice Corrupted" : "Corrupted"}</span>`);
+    if (d.sanctified) flags.push(`<span class="pill pill-red pill-xs">Sanctified</span>`);
+    if (d.mirrored) flags.push(`<span class="pill pill-red pill-xs">Mirrored</span>`);
+    if (d.inferredAffixes) flags.push(`<span class="pill pill-xs" title="Use Ctrl+Alt+C in PoE 2 for exact tier headers">Inferred (Ctrl+C)</span>`);
+
+    const wh = d.whittlingTarget;
+    const whHtml = wh ? `
+      <div class="craft-whittle-strip ${wh.brickWarning ? "is-brick" : ""}">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;">
+          <div>
+            <b style="color:${wh.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};">${ico("scissors")} Whittling Target:</b>
+            <span>${escHtml(wh.text || wh.name || wh.modId)}</span>
+            <span class="dim num"> (ilvl ${wh.level}${wh.tiedCount > 1 ? ` · ${wh.tiedCount}-way tie` : ""})</span>
+          </div>
+          ${wh.brickWarning
+            ? `<span class="pill pill-red pill-xs" title="${escHtml(wh.brickReason || "Erasing this mod loses >3% DPS/eHP!")}">${ico("warn")} BRICK WARNING (${fmtPobPct(-(wh.dpsLossPct || 0))} DPS)</span>`
+            : `<span class="pill pill-green pill-xs">Safe to Whittle</span>`}
+        </div>
+        ${wh.brickWarning && wh.brickReason ? `<div class="dim" style="font-size:10.5px;color:var(--crimson-bright);margin-top:2px;">${escHtml(wh.brickReason)}</div>` : ""}
+      </div>
+    ` : "";
+
+    const bpList = Array.isArray(d.ilvlBreakpoints) ? d.ilvlBreakpoints.slice(0, 3) : [];
+    const bpHtml = bpList.length ? `
+      <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">
+        ${bpList.map(bp => `<span class="pill pill-amber pill-xs" title="${escHtml(bp.text || bp.summary)}">ilvl ${bp.level}: ${escHtml(bp.summary || bp.affix || bp.group)}</span>`).join("")}
+      </div>
+    ` : "";
+
+    const headerHtml = `
+      <div class="craft-header-strip">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%;">
+          <div style="min-width:0;">
+            <div style="font-weight:700;color:var(--gold-bright);font-size:13px;">${escHtml(d.baseName || target.item.displayName)} <span class="dim num" style="font-weight:500;font-size:11.5px;">· ilvl ${d.itemLevel || target.item.ilvl || "?"}</span></div>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-top:4px;">
+              <span class="pill pill-blue pill-xs num">${d.prefixCount}/${d.maxPrefixes}P · ${d.suffixCount}/${d.maxSuffixes}S</span>
+              <span class="pill ${(d.openPrefixes + d.openSuffixes) > 0 ? "pill-green" : "pill-xs"} pill-xs num">${d.openPrefixes}P / ${d.openSuffixes}S Open</span>
+              ${weightBadge}
+              ${flags.join("")}
+            </div>
+          </div>
+          <button id="craftLabRefreshBtn" type="button" class="btn btn-sm btn-ghost" title="Re-run PoB2 Craft Lab (${d.elapsedMs || 0}ms)">${ico("refresh")} ${d.elapsedMs ? `${d.elapsedMs}ms` : "Refresh"}</button>
+        </div>
+        ${d.lockReason ? `<div class="mt-8" style="font-size:11.5px;color:var(--crimson-bright);width:100%;"><b>Locked:</b> ${escHtml(d.lockReason)}</div>` : ""}
+        ${whHtml}
+        ${bpHtml ? `<div style="width:100%;">${bpHtml}</div>` : ""}
+      </div>
+    `;
+
+    // Slam Preview Banner
+    let previewHtml = "";
+    if (craftLabUi.preview) {
+      const pv = craftLabUi.preview;
+      if (pv.ok) {
+        previewHtml = `
+          <div class="craft-preview-banner">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;width:100%;">
+              <div style="font-size:11.5px;"><b style="color:#8bbef0;">Simulated Slam Preview:</b> ${escHtml(pv.modText || pv.modId)}</div>
+              <button id="craftPreviewCloseBtn" type="button" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;">×</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;">
+              <span class="pob-delta-chip ${pv.deltaDpsPct >= 0 ? "pos" : "neg"} num">${fmtPobPct(pv.deltaDpsPct)} Clear DPS</span>
+              ${pv.deltaBossDpsPct != null ? `<span class="pob-delta-chip ${pv.deltaBossDpsPct >= 0 ? "pos" : "neg"} num">${fmtPobPct(pv.deltaBossDpsPct)} Boss DPS</span>` : ""}
+              <span class="pob-delta-chip ${pv.deltaEhpPct >= 0 ? "pos" : "neg"} num">${fmtPobPct(pv.deltaEhpPct)} eHP</span>
+              <span class="pob-delta-chip num">Net Mana ${pv.newManaNet >= 0 ? "+" : ""}${Number(pv.newManaNet || 0).toFixed(1)}/s</span>
+            </div>
+          </div>
+        `;
+      } else {
+        previewHtml = `<div class="subbox mt-8" style="border-color:var(--crimson);color:var(--crimson-bright);font-size:11.5px;">${escHtml(pv.error || "Slam preview failed")}</div>`;
+      }
+    }
+
+    // 2. Craft Strategy Leaderboard
+    const actions = Array.isArray(d.actions) ? [...d.actions] : [];
+    actions.sort((a, b) => (Number(b.evScore || 0) - Number(a.evScore || 0)));
+    const leaderboardHtml = actions.length ? `
+      <div class="mt-8">
+        <div class="subbox-hdr" style="margin-bottom:5px;">
+          <b style="font-size:11.5px;color:var(--gold-bright);">PoB2 Craft Strategy Leaderboard</b>
+          <span class="dim" style="font-size:10.5px;">Sorted by Expected Value (${actions.length} strategies)</span>
+        </div>
+        <div class="craft-leaderboard" style="max-height:230px;overflow-y:auto;">
+          <div style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 48px 56px 56px;gap:6px;padding:2px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);">
+            <span>Action</span><span style="text-align:right;">E[ΔDPS]</span><span style="text-align:right;">E[ΔeHP]</span><span style="text-align:right;">Hit %</span><span style="text-align:right;">Cost</span><span style="text-align:right;">EV/Ex</span>
+          </div>
+          ${actions.map((act, idx) => {
+            const topTip = (Array.isArray(act.topHits) && act.topHits.length)
+              ? act.topHits.slice(0, 3).map(h => `${h.text} (${fmtPobPct(h.deltaDpsPct)} DPS, ${Number(h.oddsPct || 0).toFixed(1)}%)`).join(" | ")
+              : (act.warning || "");
+            const costTxt = act.costEx != null ? `${Number(act.costEx).toFixed(act.costEx >= 10 ? 0 : 1)} Ex` : "—";
+            const evExTxt = act.evPerExalt != null ? `${act.evPerExalt >= 0 ? "+" : ""}${Number(act.evPerExalt).toFixed(2)}` : "—";
+            return `<div class="craft-action-row ${idx === 0 ? "is-best" : (act.brickWarning ? "is-brick" : "")}" style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 48px 56px 56px;gap:6px;align-items:center;" title="${escHtml(topTip)}">
+              <div style="min-width:0;">
+                <div style="font-weight:600;color:${idx === 0 ? "var(--gold-bright)" : "var(--text)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${idx === 0 ? `${ico("star")} ` : ""}${escHtml(act.name)}</div>
+                ${act.warning ? `<div class="dim" style="font-size:9.5px;color:${act.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(act.warning)}</div>` : ""}
+              </div>
+              <span class="num" style="text-align:right;font-weight:600;color:${act.evDpsPct > 0.05 ? "#48a870" : (act.evDpsPct < -0.05 ? "#c94a4a" : "var(--text-2)")};">${fmtPobPct(act.evDpsPct)}</span>
+              <span class="num" style="text-align:right;color:${act.evEhpPct > 0.05 ? "#5b9ee6" : (act.evEhpPct < -0.05 ? "#c94a4a" : "var(--text-2)")};">${fmtPobPct(act.evEhpPct)}</span>
+              <span class="num" style="text-align:right;color:var(--text-2);">${Math.round(Number(act.hitChancePct || 0))}%</span>
+              <span class="num" style="text-align:right;color:var(--gold);">${escHtml(costTxt)}</span>
+              <span class="num" style="text-align:right;font-weight:600;color:${(act.evPerExalt || 0) > 0 ? "#34d399" : "var(--muted)"};">${escHtml(evExTxt)}</span>
+            </div>`;
+          }).join("")}
+        </div>
+      </div>
+    ` : "";
+
+    // 3. Interactive "What Can Still Roll?" Pool Explorer
+    const allGroups = Array.isArray(d.groups) ? d.groups : [];
+    const corruptedGroups = Array.isArray(d.corruptedPool) ? d.corruptedPool : [];
+    const essences = Array.isArray(d.essences) ? d.essences : [];
+    const existingTagSet = new Set((d.existingModTags || []).map(t => String(t).toLowerCase()));
+
+    const pCnt = allGroups.filter(g => g.kind === "Prefix" && g.pool === "normal").length;
+    const sCnt = allGroups.filter(g => g.kind === "Suffix" && g.pool === "normal").length;
+    const desCnt = allGroups.filter(g => g.pool === "desecrated").length;
+    const bmCnt = allGroups.filter(g => g.pool === "bloodmarked").length;
+
+    const allTagCounts = new Map();
+    for (const g of allGroups) {
+      for (const tg of (g.modTags || [])) {
+        const k = String(tg);
+        allTagCounts.set(k, (allTagCounts.get(k) || 0) + 1);
+      }
+    }
+    const topTags = [...allTagCounts.entries()]
+      .sort((a, b) => ((existingTagSet.has(b[0].toLowerCase()) ? 1 : 0) - (existingTagSet.has(a[0].toLowerCase()) ? 1 : 0)) || b[1] - a[1])
+      .slice(0, 12);
+
+    const poolFilter = craftLabUi.pool || "all";
+    const minIlvl = Number(craftLabUi.minIlvl || 0);
+    const selTag = craftLabUi.tag || "";
+    const sortBy = craftLabUi.sort || "impact";
+
+    let explorerBodyHtml = "";
+    if (poolFilter === "essence") {
+      explorerBodyHtml = essences.length ? essences.map(es => `
+        <div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
+          <div style="min-width:0;flex:1;">
+            <b style="color:var(--gold-bright);">${escHtml(es.name || "Essence")}</b>
+            <div class="dim" style="font-size:10.5px;">${escHtml(es.modText || es.text || "")}</div>
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            ${es.evDpsPct != null ? `<span class="pill ${es.evDpsPct >= 0 ? "pill-green" : "pill-red"} pill-xs num">${fmtPobPct(es.evDpsPct)} DPS</span>` : ""}
+            ${es.costEx != null ? `<span class="pill pill-amber pill-xs num">${Number(es.costEx).toFixed(1)} Ex</span>` : ""}
+            <button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${escHtml(es.modId || "")}" data-mod-text="${escHtml(es.modText || es.text || "")}">Preview Slam</button>
+          </div>
+        </div>
+      `).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;">No eligible Essences for this item state.</div>`;
+    } else {
+      let rows = poolFilter === "corrupted" ? [...corruptedGroups] : [...allGroups];
+      if (poolFilter === "prefix") rows = rows.filter(g => g.kind === "Prefix" && g.pool === "normal");
+      else if (poolFilter === "suffix") rows = rows.filter(g => g.kind === "Suffix" && g.pool === "normal");
+      else if (poolFilter === "desecrated") rows = rows.filter(g => g.pool === "desecrated");
+      else if (poolFilter === "bloodmarked") rows = rows.filter(g => g.pool === "bloodmarked");
+
+      if (selTag) {
+        rows = rows.filter(g => (g.modTags || []).some(t => String(t).toLowerCase() === selTag.toLowerCase()));
+      }
+      if (minIlvl > 0) {
+        rows = rows.filter(g => (g.tiers || []).some(t => Number(t.level || 0) >= minIlvl) || Number(g.topLevel || 0) >= minIlvl);
+      }
+
+      if (sortBy === "odds") {
+        rows.sort((a, b) => Number(b.oddsPct || 0) - Number(a.oddsPct || 0));
+      } else if (sortBy === "tier") {
+        rows.sort((a, b) => Number(b.topLevel || 0) - Number(a.topLevel || 0));
+      } else {
+        rows.sort((a, b) => Number(b.maxDeltaScore || 0) - Number(a.maxDeltaScore || 0) || Number(b.maxDeltaDpsPct || 0) - Number(a.maxDeltaDpsPct || 0));
+      }
+
+      explorerBodyHtml = rows.length ? rows.map(g => {
+        const gKey = `${g.pool}:${g.kind}:${g.group}`;
+        const isOpen = craftLabUi.expanded.has(gKey);
+        const filteredTiers = (g.tiers || []).filter(t => minIlvl <= 0 || Number(t.level || 0) >= minIlvl);
+        const kindBadge = g.kind === "Prefix" ? `<span class="pill pill-blue pill-xs">P</span>` : (g.kind === "Suffix" ? `<span class="pill pill-amber pill-xs">S</span>` : `<span class="pill pill-red pill-xs">V</span>`);
+        return `<div class="craft-group-row ${g.homogenisingMatch ? "is-homog" : ""}">
+          <div class="craft-group-head" data-gkey="${escHtml(gKey)}">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+              ${kindBadge}
+              <div style="min-width:0;flex:1;">
+                <div style="font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+                  ${escHtml(g.topText || g.label || g.group)}
+                </div>
+                <div class="dim" style="font-size:10px;font-weight:400;">
+                  T${g.topTierRank || 1}/${g.totalBaseTiers || 1} (ilvl ${g.topLevel}) · ${filteredTiers.length} tier${filteredTiers.length === 1 ? "" : "s"}${g.homogenisingMatch ? ` · <span style="color:var(--cyan);">Homog. Match</span>` : ""}${g.bloodvial ? ` · ${escHtml(g.bloodvial)}` : ""}${g.lordTag ? ` · ${escHtml(g.lordTag)}` : ""}
+                </div>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              <span class="num" style="font-size:10.5px;color:var(--muted);">${Number(g.oddsPct || 0).toFixed(1)}%</span>
+              ${Math.abs(g.maxDeltaDpsPct || 0) >= 0.05 ? `<span class="pill ${g.maxDeltaDpsPct > 0 ? "pill-green" : "pill-red"} pill-xs num">${fmtPobPct(g.maxDeltaDpsPct)} DPS</span>` : ""}
+              ${Math.abs(g.maxDeltaEhpPct || 0) >= 0.05 ? `<span class="pill ${g.maxDeltaEhpPct > 0 ? "pill-blue" : "pill-red"} pill-xs num">${fmtPobPct(g.maxDeltaEhpPct)} eHP</span>` : ""}
+              <span class="dim" style="font-size:10px;">${isOpen ? "▴" : "▾"}</span>
+            </div>
+          </div>
+          ${isOpen ? `<div class="craft-group-tiers">
+            ${filteredTiers.map(t => {
+              const isPrevLoad = craftLabUi.previewLoadingId && craftLabUi.previewLoadingId === (t.modId || t.text);
+              return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:3px 4px;background:rgba(8,12,22,0.55);border-radius:3px;">
+                <div style="min-width:0;flex:1;">
+                  <span class="pill pill-xs num">T${t.tierRank || 1}</span>
+                  <span class="dim num" style="font-size:10px;"> ilvl ${t.level} · </span>
+                  <span>${escHtml(t.text || t.affix)}</span>
+                </div>
+                <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                  <span class="dim num" style="font-size:10px;">${Number(t.oddsPct || 0).toFixed(2)}%</span>
+                  ${Math.abs(t.deltaDpsPct || 0) >= 0.05 ? `<span class="num" style="color:${t.deltaDpsPct > 0 ? "var(--sage)" : "var(--crimson)"};">${fmtPobPct(t.deltaDpsPct)}</span>` : ""}
+                  <button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${escHtml(t.modId || "")}" data-mod-text="${escHtml(t.text || "")}" style="padding:1px 6px;font-size:10px;" ${isPrevLoad ? "disabled" : ""}>${isPrevLoad ? "…" : "Preview Slam"}</button>
+                </div>
+              </div>`;
+            }).join("")}
+          </div>` : ""}
+        </div>`;
+      }).join("") : `<div class="dim" style="font-size:11.5px;padding:10px;text-align:center;">No rollable mods match the selected filters.</div>`;
+    }
+
+    root.innerHTML = `
+      ${headerHtml}
+      ${previewHtml}
+      ${leaderboardHtml}
+      <div class="mt-12">
+        <div class="subbox-hdr" style="margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+          <b style="font-size:11.5px;color:var(--gold-bright);">What Can Still Roll? Pool Explorer</b>
+          <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+            <select id="craftMinIlvlSel" class="pob-cfg-select" aria-label="Minimum mod ilvl">
+              <option value="0" ${minIlvl === 0 ? "selected" : ""}>Min ilvl: All</option>
+              <option value="35" ${minIlvl === 35 ? "selected" : ""}>35+ (Greater)</option>
+              <option value="50" ${minIlvl === 50 ? "selected" : ""}>50+ (Perfect)</option>
+            </select>
+            <select id="craftSortSel" class="pob-cfg-select" aria-label="Sort rollable mods">
+              <option value="impact" ${sortBy === "impact" ? "selected" : ""}>Sort: PoB2 Impact</option>
+              <option value="odds" ${sortBy === "odds" ? "selected" : ""}>Sort: Odds %</option>
+              <option value="tier" ${sortBy === "tier" ? "selected" : ""}>Sort: Tier ilvl</option>
+            </select>
+          </div>
+        </div>
+        <div class="seg-group" id="craftPoolFilterBar" style="flex-wrap:wrap;margin-bottom:6px;">
+          <button type="button" class="seg-btn ${poolFilter === "all" ? "active" : ""}" data-cpool="all">All (${allGroups.length})</button>
+          <button type="button" class="seg-btn ${poolFilter === "prefix" ? "active" : ""}" data-cpool="prefix">Prefix (${pCnt})</button>
+          <button type="button" class="seg-btn ${poolFilter === "suffix" ? "active" : ""}" data-cpool="suffix">Suffix (${sCnt})</button>
+          ${desCnt ? `<button type="button" class="seg-btn ${poolFilter === "desecrated" ? "active" : ""}" data-cpool="desecrated">Desecrated (${desCnt})</button>` : ""}
+          ${bmCnt ? `<button type="button" class="seg-btn ${poolFilter === "bloodmarked" ? "active" : ""}" data-cpool="bloodmarked">Bloodmarked (${bmCnt})</button>` : ""}
+          ${essences.length ? `<button type="button" class="seg-btn ${poolFilter === "essence" ? "active" : ""}" data-cpool="essence">Essence (${essences.length})</button>` : ""}
+          ${corruptedGroups.length ? `<button type="button" class="seg-btn ${poolFilter === "corrupted" ? "active" : ""}" data-cpool="corrupted">Corrupted (${corruptedGroups.length})</button>` : ""}
+        </div>
+        ${topTags.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-bottom:7px;">
+          ${selTag ? `<button type="button" class="btn btn-sm btn-ghost craft-tag-btn" data-ctag="" style="padding:1px 6px;font-size:10px;">× Clear Tag</button>` : ""}
+          ${topTags.map(([tg, cnt]) => {
+            const isHomog = existingTagSet.has(tg.toLowerCase());
+            const isAct = selTag.toLowerCase() === tg.toLowerCase();
+            return `<button type="button" class="btn btn-sm craft-tag-btn ${isAct ? "btn-brass" : (isHomog ? "btn-blue" : "btn-ghost")}" data-ctag="${escHtml(tg)}" style="padding:1px 6px;font-size:10px;" title="${isHomog ? "Homogenising Omen matching tag!" : "Filter pool by mod tag"}">${isHomog ? `${ico("star")} ` : ""}${escHtml(tg)} (${cnt})</button>`;
+          }).join("")}
+        </div>` : ""}
+        <div style="display:flex;flex-direction:column;gap:5px;max-height:320px;overflow-y:auto;">${explorerBodyHtml}</div>
+      </div>
+    `;
+
+    const refBtn = document.getElementById("craftLabRefreshBtn");
+    if (refBtn) refBtn.onclick = () => ensureCraftAnalysis(true);
+    const prevCls = document.getElementById("craftPreviewCloseBtn");
+    if (prevCls) prevCls.onclick = () => { craftLabUi.preview = null; renderCraftLabPane(); };
+    const ilvlSel = document.getElementById("craftMinIlvlSel");
+    if (ilvlSel) ilvlSel.onchange = () => { craftLabUi.minIlvl = Number(ilvlSel.value) || 0; renderCraftLabPane(); };
+    const sortSel = document.getElementById("craftSortSel");
+    if (sortSel) sortSel.onchange = () => { craftLabUi.sort = sortSel.value || "impact"; renderCraftLabPane(); };
+    root.querySelectorAll("[data-cpool]").forEach(b => {
+      b.onclick = () => { craftLabUi.pool = b.dataset.cpool; renderCraftLabPane(); };
+    });
+    root.querySelectorAll(".craft-tag-btn").forEach(b => {
+      b.onclick = () => {
+        const tg = b.dataset.ctag || "";
+        craftLabUi.tag = (craftLabUi.tag.toLowerCase() === tg.toLowerCase()) ? "" : tg;
+        renderCraftLabPane();
+      };
+    });
+    root.querySelectorAll(".craft-group-head").forEach(r => {
+      r.onclick = () => {
+        const k = r.dataset.gkey;
+        if (craftLabUi.expanded.has(k)) craftLabUi.expanded.delete(k);
+        else craftLabUi.expanded.add(k);
+        renderCraftLabPane();
+      };
+    });
+    root.querySelectorAll(".craft-preview-btn").forEach(b => {
+      b.onclick = (ev) => {
+        ev.stopPropagation();
+        triggerCraftPreviewSlam(b.dataset.modId || "", b.dataset.modText || "");
+      };
+    });
+  }
+
+  function renderCraftingNotesPane() {
+    const slotSel = document.getElementById("buildSlotSelect");
+    const bsn = document.getElementById("buildSlotNote");
+    if (!slotSel || !bsn) return;
+    const packSlots = activeGuidePack && activeGuidePack.gearAndCrafting && activeGuidePack.gearAndCrafting.slots
+      ? activeGuidePack.gearAndCrafting.slots : null;
+    if (packSlots && Object.keys(packSlots).length > 0) {
+      const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+      const slotNames = Object.keys(packSlots);
+      const curOpts = Array.from(slotSel.options).map(o => o.value).join("|");
+      if (curOpts !== slotNames.join("|")) {
+        slotSel.innerHTML = slotNames.map(sn => `<option value="${escHtml(sn)}">${escHtml(sn)}</option>`).join("");
+        slotSel.onchange = () => { selectedBuildSlot = slotSel.value; renderCraftingNotesPane(); };
+      }
+      if (!slotNames.includes(selectedBuildSlot)) selectedBuildSlot = slotNames[0];
+      slotSel.value = selectedBuildSlot;
+      const entries = Array.isArray(packSlots[selectedBuildSlot]) ? packSlots[selectedBuildSlot] : [];
+      const mSlot = entries.find(s => lvl >= (s.minLevel || 1) && lvl <= (s.maxLevel || 100)) || entries[0];
+      bsn.innerHTML = mSlot ? formatSafeGuideText(mSlot.note || "") : `<span class="dim">No slot crafting note available for this level bracket.</span>`;
+      return;
+    }
+    if (!isArcMercBuild()) {
+      slotSel.innerHTML = `<option value="General">General PoE 2 Crafting</option>`;
+      bsn.innerHTML = `<b>${escHtml(getActiveClassLabel())}</b> — Use the <b>PoB2 Craft Lab</b> above to inspect exact rollable affix odds, Omen EVs, and Slam Previews for any hovered or equipped item.`;
+      return;
+    }
+    if (liveBuildData && liveBuildData.ok) {
+      const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+      const slotNames = [...new Set((liveBuildData.slots || []).map(s => s.slot))];
+      if (slotNames.length && slotSel.options.length !== slotNames.length) {
+        slotSel.innerHTML = slotNames.map(sn => `<option value="${escHtml(sn)}">${escHtml(sn)}</option>`).join("");
+        slotSel.onchange = () => { selectedBuildSlot = slotSel.value; renderCraftingNotesPane(); };
+      }
+      if (slotNames.includes(selectedBuildSlot)) slotSel.value = selectedBuildSlot;
+      const mSlot = (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot && lvl >= s.minLevel && lvl <= s.maxLevel)
+        || (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot);
+      bsn.innerHTML = mSlot ? formatPoE2BuildText(mSlot.text) : `<span class="dim">No slot crafting note available for this level bracket.</span>`;
+    } else {
+      bsn.innerHTML = `<span class="dim">Loading build crafting notes…</span>`;
+    }
+  }
+
   function equipToSlot(item, slotKey, silent = false) {
-    state.equippedGear[slotKey] = item;
-    if (slotKey === "Weapon") state.equippedXbow = item;
+    // LOW-1 fix: strip pre-equip comparison deltas/headline before storing on paperdoll slot
+    const stored = { ...item, pobCompare: null, pobMatchedMods: null, pobPseudoMods: null, pobEquipmentDefaults: null, headline: "", detail: "" };
+    delete stored._equippedSlotKey;
+    state.equippedGear[slotKey] = stored;
+    if (slotKey === "Weapon") state.equippedXbow = stored;
     saveState();
-    if (!silent) { renderGear(); syncHud(); showToast(`Equipped ${item.name} → ${slotKey}`); }
+    if (!silent) {
+      if (isLocalBridge && stored.raw) {
+        apiFetch("/api/gear/equip", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ raw: stored.raw, slot: toPobSlotName(slotKey) })
+        }).then(r => r.json()).then(res => {
+          if (res && typeof res.stateRev === "number" && advanceServerStateRev(res.stateRev)) {
+            lastHudPostBody = "";
+          }
+        }).catch(() => {});
+      }
+      renderGear();
+      renderOverview();
+      syncHud();
+      schedulePobResync(180);
+      showToast(`Equipped ${item.name} → ${slotKey}`);
+    }
   }
 
   async function fetchPriceAsync(item) {
     if (!isLocalBridge || !item) return;
     try {
-      const qs = new URLSearchParams({ name: item.name || "", type: item.base || "", rarity: item.rarity || "", itemClass: item.itemClass || "" });
+      const stackM = String(item.raw || "").match(/^Stack Size:\s*([\d,]+)/im);
+      const rawStack = stackM ? Number(stackM[1].replace(/,/g, "")) : 1;
+      const stackQty = (Number.isFinite(rawStack) && rawStack >= 1) ? Math.min(999999, Math.floor(rawStack)) : 1;
+      const qs = new URLSearchParams({
+        name: item.name || "",
+        type: item.base || "",
+        rarity: item.rarity || "",
+        itemClass: item.itemClass || "",
+        stack: String(stackQty)
+      });
       const p = await (await apiFetch(`/api/price?${qs}`, { cache: "no-store" })).json();
       if (state.lastEvaluated && state.lastEvaluated.raw === item.raw) {
         state.lastEvaluated.price = p;
@@ -3426,142 +6928,373 @@
     } catch (_) {}
   }
 
+  async function fetchPobCompareAsync(item, notifyToast = true) {
+    if (!isLocalBridge || !item || !item.raw) return;
+    try {
+      const res = await (await apiFetch("/api/calc/compare", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rawText: item.raw })
+      })).json();
+      // CRITICAL-3 fix: accept structured responses with parsedItem even when cmp.error is set (e.g. Shield vs 2H Crossbow or Jewel!)
+      if (!res || res.booting) return;
+      if (!res.ok && !(res.compare && res.compare.parsedItem)) {
+        if (state.lastEvaluated && state.lastEvaluated.raw === item.raw && res.error) {
+          state.lastEvaluated.headline = `${item.displayName}`;
+          state.lastEvaluated.advisorNote = res.error;
+          state.lastEvaluated.verdictColor = "#f5b942";
+          renderGear();
+        }
+        return;
+      }
+      if (!state.lastEvaluated || state.lastEvaluated.raw !== item.raw) return;
+
+      const cmp = res.compare || {};
+      state.lastEvaluated.pobCompare = cmp;
+      state.lastEvaluated.pobMatchedMods = res.matchedMods || [];
+      state.lastEvaluated.pobPseudoMods = res.pseudoMods || [];
+      state.lastEvaluated.pobEquipmentDefaults = res.equipmentDefaults || [];
+      state.lastEvaluated.pobDefaultTradeUrl = res.defaultTradeUrl || "";
+      state.lastEvaluated.pobLeague = res.league || null;
+      if (res.price) state.lastEvaluated.price = res.price;
+
+      const best = cmp.best;
+      // MEDIUM-1 fix: align active slot tab to cmp.best.slotName so headline, deltas, warnings, and Fair Compare agree!
+      if (best && !item._equippedSlotKey && Array.isArray(cmp.allSlots) && cmp.allSlots.length) {
+        const bestIdx = cmp.allSlots.findIndex(s => s && s.slotName === best.slotName);
+        if (bestIdx >= 0) pobInspectorSlotIdx = bestIdx;
+      }
+      if (best && !item._equippedSlotKey) {
+        const fc = (cmp.fairCompare && cmp.fairCompare.slotName === best.slotName && cmp.fairCompare.delta)
+          ? cmp.fairCompare : null;
+        const fairIsWeapon = /^Weapon/i.test((fc && fc.slotName) || "");
+        const promoteFair = Boolean(
+          fc &&
+          /UPGRADE/i.test(fc.delta.verdict || "") &&
+          (fc.delta.compositeScore || 0) >= 0 &&
+          (!fairIsWeapon || (fc.delta.clearDpsPct || 0) >= 0) && (
+            !/UPGRADE/i.test(best.verdict || "") ||
+            (fc.delta.clearDpsPct - (best.clearDpsPct || 0)) >= 5 ||
+            (fc.delta.ehpPct - (best.ehpPct || 0)) >= 5
+          )
+        );
+        pobInspectorUseFair = promoteFair;
+        const shown = promoteFair ? fc.delta : best;
+        const potParts = [];
+        if (promoteFair && fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}% Q`);
+        if (promoteFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potParts.push(`${fc.simulatedSockets}× Runes`);
+        const vLbl = (promoteFair && !/UPGRADE/i.test(best.verdict || ""))
+          ? "POTENTIAL UPGRADE"
+          : String(shown.verdict || "INSPECTED").replace(/_/g, " ");
+        const bits = [];
+        if (Math.abs(shown.clearDpsPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.clearDpsPct)} DPS`);
+        if (Math.abs(shown.ehpPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.ehpPct)} eHP`);
+        state.lastEvaluated.headline = `${vLbl}${bits.length ? ` · ${bits.join(" · ")}` : ""}${potParts.length ? ` (${potParts.join(" + ")})` : ""} → ${shown.slotName}`;
+        const detBits = [];
+        if (promoteFair) detBits.push(`Raw ${fmtPobPct(best.clearDpsPct)} DPS`);
+        if (shown.bossDpsPct != null && Math.abs(shown.bossDpsPct) >= 0.1) detBits.push(`Boss ${fmtPobPct(shown.bossDpsPct)}`);
+        if (Math.abs(shown.worstMaxHitDelta || 0) >= 1) detBits.push(`${shown.newWorstMaxHitType} Max Hit ${fmtPobInt(shown.worstMaxHitDelta)}`);
+        if (shown.coldResDelta) detBits.push(`Cold ${fmtPobInt(shown.coldResDelta)}%`);
+        if (shown.fireResDelta) detBits.push(`Fire ${fmtPobInt(shown.fireResDelta)}%`);
+        if (shown.lightResDelta) detBits.push(`Light ${fmtPobInt(shown.lightResDelta)}%`);
+        if (shown.lifeDelta) detBits.push(`Life ${fmtPobInt(shown.lifeDelta)}`);
+        state.lastEvaluated.detail = detBits.length ? detBits.join(" · ") : `${item.displayName} (vs ${shown.equippedName})`;
+        state.lastEvaluated.verdictColor = pobVerdictColor(shown.verdict);
+        if (notifyToast) showToast(state.lastEvaluated.headline);
+      } else if (!best && cmp.error && !item._equippedSlotKey) {
+        state.lastEvaluated.headline = `Cannot Equip · ${item.displayName}`;
+        state.lastEvaluated.advisorNote = cmp.error;
+        state.lastEvaluated.detail = cmp.error;
+        state.lastEvaluated.verdictColor = "#f5b942";
+        if (notifyToast) showToast(state.lastEvaluated.headline);
+      }
+      saveState();
+      renderGear();
+      updateTreeLiveBanner();
+      syncHud();
+    } catch (_) {}
+  }
+
   function evaluateItem(raw, fromClip = false) {
     const item = parsePoE2Item(raw);
     if (!item) return;
+    pobInspectorSlotIdx = 0;
     state.lastEvaluated = item;
     lastItemAlertUntil = Date.now() + 9500;
-    const eqW = state.equippedGear.Weapon || state.equippedXbow;
     let headline = item.displayName, detail = "", color = "#38bdf8";
 
     const icLow = (item.itemClass || "").toLowerCase();
     const lvl = state.level || 1;
+    let isNonEquippableSpecial = false;
 
-    // 1. Uncut Skill / Support / Spirit Gem Advisor
+    // 1. Uncut Skill / Support / Spirit Gem Advisor (class-aware!)
     if (/uncut.*gem/i.test(item.itemClass) || /uncut (skill|support|spirit) gem/i.test(item.name)) {
+      isNonEquippableSpecial = true;
       const gemLvlM = raw.match(/Level:\s*(\d+)/i);
       const gTier = gemLvlM ? Number(gemLvlM[1]) : (item.ilvl || 1);
-      if (/support/i.test(item.itemClass + " " + item.name)) {
-        headline = `Uncut Support Gem (Tier ${gTier})`;
-        if (lvl < 20) {
-          detail = "Cut #1: Rapid Attacks I (Green) · #2 Ammo Conservation I (Green) · #3 Chain II (Green) · #4 Precision II (Herald)";
-        } else if (lvl < 31) {
-          detail = "Cut #1: Momentum (Green) · #2 Streamlined Rounds (Green, Lvl 22) · #3 Electrocute (Green, Lvl 24) · #4 Pierce II (Galvanic)";
+      const isSupport = /support/i.test(item.itemClass + " " + item.name);
+      const isSpirit = /spirit/i.test(item.itemClass + " " + item.name);
+      if (isArcMercBuild()) {
+        if (isSupport) {
+          headline = `Uncut Support Gem (Tier ${gTier})`;
+          if (lvl < 20) {
+            detail = "Cut #1: Rapid Attacks I (T1 G) · #2 Elemental Armament I (T1 R) · #3 Innervate (T1 G on Galvanic) · #4 Lightning Attunement (T1 G on Herald)";
+          } else if (lvl < 31) {
+            detail = "Cut #1: Fresh Clip (T2 R on Rapid Shot!) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (T1 B on Voltaic Mark) · #4 Prolonged Duration I (T1 R)";
+          } else {
+            detail = "Cut #1: Elemental Armament II (T2 R) · #2 Fresh Clip (T2 R, Rapid Shot ONLY!) · #3 Close Combat I (T3 G, Shockburst ONLY!) · #4 Mobility (T3 G 5L Rapid) · T4: Rapid Attacks II / Lightning Exposure / Clarity II";
+          }
+          item.advisorNote = "TRAPS REMOVED: Never slot Streamlined Rounds (-50% Dmg), Momentum (0% on Rapid Shot!), Close Combat on Rapid Shot (0% >3.5m), or Fresh Clip on 1-bolt Shockburst!";
+          color = "#34d399";
+        } else if (isSpirit) {
+          headline = `Uncut Spirit Gem (Lvl ${gTier})`;
+          if (lvl < 31) detail = "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; toggle ON in G!). Do NOT add Clarity (+10 Sp) or Cannibalism (+15 Sp) at 0 headroom!";
+          else if (lvl < 58) detail = "Priority #1: Herald of Thunder (30) · #2: Wind Dancer (30 → 60/60 Spirit via Act 3 Azak Bog, link Pin 0 Sp — do NOT add Surprise Attack 110% [+3 Sp], Clarity, or Cannibalism at 0 headroom!). Wait until Lvl 58 (120+ Spirit) for Combat Frenzy + Charge Regulation!";
+          else detail = "120-Spirit Exact Setup: Charge Regulation (30 bare) + Combat Frenzy (30) + Herald of Thunder (30) + Wind Dancer (30) = 120/120 Spirit! Do NOT add Charge Profusion (120%, +6 Sp), Surprise Attack (110%, +3 Sp), Clarity, or Cannibalism at 0 headroom — keep Virtuous Barrier BARE (0 Sp)!";
+          item.advisorNote = detail;
+          color = "#38bdf8";
         } else {
-          detail = "Cut #1: Nimble Reload (Green) · #2 Fresh Clip (Red, Shockburst) · #3 Primal Armament II · #4 Close Combat II (Lvl 45)";
+          headline = `Uncut Skill Gem (Lvl ${gTier})`;
+          if (lvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
+          else if (lvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight!) · #2: Voltaic Mark (T7, Lv 22!) · #3: Galvanic Rounds";
+          else if (lvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (20% Quality THIS FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds";
+          else detail = "Priority #1: Rapid Shot (watch mana cost — save 20%Q until Trial 4!) · #2: Shockburst Shards (20%Q FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds · #5: Emergency Reload";
+          item.advisorNote = detail;
+          color = "#f5b942";
         }
-        item.advisorNote = "Keep GREEN supports most numerous across your sockets for Gemling's Gem Studded (40% less firing move penalty).";
-        color = "#34d399";
-      } else if (/spirit/i.test(item.itemClass + " " + item.name)) {
-        headline = `Uncut Spirit Gem (Lvl ${gTier})`;
-        if (lvl < 18) detail = "Priority #1: Upgrade Herald of Thunder (30 Spirit — make sure it is toggled ON in G!)";
-        else if (lvl < 26) detail = "Priority #1: Herald of Thunder · #2: Cut Wind Dancer (30 Spirit — turn on at 60 Spirit in Act 3 Azak Bog)";
-        else if (lvl < 58) detail = "Priority #1: Herald of Thunder · #2: Wind Dancer · #3: Combat Frenzy (turn on at 90–100 Spirit in Act 5)";
-        else detail = "Priority #1: Charge Regulation (120 Spirit Overdrive) · #2: Herald of Thunder · #3: Wind Dancer · #4: Combat Frenzy";
-        item.advisorNote = detail;
-        color = "#38bdf8";
       } else {
-        headline = `Uncut Skill Gem (Lvl ${gTier})`;
-        if (lvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
-        else if (lvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight) · #2: Galvanic Rounds · STOP leveling Permafrost/Frag!";
-        else if (lvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (Boss Melter!) · #3: Galvanic Rounds";
-        else detail = "Priority #1: Rapid Shot (push 20% Quality!) · #2: Shockburst Shards · #3: Galvanic Rounds · #4: Emergency Reload";
+        const activeSkills = (pobSheet && Array.isArray(pobSheet.skills))
+          ? pobSheet.skills
+              .filter(s => s && s.enabled)
+              .map(s => s.label || (Array.isArray(s.gems) && s.gems[0] && s.gems[0].name) || "")
+              .filter(Boolean)
+              .slice(0, 4)
+          : [];
+        if (isSupport) {
+          headline = `Uncut Support Gem (Tier ${gTier})`;
+          detail = activeSkills.length
+            ? `Active PoB2 Skills: ${activeSkills.join(" · ")} — cut supports for your main Clear & Boss links.`
+            : "Cut a support gem for your primary clearing or bossing skill (see Live PoB2 Skill Manager in Skills & Gems).";
+          color = "#34d399";
+        } else if (isSpirit) {
+          headline = `Uncut Spirit Gem (Lvl ${gTier})`;
+          detail = activeSkills.length
+            ? `Check Spirit unreserved headroom in Overview Vitals before cutting/leveling persistent buffs (${activeSkills.join(" · ")}).`
+            : "Check Spirit unreserved headroom in the Overview Vitals strip before activating new Spirit buffs.";
+          color = "#38bdf8";
+        } else {
+          headline = `Uncut Skill Gem (Lvl ${gTier})`;
+          detail = activeSkills.length
+            ? `Active PoB2 Skills: ${activeSkills.join(" · ")} — upgrade your highest-DPS main skill first.`
+            : "Cut or upgrade your primary clearing / bossing gem (see Live PoB2 Skill Manager in Skills & Gems).";
+          color = "#f5b942";
+        }
         item.advisorNote = detail;
-        color = "#f5b942";
       }
     }
-    // 2. Endgame Waystone Danger Scanner
-    else if (/waystone/i.test(icLow)) {
-      const badMods = [];
-      if (/cannot leech|monsters cannot be leeched/i.test(raw)) badMods.push("CANNOT LEECH (bricks Rapid Shot mana & Voracious!)");
-      if (/less recovery rate/i.test(raw)) badMods.push("Less Recovery Rate");
-      if (/temporal chains/i.test(raw)) badMods.push("Temporal Chains (slows Attack Speed)");
-      if (/less evasion/i.test(raw)) badMods.push("Less Evasion");
-      if (/elemental weakness/i.test(raw)) badMods.push("Elemental Weakness");
-      if (/penetrates.*elemental resistance/i.test(raw)) badMods.push("Monster Ele Penetration");
-      if (badMods.length) {
-        headline = `DANGEROUS WAYSTONE (${badMods.length} brick mod${badMods.length > 1 ? "s" : ""})`;
-        detail = badMods.join(" · ");
-        item.advisorNote = "Reroll or skip this Waystone for ARC Overdrive.";
-        color = "#f87171";
-      } else {
-        headline = "SAFE WAYSTONE ✓ — Good to Run!";
-        detail = `${item.displayName} — no build-breaker mods detected`;
-        color = "#34d399";
+    // 1b. Carved Skill / Support / Spirit Gem (CRITICAL-3 fix: never stall in /api/calc/compare!)
+    else if (/^gem$/i.test(item.rarity) || (/\b(skill|support|spirit)\s+gems?\b/i.test(item.itemClass) && !/uncut/i.test(item.itemClass))) {
+      isNonEquippableSpecial = true;
+      item.isCarvedGem = true;
+      const beforeReq = raw.split(/Requirements:/i)[0] || raw;
+      const lvM = beforeReq.match(/Level:\s*(\d+)/i);
+      const qM = beforeReq.match(/Quality:\s*\+?(\d+)%/i);
+      const lvTxt = lvM ? `Lv ${lvM[1]}` : "Support";
+      const qTxt = qM ? ` · +${qM[1]}% Q` : "";
+      headline = `Gem · ${item.name} (${lvTxt}${qTxt})`;
+      detail = "Click 'Sync to PoB2 Skills' (or copy with F6 Scan Mode ON) to update this gem in your live PoB2 calculation.";
+      item.advisorNote = detail;
+      color = "#60a5fa";
+    }
+    // 2. Endgame Waystone & Precursor Tablet PoB2-Aware Danger Scanner (/api/waystone/evaluate)
+    else if (/\bwaystone\b|precursor tablet/i.test(icLow) || /\bprecursor tablet\b/i.test(item.displayName || "")) {
+      isNonEquippableSpecial = true;
+      const isTablet = /tablet/i.test(icLow) || /tablet/i.test(item.displayName || "");
+      headline = isTablet ? `Analyzing Precursor Tablet… · ${item.displayName}` : `Evaluating Waystone vs PoB2… · ${item.displayName}`;
+      detail = "Checking build-specific bricks & map yield…";
+      color = "#e7c989";
+      if (isLocalBridge) {
+        apiFetch("/api/waystone/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rawText: raw, logInspect: true })
+        }).then(r => r.json()).then(ev => {
+          if (!ev || !ev.ok) return;
+          if (!state.lastEvaluated || state.lastEvaluated.raw !== raw) return;
+          const bricks = Array.isArray(ev.brickMods) ? ev.brickMods : [];
+          const warns = Array.isArray(ev.warnMods) ? ev.warnMods : [];
+          if (ev.isTablet) {
+            state.lastEvaluated.headline = `${ev.tabletType || "Precursor"} Tablet · ${ev.tabletUses != null ? `${ev.tabletUses} uses` : "Ready"}`;
+            state.lastEvaluated.detail = (ev.tabletHighlights && ev.tabletHighlights.length) ? ev.tabletHighlights.join(" · ") : (ev.suggestedAction || item.displayName);
+            state.lastEvaluated.verdictColor = "#5b9ee6";
+          } else if (ev.verdict === "BRICK") {
+            state.lastEvaluated.headline = `BRICK WAYSTONE (T${ev.tier || "?"} · ${bricks.length} lethal mod${bricks.length === 1 ? "" : "s"})`;
+            state.lastEvaluated.detail = bricks.map(m => `${m.label}: ${m.reason}`).join(" · ");
+            state.lastEvaluated.verdictColor = "#f87171";
+          } else if (ev.verdict === "CAUTION") {
+            state.lastEvaluated.headline = `CAUTION WAYSTONE (T${ev.tier || "?"} · ${warns.length} dangerous)`;
+            state.lastEvaluated.detail = warns.map(m => `${m.label}: ${m.reason}`).join(" · ");
+            state.lastEvaluated.verdictColor = "#f5b942";
+          } else {
+            state.lastEvaluated.headline = `SAFE WAYSTONE (T${ev.tier || "?"} · +${ev.waystoneDropPct || 0}% Drop · +${ev.packSizePct || 0}% Pack)`;
+            state.lastEvaluated.detail = ev.suggestedAction || "No PoB2 build-breaker mods detected.";
+            state.lastEvaluated.verdictColor = "#34d399";
+          }
+          state.lastEvaluated.advisorNote = ev.suggestedAction || "";
+          state.lastEvaluated.waystoneEval = ev;
+          saveState(); renderGear(); syncHud();
+          if (fromClip) showToast(state.lastEvaluated.headline);
+        }).catch(() => {});
       }
     }
-    // 3. Flask & Charm Inspector
+    // 3. Flask & Charm Roll Hints (zero ilvl penalties!)
     else if (/life flask|mana flask|charm/i.test(icLow)) {
       const tips = [];
       if (item.rarity === "Normal") tips.push("WHITE/UNROLLED — hit with Transmutation + Augmentation!");
       if (/mana flask/i.test(icLow)) {
         if (!/charges.*per second|reduced charges/i.test(raw)) tips.push("Roll Charges/sec or Reduced Charges Used");
         if (!/increased amount/i.test(raw)) tips.push("Roll Increased Amount Recovered");
-        headline = tips.length ? `Mana Flask — Needs Upgrade/Roll` : `Solid Mana Flask ✓`;
+        headline = tips.length ? `Mana Flask — Needs Roll` : `Solid Mana Flask`;
       } else if (/life flask/i.test(icLow)) {
         if (!/instant/i.test(raw)) tips.push("Roll Instant Recovery on Low Life");
-        headline = tips.length ? `Life Flask — Roll for Instant Recovery` : `Solid Life Flask ✓`;
+        headline = tips.length ? `Life Flask — Roll for Instant Recovery` : `Solid Life Flask`;
       } else {
         const isTopCharm = /thawing|stone|amethyst|grounding/i.test(item.displayName);
-        headline = isTopCharm ? `Great Build Charm ✓ · ${item.displayName}` : `Charm · ${item.displayName}`;
+        headline = isTopCharm ? `Great Build Charm · ${item.displayName}` : `Charm · ${item.displayName}`;
         if (!isTopCharm) tips.push("Priority Charms: Thawing (Freeze Immune) & Stone (Stun Immune)");
       }
-      if (item.ilvl && (lvl - item.ilvl >= 10) && !/charm/i.test(icLow)) tips.push(`Base ilvl ${item.ilvl} is behind Lvl ${lvl}`);
       detail = tips.length ? tips.join(" · ") : (item.tags.slice(0, 2).join(" · ") || item.displayName);
       item.advisorNote = detail;
       color = tips.length ? "#f5b942" : "#34d399";
     }
-    // 4. Weapons & Equipment (uses Tree-Scaled Sustained DPS for Crossbows!)
-    else if (item.isWeapon) {
-      const mNew = computeEffectiveXbowMetrics(item);
-      const mEq = (eqW && eqW.isWeapon) ? computeEffectiveXbowMetrics(eqW) : null;
-      if (mEq && mNew && mEq.scaledDps > 0 && item.isCrossbow) {
-        const pct = ((mNew.scaledDps - mEq.scaledDps) / mEq.scaledDps) * 100;
-        headline = `${pct >= 0 ? "+" : ""}${pct.toFixed(1)}% ${pct >= 2 ? "Upgrade" : pct <= -2 ? "Downgrade" : "Sidegrade"} · ${mNew.scaledDps} Scaled DPS`;
-        detail = `${item.displayName} (${item.totalDps} sheet · ${mNew.effAps} APS · ${mNew.effReload}s reload)`;
-        color = pct >= 2 ? "#34d399" : pct <= -2 ? "#f87171" : "#f5b942";
-      } else {
-        headline = `${item.totalDps} Sheet DPS${mNew ? ` (${mNew.scaledDps} Scaled)` : ""}`;
-        detail = `${item.displayName} (${item.aps} APS)`;
-      }
-    } else {
-      const eqS = item.slot && item.slot !== "Ring" ? state.equippedGear[item.slot] : null;
-      if (eqS) {
-        const d = [];
-        if ((item.moveSpeed || 0) !== (eqS.moveSpeed || 0)) d.push(`${item.moveSpeed - eqS.moveSpeed > 0 ? "+" : ""}${item.moveSpeed - eqS.moveSpeed}% MS`);
-        if ((item.life || 0) !== (eqS.life || 0)) d.push(`${item.life - eqS.life > 0 ? "+" : ""}${item.life - eqS.life} HP`);
-        if ((item.totalEleRes || 0) !== (eqS.totalEleRes || 0)) d.push(`${item.totalEleRes - eqS.totalEleRes > 0 ? "+" : ""}${item.totalEleRes - eqS.totalEleRes}% Res`);
-        const net = (item.moveSpeed - eqS.moveSpeed) * 3 + (item.totalEleRes - eqS.totalEleRes) + (item.life - eqS.life) * 0.5;
-        headline = `${net >= 10 ? "Upgrade" : net <= -10 ? "Downgrade" : "Sidegrade"} · ${item.itemClass}`;
-        detail = d.length ? `vs Equipped: ${d.join(" · ")}` : (item.tags.slice(0, 3).join(" · ") || item.displayName);
-        color = net >= 10 ? "#34d399" : net <= -10 ? "#f87171" : "#f5b942";
-      } else {
-        headline = item.isShadowLoot ? `Co-op Shadow Drop · ${item.itemClass}` : `${item.rarity} ${item.itemClass}`;
-        detail = item.tags.slice(0, 3).join(" · ") || item.displayName;
-      }
+    // 3b. Currency, Runes, Soul Cores, Augments, Omens, Distilled Emotions, Tablets, Fragments (instant live valuation!)
+    else if (/^currency$/i.test(item.rarity) || /\b(stackable currency|currency|augment|socketable|rune|soul core|omen|distilled|essence|catalyst|tablet|fragment|map fragment|ultimatum|inscribed|barya|djinn|expedition|logbook|relic|splinter|breach|delirium|ritual)\b/i.test(icLow)) {
+      isNonEquippableSpecial = true;
+      const stackM = raw.match(/^Stack Size:\s*([^\r\n]+)/im);
+      headline = item.name || item.displayName;
+      detail = [item.itemClass || item.rarity, stackM ? `Stack ${stackM[1].trim()}` : "", "Checking live Exalted/Divine market price…"].filter(Boolean).join(" · ");
+      color = "#e7c989";
     }
+    // 4. All Equippable Weapons, Armour, Jewellery, Jewels -> Real Embedded PoB2 Compare!
+    else {
+      headline = pobEngineStatus.ready
+        ? `Calculating PoB2 delta… · ${item.displayName}`
+        : (item.isShadowLoot ? `Co-Op Partner Drop · ${item.itemClass}` : `${item.rarity} ${item.itemClass}`);
+      detail = item.tags.slice(0, 3).join(" · ") || item.displayName;
+      color = "#e7c989";
+    }
+
     item.headline = headline; item.detail = detail; item.verdictColor = color;
     saveState(); renderGear(); updateTreeLiveBanner(); syncHud();
-    if (fromClip) showToast(headline);
-    fetchPriceAsync(item);
+    if (isNonEquippableSpecial) {
+      if (fromClip) showToast(headline);
+      fetchPriceAsync(item);
+    } else if (isLocalBridge) {
+      fetchPobCompareAsync(item, fromClip);
+    } else if (fromClip) {
+      showToast(headline);
+    }
+  }
+
+  function isTwoHandClass(itemClass) {
+    return /crossbow|two hand|quarterstaff|warstaff|staff|staves|talisman/i.test(itemClass || "");
+  }
+
+  function pickMultiSlot(slots, item, sessionSeqMap) {
+    if (!slots || !slots.length) return null;
+    const mark = (slotKey) => {
+      if (sessionSeqMap && slotKey) sessionSeqMap.set(slotKey, ++scanSessionCounter);
+      return slotKey;
+    };
+    // 1. Exact match first so repeated Ctrl+C on the same item is idempotent
+    //    and keeping an existing ring/charm/jewel in its slot leaves the other slot for the new one.
+    const exact = slots.find(s => state.equippedGear[s] && state.equippedGear[s].raw === item.raw);
+    if (exact) return mark(exact);
+    // 2. First empty slot (or initial sample placeholder)
+    const empty = slots.find(s => !state.equippedGear[s]);
+    if (empty) return mark(empty);
+    // 3. First slot not yet updated in the current F6 scan / import session
+    if (sessionSeqMap) {
+      const untouched = slots.find(s => !sessionSeqMap.has(s));
+      if (untouched) return mark(untouched);
+      // 4. All slots already touched in this session: evict the oldest-scanned slot (LRU)
+      let oldest = slots[0];
+      let oldestSeq = sessionSeqMap.get(oldest) ?? 0;
+      for (const s of slots) {
+        const seq = sessionSeqMap.get(s) ?? 0;
+        if (seq < oldestSeq) { oldest = s; oldestSeq = seq; }
+      }
+      return mark(oldest);
+    }
+    return slots[0];
+  }
+
+  function resolveAutoSlotKey(item, sessionSeqMap = null) {
+    if (!item || !item.slot) return null;
+    const t = item.slot;
+    const icLow = (item.itemClass || "").toLowerCase();
+    const activeSlotsList = (pobSheet && Array.isArray(pobSheet.activeSlots)) ? pobSheet.activeSlots : [];
+    const curW1 = getEffectiveGearSlot("Weapon");
+    const curW2 = getEffectiveGearSlot("Weapon2");
+    // M6 fix: respect Giant's Blood (pobSheet.weapon2Locked === false unlocks offhand even with 2H mace/sword/axe!)
+    const pobAllowsOffhand = !!(pobSheet && pobSheet.weapon2Locked === false);
+    const w1LocallyLocksOffhand = !!(curW1 && isTwoHandClass(curW1.itemClass) && !pobAllowsOffhand);
+    const w2HasDedicatedOffhand = !!(curW2 && /shield|buckler|focus|foci|quiver/i.test(curW2.itemClass || ""));
+    if (t === "Weapon" && pobAllowsOffhand && /two hand (mace|sword|axe)/i.test(icLow)) {
+      if (w2HasDedicatedOffhand) return "Weapon";
+      return pickMultiSlot(["Weapon", "Weapon2"], item, sessionSeqMap);
+    }
+    if (t === "OneHandWeapon") {
+      if (/sceptre/.test(icLow)) {
+        if (curW1 && curW1.raw !== item.raw && !w1LocallyLocksOffhand) return "Weapon2";
+        return "Weapon";
+      }
+      if (/wand/.test(icLow)) {
+        // Wands belong in Main Hand unless Weapon 1 is a Bow (Arcane Archery)
+        if (curW1 && /bow/i.test(curW1.itemClass || "") && !/crossbow/i.test(curW1.itemClass || "")) return "Weapon2";
+        return "Weapon";
+      }
+      if (w1LocallyLocksOffhand || w2HasDedicatedOffhand) return "Weapon";
+      return pickMultiSlot(["Weapon", "Weapon2"], item, sessionSeqMap);
+    }
+    if (t === "Ring") {
+      const ringSlots = activeSlotsList.includes("Ring 3") ? ["Ring1", "Ring2", "Ring3"] : ["Ring1", "Ring2"];
+      return pickMultiSlot(ringSlots, item, sessionSeqMap);
+    }
+    if (t === "Flask") {
+      const flaskHint = `${item.itemClass || ""} ${item.base || ""} ${item.name || ""}`;
+      if (/life\s*flask/i.test(flaskHint)) return "Flask1";
+      if (/mana\s*flask/i.test(flaskHint)) return "Flask2";
+      return pickMultiSlot(["Flask1", "Flask2"], item, sessionSeqMap);
+    }
+    if (t === "Charm" || t === "Charms") {
+      return pickMultiSlot(["Charms", "Charm2", "Charm3"], item, sessionSeqMap);
+    }
+    if (t === "Jewel") {
+      const jSlots = activeSlotsList.filter(s => /^Jewel\s+/i.test(s));
+      return pickMultiSlot(jSlots, item, sessionSeqMap);
+    }
+    return t;
   }
 
   function autoEquipFromScan(raw) {
     const item = parsePoE2Item(raw);
-    if (!item || !item.slot) return;
-    let target = item.slot;
-    if (target === "Ring") {
-      const r1 = state.equippedGear.Ring1;
-      target = (!r1 || r1.raw === item.raw) ? "Ring1" : "Ring2";
+    if (!item) return;
+    // CRITICAL-3 fix: F6 Scan Mode also auto-syncs carved Skill/Support/Spirit Gems directly into PoB2 Skills!
+    if (/^gem$/i.test(item.rarity) && !/uncut/i.test(item.itemClass || "")) {
+      postPobSkills({ parseGemRaw: raw }, `Scanned gem ${item.name}`);
+      return;
     }
+    const target = resolveAutoSlotKey(item, scanSessionSeq);
+    if (!target) return;
     equipToSlot(item, target, true);
     const cnt = Object.keys(state.equippedGear).length;
-    item.headline = `Equipped [${cnt}/10] → ${target}`;
+    item.headline = `Equipped [${cnt} slots] → ${target}`;
     item.detail = `${item.displayName}${item.tags.length ? " · " + item.tags.slice(0, 2).join(" · ") : ""}`;
     item.verdictColor = "#34d399";
     state.lastEvaluated = item;
     lastItemAlertUntil = Date.now() + 7000;
-    saveState(); renderGear(); updateTreeLiveBanner(); syncHud();
+    saveState(); renderGear(); updateTreeLiveBanner(); syncHud(); schedulePobResync(250);
   }
 
   function importRecentLoadout(onlyMissing = false) {
@@ -3570,13 +7303,13 @@
       if (!onlyMissing) showToast("Press F6 in PoE 2 and hover equipped gear with Ctrl+C.");
       return;
     }
+    const importSeq = onlyMissing ? null : new Map();
     let count = 0;
     for (const entry of [...recent].reverse()) {
       if (!entry || !entry.raw) continue;
       const item = parsePoE2Item(entry.raw);
-      if (!item || !item.slot) continue;
-      let target = item.slot;
-      if (target === "Ring") target = (!state.equippedGear.Ring1 || state.equippedGear.Ring1.raw === item.raw) ? "Ring1" : "Ring2";
+      const target = resolveAutoSlotKey(item, importSeq);
+      if (!item || !target) continue;
       const ex = state.equippedGear[target];
       const isSample = ex && ex.name === "Rust Fang" && ex.ilvl === 10;
       if (!onlyMissing || !ex || isSample) {
@@ -3586,7 +7319,7 @@
       }
     }
     if (count > 0) {
-      saveState(); renderGear(); syncHud();
+      saveState(); renderGear(); syncHud(); schedulePobResync(250);
       if (!onlyMissing) showToast(`Imported ${count} equipped slots`);
     }
   }
@@ -3594,19 +7327,73 @@
   // =========================================================================
   // SKILLS, ZONE, LIVE BOSS BANNER, ACTS, TELEMETRY & HUD SYNC
   // =========================================================================
+  // Phase 0 Fix #3: Auto-mark LEVEL_UPGRADE_ROADMAP items as done when gem is already present in pobSkillsDraft!
+  function getEquippedGemNameSet() {
+    const names = new Set();
+    const src = (Array.isArray(pobSkillsDraft) && pobSkillsDraft.length)
+      ? pobSkillsDraft
+      : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills : []);
+    for (const grp of src) {
+      if (!grp || grp.enabled === false) continue;
+      for (const gm of (grp.gems || [])) {
+        if (!gm || gm.enabled === false || !gm.name) continue;
+        names.add(String(gm.name).trim().toLowerCase());
+      }
+    }
+    return names;
+  }
+
+  const ROADMAP_GEM_MATCHERS = {
+    up_14_rapid: ["rapid shot"],
+    up_14_galv: ["galvanic rounds", "shockburst rounds"],
+    up_14_hot: ["herald of thunder"],
+    up_20_fc: ["fresh clip", "rapid clip"],
+    up_22_vm: ["voltaic mark"],
+    up_31_shockburst: ["shockburst shards", "galvanic shards"],
+    up_31_wind: ["wind dancer"],
+    up_41_reload: ["emergency reload"],
+    up_45_t4: ["rapid attacks ii", "lightning exposure"],
+    up_58_charge: ["charge regulation", "charge infusion"],
+    up_65_t5: ["double barrel iii", "close combat ii", "elemental confluence"]
+  };
+
+  function isRoadmapItemAutoDone(it, equippedGemSet = null) {
+    if (!it) return false;
+    const set = equippedGemSet || getEquippedGemNameSet();
+    if (!set.size) return false;
+    const known = ROADMAP_GEM_MATCHERS[it.id];
+    if (known && known.some(k => set.has(k))) return true;
+    // Generic matcher for community guide packs (`Cut <Gem>` or exact gem names in `head`)
+    if (it.kind === "skill" || it.kind === "support" || it.kind === "spirit") {
+      const headLow = String(it.head || "").toLowerCase();
+      for (const gName of set) {
+        if (gName.length >= 5 && headLow.includes(gName)) return true;
+      }
+    }
+    return false;
+  }
+
   function renderLevelUpgradeRoadmap() {
     const listEl = document.getElementById("levelUpgradeList");
     const duePill = document.getElementById("upgradeDuePill");
     const tabPip = document.getElementById("skillsDueBadge");
     if (!listEl) return;
 
+    // Gate #5 C2: Never show Mercenary due-badge count when a non-Mercenary class or PoB2 import is active (unless custom guide pack has roadmap)!
+    if (!isArcMercBuild() && !isCustomGuidePackActive()) {
+      if (tabPip) tabPip.style.display = "none";
+      if (!showNonMercGuideRef) return;
+    }
+
     const lvl = state.level || 1;
     const filter = state.upgradeFilter || "due";
+    const eqGemSet = getEquippedGemNameSet();
+    const isItemDone = (it) => !!state.checkedUpgrades[it.id] || isRoadmapItemAutoDone(it, eqGemSet);
     const dueItems = [];
     const currentTierDue = [];
     for (const tier of LEVEL_UPGRADE_ROADMAP) {
       for (const it of tier.items) {
-        if (lvl >= tier.minLvl && !state.checkedUpgrades[it.id]) {
+        if (lvl >= tier.minLvl && !isItemDone(it)) {
           dueItems.push(it);
           if (lvl <= tier.maxLvl) currentTierDue.push(it);
         }
@@ -3644,13 +7431,13 @@
     }
     const tickPastBtn = document.getElementById("tickPastUpgradesBtn");
     if (tickPastBtn) {
-      const hasUntickedPast = LEVEL_UPGRADE_ROADMAP.some(t => t.maxLvl < lvl && t.items.some(it => !state.checkedUpgrades[it.id]));
+      const hasUntickedPast = LEVEL_UPGRADE_ROADMAP.some(t => t.maxLvl < lvl && t.items.some(it => !isItemDone(it)));
       tickPastBtn.style.display = hasUntickedPast ? "inline-flex" : "none";
     }
 
     let tiersToShow = LEVEL_UPGRADE_ROADMAP.filter(t => {
       if (filter === "upcoming") return t.minLvl > lvl;
-      if (filter === "due") return lvl >= t.minLvl && t.items.some(it => !state.checkedUpgrades[it.id]);
+      if (filter === "due") return lvl >= t.minLvl && t.items.some(it => !isItemDone(it));
       return true;
     });
     // In "Due Now", put the current active level bracket at the VERY TOP so the popup you just got is front-and-center!
@@ -3673,7 +7460,7 @@
     listEl.innerHTML = tiersToShow.map(tier => {
       const isCurrent = lvl >= tier.minLvl && lvl <= tier.maxLvl;
       const isUpcoming = lvl < tier.minLvl;
-      const allDone = tier.items.every(it => !!state.checkedUpgrades[it.id]);
+      const allDone = tier.items.every(it => isItemDone(it));
       const badgeHtml = isCurrent
         ? `<span class="pill pill-amber pill-xs">NEW AT YOUR LEVEL (Lvl ${lvl})</span>`
         : isUpcoming
@@ -3692,15 +7479,17 @@
         </div>
         <div class="up-items">
           ${tier.items.map(it => {
-            const checked = !!state.checkedUpgrades[it.id];
+            const autoDone = isRoadmapItemAutoDone(it, eqGemSet);
+            const checked = !!state.checkedUpgrades[it.id] || autoDone;
             return `<label class="up-row ${checked ? "done" : ""}">
               <input type="checkbox" data-upid="${escHtml(it.id)}" ${checked ? "checked" : ""} />
               <div class="up-row-body">
                 <div class="up-row-head">
                   <span class="up-tag ${escHtml(it.kind)}">${escHtml(TAG_LABEL[it.kind] || it.kind)}</span>
                   <span>${escHtml(it.head)}</span>
+                  ${autoDone ? `<span class="pill pill-green pill-xs" title="Auto-detected in your live PoB2 Skills">${ico("check")} Auto</span>` : ""}
                 </div>
-                <div class="up-row-note">${escHtml(it.note)}</div>
+                <div class="up-row-note">${formatSafeGuideText(it.note)}</div>
               </div>
             </label>`;
           }).join("")}
@@ -3717,26 +7506,1146 @@
     });
   }
 
-  function renderSkillsAndZone(overrideKey = null) {
+  function swapEleArmamentToEfficiency(tierName = null) {
+    const groups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [];
+    if (!groups.length) {
+      showToast("Wait for PoB2 skills to load before swapping supports.");
+      return;
+    }
+    const curLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const targetEff = tierName || (curLvl >= 45 ? "Efficiency II" : "Efficiency I");
+    let gi = groups.findIndex(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""));
+    if (gi < 0) gi = groups.findIndex(g => g.enabled !== false && g.role === "clear");
+    if (gi < 0) gi = 0;
+    const grp = groups[gi];
+    if (!grp || !Array.isArray(grp.gems) || !grp.gems.length) return;
+    const leadName = grp.gems[0].name || grp.label || "Main Skill";
+    const existingEffIdx = grp.gems.findIndex((gm, idx) => idx > 0 && /^efficiency\b/i.test(gm.name || ""));
+    const eleIdx = grp.gems.findIndex((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+    let actionMsg = "";
+    if (existingEffIdx > 0) {
+      const oldName = grp.gems[existingEffIdx].name;
+      if (oldName.toLowerCase() === targetEff.toLowerCase()) {
+        showToast(`${targetEff} is already socketed on ${leadName}.`);
+        return;
+      }
+      grp.gems[existingEffIdx].name = targetEff;
+      actionMsg = `Upgraded ${oldName} → ${targetEff} on ${leadName}`;
+    } else if (eleIdx > 0) {
+      const oldName = grp.gems[eleIdx].name;
+      grp.gems[eleIdx].name = targetEff;
+      actionMsg = `Swapped ${oldName} → ${targetEff} on ${leadName}`;
+    } else if (grp.gems.length < 6) {
+      grp.gems.push({ name: targetEff, level: 1, quality: 0, enabled: true, count: 1 });
+      actionMsg = `Linked ${targetEff} → ${leadName}`;
+    } else {
+      const oldName = grp.gems[grp.gems.length - 1].name;
+      grp.gems[grp.gems.length - 1].name = targetEff;
+      actionMsg = `Swapped ${oldName} → ${targetEff} on ${leadName}`;
+    }
+    const cleaned = groups
+      .map(g => ({ ...g, label: (g.gems && g.gems[0] && g.gems[0].name) || g.label || "", gems: (g.gems || []).filter(gm => (gm.name || "").trim().length > 0) }))
+      .filter(g => g.gems.length > 0);
+    postPobSkills({ skills: cleaned }, actionMsg);
+  }
+
+  function renderPobSkillsManager(forceRender = false) {
+    const body = document.getElementById("pobSkillsBody");
+    const pill = document.getElementById("pobSkillsStatusPill");
+    const autoBadge = document.getElementById("skillsAutoSyncBadge");
+    const hint = document.getElementById("pobSkillsSummaryHint");
+    if (!body) return;
+
+    const groups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [];
+    const syncSkillsStatusPill = () => {
+      if (pill) {
+        if (pobSkillsFreshScan) {
+          pill.className = "pill pill-amber pill-xs";
+          pill.textContent = "Ready to Scan Real Gems";
+        } else if (pobSkillsCustomActive) {
+          pill.className = "pill pill-blue pill-xs";
+          pill.textContent = "Custom Real Gems Active";
+        } else {
+          pill.className = "pill pill-green pill-xs";
+          pill.textContent = "Synced from Build";
+        }
+      }
+      if (autoBadge) {
+        if (pobSkillsLoading) {
+          autoBadge.className = "pill pill-amber pill-xs";
+          autoBadge.textContent = "Syncing…";
+        } else {
+          autoBadge.className = "pill pill-green pill-xs";
+          autoBadge.textContent = "Auto-synced";
+        }
+      }
+    };
+    syncSkillsStatusPill();
+    if (hint) {
+      const clearGrp = groups.find(g => g.role === "clear") || groups[0];
+      const leadGem = clearGrp && clearGrp.gems && clearGrp.gems[0];
+      hint.textContent = leadGem
+        ? `${leadGem.name} (Lv ${leadGem.level || "auto"}${leadGem.quality ? ` / ${leadGem.quality}%` : ""}) · ${groups.length} skill groups`
+        : "Edit gem levels, quality, weapon sets, or paste Ctrl+C gems";
+    }
+
+    // MEDIUM-7 fix: do NOT tear down DOM / steal focus during background renderAll() while user is typing inside!
+    const existingPaste = document.getElementById("pasteGemRawInput");
+    if (existingPaste) pobPasteGemDraft = existingPaste.value;
+    if (!forceRender && document.activeElement && body.contains(document.activeElement)) {
+      return;
+    }
+
+    // Sync sleek glass header Clear All / Reset to Guide buttons
+    const hdrClearBtn = document.getElementById("clearScanSkillsBtn");
+    const hdrResetBtn = document.getElementById("resetPobSkillsBtn");
+    if (hdrClearBtn) {
+      hdrClearBtn.disabled = !!pobSkillsLoading;
+      hdrClearBtn.onclick = (e) => {
+        const doClear = () => postPobSkills({ clearForScan: true }, "Cleared all skills — add your real gems using the picker below or F6 Ctrl+C!");
+        if (groups.length > 0 && !pobSkillsFreshScan) {
+          confirmTwice(e.currentTarget, "Clear All", doClear);
+        } else {
+          doClear();
+        }
+      };
+    }
+    if (hdrResetBtn) {
+      hdrResetBtn.style.display = (pobSkillsCustomActive || pobSkillsFreshScan) ? "inline-flex" : "none";
+      hdrResetBtn.disabled = !!pobSkillsLoading;
+      hdrResetBtn.onclick = (e) => confirmTwice(e.currentTarget, "Reset to Guide", () => postPobSkills({ reset: true }, "Reset skills to guide build"));
+    }
+
+    if (!pobEngineStatus.ready && !groups.length) {
+      body.innerHTML = `<div class="muted" style="font-size:12px;">Waiting for embedded Path of Building 2 engine to load active skills…</div>`;
+      renderSkillsInspectorRail({
+        groups: [],
+        spInfo: getStrictSpiritInfo(pobSheet),
+        manaInfo: getManaSustainInfo(pobSheet),
+        clearNameForMana: "Main Skill",
+        curLvl: Number(state.level || 1),
+        hasEff1: false,
+        hasEff2: false,
+        hotIdx: -1,
+        hasClarityOnHot: false
+      });
+      return;
+    }
+    if (pobEngineStatus.ready && !pobGemCatalog.length && !pobGemCatalogLoading) {
+      fetchPobGemCatalog(false);
+    }
+
+    const activeCatalogCnt = pobGemCatalog.filter(g => !g.isSupport).length;
+    const supportCatalogCnt = pobGemCatalog.filter(g => g.isSupport).length;
+    const defaultGemLvl = Math.max(1, Math.min(20, Math.floor(((state.level || 1) + 4) / 4)));
+    const curLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const arcMerc = isArcMercBuild();
+
+    // Build guide target map by canonical PoE 2 1.0 skill name (when ARC Mercenary build is active)
+    const guideTargetsByName = new Map();
+    const guideOrderedSkills = [];
+    if (arcMerc && liveBuildData && liveBuildData.ok && Array.isArray(liveBuildData.skills)) {
+      const SK_PRIO = {
+        SkillGemRapidShot: { rank: 1, keyHint: "RMB", role: "clear" },
+        SkillGemGalvanicShards: { rank: 2, keyHint: "E", role: "boss" },
+        SkillGemShockburstRounds: { rank: 3, keyHint: "Q", role: "" },
+        SkillGemVoltaicMark: { rank: 4, keyHint: "W", role: "" },
+        SkillGemEmergencyReload: { rank: 5, keyHint: "R", role: "" },
+        SkillGemHeraldOfThunder: { rank: 6, keyHint: "30 Sp", role: "buff" },
+        SkillGemWindDancer: { rank: 7, keyHint: "30 Sp", role: "buff" },
+        SkillGemCombatFrenzy: { rank: 8, keyHint: "30 Sp", role: "buff" },
+        SkillGemChargeInfusion: { rank: 9, keyHint: "30 Sp", role: "buff" },
+        SkillGemAscendancyVirtuousBarrier: { rank: 10, keyHint: "0 Sp", role: "buff" },
+      };
+      for (const sk of liveBuildData.skills) {
+        if (curLvl < sk.minLevel || curLvl > sk.maxLevel) continue;
+        const kid = String(sk.id || "").split("/").pop();
+        if (curLvl >= 14 && /PermafrostBolts|FragmentationRounds|FrostBomb/.test(kid)) continue;
+        const cname = prettyGemName(sk.id);
+        const targetSups = (sk.supports || [])
+          .filter(sp => curLvl >= sp.minLevel && curLvl <= sp.maxLevel)
+          .map(sp => ({ name: prettyGemName(sp.id), minLevel: sp.minLevel, note: stripBuildMarkup(sp.text) }));
+        const entry = {
+          name: cname,
+          keyHint: (SK_PRIO[kid] && SK_PRIO[kid].keyHint) || "",
+          role: (SK_PRIO[kid] && SK_PRIO[kid].role) || "",
+          rank: (SK_PRIO[kid] && SK_PRIO[kid].rank) || 50,
+          supports: targetSups
+        };
+        guideTargetsByName.set(cname.toLowerCase(), entry);
+        guideOrderedSkills.push(entry);
+      }
+      guideOrderedSkills.sort((a, b) => a.rank - b.rank);
+    }
+
+    // Tally live equipped support colors (for Gemling Gem Studded / Integrated Efficiency)
+    let cntG = 0, cntR = 0, cntB = 0;
+    const equippedLeadNames = new Set();
+    for (const grp of groups) {
+      const gems = Array.isArray(grp.gems) ? grp.gems : [];
+      if (gems[0] && gems[0].name) equippedLeadNames.add(gems[0].name.toLowerCase());
+      if (grp.enabled === false) continue;
+      for (const sp of gems.slice(1)) {
+        if (!sp || !sp.name || sp.enabled === false) continue;
+        const oc = gemColorOrbClass(sp.name);
+        if (oc === "orb-r") cntR++;
+        else if (oc === "orb-b") cntB++;
+        else cntG++;
+      }
+    }
+
+    // Strict PoE 2 Spirit headroom + Real Mana/s sustain
+    const spInfo = getStrictSpiritInfo(pobSheet);
+    const spiritTotal = spInfo.total;
+    const spiritFree = spInfo.free;
+    const spiritUsed = spInfo.used;
+    const spiritPct = spiritTotal > 0 ? Math.min(100, Math.round((spiritUsed / spiritTotal) * 100)) : (spiritUsed > 0 ? 100 : 0);
+    const spiritOver = spInfo.overcap;
+    const clearDpsVal = Number((pobSheet && pobSheet.metrics && pobSheet.metrics.combinedDps) || 0);
+    const bossInfo = getBossDpsInfo(pobSheet);
+    const bossDpsVal = bossInfo ? bossInfo.dps : Number((pobSheet && pobSheet.bossDps) || 0);
+    const apsVal = Number((pobSheet && pobSheet.metrics && pobSheet.metrics.speed) || 0);
+    const manaInfo = getManaSustainInfo(pobSheet);
+    const clearGrpForMana = groups.find(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""))
+      || groups.find(g => g.enabled !== false && g.role === "clear")
+      || groups[0];
+    const clearNameForMana = (pobSheet && pobSheet.clearSkillName)
+      || (clearGrpForMana && clearGrpForMana.gems && clearGrpForMana.gems[0] && clearGrpForMana.gems[0].name)
+      || "Main Skill";
+    const clearGems = (clearGrpForMana && Array.isArray(clearGrpForMana.gems)) ? clearGrpForMana.gems : [];
+    const hasEleArm = clearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+    const hasEff1 = clearGems.some((gm, idx) => idx > 0 && /^efficiency\s+i$/i.test((gm.name || "").trim()));
+    const hasEff2 = clearGems.some((gm, idx) => idx > 0 && /^efficiency\s+ii$/i.test((gm.name || "").trim()));
+    const hotIdx = groups.findIndex(g => g.gems && g.gems[0] && /herald of thunder/i.test(g.gems[0].name || ""));
+    const hasClarityOnHot = hotIdx >= 0 && (groups[hotIdx].gems || []).some(gm => /clarity/i.test(gm.name || ""));
+
+    const gemBaseFamily = (nm) => {
+      const lo = String(nm || "").trim().toLowerCase();
+      if (lo === "rapid clip" || lo === "fresh clip") return "fresh clip";
+      if (lo === "elemental confluence" || lo.startsWith("elemental armament")) return "elemental armament";
+      return lo.replace(/\s+(i|ii|iii|iv|v)$/i, "").trim();
+    };
+
+    const missingGuideSkills = showGuideTargetsInGPanel
+      ? guideOrderedSkills.filter(g => !equippedLeadNames.has(g.name.toLowerCase()))
+      : [];
+
+    const renderTierBadge = (gemName) => {
+      const meta = lookupGemMeta(gemName);
+      if (!meta || !meta.tier) return "";
+      const isLate = meta.isSupport && meta.tier >= 4 && curLvl < 55;
+      return `<span class="poe2-sup-tier ${isLate ? "late" : ""}" title="${isLate ? `Tier ${meta.tier} Uncut Support Gem (drops late Act 4 / Endgame)` : `Uncut Support Gem Tier ${meta.tier}`}">T${meta.tier}</span>`;
+    };
+
+    // Real Mana/s Header Strip HTML
+    let manaHeaderHtml = "";
+    if (manaInfo && (manaInfo.burn > 0 || manaInfo.rec > 0)) {
+      const isOom = manaInfo.burn > 0 && manaInfo.net < 0;
+      const netSigned = `${manaInfo.net >= 0 ? "+" : ""}${manaInfo.net.toFixed(1)}/s`;
+      const swapTargetTier = curLvl >= 45 ? "Efficiency II" : "Efficiency I";
+      const swapPctLbl = curLvl >= 45 ? "-40%" : "-30%";
+      const showSwapBtn = isOom && !hasEff2 && (!hasEff1 || curLvl >= 45);
+      const swapBtnText = hasEff1 && curLvl >= 45
+        ? `Upgrade Efficiency I → Efficiency II (-40%)`
+        : (hasEleArm ? `Swap Ele Armament → ${swapTargetTier} (${swapPctLbl})` : `Socket ${swapTargetTier} (${swapPctLbl})`);
+      manaHeaderHtml = `
+        <div class="poe2-mana-header-strip ${isOom ? "mana-oom" : "mana-ok"}">
+          <div>
+            <b style="color:${isOom ? "var(--crimson)" : "var(--sage)"};">${escHtml(clearNameForMana)} Burn: ${manaInfo.burn.toFixed(1)}/s</b>
+            <span class="muted"> vs </span>
+            <b>Boss Recovery: ${manaInfo.rec.toFixed(1)}/s</b>
+            <span class="dim num"> (Regen ${manaInfo.regen.toFixed(1)} + Leech ${manaInfo.leech.toFixed(1)})</span>
+            <span class="pill ${isOom ? "pill-red" : "pill-green"} pill-xs num" style="margin-left:6px;">Net ${netSigned}</span>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            ${showSwapBtn ? `<button id="swapEffQuickBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTargetTier)}" title="Replaces Elemental Armament in-place on ${escHtml(clearNameForMana)} (never pushes an extra socket!)">${escHtml(swapBtnText)}</button>` : ""}
+            ${isOom && curLvl >= 45 && !hasEff1 && !hasEff2 ? `<button type="button" class="btn btn-sm pg-swap-eff" data-tier="Efficiency I">Efficiency I (-30%)</button>` : ""}
+            ${isOom && arcMerc && hotIdx >= 0 && !hasClarityOnHot && spiritFree >= 10 ? `<button type="button" class="btn btn-sm pg-mana-quick" data-gi="${hotIdx}" data-gname="Clarity I">+ Clarity I (+10 Sp)</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
+
+    body.innerHTML = `
+      <div class="poe2-g-topbar">
+        <div class="poe2-spirit-meter" title="${escHtml(spInfo.warning || "Live strict Spirit reservation from embedded Path of Building 2")}">
+          <span class="poe2-spirit-orb">S</span>
+          <div>
+            <div style="font-weight:700;color:${spiritOver ? "var(--crimson)" : (spInfo.zeroHeadroom ? "var(--gold-bright)" : "var(--gold-bright)")};line-height:1.1;">
+              Spirit: ${spiritUsed} / ${spiritTotal}
+              <span class="muted" style="font-weight:500;">(${spiritOver ? `${spiritFree} OVERCAP!` : `${spiritFree} free`})</span>
+              ${spInfo.zeroHeadroom ? `<span class="pill pill-amber pill-xs" style="margin-left:4px;font-size:9.5px;">0 headroom — don't add mult supports!</span>` : ""}
+              ${spiritOver ? `<span class="pill pill-red pill-xs" style="margin-left:4px;font-size:9.5px;">Buff Disabled!</span>` : ""}
+            </div>
+            <div class="poe2-spirit-bar" style="margin-top:3px;"><div class="poe2-spirit-fill ${spiritOver ? "over" : ""}" style="transform:scaleX(${(spiritPct / 100).toFixed(4)});"></div></div>
+          </div>
+        </div>
+        <div class="poe2-color-tally" title="${arcMerc ? "Equipped active support colors — Gemling 'Gem Studded' requires Green ≥ Red &amp; Blue for 40% less firing move penalty" : "Equipped active support gem color tally"}">
+          <span class="dim" style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;">Supports:</span>
+          <span class="ct-item" style="color:var(--sage);"><span class="socket-orb orb-g"></span>${cntG}</span>
+          <span class="ct-item" style="color:var(--crimson);"><span class="socket-orb orb-r"></span>${cntR}</span>
+          <span class="ct-item" style="color:var(--cyan);"><span class="socket-orb orb-b"></span>${cntB}</span>
+          ${arcMerc ? `<span class="pill ${cntG >= cntR && cntG >= cntB && cntG > 0 ? "pill-green" : "pill-amber"} pill-xs" style="font-size:9.5px;">${cntG >= cntR && cntG >= cntB && cntG > 0 ? `${ico("check")} Green Dominant` : "Add Green"}</span>` : ""}
+        </div>
+        ${arcMerc ? `<label class="pob-cfg-inline" style="font-size:11px;cursor:pointer;" title="Overlay missing PoE 2 1.0 build guide supports as clickable ghost sockets right on each row">
+          <input type="checkbox" id="toggleGuideTargetsG" ${showGuideTargetsInGPanel ? "checked" : ""} /> Show 1.0 Guide Targets
+        </label>` : ""}
+      </div>
+
+      ${manaHeaderHtml}
+
+      <div class="gem-picker-bar">
+        <div class="gem-picker-wrap">
+          <input id="addSkillPickerInput" type="text" class="gem-picker-input" autocomplete="off" spellcheck="false"
+            placeholder="+ Cut / Add Skill or Spirit Gem (${activeCatalogCnt || "all"} PoE 2 1.0 gems)…" aria-label="Search and add Skill or Spirit Gem" />
+          <div id="addSkillPickerMenu" class="gem-picker-menu" style="display:none;" role="listbox"></div>
+        </div>
+      </div>
+
+      ${pobSkillsFreshScan ? `<div class="subbox" style="margin-bottom:10px;border-color:var(--sage);background:var(--sage-bg);color:var(--sage-bright);font-size:12px;">
+        <b>Clean Slate Ready:</b> Search &amp; pick your real <b>Skill / Spirit Gems</b> above (or press <b>Ctrl+C</b> on Skill Gems in PoE 2's <b>G</b> panel while <b>F6</b> is ON), then click any ghost socket or <b>+ Add Support…</b> to link supports!
+      </div>` : ""}
+
+      <div class="poe2-g-rows">
+        ${(() => {
+          if (!groups.length) {
+            return `<div class="subbox muted" style="text-align:center;font-size:12px;">0 real skills added yet — search &amp; pick a Skill Gem above, or press <b>Ctrl+C</b> on a Skill Gem in PoE 2!</div>`;
+          }
+          const icons = window.ICONS || window.ARC_ICONS || {};
+          const rowHtmlArr = groups.map((grp, gi) => {
+            const allGems = Array.isArray(grp.gems) ? grp.gems : [];
+            const lead = allGems[0] || { name: "", level: defaultGemLvl, quality: 0, enabled: true };
+            const sups = allGems.slice(1);
+            const leadOrb = gemColorOrbClass(lead.name);
+            const accentCls = leadOrb === "orb-r" ? "accent-r" : (leadOrb === "orb-b" ? "accent-b" : "accent-g");
+            const leadMeta = lookupGemMeta(lead.name);
+            const isPersistentBuff = !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(lead.name) > 0;
+            if (skillsViewFilter === "active" && isPersistentBuff) return "";
+            if (skillsViewFilter === "buffs" && !isPersistentBuff) return "";
+            if (skillsSearchQuery) {
+              const sq = skillsSearchQuery.toLowerCase();
+              const matchLead = (lead.name || "").toLowerCase().includes(sq);
+              const matchSup = sups.some(s => (s.name || "").toLowerCase().includes(sq));
+              if (!matchLead && !matchSup) return "";
+            }
+            const baseBuffSp = isPersistentBuff ? getBaseSpiritCostForSkillName(lead.name) : 0;
+            const guideMatch = showGuideTargetsInGPanel ? guideTargetsByName.get((lead.name || "").toLowerCase()) : null;
+            const targetSups = (guideMatch && guideMatch.supports) || [];
+            const targetSupNames = new Set(targetSups.map(s => s.name.toLowerCase()));
+            const targetByFamily = new Map(targetSups.map(s => [gemBaseFamily(s.name), s]));
+            const equippedSupNames = new Set(sups.map(s => (s.name || "").toLowerCase()));
+            const equippedFamilies = new Set(sups.map(s => gemBaseFamily(s.name)));
+            const missingTargetSups = targetSups.filter(s => !equippedSupNames.has(s.name.toLowerCase()) && !equippedFamilies.has(gemBaseFamily(s.name)));
+            const wsNum = Number(grp.weaponSet || 0);
+            const statChip = grp.role === "clear" && clearDpsVal > 0
+              ? `<span class="pill pill-green pill-xs num">${Math.round(clearDpsVal).toLocaleString()} DPS · ${apsVal.toFixed(1)} APS</span>`
+              : (grp.role === "boss" && bossDpsVal > 0
+                ? `<span class="pill pill-red pill-xs num" title="${escHtml((bossInfo && bossInfo.tip) || "")}">${Math.round(bossDpsVal).toLocaleString()} Boss${bossInfo && bossInfo.sub ? ` (${escHtml(bossInfo.sub)})` : ""}</span>`
+                : (isPersistentBuff
+                  ? `<span class="pill pill-blue pill-xs">${grp.enabled !== false ? `Spirit ON (${baseBuffSp})` : "Spirit OFF"}</span>`
+                  : ""));
+            const emblemInner = typeof icons.skillEmblem === "function"
+              ? icons.skillEmblem(lead.name || grp.role || "default")
+              : `<span>${escHtml((lead.name || "?").slice(0, 2).toUpperCase())}</span>`;
+
+            const slotsHtml = [];
+            sups.forEach((gm, si) => {
+              const gmi = si + 1;
+              const fam = gemBaseFamily(gm.name);
+              const famTarget = targetByFamily.get(fam);
+              const isExactTarget = targetSupNames.has((gm.name || "").toLowerCase());
+              const isFamilyUpgrade = !isExactTarget && famTarget && famTarget.name.toLowerCase() !== (gm.name || "").toLowerCase();
+              const isTargetHit = isExactTarget || isFamilyUpgrade;
+              if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar"></span>`);
+              slotsHtml.push(`<span class="poe2-sup-slot filled ${isTargetHit ? "matched" : ""} ${gm.enabled === false ? "is-off" : ""}" title="${isExactTarget ? "Matches PoE 2 1.0 Guide Target" : (isFamilyUpgrade ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops (cannot equip both tiers at once)` : "Custom equipped support")} · Click × to unsocket">
+                <span class="socket-orb ${gemColorOrbClass(gm.name)}"></span>
+                <span class="poe2-sup-name">${escHtml(gm.name)}</span>
+                ${renderTierBadge(gm.name)}
+                ${isExactTarget ? `<span class="poe2-sup-check" title="Matches build guide">${ico("check")}</span>` : ""}
+                ${isFamilyUpgrade ? `<button type="button" class="poe2-sup-tier late pg-upgrade-sup" data-gi="${gi}" data-gmi="${gmi}" data-gname="${escHtml(famTarget.name)}" style="cursor:pointer;" title="Replace ${escHtml(gm.name)} with ${escHtml(famTarget.name)} once you cut it in-game">↑ ${escHtml(famTarget.name)}</button>` : ""}
+                <button type="button" class="gem-sup-rm pg-del" data-gi="${gi}" data-gmi="${gmi}" aria-label="Remove ${escHtml(gm.name)}">×</button>
+              </span>`);
+            });
+            const maxShowSlots = Math.max(5, sups.length);
+            const ghostsToShow = missingTargetSups.slice(0, Math.max(0, maxShowSlots - sups.length));
+            ghostsToShow.forEach((gt) => {
+              if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
+              const extraSp = isPersistentBuff ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+              const spiritLocked = isPersistentBuff && extraSp.total > 0 && extraSp.total > spiritFree;
+              if (spiritLocked) {
+                slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost spirit-locked" disabled title="Needs +${extraSp.total} Spirit headroom — socketing at ${spiritFree} headroom disables this buff!">
+                  <span class="socket-orb ${gemColorOrbClass(gt.name)}" style="opacity:.45;"></span>
+                  <span class="poe2-sup-name">${escHtml(gt.name)}</span>
+                  <span class="spirit-lock-tag">${ico("lockSm")} +${extraSp.total} Sp</span>
+                </button>`);
+              } else {
+                slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${escHtml(gt.name)}" title="Guide target: ${escHtml(gt.note || gt.name)}${extraSp.total > 0 ? ` (+${extraSp.total} Spirit)` : ""} — Click to slot into ${escHtml(lead.name)} once you have it in-game!">
+                  <span class="socket-orb ${gemColorOrbClass(gt.name)}" style="opacity:.75;"></span>
+                  <span class="poe2-sup-name">+ ${escHtml(gt.name)}</span>
+                  ${extraSp.total > 0 ? `<span class="poe2-sup-tier" title="Reserves +${extraSp.total} Spirit">+${extraSp.total}Sp</span>` : renderTierBadge(gt.name)}
+                </button>`);
+              }
+            });
+            const emptyCount = Math.max(0, 5 - sups.length - ghostsToShow.length);
+            for (let ei = 0; ei < emptyCount; ei++) {
+              if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
+              slotsHtml.push(`<span class="poe2-sup-slot empty" title="Open support socket — use the + Support search box">○</span>`);
+            }
+
+            return `
+            <div class="poe2-skill-row ${accentCls} ${grp.enabled === false ? "is-disabled" : ""}" data-skill-gi="${gi}" style="${pobSkillsLastGroup === gi ? "border-color:var(--sage);" : ""}">
+              <div class="poe2-skill-left">
+                <input type="checkbox" class="psg-en" data-gi="${gi}" ${grp.enabled !== false ? "checked" : ""} title="Enable / toggle this skill" />
+                <div class="poe2-gem-medallion ${leadOrb}" title="${escHtml(lead.name)} (${escHtml((leadMeta && leadMeta.tags) || "Skill Gem")})">
+                  ${emblemInner}
+                  <span class="poe2-gem-lvl-badge">L${Number(lead.level || 0) || "?"}</span>
+                </div>
+                <div class="poe2-skill-meta">
+                  <div class="poe2-skill-title-row">
+                    <span class="poe2-skill-title" title="${escHtml(lead.name)}">${escHtml(lead.name || "Unnamed Skill")}</span>
+                    ${guideMatch && guideMatch.keyHint ? `<span class="keycap" style="font-size:9px;padding:0 4px;">${escHtml(guideMatch.keyHint)}</span>` : ""}
+                  </div>
+                  <div class="poe2-skill-sub">
+                    <span>Lv <input type="number" min="0" max="40" class="poe2-mini-num pg-lvl" data-gi="${gi}" data-gmi="0" value="${Number(lead.level || 0)}" title="Gem level" /></span>
+                    <span>Q <input type="number" min="0" max="30" class="poe2-mini-num pg-qual" data-gi="${gi}" data-gmi="0" value="${Number(lead.quality || 0)}" title="Gem quality %" />%</span>
+                    <span class="poe2-ws-group" title="Weapon Set binding (I / II / Both)">
+                      <button type="button" class="poe2-ws-btn psg-ws-pill ${wsNum === 1 ? "active" : ""}" data-gi="${gi}" data-ws="1">I</button>
+                      <button type="button" class="poe2-ws-btn psg-ws-pill ${wsNum === 2 ? "active" : ""}" data-gi="${gi}" data-ws="2">II</button>
+                      <button type="button" class="poe2-ws-btn psg-ws-pill ${wsNum === 0 ? "active" : ""}" data-gi="${gi}" data-ws="0">I+II</button>
+                    </span>
+                  </div>
+                  <div class="poe2-skill-sub">
+                    <select class="pob-cfg-select psg-role" data-gi="${gi}" title="Skill role" style="font-size:10px;padding:1px 4px;">
+                      <option value="clear" ${grp.role === "clear" ? "selected" : ""}>Clear (Main)</option>
+                      <option value="boss" ${grp.role === "boss" ? "selected" : ""}>Boss</option>
+                      <option value="buff" ${grp.role === "buff" ? "selected" : ""}>Spirit Buff</option>
+                      <option value="" ${!["clear", "boss", "buff"].includes(grp.role) ? "selected" : ""}>Utility</option>
+                    </select>
+                    ${statChip}
+                  </div>
+                </div>
+              </div>
+              <div class="poe2-socket-strip">
+                ${slotsHtml.join("")}
+                ${allGems.length < 10 ? `<div class="gem-picker-wrap compact" style="margin-left:8px;flex:0 1 165px;min-width:135px;">
+                  <input type="text" class="gem-picker-input add-sup-picker-input" data-gi="${gi}" autocomplete="off" spellcheck="false"
+                    placeholder="+ Support (${supportCatalogCnt || "search"})…" aria-label="Search and add support gem for ${escHtml(lead.name)}" />
+                  <div class="gem-picker-menu add-sup-picker-menu" data-gi="${gi}" style="display:none;" role="listbox"></div>
+                </div>` : ""}
+                <div class="poe2-row-actions">
+                  <button type="button" class="btn btn-sm btn-ghost psg-del-grp" data-gi="${gi}" title="Remove entire skill row" aria-label="Remove skill group">×</button>
+                </div>
+              </div>
+            </div>`;
+          }).filter(Boolean);
+          if (!rowHtmlArr.length) {
+            return `<div class="subbox muted" style="text-align:center;font-size:12px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
+              <span>No skills match the current filter${skillsSearchQuery ? ` ("${escHtml(skillsSearchQuery)}")` : ""}.</span>
+              <button id="skillsResetFilterBtn" type="button" class="btn btn-sm btn-ghost">Show All Skills</button>
+            </div>`;
+          }
+          return rowHtmlArr.join("");
+        })()}
+
+        ${missingGuideSkills.map(ms => `
+          <div class="poe2-skill-row is-ghost">
+            <div class="poe2-skill-left">
+              <div class="poe2-gem-medallion ${gemColorOrbClass(ms.name)}" style="opacity:.6;">
+                <span>+</span>
+              </div>
+              <div class="poe2-skill-meta">
+                <div class="poe2-skill-title-row">
+                  <span class="poe2-skill-title" style="color:#b8a582;">${escHtml(ms.name)}</span>
+                  <span class="pill pill-xs">Guide Target</span>
+                </div>
+                <div class="poe2-skill-sub">
+                  <span>Unlocked for Lv ${curLvl} · Not in your live gems yet</span>
+                </div>
+              </div>
+            </div>
+            <div class="poe2-socket-strip">
+              ${ms.supports.slice(0, 4).map((sp, i) => `
+                ${i > 0 ? `<span class="poe2-link-bar dimmed"></span>` : ""}
+                <span class="poe2-sup-slot ghost" style="pointer-events:none;opacity:.75;">
+                  <span class="socket-orb ${gemColorOrbClass(sp.name)}"></span>
+                  <span class="poe2-sup-name">${escHtml(sp.name)}</span>
+                  ${renderTierBadge(sp.name)}
+                </span>
+              `).join("")}
+              <div class="poe2-row-actions" style="margin-left:auto;">
+                <button type="button" class="btn btn-sm btn-brass pg-add-guide-skill" data-sname="${escHtml(ms.name)}" data-srole="${escHtml(ms.role)}">+ Add Skill</button>
+              </div>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+
+      <details style="margin-top:10px;">
+        <summary class="dim" style="font-size:11px;cursor:pointer;">Advanced: Paste raw Ctrl+C Gem text</summary>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;align-items:center;">
+          <textarea id="pasteGemRawInput" rows="2" class="mono-textarea" style="flex:1 1 220px;" placeholder="Paste a PoE 2 Ctrl+C Skill / Support / Spirit Gem here…">${escHtml(pobPasteGemDraft)}</textarea>
+          <select id="scanGemGroupSel" class="pob-cfg-select" aria-label="Target skill group">
+            <option value="">Target: Last Scanned / Auto</option>
+            ${groups.map((grp, gi) => `<option value="${gi}">Group #${gi + 1}: ${escHtml((grp.gems && grp.gems[0] ? grp.gems[0].name : grp.label) || `Group ${gi + 1}`)}</option>`).join("")}
+          </select>
+          <button id="scanGemRawBtn" class="btn btn-sm btn-green" type="button" ${pobSkillsLoading ? "disabled" : ""}>Scan Gem</button>
+        </div>
+      </details>
+    `;
+
+    const cleanDraftForSave = () => (Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [])
+      .map(g => ({ ...g, label: (g.gems && g.gems[0] && g.gems[0].name) || g.label || "", gems: (g.gems || []).filter(gm => (gm.name || "").trim().length > 0) }))
+      .filter(g => g.gems.length > 0);
+
+    const applyDraftNow = (toastMsg) => {
+      const cleaned = cleanDraftForSave();
+      if (!cleaned.length) {
+        postPobSkills({ clearForScan: true }, "Cleared all skills");
+      } else {
+        postPobSkills({ skills: cleaned }, toastMsg || "Updated PoB2 skills");
+      }
+    };
+
+    const wireGemPicker = (inp, menu, filterFn, onPick) => {
+      if (!inp || !menu) return;
+      let activeIdx = 0;
+      let matches = [];
+      const renderMenu = () => {
+        const q = inp.value.trim().toLowerCase();
+        const pool = pobGemCatalog.filter(filterFn);
+        if (!q) {
+          matches = pool.slice(0, 24);
+        } else {
+          const starts = [];
+          const contains = [];
+          for (const g of pool) {
+            const nl = g.name.toLowerCase();
+            if (nl.startsWith(q)) starts.push(g);
+            else if (nl.includes(q) || (g.tags && g.tags.toLowerCase().includes(q))) contains.push(g);
+          }
+          matches = [...starts, ...contains].slice(0, 24);
+        }
+        activeIdx = 0;
+        if (!matches.length) {
+          menu.innerHTML = `<div class="dim" style="padding:8px 10px;font-size:11px;">${pobGemCatalog.length ? "No matching PoE 2 gems" : "Loading PoE 2 gem database…"}</div>`;
+        } else {
+          menu.innerHTML = matches.map((g, i) => `
+            <button type="button" class="gem-picker-item ${i === 0 ? "active" : ""}" data-pidx="${i}">
+              <span class="gem-picker-item-left">
+                <span class="socket-orb orb-${escHtml(g.color || "w")}"></span>
+                <b>${escHtml(g.name)}</b>
+                ${g.isSpirit ? `<span class="pill pill-blue pill-xs" style="font-size:9px;padding:0 4px;">Spirit</span>` : ""}
+              </span>
+              <span class="gem-picker-item-meta">${g.tier ? `T${g.tier} · ` : ""}${escHtml(g.tags || g.gemType || "")}</span>
+            </button>
+          `).join("");
+          menu.querySelectorAll(".gem-picker-item").forEach(btn => {
+            btn.onmousedown = (ev) => {
+              ev.preventDefault();
+              const picked = matches[Number(btn.dataset.pidx)];
+              if (picked) {
+                inp.value = "";
+                menu.style.display = "none";
+                onPick(picked);
+              }
+            };
+          });
+        }
+        menu.style.display = "block";
+      };
+      inp.onfocus = renderMenu;
+      inp.oninput = renderMenu;
+      inp.onblur = () => { setTimeout(() => { menu.style.display = "none"; }, 140); };
+      inp.onkeydown = (ev) => {
+        if (ev.key === "ArrowDown" && matches.length) {
+          ev.preventDefault();
+          activeIdx = (activeIdx + 1) % matches.length;
+          menu.querySelectorAll(".gem-picker-item").forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+          const actEl = menu.querySelector(".gem-picker-item.active");
+          if (actEl) actEl.scrollIntoView({ block: "nearest" });
+        } else if (ev.key === "ArrowUp" && matches.length) {
+          ev.preventDefault();
+          activeIdx = (activeIdx - 1 + matches.length) % matches.length;
+          menu.querySelectorAll(".gem-picker-item").forEach((el, i) => el.classList.toggle("active", i === activeIdx));
+          const actEl = menu.querySelector(".gem-picker-item.active");
+          if (actEl) actEl.scrollIntoView({ block: "nearest" });
+        } else if (ev.key === "Enter" && matches.length) {
+          ev.preventDefault();
+          const picked = matches[activeIdx] || matches[0];
+          if (picked) {
+            inp.value = "";
+            menu.style.display = "none";
+            onPick(picked);
+          }
+        } else if (ev.key === "Escape") {
+          menu.style.display = "none";
+          inp.blur();
+        }
+      };
+    };
+
+    // Wire top "+ Add Skill / Spirit Gem" picker
+    wireGemPicker(
+      document.getElementById("addSkillPickerInput"),
+      document.getElementById("addSkillPickerMenu"),
+      (g) => !g.isSupport,
+      (picked) => {
+        if (!Array.isArray(pobSkillsDraft)) pobSkillsDraft = [];
+        if (pobSkillsDraft.length >= 20) { showToast("Maximum of 20 skill groups reached"); return; }
+        const hasClear = pobSkillsDraft.some(gr => gr.enabled !== false && gr.role === "clear");
+        const hasBoss = pobSkillsDraft.some(gr => gr.role === "boss");
+        const role = picked.isSpirit ? "buff"
+          : (!hasClear ? "clear"
+          : (!hasBoss && /shockburst/i.test(picked.name) ? "boss" : ""));
+        pobSkillsDraft.push({
+          label: picked.name,
+          role,
+          enabled: true,
+          includeInFullDPS: role === "clear",
+          weaponSet: 0,
+          gems: [{ name: picked.name, level: defaultGemLvl, quality: 0, enabled: true, count: 1 }]
+        });
+        applyDraftNow(`Added ${picked.name} (Lv ${defaultGemLvl})`);
+      }
+    );
+
+    // Wire per-group "+ Add Support…" pickers
+    body.querySelectorAll(".add-sup-picker-input").forEach(inp => {
+      const gi = Number(inp.dataset.gi);
+      const menu = body.querySelector(`.add-sup-picker-menu[data-gi="${gi}"]`);
+      const existingNames = new Set(((pobSkillsDraft[gi] && pobSkillsDraft[gi].gems) || []).map(x => (x.name || "").toLowerCase()));
+      wireGemPicker(
+        inp,
+        menu,
+        (g) => g.isSupport && !existingNames.has(g.name.toLowerCase()),
+        (picked) => {
+          const grp = pobSkillsDraft[gi];
+          if (!grp || grp.gems.length >= 10) return;
+          grp.gems.push({ name: picked.name, level: 1, quality: 0, enabled: true, count: 1 });
+          const leadName = (grp.gems[0] && grp.gems[0].name) || grp.label || "Skill";
+          applyDraftNow(`Linked ${picked.name} → ${leadName}`);
+        }
+      );
+    });
+
+    const swapEffBtn = document.getElementById("swapEffQuickBtn");
+    if (swapEffBtn) swapEffBtn.onclick = () => swapEleArmamentToEfficiency(swapEffBtn.dataset.tier || null);
+    body.querySelectorAll(".pg-swap-eff").forEach(b => { b.onclick = () => swapEleArmamentToEfficiency(b.dataset.tier || "Efficiency I"); });
+    const pasteInp = document.getElementById("pasteGemRawInput");
+    if (pasteInp) pasteInp.oninput = () => { pobPasteGemDraft = pasteInp.value; };
+    const tGuide = document.getElementById("toggleGuideTargetsG");
+    if (tGuide) tGuide.onchange = () => { showGuideTargetsInGPanel = tGuide.checked; renderPobSkillsManager(true); };
+    body.querySelectorAll(".psg-en").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].enabled = el.checked; applyDraftNow("Toggled skill group"); }; });
+    body.querySelectorAll(".psg-role").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].role = el.value; applyDraftNow("Updated skill role"); }; });
+    body.querySelectorAll(".psg-ws-pill").forEach(btn => {
+      btn.onclick = () => {
+        const gi = Number(btn.dataset.gi);
+        pobSkillsDraft[gi].weaponSet = Number(btn.dataset.ws) || 0;
+        applyDraftNow("Updated weapon set");
+      };
+    });
+    body.querySelectorAll(".pg-upgrade-sup").forEach(btn => {
+      btn.onclick = () => {
+        const gi = Number(btn.dataset.gi);
+        const gmi = Number(btn.dataset.gmi);
+        const gname = btn.dataset.gname;
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[gmi] || !gname) return;
+        const oldName = grp.gems[gmi].name;
+        grp.gems[gmi].name = gname;
+        applyDraftNow(`Upgraded ${oldName} → ${gname}`);
+      };
+    });
+    body.querySelectorAll(".pg-add-ghost, .pg-mana-quick").forEach(btn => {
+      btn.onclick = () => {
+        const gi = Number(btn.dataset.gi);
+        const gname = btn.dataset.gname;
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !gname || grp.gems.length >= 10) return;
+        if (grp.gems.some(x => (x.name || "").toLowerCase() === gname.toLowerCase())) return;
+        grp.gems.push({ name: gname, level: 1, quality: 0, enabled: true, count: 1 });
+        applyDraftNow(`Linked ${gname} → ${(grp.gems[0] && grp.gems[0].name) || grp.label}`);
+      };
+    });
+    body.querySelectorAll(".pg-add-guide-skill").forEach(btn => {
+      btn.onclick = () => {
+        const sname = btn.dataset.sname;
+        const srole = btn.dataset.srole || "";
+        if (!sname) return;
+        if (!Array.isArray(pobSkillsDraft)) pobSkillsDraft = [];
+        if (pobSkillsDraft.length >= 20) { showToast("Maximum of 20 skill groups reached"); return; }
+        pobSkillsDraft.push({
+          label: sname,
+          role: srole,
+          enabled: true,
+          includeInFullDPS: srole === "clear",
+          weaponSet: 0,
+          gems: [{ name: sname, level: defaultGemLvl, quality: 0, enabled: true, count: 1 }]
+        });
+        applyDraftNow(`Added ${sname} (Lv ${defaultGemLvl})`);
+      };
+    });
+    body.querySelectorAll(".pg-lvl").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].level = Math.max(0, Math.min(40, Number(el.value) || 0)); applyDraftNow("Updated gem level"); }; });
+    body.querySelectorAll(".pg-qual").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].quality = Math.max(0, Math.min(30, Number(el.value) || 0)); applyDraftNow("Updated gem quality"); }; });
+    body.querySelectorAll(".psg-del-grp").forEach(b => {
+      b.onclick = () => {
+        const removed = pobSkillsDraft.splice(Number(b.dataset.gi), 1)[0];
+        const nm = (removed && removed.gems && removed.gems[0] && removed.gems[0].name) || "skill";
+        applyDraftNow(`Removed ${nm}`);
+      };
+    });
+    body.querySelectorAll(".pg-del").forEach(b => {
+      b.onclick = () => {
+        const grp = pobSkillsDraft[Number(b.dataset.gi)];
+        if (!grp) return;
+        const removed = grp.gems.splice(Number(b.dataset.gmi), 1)[0];
+        applyDraftNow(`Removed ${(removed && removed.name) || "support"}`);
+      };
+    });
+    const resetFilterBtn = document.getElementById("skillsResetFilterBtn");
+    if (resetFilterBtn) {
+      resetFilterBtn.onclick = () => {
+        skillsViewFilter = "all";
+        skillsSearchQuery = "";
+        const skInp = document.getElementById("skillsSearchInput");
+        const skClr = document.getElementById("skillsSearchClear");
+        const skKbd = document.getElementById("skillsSearchKbd");
+        if (skInp) skInp.value = "";
+        if (skClr) skClr.style.display = "none";
+        if (skKbd) skKbd.style.display = "inline-block";
+        renderPobSkillsManager(true);
+      };
+    }
+    const scanBtn = document.getElementById("scanGemRawBtn");
+    if (scanBtn) {
+      scanBtn.onclick = async () => {
+        const rawEl = document.getElementById("pasteGemRawInput");
+        const rawTxt = rawEl ? rawEl.value.trim() : "";
+        pobPasteGemDraft = rawTxt;
+        if (!rawTxt) { showToast("Copy a PoE 2 Skill/Support/Spirit Gem (Ctrl+C) and paste it first"); return; }
+        const grpSel = document.getElementById("scanGemGroupSel");
+        const payload = { parseGemRaw: rawTxt };
+        if (grpSel && grpSel.value !== "") payload.groupIndex = Number(grpSel.value);
+        postPobSkills(payload, "Scanned gem into PoB2");
+      };
+    }
+
+    const focusSkillRowInGMenu = (origIdx) => {
+      const highlightRow = () => {
+        const row = body.querySelector(`.poe2-skill-row[data-skill-gi="${origIdx}"]`);
+        if (!row) return;
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+        const prevBorder = row.style.borderColor;
+        const prevShadow = row.style.boxShadow;
+        row.style.borderColor = "var(--gold-bright, #e8c57b)";
+        row.style.boxShadow = "0 0 0 1px rgba(232,197,123,0.48), 0 0 18px rgba(200,158,79,0.22)";
+        setTimeout(() => {
+          row.style.borderColor = prevBorder;
+          row.style.boxShadow = prevShadow;
+        }, 1200);
+      };
+      if (!body.querySelector(`.poe2-skill-row[data-skill-gi="${origIdx}"]`)) {
+        skillsViewFilter = "all";
+        skillsSearchQuery = "";
+        const skInp = document.getElementById("skillsSearchInput");
+        const skClr = document.getElementById("skillsSearchClear");
+        const skKbd = document.getElementById("skillsSearchKbd");
+        if (skInp) skInp.value = "";
+        if (skClr) skClr.style.display = "none";
+        if (skKbd) skKbd.style.display = "inline-block";
+        renderPobSkillsManager(true);
+        requestAnimationFrame(highlightRow);
+      } else {
+        highlightRow();
+      }
+    };
+
+    // Render Right Sticky Rail (Links / Spirit Sim · 132px Spirit Ring · Top 3 Fix Cards · Boss Rotation Dock)
+    renderSkillsInspectorRail({
+      groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot,
+      missingGuideSkills, cntG, cntR, cntB, arcMerc, applyDraftNow,
+      onSelectSkillRow: focusSkillRowInGMenu
+    });
+  }
+
+  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot, missingGuideSkills = [], cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
+    const rail = document.getElementById("skillsInspectorRail");
+    const simPill = document.getElementById("skillsPobSimPill");
+    const simTxt = document.getElementById("skillsPobSimText");
+    if (simPill && simTxt) {
+      const ready = !!(pobEngineStatus && pobEngineStatus.ready);
+      simPill.classList.toggle("is-on", ready);
+      simPill.classList.toggle("is-off", !ready);
+      simTxt.textContent = ready ? "PoB2 Sim ON" : "PoB2 Booting";
+    }
+    const vfGrp = document.getElementById("skillsViewFilterGroup");
+    if (vfGrp) {
+      vfGrp.querySelectorAll("[data-skview]").forEach(b => {
+        const isAct = b.dataset.skview === skillsViewFilter;
+        b.classList.toggle("active", isAct);
+        b.setAttribute("aria-selected", String(isAct));
+        b.onclick = () => {
+          skillsViewFilter = b.dataset.skview || "all";
+          renderPobSkillsManager(true);
+        };
+      });
+    }
+
+    // Sync Right Rail Top 2-Tab Bar: Links (N) | Spirit Sim
+    const activeLinksCnt = (groups || []).filter(g => g && g.enabled !== false && Array.isArray(g.gems) && g.gems[0]).length;
+    const linksTabBtn = document.getElementById("skillsRailLinksTab");
+    const spiritTabBtn = document.getElementById("skillsRailSpiritTab");
+    if (linksTabBtn) {
+      linksTabBtn.textContent = `Links (${activeLinksCnt})`;
+      linksTabBtn.classList.toggle("active", skillsRailTab === "links");
+      linksTabBtn.setAttribute("aria-selected", String(skillsRailTab === "links"));
+      linksTabBtn.onclick = () => { skillsRailTab = "links"; renderPobSkillsManager(true); };
+    }
+    if (spiritTabBtn) {
+      spiritTabBtn.classList.toggle("active", skillsRailTab === "spirit");
+      spiritTabBtn.setAttribute("aria-selected", String(skillsRailTab === "spirit"));
+      spiritTabBtn.onclick = () => { skillsRailTab = "spirit"; renderPobSkillsManager(true); };
+    }
+    if (!rail) return;
+
+    const icons = window.ICONS || window.ARC_ICONS || {};
+    const emblemFor = (key) => (typeof icons.skillEmblem === "function" ? icons.skillEmblem(key || "default") : "");
+    const spUsed = Number(spInfo && spInfo.used) || 0;
+    const spTot = Number(spInfo && spInfo.total) || 0;
+    const spFree = Number(spInfo && spInfo.free) || 0;
+    const spPct = spTot > 0 ? Math.min(100, Math.round((spUsed / spTot) * 100)) : (spUsed > 0 ? 100 : 0);
+    const isOom = !!(manaInfo && manaInfo.burn > 0 && manaInfo.net < 0);
+    const effTier = curLvl >= 45 ? "Efficiency II" : "Efficiency I";
+
+    // Top 3 Actionable Fix Cards with PoE 2 skillEmblem icons
+    const recs = [];
+    if (isOom && !hasEff2) {
+      recs.push({
+        title: `${effTier} Swap`,
+        sub: clearNameForMana,
+        pill: "Solves OOM",
+        pillCls: "is-crimson",
+        emblemKey: "efficiency",
+        action: "mana_fix"
+      });
+    }
+    if (spInfo && spInfo.overcap) {
+      recs.push({
+        title: "Resolve Spirit Overcap",
+        sub: `${spUsed}/${spTot} Sp (${spFree} deficit)`,
+        pill: "Fix Buff",
+        pillCls: "is-crimson",
+        emblemKey: "clarity",
+        action: "open_spirit_sim"
+      });
+    } else if (hotIdx >= 0 && !hasClarityOnHot && spFree >= 10) {
+      recs.push({
+        title: spFree >= 20 ? "Clarity II" : "Clarity I",
+        sub: "Herald / Spirit Buff",
+        pill: spFree >= 20 ? "+20 Sp" : "+10 Sp",
+        pillCls: "is-cyan",
+        emblemKey: "clarity",
+        action: "add_clarity"
+      });
+    } else {
+      recs.push({
+        title: spInfo && spInfo.zeroHeadroom ? "0 Spirit Headroom" : "Spirit Headroom OK",
+        sub: `${spFree} Sp available`,
+        pill: `${spUsed}/${spTot} Sp`,
+        pillCls: spInfo && spInfo.zeroHeadroom ? "is-gold" : "is-violet",
+        emblemKey: "wind dancer",
+        action: "open_spirit_sim"
+      });
+    }
+    const leadClear = (groups || []).find(g => g.enabled !== false && (g.role === "clear" || g.role === "boss")) || (groups || [])[0];
+    const supCount = leadClear && Array.isArray(leadClear.gems) ? Math.max(0, leadClear.gems.length - 1) : 0;
+    const leadName = (leadClear && leadClear.gems && leadClear.gems[0] && leadClear.gems[0].name) || clearNameForMana;
+    recs.push({
+      title: supCount < 4 ? "Open 5th Link" : "Gem Quality 20%",
+      sub: leadName,
+      pill: supCount < 4 ? `${supCount}/5 Links` : "Max DPS",
+      pillCls: "is-gold",
+      emblemKey: leadName,
+      action: "focus_active"
+    });
+    if (recs.length < 3) {
+      if (arcMerc && !(cntG >= cntR && cntG >= cntB && cntG > 0)) {
+        recs.push({
+          title: "Gem Studded Bonus",
+          sub: `Green ${cntG} vs R${cntR}/B${cntB}`,
+          pill: "Add Green",
+          pillCls: "is-gold",
+          emblemKey: "wind dancer",
+          action: "focus_all"
+        });
+      } else if (Array.isArray(missingGuideSkills) && missingGuideSkills.length > 0) {
+        recs.push({
+          title: `Missing: ${missingGuideSkills[0].name}`,
+          sub: `Unlocked for Lv ${curLvl}`,
+          pill: "Guide Skill",
+          pillCls: "is-cyan",
+          emblemKey: missingGuideSkills[0].name,
+          action: "focus_all"
+        });
+      } else {
+        recs.push({
+          title: `${activeLinksCnt} Active Skill Links`,
+          sub: "F6 + Ctrl+C scans gems live",
+          pill: "PoB2 Live",
+          pillCls: "is-cyan",
+          emblemKey: leadName,
+          action: "focus_all"
+        });
+      }
+    }
+
+    // Boss Rotation 3-Slot Emblem Dock (Glowing skillEmblem tiles + clear skill names!)
+    const activeNonBuffs = (groups || []).map((g, gi) => ({ g, gi })).filter(({ g }) => {
+      if (!g || g.enabled === false || !g.gems || !g.gems[0]) return false;
+      const nm = g.gems[0].name || "";
+      return g.role !== "buff" && !/herald of|wind dancer|combat frenzy|charge regulation|ghost dance|grim feast|blasphemy/i.test(nm);
+    });
+    const pickRot = [];
+    const pushUnique = (entry, fallbackKey) => {
+      if (!entry || !entry.g || !entry.g.gems || !entry.g.gems[0]) return;
+      const nm = entry.g.gems[0].name;
+      if (pickRot.some(x => x.name.toLowerCase() === nm.toLowerCase())) return;
+      const tone = /shockburst|grenade|burst/i.test(nm) ? "is-amber"
+        : (/voltaic|galvanic|mark|lightning|frost|cold/i.test(nm) ? "is-cyan"
+        : (/herald|chaos|curse|hex/i.test(nm) ? "is-violet" : "is-gold"));
+      const shortNm = nm.split(" ").slice(0, 2).join(" ");
+      pickRot.push({ name: nm, shortName: shortNm, gi: entry.gi, key: fallbackKey, tone });
+    };
+    pushUnique(activeNonBuffs.find(({ g }) => g.role === "clear") || activeNonBuffs[0], "1");
+    pushUnique(activeNonBuffs.find(({ g }) => /mark|curse|exposure|voltaic|galvanic|reload|orb of storms/i.test(g.gems[0].name)), "2");
+    pushUnique(activeNonBuffs.find(({ g }) => g.role === "boss") || activeNonBuffs[1] || activeNonBuffs[0], "3");
+    for (const entry of activeNonBuffs) {
+      if (pickRot.length >= 3) break;
+      pushUnique(entry, String(pickRot.length + 1));
+    }
+
+    // Build middle section for either 'Links' tab OR 'Spirit Sim' tab
+    let middleHtml = "";
+    if (skillsRailTab === "spirit") {
+      const buffGroups = (groups || []).map((g, gi) => ({ g, gi })).filter(({ g }) => {
+        if (!g || !g.gems || !g.gems[0]) return false;
+        const leadMeta = lookupGemMeta(g.gems[0].name);
+        return g.role === "buff" || !!(leadMeta && leadMeta.isSpirit) || /herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|grim feast|blasphemy|blink|cast on/i.test(g.gems[0].name || "");
+      });
+      middleHtml = `
+        <div class="omen-rec-list">
+          <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;color:var(--text-2);padding:0 2px;">
+            <span style="font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--gold-bright);">Spirit Buffs</span>
+            <span class="num">${spFree >= 0 ? `${spFree} Sp free` : `${spFree} OVERCAP`}</span>
+          </div>
+          ${buffGroups.length ? buffGroups.map(({ g, gi }) => {
+            const lead = g.gems[0];
+            const baseSp = getBaseSpiritCostForSkillName(lead.name);
+            let extraSp = 0;
+            for (const sp of g.gems.slice(1)) {
+              if (sp && sp.enabled !== false) extraSp += getSpiritSupportExtraCost(sp.name, baseSp).total;
+            }
+            const totSp = baseSp + extraSp;
+            const isOn = g.enabled !== false;
+            return `<label class="omen-rec-card" style="padding:8px 10px;opacity:${isOn ? "1" : "0.55"};">
+              <span class="omen-rec-icon ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""}">${emblemFor(lead.name)}</span>
+              <div class="omen-rec-info">
+                <div class="omen-rec-title">${escHtml(lead.name)}</div>
+                <div class="omen-rec-sub">${extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup Sp` : `Base ${baseSp} Spirit`}</div>
+              </div>
+              <span class="omen-rec-pill ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""} num">${totSp} Sp</span>
+              <input type="checkbox" class="sk-rail-sp-toggle" data-gi="${gi}" ${isOn ? "checked" : ""} style="accent-color:var(--gold);cursor:pointer;margin-left:2px;" />
+            </label>`;
+          }).join("") : `<div class="omen-empty-state" style="padding:12px 10px;"><span>No persistent Spirit buffs equipped yet.</span></div>`}
+          <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:8px 10px;">
+            <span class="dim">Support Colors:</span>
+            <span style="display:inline-flex;align-items:center;gap:8px;" class="num">
+              <span style="color:var(--sage-bright);">G ${cntG}</span>
+              <span style="color:var(--crimson-bright);">R ${cntR}</span>
+              <span style="color:var(--cyan-bright);">B ${cntB}</span>
+            </span>
+          </div>
+        </div>
+      `;
+    } else {
+      middleHtml = `
+        <div class="omen-rec-list">
+          ${recs.slice(0, 3).map((rc, idx) => `
+            <div class="omen-rec-card" tabindex="0" role="button" data-rec-act="${escHtml(rc.action)}" data-rec-idx="${idx}">
+              <span class="omen-rec-icon ${escHtml(rc.pillCls)}">${emblemFor(rc.emblemKey)}</span>
+              <div class="omen-rec-info">
+                <div class="omen-rec-title">${escHtml(rc.title)}</div>
+                <div class="omen-rec-sub">· ${escHtml(rc.sub)}</div>
+              </div>
+              <span class="omen-rec-pill ${escHtml(rc.pillCls)}">${escHtml(rc.pill)}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    const rotCaption = pickRot.length ? pickRot.map(s => s.shortName).join(" → ") : "Assign Clear / Boss skills";
+
+    rail.innerHTML = `
+      <div class="omen-spirit-hero">
+        ${renderRingGaugeHtml({
+          pct: spPct,
+          valueText: `${spUsed} / ${spTot} Sp`,
+          subText: spInfo && spInfo.overcap ? "Spirit Overcap" : "Allocated Spirit",
+          size: 132,
+          large: true,
+          danger: Boolean(spInfo && spInfo.overcap),
+          idSuffix: "skillSp"
+        })}
+        <button id="skillsRailPrimaryCta" type="button" class="btn btn-gold-cta" style="width:100%;justify-content:center;">
+          ${isOom ? "Apply Mana Fix" : "Sync Gems"}
+        </button>
+      </div>
+
+      ${middleHtml}
+
+      <div class="omen-rotation-dock">
+        <div class="omen-rot-hdr">
+          ${icons.rotationCrest || ""}
+          <span>Boss Rotation</span>
+        </div>
+        <div class="omen-rot-slots">
+          ${[0, 1, 2].map(i => {
+            const slot = pickRot[i];
+            if (!slot) {
+              return `<div class="omen-rot-item" style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:68px;">
+                <div class="omen-rot-tile" style="opacity:0.42;border-style:dashed;cursor:default;" title="Empty rotation slot"><span style="font-size:10px;color:var(--muted);">—</span></div>
+                <span style="font-size:10px;color:var(--muted);">Empty</span>
+              </div>`;
+            }
+            return `<div class="omen-rot-item" style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:68px;">
+              <button type="button" class="omen-rot-tile ${escHtml(slot.tone)}" data-rot-gi="${slot.gi}" title="${escHtml(slot.name)} — Click to locate in Skills &amp; Gems">
+                ${emblemFor(slot.name)}
+                <span class="omen-rot-tile-key">${escHtml(slot.key)}</span>
+              </button>
+              <span class="omen-rot-name" style="font-size:10px;color:var(--text-2);font-weight:600;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;" title="${escHtml(slot.name)}">${escHtml(slot.shortName)}</span>
+            </div>`;
+          }).join("")}
+        </div>
+        <div class="omen-rot-caption" title="${escHtml(pickRot.map(s => s.name).join(" → "))}">${escHtml(rotCaption)}</div>
+      </div>
+    `;
+
+    const primaryCta = document.getElementById("skillsRailPrimaryCta");
+    if (primaryCta) {
+      primaryCta.onclick = () => {
+        if (isOom) {
+          swapEleArmamentToEfficiency(effTier);
+        } else {
+          pollPobCharacterSheet(true);
+          showToast("Synced active skill gems with embedded PoB2!");
+        }
+      };
+    }
+    rail.querySelectorAll("[data-rec-act]").forEach(card => {
+      const runAct = () => {
+        const act = card.dataset.recAct;
+        if (act === "mana_fix") swapEleArmamentToEfficiency(effTier);
+        else if (act === "filter_buffs") { skillsViewFilter = "buffs"; renderPobSkillsManager(true); }
+        else if (act === "open_spirit_sim") { skillsRailTab = "spirit"; skillsViewFilter = "buffs"; renderPobSkillsManager(true); }
+        else if (act === "focus_active") { skillsViewFilter = "active"; renderPobSkillsManager(true); }
+        else if (act === "focus_all") { skillsViewFilter = "all"; renderPobSkillsManager(true); }
+        else if (act === "add_clarity" && hotIdx >= 0 && pobSkillsDraft[hotIdx]) {
+          const cname = spFree >= 20 ? "Clarity II" : "Clarity I";
+          pobSkillsDraft[hotIdx].gems.push({ name: cname, level: 1, quality: 0, enabled: true, count: 1 });
+          postPobSkills({ skills: pobSkillsDraft }, `Linked ${cname} to Spirit buff`);
+        }
+      };
+      card.onclick = runAct;
+      card.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); runAct(); } };
+    });
+    rail.querySelectorAll(".sk-rail-sp-toggle").forEach(chk => {
+      chk.onchange = () => {
+        const gi = Number(chk.dataset.gi);
+        if (!pobSkillsDraft[gi]) return;
+        pobSkillsDraft[gi].enabled = chk.checked;
+        if (typeof applyDraftNow === "function") {
+          applyDraftNow(`${chk.checked ? "Enabled" : "Disabled"} ${(pobSkillsDraft[gi].gems && pobSkillsDraft[gi].gems[0] && pobSkillsDraft[gi].gems[0].name) || "Spirit Buff"}`);
+        } else {
+          postPobSkills({ skills: pobSkillsDraft }, "Toggled Spirit buff");
+        }
+      };
+    });
+    rail.querySelectorAll("[data-rot-gi]").forEach(btn => {
+      btn.onclick = () => {
+        const gi = Number(btn.dataset.rotGi);
+        if (typeof onSelectSkillRow === "function" && Number.isInteger(gi)) onSelectSkillRow(gi);
+      };
+    });
+  }
+
+  function renderSkillsAndZone() {
+    const arcMerc = isArcMercBuild();
+    const customGuide = isCustomGuidePackActive();
+    const hasGuidePlaybook = arcMerc || customGuide;
+    const refBar = document.getElementById("nonMercSkillsRefBar");
+    const mercRoadmapCard = document.getElementById("mercenaryRoadmapCard");
+    const playbookCard = document.getElementById("combatPlaybookCard");
+    if (!hasGuidePlaybook) {
+      const clsLbl = getActiveClassLabel();
+      if (refBar) {
+        refBar.style.display = "block";
+        refBar.innerHTML = `<div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;border-color:var(--border-brass);">
+          <div style="font-size:12px;"><b style="color:var(--gold-bright);">${escHtml(clsLbl)}</b> active — showing your live Path of Building 2 G-Menu below (guide playbook &amp; roadmap hidden).</div>
+          <button id="toggleMercRefBtn" type="button" class="btn btn-sm btn-ghost">${showNonMercGuideRef ? "Hide Guide Reference" : "Show Guide Reference"}</button>
+        </div>`;
+        const trb = document.getElementById("toggleMercRefBtn");
+        if (trb) trb.onclick = () => { showNonMercGuideRef = !showNonMercGuideRef; renderSkillsAndZone(); };
+      }
+      if (mercRoadmapCard) mercRoadmapCard.style.display = showNonMercGuideRef ? "block" : "none";
+      if (playbookCard) playbookCard.style.display = showNonMercGuideRef ? "block" : "none";
+    } else {
+      if (refBar) refBar.style.display = "none";
+      if (mercRoadmapCard) mercRoadmapCard.style.display = "block";
+      if (playbookCard) playbookCard.style.display = "block";
+    }
+
     renderLevelUpgradeRoadmap();
-    const lvl = state.level || 1;
+    renderPobSkillsManager();
+    const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
     const st = STAGES.find(s => lvl >= s.min && lvl <= s.max) || STAGES[STAGES.length - 1];
-    document.getElementById("actBadge").textContent = st.act;
-    document.getElementById("stageLoop").textContent = st.loop;
+    const actBadgeEl = document.getElementById("actBadge");
+    if (actBadgeEl && st) actBadgeEl.textContent = st.act;
 
-    const zl = (state.currentZone || "").toLowerCase();
-    const gps = overrideKey ? ZONE_GPS.find(z => z.key === overrideKey) : (isTownZone(zl) ? null : ZONE_GPS.find(z => zoneMatches(zl, z.key)));
-    document.getElementById("gpsZoneLabel").textContent = gps ? gps.name : (state.currentZone || "Select a zone");
-    document.getElementById("gpsBody").innerHTML = gps ? `
-      <div class="subbox"><div style="font-weight:600;color:var(--blue);margin-bottom:3px;">Objective</div><div class="muted">${escHtml(gps.goal)}</div></div>
-      <div class="subbox"><div style="font-weight:600;color:var(--text);margin-bottom:3px;">Next Exit</div><div class="muted">${escHtml(gps.next)}</div></div>
-      <div class="subbox"><div style="font-weight:600;color:var(--red);margin-bottom:3px;">Boss: ${escHtml(gps.boss)}</div><div class="muted">${escHtml(gps.counter)}</div></div>
-    ` : `<div class="muted" style="grid-column:1/-1;">Enter any Act 1–6 combat zone (or choose one above) to see its objective and boss tip.</div>`;
-
-    // Render Combat Playbook (Clearing vs Bossing for current level)
+    // Render honest Combat Playbook (hydrated dynamically from activeGuidePack if present, zero raw HTML!)
     const pbEl = document.getElementById("combatPlaybookBody");
     const jwEl = document.getElementById("jewellerOrderStrip");
+    const pbStyleEl = document.getElementById("combatPlaybookStyle");
+    if (pbStyleEl) {
+      pbStyleEl.textContent = activeGuidePack
+        ? `${activeGuidePack.name} (${getActiveClassLabel()})`
+        : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.0)" : `${getActiveClassLabel()} Guide Reference`);
+    }
     if (pbEl) {
+      const packStage = activeGuidePack && Array.isArray(activeGuidePack.stages) && activeGuidePack.stages.length
+        ? (activeGuidePack.stages.find(s => lvl >= (s.minLevel || 1) && lvl <= (s.maxLevel || 100)) || activeGuidePack.stages[activeGuidePack.stages.length - 1])
+        : null;
+      if (packStage && ((packStage.clearingSteps && packStage.clearingSteps.length) || (packStage.bossingSteps && packStage.bossingSteps.length))) {
+        const cSteps = (packStage.clearingSteps || []).map(s => formatSafeGuideText(s));
+        const bSteps = (packStage.bossingSteps || []).map(s => formatSafeGuideText(s));
+        pbEl.innerHTML = `
+          <div class="playbook-box">
+            <div class="playbook-hdr"><b style="color:var(--blue);">Clearing Packs</b><span class="pill pill-blue pill-xs">${escHtml(packStage.actLabel || "Clear")}</span></div>
+            <div class="playbook-steps">
+              ${cSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num">${idx + 1}</span><div>${s}</div></div>`).join("") || `<div class="dim">No clearing steps specified.</div>`}
+            </div>
+          </div>
+          <div class="playbook-box">
+            <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">Boss Rotation</span></div>
+            <div class="playbook-steps">
+              ${bSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num boss">${idx + 1}</span><div>${s}</div></div>`).join("") || `<div class="dim">No bossing steps specified.</div>`}
+            </div>
+          </div>
+        `;
+        if (jwEl) jwEl.innerHTML = packStage.jewellerAndSpiritNote ? formatSafeGuideText(packStage.jewellerAndSpiritNote) : "";
+        renderCraftingNotesPane();
+        return;
+      }
       let clearSteps = [], bossSteps = [], jwNote = "";
       if (lvl < 14) {
         clearSteps = [
@@ -3750,38 +8659,38 @@
         jwNote = "<b>Save a Level 5+ Uncut Skill Gem</b> for <b>Rapid Shot</b> &amp; <b>Galvanic Rounds</b> at Level 14!";
       } else if (lvl < 31) {
         clearSteps = [
-          "<b>Hold Right-Click — Rapid Shot + WASD:</b> Your #1 full-auto hose (never overheats!). Hold it while strafing through packs.",
-          "<b>Tap Q — Galvanic Rounds:</b> Tap on dense packs or tough rares to Chain lightning &amp; Shock (explodes packs with <b>Herald of Thunder</b>!).",
+          "<b>Hold Right-Click — Rapid Shot + WASD:</b> Full-auto hose (no overheat!). Link Rapid Attacks I + Elemental Armament I (or Efficiency I if OOM) + Fresh Clip (Lv 20+).",
+          "<b>Tap Q — Galvanic Rounds:</b> Tap on dense packs or tough rares to Shock/Electrocute + trigger <b>Innervate</b> (+25% Added Lightning) &amp; <b>Herald of Thunder</b>!",
           "<b>Stop using</b> Permafrost Bolts, Fragmentation Rounds &amp; Frost Bomb."
         ];
         bossSteps = [
-          "<b>Tap Q — Galvanic Rounds</b> first to apply <b>Shock</b> (+20% damage taken).",
-          "<b>Hold Right-Click — Rapid Shot</b> while strafing boss slams (your Rampart Raptor gives 4s infinite ammo after each reload!).",
-          "<b>Re-tap Q (Galvanic)</b> whenever the Shock icon fades on the boss."
+          "<b>Cast W — Voltaic Mark (Lv 22+):</b> Boosts Electrocute buildup &amp; grants <b>+30% Gain as Extra Lightning</b> for 10s + +8% Phys Mana Leech!",
+          "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute (procs Voltaic Mark + Innervate!).",
+          "<b>Hold Right-Click — Rapid Shot</b> while strafing boss slams."
         ];
-        jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link &amp; Quality → <b>Rapid Shot</b> (#1) · Spirit Buff ON → <b>Herald of Thunder</b> (30 Spirit) · Keep <b>GREEN supports</b> most numerous for Gemling!";
-      } else if (lvl < 41) {
+        jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link → <b>Rapid Shot</b> (#1) · Spirit (30/30) → <b>Herald of Thunder + Lightning Attunement</b> · Keep <b>GREEN supports</b> highest for Gem Studded!";
+      } else if (lvl < 65) {
         clearSteps = [
-          "<b>Hold Right-Click — Rapid Shot + WASD:</b> Full-auto map &amp; zone clear (Weapon Set I).",
-          "<b>Tap Q — Galvanic Rounds:</b> Chain lightning + Shock/Electrocute on big packs &amp; rares."
+          "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Human Rhoa full-auto clear (Rapid Attacks + Efficiency I/II or Elemental Armament II + Fresh Clip + 5L Mobility).",
+          "<b>Tap Q — Galvanic Rounds:</b> Instant Shock/Electrocute/Exposure + Innervate (+25% Lightning) on tanky rares."
         ];
         bossSteps = [
-          "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute the boss.",
-          "<b>Hold E — Shockburst Shards</b> point-blank to melt Shocked bosses (Weapon Set II)!",
-          "<b>Re-tap Q</b> when Shock wears off, then finish with Shockburst."
+          "<b>Cast W — Voltaic Mark</b> (+30% Extra Lightning + +8% Phys Mana Leech!).",
+          "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute (procs Voltaic Mark + Innervate).",
+          "<b>Tap R — Emergency Reload</b>, then <b>keep holding 5L Rapid Shot</b> on bosses! Do NOT swap to 3L–4L Shockburst Shards until it is <b>5L + 20% Quality + Weapon Set II</b>."
         ];
-        jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link → <b>Rapid Shot</b> · 2nd 4-Link → <b>Shockburst Shards</b> · Spirit (60 in Act 3) → <b>Herald of Thunder + Wind Dancer</b>.";
+        jwNote = "<b>Honest Lv 31–64 Order:</b> 5L <b>Rapid Shot</b> out-DPSes 3L–4L Shockburst during campaign! Put your <b>1st 20% Quality</b> into <b>Shockburst Shards</b> (+2 fragments) so it is ready at Lv 65+ maps. At <b>120/120 Spirit</b> (0 headroom), NEVER socket multiplier supports like Charge Profusion (+6 Sp) or Surprise Attack (+3 Sp)!";
       } else {
         clearSteps = [
-          "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Zero-button full-auto clear while Wind Dancer + Combat Frenzy print charges automatically.",
-          "<b>Tap Q — Galvanic Rounds:</b> Instant Electrocute/Shock on tanky rares."
+          "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Human Rhoa sprint-shooting! (Rapid Attacks II + Elemental Armament II / Efficiency II + Fresh Clip + 5L Mobility — NEVER Streamlined/Momentum/Close Combat!).",
+          "<b>Tap Q — Galvanic Rounds:</b> Instant Electrocute/Shock/Exposure + Innervate (+25% Lightning) on tough rares."
         ];
         bossSteps = [
-          "<b>Tap Q — Galvanic Rounds</b> to Shock + Electrocute.",
-          "<b>Tap R — Emergency Reload</b> (instant empowered ammo!) + Life Flask.",
-          "<b>Hold E — Shockburst Shards (Set II)</b> point-blank — instant boss delete!"
+          "<b>Cast W — Voltaic Mark</b> (+30–42% Extra Lightning + 8% Phys Mana Leech!).",
+          "<b>Tap Q — Galvanic Rounds</b> to Shock + Electrocute + Exposure + Innervate.",
+          "<b>Tap R — Emergency Reload</b> + Life Flask, then <b>Hold E — 5L+ 20%Q Shockburst Shards (Set II)</b> point-blank (&lt;1.5m so all 8–10 frags + Pulse hit)!"
         ];
-        jwNote = "<b>Upgrade &amp; Quality Order:</b> <b>#1 Rapid Shot (20% Quality first!)</b> · <b>#2 Shockburst Shards</b> · <b>#3 Galvanic Rounds</b> · Spirit: 100 (Act 5) = Herald + Wind Dancer + Combat Frenzy · 120 (Endgame) = + Charge Regulation.";
+        jwNote = "<b>Endgame Quality &amp; Spirit Order:</b> <b>#1 Shockburst Shards (20%Q FIRST = +2 fragments!)</b> · <b>#2 Voltaic Mark</b> · <b>#3 Rapid Shot (20%Q after Trial 4 Adv Thaumaturgy!)</b> · Spirit: 120/120 exact (Herald + Wind Dancer + Combat Frenzy + Charge Regulation bare — zero headroom unless +Spirit gear!).";
       }
       pbEl.innerHTML = `
         <div class="playbook-box">
@@ -3791,7 +8700,7 @@
           </div>
         </div>
         <div class="playbook-box">
-          <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">Burst Loop</span></div>
+          <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">${lvl >= 65 ? "Point-Blank Burst" : "5L Rapid Shot Bossing"}</span></div>
           <div class="playbook-steps">
             ${bossSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num boss">${idx + 1}</span><div>${s}</div></div>`).join("")}
           </div>
@@ -3800,88 +8709,7 @@
       if (jwEl) jwEl.innerHTML = jwNote;
     }
 
-    const skillsEl = document.getElementById("buildSkillsList");
-    const upBadge = document.getElementById("buildUpcomingBadge");
-    if (liveBuildData && liveBuildData.ok) {
-      const SKILL_PRIORITY = {
-        SkillGemRapidShot: { rank: 1, badge: "#1 Priority", cls: "pill-green", keyHint: "Right-Click" },
-        SkillGemGalvanicShards: { rank: 2, badge: "#2 Boss Melter", cls: "pill-red", keyHint: "E" },
-        SkillGemShockburstRounds: { rank: 3, badge: "#3 Shock / Clear", cls: "pill-blue", keyHint: "Q" },
-        SkillGemEmergencyReload: { rank: 4, badge: "#4 Boss Burst", cls: "pill-amber", keyHint: "R" },
-        SkillGemHeraldOfThunder: { rank: 5, badge: "Spirit #1 (30)", cls: "pill-blue", keyHint: "Toggle ON" },
-        SkillGemWindDancer: { rank: 6, badge: "Spirit #2 (60)", cls: "pill-blue", keyHint: "Toggle ON" },
-        SkillGemCombatFrenzy: { rank: 7, badge: "Spirit #3 (90)", cls: "pill-blue", keyHint: "Toggle ON" },
-        SkillGemChargeInfusion: { rank: 8, badge: "Spirit #4 (120)", cls: "pill-blue", keyHint: "Toggle ON" },
-        SkillGemAscendancyVirtuousBarrier: { rank: 9, badge: "Free 0-Spirit", cls: "pill-green", keyHint: "Passive" },
-        SkillGemPermafrostBolts: { rank: 20, badge: lvl >= 14 ? "Stop Leveling" : "#1 Act 1 Opener", cls: lvl >= 14 ? "" : "pill-green", keyHint: "Old Opener" },
-        SkillGemFragmentationRounds: { rank: 21, badge: lvl >= 14 ? "Stop Leveling" : "#2 Act 1 Boss", cls: lvl >= 14 ? "" : "pill-blue", keyHint: "Old Opener" },
-        SkillGemFrostBomb: { rank: 22, badge: lvl >= 14 ? "Stop Leveling" : "Act 1 Helper", cls: "", keyHint: "Old Opener" }
-      };
-      const active = (liveBuildData.skills || [])
-        .filter(sk => lvl >= sk.minLevel && lvl <= sk.maxLevel)
-        .sort((a, b) => {
-          const ka = String(a.id || "").split("/").pop();
-          const kb = String(b.id || "").split("/").pop();
-          const ra = SKILL_PRIORITY[ka] ? SKILL_PRIORITY[ka].rank : 50;
-          const rb = SKILL_PRIORITY[kb] ? SKILL_PRIORITY[kb].rank : 50;
-          return ra - rb;
-        });
-      const nextSk = (liveBuildData.skills || []).filter(sk => sk.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
-      upBadge.textContent = nextSk ? `Next unlock: Lvl ${nextSk.minLevel} → ${prettyGemName(nextSk.id)}` : "All Core Skills Active";
-      const coreActive = active.filter(sk => {
-        const kid = String(sk.id || "").split("/").pop();
-        const r = SKILL_PRIORITY[kid] ? SKILL_PRIORITY[kid].rank : 50;
-        return !(lvl >= 14 && r >= 20);
-      });
-      const retiredActive = active.filter(sk => {
-        const kid = String(sk.id || "").split("/").pop();
-        const r = SKILL_PRIORITY[kid] ? SKILL_PRIORITY[kid].rank : 50;
-        return (lvl >= 14 && r >= 20);
-      });
-      skillsEl.innerHTML = coreActive.map(sk => {
-        const keyId = String(sk.id || "").split("/").pop();
-        const prio = SKILL_PRIORITY[keyId] || { rank: 50, badge: `Lvl ${sk.minLevel}+`, cls: "", keyHint: "—" };
-        const sups = (sk.supports || []).filter(sp => lvl >= sp.minLevel && lvl <= sp.maxLevel);
-        const nextSup = (sk.supports || []).filter(sp => sp.minLevel > lvl).sort((a, b) => a.minLevel - b.minLevel)[0];
-        const gemOrbClass = (name) => {
-          const n = (name || "").toLowerCase();
-          if (/fresh clip|primal|close combat|fire|brutal|heavy|heft|rage|inspiration|life/.test(n)) return "orb-r";
-          if (/lightning|shock|innervate|concentrated|elemental focus|arcane|energy|clarity|mana/.test(n)) return "orb-b";
-          return "orb-g";
-        };
-        const keycapTxt = (prio.keyHint || "—").replace("Right-Click", "RMB").replace("Toggle ON", "ON");
-        const socketHtml = sups.map((sp, i) =>
-          `${i > 0 ? `<span class="socket-link"></span>` : ""}<span class="socket-node" title="${escHtml(stripBuildMarkup(sp.text))}"><span class="socket-orb ${gemOrbClass(prettyGemName(sp.id))}"></span>${escHtml(prettyGemName(sp.id))}</span>`
-        ).join("");
-        return `<div class="skill-chain-card ${prio.rank === 1 ? "prio-1" : ""}">
-          <div class="skill-chain-top">
-            <div class="skill-chain-left">
-              <span class="keycap">${escHtml(keycapTxt)}</span>
-              <div>
-                <div class="skill-chain-name">${escHtml(prettyGemName(sk.id))}</div>
-                <div class="dim num" style="font-size:10.5px;">Lvl ${sk.minLevel}–${sk.maxLevel}</div>
-              </div>
-            </div>
-            <span class="pill ${prio.cls} pill-xs">${escHtml(prio.badge)}</span>
-          </div>
-          <div class="socket-chain">
-            ${socketHtml || `<span class="dim" style="font-size:11.5px;">No linked supports yet</span>`}
-            ${nextSup ? `<span class="socket-link" style="opacity:.45;"></span><span class="socket-node" style="border-style:dashed;color:var(--gold);"><span class="socket-orb orb-w"></span>+Lv${nextSup.minLevel} ${escHtml(prettyGemName(nextSup.id))}</span>` : ""}
-          </div>
-        </div>`;
-      }).join("") + (retiredActive.length ? `<div class="subbox dim" style="grid-column:1/-1;font-size:11.5px;padding:7px 11px;"><b>Retired Act 1 Openers (Stop Leveling):</b> ${retiredActive.map(s => escHtml(prettyGemName(s.id))).join(" · ")}</div>` : "");
-
-      const slotSel = document.getElementById("buildSlotSelect");
-      const slotNames = [...new Set((liveBuildData.slots || []).map(s => s.slot))];
-      if (slotSel.options.length !== slotNames.length) {
-        slotSel.innerHTML = slotNames.map(sn => `<option value="${escHtml(sn)}">${escHtml(sn)}</option>`).join("");
-        slotSel.value = selectedBuildSlot;
-        slotSel.onchange = () => { selectedBuildSlot = slotSel.value; renderSkillsAndZone(); };
-      }
-      const mSlot = (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot && lvl >= s.minLevel && lvl <= s.maxLevel)
-        || (liveBuildData.slots || []).find(s => s.slot === selectedBuildSlot);
-      document.getElementById("buildSlotNote").innerHTML = mSlot ? formatPoE2BuildText(mSlot.text) : "";
-    }
+    renderCraftingNotesPane();
   }
 
   function getPrimaryZoneAlert() {
@@ -3902,36 +8730,7 @@
   }
 
   function updateTreeLiveBanner() {
-    const b = document.getElementById("treeLiveBanner");
-    if (!b) return;
-    if (state.lastEvaluated && Date.now() < lastItemAlertUntil) {
-      b.style.display = "block";
-      b.innerHTML = `<div style="font-weight:600;color:${state.lastEvaluated.verdictColor}">${escHtml(state.lastEvaluated.headline)}</div><div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(state.lastEvaluated.detail)}${state.lastEvaluated.price && state.lastEvaluated.price.found ? ` · ${escHtml(state.lastEvaluated.price.label)}` : ""}</div>`;
-      return;
-    }
-    const p = getPrimaryZoneAlert();
-    if (p && p.item) {
-      b.style.display = "block";
-      b.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div style="min-width:0;">
-            <div style="font-weight:600;color:var(--amber);">${escHtml(p.title)}</div>
-            <div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(p.body)}</div>
-          </div>
-          <button id="markZoneBonusBtn" class="btn btn-sm btn-green" type="button" title="Mark this zone bonus completed (or press F7 in PoE 2)">Done ✓</button>
-        </div>
-      `;
-      const mzb = document.getElementById("markZoneBonusBtn");
-      if (mzb) {
-        mzb.onclick = () => {
-          state.checked[p.item.id] = true;
-          saveState(); renderAll(); syncHud();
-          showToast(`Marked done: ${p.item.reward}`);
-        };
-      }
-    } else {
-      b.style.display = "none";
-    }
+    // v6.0: Zone & item alerts live in Overview and the Topbar/HUD rather than cluttering the Passive Tree sidebar.
   }
 
   function renderBossBanner() {
@@ -3968,19 +8767,34 @@
     const afkEl = document.getElementById("afkPill");
     if (afkEl) afkEl.style.display = (ch && ch.isAfk) ? "inline-flex" : "none";
 
-    const badge = document.getElementById("syncStatusBadge");
     const dot = document.getElementById("syncDot");
     const stText = document.getElementById("syncStatusText");
-    if (isLocalBridge && liveStatusInfo) {
-      badge.classList.add("live");
-      dot.classList.add("live");
-      stText.textContent = `Live v${liveStatusInfo.version || "3.0"}`;
-      badge.title = `Streaming Client.txt (${fmtBytes(liveStatusInfo.size)}) · Updated ${shortTime(liveStatusInfo.lastModifiedUtc)} · ${liveStatusInfo.path}`;
+    const locPill = document.getElementById("locateClientLogPill");
+    const logFound = Boolean(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
+    if (logFound) {
+      if (dot) {
+        dot.classList.add("live");
+        dot.style.background = "";
+        dot.title = `Streaming Client.txt (${fmtBytes(liveStatusInfo.size)}) · Updated ${shortTime(liveStatusInfo.lastModifiedUtc)} · ${liveStatusInfo.path}`;
+      }
+      if (stText) stText.textContent = `Live v${liveStatusInfo.version || "7.0"}`;
+      if (locPill) locPill.style.display = "none";
+    } else if (isLocalBridge) {
+      if (dot) {
+        dot.classList.remove("live");
+        dot.style.background = "var(--amber)";
+        dot.title = "PoE 2 Client.txt not located yet — click 'Locate Client.txt…' to connect live tracking";
+      }
+      if (stText) stText.textContent = "Client.txt Missing";
+      if (locPill) locPill.style.display = "inline-flex";
     } else {
-      badge.classList.remove("live");
-      dot.classList.remove("live");
-      stText.textContent = "Offline";
-      badge.title = "Run Start_ARC_Suite.bat to stream live PoE 2 Client.txt telemetry";
+      if (dot) {
+        dot.classList.remove("live");
+        dot.style.background = "";
+        dot.title = "Restart Omen to reconnect the local PoE 2 companion engine";
+      }
+      if (stText) stText.textContent = "Offline";
+      if (locPill) locPill.style.display = "none";
     }
 
     updateInstanceTimerDisplay();
@@ -4037,18 +8851,37 @@
     }
   }
 
-  function renderTelemetry() {
+  function renderTelemetry(force = false) {
     const metaEl = document.getElementById("telemetryMetaLine");
     const streamBadge = document.getElementById("telemetryStreamBadge");
+    const logFound = Boolean(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
+    const stats = (liveServerState && liveServerState.sessionStats) ? liveServerState.sessionStats : {};
+    const whispers = (liveServerState && Array.isArray(liveServerState.recentWhispers)) ? liveServerState.recentWhispers : [];
+    const events = (liveServerState && Array.isArray(liveServerState.recentEvents)) ? liveServerState.recentEvents : [];
+    const runs = (liveServerState && Array.isArray(liveServerState.recentRuns)) ? liveServerState.recentRuns : [];
+
+    // Gate #5 M2: Skip DOM thrash on unchanged 2.5s polls & preserve scroll positions on feed lists!
+    const telSig = JSON.stringify([
+      isLocalBridge, logFound,
+      liveStatusInfo ? [liveStatusInfo.version, liveStatusInfo.size, liveStatusInfo.league] : null,
+      stats, whispers, events.slice(0, 18), runs
+    ]);
+    if (!force && telSig === lastTelemetrySig) {
+      updateInstanceTimerDisplay();
+      return;
+    }
+    lastTelemetrySig = telSig;
+
     if (metaEl && liveStatusInfo) {
-      metaEl.textContent = `v${liveStatusInfo.version || "3.0"} · Client.txt ${fmtBytes(liveStatusInfo.size)} · ${liveStatusInfo.league || ""}`;
+      metaEl.textContent = logFound
+        ? `v${liveStatusInfo.version || "6.0"} · Client.txt ${fmtBytes(liveStatusInfo.size)} · ${liveStatusInfo.league || ""}`
+        : `v${liveStatusInfo.version || "6.0"} · Select PoE 2 logs\\Client.txt to enable live tracking`;
     }
     if (streamBadge) {
-      streamBadge.className = isLocalBridge ? "pill pill-green pill-xs" : "pill pill-xs";
-      streamBadge.textContent = isLocalBridge ? "Client.txt Live" : "Offline";
+      streamBadge.className = logFound ? "pill pill-green pill-xs" : (isLocalBridge ? "pill pill-amber pill-xs" : "pill pill-xs");
+      streamBadge.textContent = logFound ? "Client.txt Live" : (isLocalBridge ? "Client.txt Not Found" : "Offline");
     }
 
-    const stats = (liveServerState && liveServerState.sessionStats) ? liveServerState.sessionStats : {};
     const statsRow = document.getElementById("sessionStatsRow");
     if (statsRow) {
       statsRow.innerHTML = `
@@ -4060,11 +8893,11 @@
     }
 
     // Live Whispers
-    const whispers = (liveServerState && Array.isArray(liveServerState.recentWhispers)) ? liveServerState.recentWhispers : [];
     const wBadge = document.getElementById("whispersCountBadge");
     if (wBadge) wBadge.textContent = String(whispers.length);
     const wList = document.getElementById("whispersList");
     if (wList) {
+      const prevScroll = wList.scrollTop;
       wList.innerHTML = whispers.length ? whispers.map(w => `
         <div class="feed-row">
           <div class="feed-row-main">
@@ -4082,14 +8915,15 @@
       wList.querySelectorAll(".copy-whisper-btn").forEach(btn => {
         btn.onclick = () => copyText(`@${btn.dataset.from} `, `Copied @${btn.dataset.from}`);
       });
+      wList.scrollTop = prevScroll;
     }
 
     // Recent Events
-    const events = (liveServerState && Array.isArray(liveServerState.recentEvents)) ? liveServerState.recentEvents : [];
     const eBadge = document.getElementById("eventsCountBadge");
     if (eBadge) eBadge.textContent = String(events.length);
     const eList = document.getElementById("recentEventsList");
     if (eList) {
+      const prevScroll = eList.scrollTop;
       eList.innerHTML = events.length ? events.slice(0, 18).map(ev => {
         const k = String(ev.kind || "zone").toLowerCase().replace(/[^a-z]/g, "");
         return `<div class="feed-row">
@@ -4097,14 +8931,15 @@
           <span class="feed-ts">${escHtml(shortTime(ev.ts))}</span>
         </div>`;
       }).join("") : `<div class="feed-empty">Client.txt events (zones, levels, bosses, rewards) appear here live.</div>`;
+      eList.scrollTop = prevScroll;
     }
 
     // Recent Instance Runs
-    const runs = (liveServerState && Array.isArray(liveServerState.recentRuns)) ? liveServerState.recentRuns : [];
     const rBadge = document.getElementById("runsCountBadge");
     if (rBadge) rBadge.textContent = String(runs.length);
     const rList = document.getElementById("recentRunsList");
     if (rList) {
+      const prevScroll = rList.scrollTop;
       rList.innerHTML = runs.length ? runs.map(run => `
         <div class="feed-row">
           <div class="feed-row-main">
@@ -4114,14 +8949,126 @@
           <span class="feed-ts" style="color:var(--blue);font-weight:600;">${fmtSec(run.durationSec)}</span>
         </div>
       `).join("") : `<div class="feed-empty">Completed combat instance runs will be logged automatically.</div>`;
+      rList.scrollTop = prevScroll;
     }
 
     updateInstanceTimerDisplay();
   }
 
+  // =========================================================================
+  // v6.0 — OVERVIEW COMMAND CENTER, SYNC CENTER, OAUTH, WATCHER & TOOLS DRAWER
+  // =========================================================================
+  function updateBrandProfileBadge() {
+    const el = document.getElementById("brandProfileBadge");
+    if (!el) return;
+    if (isCustomGuidePackActive() && activeGuidePack) {
+      el.textContent = `${activeGuidePack.name} · ${getActiveClassLabel()}`;
+    } else if (state.buildProfile === "freeform") {
+      el.textContent = `Freeform · ${getActiveClassLabel()}`;
+    } else if (state.buildProfile === "imported" || (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0)) {
+      el.textContent = `Imported · ${getActiveClassLabel()}`;
+    } else if (isArcMercBuild()) {
+      el.textContent = `ARC v2.0 · ${getActiveClassLabel()}`;
+    } else {
+      el.textContent = `${getActiveClassLabel()}`;
+    }
+  }
+
+  function renderDynamicClassRegex() {
+    const dynEl = document.getElementById("dynamicClassRegexCard");
+    if (dynEl) {
+      const rx = getClassAwareVendorRegex();
+      dynEl.innerHTML = `
+        <div class="dynamic-regex-hero">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px;">
+              <b style="color:var(--gold-bright);font-size:12px;">${escHtml(rx.label)}</b>
+              <span class="pill pill-green pill-xs">Active Profile</span>
+            </div>
+            <code style="display:block;overflow-x:auto;">${escHtml(rx.str)}</code>
+          </div>
+          <button id="copyDynamicVendorRegexBtn" type="button" class="btn btn-sm btn-brass">Copy Active Regex</button>
+        </div>
+      `;
+      const btn = document.getElementById("copyDynamicVendorRegexBtn");
+      if (btn) btn.onclick = () => copyText(rx.str, `Copied ${rx.label}!`);
+    }
+
+    const rWrap = document.getElementById("regexCards");
+    if (rWrap) {
+      rWrap.innerHTML = REGEXES.map((r, i) => `
+        <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="min-width:0;flex:1;"><div style="font-weight:600;margin-bottom:4px;">${escHtml(r.title)}</div><code style="display:block;overflow-x:auto;">${escHtml(r.str)}</code></div>
+          <button type="button" data-ridx="${i}" class="btn btn-sm btn-blue copy-r-btn">Copy</button>
+        </div>
+      `).join("");
+      rWrap.querySelectorAll(".copy-r-btn").forEach(b => {
+        b.onclick = () => copyText(REGEXES[Number(b.dataset.ridx)].str);
+      });
+    }
+  }
+
+  function updateCoopArchetypeUi(fromSelect = false) {
+    const sel = document.getElementById("ovCoopArchetype");
+    const desc = document.getElementById("ovCoopArchetypeDesc");
+    const rawKey = fromSelect
+      ? ((sel && sel.value) || state.coopArchetype || "minion_witch")
+      : (state.coopArchetype || (sel && sel.value) || "minion_witch");
+    const key = normalizeCoopArchetypeKey(rawKey);
+    state.coopArchetype = key;
+    if (sel && sel.value !== key) sel.value = key;
+    const arch = COOP_ARCHETYPES[key] || COOP_ARCHETYPES.minion_witch;
+    if (desc) desc.textContent = arch.desc;
+    const arcMerc = isArcMercBuild();
+    document.querySelectorAll(".merc-only-filter").forEach(el => {
+      el.classList.toggle("dimmed-profile", !arcMerc);
+      el.title = arcMerc ? "" : "Mercenary ARC v2.0 profile filter (unchecked by default on non-Mercenary builds)";
+    });
+    // Phase 0 Fix #1: Automatically uncheck Mercenary-specific loot filter presets when !isArcMercBuild()!
+    if (!arcMerc && !userManuallyToggledMercFilters) {
+      const hr = document.getElementById("ovHumanRhoa");
+      const xb = document.getElementById("ovCrossbows");
+      if (hr) hr.checked = false;
+      if (xb) xb.checked = false;
+    }
+  }
+
+  function countEmptyRuneSockets() {
+    if (pobSheet && pobSheet.equippedSlots && typeof pobSheet.equippedSlots === "object") {
+      const entries = Array.isArray(pobSheet.equippedSlots)
+        ? pobSheet.equippedSlots.map((sl, i) => [String(i), sl])
+        : Object.entries(pobSheet.equippedSlots);
+      if (entries.length > 0) {
+        let empty = 0;
+        for (const [, sl] of entries) {
+          if (!sl || !sl.name) continue;
+          const tot = Number(sl.sockets || sl.runeSockets || 0);
+          const filled = Number(sl.runesFilled || (Array.isArray(sl.runes) ? sl.runes.length : 0));
+          if (tot > filled) empty += (tot - filled);
+        }
+        return empty;
+      }
+    }
+    const eff = getEffectiveGearMap();
+    let emptyRaw = 0;
+    for (const k of ["Weapon", "BodyArmour", "Helm", "Gloves", "Boots"]) {
+      const it = eff[k];
+      if (!it || !it.raw) continue;
+      const sm = it.raw.match(/^Sockets:\s*([^\r\n]+)/im);
+      if (!sm) continue;
+      const sCount = (sm[1].match(/[SRGBW]/gi) || []).length;
+      const hasRuneTxt = /\(rune\)|\(soul core\)|\(augment\)|iron rune|storm rune|glacial rune|desert rune|vision rune|mind rune|body rune|rebirth rune|inspiration rune|soul core|talisman|idol of/i.test(it.raw);
+      if (sCount > 0 && !hasRuneTxt) emptyRaw += sCount;
+    }
+    return emptyRaw;
+  }
+
   function renderActsAndTools() {
+    renderDynamicClassRegex();
+
     const all = ACTS.flatMap(a => a.items);
-    document.getElementById("overallProgress").textContent = `${all.filter(i => state.checked[i.id]).length}/${all.length}`;
+    const progEl = document.getElementById("overallProgress");
+    if (progEl) progEl.textContent = `${all.filter(i => state.checked[i.id]).length}/${all.length}`;
 
     const autoCntEl = document.getElementById("autoBonusCount");
     const autoCount = all.filter(i => autoCheckedSet.has(i.id)).length;
@@ -4130,44 +9077,2800 @@
       autoCntEl.textContent = `${autoCount} Auto`;
     }
 
+    const activeActKey = detectCurrentActKey();
+    const resolvedFilter = (!state.actFilter || state.actFilter === "AUTO") ? activeActKey : state.actFilter;
+
     const bar = document.getElementById("actFilterBar");
-    bar.innerHTML = ["ALL", ...ACTS.map(a => a.act)].map(o =>
-      `<button type="button" data-act="${o}" class="btn btn-sm ${state.actFilter === o ? "btn-blue active" : ""}">${o === "ALL" ? "All" : o}</button>`
-    ).join("");
-    bar.querySelectorAll("button").forEach(btn => {
-      btn.onclick = () => { state.actFilter = btn.dataset.act; saveState(); renderActsAndTools(); };
-    });
+    if (bar) {
+      bar.innerHTML = [
+        `<button type="button" data-act="AUTO" class="btn btn-sm ${(!state.actFilter || state.actFilter === "AUTO") ? "btn-blue active" : ""}" title="Auto-follow your current Act (${escHtml(activeActKey)})">${escHtml(activeActKey)} (Now)</button>`,
+        `<button type="button" data-act="ALL" class="btn btn-sm ${state.actFilter === "ALL" ? "btn-blue active" : ""}">All Acts</button>`,
+        ...ACTS.map(a => `<button type="button" data-act="${a.act}" class="btn btn-sm ${state.actFilter === a.act ? "btn-blue active" : ""}">${a.act.replace("Act ", "A")}</button>`)
+      ].join("");
+      bar.querySelectorAll("button").forEach(btn => {
+        btn.onclick = () => { state.actFilter = btn.dataset.act; saveState(); renderActsAndTools(); };
+      });
+    }
 
-    const visible = state.actFilter === "ALL" ? ACTS : ACTS.filter(a => a.act === state.actFilter);
+    const visible = resolvedFilter === "ALL" ? ACTS : ACTS.filter(a => a.act === resolvedFilter);
     const wrap = document.getElementById("actsContainer");
-    wrap.innerHTML = visible.map(a => {
-      const rows = a.items.filter(i => !(state.hideDone && state.checked[i.id])).map(i => {
-        const d = !!state.checked[i.id];
-        const isAuto = autoCheckedSet.has(i.id);
-        return `<label class="subbox check-card" style="opacity:${d ? 0.54 : 1};">
-          <input type="checkbox" data-id="${i.id}" ${d ? "checked" : ""} />
-          <div style="flex:1;min-width:0;">
-            <b style="${d ? "text-decoration:line-through;" : "color:var(--text);"}">${escHtml(i.reward)}</b>
-            ${isAuto ? `<span class="pill pill-green pill-xs" style="margin-left:5px;" title="Auto-detected from PoE 2 Client.txt">Auto</span>` : ""}
-            <span class="muted"> · ${escHtml(i.zone)}: ${escHtml(i.task)}</span>
-          </div>
-        </label>`;
+    if (wrap) {
+      wrap.innerHTML = visible.map(a => {
+        const rows = a.items.filter(i => !(state.hideDone && state.checked[i.id])).map(i => {
+          const d = !!state.checked[i.id];
+          const isAuto = autoCheckedSet.has(i.id);
+          const qChoice = activeGuidePack && activeGuidePack.questChoices && activeGuidePack.questChoices[i.id];
+          const taskTxt = (i.id === "a2_asc1" && !isArcMercBuild())
+            ? "Balbala's Barya → 1st Ascendancy"
+            : i.task;
+          return `<label class="subbox check-card" style="opacity:${d ? 0.54 : 1};">
+            <input type="checkbox" data-id="${i.id}" ${d ? "checked" : ""} />
+            <div style="flex:1;min-width:0;">
+              <b style="${d ? "text-decoration:line-through;" : "color:var(--text);"}">${escHtml(i.reward)}</b>
+              ${isAuto ? `<span class="pill pill-green pill-xs" style="margin-left:5px;" title="Auto-detected from PoE 2 Client.txt">Auto</span>` : ""}
+              <span class="muted"> · ${escHtml(i.zone)}: ${escHtml(taskTxt)}</span>
+              ${qChoice ? `<div style="font-size:10.5px;color:var(--gold);margin-top:2px;">Guide Pick: ${formatSafeGuideText(qChoice)}</div>` : ""}
+            </div>
+          </label>`;
+        }).join("");
+        return `<div><div style="font-weight:600;color:var(--text-2);font-size:12px;margin-bottom:5px;">${a.act}</div><div style="display:flex;flex-direction:column;gap:5px;">${rows || `<div class="dim" style="font-size:11.5px;">${ico("check")} All permanent bonuses checked</div>`}</div></div>`;
       }).join("");
-      return `<div><div style="font-weight:600;color:var(--text-2);font-size:12px;margin-bottom:6px;">${a.act}</div><div style="display:flex;flex-direction:column;gap:5px;">${rows || '<div class="dim">All checked</div>'}</div></div>`;
-    }).join("");
-    wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-      cb.onchange = () => { state.checked[cb.dataset.id] = cb.checked; saveState(); renderAll(); syncHud(); };
-    });
+      wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
+        cb.onchange = () => { state.checked[cb.dataset.id] = cb.checked; saveState(); renderAll(); syncHud(); };
+      });
+    }
 
-    const rWrap = document.getElementById("regexCards");
-    rWrap.innerHTML = REGEXES.map((r, i) => `
-      <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-        <div style="min-width:0;flex:1;"><div style="font-weight:600;margin-bottom:4px;">${escHtml(r.title)}</div><code style="display:block;overflow-x:auto;">${escHtml(r.str)}</code></div>
-        <button type="button" data-ridx="${i}" class="btn btn-sm btn-blue copy-r-btn">Copy</button>
+    const hdBtn = document.getElementById("hideDoneToggle");
+    if (hdBtn) {
+      hdBtn.textContent = state.hideDone ? "Show Checked" : "Hide Checked";
+      hdBtn.onclick = () => {
+        state.hideDone = !state.hideDone;
+        saveState();
+        renderActsAndTools();
+      };
+    }
+    const rstBtn = document.getElementById("resetChecks");
+    if (rstBtn) {
+      rstBtn.onclick = (e) => {
+        confirmTwice(e.currentTarget, "Reset", () => {
+          state.checked = {};
+          saveState(); renderAll(); syncHud();
+          showToast("Reset campaign checklist");
+        });
+      };
+    }
+  }
+
+  function renderOverview() {
+    const vitalsEl = document.getElementById("overviewVitals");
+    const movesEl = document.getElementById("overviewMoves");
+    const campEl = document.getElementById("overviewCampaign");
+    const onbEl = document.getElementById("onboardingStrip");
+    if (!vitalsEl || !movesEl || !campEl) return;
+
+    const sum = computeGearSummary();
+    const arcMerc = isArcMercBuild();
+    const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const m = (pobSheet && pobSheet.metrics) ? pobSheet.metrics : null;
+    const bossInfo = getBossDpsInfo(pobSheet);
+    const manaInfo = getManaSustainInfo(pobSheet);
+    const spInfo = getStrictSpiritInfo(pobSheet);
+    const hasPobImport = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+
+    // 1. Optional First-Run Onboarding Card (Phase 0 Fix #1: True Multi-Class Onboarding & OAuth Polish!)
+    if (onbEl) {
+      const showOnb = !state.onboardingDismissed && sum.equippedCount === 0 && !hasPobImport;
+      if (showOnb) {
+        const logOk = !!(liveStatusInfo && liveStatusInfo.clientLogFound);
+        const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
+        const oauthConfigured = !!(oauthStatusData && oauthStatusData.configured);
+        const curProf = state.buildProfile || "arc_v2";
+        onbEl.style.display = "block";
+        onbEl.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div class="onboarding-row">
+              <div>
+                <div style="font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:-0.015em;color:var(--gold-bright);">Welcome to Omen — Choose Your PoE 2 Setup</div>
+                <div class="onboarding-checks">
+                  <span class="pill ${logOk ? "pill-green" : "pill-amber"} pill-xs">${logOk ? `${ico("check")} Client.txt Live` : `${ico("warn")} Locate Client.txt`}</span>
+                  <span class="pill ${pobOk ? "pill-green" : "pill-amber"} pill-xs">${pobOk ? `${ico("check")} PoB2 Engine Ready` : `${ico("clock")} PoB2 Warming Up`}</span>
+                  <span class="pill pill-blue pill-xs">${escHtml(getActiveClassLabel())}</span>
+                </div>
+              </div>
+              <button id="onbDismissBtn" type="button" class="btn btn-sm btn-ghost">Dismiss</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">1. Profile:</span>
+              <button id="onbPickFreeformBtn" type="button" class="btn btn-sm ${curProf === "freeform" ? "btn-brass" : ""}">Any Class — PoB2 / Freeform</button>
+              <button id="onbPickArcBtn" type="button" class="btn btn-sm ${curProf === "arc_v2" && !isCustomGuidePackActive() ? "btn-brass" : ""}">ARC v2.0 Gemling Guide</button>
+              <button id="onbImportGuideBtn" type="button" class="btn btn-sm btn-ghost">Import .guide.json</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">2. Sync Gear &amp; Tree:</span>
+              ${oauthConfigured
+                ? `<button id="onbOauthBtn" type="button" class="btn btn-sm btn-brass">Connect Path of Exile</button>
+                   <button id="onbPastePobBtn" type="button" class="btn btn-sm">Paste PoB2 Link</button>
+                   <button id="onbSweepBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>`
+                : `<button id="onbPastePobBtn" type="button" class="btn btn-sm btn-brass">Paste PoB2 Link / Code</button>
+                   <button id="onbSweepBtn" type="button" class="btn btn-sm btn-brass">Start F6 Gear Sweep</button>`}
+            </div>
+            ${!oauthConfigured ? `
+              <details class="oauth-config-details" style="margin-top:0;">
+                <summary>Developer: Configure GGG OAuth Client ID ▾</summary>
+                <div class="dim" style="font-size:10.5px;margin-top:5px;">
+                  Register an official public PKCE Client ID with GGG (never spoof <code>pob</code>) to unlock 1-click OAuth character sync.
+                </div>
+                <div style="display:flex;gap:6px;margin-top:6px;">
+                  <input id="onbOauthCidInput" type="text" style="flex:1;padding:4px 7px;font-size:11.5px;font-family:var(--mono);" placeholder="Registered GGG OAuth client_id…" autocomplete="off" spellcheck="false" />
+                  <button id="onbOauthCidSaveBtn" type="button" class="btn btn-sm btn-brass">Save</button>
+                </div>
+              </details>
+            ` : ""}
+          </div>
+        `;
+        const pfBtn = document.getElementById("onbPickFreeformBtn");
+        if (pfBtn) pfBtn.onclick = () => switchBuildProfile("freeform");
+        const paBtn = document.getElementById("onbPickArcBtn");
+        if (paBtn) paBtn.onclick = () => switchBuildProfile("arc_v2");
+        const igBtn = document.getElementById("onbImportGuideBtn");
+        if (igBtn) igBtn.onclick = () => { const fi = document.getElementById("guidePackFileInput"); if (fi) fi.click(); };
+        const b1 = document.getElementById("onbOauthBtn");
+        if (b1) b1.onclick = () => openSyncCenter(true, false);
+        const b2 = document.getElementById("onbPastePobBtn");
+        if (b2) b2.onclick = () => openSyncCenter(true, true);
+        const b3 = document.getElementById("onbSweepBtn");
+        if (b3) b3.onclick = () => {
+          const tb = document.getElementById("toggleScanModeBtn");
+          if (tb) tb.click();
+        };
+        const b4 = document.getElementById("onbDismissBtn");
+        if (b4) b4.onclick = () => { state.onboardingDismissed = true; saveState(); renderOverview(); };
+        const cidBtn = document.getElementById("onbOauthCidSaveBtn");
+        if (cidBtn) {
+          cidBtn.onclick = async () => {
+            const inp = document.getElementById("onbOauthCidInput");
+            const cid = inp ? inp.value.trim() : "";
+            if (!cid) { showToast("Enter your registered GGG OAuth Client ID first."); return; }
+            if (/^(pob|pathofbuilding|path-of-building)$/i.test(cid)) {
+              showToast("Refused: never spoof third-party client_id 'pob'.");
+              return;
+            }
+            const res = await apiFetch("/api/oauth/config", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ clientId: cid })
+            }).then(r => r.json()).catch(() => null);
+            if (res && res.ok) {
+              showToast("Saved GGG OAuth Client ID!");
+              await fetchOAuthStatus(false);
+              renderOverview();
+            } else {
+              showToast((res && res.error) || "Could not save Client ID");
+            }
+          };
+        }
+      } else {
+        onbEl.style.display = "none";
+      }
+    }
+
+    // 2. Single Compact Vitals & Sustain Strip (#overviewVitals)
+    const resCol = (v, isChaos = false) => {
+      if (isChaos) return v >= 30 ? "var(--sage)" : (v >= 0 ? "var(--gold-bright)" : "var(--crimson)");
+      return v >= 75 ? "var(--sage)" : (v >= 50 ? "var(--gold-bright)" : "var(--crimson)");
+    };
+    const fRes = m ? Math.round(m.fireRes) : sum.fireRes;
+    const cRes = m ? Math.round(m.coldRes) : sum.coldRes;
+    const lRes = m ? Math.round(m.lightRes) : sum.lightRes;
+    const chRes = m ? Math.round(m.chaosRes) : sum.chaosRes;
+    const minEleRes = Math.min(fRes, cRes, lRes);
+
+    const clearSkillLabel = (pobSheet && pobSheet.clearSkillName) || (arcMerc ? "Rapid Shot" : "Main Skill");
+    const clearDpsTxt = m ? fmtPobNum(m.combinedDps) : (sum.xbowDps ? `${Math.round(sum.xbowDps)} Wep` : "—");
+    const clearSubTxt = m ? `${clearSkillLabel} · ${Number(m.speed || 0).toFixed(2)}/s` : (pobEngineStatus.booting ? "PoB2 booting…" : "Scan weapon (F6)");
+
+    const bossValTxt = bossInfo ? fmtPobNum(bossInfo.dps) : "—";
+    const bossSubTxt = bossInfo ? (bossInfo.sub || bossInfo.name) : "No boss skill set";
+    const bossTipTxt = bossInfo ? bossInfo.tip : "Assign a Boss skill in Tab 3 (Skills & Gems)";
+
+    const ehpValTxt = m ? fmtPobNum(m.totalEhp) : "—";
+    const worstHitTxt = m ? `Worst: ${m.worstMaxHitType} ${fmtPobNum(m.worstMaxHit)}` : `Life +${sum.totalGearLife || 0} (gear)`;
+
+    let manaCls = "";
+    let manaValTxt = "—";
+    let manaSubTxt = "Waiting for PoB2";
+    if (manaInfo && (manaInfo.burn > 0 || manaInfo.rec > 0)) {
+      const signed = `${manaInfo.net >= 0 ? "+" : ""}${manaInfo.net.toFixed(1)}/s`;
+      manaValTxt = manaInfo.sustainable ? signed : `OOM ${signed}`;
+      manaSubTxt = `Burn ${manaInfo.burn.toFixed(1)}/s vs Rec ${manaInfo.rec.toFixed(1)}/s`;
+      manaCls = manaInfo.sustainable ? "vital-ok" : "vital-bad";
+    }
+
+    const spCls = spInfo.overcap ? "vital-bad" : (spInfo.zeroHeadroom ? "vital-warn" : (spInfo.total > 0 ? "vital-ok" : ""));
+    const spValTxt = spInfo.total > 0 ? `${spInfo.free} / ${spInfo.total} free` : (sum.spirit ? `+${sum.spirit} gear` : "—");
+    const spSubTxt = spInfo.overcap
+      ? "OVERCAP — buff disabled!"
+      : (spInfo.zeroHeadroom ? "0 headroom — don't add mult supports!" : `Used ${spInfo.used} / ${spInfo.total}`);
+
+    const strV = m ? Math.round(m.str || 0) : 0;
+    const dexV = m ? Math.round(m.dex || 0) : 0;
+    const intV = m ? Math.round(m.intel || 0) : 0;
+    const strLow = !!(m && m.reqStr > 0 && strV < m.reqStr);
+    const dexLow = !!(m && m.reqDex > 0 && dexV < m.reqDex);
+    const intLow = !!(m && m.reqInt > 0 && intV < m.reqInt);
+    const attrBad = strLow || dexLow || intLow;
+
+    // Build Honest PoE 2 Live Combat Telemetry Deck (Zero synthetic sine curves or arbitrary targets!)
+    const isPobBooting = Boolean(pobEngineStatus && (pobEngineStatus.booting || !pobEngineStatus.ready));
+    const burnRate = manaInfo ? Math.max(0, Number(manaInfo.burn || 0)) : 0;
+    const recRate = manaInfo ? Math.max(0, Number(manaInfo.rec || 0)) : 0;
+    const hasManaData = Boolean(manaInfo && (burnRate > 0.01 || recRate > 0.01));
+    const rawPoolVal = Number((m && m.mana) || 0);
+    const manaPool = Number.isFinite(rawPoolVal) && rawPoolVal > 0 ? rawPoolVal : 100;
+    const manaNet = recRate - burnRate;
+    const isDraining = hasManaData && burnRate > 0.05 && manaNet < -0.5;
+    const oomSecRaw = isDraining ? (manaPool / (-manaNet)) : null;
+    const oomSecLabel = isDraining ? (oomSecRaw > 99 ? ">99s" : `${oomSecRaw.toFixed(1)}s`) : "Sustainable";
+    const manaLegendLine = `Pool: ${Math.round(manaPool)} Mana · Burn ${burnRate.toFixed(1)}/s vs Recovery ${recRate.toFixed(1)}/s (Net ${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)`;
+
+    let manaChartBodyHtml = "";
+    if (!hasManaData) {
+      manaChartBodyHtml = isPobBooting
+        ? `<div class="omen-skeleton omen-skeleton-chart" aria-busy="true"></div>`
+        : `<div class="omen-empty-state"><b>No live mana telemetry yet</b><span>Scan skills (F6) or import PoB2 to calculate live boss mana drain vs. recovery.</span></div>`;
+    } else if (isDraining) {
+      // Honest Linear Mana Pool Drain Timeline: (0s, pool) -> (oomSec, 0) in PoE 2 Sapphire (#5b9ee6) -> Crimson (#c94a4a)
+      const chartW = 560, chartH = 176, padL = 48, padR = 18, padT = 18, padB = 28;
+      const innerW = chartW - padL - padR, innerH = chartH - padT - padB;
+      const baseLineY = padT + innerH;
+      let maxT = 10;
+      if (oomSecRaw <= 4) maxT = 5;
+      else if (oomSecRaw <= 8.5) maxT = 10;
+      else if (oomSecRaw <= 17) maxT = 20;
+      else maxT = 30;
+      const xScale = (t) => padL + (Math.max(0, Math.min(maxT, t)) / maxT) * innerW;
+      const yScale = (val) => padT + innerH * (1 - Math.max(0, Math.min(1, val / manaPool)));
+      const hitsZeroInView = oomSecRaw <= maxT;
+      const endT = hitsZeroInView ? oomSecRaw : maxT;
+      const endMana = hitsZeroInView ? 0 : Math.max(0, manaPool + manaNet * maxT);
+      const x0 = xScale(0), y0 = yScale(manaPool);
+      const xEnd = xScale(endT), yEnd = yScale(endMana);
+      const drainLineD = `M ${x0.toFixed(1)} ${y0.toFixed(1)} L ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}`;
+      const drainAreaD = `${drainLineD} L ${xEnd.toFixed(1)} ${baseLineY.toFixed(1)} L ${x0.toFixed(1)} ${baseLineY.toFixed(1)} Z`;
+      const xTicks = [0, 0.25, 0.5, 0.75, 1].map(f => Number((maxT * f).toFixed(1)));
+      const badgeW = 94;
+      const badgeX = Math.max(padL + 6, Math.min(chartW - padR - badgeW, xEnd - badgeW * 0.5));
+      const badgeY = Math.max(padT + 4, yEnd - 36);
+      manaChartBodyHtml = `
+        <svg class="omen-spline-svg" viewBox="0 0 ${chartW} ${chartH}" width="100%" height="176" fill="none" style="display:block;overflow:visible;" aria-label="Mana Pool Drain Timeline">
+          <defs>
+            <linearGradient id="omenDrainStroke" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#5b9ee6"/>
+              <stop offset="56%" stop-color="#c89e4f"/>
+              <stop offset="100%" stop-color="#c94a4a"/>
+            </linearGradient>
+            <linearGradient id="omenDrainFill" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.30"/>
+              <stop offset="58%" stop-color="#c89e4f" stop-opacity="0.14"/>
+              <stop offset="100%" stop-color="#c94a4a" stop-opacity="0.04"/>
+            </linearGradient>
+          </defs>
+          ${[
+            { f: 0, pctLbl: "100%", valLbl: `${Math.round(manaPool)}` },
+            { f: 0.5, pctLbl: "50%", valLbl: `${Math.round(manaPool * 0.5)}` },
+            { f: 1, pctLbl: "0", valLbl: "0" }
+          ].map(g => {
+            const gy = (padT + innerH * g.f).toFixed(1);
+            return `<line x1="${padL}" y1="${gy}" x2="${chartW - padR}" y2="${gy}" stroke="${g.f === 1 ? "rgba(201,74,74,0.28)" : "rgba(232,197,123,0.11)"}" stroke-width="1"/>
+              <text x="${padL - 8}" y="${Number(gy) + 3}" text-anchor="end" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${g.valLbl}</text>
+              <text x="${chartW - padR}" y="${Number(gy) - 4}" text-anchor="end" fill="#6e6960" font-size="8.5" font-family="var(--mono)">${g.pctLbl}</text>`;
+          }).join("")}
+          ${xTicks.map(t => {
+            const gx = xScale(t).toFixed(1);
+            return `<line x1="${gx}" y1="${padT}" x2="${gx}" y2="${baseLineY.toFixed(1)}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+              <text x="${gx}" y="${chartH - 12}" text-anchor="middle" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${t % 1 === 0 ? t : t.toFixed(1)}s</text>`;
+          }).join("")}
+          <text x="${(padL + innerW / 2).toFixed(1)}" y="${chartH - 1}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)">Boss Cast Time (s)</text>
+          <text x="11" y="${(padT + innerH / 2).toFixed(1)}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)" transform="rotate(-90 11 ${(padT + innerH / 2).toFixed(1)})">Mana Pool</text>
+          <path d="${drainAreaD}" fill="url(#omenDrainFill)"/>
+          <path d="${drainLineD}" stroke="url(#omenDrainStroke)" stroke-width="2.6" stroke-linecap="round"/>
+          <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.4" fill="#5b9ee6" stroke="#0a0c10" stroke-width="1.3"/>
+          ${hitsZeroInView && endT < maxT ? `<line x1="${xEnd.toFixed(1)}" y1="${baseLineY.toFixed(1)}" x2="${xScale(maxT).toFixed(1)}" y2="${baseLineY.toFixed(1)}" stroke="#c94a4a" stroke-opacity="0.72" stroke-dasharray="4 4" stroke-width="1.8"/>` : ""}
+          <line x1="${xEnd.toFixed(1)}" y1="${padT}" x2="${xEnd.toFixed(1)}" y2="${baseLineY.toFixed(1)}" stroke="rgba(201,74,74,0.42)" stroke-dasharray="3 3" stroke-width="1.1"/>
+          <circle cx="${xEnd.toFixed(1)}" cy="${yEnd.toFixed(1)}" r="9.5" fill="rgba(201,74,74,0.22)" stroke="rgba(232,197,123,0.72)" stroke-width="1.15"/>
+          <polygon points="${xEnd.toFixed(1)},${(yEnd - 5.5).toFixed(1)} ${(xEnd + 5.5).toFixed(1)},${yEnd.toFixed(1)} ${xEnd.toFixed(1)},${(yEnd + 5.5).toFixed(1)} ${(xEnd - 5.5).toFixed(1)},${yEnd.toFixed(1)}" fill="#e8c57b" stroke="#c94a4a" stroke-width="1.3"/>
+          <rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="22" rx="6" fill="rgba(10,12,16,0.94)" stroke="rgba(201,74,74,0.68)" stroke-width="1"/>
+          <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 14.5).toFixed(1)}" text-anchor="middle" fill="#e8c57b" font-size="10" font-weight="700" font-family="var(--mono)">OOM @ ${escHtml(oomSecLabel)}</text>
+        </svg>
+      `;
+    } else {
+      // Honest Sustainable Mana Band in PoE 2 Emerald (#48a870) with steady Recovery vs Burn lines
+      const chartW = 560, chartH = 176, padL = 48, padR = 18, padT = 18, padB = 28;
+      const innerW = chartW - padL - padR, innerH = chartH - padT - padB;
+      const baseLineY = padT + innerH;
+      const peakRate = Math.max(20, recRate * 1.35, burnRate * 1.35);
+      const yRate = (v) => padT + innerH * (1 - Math.max(0, Math.min(1, v / peakRate)));
+      const yRec = yRate(recRate);
+      const yBurn = yRate(burnRate);
+      const bandTop = Math.min(yRec, yBurn);
+      const bandH = Math.max(4, Math.abs(yBurn - yRec));
+      const sustainPillTxt = `Sustainable (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s net)`;
+      const pillW = Math.max(152, sustainPillTxt.length * 6.8 + 20);
+      const pillX = padL + (innerW - pillW) / 2;
+      const pillY = Math.max(padT + 6, Math.min(baseLineY - 28, bandTop + bandH / 2 - 11));
+      manaChartBodyHtml = `
+        <svg class="omen-spline-svg" viewBox="0 0 ${chartW} ${chartH}" width="100%" height="176" fill="none" style="display:block;overflow:visible;" aria-label="Sustainable Mana Recovery vs Burn">
+          <defs>
+            <linearGradient id="omenSustainBand" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#48a870" stop-opacity="0.34"/>
+              <stop offset="100%" stop-color="#48a870" stop-opacity="0.08"/>
+            </linearGradient>
+          </defs>
+          ${[
+            { f: 0, pctLbl: "100%", valLbl: `${Math.round(peakRate)}` },
+            { f: 0.5, pctLbl: "50%", valLbl: `${Math.round(peakRate * 0.5)}` },
+            { f: 1, pctLbl: "0", valLbl: "0" }
+          ].map(g => {
+            const gy = (padT + innerH * g.f).toFixed(1);
+            return `<line x1="${padL}" y1="${gy}" x2="${chartW - padR}" y2="${gy}" stroke="rgba(232,197,123,0.10)" stroke-width="1"/>
+              <text x="${padL - 8}" y="${Number(gy) + 3}" text-anchor="end" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${g.valLbl}</text>`;
+          }).join("")}
+          ${[0, 2, 4, 6, 8, 10].map(t => {
+            const gx = (padL + (t / 10) * innerW).toFixed(1);
+            return `<line x1="${gx}" y1="${padT}" x2="${gx}" y2="${baseLineY.toFixed(1)}" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
+              <text x="${gx}" y="${chartH - 12}" text-anchor="middle" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${t}s</text>`;
+          }).join("")}
+          <text x="${(padL + innerW / 2).toFixed(1)}" y="${chartH - 1}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)">Sustained Cast Window (s)</text>
+          <text x="11" y="${(padT + innerH / 2).toFixed(1)}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)" transform="rotate(-90 11 ${(padT + innerH / 2).toFixed(1)})">Mana / s</text>
+          <rect x="${padL}" y="${bandTop.toFixed(1)}" width="${innerW}" height="${bandH.toFixed(1)}" fill="url(#omenSustainBand)"/>
+          <line x1="${padL}" y1="${yRec.toFixed(1)}" x2="${chartW - padR}" y2="${yRec.toFixed(1)}" stroke="#48a870" stroke-width="2.4"/>
+          <line x1="${padL}" y1="${yBurn.toFixed(1)}" x2="${chartW - padR}" y2="${yBurn.toFixed(1)}" stroke="#5b9ee6" stroke-width="2" stroke-dasharray="5 4"/>
+          <text x="${chartW - padR - 4}" y="${Math.max(padT + 10, yRec - 5).toFixed(1)}" text-anchor="end" fill="#7ad49e" font-size="9.5" font-weight="600" font-family="var(--mono)">Recovery ${recRate.toFixed(1)}/s</text>
+          <text x="${chartW - padR - 4}" y="${Math.min(baseLineY - 4, yBurn + 12).toFixed(1)}" text-anchor="end" fill="#8bbef0" font-size="9.5" font-weight="600" font-family="var(--mono)">Burn ${burnRate.toFixed(1)}/s</text>
+          <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="22" rx="6" fill="rgba(10,12,16,0.90)" stroke="rgba(72,168,112,0.56)" stroke-width="1"/>
+          <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 14.5).toFixed(1)}" text-anchor="middle" fill="#7ad49e" font-size="10" font-weight="700" font-family="var(--mono)">${escHtml(sustainPillTxt)}</text>
+        </svg>
+      `;
+    }
+
+    // Damage Breakdown Donut SVG (Authentic PoE 2 Elemental Colors: Lightning #6baee8, Fire #d97542, Cold #7fb8eb, Physical #d4a857, Chaos #9d7ce0)
+    const hasPobEleShare = Boolean(m && typeof m.eleDpsShare === "number" && Number.isFinite(m.eleDpsShare) && m.eleDpsShare > 0);
+    const hasWepSplit = Boolean(sum.xbowDps > 0 && sum.xbowEleDps != null);
+    let dmgCardBodyHtml = "";
+    if (!hasPobEleShare && !hasWepSplit) {
+      dmgCardBodyHtml = isPobBooting
+        ? renderSkeletonRows(3, "omen-skeleton-bar")
+        : `<div class="omen-empty-state" style="padding:12px 10px;"><span>Scan gear (F6) or import PoB2 to calculate live damage split.</span></div>`;
+    } else {
+      const eleShare = hasPobEleShare
+        ? Math.max(0, Math.min(1, m.eleDpsShare))
+        : Math.max(0, Math.min(1, sum.xbowEleDps / sum.xbowDps));
+      const physPct = Math.max(0, Math.min(100, Math.round((1 - eleShare) * 100)));
+      const primaryElePct = Math.max(0, Math.min(100 - physPct, Math.round(eleShare * 82)));
+      const secondaryPct = Math.max(0, 100 - physPct - primaryElePct);
+      const isFireSkill = /fire|flame|ignite|incinerate|ember|magma|detonate|explosive/i.test(clearSkillLabel);
+      const isColdSkill = !isFireSkill && /cold|frost|ice|freeze|permafrost|chill|glacial/i.test(clearSkillLabel);
+      const isChaosSkill = !isFireSkill && !isColdSkill && /chaos|poison|contagion|essence drain|hex|despair|wither|blight/i.test(clearSkillLabel);
+      const primaryEle = isFireSkill
+        ? { label: "Fire", hex: "#d97542", hi: "#e69467", lo: "#b35627" }
+        : (isColdSkill
+          ? { label: "Cold", hex: "#7fb8eb", hi: "#a6d1f5", lo: "#5590c7" }
+          : (isChaosSkill
+            ? { label: "Chaos", hex: "#9d7ce0", hi: "#bca1f0", lo: "#7454ba" }
+            : { label: "Lightning", hex: "#6baee8", hi: "#95c7f2", lo: "#4584bf" }));
+      const secondaryEle = isChaosSkill
+        ? { label: "Elemental", hex: "#d97542", hi: "#e69467", lo: "#b35627" }
+        : { label: "Other Ele / Chaos", hex: "#9d7ce0", hi: "#bca1f0", lo: "#7454ba" };
+      const donutR = 40, donutCirc = 2 * Math.PI * donutR;
+      const seg1Len = (primaryElePct / 100) * donutCirc;
+      const seg2Len = (physPct / 100) * donutCirc;
+      const seg3Len = (secondaryPct / 100) * donutCirc;
+      dmgCardBodyHtml = `
+        <div class="omen-donut-body">
+          <svg viewBox="0 0 116 116" width="102" height="102" fill="none" style="flex-shrink:0;overflow:visible;" aria-hidden="true">
+            <defs>
+              <linearGradient id="omenDnPri" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${primaryEle.hi}"/>
+                <stop offset="100%" stop-color="${primaryEle.lo}"/>
+              </linearGradient>
+              <linearGradient id="omenDnPhys" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#e8c57b"/>
+                <stop offset="100%" stop-color="#b08435"/>
+              </linearGradient>
+              <linearGradient id="omenDnSec" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="${secondaryEle.hi}"/>
+                <stop offset="100%" stop-color="${secondaryEle.lo}"/>
+              </linearGradient>
+            </defs>
+            <circle cx="58" cy="58" r="${donutR}" stroke="rgba(232,197,123,0.10)" stroke-width="15"/>
+            <g>
+              <circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnPri)" stroke-width="15" stroke-dasharray="${Math.max(0, seg1Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="0" transform="rotate(-90 58 58)"/>
+              ${physPct > 0 ? `<circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnPhys)" stroke-width="15" stroke-dasharray="${Math.max(0, seg2Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="${(-seg1Len).toFixed(1)}" transform="rotate(-90 58 58)"/>` : ""}
+              ${secondaryPct > 0 ? `<circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnSec)" stroke-width="15" stroke-dasharray="${Math.max(0, seg3Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="${(-(seg1Len + seg2Len)).toFixed(1)}" transform="rotate(-90 58 58)"/>` : ""}
+            </g>
+            <circle cx="58" cy="58" r="29" fill="rgba(10,12,16,0.78)" stroke="rgba(232,197,123,0.08)" stroke-width="1"/>
+          </svg>
+          <div class="omen-donut-legend">
+            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:${primaryEle.hex};box-shadow:0 0 6px ${primaryEle.hex}88;"></span>${escHtml(primaryEle.label)}</span><span class="omen-donut-pct">${primaryElePct}%</span></div>
+            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:#d4a857;box-shadow:0 0 6px rgba(212,168,87,0.55);"></span>Physical</span><span class="omen-donut-pct">${physPct}%</span></div>
+            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:${secondaryEle.hex};box-shadow:0 0 6px ${secondaryEle.hex}88;"></span>${escHtml(secondaryEle.label)}</span><span class="omen-donut-pct">${secondaryPct}%</span></div>
+          </div>
+        </div>
+      `;
+    }
+
+    // Honest Upgrade Scalers Card: Real marginal PoB2 stat weights first, else honest "Top Gear Upgrade Slots"!
+    const formatPoE2StatLabel = (txt) => {
+      let s = String(txt || "").trim();
+      if (!s) return "Stat Gain";
+      s = s.replace(/^\+#\s+to\s+Level\s+of\s+all\s+/i, "+1 ");
+      s = s.replace(/^Adds\s+#\s+to\s+#\s+/i, "Flat ");
+      s = s.replace(/^\+?#%\s+increased\s+/i, "");
+      s = s.replace(/^\+?#%\s+to\s+/i, "");
+      s = s.replace(/^\+#\s+to\s+maximum\s+/i, "Maximum ");
+      s = s.replace(/^\+#\s+to\s+/i, "");
+      s = s.replace(/\s+Damage$/i, " Dmg");
+      return s.trim() || String(txt);
+    };
+    const advMode = state.advisorMode || "balanced";
+    const advBudget = state.tradeBudget || "15ex";
+    const stateHashKey = (pobEngineStatus && pobEngineStatus.stateHash) || "init";
+    const topBottleneckSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0])
+      ? pobSlotAdvisor.slots[0] : null;
+    const weapon1AdvSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots))
+      ? pobSlotAdvisor.slots.find(s => s.slotName === "Weapon 1") : null;
+    const candidateSlots = [
+      topBottleneckSlot ? topBottleneckSlot.slotName : null,
+      "Weapon 1"
+    ].filter(Boolean);
+
+    let scalerCardTitle = "Top PoB2 Stat Scalers";
+    let scalerCardSub = "Live marginal stat gains from PoB2";
+    const scalerRows = [];
+
+    // 1. Check live cached marginal slot weights (/api/calc/slot-weights)
+    for (const sName of candidateSlots) {
+      if (scalerRows.length) break;
+      const ck = `${stateHashKey}|${sName}|${advMode}|${advBudget}`;
+      const sw = pobSlotWeightsCache[ck];
+      const wList = (sw && sw.weights && Array.isArray(sw.weights.weights)) ? sw.weights.weights : [];
+      if (wList.length) {
+        scalerCardTitle = "Top PoB2 Stat Scalers";
+        scalerCardSub = `Marginal gain on ${sName} (${advMode})`;
+        const seen = new Set();
+        for (const w of wList) {
+          const pct = Number(w.totalGainPct || w.dpsPct || 0);
+          if (!Number.isFinite(pct) || pct <= 0.15) continue;
+          const lbl = formatPoE2StatLabel(w.text);
+          if (seen.has(lbl.toLowerCase())) continue;
+          seen.add(lbl.toLowerCase());
+          scalerRows.push({ label: lbl, pct, tip: `${w.text} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)` });
+          if (scalerRows.length >= 4) break;
+        }
+      }
+    }
+    // 2. Else use marginal topMods directly from pobSlotAdvisor (prefer Weapon 1 / #1 bottleneck)
+    if (!scalerRows.length) {
+      const modSrcSlot = (topBottleneckSlot && Array.isArray(topBottleneckSlot.topMods) && topBottleneckSlot.topMods.length)
+        ? topBottleneckSlot
+        : ((weapon1AdvSlot && Array.isArray(weapon1AdvSlot.topMods) && weapon1AdvSlot.topMods.length) ? weapon1AdvSlot : null);
+      if (modSrcSlot) {
+        scalerCardTitle = "Top PoB2 Stat Scalers";
+        scalerCardSub = `Marginal gain on ${modSrcSlot.slotName} (${advMode})`;
+        const seen = new Set();
+        for (const w of modSrcSlot.topMods) {
+          const pct = Number(w.totalGainPct || w.dpsPct || 0);
+          if (!Number.isFinite(pct) || pct <= 0.15) continue;
+          const lbl = formatPoE2StatLabel(w.text);
+          if (seen.has(lbl.toLowerCase())) continue;
+          seen.add(lbl.toLowerCase());
+          scalerRows.push({ label: lbl, pct, tip: `${w.text} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)` });
+          if (scalerRows.length >= 4) break;
+        }
+      } else if (state.activeTab === "overview" && pobEngineStatus && pobEngineStatus.ready) {
+        ensureOverviewSlotWeights(topBottleneckSlot ? topBottleneckSlot.slotName : "Weapon 1");
+      }
+    }
+    // 3. Else if PoB2 Node Power is cached, show real reachable Passive Notables
+    if (!scalerRows.length && Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) {
+      scalerCardTitle = "Top Passive Notables";
+      scalerCardSub = "Exact PoB2 reachable passive gains";
+      for (const nd of pobNodePowerNodes.slice(0, 4)) {
+        const dp = Number(nd.clearDpsPct || 0);
+        if (dp > 0.2) scalerRows.push({ label: nd.name || "Notable", pct: dp, tip: `${nd.name}: ${fmtPobPct(nd.clearDpsPct)} DPS · ${fmtPobPct(nd.ehpPct)} eHP` });
+      }
+    }
+    // 4. Honest fallback: label explicitly as "Top Gear Upgrade Slots" (never misleadingly "multiplicative DPS scalers"!)
+    if (!scalerRows.length && pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots.length) {
+      scalerCardTitle = "Top Gear Upgrade Slots";
+      scalerCardSub = "Ranked by PoB2 upgrade headroom";
+      for (const sl of pobSlotAdvisor.slots.slice(0, 4)) {
+        const hd = Math.min(45, Math.max(1.0, Number(sl.headroomScore || 5)));
+        scalerRows.push({ label: `Upgrade ${sl.slotName}`, pct: hd, tip: `${sl.slotName}: ${sl.reason || ""}` });
+      }
+    }
+    const scalersLoading = isPobBooting || Boolean(pobNodePowerLoadingKey || pobSlotAdvisorLoadingKey);
+    const poe2BarPalettes = [
+      { bg: "linear-gradient(90deg, rgba(200,158,79,0.32) 0%, #c89e4f 64%, #e8c57b 100%)", glow: "rgba(232,197,123,0.45)" },
+      { bg: "linear-gradient(90deg, rgba(91,158,230,0.30) 0%, #4b8cd4 64%, #7bb4f0 100%)", glow: "rgba(91,158,230,0.45)" },
+      { bg: "linear-gradient(90deg, rgba(72,168,112,0.30) 0%, #3d9462 64%, #6bc490 100%)", glow: "rgba(72,168,112,0.45)" },
+      { bg: "linear-gradient(90deg, rgba(157,124,224,0.30) 0%, #8666c9 64%, #b59be8 100%)", glow: "rgba(157,124,224,0.45)" }
+    ];
+    let scalersBodyHtml = "";
+    if (scalerRows.length) {
+      const maxScaler = Math.max(5, ...scalerRows.map(s => s.pct));
+      scalersBodyHtml = `<div class="omen-lev-list">${scalerRows.slice(0, 4).map((sr, si) => {
+        const wPct = Math.max(12, Math.min(98, Math.round((sr.pct / maxScaler) * 100)));
+        const pal = poe2BarPalettes[si % poe2BarPalettes.length];
+        return `<div class="omen-lev-row" title="${escHtml(sr.tip || sr.label)}">
+          <div class="omen-lev-head">
+            <span style="color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74%;">${escHtml(sr.label)}</span>
+            <span class="omen-lev-val">+${sr.pct.toFixed(1)}%</span>
+          </div>
+          <div class="omen-lev-track">
+            <div class="omen-lev-fill" style="width:${wPct}%;background:${pal.bg};box-shadow:0 0 8px ${pal.glow};--lev-glow:${pal.glow};"></div>
+          </div>
+        </div>`;
+      }).join("")}</div>`;
+    } else if (scalersLoading) {
+      scalersBodyHtml = renderSkeletonRows(4, "omen-skeleton-bar");
+    } else {
+      scalersBodyHtml = `<div class="omen-empty-state" style="padding:12px 10px;"><span>Scan gear (F6) or import PoB2 to calculate live stat scalers.</span></div>`;
+    }
+
+    // Honest 5-Check PoE 2 Build Health Ring (Replaces arbitrary Target DPS denominator!)
+    const emptyRuneCntV = countEmptyRuneSockets();
+    const chaosReq = effLvl < 65 ? 0 : 20;
+    const healthChecks = [
+      { label: "Elemental Res Capped (75%+)", ok: fRes >= 75 && cRes >= 75 && lRes >= 75 },
+      { label: `Chaos Res Healthy (${chaosReq}%+)`, ok: chRes >= chaosReq },
+      { label: "Boss Mana Sustainable", ok: !hasManaData || manaNet >= -1.0 },
+      { label: "Spirit Budget Clean", ok: !spInfo.overcap },
+      { label: "No Empty Rune Sockets", ok: emptyRuneCntV === 0 }
+    ];
+    const healthPassed = healthChecks.filter(c => c.ok).length;
+    const healthPct = Math.round((healthPassed / 5) * 100);
+    const healthTone = healthPassed >= 3 ? "health-good" : (healthPassed === 2 ? "health-warn" : "danger");
+    const healthTitle = healthChecks.map(c => `${c.ok ? "✓" : "✗"} ${c.label}`).join("\n");
+
+    // 3 Crisp Stacked Live Bottleneck Diagnostic Cards (PoE 2 palette tones)
+    const diagCard1 = isDraining
+      ? { pill: `Mana Sustain: Draining`, pillCls: "is-crimson", head: `OOM in ${oomSecLabel} (${manaNet.toFixed(1)}/s)`, desc: `Burn ${burnRate.toFixed(1)}/s exceeds recovery ${recRate.toFixed(1)}/s — swap in Efficiency I/II or Mana Leech.`, navTab: "skills" }
+      : { pill: `Mana Sustain: ${burnRate > 0 ? "Healthy" : "Idle"}`, pillCls: burnRate > 0 ? "is-sage" : "is-cyan", head: burnRate > 0 ? `Sustainable (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)` : "Scan active skill for Mana/s", desc: burnRate > 0 ? `Recovery ${recRate.toFixed(1)}/s covers ${burnRate.toFixed(1)}/s burn.` : "Sync gems in Tab 3 to monitor live boss mana.", navTab: "skills" };
+    const weakestEleName = fRes <= cRes && fRes <= lRes ? "Fire" : (cRes <= lRes ? "Cold" : "Lightning");
+    const diagCard2 = minEleRes < 75
+      ? { pill: `${weakestEleName} Res: ${minEleRes}% → 75%`, pillCls: "is-crimson", head: `${weakestEleName} resistance is below cap`, desc: `F ${fRes}% · C ${cRes}% · L ${lRes}% — cap all elemental resists to 75%.`, navTab: "gear" }
+      : { pill: `Chaos Res: ${chRes}% → ${chaosReq}%+`, pillCls: chRes < chaosReq ? "is-gold" : "is-sage", head: chRes < chaosReq ? "Chaos resistance is below target" : "Elemental & Chaos resists healthy", desc: chRes < chaosReq ? "Allocate chaos resistance or equip Amethyst Rings." : `F ${fRes}% · C ${cRes}% · L ${lRes}% · Ch ${chRes}%.`, navTab: "gear" };
+    const diagCard3 = spInfo.overcap
+      ? { pill: `Spirit Overcap: ${spInfo.used}/${spInfo.total}`, pillCls: "is-crimson", head: "Persistent Spirit buff disabled!", desc: "Remove a Spirit multiplier support in Skills & Gems.", navTab: "skills" }
+      : (emptyRuneCntV > 0
+        ? { pill: `Empty Sockets: ${emptyRuneCntV} Rune${emptyRuneCntV === 1 ? "" : "s"}`, pillCls: "is-gold", head: `${emptyRuneCntV} empty rune socket${emptyRuneCntV === 1 ? "" : "s"} available`, desc: "Socket Runes or Soul Cores for free DPS or Resistance.", navTab: "gear" }
+        : { pill: `Spirit: ${spInfo.free} / ${spInfo.total} Free`, pillCls: spInfo.zeroHeadroom ? "is-gold" : "is-sage", head: spInfo.zeroHeadroom ? "0 Spirit headroom — watch multipliers" : "Sockets & Spirit clean", desc: spInfo.zeroHeadroom ? "Avoid +110%/120% Spirit supports until +Spirit gear." : `Used ${spInfo.used} / ${spInfo.total} Spirit across active buffs.`, navTab: "skills" });
+
+    const ovIcons = window.ICONS || window.ARC_ICONS || {};
+    const pobLiveReady = Boolean(pobEngineStatus && pobEngineStatus.ready);
+    const inlineVitalsHtml = `
+      <div class="omen-telemetry-vitals num">
+        <span class="omen-vital-item" title="${escHtml(clearSubTxt)}"><span class="omen-vital-v is-gold">${escHtml(clearDpsTxt)}</span><span class="omen-vital-k">Clear</span></span>
+        <span class="omen-vital-sep" aria-hidden="true"></span>
+        <span class="omen-vital-item" title="${escHtml(bossTipTxt)}"><span class="omen-vital-v">${escHtml(bossValTxt)}</span><span class="omen-vital-k">Boss</span></span>
+        <span class="omen-vital-sep" aria-hidden="true"></span>
+        <span class="omen-vital-item" title="${escHtml(worstHitTxt)}"><span class="omen-vital-v is-cyan">${escHtml(ehpValTxt)}</span><span class="omen-vital-k">eHP</span></span>
+        <span class="omen-vital-sep" aria-hidden="true"></span>
+        <span class="omen-vital-item" title="Effective Fire / Cold / Lightning / Chaos Resistances"><span class="omen-vital-k">Res</span><span class="omen-vital-v" style="font-size:11.5px;"><span style="color:${resCol(fRes)};">F${fRes}</span> <span style="color:${resCol(cRes)};">C${cRes}</span> <span style="color:${resCol(lRes)};">L${lRes}</span> <span style="color:${resCol(chRes, true)};">Ch${chRes}</span></span></span>
+        <span class="omen-vital-sep" aria-hidden="true"></span>
+        <span class="omen-vital-item" title="${m ? (attrBad ? `Need ${m.reqStr}S/${m.reqDex}D/${m.reqInt}I` : "All gem & gear attribute requirements met") : "Attributes (STR/DEX/INT)"}"><span class="omen-vital-v" style="font-size:11.5px;"><span style="color:${strLow ? "var(--crimson)" : "var(--crimson-bright)"};">${m ? strV : "—"}S</span>/<span style="color:${dexLow ? "var(--crimson)" : "var(--sage-bright)"};">${m ? dexV : "—"}D</span>/<span style="color:${intLow ? "var(--crimson)" : "var(--cyan-bright)"};">${m ? intV : "—"}I</span></span></span>
+      </div>
+    `;
+
+    vitalsEl.innerHTML = `
+      <!-- Sleek Borderless Live Combat Telemetry Header -->
+      <div class="omen-telemetry-topbar">
+        <div class="omen-telemetry-title-wrap">
+          ${ovIcons.telemetryCrosshair || ""}
+          <div>
+            <div class="omen-telemetry-title"><span class="is-gold">LIVE</span> COMBAT TELEMETRY</div>
+            <div class="omen-telemetry-sub">Real-time PoB2 data · Identify bottlenecks · Optimize your build</div>
+          </div>
+        </div>
+        ${inlineVitalsHtml}
+        <div class="omen-telemetry-badges">
+          <span class="omen-badge-pob">PoB2</span>
+          <span class="omen-badge-live" style="${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
+            <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "LIVE" : "WARMING"}
+          </span>
+        </div>
+      </div>
+
+      <!-- Honest PoE 2 Live Combat Telemetry Deck -->
+      <div class="omen-telemetry-deck">
+        <div class="omen-telemetry-main">
+          <div class="omen-chart-card">
+            <div class="omen-chart-hdr">
+              <div>
+                <div class="omen-chart-title">Mana Pool Drain Timeline</div>
+                <div class="omen-chart-sub num">${hasManaData ? escHtml(manaLegendLine) : "Live PoB2 boss encounter mana drain & recovery telemetry"}</div>
+              </div>
+              ${hasManaData ? `<span class="pill ${isDraining ? "pill-red" : "pill-green"} pill-xs num">${isDraining ? `OOM @ ${oomSecLabel}` : `${ico("check")} Sustainable`}</span>` : ""}
+            </div>
+            <div class="omen-spline-wrap">${manaChartBodyHtml}</div>
+          </div>
+
+          <div class="omen-sub-grid">
+            <div class="omen-donut-card">
+              <div>
+                <div class="omen-chart-title" style="font-size:13.5px;">Damage Breakdown</div>
+                <div class="omen-chart-sub">Live hit damage split (${escHtml(clearSkillLabel)})</div>
+              </div>
+              ${dmgCardBodyHtml}
+            </div>
+
+            <div class="omen-leverage-card">
+              <div>
+                <div class="omen-chart-title" style="font-size:13.5px;">${escHtml(scalerCardTitle)}</div>
+                <div class="omen-chart-sub">${escHtml(scalerCardSub)}</div>
+              </div>
+              ${scalersBodyHtml}
+            </div>
+          </div>
+        </div>
+
+        <div class="omen-telemetry-rail">
+          <div class="omen-dps-hero" title="${escHtml(healthTitle)}">
+            ${renderRingGaugeHtml({
+              pct: healthPct,
+              valueText: `${healthPassed} / 5`,
+              subText: "Build Health",
+              size: 100,
+              tone: healthTone,
+              idSuffix: "ovHealth"
+            })}
+            <div class="omen-dps-hero-meta">
+              <div class="omen-dps-hero-val" style="color:var(--gold-bright,#e8c57b);font-size:19px;">${escHtml(clearDpsTxt)} <span class="is-target" style="font-size:12px;font-weight:600;color:var(--text-2);">Clear DPS</span></div>
+              ${bossInfo && bossInfo.dps > 0
+                ? `<div class="omen-dps-hero-lbl num" style="color:#8bbef0;font-size:13px;">${escHtml(bossValTxt)} <span style="font-weight:500;color:var(--text-2);font-size:11px;">Boss DPS</span></div>`
+                : `<div class="omen-dps-hero-lbl" style="font-size:12px;color:var(--text-2);">${escHtml(clearSkillLabel)}</div>`}
+              <div class="omen-dps-hero-sub">Live PoB2 Sim · Lv ${effLvl}</div>
+            </div>
+          </div>
+          <button id="ovRunFullPobSimBtn" type="button" class="btn btn-gold-cta" style="width:100%;justify-content:center;">${ico("play")} Run Full PoB2 Sim</button>
+          <div style="display:flex;flex-direction:column;gap:8px;flex:1;justify-content:space-between;">
+            ${[diagCard1, diagCard2, diagCard3].map(dc => {
+              const tone = dc.pillCls || "is-cyan";
+              return `<div class="omen-diag-card ${escHtml(tone)}" tabindex="0" role="button" data-diag-tab="${escHtml(dc.navTab || "")}" style="cursor:pointer;">
+                <span class="omen-diag-kicker ${escHtml(tone)}">${escHtml(dc.pill)}</span>
+                <div class="omen-diag-title">${escHtml(dc.head)}</div>
+                <div class="omen-diag-body">${escHtml(dc.desc)}</div>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+      </div>
+    `;
+    vitalsEl.classList.remove("vitals-strip");
+    vitalsEl.querySelectorAll("[data-diag-tab]").forEach(card => {
+      const go = () => {
+        const dest = card.dataset.diagTab;
+        if (dest) setTab(dest);
+      };
+      card.onclick = go;
+      card.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+    });
+    const runSimBtn = document.getElementById("ovRunFullPobSimBtn");
+    if (runSimBtn) {
+      runSimBtn.onclick = async () => {
+        runSimBtn.disabled = true;
+        runSimBtn.textContent = "Running PoB2 Sim…";
+        try {
+          await pollPobCharacterSheet(true);
+          ensurePobSlotAdvisor(true);
+          ensurePobNodePower(true);
+          showToast("Refreshed full Path of Building 2 simulation!");
+        } finally {
+          runSimBtn.disabled = false;
+          runSimBtn.innerHTML = `${ico("play")} Run Full PoB2 Sim`;
+        }
+      };
+    }
+
+    // 3. "Your Next 3 Moves" Trio (#overviewMoves)
+    const movesSub = document.getElementById("overviewMovesSub");
+    if (movesSub) {
+      movesSub.textContent = `${getActiveClassLabel()} · Lv ${effLvl}${state.currentZone ? ` · ${state.currentZone}` : ""}`;
+    }
+
+    // --- Move Card 1: Next Passive ---
+    const pts = getTotalEarnedPoints();
+    const allocCnt = getAllocatedCount();
+    const unspentPts = Math.max(0, pts.total - allocCnt);
+    let move1Html = "";
+    let activeStepForDone = null;
+    if (arcMerc && !hasPobImport) {
+      const curStep = getCurrentActiveStep("main");
+      activeStepForDone = curStep || null;
+      const nextOrd = getNextUnallocatedOrders(1)[0];
+      const nextNode = nextOrd ? treeState.mainNodes.find(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && n.build.order === nextOrd) : null;
+      const canSyncLv = (pts.total - allocCnt) >= 2;
+      const allTreeDone = allocCnt >= getMainTargetCount() && getMainTargetCount() > 0;
+      const stepLabel = curStep ? `Step ${curStep.idx} of ${MAIN_TREE_STEPS.length}` : "Route";
+      const attrNote = (curStep && curStep.hasAttr)
+        ? ((curStep.idx === 2 || curStep.idx === 3)
+          ? " · Pick 7× +5 STR first (51 Str), then +5 DEX"
+          : (curStep.idx >= 4 ? " · Travel attributes: +5 DEX" : ""))
+        : "";
+      const stepSummary = curStep ? (curStep.benefit || curStep.hint || "Follow step path") : "Follow the guided passive tree steps.";
+      move1Html = `
+        <div class="move-card ${unspentPts >= 2 ? "" : (allTreeDone ? "move-good" : "")}">
+          <div class="move-top">
+            <span class="move-kicker">1 · Next Passive</span>
+            <span class="pill ${unspentPts > 0 ? "pill-green" : "pill-xs"} pill-xs num">${allTreeDone ? `${ico("check")} Complete` : `${unspentPts} ready · ${stepLabel}`}</span>
+          </div>
+          <div class="move-title">${escHtml(allTreeDone ? "Main Passive Tree Complete" : (nextNode ? nextNode.name : (curStep ? curStep.title : "Open Passive Tree")))}</div>
+          <div class="move-body">
+            ${curStep ? `<b>${escHtml(curStep.title)}</b> — ${escHtml(stepSummary)}${escHtml(attrNote)}` : "Follow the guided passive tree steps."}
+          </div>
+          <div class="move-actions">
+            ${canSyncLv ? `<button id="ovSyncTreeBtn" type="button" class="btn btn-sm btn-brass">Sync Tree to Lv ${state.level}</button>` : ""}
+            ${!allTreeDone && curStep ? `<button id="ovMarkStepBtn" type="button" class="btn btn-sm btn-green">Mark Step Done</button>` : ""}
+            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
+          </div>
+        </div>
+      `;
+    } else {
+      const topNp = (Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) ? pobNodePowerNodes[0] : null;
+      const nodeCount = hasPobImport ? pobImportState.nodes.size : Number((pobSheet && pobSheet.allocatedPassives) || 0);
+      move1Html = `
+        <div class="move-card">
+          <div class="move-top">
+            <span class="move-kicker">1 · Next Passive</span>
+            <span class="pill pill-blue pill-xs num">${nodeCount} nodes</span>
+          </div>
+          <div class="move-title">${escHtml(topNp ? `Top PoB2 Node: ${topNp.name}` : `${getActiveClassLabel()} Passive Tree`)}</div>
+          <div class="move-body">
+            ${topNp
+              ? `<b>${fmtPobPct(topNp.clearDpsPct)} DPS · ${fmtPobPct(topNp.ehpPct)} eHP</b>${topNp.nodeType ? ` (${escHtml(topNp.nodeType)})` : ""}. Click <b>PoB2 Power</b> to inspect full ranked heatmap.`
+              : `Open the Passive Tree and toggle <b>PoB2 Power</b> to rank every reachable notable by exact DPS &amp; eHP gain.`}
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-brass">PoB2 Power</button>
+            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Move Card 2: Next Gem / Mana Fix ---
+    let move2Html = "";
+    let dueUpgradeItem = null;
+    if (manaInfo && manaInfo.starving) {
+      const swapTier = effLvl >= 45 ? "Efficiency II" : "Efficiency I";
+      const swapPct = effLvl >= 45 ? "-40%" : "-30%";
+      const ovGroups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills : []);
+      const ovClearGrp = ovGroups.find(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""))
+        || ovGroups.find(g => g.enabled !== false && g.role === "clear")
+        || ovGroups[0];
+      const ovClearGems = (ovClearGrp && Array.isArray(ovClearGrp.gems)) ? ovClearGrp.gems : [];
+      const ovHasEleArm = ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+      const ovSwapBody = ovHasEleArm
+        ? `Swap Elemental Armament in-place for <b>${escHtml(swapTier)} (${swapPct} cost)</b>!`
+        : `Socket <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`;
+      const ovSwapBtnLabel = ovHasEleArm
+        ? `Swap Ele Armament → ${swapTier}`
+        : `Socket ${swapTier} on ${clearSkillLabel}`;
+      move2Html = `
+        <div class="move-card move-urgent">
+          <div class="move-top">
+            <span class="move-kicker">2 · Boss Mana Fix</span>
+            <span class="pill pill-red pill-xs num">OOM ${manaInfo.net.toFixed(1)}/s</span>
+          </div>
+          <div class="move-title">Boss Mana Starvation Detected!</div>
+          <div class="move-body">
+            <b>${escHtml(clearSkillLabel)}</b> burns <b>${manaInfo.burn.toFixed(1)}/s</b> vs <b>${manaInfo.rec.toFixed(1)}/s</b> boss recovery (Regen + Leech). ${ovSwapBody}
+          </div>
+          <div class="move-actions">
+            <button id="ovSwapEffBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTier)}">${escHtml(ovSwapBtnLabel)}</button>
+            <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+          </div>
+        </div>
+      `;
+    } else if (spInfo.overcap) {
+      move2Html = `
+        <div class="move-card move-urgent">
+          <div class="move-top">
+            <span class="move-kicker">2 · Spirit Overcap</span>
+            <span class="pill pill-red pill-xs num">${spInfo.free} / ${spInfo.total}</span>
+          </div>
+          <div class="move-title">Persistent Spirit Buff Disabled!</div>
+          <div class="move-body">
+            You reserved <b>${spInfo.used} / ${spInfo.total} Spirit</b>. Remove a Spirit multiplier support (e.g. Charge Profusion / Surprise Attack) or flat Spirit support in the G-Menu!
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-brass">Fix in G-Menu →</button>
+          </div>
+        </div>
+      `;
+    } else if (arcMerc || isCustomGuidePackActive()) {
+      const eqGemSetOv = getEquippedGemNameSet();
+      for (const tier of LEVEL_UPGRADE_ROADMAP) {
+        if (effLvl >= tier.minLvl) {
+          for (const it of tier.items) {
+            if (!state.checkedUpgrades[it.id] && !isRoadmapItemAutoDone(it, eqGemSetOv)) {
+              dueUpgradeItem = { ...it, tierLabel: tier.label };
+              break;
+            }
+          }
+          if (dueUpgradeItem) break;
+        }
+      }
+      if (dueUpgradeItem) {
+        move2Html = `
+          <div class="move-card">
+            <div class="move-top">
+              <span class="move-kicker">2 · Next Gem / Link</span>
+              <span class="pill pill-amber pill-xs">${escHtml(dueUpgradeItem.tierLabel)}</span>
+            </div>
+            <div class="move-title">${escHtml(dueUpgradeItem.head)}</div>
+            <div class="move-body">${escHtml(dueUpgradeItem.note)}</div>
+            <div class="move-actions">
+              <button id="ovMarkGemDoneBtn" type="button" class="btn btn-sm btn-green" data-upid="${escHtml(dueUpgradeItem.id)}">${ico("check")} Mark Done</button>
+              <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+            </div>
+          </div>
+        `;
+      } else {
+        const nextTier = LEVEL_UPGRADE_ROADMAP.find(t => t.minLvl > effLvl);
+        const nextHead = nextTier && Array.isArray(nextTier.items) && nextTier.items[0] && nextTier.items[0].head
+          ? ` — ${nextTier.items[0].head}`
+          : "";
+        const activeGuideTitle = (activeGuidePack && activeGuidePack.name) ? activeGuidePack.name : "ARC Overdrive v2.0";
+        move2Html = `
+          <div class="move-card move-good">
+            <div class="move-top">
+              <span class="move-kicker">2 · Skills &amp; Gems</span>
+              <span class="pill pill-green pill-xs">${ico("check")} Caught Up</span>
+            </div>
+            <div class="move-title">${escHtml(nextTier ? `Next Milestone: ${nextTier.label}` : "All Gem Milestones Done")}</div>
+            <div class="move-body">${escHtml(nextTier ? `${nextTier.title || nextTier.label}${nextHead}` : `Your ${activeGuideTitle} gem setup is fully caught up!`)}</div>
+            <div class="move-actions">
+              <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+            </div>
+          </div>
+        `;
+      }
+    } else {
+      const grpCount = Array.isArray(pobSkillsDraft) ? pobSkillsDraft.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0);
+      move2Html = `
+        <div class="move-card">
+          <div class="move-top">
+            <span class="move-kicker">2 · Skills &amp; Sustain</span>
+            <span class="pill pill-blue pill-xs num">${grpCount} groups</span>
+          </div>
+          <div class="move-title">${escHtml(clearSkillLabel)}</div>
+          <div class="move-body">
+            ${spInfo.zeroHeadroom ? `<b style="color:var(--gold-bright);">Spirit at 0 headroom</b> — avoid multiplier supports on buffs. ` : ""}
+            Manage active gems, support links, and weapon-set bindings live in the G-Menu.
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- Move Card 3: #1 Gear Bottleneck ---
+    const topSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0]) ? pobSlotAdvisor.slots[0] : null;
+    const emptyRuneCnt = countEmptyRuneSockets();
+    const uncappedList = [];
+    if (fRes < 75) uncappedList.push(`Fire ${fRes}%`);
+    if (cRes < 75) uncappedList.push(`Cold ${cRes}%`);
+    if (lRes < 75) uncappedList.push(`Light ${lRes}%`);
+    const gearCallouts = [];
+    if (uncappedList.length) gearCallouts.push(`Uncapped: ${uncappedList.join(", ")}`);
+    if (emptyRuneCnt > 0) gearCallouts.push(`${emptyRuneCnt} empty Rune socket${emptyRuneCnt === 1 ? "" : "s"}`);
+
+    let move3Html = "";
+    if (topSlot) {
+      const slLabel = topSlot.slotName || "Gear Slot";
+      const reasonTxt = topSlot.reason || topSlot.why || `Priority #1 upgrade target (${topSlot.equippedName || "Empty"})`;
+      move3Html = `
+        <div class="move-card ${uncappedList.length ? "move-urgent" : ""}">
+          <div class="move-top">
+            <span class="move-kicker">3 · #1 Gear Bottleneck</span>
+            <span class="pill pill-red pill-xs">#1 ${escHtml(slLabel)}</span>
+          </div>
+          <div class="move-title">Upgrade ${escHtml(slLabel)}</div>
+          <div class="move-body">
+            ${escHtml(reasonTxt)}
+            ${gearCallouts.length ? `<div style="margin-top:5px;color:var(--gold-bright);font-weight:600;font-size:11px;">${ico("warn")} ${escHtml(gearCallouts.join(" · "))}</div>` : ""}
+          </div>
+          <div class="move-actions">
+            <button id="ovScanMarketSlotBtn" type="button" class="btn btn-sm btn-brass" data-slot="${escHtml(slLabel)}">Scan Market</button>
+            <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
+          </div>
+        </div>
+      `;
+    } else if (sum.equippedCount === 0 && !hasPobImport) {
+      move3Html = `
+        <div class="move-card">
+          <div class="move-top">
+            <span class="move-kicker">3 · #1 Gear Bottleneck</span>
+            <span class="pill pill-amber pill-xs">0 Slots</span>
+          </div>
+          <div class="move-title">Scan Equipped Gear (F6)</div>
+          <div class="move-body">
+            Press <b>F6</b> in PoE 2 and hover your gear with <b>Ctrl+C</b> (or connect Official GGG OAuth in Sync Center) so PoB2 ranks your weakest slot automatically.
+          </div>
+          <div class="move-actions">
+            <button id="ovStartSweepCardBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>
+            <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
+          </div>
+        </div>
+      `;
+    } else {
+      move3Html = `
+        <div class="move-card">
+          <div class="move-top">
+            <span class="move-kicker">3 · #1 Gear Bottleneck</span>
+            <span class="pill pill-xs">${pobSlotAdvisorLoadingKey ? "Analyzing…" : `${sum.equippedCount} slots`}</span>
+          </div>
+          <div class="move-title">${escHtml(uncappedList.length ? "Cap Elemental Resistances" : (emptyRuneCnt > 0 ? "Socket Empty Runes" : "Inspect Gear Upgrades"))}</div>
+          <div class="move-body">
+            ${gearCallouts.length ? `<b style="color:var(--gold-bright);">${escHtml(gearCallouts.join(" · "))}</b>. ` : ""}Open Gear &amp; Trade to run a live PoB2-ranked Trade 2 Market Scan.
+          </div>
+          <div class="move-actions">
+            <button id="ovScanMarketAnyBtn" type="button" class="btn btn-sm btn-brass">Scan Market</button>
+            <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
+          </div>
+        </div>
+      `;
+    }
+
+    movesEl.innerHTML = move1Html + move2Html + move3Html;
+
+    // Wire Move Trio Buttons
+    const ovSyncBtn = document.getElementById("ovSyncTreeBtn");
+    if (ovSyncBtn) ovSyncBtn.onclick = (e) => syncTreeToLevel(e.currentTarget);
+    const ovMarkStepBtn = document.getElementById("ovMarkStepBtn");
+    if (ovMarkStepBtn && activeStepForDone) {
+      ovMarkStepBtn.onclick = () => {
+        const st = activeStepForDone;
+        const s = getAllocatedOrderSet();
+        for (let o = st.start; o <= st.end; o++) s.add(o);
+        setAllocatedOrderSet(s);
+        saveState();
+        renderAll();
+        syncHud();
+        schedulePobResync(220);
+        showToast(`Completed Step ${st.idx}: ${st.title}`);
+      };
+    }
+    const ovTreeBtn = document.getElementById("ovOpenTreeBtn");
+    if (ovTreeBtn) ovTreeBtn.onclick = () => setTab("tree");
+    const ovTreePwrBtn = document.getElementById("ovOpenTreePowerBtn");
+    if (ovTreePwrBtn) ovTreePwrBtn.onclick = () => { setTab("tree"); setInspectorTab("power"); };
+    const ovSwapBtn = document.getElementById("ovSwapEffBtn");
+    if (ovSwapBtn) ovSwapBtn.onclick = () => swapEleArmamentToEfficiency(ovSwapBtn.dataset.tier || null);
+    const ovMarkGemBtn = document.getElementById("ovMarkGemDoneBtn");
+    if (ovMarkGemBtn) {
+      ovMarkGemBtn.onclick = () => {
+        state.checkedUpgrades[ovMarkGemBtn.dataset.upid] = true;
+        saveState();
+        renderAll();
+        showToast("Marked gem upgrade done!");
+      };
+    }
+    const ovSkillsBtn = document.getElementById("ovOpenSkillsBtn");
+    if (ovSkillsBtn) ovSkillsBtn.onclick = () => setTab("skills");
+    const ovGearBtn = document.getElementById("ovOpenGearBtn");
+    if (ovGearBtn) ovGearBtn.onclick = () => setTab("gear");
+    const ovSweepBtn = document.getElementById("ovStartSweepCardBtn");
+    if (ovSweepBtn) ovSweepBtn.onclick = () => { const tb = document.getElementById("toggleScanModeBtn"); if (tb) tb.click(); };
+    const ovScanSlotBtn = document.getElementById("ovScanMarketSlotBtn");
+    if (ovScanSlotBtn) {
+      ovScanSlotBtn.onclick = () => {
+        const sl = ovScanSlotBtn.dataset.slot;
+        state.advisorView = "market";
+        if (sl) marketScanSlot = sl;
+        saveState();
+        setTab("gear");
+        const mktSlotSel = document.getElementById("mktSlotSel");
+        if (mktSlotSel && sl && Array.from(mktSlotSel.options).some(o => o.value === sl)) {
+          mktSlotSel.value = sl;
+        }
+        const adv = document.getElementById("upgradeAdvisorCard");
+        if (adv) adv.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    }
+    const ovScanAnyBtn = document.getElementById("ovScanMarketAnyBtn");
+    if (ovScanAnyBtn) {
+      ovScanAnyBtn.onclick = () => {
+        state.advisorView = "market";
+        saveState();
+        setTab("gear");
+      };
+    }
+
+    // 4. Active Campaign Strip (< Lv 65) OR Endgame Waystone & Boss Readiness (>= Lv 65)
+    const allBonuses = ACTS.flatMap(a => a.items);
+    const remainingBonuses = allBonuses.filter(i => !state.checked[i.id]).length;
+    const bonusesInnerHtml = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+        <div id="actFilterBar" class="act-filter-bar" style="display:flex;gap:4px;flex-wrap:wrap;"></div>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+          <button id="ovMarkZoneDoneBtn" type="button" class="btn btn-sm btn-green" title="Mark bonuses in your current zone done (F7)">F7 Zone Done</button>
+          <button id="hideDoneToggle" type="button" class="btn btn-sm btn-ghost">${state.hideDone ? "Show Checked" : "Hide Checked"}</button>
+          <button id="resetChecks" type="button" class="btn btn-sm btn-ghost">Reset</button>
+        </div>
+      </div>
+      <div id="actsContainer" style="display:flex;flex-direction:column;gap:8px;max-height:285px;overflow-y:auto;padding-right:2px;"></div>
+    `;
+
+    if (effLvl < 65) {
+      const zl = (state.currentZone || "").toLowerCase();
+      const gps = overviewZoneOverrideKey
+        ? ZONE_GPS.find(z => z.key === overviewZoneOverrideKey)
+        : (isTownZone(zl) ? null : ZONE_GPS.find(z => zoneMatches(zl, z.key)));
+      const rx = getClassAwareVendorRegex();
+      campEl.innerHTML = `
+        <div class="campaign-split">
+          <div class="card">
+            <div class="card-hdr">
+              <div class="hdr-left">
+                <span class="card-title">Active Zone GPS</span>
+                <span class="pill pill-blue pill-xs">${escHtml(gps ? gps.name : (state.currentZone || "In Town / Waiting"))}</span>
+              </div>
+              <div class="hdr-actions">
+                <button id="quickCopyRegexBtn" type="button" class="btn btn-sm btn-brass" title="${escHtml(rx.label)}">Copy Vendor Regex (F10)</button>
+                <select id="gpsManualSelect" class="pob-cfg-select" aria-label="Jump to campaign zone" style="max-width:155px;">
+                  <option value="">Jump to Zone…</option>
+                  ${ZONE_GPS.map(z => `<option value="${escHtml(z.key)}" ${overviewZoneOverrideKey === z.key ? "selected" : ""}>${escHtml(z.name)}</option>`).join("")}
+                </select>
+              </div>
+            </div>
+            ${gps ? `
+              <div style="display:flex;flex-direction:column;gap:7px;">
+                <div class="subbox"><div style="font-weight:600;color:var(--blue);margin-bottom:2px;">Objective</div><div class="muted" style="font-size:12px;">${escHtml(gps.goal)}</div></div>
+                <div class="subbox"><div style="font-weight:600;color:var(--text);margin-bottom:2px;">Next Exit</div><div class="muted" style="font-size:12px;">${escHtml(gps.next)}</div></div>
+                <div class="subbox"><div style="font-weight:600;color:var(--red);margin-bottom:2px;">Boss: ${escHtml(gps.boss)}</div><div class="muted" style="font-size:12px;">${escHtml(gps.counter)}</div></div>
+                ${(activeGuidePack && activeGuidePack.zoneTipOverrides && activeGuidePack.zoneTipOverrides[gps.key])
+                  ? `<div class="subbox" style="border-color:var(--border-brass);"><div style="font-weight:600;color:var(--gold-bright);margin-bottom:2px;">Guide Tip</div><div class="muted" style="font-size:12px;">${formatSafeGuideText(activeGuidePack.zoneTipOverrides[gps.key])}</div></div>` : ""}
+              </div>
+            ` : `<div class="subbox muted" style="font-size:12px;">Enter any Act 1–6 combat zone (or choose one in <b>Jump to Zone…</b> above) to see its objective, exit direction, and boss tip.</div>`}
+          </div>
+
+          <div class="card">
+            <div class="card-hdr">
+              <div class="hdr-left">
+                <span class="card-title">Permanent Act Bonuses</span>
+                <span id="overallProgress" class="pill pill-green pill-xs num">0/${allBonuses.length}</span>
+                <span id="autoBonusCount" class="pill pill-blue pill-xs num" style="display:none;">0 Auto</span>
+              </div>
+              <span class="dim" style="font-size:11px;">Auto-tracks via Client.txt</span>
+            </div>
+            ${bonusesInnerHtml}
+          </div>
+        </div>
+      `;
+      const qBtn = document.getElementById("quickCopyRegexBtn");
+      if (qBtn) qBtn.onclick = () => copyText(rx.str, `Copied ${rx.label}!`);
+      const gpsSel = document.getElementById("gpsManualSelect");
+      if (gpsSel) {
+        gpsSel.onchange = () => {
+          overviewZoneOverrideKey = gpsSel.value || null;
+          renderOverview();
+        };
+      }
+    } else {
+      const eleOk = minEleRes >= 75;
+      const chaosOk = chRes >= 20;
+      const hitTarget = effLvl >= 85 ? 5000 : 3000;
+      const hitVal = m ? Math.round(m.worstMaxHit || 0) : 0;
+      const hitOk = hitVal >= hitTarget;
+      const manaOk = !manaInfo || manaInfo.sustainable;
+      const spOk = !spInfo.overcap;
+      const msVal = m ? Math.round(m.moveSpeedPct || 0) : (sum.moveSpeed || 0);
+      const msOk = msVal >= 20;
+      const readyScore = [eleOk, chaosOk, hitOk, manaOk, spOk, msOk].filter(Boolean).length;
+      const wsProf = waystoneProfileData && waystoneProfileData.profile ? waystoneProfileData.profile : null;
+      const wsCompiled = wsProf && wsProf.waystoneRegex ? wsProf.waystoneRegex : null;
+      const waystoneRx = (wsCompiled && wsCompiled.part1)
+        ? wsCompiled.part1
+        : (REGEXES.find(r => /waystone/i.test(r.title)) || REGEXES[REGEXES.length - 1]).str;
+      const topBricks = wsProf && Array.isArray(wsProf.mods)
+        ? wsProf.mods.filter(x => x.effectiveTier === "brick").slice(0, 3)
+        : [];
+      const roi = roiSessionData;
+      const divRateTxt = liveDivinePrice ? `1 Div = ${Math.round(liveDivinePrice)} Ex` : "1 Div = — Ex";
+      const roiStripTxt = roi
+        ? `Session: ${roi.totalMaps || 0} Map${roi.totalMaps === 1 ? "" : "s"} · ${roi.netProfitEx >= 0 ? "+" : ""}${Number(roi.netProfitEx || 0).toFixed(0)} Ex (${Number(roi.netProfitDiv || 0).toFixed(1)} Div) · ${Number(roi.exPerHour || 0).toFixed(0)} Ex/hr`
+        : "Session: 0 Maps · +0 Ex · 0 Ex/hr";
+
+      campEl.innerHTML = `
+        <div class="card">
+          <div class="card-hdr">
+            <div class="hdr-left">
+              <span class="card-title">Endgame Waystone &amp; Boss Readiness</span>
+              <span class="pill ${readyScore >= 5 ? "pill-green" : "pill-amber"} pill-xs num">${readyScore} / 6 Checks Ready</span>
+            </div>
+            <div class="hdr-actions">
+              <button id="ovCopyWaystoneRxBtn" type="button" class="btn btn-sm btn-brass" title="${escHtml(waystoneRx)}">Copy Safe Waystone Regex${wsCompiled ? ` (${wsCompiled.charCount}/${wsCompiled.budget})` : ""}</button>
+              <button id="ovTuneWaystoneModsBtn" type="button" class="btn btn-sm btn-ghost">${ico("gear")} Tune Mods</button>
+              <button id="ovCopyEndgameVendorBtn" type="button" class="btn btn-sm btn-ghost">Vendor Regex (F10)</button>
+            </div>
+          </div>
+          ${topBricks.length ? `<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:9px;font-size:11px;">
+            <span class="dim" style="font-weight:600;">Top PoB2 Lethal Mods:</span>
+            ${topBricks.map(bm => `<span class="pill pill-red pill-xs" title="${escHtml(bm.reason)}">${ico("x")} ${escHtml(bm.label)}</span>`).join("")}
+          </div>` : ""}
+          <div class="endgame-readiness-grid">
+            <div class="subbox" style="border-color:${eleOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
+              <div style="font-weight:700;color:${eleOk ? "var(--sage)" : "var(--crimson)"};">${eleOk ? ico("check") : ico("x")} Elemental Resists (75%+)</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">F ${fRes}% · C ${cRes}% · L ${lRes}%</div>
+            </div>
+            <div class="subbox" style="border-color:${chaosOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
+              <div style="font-weight:700;color:${chaosOk ? "var(--sage)" : "var(--gold-bright)"};">${chaosOk ? ico("check") : ico("warn")} Chaos Resistance</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${chRes}% (Target: 20%+ early maps, 50%+ T15)</div>
+            </div>
+            <div class="subbox" style="border-color:${hitOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
+              <div style="font-weight:700;color:${hitOk ? "var(--sage)" : "var(--gold-bright)"};">${hitOk ? ico("check") : ico("warn")} Worst Max Hit</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${m ? `${m.worstMaxHitType} ${fmtPobNum(hitVal)} (Target ${fmtPobNum(hitTarget)}+)` : "Waiting for PoB2"}</div>
+            </div>
+            <div class="subbox" style="border-color:${manaOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
+              <div style="font-weight:700;color:${manaOk ? "var(--sage)" : "var(--crimson)"};">${manaOk ? ico("check") : ico("x")} Boss Mana Sustain</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${manaInfo ? `Burn ${manaInfo.burn.toFixed(1)}/s vs Rec ${manaInfo.rec.toFixed(1)}/s` : "Waiting for PoB2"}</div>
+            </div>
+            <div class="subbox" style="border-color:${spOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
+              <div style="font-weight:700;color:${spOk ? "var(--sage)" : "var(--crimson)"};">${spOk ? ico("check") : ico("x")} Strict Spirit Reservation</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${spInfo.used} / ${spInfo.total} (${spInfo.free} free)</div>
+            </div>
+            <div class="subbox" style="border-color:${msOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
+              <div style="font-weight:700;color:${msOk ? "var(--sage)" : "var(--gold-bright)"};">${msOk ? ico("check") : ico("warn")} Movement Speed</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${msVal >= 0 ? `+${msVal}%` : `${msVal}%`} (Target: +20–35% Boots)</div>
+            </div>
+          </div>
+
+          <!-- Compact 1-line Economy & Map ROI Strip -->
+          <div class="roi-strip-inline mt-10">
+            <div class="num" style="font-size:11.5px;color:var(--text-2);">
+              <b style="color:var(--gold-bright);">${escHtml(divRateTxt)}</b>
+              <span class="dim"> · </span>
+              <span>${escHtml(roiStripTxt)}</span>
+            </div>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button id="ovOpenEconRatesBtn" type="button" class="btn btn-sm btn-ghost">Rates</button>
+              <button id="ovOpenRoiLedgerBtn" type="button" class="btn btn-sm btn-ghost">Ledger</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="clean-details mt-12">
+          <summary>
+            <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span>Act 1–6 Permanent Bonuses</span>
+              <span id="overallProgress" class="pill ${remainingBonuses === 0 ? "pill-green" : "pill-amber"} pill-xs num">${allBonuses.length - remainingBonuses}/${allBonuses.length}</span>
+              <span id="autoBonusCount" class="pill pill-blue pill-xs num" style="display:none;">0 Auto</span>
+              ${remainingBonuses > 0 ? `<span class="dim" style="font-size:11px;">(${remainingBonuses} remaining!)</span>` : `<span class="dim" style="font-size:11px;">All complete</span>`}
+            </span>
+            <span class="summary-hint">Expand</span>
+          </summary>
+          <div class="mt-10">${bonusesInnerHtml}</div>
+        </details>
+      `;
+      const wsRxBtn = document.getElementById("ovCopyWaystoneRxBtn");
+      if (wsRxBtn) wsRxBtn.onclick = () => copyText(waystoneRx, "Copied Auto-PoB2 Safe Waystone Regex!");
+      const tuneWsBtn = document.getElementById("ovTuneWaystoneModsBtn");
+      if (tuneWsBtn) tuneWsBtn.onclick = () => {
+        openToolsDrawer(true, "utilities");
+        setTimeout(() => {
+          const card = document.getElementById("waystoneRegexBuilderCard");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      };
+      const evBtn = document.getElementById("ovCopyEndgameVendorBtn");
+      if (evBtn) evBtn.onclick = () => { const rx = getClassAwareVendorRegex(); copyText(rx.str, `Copied ${rx.label}!`); };
+      const econBtn = document.getElementById("ovOpenEconRatesBtn");
+      if (econBtn) econBtn.onclick = (ev) => { ev.stopPropagation(); openEconomyPopover(!economyPopoverOpen); };
+      const ledgerBtn = document.getElementById("ovOpenRoiLedgerBtn");
+      if (ledgerBtn) ledgerBtn.onclick = () => {
+        openToolsDrawer(true, "diag");
+        setTimeout(() => {
+          const card = document.getElementById("roiLedgerCard");
+          if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 60);
+      };
+    }
+
+    const markZoneBtn = document.getElementById("ovMarkZoneDoneBtn");
+    if (markZoneBtn) {
+      markZoneBtn.onclick = () => {
+        const zl = (state.currentZone || "").toLowerCase();
+        let marked = 0;
+        for (const a2 of ACTS) for (const it of a2.items) {
+          if (!state.checked[it.id] && (it.matchZones || []).some(mz => zoneMatches(zl, mz))) {
+            state.checked[it.id] = true;
+            marked++;
+          }
+        }
+        if (marked > 0) {
+          saveState(); renderAll(); syncHud();
+          showToast(`Marked ${marked} bonus${marked === 1 ? "" : "es"} done in ${state.currentZone}!`);
+        } else {
+          showToast("No unchecked permanent bonus matches your current zone.");
+        }
+      };
+    }
+
+    renderActsAndTools();
+  }
+
+  // =========================================================================
+  // SYNC CENTER POPOVER, PROFILE SWITCHER, OFFICIAL GGG OAUTH & WATCHER
+  // =========================================================================
+  function openSyncCenter(open, focusPobInput = false) {
+    syncCenterOpen = !!open;
+    const pop = document.getElementById("syncCenterPopover");
+    const btn = document.getElementById("syncCenterBtn");
+    if (pop) pop.style.display = syncCenterOpen ? "flex" : "none";
+    if (btn) btn.setAttribute("aria-expanded", String(syncCenterOpen));
+    if (syncCenterOpen) {
+      if (toolsDrawerOpen) openToolsDrawer(false);
+      if (economyPopoverOpen) openEconomyPopover(false);
+      if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
+      renderSyncCenter();
+      fetchOAuthStatus(false);
+      fetchPobWatcher(false);
+      fetchGuidePacksList();
+      if (focusPobInput) {
+        setTimeout(() => {
+          const inp = document.getElementById("pobCodeInput");
+          if (inp) { inp.focus(); inp.select(); }
+        }, 40);
+      }
+    }
+  }
+
+  function updateSyncCenterPill() {
+    const btn = document.getElementById("syncCenterBtn");
+    const lbl = document.getElementById("syncCenterLabel");
+    if (!btn || !lbl) return;
+    const logOk = !!(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
+    const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
+    const gearCnt = Object.keys(getEffectiveGearMap()).length;
+    let pending = 0;
+    if (!logOk) pending++;
+    if (!pobOk) pending++;
+    if (gearCnt === 0) pending++;
+
+    const syncedLvl = Number((pobImportState && pobImportState.level) || (pobSheet && pobSheet.level) || 0);
+    const liveLvl = Number(state.level || 0);
+    const levelDiff = (syncedLvl > 0 && liveLvl > syncedLvl + 2) ? (liveLvl - syncedLvl) : 0;
+
+    if (levelDiff > 0) {
+      btn.classList.remove("is-synced");
+      btn.classList.add("has-actions");
+      lbl.innerHTML = `Stale +${levelDiff} Lv ${ico("refresh")}`;
+    } else if (pending > 0) {
+      btn.classList.remove("is-synced");
+      btn.classList.add("has-actions");
+      lbl.textContent = `${pending} Action${pending === 1 ? "" : "s"}`;
+    } else {
+      btn.classList.add("is-synced");
+      btn.classList.remove("has-actions");
+      const ageMin = Math.max(0, Math.floor((Date.now() - lastSyncCompletedAt) / 60000));
+      lbl.textContent = ageMin < 1 ? "Sync · <1m" : `Sync · ${ageMin}m`;
+    }
+  }
+
+  function renderSyncCenter() {
+    updateSyncCenterPill();
+
+    // Profile Switcher active highlight (custom guide:* packs highlight via guidePackSelect, not ARC v2)
+    const pGrp = document.getElementById("profileSwitcherGroup");
+    if (pGrp) {
+      const curProf = String(state.buildProfile || "arc_v2");
+      const isGuidePack = curProf.startsWith("guide:") || isCustomGuidePackActive();
+      pGrp.querySelectorAll(".profile-btn").forEach(b => {
+        b.classList.toggle("active", !isGuidePack && b.dataset.profile === curProf);
+      });
+    }
+
+    // Layer 1: Client.txt
+    const logOk = !!(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
+    const l1Dot = document.getElementById("syncLayerLogDot");
+    const l1Sub = document.getElementById("syncLayerLogSub");
+    if (l1Dot) {
+      l1Dot.classList.toggle("live", logOk);
+      l1Dot.style.background = logOk ? "" : "var(--amber)";
+    }
+    if (l1Sub) {
+      l1Sub.textContent = logOk
+        ? `Live (${fmtBytes(liveStatusInfo.size)}) · ${state.charName || "Auto-Detect"} Lv ${state.level}`
+        : (isLocalBridge ? "Client.txt not found — click Select… to point at PoE 2 logs\\Client.txt" : "Companion offline");
+    }
+
+    // Layer 2: PoB2 Engine
+    const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
+    const l2Dot = document.getElementById("syncLayerPobDot");
+    const l2Sub = document.getElementById("syncLayerPobSub");
+    if (l2Dot) {
+      l2Dot.classList.toggle("live", pobOk);
+      l2Dot.style.background = pobOk ? "" : (pobEngineStatus && pobEngineStatus.booting ? "var(--amber)" : "var(--crimson)");
+    }
+    if (l2Sub) {
+      const lg = (pobEngineStatus && pobEngineStatus.league) || (liveStatusInfo && liveStatusInfo.league) || "";
+      l2Sub.textContent = pobOk
+        ? `Ready · ${getActiveClassLabel()}${lg ? ` · ${lg}` : ""}`
+        : (pobEngineStatus && pobEngineStatus.booting ? "Warming up embedded PoB2 LuaJIT engine…" : ((pobEngineStatus && pobEngineStatus.error) || "PoB2 offline"));
+    }
+
+    // Layer 3: Gear & Gems
+    const gearCnt = Object.keys(getEffectiveGearMap()).length;
+    const skillCnt = Array.isArray(pobSkillsDraft) ? pobSkillsDraft.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0);
+    const l3Dot = document.getElementById("syncLayerGearDot");
+    const l3Sub = document.getElementById("syncLayerGearSub");
+    if (l3Dot) {
+      l3Dot.classList.toggle("live", gearCnt > 0);
+      l3Dot.style.background = gearCnt > 0 ? "" : "var(--amber)";
+    }
+    if (l3Sub) {
+      l3Sub.textContent = `${gearCnt} gear slot${gearCnt === 1 ? "" : "s"} · ${skillCnt} skill group${skillCnt === 1 ? "" : "s"} synced`;
+    }
+
+    renderOAuthBlock();
+    renderPobWatcher();
+  }
+
+  async function persistActiveProfile(profile) {
+    if (!isLocalBridge || !profile) return;
+    const srvVal = profile === "arc_v2" ? "arc_v2_merc" : profile;
+    try {
+      const res = await (await apiFetch("/api/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ activeProfile: srvVal })
+      })).json();
+      if (res && typeof res.stateRev === "number" && advanceServerStateRev(res.stateRev)) {
+        lastHudPostBody = "";
+      }
+    } catch (_) {}
+  }
+
+  async function switchBuildProfile(profile) {
+    const valid = ["arc_v2", "imported", "freeform"];
+    if (!valid.includes(profile)) return;
+    state.buildProfile = profile;
+    saveState();
+    await persistActiveProfile(profile);
+    lastTreeDirectiveSig = "";
+    updateBrandProfileBadge();
+    updateCoopArchetypeUi(false);
+    renderAll();
+    const labels = {
+      arc_v2: "ARC Overdrive v2.0 (Gemling Guide)",
+      imported: "Imported Build (PoB2 / OAuth)",
+      freeform: "Freeform (All PoE 2 Classes)"
+    };
+    showToast(`Switched Build Profile → ${labels[profile]}`);
+  }
+
+  // --- Official GGG OAuth (100% ToS-Safe — NEVER spoofs client_id=pob!) ---
+  async function fetchOAuthStatus(showErr = false) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/oauth/status", { cache: "no-store" })).json();
+      if (res) {
+        oauthStatusData = res;
+        if (res.authenticated && !oauthCharacters.length) {
+          fetchOAuthCharacters(false);
+        }
+        renderOAuthBlock();
+      }
+    } catch (e) {
+      if (showErr) showToast(`OAuth status unavailable: ${e}`);
+    }
+  }
+
+  async function fetchOAuthCharacters(notify = false) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/oauth/characters", { cache: "no-store" })).json();
+      if (res && res.ok && Array.isArray(res.characters)) {
+        oauthCharacters = res.characters;
+        renderOAuthBlock();
+        if (notify) showToast(`Loaded ${oauthCharacters.length} Path of Exile characters`);
+      } else if (notify) {
+        showToast((res && res.error) || "Could not load characters");
+      }
+    } catch (e) {
+      if (notify) showToast(`Character fetch failed: ${e}`);
+    }
+  }
+
+  function renderOAuthBlock() {
+    const el = document.getElementById("oauthSyncBlock");
+    if (!el) return;
+    const st = oauthStatusData;
+    const configured = !!(st && st.configured);
+    const authed = !!(st && st.authenticated);
+    const guidePath = (st && st.registrationGuide) || "docs/GGG_OAUTH_REGISTRATION.md";
+
+    if (authed) {
+      const user = (st && st.username) || "Connected Account";
+      el.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div class="sync-layer-head">
+            <span class="dot live"></span>
+            <b>4. Path of Exile OAuth</b>
+            <span class="pill pill-green pill-xs">${escHtml(user)}</span>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button id="oauthRefreshCharsBtn" type="button" class="btn btn-sm btn-ghost" title="Refresh character list" aria-label="Refresh character list">${ico("refresh")}</button>
+            <button id="oauthLogoutBtn" type="button" class="btn btn-sm btn-ghost">Sign Out</button>
+          </div>
+        </div>
+        <div class="oauth-char-bar">
+          <select id="oauthCharSelect" aria-label="Select Path of Exile character">
+            ${oauthCharacters.length
+              ? oauthCharacters.map(c => {
+                  const nm = c.name || c.id || "Character";
+                  const cls = c.class || c.ascendancy || "";
+                  const lv = c.level ? `Lv ${c.level}` : "";
+                  const lg = c.league ? ` · ${c.league}` : "";
+                  return `<option value="${escHtml(nm)}" ${state.charName && nm.toLowerCase() === state.charName.toLowerCase() ? "selected" : ""}>${escHtml(`${nm} (${[lv, cls].filter(Boolean).join(" ")}${lg})`)}</option>`;
+                }).join("")
+              : `<option value="">Click Refresh to load characters…</option>`}
+          </select>
+          <button id="oauthSyncCharBtn" type="button" class="btn btn-sm btn-brass" ${!oauthCharacters.length ? "disabled" : ""}>Sync Character</button>
+        </div>
+        <div class="dim" style="font-size:10.5px;margin-top:4px;">1-click syncs Passive Tree + Equipped Gear + Skill Gems via official GGG API.</div>
+      `;
+      const refBtn = document.getElementById("oauthRefreshCharsBtn");
+      if (refBtn) refBtn.onclick = () => fetchOAuthCharacters(true);
+      const outBtn = document.getElementById("oauthLogoutBtn");
+      if (outBtn) {
+        outBtn.onclick = async () => {
+          await apiFetch("/api/oauth/logout", { method: "POST" }).catch(() => {});
+          oauthCharacters = [];
+          await fetchOAuthStatus(false);
+          showToast("Signed out of Path of Exile OAuth.");
+        };
+      }
+      const syncBtn = document.getElementById("oauthSyncCharBtn");
+      if (syncBtn) {
+        syncBtn.onclick = async () => {
+          const sel = document.getElementById("oauthCharSelect");
+          const charName = sel ? sel.value : "";
+          if (!charName) return;
+          syncBtn.disabled = true;
+          syncBtn.textContent = "Syncing…";
+          try {
+            const res = await (await apiFetch("/api/oauth/import", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ characterName: charName })
+            })).json();
+            if (res && res.ok) {
+              if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+              if (res.sheet) pobSheet = res.sheet;
+              const freshSt = await apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+              if (freshSt) {
+                liveServerState = freshSt;
+                hydrateEquippedGearFromServer(freshSt, true);
+              }
+              // Phase 0 Fix #2: Keep ARC guide diff active if user was on ARC profile and synced a Mercenary/Gemling!
+              const syncedCls = String((res.pobImport && (res.pobImport.ascendClassName || res.pobImport.className)) || (res.sheet && (res.sheet.ascendancyName || res.sheet.className)) || "");
+              const keepArc = state.buildProfile === "arc_v2" && /mercenary|gemling/i.test(syncedCls);
+              const nextProf = keepArc ? "arc_v2" : "imported";
+              state.buildProfile = nextProf;
+              lastSyncCompletedAt = Date.now();
+              saveState();
+              await persistActiveProfile(nextProf);
+              if (res.pobImport) applyPobImportData(res.pobImport);
+              renderAll();
+              showToast(`Synced ${charName} (Tree + Gear + Gems)!`);
+            } else {
+              showToast((res && res.error) || "Character sync failed");
+            }
+          } catch (e) {
+            showToast(`OAuth sync failed: ${e}`);
+          } finally {
+            syncBtn.disabled = false;
+            syncBtn.textContent = "Sync Character";
+          }
+        };
+      }
+      return;
+    }
+
+    if (configured) {
+      el.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <div class="sync-layer-head">
+              <span class="dot" style="background:var(--amber);"></span>
+              <b>4. Official GGG OAuth</b>
+              <span class="pill pill-blue pill-xs">Configured</span>
+            </div>
+            <div class="dim" style="font-size:11px;">1-click sync for Passive Tree + Gear + Gems (PKCE loopback)</div>
+          </div>
+          <button id="oauthConnectBtn" type="button" class="btn btn-sm btn-brass">Connect Path of Exile</button>
+        </div>
+      `;
+      const connBtn = document.getElementById("oauthConnectBtn");
+      if (connBtn) {
+        connBtn.onclick = async () => {
+          connBtn.disabled = true;
+          connBtn.textContent = "Opening Browser…";
+          try {
+            const res = await (await apiFetch("/api/oauth/login", { method: "POST" })).json();
+            if (res && res.ok) {
+              if (res.authorizeUrl && !res.openedBrowser) window.open(res.authorizeUrl, "_blank", "noopener");
+              showToast("Complete authorization in your browser — Omen will connect automatically!");
+              if (oauthLoginPollTimer) clearInterval(oauthLoginPollTimer);
+              let ticks = 0;
+              oauthLoginPollTimer = setInterval(async () => {
+                ticks++;
+                await fetchOAuthStatus(false);
+                if ((oauthStatusData && oauthStatusData.authenticated) || ticks >= 45) {
+                  clearInterval(oauthLoginPollTimer);
+                  oauthLoginPollTimer = null;
+                }
+              }, 2000);
+            } else {
+              showToast((res && res.error) || "Could not start GGG OAuth login");
+            }
+          } catch (e) {
+            showToast(`OAuth login failed: ${e}`);
+          } finally {
+            connBtn.disabled = false;
+            connBtn.textContent = "Connect Path of Exile";
+          }
+        };
+      }
+      return;
+    }
+
+    // Not configured yet: clean collapsible Client ID registration form (zero spoofing!)
+    el.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div>
+          <div class="sync-layer-head">
+            <span class="dot"></span>
+            <b>4. Official GGG OAuth</b>
+            <span class="pill pill-xs">Optional</span>
+          </div>
+          <div class="dim" style="font-size:11px;">1-click Tree + Gear + Gems sync once registered with GGG</div>
+        </div>
+      </div>
+      <details class="oauth-config-details">
+        <summary>Developer: Configure GGG OAuth Client ID ▾</summary>
+        <div class="dim" style="font-size:10.5px;margin-top:5px;line-height:1.45;">
+          Register your official public PKCE Client ID with Grinding Gear Games (see <code>${escHtml(guidePath)}</code>). Never spoof third-party IDs such as <code>pob</code>.
+        </div>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <input id="oauthClientIdInput" type="text" style="flex:1;padding:4px 7px;font-size:11.5px;font-family:var(--mono);" placeholder="Your registered GGG OAuth client_id…" autocomplete="off" spellcheck="false" />
+          <button id="oauthSaveClientIdBtn" type="button" class="btn btn-sm btn-brass">Save</button>
+        </div>
+      </details>
+    `;
+    const saveBtn = document.getElementById("oauthSaveClientIdBtn");
+    if (saveBtn) {
+      saveBtn.onclick = async () => {
+        const inp = document.getElementById("oauthClientIdInput");
+        const cid = inp ? inp.value.trim() : "";
+        if (!cid) { showToast("Enter your registered GGG OAuth Client ID first."); return; }
+        if (/^(pob|pathofbuilding|path-of-building)$/i.test(cid)) {
+          showToast("Refused: never spoof third-party client_id 'pob'. Register an official client ID per docs/GGG_OAUTH_REGISTRATION.md.");
+          return;
+        }
+        saveBtn.disabled = true;
+        try {
+          const res = await (await apiFetch("/api/oauth/config", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ clientId: cid })
+          })).json();
+          if (res && res.ok) {
+            showToast("Saved GGG OAuth Client ID!");
+            await fetchOAuthStatus(false);
+          } else {
+            showToast((res && res.error) || "Could not save Client ID");
+          }
+        } catch (e) {
+          showToast(`OAuth config error: ${e}`);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+    }
+  }
+
+  // --- Local PoB2 Auto-Watch ---
+  async function fetchPobWatcher(notify = false) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/pob/watcher", { cache: "no-store" })).json();
+      if (res) {
+        pobWatcherData = res;
+        renderPobWatcher();
+        if (notify) showToast(`Found ${(res.builds && res.builds.length) || 0} local PoB2 XML builds`);
+      }
+    } catch (_) {}
+  }
+
+  function renderPobWatcher() {
+    const tog = document.getElementById("pobWatcherToggle");
+    const stEl = document.getElementById("pobWatcherStatus");
+    const listEl = document.getElementById("localPobBuildsList");
+    if (!tog || !stEl || !listEl) return;
+    const d = pobWatcherData;
+    if (d && typeof d.enabled === "boolean") tog.checked = d.enabled;
+    const builds = (d && Array.isArray(d.builds)) ? d.builds : [];
+    const oneDrive = !!(d && (d.oneDriveDetected || (d.discovery && d.discovery.oneDriveDetected)));
+    stEl.textContent = d
+      ? `${d.enabled ? "Watching" : "Paused"} · ${builds.length} local XML build${builds.length === 1 ? "" : "s"}${oneDrive ? " (OneDrive detected)" : ""}`
+      : "Monitors local Path of Building (PoE2)\\Builds\\*.xml (OneDrive-aware)";
+    if (!builds.length) {
+      listEl.innerHTML = `<div class="dim" style="font-size:10.5px;">No local Path of Building (PoE2) XML builds detected yet.</div>`;
+      return;
+    }
+    listEl.innerHTML = builds.slice(0, 8).map((b, i) => `
+      <div class="local-build-row">
+        <div style="min-width:0;flex:1;">
+          <div class="local-build-name" title="${escHtml(b.path || b.name)}">${escHtml(b.name || "Build.xml")}</div>
+          <div class="dim num" style="font-size:9.5px;">${b.sizeBytes ? fmtBytes(b.sizeBytes) : ""}${b.modifiedAtUtc ? ` · ${shortTime(b.modifiedAtUtc)}` : ""}</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-ghost load-local-pob-btn" data-bidx="${i}">Load</button>
       </div>
     `).join("");
-    rWrap.querySelectorAll(".copy-r-btn").forEach(b => {
-      b.onclick = () => copyText(REGEXES[Number(b.dataset.ridx)].str);
+    listEl.querySelectorAll(".load-local-pob-btn").forEach(btn => {
+      btn.onclick = async () => {
+        const b = builds[Number(btn.dataset.bidx)];
+        if (!b || !b.path) return;
+        btn.disabled = true;
+        btn.textContent = "…";
+        try {
+          const res = await (await apiFetch("/api/pob/import-file", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ path: b.path })
+          })).json();
+          if (res && res.ok) {
+            if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+            if (res.sheet) pobSheet = res.sheet;
+            const freshSt = await apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+            if (freshSt) {
+              liveServerState = freshSt;
+              hydrateEquippedGearFromServer(freshSt, true);
+            }
+            state.buildProfile = "imported";
+            saveState();
+            await persistActiveProfile("imported");
+            if (res.pobImport) applyPobImportData(res.pobImport);
+            else if (res.nodes) applyPobImportData(res);
+            renderAll();
+            showToast(`Loaded local PoB2 build: ${b.name}`);
+          } else {
+            showToast((res && res.error) || "Could not load local PoB2 XML");
+          }
+        } catch (e) {
+          showToast(`Local build load failed: ${e}`);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Load";
+        }
+      };
+    });
+  }
+
+  // --- Universal 8-Site PoB2 / XML / GGG Character JSON Importer ---
+  async function importBuildPayload(rawInput, sourceLabel = "build") {
+    const code = String(rawInput || "").trim();
+    if (!code) {
+      showToast("Paste a PoB2 link, share code, XML, or GGG character JSON first.");
+      return false;
+    }
+    if (!isLocalBridge) {
+      showToast("Waiting for local companion engine...");
+      return false;
+    }
+    const looksLikeJson = code.startsWith("{") && (code.includes('"character"') || code.includes('"items"') || code.includes('"hashes"') || code.includes('"equipment"'));
+    try {
+      let res = null;
+      if (looksLikeJson) {
+        res = await (await apiFetch("/api/import/character-json", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ json: code })
+        })).json().catch(() => null);
+      }
+      if (!res || (!res.ok && looksLikeJson && /not found|404/i.test(String(res.error || "")))) {
+        res = await (await apiFetch("/api/pob-import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code })
+        })).json();
+      }
+      if (res && res.ok) {
+        const importObj = res.pobImport || res;
+        if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+        if (res.sheet) pobSheet = res.sheet;
+        const freshSt = res.state || await apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+        if (freshSt) {
+          liveServerState = freshSt;
+          hydrateEquippedGearFromServer(freshSt, true);
+          if (!res.sheet && freshSt.pobCalc) pobSheet = freshSt.pobCalc;
+        }
+        state.buildProfile = "imported";
+        saveState();
+        await persistActiveProfile("imported");
+        applyPobImportData(importObj);
+        updateBrandProfileBadge();
+        renderAll();
+        const gearCnt = importObj.equippedGearRaw ? Object.keys(importObj.equippedGearRaw).length : 0;
+        showToast(`Imported ${sourceLabel} (${importObj.nodeCount || (importObj.nodes && importObj.nodes.length) || 0} nodes${gearCnt ? ` · ${gearCnt} gear slots` : ""})!`);
+        return true;
+      }
+      showToast((res && res.error) || `Could not decode ${sourceLabel}.`);
+      return false;
+    } catch (_) {
+      showToast("Failed to reach local PoB2 decoder.");
+      return false;
+    }
+  }
+
+  // --- Clipboard PoB2 Build Auto-Detect Banner & /api/sync/status ---
+  function renderPobClipBanner() {
+    const bar = document.getElementById("pobClipBanner");
+    const msgEl = document.getElementById("pobClipBannerMsg");
+    if (!bar || !msgEl) return;
+    if (activeClipCandidate && activeClipCandidate.code && activeClipCandidate.code !== dismissedClipCandidate) {
+      const src = activeClipCandidate.source || "PoB2 Build";
+      msgEl.textContent = `${src} detected on clipboard — import Tree, Skills & Gear with 1 click?`;
+      bar.style.display = "block";
+    } else {
+      bar.style.display = "none";
+    }
+  }
+
+  async function pollSyncStatus() {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/sync/status", { cache: "no-store" })).json();
+      if (!res || !res.ok) return;
+      syncStatusData = res;
+      const srvProfRaw = String(res.activeProfile || res.profile || "");
+      const srvProf = srvProfRaw === "arc_v2_merc" ? "arc_v2" : srvProfRaw;
+      const isValidSrvProf = ["arc_v2", "imported", "freeform"].includes(srvProf) || srvProf.startsWith("guide:");
+      if (isValidSrvProf && srvProf !== state.buildProfile) {
+        state.buildProfile = srvProf;
+        saveState();
+        lastTreeDirectiveSig = "";
+        if (srvProf.startsWith("guide:") && (!activeGuidePack || `guide:${activeGuidePack.id}` !== srvProf)) {
+          fetchGuidePacksList();
+        }
+        updateBrandProfileBadge();
+        renderAll();
+      }
+      if (typeof res.stateRev === "number" && res.stateRev >= 0) {
+        const prevRev = lastServerStateRev;
+        if (prevRev >= 0 && res.stateRev > prevRev) {
+          const targetRev = res.stateRev;
+          lastSyncCompletedAt = Date.now();
+          apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).then(stObj => {
+            if (stObj) {
+              liveServerState = stObj;
+              if (typeof stObj.stateRev !== "number") stObj.stateRev = targetRev;
+              hydrateEquippedGearFromServer(stObj, true);
+              if (stObj.pobCalc) pobSheet = stObj.pobCalc;
+              maybeApplyBackgroundPobImport(stObj);
+              maybeHydrateMirroredItem(stObj);
+              renderAll();
+            }
+            if (advanceServerStateRev(targetRev)) lastHudPostBody = "";
+          }).catch(() => {});
+        } else if (advanceServerStateRev(res.stateRev)) {
+          lastSyncCompletedAt = Date.now();
+          lastHudPostBody = "";
+        }
+      }
+      const cand = res.clipboardPobCandidate;
+      if (cand) {
+        const code = typeof cand === "string" ? cand : (cand.code || cand.raw || cand.url || "");
+        const source = typeof cand === "string" ? "PoB2 Build" : (cand.site || cand.source || cand.label || "PoB2 Build");
+        if (code && code !== dismissedClipCandidate) {
+          activeClipCandidate = { code, source };
+        }
+      } else {
+        activeClipCandidate = null;
+      }
+      renderPobClipBanner();
+      updateSyncCenterPill();
+      if (syncCenterOpen) renderSyncCenter();
+    } catch (_) {}
+  }
+
+  // --- Tools Slide-Over Drawer ---
+  function setToolsDrawerTab(tab) {
+    toolsDrawerTab = tab === "diag" ? "diag" : "utilities";
+    const ut = document.getElementById("toolsTabUtilities");
+    const dg = document.getElementById("toolsTabDiag");
+    if (ut) ut.style.display = toolsDrawerTab === "utilities" ? "flex" : "none";
+    if (dg) dg.style.display = toolsDrawerTab === "diag" ? "flex" : "none";
+    const tabsEl = document.getElementById("toolsDrawerTabs");
+    if (tabsEl) {
+      tabsEl.querySelectorAll("[data-tools-tab]").forEach(b => {
+        const act = b.dataset.toolsTab === toolsDrawerTab;
+        b.classList.toggle("active", act);
+        b.setAttribute("aria-selected", String(act));
+      });
+    }
+    if (toolsDrawerTab === "diag") {
+      renderAppUpdaterCard();
+      renderPobUpdaterCard();
+      renderTelemetry(true);
+      renderSplitsAndCoop();
+      fetchRoiSession();
+      renderDiagEconomyTicker();
+      if (!pobUpdateStatus) fetchPobUpdateStatus(false);
+    } else {
+      renderDynamicClassRegex();
+      updateCoopArchetypeUi();
+      fetchWaystoneProfile();
+      fetchChatMacros();
+    }
+  }
+
+  function openToolsDrawer(open, tab = null) {
+    toolsDrawerOpen = !!open;
+    const dr = document.getElementById("toolsDrawer");
+    const bd = document.getElementById("toolsDrawerBackdrop");
+    const btn = document.getElementById("toolsDrawerBtn");
+    if (dr) dr.style.display = toolsDrawerOpen ? "flex" : "none";
+    if (bd) bd.style.display = toolsDrawerOpen ? "block" : "none";
+    if (btn) btn.setAttribute("aria-expanded", String(toolsDrawerOpen));
+    if (toolsDrawerOpen) {
+      if (syncCenterOpen) openSyncCenter(false);
+      if (economyPopoverOpen) openEconomyPopover(false);
+      if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
+      setToolsDrawerTab(tab || toolsDrawerTab);
+    }
+  }
+
+  // =========================================================================
+  // OMEN v7.0 — WAYSTONE DANGER PROFILE & 50/250 STASH REGEX BUILDER (FEATURE #2)
+  // =========================================================================
+  async function fetchWaystoneProfile() {
+    if (!isLocalBridge) {
+      waystoneLoading = false;
+      waystoneError = "Local Omen bridge offline — start the desktop app to load the PoB2 Waystone Profile.";
+      renderWaystoneRegexBuilder();
+      return;
+    }
+    waystoneLoading = true;
+    waystoneError = "";
+    renderWaystoneRegexBuilder();
+    try {
+      const res = await (await apiFetch("/api/waystone/profile", { cache: "no-store" })).json();
+      if (res && res.ok) {
+        waystoneProfileData = res;
+        waystoneWantCatalog = Array.isArray(res.wantCatalog) ? res.wantCatalog : [];
+        waystoneF10Slots = Array.isArray(res.f10RegexSlots) ? res.f10RegexSlots : [];
+        waystoneBuilderCustomRegex = null;
+        waystoneError = "";
+        if (state.activeTab === "overview") renderOverview();
+      } else {
+        waystoneError = (res && res.error) || "Could not load Waystone danger profile.";
+      }
+    } catch (e) {
+      waystoneError = `Could not reach Waystone profile service (${e && e.message ? e.message : "offline"}).`;
+    } finally {
+      waystoneLoading = false;
+      renderWaystoneRegexBuilder();
+    }
+  }
+
+  async function saveWaystoneProfile(patch, toastMsg = null) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/waystone/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch)
+      })).json();
+      if (res && res.ok) {
+        waystoneProfileData = res;
+        waystoneWantCatalog = Array.isArray(res.wantCatalog) ? res.wantCatalog : waystoneWantCatalog;
+        waystoneF10Slots = Array.isArray(res.f10RegexSlots) ? res.f10RegexSlots : waystoneF10Slots;
+        waystoneBuilderCustomRegex = null;
+        renderWaystoneRegexBuilder();
+        if (state.activeTab === "overview") renderOverview();
+        if (toastMsg) showToast(toastMsg);
+      }
+    } catch (_) {}
+  }
+
+  async function refreshCompiledModeRegex(mode, budget) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/waystone/regex", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode, budget })
+      })).json();
+      if (res && res.ok && res.regex) {
+        waystoneBuilderCustomRegex = res.regex;
+        renderWaystoneRegexBuilder();
+      }
+    } catch (_) {}
+  }
+
+  function renderWaystoneRegexBuilder() {
+    const root = document.getElementById("waystoneRegexBuilderRoot");
+    if (!root) return;
+    const prof = waystoneProfileData && waystoneProfileData.profile ? waystoneProfileData.profile : null;
+    if (!prof) {
+      if (waystoneError) {
+        root.innerHTML = `<div class="omen-inline-err">
+          <span>${ico("warn")} ${escHtml(waystoneError)}</span>
+          <button id="wsProfileRetryBtn" type="button" class="btn btn-sm">Retry</button>
+        </div>`;
+        const rb = document.getElementById("wsProfileRetryBtn");
+        if (rb) rb.onclick = () => fetchWaystoneProfile();
+      } else if (waystoneLoading) {
+        root.innerHTML = renderSkeletonRows(3, "omen-skeleton-row");
+      } else {
+        root.innerHTML = `<div class="omen-empty-state"><span>PoB2-aware Waystone profile ready to load.</span><button id="wsProfileRetryBtn" type="button" class="btn btn-sm">Load Profile</button></div>`;
+        const rb = document.getElementById("wsProfileRetryBtn");
+        if (rb) rb.onclick = () => fetchWaystoneProfile();
+      }
+      return;
+    }
+    const mode = waystoneBuilderMode || "waystones";
+    const budget = Number(prof.budget || 50);
+    const preset = prof.preset || "auto_pob2";
+    const overrides = prof.overrides || {};
+    const wantMods = Array.isArray(prof.wantMods) ? prof.wantMods : [];
+    const compiled = (waystoneBuilderCustomRegex && waystoneBuilderCustomRegex.mode === mode)
+      ? waystoneBuilderCustomRegex
+      : (mode === "vendors" ? prof.vendorRegex : (mode === "stash" ? prof.stashRegex : prof.waystoneRegex));
+    const part1 = (compiled && compiled.part1) || "";
+    const part2 = (compiled && compiled.part2) || "";
+    const charCnt = Number((compiled && compiled.charCount) || part1.length);
+    const overCnt = Number((compiled && compiled.overflowCount) || 0);
+    const mods = Array.isArray(prof.mods) ? prof.mods : [];
+
+    const tierStyle = (t, isOv) => {
+      const bdr = isOv ? "2px" : "1px";
+      if (t === "brick") return `border:${bdr} solid var(--crimson);background:rgba(244,63,94,0.20);color:#fecdd3;`;
+      if (t === "dangerous") return `border:${bdr} solid var(--amber);background:rgba(245,158,11,0.16);color:#fde68a;`;
+      if (t === "caution") return `border:${bdr} solid #475569;background:rgba(71,85,105,0.18);color:#cbd5e1;`;
+      return `border:${bdr} solid var(--border);background:rgba(15,23,42,0.45);color:var(--muted);opacity:0.82;`;
+    };
+
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px;">
+        <div class="seg-group" id="wsModeGroup">
+          <button type="button" class="seg-btn ${mode === "waystones" ? "active" : ""}" data-wsmode="waystones">Waystones</button>
+          <button type="button" class="seg-btn ${mode === "vendors" ? "active" : ""}" data-wsmode="vendors">Vendors</button>
+          <button type="button" class="seg-btn ${mode === "stash" ? "active" : ""}" data-wsmode="stash">Stash</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <select id="wsPresetSel" class="pob-cfg-select" aria-label="Waystone danger preset">
+            <option value="auto_pob2" ${preset === "auto_pob2" ? "selected" : ""}>Auto PoB2</option>
+            <option value="strict_hc" ${preset === "strict_hc" ? "selected" : ""}>Strict HC</option>
+            <option value="boss_rush" ${preset === "boss_rush" ? "selected" : ""}>Boss Rush</option>
+            <option value="custom" ${preset === "custom" ? "selected" : ""}>Custom</option>
+          </select>
+          <div class="seg-group" id="wsBudgetGroup" title="PoE 2 search box cap is 50 chars">
+            <button type="button" class="seg-btn ${budget <= 50 ? "active" : ""}" data-wsbudget="50">50 (PoE 2)</button>
+            <button type="button" class="seg-btn ${budget >= 250 ? "active" : ""}" data-wsbudget="250">250</button>
+          </div>
+        </div>
+      </div>
+
+      ${mode === "waystones" ? `
+        <div class="dim" style="font-size:10.5px;margin-bottom:6px;">
+          Click any mod chip to cycle <b style="color:#fecaca;">Brick</b> → <b style="color:#fde68a;">Warn</b> → <b style="color:var(--muted);">Safe</b> → <b>Auto PoB2</b> (hover for live PoB2 reason):
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:9px;">
+          ${mods.map(md => `
+            <button type="button" class="ws-mod-chip" data-wsmod="${escHtml(md.id)}" data-curtier="${escHtml(md.effectiveTier)}" data-isov="${md.isOverride ? "1" : "0"}"
+              style="padding:3px 7px;border-radius:3px;font-size:10.5px;cursor:pointer;font-weight:600;${tierStyle(md.effectiveTier, md.isOverride)}"
+              title="${escHtml(md.reason)} (${md.isOverride ? "User override" : "PoB2 auto"})">
+              ${md.effectiveTier === "brick" ? `${ico("x")} ` : (md.effectiveTier === "dangerous" ? `${ico("warn")} ` : "")}${escHtml(md.label)}${md.isOverride ? " *" : ""}
+            </button>
+          `).join("")}
+        </div>
+        ${waystoneWantCatalog.length ? `
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:9px;">
+            <span class="dim" style="font-size:10.5px;font-weight:600;">Want:</span>
+            ${waystoneWantCatalog.map(w => {
+              const on = wantMods.includes(w.id);
+              return `<button type="button" class="btn btn-sm ws-want-chip ${on ? "btn-green" : "btn-ghost"}" data-wswant="${escHtml(w.id)}" style="padding:1px 6px;font-size:10px;">${on ? `${ico("check")} ` : "+ "}${escHtml(w.label)}</button>`;
+            }).join("")}
+          </div>
+        ` : ""}
+      ` : `<div class="dim" style="font-size:11px;margin-bottom:8px;">${mode === "vendors" ? "Class-aware campaign &amp; endgame town vendor regex auto-compiled to your active PoB2 build." : "Stash highlight regex built from your selected Want mods &amp; PoE 2 negation rules."}</div>`}
+
+      <div class="subbox" style="padding:9px 11px;border-color:var(--border-brass);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
+          <span class="dim" style="font-size:10.5px;font-weight:600;text-transform:uppercase;">Live Compiled Regex (${escHtml(mode)})</span>
+          <span class="pill ${charCnt > budget ? "pill-red" : "pill-green"} pill-xs num">${charCnt} / ${budget} chars${overCnt > 0 ? ` · +${overCnt} overflow` : ""}</span>
+        </div>
+        <code id="wsLiveRegexText" style="display:block;padding:6px 8px;background:#090d16;border:1px solid #263042;border-radius:3px;font-size:11.5px;word-break:break-all;color:var(--gold-bright);">${escHtml(part1 || "(No active exclusions — click a mod chip above)")}</code>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <button id="wsCopyPart1Btn" type="button" class="btn btn-sm btn-brass" ${!part1 ? "disabled" : ""}>Copy Regex</button>
+          ${part2 ? `<button id="wsCopyPart2Btn" type="button" class="btn btn-sm btn-blue" title="${escHtml(part2)}">Copy Part 2 (+${overCnt} overflow)</button>` : ""}
+          <button id="wsPinF10Btn" type="button" class="btn btn-sm btn-ghost" ${!part1 ? "disabled" : ""} title="Pin this regex into your F10 quick-cycle ring">Pin to F10</button>
+        </div>
+      </div>
+    `;
+
+    root.querySelectorAll("[data-wsmode]").forEach(b => {
+      b.onclick = () => {
+        waystoneBuilderMode = b.dataset.wsmode || "waystones";
+        waystoneBuilderCustomRegex = null;
+        renderWaystoneRegexBuilder();
+        refreshCompiledModeRegex(waystoneBuilderMode, budget);
+      };
+    });
+    const pSel = document.getElementById("wsPresetSel");
+    if (pSel) pSel.onchange = () => saveWaystoneProfile({ preset: pSel.value }, `Waystone preset → ${pSel.options[pSel.selectedIndex].text}`);
+    root.querySelectorAll("[data-wsbudget]").forEach(b => {
+      b.onclick = () => saveWaystoneProfile({ regexBudget: Number(b.dataset.wsbudget) || 50 }, `Regex budget → ${b.dataset.wsbudget} chars`);
+    });
+    root.querySelectorAll(".ws-mod-chip").forEach(chip => {
+      chip.onclick = () => {
+        const modId = chip.dataset.wsmod;
+        const curOv = overrides[modId];
+        const nextOv = { ...overrides };
+        // Cycle: auto (unset) -> brick -> warn -> safe -> auto
+        if (!curOv) nextOv[modId] = "brick";
+        else if (curOv === "brick") nextOv[modId] = "warn";
+        else if (curOv === "warn" || curOv === "dangerous") nextOv[modId] = "safe";
+        else delete nextOv[modId];
+        saveWaystoneProfile({ overrides: nextOv });
+      };
+    });
+    root.querySelectorAll(".ws-want-chip").forEach(chip => {
+      chip.onclick = () => {
+        const wid = chip.dataset.wswant;
+        const nextWants = wantMods.includes(wid) ? wantMods.filter(x => x !== wid) : [...wantMods, wid];
+        saveWaystoneProfile({ wantMods: nextWants });
+      };
+    });
+    const cp1 = document.getElementById("wsCopyPart1Btn");
+    if (cp1) cp1.onclick = () => copyText(part1, `Copied ${mode} regex (${charCnt}/${budget} chars)!`);
+    const cp2 = document.getElementById("wsCopyPart2Btn");
+    if (cp2) cp2.onclick = () => copyText(part2, "Copied Part 2 overflow regex!");
+    const pinBtn = document.getElementById("wsPinF10Btn");
+    if (pinBtn) {
+      pinBtn.onclick = () => {
+        const slotName = `Pinned ${mode.charAt(0).toUpperCase() + mode.slice(1)}`;
+        const existing = (waystoneF10Slots || []).filter(s => s && s.text !== part1).slice(0, 5);
+        saveWaystoneProfile({ f10RegexSlots: [...existing, { name: slotName, mode, text: part1 }] }, `Pinned "${slotName}" to F10 ring!`);
+      };
+    }
+  }
+
+  // =========================================================================
+  // OMEN v7.0 — LIVE ECONOMY POPOVER & TOOLS TICKER (FEATURE #3A)
+  // =========================================================================
+  function openEconomyPopover(open) {
+    economyPopoverOpen = !!open;
+    const pop = document.getElementById("economyPopover");
+    const btn = document.getElementById("leaguePill");
+    if (pop) pop.style.display = economyPopoverOpen ? "flex" : "none";
+    if (btn) btn.setAttribute("aria-expanded", String(economyPopoverOpen));
+    if (economyPopoverOpen) {
+      if (syncCenterOpen) openSyncCenter(false);
+      if (toolsDrawerOpen) openToolsDrawer(false);
+      if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
+      renderEconomyPopover();
+      fetchEconomyRates(economyActiveCat, false);
+    }
+  }
+
+  async function fetchEconomyRates(category = "currency", force = false) {
+    const cat = category || "currency";
+    if (!isLocalBridge) {
+      economyRatesLoading = false;
+      economyError = "Local Omen bridge offline — unable to fetch live economy rates.";
+      renderEconomyPopover();
+      renderDiagEconomyTicker();
+      return;
+    }
+    if (!force && economyRatesCache[cat] && (Date.now() - economyRatesCache[cat]._fetchedAt) < 120000) {
+      economyError = "";
+      renderEconomyPopover();
+      renderDiagEconomyTicker();
+      return;
+    }
+    economyRatesLoading = true;
+    economyError = "";
+    renderEconomyPopover();
+    renderDiagEconomyTicker();
+    try {
+      const res = await (await apiFetch(`/api/economy/rates?category=${encodeURIComponent(cat)}`, { cache: "no-store" })).json();
+      if (res && res.ok) {
+        res._fetchedAt = Date.now();
+        economyRatesCache[cat] = res;
+        economyError = "";
+        if (res.divinePrice > 0) liveDivinePrice = Number(res.divinePrice);
+      } else {
+        economyError = (res && res.error) || "Live exchange rates temporarily unavailable.";
+      }
+    } catch (e) {
+      economyError = `Could not reach live economy service (${e && e.message ? e.message : "offline"}).`;
+    } finally {
+      economyRatesLoading = false;
+      renderEconomyPopover();
+      renderDiagEconomyTicker();
+    }
+  }
+
+  function renderEconomyItemsHtml(data) {
+    if (!data || !Array.isArray(data.items) || !data.items.length) {
+      if (economyRatesLoading) {
+        return renderSkeletonRows(6, "omen-skeleton-row");
+      }
+      if (economyError) {
+        return `<div class="omen-inline-err">
+          <span>${ico("warn")} ${escHtml(economyError)}</span>
+          <button type="button" class="btn btn-sm econ-retry-btn">Retry</button>
+        </div>`;
+      }
+      return `<div class="omen-empty-state"><span>No live rates loaded yet for this category.</span><button type="button" class="btn btn-sm econ-retry-btn">${ico("refresh")} Load Rates</button></div>`;
+    }
+    const icons = window.ICONS || window.ARC_ICONS || {};
+    return data.items.slice(0, 24).map(it => {
+      const chg = typeof it.change7dPct === "number" && Number.isFinite(it.change7dPct) ? it.change7dPct : null;
+      const isUp = chg == null ? true : chg >= 0;
+      const spk = icons.sparklineSvg ? icons.sparklineSvg(it.sparkline7d || [], isUp, 66, 20) : "";
+      const pxEx = Number(it.unitEx || 0);
+      const pxDiv = Number(it.unitDiv || 0);
+      const pxCh = Number(it.unitChaos || 0);
+      const priceLabel = pxDiv >= 0.8 ? `${pxDiv.toFixed(2)} Div` : `${pxEx.toFixed(pxEx >= 10 ? 1 : 2)} Ex`;
+      const subLabel = pxDiv >= 0.8 ? `${pxEx.toFixed(0)} Ex` : (pxCh >= 0.1 ? `${pxCh.toFixed(1)} C` : "");
+      return `<div class="econ-rate-row">
+        <div style="min-width:0;flex:1;">
+          <div style="font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(it.name)}</div>
+          <div class="dim num" style="font-size:10px;">${escHtml(it.source || "poe2scout")}${it.volume ? ` · Vol ${it.volume}` : ""}</div>
+        </div>
+        <div style="flex-shrink:0;">${spk}</div>
+        <div style="text-align:right;min-width:76px;" class="num">
+          <div style="font-size:11.5px;font-weight:700;color:var(--gold-bright);">${escHtml(priceLabel)}</div>
+          <div style="font-size:10px;display:flex;justify-content:flex-end;gap:4px;align-items:center;">
+            ${subLabel ? `<span class="dim">${escHtml(subLabel)}</span>` : ""}
+            ${chg != null ? `<span class="${isUp ? "econ-delta-pos" : "econ-delta-neg"}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%</span>` : ""}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+  }
+
+  function renderEconomyPopover() {
+    const listEl = document.getElementById("econRatesList");
+    const ratioEl = document.getElementById("econRatioStrip");
+    const tabsEl = document.getElementById("econCategoryTabs");
+    if (tabsEl) {
+      tabsEl.querySelectorAll("[data-econ-cat]").forEach(b => {
+        b.classList.toggle("active", b.dataset.econCat === economyActiveCat);
+      });
+    }
+    const data = economyRatesCache[economyActiveCat] || null;
+    if (ratioEl) {
+      if (data) {
+        const divEx = Math.round(Number(data.divinePrice || liveDivinePrice || 300));
+        const cpd = Math.round(Number(data.chaosPerDiv || 20));
+        ratioEl.textContent = `${data.league || "PoE 2"} · 1 Div = ${divEx} Ex = ${cpd} Chaos${data.updatedAt ? ` · ${shortTime(data.updatedAt)}` : ""}`;
+      } else {
+        ratioEl.textContent = `1 Div = ${Math.round(liveDivinePrice || 300)} Ex · Loading rates…`;
+      }
+    }
+    if (listEl) {
+      listEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px;">${renderEconomyItemsHtml(data)}</div>`;
+      listEl.querySelectorAll(".econ-retry-btn").forEach(b => { b.onclick = () => fetchEconomyRates(economyActiveCat, true); });
+    }
+  }
+
+  function renderDiagEconomyTicker() {
+    const root = document.getElementById("diagEconomyRoot");
+    const badge = document.getElementById("diagEconBadge");
+    if (badge && liveDivinePrice) badge.textContent = `1 Div = ${Math.round(liveDivinePrice)} Ex`;
+    if (!root) return;
+    const data = economyRatesCache[economyActiveCat] || null;
+    root.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+        <div class="seg-group" id="diagEconTabs">
+          <button type="button" class="seg-btn ${economyActiveCat === "currency" ? "active" : ""}" data-decat="currency">Currency</button>
+          <button type="button" class="seg-btn ${economyActiveCat === "runes" ? "active" : ""}" data-decat="runes">Runes</button>
+          <button type="button" class="seg-btn ${economyActiveCat === "soul_cores" ? "active" : ""}" data-decat="soul_cores">Soul Cores</button>
+          <button type="button" class="seg-btn ${economyActiveCat === "omens" ? "active" : ""}" data-decat="omens">Omens</button>
+        </div>
+        <button id="diagEconRefBtn" type="button" class="btn btn-sm btn-ghost">${ico("refresh")} Refresh</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:260px;overflow-y:auto;">${renderEconomyItemsHtml(data)}</div>
+    `;
+    root.querySelectorAll("[data-decat]").forEach(b => {
+      b.onclick = () => {
+        economyActiveCat = b.dataset.decat;
+        fetchEconomyRates(economyActiveCat, false);
+      };
+    });
+    const rb = document.getElementById("diagEconRefBtn");
+    if (rb) rb.onclick = () => fetchEconomyRates(economyActiveCat, true);
+    root.querySelectorAll(".econ-retry-btn").forEach(b => { b.onclick = () => fetchEconomyRates(economyActiveCat, true); });
+  }
+
+  // =========================================================================
+  // OMEN v7.0 — ZERO-SCRAPE MAP-RUN PROFIT & ROI LEDGER (FEATURE #3B)
+  // =========================================================================
+  async function fetchRoiSession() {
+    if (!isLocalBridge) {
+      roiLoading = false;
+      roiError = "Local Omen bridge offline — start the desktop app to track session map ROI.";
+      renderRoiLedger();
+      return;
+    }
+    roiLoading = true;
+    roiError = "";
+    renderRoiLedger();
+    try {
+      const res = await (await apiFetch("/api/roi/session", { cache: "no-store" })).json();
+      if (res && res.ok) {
+        roiSessionData = res;
+        roiError = "";
+        if (typeof res.defaultMapCostEx === "number") roiDefaultMapCostEx = res.defaultMapCostEx;
+        if (state.activeTab === "overview") renderOverview();
+      } else {
+        roiError = (res && res.error) || "Could not load session ROI ledger.";
+      }
+    } catch (e) {
+      roiError = `Could not reach ROI ledger service (${e && e.message ? e.message : "offline"}).`;
+    } finally {
+      roiLoading = false;
+      renderRoiLedger();
+    }
+  }
+
+  async function logQuickDrop(itemName, qty = 1) {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/roi/log-drop", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ itemName, qty, source: "quick_chip" })
+      })).json();
+      if (res && res.ok && res.summary) {
+        roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+        renderRoiLedger();
+        if (state.activeTab === "overview") renderOverview();
+        showToast(`Logged +${qty} ${itemName} (+${Number((res.drop && res.drop.totalEx) || 0).toFixed(1)} Ex)!`);
+      }
+    } catch (_) {}
+  }
+
+  async function stageClipboardStackForRoi(raw) {
+    if (!isLocalBridge || !raw) return;
+    const item = parsePoE2Item(raw);
+    if (!item || !item.name) return;
+    const sm = raw.match(/^Stack Size:\s*(\d+)/im);
+    const qty = sm ? Math.max(1, Number(sm[1]) || 1) : 1;
+    const key = `${item.name.toLowerCase()}|${qty}|${raw.length}`;
+    try {
+      const res = await (await apiFetch("/api/roi/dump-stage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "add", key, itemName: item.name, qty })
+      })).json();
+      if (res && res.ok && res.summary) {
+        roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+        renderRoiLedger();
+        showToast(res.added ? `Staged ${qty}× ${item.name} in Dump Tally` : `Already staged: ${qty}× ${item.name}`);
+      }
+    } catch (_) {}
+  }
+
+  function renderRoiLedger() {
+    const root = document.getElementById("roiLedgerRoot");
+    if (!root) return;
+    const d = roiSessionData;
+    if (!d) {
+      if (roiError) {
+        root.innerHTML = `<div class="omen-inline-err">
+          <span>${ico("warn")} ${escHtml(roiError)}</span>
+          <button id="roiRetryBtn" type="button" class="btn btn-sm">Retry</button>
+        </div>`;
+        const rb = document.getElementById("roiRetryBtn");
+        if (rb) rb.onclick = () => fetchRoiSession();
+      } else if (roiLoading) {
+        root.innerHTML = renderSkeletonRows(3, "omen-skeleton-row");
+      } else {
+        root.innerHTML = `<div class="omen-empty-state"><span>No session ROI data loaded yet.</span><button id="roiRetryBtn" type="button" class="btn btn-sm">Load Session</button></div>`;
+        const rb = document.getElementById("roiRetryBtn");
+        if (rb) rb.onclick = () => fetchRoiSession();
+      }
+      return;
+    }
+    const netEx = Number(d.netProfitEx || 0);
+    const netDiv = Number(d.netProfitDiv || 0);
+    const exHr = Number(d.exPerHour || 0);
+    const divHr = Number(d.divPerHour || 0);
+    const mapsHr = Number(d.mapsPerHour || 0);
+    const avgClear = fmtSec(Number(d.avgClearSec || 0));
+    const townPct = Math.round(Number(d.townTimePct || 0));
+    const runs = Array.isArray(d.recentRuns) ? d.recentRuns : [];
+    const looseDrops = Array.isArray(d.looseDrops) ? d.looseDrops : [];
+    const dumpStage = Array.isArray(d.dumpStage) ? d.dumpStage : [];
+    const dumpTot = Number(d.dumpStageTotalEx || 0);
+
+    const renderDropPills = (drops) => (drops || []).map(dr => `
+      <span class="roi-drop-pill">
+        ${dr.qty > 1 ? `${dr.qty}× ` : ""}${escHtml(dr.itemName)} (+${Number(dr.totalEx || 0).toFixed(1)} Ex)
+        <button type="button" class="roi-del-drop-btn" data-drop-id="${dr.id}" style="background:none;border:none;color:inherit;cursor:pointer;padding:0 1px;font-weight:700;" title="Remove drop">×</button>
+      </span>
+    `).join("");
+
+    root.innerHTML = `
+      <div class="roi-kpi-grid num mb-12">
+        <div class="roi-kpi-tile"><div class="stat-tile-lbl">Maps / hr</div><div class="stat-tile-val">${mapsHr.toFixed(1)} <span class="dim" style="font-size:10px;">(${d.totalMaps || 0})</span></div></div>
+        <div class="roi-kpi-tile"><div class="stat-tile-lbl">Net Profit</div><div class="stat-tile-val" style="color:${netEx >= 0 ? "#34d399" : "#f87171"};">${netEx >= 0 ? "+" : ""}${netEx.toFixed(1)} Ex</div><div class="dim" style="font-size:10px;">${netDiv >= 0 ? "+" : ""}${netDiv.toFixed(2)} Div</div></div>
+        <div class="roi-kpi-tile"><div class="stat-tile-lbl">Ex / hr (Div/hr)</div><div class="stat-tile-val" style="color:var(--gold-bright);">${exHr.toFixed(0)} Ex/hr</div><div class="dim" style="font-size:10px;">${divHr.toFixed(2)} Div/hr</div></div>
+        <div class="roi-kpi-tile"><div class="stat-tile-lbl">Avg Clear / Town</div><div class="stat-tile-val">${escHtml(avgClear)}</div><div class="dim" style="font-size:10px;">Town: ${townPct}%</div></div>
+      </div>
+
+      <div class="subbox mb-12" style="padding:8px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+          <span class="dim" style="font-size:10.5px;font-weight:600;">Quick Drop:</span>
+          <button type="button" class="btn btn-sm btn-brass roi-quick-drop" data-qitem="Divine Orb" data-qqty="1">+1 Div</button>
+          <button type="button" class="btn btn-sm roi-quick-drop" data-qitem="Exalted Orb" data-qqty="10">+10 Ex</button>
+          <button type="button" class="btn btn-sm roi-quick-drop" data-qitem="Chaos Orb" data-qqty="1">+1 Chaos</button>
+          <button type="button" class="btn btn-sm roi-quick-drop" data-qitem="Orb of Annulment" data-qqty="1">+1 Annul</button>
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <span class="dim" style="font-size:10.5px;">Map Cost (Ex):</span>
+          <input id="roiDefaultCostInput" type="number" min="0" step="0.5" value="${Number(roiDefaultMapCostEx || 0)}" style="width:58px;padding:3px 5px;font-size:11px;font-family:var(--mono);" />
+          <button id="roiSaveCostBtn" type="button" class="btn btn-sm btn-ghost">Set</button>
+        </div>
+      </div>
+
+      <div class="subbox mb-12" style="padding:8px 10px;border-color:${dumpStageActive ? "var(--cyan)" : "var(--border)"};">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <div>
+            <b style="font-size:11.5px;color:${dumpStageActive ? "#8bbef0" : "var(--text)"};">Dump-Tab Batch Valuation (Manual Ctrl+C)</b>
+            <div class="dim" style="font-size:10.5px;">Hover currency/rune/core stacks in your dump tab &amp; press <b>Ctrl+C</b> while armed — zero scraping!</div>
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;">
+            <button id="roiToggleDumpStageBtn" type="button" class="btn btn-sm ${dumpStageActive ? "btn-blue" : ""}">${dumpStageActive ? "Price Clipboard Stacks: ON" : "Price Clipboard Stacks"}</button>
+            ${dumpStage.length ? `<button id="roiCommitDumpBtn" type="button" class="btn btn-sm btn-green">Commit (+${dumpTot.toFixed(1)} Ex)</button><button id="roiClearDumpBtn" type="button" class="btn btn-sm btn-ghost">Clear</button>` : ""}
+          </div>
+        </div>
+        ${dumpStage.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${dumpStage.map(s => `<span class="pill pill-blue pill-xs num">${s.qty}× ${escHtml(s.itemName)} (${Number(s.totalEx || 0).toFixed(1)} Ex)</span>`).join("")}</div>` : ""}
+      </div>
+
+      ${looseDrops.length ? `<div class="subbox mb-12" style="padding:7px 10px;"><div class="dim" style="font-size:10.5px;margin-bottom:4px;">Session Loose Drops (+${Number(d.looseDropsEx || 0).toFixed(1)} Ex)</div><div style="display:flex;gap:4px;flex-wrap:wrap;">${renderDropPills(looseDrops)}</div></div>` : ""}
+
+      <div style="display:flex;flex-direction:column;gap:5px;max-height:240px;overflow-y:auto;">
+        ${runs.length ? runs.slice(0, 20).map(r => `
+          <div class="subbox" style="padding:7px 9px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+              <div>
+                <b>${escHtml(r.zone)}</b>
+                ${r.waystoneTier ? `<span class="pill pill-blue pill-xs num" style="margin-left:4px;">T${r.waystoneTier}</span>` : ""}
+                ${r.active ? `<span class="pill pill-green pill-xs" style="margin-left:4px;">Live</span>` : ""}
+                <span class="dim num"> · ${fmtSec(r.durationSec)}</span>
+              </div>
+              <div class="num" style="font-size:11px;">
+                <span class="dim">-${Number(r.costEx || 0).toFixed(1)} Ex</span>
+                <span style="margin-left:6px;font-weight:700;color:${r.netEx >= 0 ? "#34d399" : "#f87171"};">${r.netEx >= 0 ? "+" : ""}${Number(r.netEx || 0).toFixed(1)} Ex net</span>
+              </div>
+            </div>
+            ${Array.isArray(r.drops) && r.drops.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:5px;">${renderDropPills(r.drops)}</div>` : ""}
+          </div>
+        `).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;text-align:center;">Endgame map runs auto-track from Client.txt — log drops via Ctrl+D "+ Log Drop" or Quick Chips above!</div>`}
+      </div>
+    `;
+
+    root.querySelectorAll(".roi-quick-drop").forEach(b => {
+      b.onclick = () => logQuickDrop(b.dataset.qitem, Number(b.dataset.qqty) || 1);
+    });
+    const saveCostBtn = document.getElementById("roiSaveCostBtn");
+    if (saveCostBtn) {
+      saveCostBtn.onclick = async () => {
+        const inp = document.getElementById("roiDefaultCostInput");
+        const val = Math.max(0, Number(inp && inp.value) || 0);
+        const res = await apiFetch("/api/roi/map-cost", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ costEx: val, setDefault: true })
+        }).then(r => r.json()).catch(() => null);
+        if (res && res.ok) {
+          roiDefaultMapCostEx = val;
+          if (res.summary) roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: val };
+          renderRoiLedger();
+          showToast(`Default map investment set to ${val} Ex`);
+        }
+      };
+    }
+    const togDump = document.getElementById("roiToggleDumpStageBtn");
+    if (togDump) {
+      togDump.onclick = () => {
+        dumpStageActive = !dumpStageActive;
+        renderRoiLedger();
+        showToast(dumpStageActive ? "Dump-Tab Valuation ARMED — Ctrl+C currency/rune stacks in PoE 2!" : "Dump-Tab Valuation paused");
+      };
+    }
+    const commDump = document.getElementById("roiCommitDumpBtn");
+    if (commDump) {
+      commDump.onclick = async () => {
+        const res = await apiFetch("/api/roi/dump-stage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "commit" })
+        }).then(r => r.json()).catch(() => null);
+        if (res && res.ok && res.summary) {
+          dumpStageActive = false;
+          roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+          renderRoiLedger();
+          if (state.activeTab === "overview") renderOverview();
+          showToast(`Committed ${res.committedCount || 0} stacks to session ledger!`);
+        }
+      };
+    }
+    const clrDump = document.getElementById("roiClearDumpBtn");
+    if (clrDump) {
+      clrDump.onclick = async () => {
+        const res = await apiFetch("/api/roi/dump-stage", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "clear" })
+        }).then(r => r.json()).catch(() => null);
+        if (res && res.ok && res.summary) {
+          roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+          renderRoiLedger();
+        }
+      };
+    }
+    root.querySelectorAll(".roi-del-drop-btn").forEach(b => {
+      b.onclick = async () => {
+        const id = b.dataset.dropId;
+        const res = await apiFetch(`/api/roi/drop/${encodeURIComponent(id)}`, { method: "DELETE" }).then(r => r.json()).catch(() => null);
+        if (res && res.ok && res.summary) {
+          roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+          renderRoiLedger();
+          if (state.activeTab === "overview") renderOverview();
+        }
+      };
+    });
+  }
+
+  // =========================================================================
+  // OMEN v7.0 — PORTABLE COMMUNITY GUIDE PACKS (*.guide.json, FEATURE #4A)
+  // =========================================================================
+  function applyActiveGuidePack(pack) {
+    activeGuidePack = (pack && pack.id) ? pack : null;
+    if (activeGuidePack) {
+      if (activeGuidePack.tree && Array.isArray(activeGuidePack.tree.mainSteps) && activeGuidePack.tree.mainSteps.length) {
+        MAIN_TREE_STEPS = activeGuidePack.tree.mainSteps.map((s, i) => ({
+          idx: Number(s.idx) || (i + 1),
+          start: Number(s.start) || 1,
+          end: Number(s.end) || 1,
+          dir: s.dir || "",
+          title: s.title || `Step ${i + 1}`,
+          lvl: s.levelRange || s.lvl || "Lv 1+",
+          hasAttr: !!s.hasAttr,
+          benefit: s.benefit || "",
+          hint: s.hint || ""
+        }));
+      } else {
+        MAIN_TREE_STEPS = DEFAULT_MAIN_TREE_STEPS;
+      }
+      if (activeGuidePack.tree && Array.isArray(activeGuidePack.tree.ascSteps) && activeGuidePack.tree.ascSteps.length) {
+        ASC_TREE_STEPS = activeGuidePack.tree.ascSteps.map((s, i) => ({
+          idx: Number(s.idx) || (i + 1),
+          start: Number(s.start) || 1,
+          end: Number(s.end) || 2,
+          dir: s.dir || "",
+          title: s.title || `Trial ${i + 1}`,
+          lvl: s.levelRange || s.lvl || "Lv 22+",
+          hasAttr: !!s.hasAttr,
+          benefit: s.benefit || "",
+          hint: s.hint || ""
+        }));
+      } else {
+        ASC_TREE_STEPS = DEFAULT_ASC_TREE_STEPS;
+      }
+      if (Array.isArray(activeGuidePack.stages) && activeGuidePack.stages.length) {
+        STAGES = activeGuidePack.stages.map(s => ({
+          min: Number(s.minLevel) || 1,
+          max: Number(s.maxLevel) || 100,
+          act: s.actLabel || "Guide Stage",
+          loop: s.loopSummary || ""
+        }));
+      } else {
+        STAGES = DEFAULT_STAGES;
+      }
+      if (Array.isArray(activeGuidePack.upgradeRoadmap) && activeGuidePack.upgradeRoadmap.length) {
+        LEVEL_UPGRADE_ROADMAP = activeGuidePack.upgradeRoadmap.map(t => ({
+          minLvl: Number(t.minLevel) || 1,
+          maxLvl: Number(t.maxLevel) || 100,
+          label: t.label || `Lv ${t.minLevel || 1}`,
+          title: t.title || "Milestone",
+          items: Array.isArray(t.items) ? t.items : []
+        }));
+      } else {
+        LEVEL_UPGRADE_ROADMAP = DEFAULT_LEVEL_UPGRADE_ROADMAP;
+      }
+    } else {
+      MAIN_TREE_STEPS = DEFAULT_MAIN_TREE_STEPS;
+      ASC_TREE_STEPS = DEFAULT_ASC_TREE_STEPS;
+      STAGES = DEFAULT_STAGES;
+      LEVEL_UPGRADE_ROADMAP = DEFAULT_LEVEL_UPGRADE_ROADMAP;
+    }
+    lastTreeDirectiveSig = "";
+    renderGuidePackPicker();
+    updateBrandProfileBadge();
+  }
+
+  async function fetchGuidePacksList() {
+    if (!isLocalBridge) return;
+    try {
+      const [listRes, actRes] = await Promise.all([
+        apiFetch("/api/guides", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/guides/active", { cache: "no-store" }).then(r => r.json()).catch(() => null)
+      ]);
+      if (listRes && listRes.ok && Array.isArray(listRes.guides)) {
+        installedGuidePacks = listRes.guides;
+      }
+      if (actRes && actRes.ok) {
+        applyActiveGuidePack(actRes.guide || null);
+      } else {
+        renderGuidePackPicker();
+      }
+    } catch (_) {}
+  }
+
+  function renderGuidePackPicker() {
+    const sel = document.getElementById("guidePackSelect");
+    const meta = document.getElementById("activeGuideMeta");
+    const delBtn = document.getElementById("deleteGuidePackBtn");
+    if (!sel) return;
+    const curId = activeGuidePack ? activeGuidePack.id : "";
+    const opts = [
+      `<option value="">None (Freeform / Imported)</option>`,
+      ...installedGuidePacks.map(g => {
+        const cls = [g.baseClass, g.ascendancy].filter(Boolean).join(" · ");
+        return `<option value="${escHtml(g.id)}" ${g.id === curId ? "selected" : ""}>${escHtml(g.name)}${cls ? ` (${escHtml(cls)})` : ""}${g.bundled ? " [Bundled]" : ""}</option>`;
+      })
+    ];
+    sel.innerHTML = opts.join("");
+    sel.value = curId;
+    const activeSummary = installedGuidePacks.find(g => g.id === curId) || null;
+    if (delBtn) delBtn.style.display = (activeSummary && !activeSummary.bundled) ? "inline-flex" : "none";
+    if (meta) {
+      if (activeGuidePack) {
+        meta.innerHTML = `Active: <b>${escHtml(activeGuidePack.name)}</b> v${escHtml(activeGuidePack.guideVersion || "1.0")} by ${escHtml(activeGuidePack.author || "Community")}`;
+      } else {
+        meta.innerHTML = `Drop any <code>*.guide.json</code> anywhere to import.`;
+      }
+    }
+  }
+
+  async function importGuidePackJson(rawJsonText, filename = "guide.json") {
+    if (!isLocalBridge) return false;
+    try {
+      const res = await (await apiFetch("/api/guides/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ json: rawJsonText, select: true })
+      })).json();
+      if (res && res.ok && res.guide) {
+        if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+        await fetchGuidePacksList();
+        await refreshTreeAtlas(true);
+        renderAll();
+        showToast(`Imported & activated guide pack: ${res.guide.name}!`);
+        return true;
+      }
+      showToast((res && res.error) || `Could not import ${filename}`);
+      return false;
+    } catch (e) {
+      showToast(`Guide pack import error: ${e}`);
+      return false;
+    }
+  }
+
+  async function exportCurrentGuidePack() {
+    if (!isLocalBridge) return;
+    try {
+      const res = await (await apiFetch("/api/guides/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({})
+      })).json();
+      if (res && res.ok && res.guide) {
+        const pretty = JSON.stringify(res.guide, null, 2);
+        const fname = res.filename || `${res.guide.id || "omen_build"}.guide.json`;
+        try {
+          const blob = new Blob([pretty], { type: "application/json" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          showToast(`Exported ${fname}!`);
+        } catch (_) {
+          copyText(pretty, `Copied ${fname} JSON to clipboard!`);
+        }
+      } else {
+        showToast((res && res.error) || "Could not export guide pack");
+      }
+    } catch (e) {
+      showToast(`Export error: ${e}`);
+    }
+  }
+
+  // =========================================================================
+  // OMEN v7.0 — SAFE 1-KEY CHAT QOL MACROS (FEATURE #4B)
+  // =========================================================================
+  async function fetchChatMacros() {
+    if (!isLocalBridge) {
+      chatMacrosLoading = false;
+      chatMacrosError = "Local Omen bridge offline — start the desktop app to configure 1-Key Chat QoL Macros.";
+      renderChatMacros();
+      return;
+    }
+    chatMacrosLoading = true;
+    chatMacrosError = "";
+    renderChatMacros();
+    try {
+      const res = await (await apiFetch("/api/macros", { cache: "no-store" })).json();
+      if (res && res.ok && Array.isArray(res.macros)) {
+        chatMacrosDraft = res.macros.map(m => ({ ...m }));
+        chatMacrosError = "";
+      } else {
+        chatMacrosError = (res && res.error) || "Could not load 1-Key Chat QoL Macros.";
+      }
+    } catch (e) {
+      chatMacrosError = `Could not reach Chat Macros service (${e && e.message ? e.message : "offline"}).`;
+    } finally {
+      chatMacrosLoading = false;
+      renderChatMacros();
+    }
+  }
+
+  function renderChatMacros() {
+    const root = document.getElementById("chatMacrosRoot");
+    if (!root) return;
+    if (!chatMacrosDraft.length) {
+      if (chatMacrosError) {
+        root.innerHTML = `<div class="omen-inline-err">
+          <span>${ico("warn")} ${escHtml(chatMacrosError)}</span>
+          <button id="chatMacrosRetryBtn" type="button" class="btn btn-sm">Retry</button>
+        </div>`;
+        const rb = document.getElementById("chatMacrosRetryBtn");
+        if (rb) rb.onclick = () => fetchChatMacros();
+      } else if (chatMacrosLoading) {
+        root.innerHTML = renderSkeletonRows(3, "omen-skeleton-row");
+      } else {
+        root.innerHTML = `<div class="omen-empty-state"><span>No 1-Key Chat QoL Macros loaded yet.</span><button id="chatMacrosRetryBtn" type="button" class="btn btn-sm">Load Macros</button></div>`;
+        const rb = document.getElementById("chatMacrosRetryBtn");
+        if (rb) rb.onclick = () => fetchChatMacros();
+      }
+      return;
+    }
+    root.innerHTML = `
+      <div class="dim" style="font-size:10.5px;margin-bottom:6px;">
+        Bound ONLY while Path of Exile 2 is focused · 1 keypress = 1 command (≥600ms cooldown). Placeholders: <code>{char}</code>, <code>{last_whisper}</code>, <code>{zone}</code>.
+      </div>
+      ${chatMacrosError ? `<div class="omen-inline-err mb-8"><span>${ico("warn")} ${escHtml(chatMacrosError)}</span></div>` : ""}
+      <div style="display:flex;flex-direction:column;gap:5px;">
+        ${chatMacrosDraft.map((m, idx) => `
+          <div class="subbox" style="display:grid;grid-template-columns:22px 76px minmax(90px,0.8fr) minmax(150px,1.5fr) 52px;gap:6px;align-items:center;padding:5px 7px;">
+            <input type="checkbox" class="macro-en" data-midx="${idx}" ${m.enabled ? "checked" : ""} title="Enable/Disable macro" />
+            <input type="text" class="macro-key" data-midx="${idx}" value="${escHtml(m.hotkey || "")}" placeholder="Alt+3" style="padding:3px 5px;font-size:11px;font-family:var(--mono);" aria-label="Macro hotkey" />
+            <input type="text" class="macro-lbl" data-midx="${idx}" value="${escHtml(m.label || "")}" placeholder="Label" style="padding:3px 5px;font-size:11px;" aria-label="Macro label" />
+            <input type="text" class="macro-tpl" data-midx="${idx}" value="${escHtml(m.template || "")}" placeholder="/remaining or @{last_whisper} ..." style="padding:3px 5px;font-size:11px;font-family:var(--mono);" aria-label="Macro command template" />
+            <button type="button" class="btn btn-sm btn-ghost macro-test-btn" data-midx="${idx}" title="Test/Run this 1-line command in PoE 2">Test</button>
+          </div>
+        `).join("")}
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px;">
+        <button id="saveChatMacrosBtn" type="button" class="btn btn-sm btn-brass">Save Macros</button>
+      </div>
+    `;
+    root.querySelectorAll(".macro-en").forEach(el => { el.onchange = () => { chatMacrosDraft[Number(el.dataset.midx)].enabled = el.checked; }; });
+    root.querySelectorAll(".macro-key").forEach(el => { el.oninput = () => { chatMacrosDraft[Number(el.dataset.midx)].hotkey = el.value.trim(); }; });
+    root.querySelectorAll(".macro-lbl").forEach(el => { el.oninput = () => { chatMacrosDraft[Number(el.dataset.midx)].label = el.value; }; });
+    root.querySelectorAll(".macro-tpl").forEach(el => { el.oninput = () => { chatMacrosDraft[Number(el.dataset.midx)].template = el.value; }; });
+    root.querySelectorAll(".macro-test-btn").forEach(b => {
+      b.onclick = async () => {
+        const idx = Number(b.dataset.midx);
+        const res = await apiFetch("/api/macros/trigger", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ slotIndex: idx })
+        }).then(r => r.json()).catch(() => null);
+        if (res && res.ok) showToast(`Sent macro: ${res.sent || chatMacrosDraft[idx].template}`);
+        else showToast((res && res.error) || "Focus PoE 2 or save macro first");
+      };
+    });
+    const saveBtn = document.getElementById("saveChatMacrosBtn");
+    if (saveBtn) {
+      saveBtn.onclick = async () => {
+        saveBtn.disabled = true;
+        try {
+          const res = await (await apiFetch("/api/macros", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ macros: chatMacrosDraft })
+          })).json();
+          if (res && res.ok) {
+            chatMacrosError = "";
+            if (Array.isArray(res.macros)) chatMacrosDraft = res.macros;
+            renderChatMacros();
+            showToast(`Saved Chat QoL Macros (${res.activeBindings || 0} active bindings)!`);
+          } else {
+            chatMacrosError = (res && res.error) || "Macro validation failed";
+            renderChatMacros();
+          }
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+    }
+  }
+
+  // --- Global Drag-and-Drop (.xml, .build, poe_api_response.json) ---
+  function setupGlobalDragAndDrop() {
+    const overlay = document.getElementById("dropOverlay");
+    if (!overlay) return;
+    let dragDepth = 0;
+    const hasFiles = (ev) => ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files");
+    window.addEventListener("dragenter", (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      dragDepth++;
+      overlay.style.display = "flex";
+    });
+    window.addEventListener("dragover", (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      if (ev.dataTransfer) ev.dataTransfer.dropEffect = "copy";
+    });
+    window.addEventListener("dragleave", (ev) => {
+      if (!hasFiles(ev)) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) overlay.style.display = "none";
+    });
+    window.addEventListener("drop", async (ev) => {
+      if (!hasFiles(ev)) return;
+      ev.preventDefault();
+      dragDepth = 0;
+      overlay.style.display = "none";
+      const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (!file) return;
+      const nm = file.name || "dropped file";
+      if (!/\.(xml|json|build|txt)$/i.test(nm)) {
+        showToast("Unsupported file — drop a PoB2 .xml, poe_api_response.json, or .build file.");
+        return;
+      }
+      try {
+        const text = await file.text();
+        const isGuidePack = /\.guide\.json$/i.test(nm) || (text.trim().startsWith("{") && text.includes('"schemaVersion"') && text.includes('"class"') && (text.includes('"stages"') || text.includes('"tree"')));
+        if (isGuidePack) {
+          await importGuidePackJson(text, nm);
+        } else {
+          await importBuildPayload(text, nm);
+        }
+      } catch (e) {
+        showToast(`Could not read ${nm}: ${e}`);
+      }
     });
   }
 
@@ -4233,6 +11936,10 @@
     };
   }
 
+  let lastHudPostBody = "";
+  let lastStateUiSig = "";
+  let pendingHiddenUiFlush = false;
+
   function syncHud() {
     if (!isLocalBridge) return;
     const instInfo = getActiveInstanceSeconds();
@@ -4243,69 +11950,117 @@
     const hasItem = state.lastEvaluated && Date.now() < lastItemAlertUntil;
     const gSum = computeGearSummary();
     const compactGear = {};
-    for (const s of GEAR_SLOTS) {
-      if (state.equippedGear[s.key]) compactGear[s.key] = compactItemForState(state.equippedGear[s.key]);
+    for (const k of Object.keys(state.equippedGear || {})) {
+      if (state.equippedGear[k]) compactGear[k] = compactItemForState(state.equippedGear[k]);
     }
+    const allocSet = getAllocatedOrderSet();
+    let allocatedNodeIds = [];
+    let effectiveAllocCount = getAllocatedCount();
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      allocatedNodeIds = [...pobImportState.nodes];
+      effectiveAllocCount = pobImportState.nodes.size;
+    } else if (!isArcMercBuild()) {
+      allocatedNodeIds = [...(state.freeformNodeIds || [])];
+      effectiveAllocCount = allocatedNodeIds.length;
+    } else if (treeState.mainNodes && treeState.mainNodes.length) {
+      for (const n of treeState.mainNodes) {
+        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order) && n.id) {
+          allocatedNodeIds.push(n.id);
+        }
+      }
+    }
+    const bodyStr = JSON.stringify({
+      zone: state.currentZone || `Lvl ${state.level}`,
+      level: state.level,
+      zoneTimer: elapsed,
+      alertTitle: primary ? primary.title : "",
+      alertBody: primary ? primary.body : "",
+      itemHeadline: hasItem ? state.lastEvaluated.headline : "",
+      itemDetail: hasItem ? state.lastEvaluated.detail : "",
+      itemPrice: (hasItem && state.lastEvaluated.price && state.lastEvaluated.price.found)
+        ? `${state.lastEvaluated.price.label} (${state.lastEvaluated.price.league})` : "",
+      itemColor: hasItem ? state.lastEvaluated.verdictColor : "#38bdf8",
+      itemExpiresAt: lastItemAlertUntil,
+      weaknessNote: gSum.weaknessNote,
+      passiveHint: latestPassiveHint,
+      stepPct: latestStepPct,
+      stepLabel: latestStepLabel,
+      allocatedCount: effectiveAllocCount,
+      allocatedNodeIds,
+      ascAllocatedCount: state.ascAllocatedCount || 0,
+      charName: state.charName || "",
+      areaLevel: state.currentAreaLevel,
+      zoneDeaths: state.zoneDeaths || 0,
+      checkedBonuses: Object.keys(state.checked || {}).filter(k => state.checked[k]),
+      equippedXbow: compactItemForState(state.equippedGear.Weapon || state.equippedXbow),
+      equippedGear: compactGear,
+      baseStateRev: lastServerStateRev >= 0 ? lastServerStateRev : undefined,
+      gearSummary: gSum,
+      lastEvaluatedItem: compactItemForState(state.lastEvaluated)
+    });
+    if (bodyStr === lastHudPostBody) return;
+    lastHudPostBody = bodyStr;
     apiFetch("/api/hud", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        zone: state.currentZone || `Lvl ${state.level}`,
-        level: state.level,
-        zoneTimer: elapsed,
-        alertTitle: primary ? primary.title : "",
-        alertBody: primary ? primary.body : "",
-        itemHeadline: hasItem ? state.lastEvaluated.headline : "",
-        itemDetail: hasItem ? state.lastEvaluated.detail : "",
-        itemPrice: (hasItem && state.lastEvaluated.price && state.lastEvaluated.price.found)
-          ? `${state.lastEvaluated.price.label} (${state.lastEvaluated.price.league})` : "",
-        itemColor: hasItem ? state.lastEvaluated.verdictColor : "#38bdf8",
-        itemExpiresAt: lastItemAlertUntil,
-        weaknessNote: gSum.weaknessNote,
-        passiveHint: latestPassiveHint,
-        stepPct: latestStepPct,
-        stepLabel: latestStepLabel,
-        allocatedCount: getAllocatedCount(),
-        ascAllocatedCount: state.ascAllocatedCount || 0,
-        charName: state.charName || "",
-        areaLevel: state.currentAreaLevel,
-        zoneDeaths: state.zoneDeaths || 0,
-        checkedBonuses: Object.keys(state.checked || {}).filter(k => state.checked[k]),
-        equippedXbow: compactItemForState(state.equippedGear.Weapon || state.equippedXbow),
-        equippedGear: compactGear,
-        gearSummary: gSum,
-        lastEvaluatedItem: compactItemForState(state.lastEvaluated)
-      })
+      body: bodyStr
     }).catch(() => {});
   }
 
   function renderAll() {
-    document.getElementById("charLabel").textContent = state.charName || "Auto-Detect";
-    document.getElementById("lvlDisplay").textContent = `Lvl ${state.level}`;
-    document.getElementById("zonePill").textContent = state.currentZone
-      ? `${state.currentZone}${state.currentAreaLevel ? ` · Area ${state.currentAreaLevel}` : ""}`
-      : "Waiting for PoE 2...";
+    const chEl = document.getElementById("charLabel");
+    if (chEl) chEl.textContent = state.charName || "Auto-Detect";
+    const lvEl = document.getElementById("lvlDisplay");
+    if (lvEl) lvEl.textContent = `Lv ${state.level}`;
+    const zpEl = document.getElementById("zonePill");
+    if (zpEl) {
+      zpEl.textContent = state.currentZone
+        ? `${state.currentZone}${state.currentAreaLevel ? ` · Area ${state.currentAreaLevel}` : ""}`
+        : "Waiting for PoE 2…";
+    }
+    updateBrandProfileBadge();
     renderTopbarAutomations();
     renderBossBanner();
+    renderOverview();
     updateTreeDirective();
-    updateTreeLiveBanner();
     drawTree();
     renderSkillsAndZone();
     renderGear();
-    renderActsAndTools();
     renderTelemetry();
+    renderAppUpdaterCard();
+    renderPobUpdaterCard();
     renderSplitsAndCoop();
+    renderSyncCenter();
+    updateCoopArchetypeUi();
   }
 
   function setTab(name) {
-    const valid = ["tree", "skills", "gear", "tools"];
-    const resolved = valid.includes(name) ? name : "tree";
+    if (name === "tools") {
+      openToolsDrawer(true);
+      return;
+    }
+    const valid = ["overview", "tree", "skills", "gear"];
+    const resolved = valid.includes(name) ? name : "overview";
     state.activeTab = resolved;
     saveState();
     document.querySelectorAll(".tab-btn").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === resolved)));
-    valid.forEach(t => document.getElementById(`tab-${t}`).classList.toggle("active", t === resolved));
-    if (resolved === "tree") { resizeTreeCanvas(); drawTree(); }
-    if (resolved === "gear") { renderUpgradeAdvisor(computeGearSummary()); }
+    valid.forEach(t => {
+      const el = document.getElementById(`tab-${t}`);
+      if (el) el.classList.toggle("active", t === resolved);
+    });
+    if (resolved === "overview") { renderOverview(); ensurePobSlotAdvisor(false); }
+    if (resolved === "tree") {
+      resizeTreeCanvas();
+      drawTree();
+      renderTreeStats();
+      if (treeState.showNodePower) ensurePobNodePower(false);
+      if (pobEngineStatus && pobEngineStatus.ready) ensureTreeTopAnoint(false);
+    }
+    if (resolved === "skills") {
+      fetchPobSkills(false);
+      renderPobSkillsManager(true);
+    }
+    if (resolved === "gear") { renderGear(); }
   }
 
   function mergeServerAutoBonuses(stObj) {
@@ -4345,9 +12100,11 @@
       }
       const lm = raw.match(/:\s+([^\s:(]+)\s*\(([^)]+)\)\s+is now level (\d+)/i);
       if (lm) {
-        const [, who, cls, nl] = lm;
+        const [, who, , nl] = lm;
         const wanted = (state.charName || "").toLowerCase();
-        if (wanted ? who.toLowerCase() === wanted : /mercenary|gemling|witchhunter|tactician/i.test(cls)) {
+        const knownPartners = (liveServerState && liveServerState.coopPartners) ? liveServerState.coopPartners : {};
+        const isPartner = !wanted && Object.keys(knownPartners).some(p => p.toLowerCase() === who.toLowerCase());
+        if (wanted ? who.toLowerCase() === wanted : !isPartner) {
           if (!state.charName) state.charName = who;
           if (Number(nl) !== state.level) {
             state.level = Number(nl);
@@ -4384,6 +12141,7 @@
       if (!info || !info.ok) throw new Error("status not ok");
       isLocalBridge = true;
       liveStatusInfo = info;
+      if (typeof info.moveMode === "boolean") syncMoveHudBtnUi(info.moveMode);
       renderTopbarAutomations();
 
       // Load local instant endpoints first (<5ms!) so the Skill Tree renders immediately without waiting on remote pricing
@@ -4398,6 +12156,7 @@
       // Fetch live league pricing asynchronously in background (never blocks tree!)
       apiFetch("/api/league", { cache: "no-store" }).then(r => r.json()).then(lgRes => {
         if (lgRes && lgRes.league) {
+          if (lgRes.divinePrice > 0) liveDivinePrice = Number(lgRes.divinePrice);
           const lp = document.getElementById("leaguePill");
           if (lp) {
             lp.style.display = "inline-flex";
@@ -4407,13 +12166,8 @@
       }).catch(() => {});
 
       if (treeRes && treeRes.ok) {
-        liveTreeData = treeRes;
-        treeState.nodeByKey = {}; treeState.mainNodes = []; treeState.ascNodes = [];
-        for (const n of treeRes.nodes) {
-          treeState.nodeByKey[n.key] = n;
-          if (n.asc === "Mercenary3") treeState.ascNodes.push(n);
-          else treeState.mainNodes.push(n);
-        }
+        applyTreeAtlasData(treeRes);
+        treeState.atlasReloadGen = Number(info.reloadGen || 0);
       }
       if (buildRes && buildRes.ok) liveBuildData = buildRes;
       if (stRes) {
@@ -4423,52 +12177,101 @@
           if (stRes.character.level > 1) state.level = stRes.character.level;
           // Sync persisted allocatedCount / ascAllocatedCount from server ONLY if local has never been initialized
           if (typeof stRes.character.allocatedCount === "number" && !hasLocalAllocated) {
-            const n = Math.max(0, Math.min(94, stRes.character.allocatedCount));
+            const n = Math.max(0, Math.min(getMainTargetCount(), stRes.character.allocatedCount));
             setAllocatedOrderSet(new Set(Array.from({ length: n }, (_, i) => i + 1)));
           }
           if (typeof stRes.character.ascAllocatedCount === "number" && (!hasLocalAscAllocated || (state.ascAllocatedCount === 0 && stRes.character.ascAllocatedCount > 0))) {
             state.ascAllocatedCount = Math.max(0, Math.min(8, stRes.character.ascAllocatedCount));
           }
+          if (Array.isArray(stRes.character.allocatedNodeIds) && stRes.character.allocatedNodeIds.length && (!state.freeformNodeIds || !state.freeformNodeIds.length) && !isArcMercBuild()) {
+            state.freeformNodeIds = [...new Set(stRes.character.allocatedNodeIds.map(String))];
+          }
         }
         if (stRes.location && stRes.location.zone) state.currentZone = stRes.location.zone;
         if (stRes.location && stRes.location.areaLevel) state.currentAreaLevel = stRes.location.areaLevel;
         mergeServerAutoBonuses(stRes);
+        if (stRes.pobCalc) pobSheet = stRes.pobCalc;
+        lastCustomSkillsSig = JSON.stringify(stRes.customSkills || null);
+        if (typeof stRes.stateRev !== "number" && typeof info.stateRev === "number") {
+          stRes.stateRev = info.stateRev;
+        }
+        const hydratedFromServer = hydrateEquippedGearFromServer(stRes, true);
+        if (!hydratedFromServer) importRecentLoadout(true);
         if (stRes.pobImport && stRes.pobImport.ok) applyPobImportData(stRes.pobImport);
-        importRecentLoadout(true);
         saveState();
       }
+      if (typeof info.stateRev === "number") advanceServerStateRev(info.stateRev);
       if (ovRes) {
-        document.getElementById("ovCrossbows").checked = !!ovRes.campaignCrossbows;
-        document.getElementById("ovEndgameT4").checked = !!ovRes.endgameTier4;
-        document.getElementById("ovBossRings").checked = !!ovRes.bossResRings;
-        document.getElementById("ovSpiritGear").checked = !!ovRes.spiritGear;
-        document.getElementById("ovCoopPartner").checked = !!ovRes.coopPartner;
-        document.getElementById("ovSquad").checked = !!ovRes.squadWeapons;
-        document.getElementById("ovSalvage").checked = !!ovRes.campaignSalvage;
-        document.getElementById("medalSafeBadge").textContent = ovRes.medalDetected ? "Medal.tv Hooks Preserved" : "Medal.tv Safe";
-        document.getElementById("overridesNotice").textContent = `Editing: ${ovRes.path}`;
+        const tcEl = document.getElementById("ovTieredCrafting");
+        if (tcEl) tcEl.checked = ovRes.tieredAndCrafting !== false;
+        const hrEl = document.getElementById("ovHumanRhoa");
+        if (hrEl) hrEl.checked = ovRes.humanRhoaV2 !== false;
+        const xbEl = document.getElementById("ovCrossbows");
+        if (xbEl) xbEl.checked = !!ovRes.campaignCrossbows;
+        const t4El = document.getElementById("ovEndgameT4");
+        if (t4El) t4El.checked = !!ovRes.endgameTier4;
+        const brEl = document.getElementById("ovBossRings");
+        if (brEl) brEl.checked = !!ovRes.bossResRings;
+        const spEl = document.getElementById("ovSpiritGear");
+        if (spEl) spEl.checked = !!ovRes.spiritGear;
+        const cpEl = document.getElementById("ovCoopPartner");
+        if (cpEl) cpEl.checked = !!ovRes.coopPartner;
+        if (ovRes.coopArchetype) {
+          state.coopArchetype = normalizeCoopArchetypeKey(ovRes.coopArchetype);
+          saveState();
+        }
+        updateCoopArchetypeUi(false);
+        const sqEl = document.getElementById("ovSquad");
+        if (sqEl) sqEl.checked = !!ovRes.squadWeapons;
+        const svEl = document.getElementById("ovSalvage");
+        if (svEl) svEl.checked = !!ovRes.campaignSalvage;
+        const msb = document.getElementById("medalSafeBadge");
+        if (msb) msb.textContent = ovRes.medalDetected ? "Medal.tv Hooks Preserved" : "Medal.tv Safe";
+        const ovn = document.getElementById("overridesNotice");
+        if (ovn) ovn.textContent = `Editing: ${ovRes.path}`;
       }
       if (chRes && chRes.exists) {
-        document.getElementById("configHealthList").innerHTML = chRes.checks.map(c =>
-          `<div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-            <div><div style="font-weight:600;">${escHtml(c.label)}</div><div class="dim" style="font-size:11px;">${escHtml(c.key)}=${escHtml(c.current ?? "default")}</div></div>
-            <span class="pill ${c.ok ? "pill-green" : "pill-amber"}">${c.ok ? "OK" : "Tweak"}</span>
-          </div>`
-        ).join("");
+        const chl = document.getElementById("configHealthList");
+        if (chl) {
+          chl.innerHTML = chRes.checks.map(c =>
+            `<div class="subbox" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+              <div><div style="font-weight:600;">${escHtml(c.label)}</div><div class="dim" style="font-size:11px;">${escHtml(c.key)}=${escHtml(c.current ?? "default")}</div></div>
+              <span class="pill ${c.ok ? "pill-green" : "pill-amber"}">${c.ok ? "OK" : "Tweak"}</span>
+            </div>`
+          ).join("");
+        }
       }
 
       fileOffset = info.size || 0;
       if (state.level >= 55 && !treeState.showWeaponSets) {
         treeState.showWeaponSets = true;
         const wsBtn = document.getElementById("toggleWsBtn");
-        wsBtn.classList.add("btn-blue");
-        wsBtn.classList.remove("btn-ghost");
-        document.getElementById("wsLegendSpan").style.display = "inline";
+        if (wsBtn) {
+          wsBtn.classList.add("btn-blue");
+          wsBtn.classList.remove("btn-ghost");
+        }
+        const wsLeg = document.getElementById("wsLegendSpan");
+        if (wsLeg) wsLeg.style.display = "inline";
       }
       resizeTreeCanvas();
       if (!treeState.initializedCamera) { focusNextPassiveNode(false); }
       renderAll();
       syncHud();
+      pollPobCharacterSheet(true);
+      fetchPobUpdateStatus(false);
+      pollSyncStatus();
+      fetchOAuthStatus(false);
+      fetchPobWatcher(false);
+      fetchGuidePacksList();
+      fetchWaystoneProfile();
+      fetchRoiSession();
+      fetchChatMacros();
+      if (liveServerState) maybeHydrateMirroredItem(liveServerState);
+
+      // Periodic /api/sync/status poll (4s — clipboard PoB2 auto-detect & sync center health)
+      setInterval(() => {
+        if (!document.hidden) pollSyncStatus();
+      }, 4000);
 
       // Stream Client.txt tail
       setInterval(async () => {
@@ -4479,30 +12282,35 @@
         } catch (_) {}
       }, 1100);
 
-      // Fast FIFO Clipboard poll (300ms)
+      // Fast FIFO Clipboard poll (450ms — responsive for Ctrl+C with minimal idle wakeups)
       setInterval(async () => {
         try {
           const c = await (await apiFetch("/api/clipboard", { cache: "no-store" })).json();
           if (c && c.changed) {
             const batch = (Array.isArray(c.items) && c.items.length) ? c.items : (c.text ? [c.text] : []);
             for (const raw of batch) {
-              if (scanMode) autoEquipFromScan(raw);
+              if (dumpStageActive) stageClipboardStackForRoi(raw);
+              else if (scanMode) autoEquipFromScan(raw);
               else evaluateItem(raw, true);
             }
           }
         } catch (_) {}
-      }, 300);
+      }, 450);
 
-      // Overlay action queue poll (500ms)
+      // Overlay action queue poll (800ms)
       setInterval(async () => {
         try {
           const a = await (await apiFetch("/api/actions", { cache: "no-store" })).json();
           for (const act of (a && a.actions) || []) {
             if (act.action === "set_scan_mode") {
-              scanMode = !!act.value;
-              const btn = document.getElementById("toggleScanModeBtn");
-              btn.textContent = scanMode ? "Scanning (F6): ON — Hover Gear" : "Scan Loadout (F6): OFF";
-              btn.classList.toggle("active", scanMode);
+              setScanModeState(!!act.value);
+            } else if (act.action === "set_move_mode") {
+              syncMoveHudBtnUi(!!act.value);
+            } else if (act.action === "open_craft_lab") {
+              const actTs = Number(act.ts || 0);
+              if (actTs > 0 && actTs <= lastCraftHandoffTs) continue;
+              if (actTs > lastCraftHandoffTs) lastCraftHandoffTs = actTs;
+              openCraftLabFromHandoff(act.rawText || act.raw || null, act.slotName || null);
             } else if (act.action === "mark_zone_done") {
               const zl = (state.currentZone || "").toLowerCase();
               for (const a2 of ACTS) for (const it of a2.items) {
@@ -4512,9 +12320,9 @@
             }
           }
         } catch (_) {}
-      }, 500);
+      }, 800);
 
-      // Live full state poll (2.5s): quest books, auto-checked bonuses, bosses, whispers, runs, vendor pending, co-op
+      // Live full state poll (3.5s): skip heavy DOM renders when unchanged or window hidden
       setInterval(async () => {
         try {
           const prevQ = (liveServerState && liveServerState.character) ? Number(liveServerState.character.questPassivePoints || 0) : 0;
@@ -4525,40 +12333,112 @@
             const newL = st.character && st.character.level ? Number(st.character.level) : prevL;
             const newQ = st.character ? Number(st.character.questPassivePoints || 0) : prevQ;
             const newAuto = mergeServerAutoBonuses(st);
+            const gearHydrated = hydrateEquippedGearFromServer(st, false);
+            const pobImportUpdated = maybeApplyBackgroundPobImport(st);
+            const mirroredUpdated = maybeHydrateMirroredItem(st);
+            let pobChanged = pobImportUpdated;
+            const newPobHash = st.pobCalc ? `${st.pobCalc.level}|${st.pobCalc.allocatedPassives}|${st.pobCalc.metrics && st.pobCalc.metrics.combinedDps}|${st.pobCalc.metrics && st.pobCalc.metrics.totalEhp}|${st.pobCalc.metrics && st.pobCalc.metrics.spirit}` : "";
+            const oldPobHash = pobSheet ? `${pobSheet.level}|${pobSheet.allocatedPassives}|${pobSheet.metrics && pobSheet.metrics.combinedDps}|${pobSheet.metrics && pobSheet.metrics.totalEhp}|${pobSheet.metrics && pobSheet.metrics.spirit}` : "";
+            if (st.pobCalc && newPobHash !== oldPobHash) {
+              pobSheet = st.pobCalc;
+              pobChanged = true;
+            }
+            const nextSkillsSig = JSON.stringify(st.customSkills || null);
+            const skillsChanged = lastCustomSkillsSig !== "" && nextSkillsSig !== lastCustomSkillsSig;
+            lastCustomSkillsSig = nextSkillsSig;
+            if (skillsChanged && !pobSkillsDirty) {
+              fetchPobSkills(true);
+            }
             if (newL > state.level) state.level = newL;
             if (st.location && st.location.zone && st.location.zone !== state.currentZone) {
               state.currentZone = st.location.zone;
               if (st.location.areaLevel) state.currentAreaLevel = st.location.areaLevel;
             }
-            if (newAuto || newQ !== prevQ || newL !== prevL) {
+            const bossSig = st.bossEncounter
+              ? `${st.bossEncounter.name || ""}:${st.bossEncounter.startedAt || ""}:${st.bossEncounter.deaths || 0}`
+              : "";
+            const stateUiSig = `${newL}|${newQ}|${st.location && st.location.zone}|${newPobHash}|${st.stateRev ?? ""}|${bossSig}|${(st.recentEvents || []).length}|${(st.recentWhispers || []).length}|${!!(st.character && st.character.vendorCheckPending)}`;
+            if (newAuto || gearHydrated || newQ !== prevQ || newL !== prevL) {
               saveState();
-              renderAll();
               syncHud();
+              if (document.hidden) { pendingHiddenUiFlush = true; }
+              else { renderAll(); }
+              if (gearHydrated) {
+                invalidatePobCaches();
+                pollPobCharacterSheet(false);
+              }
               if (newQ > prevQ) showToast(`+${newQ - prevQ} Quest Passive Points detected automatically!`);
-            } else {
-              renderTopbarAutomations();
-              renderBossBanner();
-              updateTreeDirective();
-              renderTelemetry();
-              renderSplitsAndCoop();
+            } else if (stateUiSig !== lastStateUiSig || pobChanged || !pobEngineStatus.ready) {
+              lastStateUiSig = stateUiSig;
+              if (document.hidden) {
+                pendingHiddenUiFlush = true;
+              } else {
+                renderTopbarAutomations();
+                renderBossBanner();
+                renderOverview();
+                updateTreeDirective();
+                renderTelemetry();
+                renderSplitsAndCoop();
+                renderSyncCenter();
+              }
+              if (pobChanged) {
+                invalidatePobCaches();
+                pollPobCharacterSheet(false);
+              } else if (!pobEngineStatus.ready) {
+                pollPobCharacterSheet(false);
+              }
             }
           }
         } catch (_) {}
-      }, 2500);
+      }, 3500);
 
-      // Periodic /api/status heartbeat (15s) to refresh Client.txt size & lastModifiedUtc
+      // Periodic /api/status heartbeat (15s) to refresh Client.txt size, lastModifiedUtc & external hot-reloads
       setInterval(async () => {
         try {
           const infoFresh = await (await apiFetch("/api/status", { cache: "no-store" })).json();
           if (infoFresh && infoFresh.ok) {
+            const extReload = typeof infoFresh.reloadGen === "number"
+              && infoFresh.reloadGen !== Number((pobEngineStatus && pobEngineStatus.reloadGen) || 0);
             liveStatusInfo = infoFresh;
-            renderTopbarAutomations();
-            renderTelemetry();
+            if (typeof infoFresh.moveMode === "boolean") syncMoveHudBtnUi(infoFresh.moveMode);
+            if (typeof infoFresh.stateRev === "number" && infoFresh.stateRev >= 0) {
+              if (lastServerStateRev < 0) {
+                advanceServerStateRev(infoFresh.stateRev);
+              } else if (infoFresh.stateRev > lastServerStateRev) {
+                const targetRev = infoFresh.stateRev;
+                apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).then(stObj => {
+                  if (stObj) {
+                    liveServerState = stObj;
+                    if (typeof stObj.stateRev !== "number") stObj.stateRev = targetRev;
+                    hydrateEquippedGearFromServer(stObj, true);
+                    if (stObj.pobCalc) pobSheet = stObj.pobCalc;
+                    maybeApplyBackgroundPobImport(stObj);
+                    maybeHydrateMirroredItem(stObj);
+                    if (!document.hidden) renderAll();
+                    else pendingHiddenUiFlush = true;
+                  }
+                  if (advanceServerStateRev(targetRev)) {
+                    lastSyncCompletedAt = Date.now();
+                    lastHudPostBody = "";
+                  }
+                }).catch(() => {});
+              }
+            }
+            if (!document.hidden) {
+              renderTopbarAutomations();
+              renderTelemetry();
+            } else {
+              pendingHiddenUiFlush = true;
+            }
+            if (extReload) {
+              pollPobCharacterSheet(false);
+              fetchPobUpdateStatus(false);
+            }
           }
         } catch (_) {}
       }, 15000);
 
-      setInterval(syncHud, 2000);
+      setInterval(syncHud, 3000);
     } catch (err) {
       if (bridgeRetryCount < 25) {
         bridgeRetryCount++;
@@ -4570,18 +12450,27 @@
     }
   }
 
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && pendingHiddenUiFlush) {
+      pendingHiddenUiFlush = false;
+      renderAll();
+    }
+  });
+
   // 1-second UI tick for instance timer, town ratio & boss banner expiration
   setInterval(() => {
     if (state.currentZone) {
       if (isTownZone(state.currentZone)) state.townSeconds = (state.townSeconds || 0) + 1;
       else state.combatSeconds = (state.combatSeconds || 0) + 1;
     }
-    updateInstanceTimerDisplay();
-    renderBossBanner();
+    if (!document.hidden) {
+      updateInstanceTimerDisplay();
+      renderBossBanner();
+    }
   }, 1000);
 
   // =========================================================================
-  // GLOBAL KEYBOARD SHORTCUTS
+  // GLOBAL KEYBOARD SHORTCUTS (v6.0: 1–4 tabs, 5 or , Tools drawer, /, C, F, Esc)
   // =========================================================================
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
@@ -4589,23 +12478,54 @@
     if (e.ctrlKey || e.metaKey || e.altKey) return;
 
     if (e.key === "Escape") {
-      if (searchInput.value || searchResultsEl.style.display === "block" || treeState.searchHighlight) {
+      if (toolsDrawerOpen) { openToolsDrawer(false); return; }
+      if (economyPopoverOpen) { openEconomyPopover(false); return; }
+      if (syncCenterOpen) { openSyncCenter(false); return; }
+      if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); return; }
+      const skSearchEl = document.getElementById("skillsSearchInput");
+      if (skSearchEl && skSearchEl.value && state.activeTab === "skills") {
+        skillsSearchQuery = "";
+        skSearchEl.value = "";
+        const skClr = document.getElementById("skillsSearchClear");
+        const skKbd = document.getElementById("skillsSearchKbd");
+        if (skClr) skClr.style.display = "none";
+        if (skKbd) skKbd.style.display = "inline-block";
+        renderPobSkillsManager(true);
+        skSearchEl.blur();
+        return;
+      }
+      if (searchInput && (searchInput.value || (searchResultsEl && searchResultsEl.style.display === "block") || treeState.searchHighlight)) {
         clearTreeSearch();
         searchInput.blur();
+      }
+      const bBan = document.getElementById("bossBanner");
+      if (bBan && bBan.style.display === "block") {
+        const bClose = document.getElementById("bossBannerClose");
+        if (bClose) bClose.click();
       }
       return;
     }
     if (inEditable) return;
 
-    if (e.key === "1") setTab("tree");
-    else if (e.key === "2") setTab("skills");
-    else if (e.key === "3") setTab("gear");
-    else if (e.key === "4") setTab("tools");
-    else if (e.key === "/") {
+    if (e.key === "1") setTab("overview");
+    else if (e.key === "2") setTab("tree");
+    else if (e.key === "3") setTab("skills");
+    else if (e.key === "4") setTab("gear");
+    else if (e.key === "5" || e.key === ",") {
       e.preventDefault();
-      if (state.activeTab !== "tree") setTab("tree");
-      searchInput.focus();
-      searchInput.select();
+      openToolsDrawer(!toolsDrawerOpen);
+    } else if (e.key === "/") {
+      e.preventDefault();
+      if (state.activeTab === "skills") {
+        const skSearch = document.getElementById("skillsSearchInput");
+        if (skSearch) { skSearch.focus(); skSearch.select(); }
+      } else {
+        if (state.activeTab !== "tree") setTab("tree");
+        if (searchInput) {
+          searchInput.focus();
+          searchInput.select();
+        }
+      }
     } else if ((e.key === "c" || e.key === "C") && state.activeTab === "tree") {
       e.preventDefault();
       focusNextPassiveNode(true);
@@ -4616,160 +12536,413 @@
   });
 
   // =========================================================================
-  // WIRE UI CONTROLS
+  // WIRE UI CONTROLS (v6.0)
   // =========================================================================
   document.querySelectorAll(".tab-btn").forEach(b => { b.onclick = () => setTab(b.dataset.tab); });
 
-  document.getElementById("vendorRefreshBtn").onclick = () => {
-    if (liveServerState && liveServerState.character) liveServerState.character.vendorCheckPending = false;
-    renderTopbarAutomations();
-    if (isLocalBridge) {
-      apiFetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "copy_vendor_regex" })
-      }).then(() => showToast("Vendor regex copied! Ctrl+F → Ctrl+V at any town vendor."))
-        .catch(() => copyText(VENDOR_REGEX));
-    } else {
-      copyText(VENDOR_REGEX);
-    }
-  };
-
-  document.getElementById("bossBannerClose").onclick = () => {
-    const boss = liveServerState && liveServerState.bossEncounter;
-    if (boss) dismissedBossKey = `${boss.name}|${boss.startedAt || ""}`;
-    document.getElementById("bossBanner").style.display = "none";
-  };
-
-  document.getElementById("lvlMinus").onclick = () => { state.level = Math.max(1, state.level - 1); saveState(); renderAll(); syncHud(); };
-  document.getElementById("lvlPlus").onclick = () => { state.level = Math.min(100, state.level + 1); saveState(); renderAll(); syncHud(); };
-
-  document.getElementById("allocMinusBtn").onclick = () => {
-    if (treeState.mode === "asc") {
-      state.ascAllocatedCount = Math.max(0, (state.ascAllocatedCount || 0) - 1);
-    } else {
-      const s = getAllocatedOrderSet();
-      if (s.size > 0) {
-        const arr = [...s].sort((a, b) => a - b);
-        s.delete(arr[arr.length - 1]);
-        setAllocatedOrderSet(s);
+  // Outside click closes popovers cleanly
+  document.addEventListener("click", (ev) => {
+    const t = ev.target;
+    if (syncCenterOpen) {
+      const pop = document.getElementById("syncCenterPopover");
+      const btn = document.getElementById("syncCenterBtn");
+      if (pop && !pop.contains(t) && (!btn || !btn.contains(t))) {
+        openSyncCenter(false);
       }
     }
-    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-  };
-  document.getElementById("allocPlusBtn").onclick = () => {
-    if (treeState.mode === "asc") {
-      state.ascAllocatedCount = Math.min(8, (state.ascAllocatedCount || 0) + 1);
-    } else {
-      const nxt = getNextUnallocatedOrders(1);
-      if (nxt.length) {
-        const s = getAllocatedOrderSet();
-        s.add(nxt[0]);
-        setAllocatedOrderSet(s);
+    if (economyPopoverOpen) {
+      const pop = document.getElementById("economyPopover");
+      const btn = document.getElementById("leaguePill");
+      if (pop && !pop.contains(t) && (!btn || !btn.contains(t))) {
+        openEconomyPopover(false);
       }
     }
-    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-  };
-  document.getElementById("allocResetBtn").onclick = () => {
-    if (treeState.mode === "asc") state.ascAllocatedCount = 0;
-    else setAllocatedOrderSet(new Set());
-    saveState(); focusNextPassiveNode(true); renderGear(); syncHud();
-    showToast(treeState.mode === "asc" ? "Ascendancy reset to 0" : "Spent points reset to 0");
-  };
-  document.getElementById("allocAllBtn").onclick = () => {
-    if (treeState.mode === "asc") {
-      state.ascAllocatedCount = 8;
-    } else {
-      const s = getAllocatedOrderSet();
-      const target = Math.min(94, getTotalEarnedPoints().total);
-      if (target > s.size) {
-        for (const o of getNextUnallocatedOrders(target - s.size)) s.add(o);
-      } else if (target < s.size) {
-        const arr = [...s].sort((a, b) => a - b);
-        while (arr.length > target) s.delete(arr.pop());
+    if (pobConfigOpen) {
+      const pop = document.getElementById("pobConfigPopover");
+      const btn = document.getElementById("pobConfigToggleBtn");
+      if (pop && !pop.contains(t) && (!btn || !btn.contains(t))) {
+        pobConfigOpen = false;
+        renderPobConfigBar();
       }
-      setAllocatedOrderSet(s);
     }
-    saveState(); updateTreeDirective(); drawTree(); renderGear(); syncHud();
-    showToast("Synced remaining points along next unallocated steps");
-  };
+  });
 
-  document.getElementById("toggleWsBtn").onclick = (e) => {
-    treeState.showWeaponSets = !treeState.showWeaponSets;
-    e.currentTarget.classList.toggle("btn-blue", treeState.showWeaponSets);
-    e.currentTarget.classList.toggle("btn-ghost", !treeState.showWeaponSets);
-    document.getElementById("wsLegendSpan").style.display = treeState.showWeaponSets ? "inline" : "none";
-    drawTree();
-  };
-  document.getElementById("rescanNowBtn").onclick = async () => {
-    const btn = document.getElementById("rescanNowBtn");
-    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
-    btn.classList.add("spinning");
-    btn.disabled = true;
-    try {
-      const r = await (await apiFetch("/api/rescan", { method: "POST", cache: "no-store" })).json();
-      if (r && r.ok) {
-        if (r.status) liveStatusInfo = r.status;
-        if (r.build && r.build.ok) liveBuildData = r.build;
-        if (r.state) {
-          liveServerState = r.state;
-          if (r.state.character) {
-            if (r.state.character.name) state.charName = r.state.character.name;
-            if (r.state.character.level > 1) state.level = r.state.character.level;
-          }
-          if (r.state.location && r.state.location.zone) state.currentZone = r.state.location.zone;
-          if (r.state.location && r.state.location.areaLevel) state.currentAreaLevel = r.state.location.areaLevel;
-          mergeServerAutoBonuses(r.state);
-          if (r.state.pobImport && r.state.pobImport.ok) applyPobImportData(r.state.pobImport);
-          importRecentLoadout(true);
-        }
-        if (r.status && typeof r.status.size === "number") fileOffset = r.status.size;
+  // Sync Center & Tools Drawer Controls
+  const syncCenterBtn = document.getElementById("syncCenterBtn");
+  if (syncCenterBtn) syncCenterBtn.onclick = (ev) => { ev.stopPropagation(); openSyncCenter(!syncCenterOpen); };
+  const closeSyncCenterBtn = document.getElementById("closeSyncCenterBtn");
+  if (closeSyncCenterBtn) closeSyncCenterBtn.onclick = () => openSyncCenter(false);
+
+  const profSwitcher = document.getElementById("profileSwitcherGroup");
+  if (profSwitcher) {
+    profSwitcher.querySelectorAll(".profile-btn").forEach(b => {
+      b.onclick = () => switchBuildProfile(b.dataset.profile);
+    });
+  }
+  const syncPickLogBtn = document.getElementById("syncPickClientLogBtn");
+  if (syncPickLogBtn) syncPickLogBtn.onclick = () => pickClientLogFlow();
+  const syncRefPobBtn = document.getElementById("syncRefreshPobBtn");
+  if (syncRefPobBtn) syncRefPobBtn.onclick = () => { pollPobCharacterSheet(true); showToast("Refreshing PoB2 character calculation…"); };
+  const syncTogScanBtn = document.getElementById("syncToggleScanBtn");
+  if (syncTogScanBtn) syncTogScanBtn.onclick = () => { const tb = document.getElementById("toggleScanModeBtn"); if (tb) tb.click(); };
+  const syncImpRecBtn = document.getElementById("syncImportRecentBtn");
+  if (syncImpRecBtn) syncImpRecBtn.onclick = () => { const ib = document.getElementById("importRecentGearBtn"); if (ib) ib.click(); };
+
+  const pobWatchTog = document.getElementById("pobWatcherToggle");
+  if (pobWatchTog) {
+    pobWatchTog.onchange = async () => {
+      if (!isLocalBridge) return;
+      try {
+        const res = await (await apiFetch("/api/pob/watcher", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled: pobWatchTog.checked })
+        })).json();
+        if (res) pobWatcherData = res;
+        renderPobWatcher();
+        showToast(pobWatchTog.checked ? "Local PoB2 XML Auto-Watch ON" : "Local PoB2 XML Auto-Watch paused");
+      } catch (_) {}
+    };
+  }
+  const refWatchBtn = document.getElementById("refreshWatcherBtn");
+  if (refWatchBtn) refWatchBtn.onclick = () => fetchPobWatcher(true);
+
+  const clipImpBtn = document.getElementById("pobClipImportBtn");
+  if (clipImpBtn) {
+    clipImpBtn.onclick = async () => {
+      if (!activeClipCandidate || !activeClipCandidate.code) return;
+      const cand = activeClipCandidate;
+      dismissedClipCandidate = cand.code;
+      activeClipCandidate = null;
+      renderPobClipBanner();
+      apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
+      await importBuildPayload(cand.code, cand.source || "Clipboard PoB2 Build");
+    };
+  }
+  const clipDisBtn = document.getElementById("pobClipDismissBtn");
+  if (clipDisBtn) {
+    clipDisBtn.onclick = () => {
+      if (activeClipCandidate && activeClipCandidate.code) dismissedClipCandidate = activeClipCandidate.code;
+      activeClipCandidate = null;
+      renderPobClipBanner();
+      apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
+    };
+  }
+
+  const toolsBtn = document.getElementById("toolsDrawerBtn");
+  if (toolsBtn) toolsBtn.onclick = () => openToolsDrawer(!toolsDrawerOpen);
+  const closeToolsBtn = document.getElementById("closeToolsDrawerBtn");
+  if (closeToolsBtn) closeToolsBtn.onclick = () => openToolsDrawer(false);
+  const toolsBackdrop = document.getElementById("toolsDrawerBackdrop");
+  if (toolsBackdrop) toolsBackdrop.onclick = () => openToolsDrawer(false);
+  const toolsTabs = document.getElementById("toolsDrawerTabs");
+  if (toolsTabs) {
+    toolsTabs.querySelectorAll("[data-tools-tab]").forEach(b => {
+      b.onclick = () => setToolsDrawerTab(b.dataset.toolsTab);
+    });
+  }
+  const coopArchSel = document.getElementById("ovCoopArchetype");
+  if (coopArchSel) {
+    coopArchSel.onchange = () => {
+      updateCoopArchetypeUi(true);
+      saveState();
+    };
+  }
+
+  // PoB2 Config Popover Toggle & Gear Inspector 3-Tab Switcher
+  const pobCfgTogBtn = document.getElementById("pobConfigToggleBtn");
+  if (pobCfgTogBtn) {
+    pobCfgTogBtn.onclick = (ev) => {
+      ev.stopPropagation();
+      pobConfigOpen = !pobConfigOpen;
+      if (pobConfigOpen && syncCenterOpen) openSyncCenter(false);
+      renderPobConfigBar();
+    };
+  }
+  const inspTabBar = document.getElementById("inspTabBar");
+  if (inspTabBar) {
+    inspTabBar.querySelectorAll("[data-insp-tab]").forEach(b => {
+      b.onclick = () => {
+        state.inspectorTab = b.dataset.inspTab;
         saveState();
-        renderAll();
-        syncHud();
-        const pts = getTotalEarnedPoints().total;
-        showToast(`Synced! Lvl ${state.level} · ${pts} pts · ${state.currentZone || "Ready"}`);
+        renderGear();
+      };
+    });
+  }
+
+  const vendorBtnEl = document.getElementById("vendorRefreshBtn");
+  if (vendorBtnEl) {
+    vendorBtnEl.onclick = () => {
+      if (liveServerState && liveServerState.character) liveServerState.character.vendorCheckPending = false;
+      renderTopbarAutomations();
+      const rx = getClassAwareVendorRegex();
+      if (isLocalBridge && isArcMercBuild()) {
+        apiFetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "copy_vendor_regex" })
+        }).then(() => showToast("Vendor regex copied! Ctrl+F → Ctrl+V at any town vendor."))
+          .catch(() => copyText(rx.str));
       } else {
-        showToast("Sync failed — check companion status.");
+        copyText(rx.str, `Copied ${rx.label}!`);
       }
-    } catch (_) {
-      showToast("Could not reach local companion.");
-    } finally {
-      btn.classList.remove("spinning");
-      btn.disabled = false;
+    };
+  }
+
+  const bossCloseBtn = document.getElementById("bossBannerClose");
+  if (bossCloseBtn) {
+    bossCloseBtn.onclick = () => {
+      const boss = liveServerState && liveServerState.bossEncounter;
+      if (boss) dismissedBossKey = `${boss.name}|${boss.startedAt || ""}`;
+      const bEl = document.getElementById("bossBanner");
+      if (bEl) bEl.style.display = "none";
+    };
+  }
+
+  const allocMinusBtn = document.getElementById("allocMinusBtn");
+  if (allocMinusBtn) {
+    allocMinusBtn.onclick = () => {
+      if (treeState.mode === "asc") {
+        state.ascAllocatedCount = Math.max(0, (state.ascAllocatedCount || 0) - 1);
+      } else {
+        const s = getAllocatedOrderSet();
+        if (s.size > 0) {
+          const arr = [...s].sort((a, b) => a - b);
+          s.delete(arr[arr.length - 1]);
+          setAllocatedOrderSet(s);
+        }
+      }
+      saveState(); updateTreeDirective(); drawTree(); renderOverview(); renderGear(); syncHud(); schedulePobResync(220);
+    };
+  }
+  const allocPlusBtn = document.getElementById("allocPlusBtn");
+  if (allocPlusBtn) {
+    allocPlusBtn.onclick = () => {
+      if (treeState.mode === "asc") {
+        state.ascAllocatedCount = Math.min(8, (state.ascAllocatedCount || 0) + 1);
+      } else {
+        const nxt = getNextUnallocatedOrders(1);
+        if (nxt.length) {
+          const s = getAllocatedOrderSet();
+          s.add(nxt[0]);
+          setAllocatedOrderSet(s);
+        }
+      }
+      saveState(); updateTreeDirective(); drawTree(); renderOverview(); renderGear(); syncHud(); schedulePobResync(220);
+    };
+  }
+  const allocResetBtn = document.getElementById("allocResetBtn");
+  if (allocResetBtn) {
+    allocResetBtn.onclick = (e) => {
+      confirmTwice(e.currentTarget, "Reset", () => {
+        if (treeState.mode === "asc") state.ascAllocatedCount = 0;
+        else setAllocatedOrderSet(new Set());
+        saveState(); focusNextPassiveNode(true); renderOverview(); renderGear(); syncHud(); schedulePobResync(220);
+        showToast(treeState.mode === "asc" ? "Ascendancy reset to 0" : "Spent points reset to 0");
+      });
+    };
+  }
+  const syncTreeBtn = document.getElementById("syncTreeToLvlBtn");
+  if (syncTreeBtn) syncTreeBtn.onclick = (e) => syncTreeToLevel(e.currentTarget);
+
+  // Synced 1:1 between canvas #toggleNodePowerBtn and sidebar Route (12) | PoB2 Power tabs!
+  const toggleNpBtn = document.getElementById("toggleNodePowerBtn");
+  function setInspectorTab(which) {
+    const mode = which === "power" ? "power" : "route";
+    const rD = document.getElementById("routeListDrawer");
+    const nD = document.getElementById("nodePowerListDrawer");
+    const rB = document.getElementById("toggleRouteTabBtn");
+    const nB = document.getElementById("toggleNodePowerListBtn");
+    if (rD) rD.style.display = mode === "route" ? "block" : "none";
+    if (nD) nD.style.display = mode === "power" ? "block" : "none";
+    if (rB) {
+      rB.classList.toggle("active", mode === "route");
+      rB.setAttribute("aria-selected", String(mode === "route"));
     }
-  };
+    if (nB) {
+      nB.classList.toggle("active", mode === "power");
+      nB.setAttribute("aria-selected", String(mode === "power"));
+    }
+    treeState.showNodePower = (mode === "power");
+    if (toggleNpBtn) {
+      toggleNpBtn.classList.toggle("btn-brass", treeState.showNodePower);
+      toggleNpBtn.classList.toggle("btn-ghost", !treeState.showNodePower);
+      toggleNpBtn.classList.toggle("is-on", treeState.showNodePower);
+      const lblSpan = toggleNpBtn.querySelector("span:last-child");
+      if (lblSpan) lblSpan.textContent = treeState.showNodePower ? "PoB2 Power ON" : "PoB2 Power";
+    }
+    const pLeg = document.getElementById("powerLegendSpan");
+    if (pLeg) pLeg.style.display = treeState.showNodePower ? "inline" : "none";
+    if (mode === "power") {
+      renderNodePowerList();
+      ensurePobNodePower(false);
+    }
+    drawTree();
+  }
+  if (toggleNpBtn) {
+    toggleNpBtn.onclick = () => {
+      const next = treeState.showNodePower ? "route" : "power";
+      setInspectorTab(next);
+      if (next === "power") {
+        showToast("PoB2 Passive Node Power heatmap ON — inspect top nodes on the right or hover the tree!");
+      }
+    };
+  }
+  const routeTabBtn = document.getElementById("toggleRouteTabBtn");
+  if (routeTabBtn) routeTabBtn.onclick = () => setInspectorTab("route");
+  const npTabBtn = document.getElementById("toggleNodePowerListBtn");
+  if (npTabBtn) npTabBtn.onclick = () => setInspectorTab("power");
+  const treeTotalsDetails = document.getElementById("treeTotalsDetails");
+  if (treeTotalsDetails) {
+    treeTotalsDetails.addEventListener("toggle", () => {
+      if (treeTotalsDetails.open) renderTreeStats();
+    });
+  }
 
-  document.getElementById("moveHudBtn").onclick = () => {
-    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
-    apiFetch("/api/action", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "toggle_move_mode" })
-    }).then(() => showToast("Overlay unlocked — drag it anywhere, then press F11 or click Lock."))
-      .catch(() => {});
-  };
+  const toggleWsBtn = document.getElementById("toggleWsBtn");
+  if (toggleWsBtn) {
+    toggleWsBtn.onclick = (e) => {
+      treeState.showWeaponSets = !treeState.showWeaponSets;
+      e.currentTarget.classList.toggle("btn-blue", treeState.showWeaponSets);
+      e.currentTarget.classList.toggle("btn-ghost", !treeState.showWeaponSets);
+      const wsLeg = document.getElementById("wsLegendSpan");
+      if (wsLeg) wsLeg.style.display = treeState.showWeaponSets ? "inline" : "none";
+      drawTree();
+    };
+  }
+  const rescanBtn = document.getElementById("rescanNowBtn");
+  if (rescanBtn) {
+    rescanBtn.onclick = async () => {
+      if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+      rescanBtn.classList.add("spinning");
+      rescanBtn.disabled = true;
+      try {
+        const r = await (await apiFetch("/api/rescan", { method: "POST", cache: "no-store" })).json();
+        if (r && r.ok) {
+          if (r.status) {
+            liveStatusInfo = r.status;
+            if (typeof r.status.moveMode === "boolean") syncMoveHudBtnUi(r.status.moveMode);
+          }
+          if (r.build && r.build.ok) liveBuildData = r.build;
+          if (r.state) {
+            liveServerState = r.state;
+            if (r.state.character) {
+              if (r.state.character.name) state.charName = r.state.character.name;
+              if (r.state.character.level > 1) state.level = r.state.character.level;
+            }
+            if (r.state.location && r.state.location.zone) state.currentZone = r.state.location.zone;
+            if (r.state.location && r.state.location.areaLevel) state.currentAreaLevel = r.state.location.areaLevel;
+            mergeServerAutoBonuses(r.state);
+            if (r.state.pobCalc) pobSheet = r.state.pobCalc;
+            if (r.state.pobImport && r.state.pobImport.ok) applyPobImportData(r.state.pobImport);
+            if (r.status && typeof r.status.stateRev === "number" && typeof r.state.stateRev !== "number") {
+              r.state.stateRev = r.status.stateRev;
+            }
+            if (!hydrateEquippedGearFromServer(r.state, true)) importRecentLoadout(true);
+          }
+          if (r.status && typeof r.status.stateRev === "number") advanceServerStateRev(r.status.stateRev);
+          if (r.status && typeof r.status.size === "number") fileOffset = r.status.size;
+          saveState();
+          renderAll();
+          syncHud();
+          schedulePobResync(160);
+          const pts = getTotalEarnedPoints().total;
+          showToast(`Synced! Lv ${state.level} · ${pts} pts · ${state.currentZone || "Ready"}`);
+        } else {
+          showToast("Sync failed — check companion status.");
+        }
+      } catch (_) {
+        showToast("Could not reach local companion.");
+      } finally {
+        rescanBtn.classList.remove("spinning");
+        rescanBtn.disabled = false;
+      }
+    };
+  }
 
-  document.getElementById("viewMainBtn").onclick = () => {
-    treeState.mode = "main"; treeState.focusedStepIdx = null;
-    document.getElementById("viewMainBtn").classList.add("active");
-    document.getElementById("viewAscBtn").classList.remove("active");
-    focusNextPassiveNode(true); updateTreeDirective(); drawTree();
-  };
-  document.getElementById("viewAscBtn").onclick = () => {
-    treeState.mode = "asc"; treeState.focusedStepIdx = null;
-    document.getElementById("viewAscBtn").classList.add("active");
-    document.getElementById("viewMainBtn").classList.remove("active");
-    fitNodesInView(getActiveTreeNodes(), 100, true); updateTreeDirective(); drawTree();
-  };
-  document.getElementById("focusNextBtn").onclick = () => { focusNextPassiveNode(true); drawTree(); };
-  document.getElementById("fitBuildBtn").onclick = () => fitBuildNodes(true);
-  document.getElementById("zoomInBtn").onclick = () => {
-    setCameraTarget(treeState.camX, treeState.camY, Math.min(0.85, treeState.zoom * 1.28), true);
-  };
-  document.getElementById("zoomOutBtn").onclick = () => {
-    setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true);
-  };
+  const moveHudBtn = document.getElementById("moveHudBtn");
+  if (moveHudBtn) {
+    moveHudBtn.onclick = async () => {
+      if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+      try {
+        const inv = getTauriInvoke();
+        if (inv) {
+          syncMoveHudBtnUi(await inv("toggle_move_hud"));
+        } else {
+          const r = await (await apiFetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "toggle_move_mode" })
+          })).json();
+          syncMoveHudBtnUi(r && r.moveMode);
+        }
+        showToast(hudMoveMode
+          ? "Overlay unlocked — drag it anywhere, then press F11 or click Lock HUD."
+          : "Overlay locked & position saved.");
+      } catch (_) {}
+    };
+  }
+
+  const viewMainBtn = document.getElementById("viewMainBtn");
+  const viewAscBtn = document.getElementById("viewAscBtn");
+  if (viewMainBtn) {
+    viewMainBtn.onclick = () => {
+      treeState.mode = "main"; treeState.focusedStepIdx = null;
+      viewMainBtn.classList.add("active");
+      if (viewAscBtn) viewAscBtn.classList.remove("active");
+      syncTreeAscSelectUi();
+      focusNextPassiveNode(true); updateTreeDirective(); drawTree();
+    };
+  }
+  if (viewAscBtn) {
+    viewAscBtn.onclick = () => {
+      treeState.mode = "asc"; treeState.focusedStepIdx = null;
+      viewAscBtn.classList.add("active");
+      if (viewMainBtn) viewMainBtn.classList.remove("active");
+      syncTreeAscSelectUi();
+      fitNodesInView(getActiveTreeNodes(), 100, true); updateTreeDirective(); drawTree();
+    };
+  }
+  const treeAscSel = document.getElementById("treeAscSelect");
+  if (treeAscSel) {
+    treeAscSel.onchange = () => {
+      treeState.selectedAscName = treeAscSel.value;
+      treeState.focusedStepIdx = null;
+      fitNodesInView(getActiveTreeNodes(), 100, true);
+      updateTreeDirective();
+      drawTree();
+    };
+  }
+  const focusNextBtn = document.getElementById("focusNextBtn");
+  if (focusNextBtn) focusNextBtn.onclick = () => { focusNextPassiveNode(true); drawTree(); };
+  const fitBuildBtn = document.getElementById("fitBuildBtn");
+  if (fitBuildBtn) fitBuildBtn.onclick = () => fitBuildNodes(true);
+  const zoomInBtn = document.getElementById("zoomInBtn");
+  if (zoomInBtn) zoomInBtn.onclick = () => { setCameraTarget(treeState.camX, treeState.camY, Math.min(0.85, treeState.zoom * 1.28), true); };
+  const zoomOutBtn = document.getElementById("zoomOutBtn");
+  if (zoomOutBtn) zoomOutBtn.onclick = () => { setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true); };
+
+  // Wire Tab 3 G-Menu Search Bar
+  const skSearchInp = document.getElementById("skillsSearchInput");
+  const skSearchClr = document.getElementById("skillsSearchClear");
+  const skSearchKbd = document.getElementById("skillsSearchKbd");
+  if (skSearchInp) {
+    const syncSkSearchUi = () => {
+      skillsSearchQuery = skSearchInp.value.trim();
+      const hasVal = skillsSearchQuery.length > 0;
+      if (skSearchClr) skSearchClr.style.display = hasVal ? "inline-block" : "none";
+      if (skSearchKbd) skSearchKbd.style.display = hasVal ? "none" : "inline-block";
+      renderPobSkillsManager(true);
+    };
+    skSearchInp.addEventListener("input", syncSkSearchUi);
+    if (skSearchClr) {
+      skSearchClr.onclick = () => {
+        skSearchInp.value = "";
+        syncSkSearchUi();
+        skSearchInp.focus();
+      };
+    }
+  }
 
   const upFilterGrp = document.getElementById("upgradeFilterGroup");
   if (upFilterGrp) {
@@ -4792,150 +12965,193 @@
       }
       saveState();
       renderLevelUpgradeRoadmap();
+      renderOverview();
       showToast("Marked earlier level upgrades done!");
     };
   }
 
-  document.getElementById("quickCopyRegexBtn").onclick = () => copyText(VENDOR_REGEX);
-  const gpsSel = document.getElementById("gpsManualSelect");
-  ZONE_GPS.forEach(z => {
-    const o = document.createElement("option");
-    o.value = z.key;
-    o.textContent = z.name;
-    gpsSel.appendChild(o);
-  });
-  gpsSel.onchange = () => { if (gpsSel.value) renderSkillsAndZone(gpsSel.value); };
-
-  document.getElementById("toggleScanModeBtn").onclick = () => {
-    scanMode = !scanMode;
-    const btn = document.getElementById("toggleScanModeBtn");
-    btn.textContent = scanMode ? "Scanning (F6): ON — Hover Gear" : "Scan Loadout (F6): OFF";
-    btn.classList.toggle("active", scanMode);
-    if (isLocalBridge) {
-      apiFetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "toggle_scan_mode", value: scanMode })
-      }).catch(() => {});
-    }
-  };
-  document.getElementById("importRecentGearBtn").onclick = async () => {
-    if (isLocalBridge) {
-      try { liveServerState = await (await apiFetch("/api/state", { cache: "no-store" })).json(); } catch (_) {}
-    }
-    importRecentLoadout(false);
-  };
-  function setInspectorTab(which) {
-    const rD = document.getElementById("routeListDrawer");
-    const sD = document.getElementById("treeStatsDrawer");
-    const pD = document.getElementById("pobDiffDrawer");
-    const rB = document.getElementById("toggleRouteTabBtn");
-    const sB = document.getElementById("toggleTreeStatsBtn");
-    const pB = document.getElementById("togglePobDiffBtn");
-    if (rD) rD.style.display = which === "route" ? "block" : "none";
-    if (sD) sD.style.display = which === "stats" ? "block" : "none";
-    if (pD) pD.style.display = which === "pob" ? "block" : "none";
-    if (rB) rB.classList.toggle("active", which === "route");
-    if (sB) sB.classList.toggle("active", which === "stats");
-    if (pB) pB.classList.toggle("active", which === "pob");
-    if (which === "stats") renderTreeStats();
-    if (which === "pob") renderPobDiff();
-  }
-  const routeTabBtn = document.getElementById("toggleRouteTabBtn");
-  if (routeTabBtn) routeTabBtn.onclick = () => setInspectorTab("route");
-  document.getElementById("toggleTreeStatsBtn").onclick = () => setInspectorTab("stats");
-  document.getElementById("togglePobDiffBtn").onclick = () => setInspectorTab("pob");
-
-  document.getElementById("importPobBtn").onclick = async () => {
-    const code = (document.getElementById("pobCodeInput").value || "").trim();
-    if (!code) { showToast("Paste a PoB2 share code, pobb.in link, or XML first."); return; }
-    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
-    const btn = document.getElementById("importPobBtn");
-    btn.disabled = true; btn.textContent = "Decoding...";
-    try {
-      const r = await (await apiFetch("/api/pob-import", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code })
-      })).json();
-      if (r && r.ok) {
-        applyPobImportData(r);
-        showToast(`Imported PoB2 tree (${r.nodeCount} nodes)! Gold = matched, Red = refund.`);
-      } else {
-        showToast((r && r.error) || "Could not decode PoB2 code.");
+  const toggleScanBtn = document.getElementById("toggleScanModeBtn");
+  if (toggleScanBtn) {
+    toggleScanBtn.onclick = () => {
+      setScanModeState(!scanMode);
+      if (isLocalBridge) {
+        apiFetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "toggle_scan_mode", value: scanMode })
+        }).catch(() => {});
       }
-    } catch (_) {
-      showToast("Failed to reach local PoB2 decoder.");
-    } finally {
-      btn.disabled = false; btn.textContent = "Compare My Tree";
-    }
-  };
-
-  document.getElementById("clearPobDiffBtn").onclick = async () => {
-    applyPobImportData(null);
-    document.getElementById("pobCodeInput").value = "";
-    if (isLocalBridge) {
-      apiFetch("/api/pob-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).catch(() => {});
-    }
-    showToast("Cleared PoB2 diff — back to step guide.");
-  };
-
-  document.getElementById("exportPobGearBtn").onclick = () => {
-    const blocks = [];
-    for (const s of GEAR_SLOTS) {
-      const it = state.equippedGear[s.key];
-      if (it && it.raw) blocks.push(it.raw.trim());
-    }
-    if (!blocks.length) { showToast("No equipped gear scanned yet — press F6 in PoE 2 first!"); return; }
-    copyText(blocks.join("\n\n"), `Copied ${blocks.length} items for Path of Building 2!`);
-  };
-
-  document.getElementById("clearAllGearBtn").onclick = () => {
-    state.equippedGear = {}; state.equippedXbow = null;
-    saveState(); renderGear(); syncHud();
-  };
-  document.getElementById("evalManualBtn").onclick = () => {
-    const t = document.getElementById("manualItemPaste").value.trim();
-    if (!t.includes("Item Class:")) { showToast("Paste PoE 2 Ctrl+C item text"); return; }
-    evaluateItem(t, true);
-  };
-
-  document.getElementById("hideDoneToggle").onclick = (e) => {
-    state.hideDone = !state.hideDone;
-    e.currentTarget.textContent = state.hideDone ? "Show Checked" : "Hide Checked";
-    saveState(); renderActsAndTools();
-  };
-  document.getElementById("resetChecks").onclick = () => { state.checked = {}; saveState(); renderAll(); syncHud(); };
-
-  document.getElementById("saveOverridesBtn").onclick = async () => {
-    const body = {
-      campaignCrossbows: document.getElementById("ovCrossbows").checked,
-      endgameTier4: document.getElementById("ovEndgameT4").checked,
-      bossResRings: document.getElementById("ovBossRings").checked,
-      spiritGear: document.getElementById("ovSpiritGear").checked,
-      coopPartner: document.getElementById("ovCoopPartner").checked,
-      squadWeapons: document.getElementById("ovSquad").checked,
-      campaignSalvage: document.getElementById("ovSalvage").checked
-    };
-    try {
-      await apiFetch("/api/overrides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
-    } catch (_) {}
-  };
-  const pickLogBtn = document.getElementById("pickClientLogBtn");
-  if (pickLogBtn) {
-    pickLogBtn.onclick = async () => {
-      if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
-      try {
-        const r = await (await apiFetch("/api/pick-client-log", { method: "POST" })).json();
-        if (r && r.ok) {
-          showToast(`Connected Client.txt: ${r.path}`);
-          const rs = document.getElementById("rescanNowBtn");
-          if (rs) rs.click();
-        }
-      } catch (_) { showToast("Could not open file picker."); }
+      showToast(scanMode
+        ? "Scan Mode ON — hover equipped gear or carved gems in PoE 2 & press Ctrl+C (F6 done)"
+        : "Scan Mode OFF — back to Upgrade Compare Mode");
     };
   }
+  const importRecentBtn = document.getElementById("importRecentGearBtn");
+  if (importRecentBtn) {
+    importRecentBtn.onclick = async () => {
+      if (isLocalBridge) {
+        try { liveServerState = await (await apiFetch("/api/state", { cache: "no-store" })).json(); } catch (_) {}
+      }
+      importRecentLoadout(false);
+    };
+  }
+
+  const bisStripEl = document.getElementById("bisAnointStrip");
+  if (bisStripEl) {
+    const openAnointRanker = () => {
+      state.advisorView = "augments";
+      saveState();
+      setTab("gear");
+      const adv = document.getElementById("upgradeAdvisorCard");
+      if (adv) adv.scrollIntoView({ behavior: "smooth", block: "start" });
+    };
+    bisStripEl.onclick = openAnointRanker;
+    bisStripEl.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openAnointRanker(); } };
+  }
+
+  const importPobBtn = document.getElementById("importPobBtn");
+  if (importPobBtn) {
+    importPobBtn.onclick = async () => {
+      const inp = document.getElementById("pobCodeInput");
+      const code = (inp ? inp.value : "").trim();
+      if (!code) { showToast("Paste a PoB2 link, share code, XML, or GGG character JSON first."); return; }
+      importPobBtn.disabled = true;
+      importPobBtn.textContent = "Importing…";
+      try {
+        await importBuildPayload(code, "PoB2 build");
+      } finally {
+        importPobBtn.disabled = false;
+        importPobBtn.textContent = "Import Build";
+      }
+    };
+  }
+
+  const clearPobBtn = document.getElementById("clearPobDiffBtn");
+  if (clearPobBtn) {
+    clearPobBtn.onclick = (e) => {
+      confirmTwice(e.currentTarget, "Clear Import", async () => {
+        const inp = document.getElementById("pobCodeInput");
+        if (inp) inp.value = "";
+        if (isLocalBridge) {
+          const clrRes = await apiFetch("/api/pob-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).then(r => r.json()).catch(() => null);
+          if (clrRes && typeof clrRes.stateRev === "number") advanceServerStateRev(clrRes.stateRev);
+        }
+        if (state.buildProfile === "imported") {
+          state.buildProfile = "arc_v2";
+          await persistActiveProfile("arc_v2");
+        }
+        saveState();
+        applyPobImportData(null);
+        showToast("Cleared imported build — back to step guide.");
+      });
+    };
+  }
+
+  const exportPobBtn = document.getElementById("exportPobGearBtn");
+  if (exportPobBtn) {
+    exportPobBtn.onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = "Exporting…";
+      try {
+        if (isLocalBridge && pobEngineStatus.ready) {
+          try {
+            const res = await (await apiFetch("/api/calc/export-pob", { method: "POST" })).json();
+            if (res && res.ok && res.shareCode) {
+              copyText(res.shareCode, "Copied full Path of Building 2 Share Code (Tree + Skills + Gear + Config)!");
+              return;
+            }
+          } catch (_) {}
+        }
+        const eff = getEffectiveGearMap();
+        const blocks = [];
+        for (const k of Object.keys(eff)) {
+          const it = eff[k];
+          if (it && it.raw) blocks.push(it.raw.trim());
+        }
+        if (!blocks.length) { showToast("No equipped gear scanned yet — press F6 in PoE 2 first!"); return; }
+        copyText(blocks.join("\n\n"), `Copied ${blocks.length} items for Path of Building 2!`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    };
+  }
+
+  const clearAllGearBtn = document.getElementById("clearAllGearBtn");
+  if (clearAllGearBtn) {
+    clearAllGearBtn.onclick = (e) => {
+      confirmTwice(e.currentTarget, "Clear", () => {
+        state.equippedGear = {};
+        state.equippedXbow = null;
+        state.lastEvaluated = null;
+        selectedPaperdollSlot = null;
+        saveState(); renderGear(); renderOverview(); renderSyncCenter(); syncHud(); schedulePobResync(180);
+        showToast(Object.keys(pobImportedGear).length ? "Cleared scanned overrides (PoB2 imported gear kept)" : "Cleared all equipped gear slots");
+      });
+    };
+  }
+  const evalManualBtn = document.getElementById("evalManualBtn");
+  if (evalManualBtn) {
+    evalManualBtn.onclick = () => {
+      const el = document.getElementById("manualItemPaste");
+      const t = el ? el.value.trim() : "";
+      if (!t.includes("Item Class:")) { showToast("Paste PoE 2 Ctrl+C item text"); return; }
+      evaluateItem(t, true);
+    };
+  }
+
+  const saveOverridesBtn = document.getElementById("saveOverridesBtn");
+  if (saveOverridesBtn) {
+    saveOverridesBtn.onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = "Saving…";
+      const body = {
+        tieredAndCrafting: document.getElementById("ovTieredCrafting") ? document.getElementById("ovTieredCrafting").checked : true,
+        humanRhoaV2: document.getElementById("ovHumanRhoa") ? document.getElementById("ovHumanRhoa").checked : true,
+        campaignCrossbows: document.getElementById("ovCrossbows") ? document.getElementById("ovCrossbows").checked : false,
+        endgameTier4: document.getElementById("ovEndgameT4") ? document.getElementById("ovEndgameT4").checked : false,
+        bossResRings: document.getElementById("ovBossRings") ? document.getElementById("ovBossRings").checked : false,
+        spiritGear: document.getElementById("ovSpiritGear") ? document.getElementById("ovSpiritGear").checked : false,
+        coopPartner: document.getElementById("ovCoopPartner") ? document.getElementById("ovCoopPartner").checked : false,
+        coopArchetype: (() => {
+          const norm = normalizeCoopArchetypeKey((document.getElementById("ovCoopArchetype") && document.getElementById("ovCoopArchetype").value) || state.coopArchetype);
+          return norm === "crossbow_merc" ? "crossbow" : norm;
+        })(),
+        squadWeapons: document.getElementById("ovSquad") ? document.getElementById("ovSquad").checked : false,
+        campaignSalvage: document.getElementById("ovSalvage") ? document.getElementById("ovSalvage").checked : false
+      };
+      try {
+        const r = await (await apiFetch("/api/overrides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+        if (r && r.ok !== false) showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
+        else showToast((r && r.error) || "Could not save loot filter overrides");
+      } catch (err) {
+        showToast(`Failed to save overrides: ${err}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    };
+  }
+
+  async function pickClientLogFlow() {
+    if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+    try {
+      const r = await (await apiFetch("/api/pick-client-log", { method: "POST" })).json();
+      if (r && r.ok) {
+        showToast(`Connected Client.txt: ${r.path}`);
+        const rs = document.getElementById("rescanNowBtn");
+        if (rs) rs.click();
+      }
+    } catch (_) { showToast("Could not open file picker."); }
+  }
+  const pickLogBtn = document.getElementById("pickClientLogBtn");
+  if (pickLogBtn) pickLogBtn.onclick = pickClientLogFlow;
+  const locateLogPill = document.getElementById("locateClientLogPill");
+  if (locateLogPill) locateLogPill.onclick = pickClientLogFlow;
   const openDocsBtn = document.getElementById("openDocsFolderBtn");
   if (openDocsBtn) {
     openDocsBtn.onclick = () => {
@@ -4944,26 +13160,40 @@
     };
   }
 
-  document.getElementById("backupConfigBtn").onclick = async () => {
-    try {
-      const r = await (await apiFetch("/api/backup-config", { method: "POST" })).json();
-      showToast(r.ok ? "INI backup saved" : "Backup failed");
-    } catch (_) {}
-  };
+  const backupCfgBtn = document.getElementById("backupConfigBtn");
+  if (backupCfgBtn) {
+    backupCfgBtn.onclick = async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      const orig = btn.textContent;
+      btn.textContent = "Backing up…";
+      try {
+        const r = await (await apiFetch("/api/backup-config", { method: "POST" })).json();
+        showToast(r.ok ? "INI backup saved" : (r.error || "Backup failed"));
+      } catch (err) {
+        showToast(`INI backup failed: ${err}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = orig;
+      }
+    };
+  }
 
   const ci = document.getElementById("charNameInput");
-  ci.value = state.charName || "";
-  ci.onchange = () => { state.charName = ci.value.trim(); saveState(); renderAll(); syncHud(); };
+  if (ci) {
+    ci.value = state.charName || "";
+    ci.onchange = () => { state.charName = ci.value.trim(); saveState(); renderAll(); syncHud(); };
+  }
 
-  // Re-hydrate stored gear & lastEvaluated with latest PoE 2 parser
-  for (const s of GEAR_SLOTS) {
-    const it = state.equippedGear[s.key];
+  // Re-hydrate stored gear (incl. multi-class dynamic slots!) & lastEvaluated with latest PoE 2 parser
+  for (const k of Object.keys(state.equippedGear || {})) {
+    const it = state.equippedGear[k];
     if (it && it.raw) {
       const fresh = parsePoE2Item(it.raw);
       if (fresh) {
         fresh.price = it.price || null;
-        state.equippedGear[s.key] = fresh;
-        if (s.key === "Weapon") state.equippedXbow = fresh;
+        state.equippedGear[k] = fresh;
+        if (k === "Weapon") state.equippedXbow = fresh;
       }
     }
   }
@@ -4979,17 +13209,218 @@
     }
   }
 
-  // Inject Wraeclast Forged SVG crest, icons & engraved dividers
-  if (window.ARC_ICONS) {
-    const bc = document.getElementById("brandCrestSlot");
-    if (bc) bc.innerHTML = window.ARC_ICONS.crest;
-    const si = document.getElementById("syncSpinIcon");
-    if (si) si.innerHTML = window.ARC_ICONS.sync;
-    const d1 = document.getElementById("divTotalsSlot");
-    if (d1) d1.innerHTML = window.ARC_ICONS.divider;
-    const d2 = document.getElementById("divRouteSlot");
-    if (d2) d2.innerHTML = window.ARC_ICONS.divider;
+  // Inject Omen Astrolabe SVG crest, backdrop, icons & engraved dividers + Zero Gaming FPS Loss Pause!
+  const omenIcons = window.ICONS || window.ARC_ICONS;
+  const astrolabeBgEl = document.getElementById("omenAstrolabeBg");
+  if (astrolabeBgEl) {
+    astrolabeBgEl.innerHTML = (omenIcons && typeof omenIcons.astrolabeBackdrop === "function")
+      ? omenIcons.astrolabeBackdrop()
+      : `<svg class="omen-astrolabe-svg" viewBox="0 0 1200 1200" fill="none" aria-hidden="true"><g class="omen-astrolabe-wheel"><circle cx="600" cy="600" r="540" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1.2"/><circle cx="600" cy="600" r="340" stroke="#5b9ee6" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="6 14"/></g></svg>`;
   }
+  function setBackdropPaused(paused) {
+    const isPaused = Boolean(paused);
+    if (astrolabeBgEl) astrolabeBgEl.classList.toggle("omen-bg-paused", isPaused);
+    if (document.body) document.body.classList.toggle("omen-bg-paused", isPaused);
+  }
+  document.addEventListener("visibilitychange", () => setBackdropPaused(document.hidden));
+  window.addEventListener("blur", () => setBackdropPaused(true));
+  window.addEventListener("focus", () => setBackdropPaused(document.hidden));
+  setBackdropPaused(document.hidden || (typeof document.hasFocus === "function" && !document.hasFocus()));
+
+  if (omenIcons) {
+    const bc = document.getElementById("brandCrestSlot");
+    if (bc) bc.innerHTML = omenIcons.crest;
+    const si = document.getElementById("syncSpinIcon");
+    if (si) si.innerHTML = omenIcons.sync;
+    const d2 = document.getElementById("divRouteSlot");
+    if (d2) d2.innerHTML = omenIcons.divider;
+  }
+
+  // Wire Omen v7.0 Controls: Economy Popover, ROI Ledger, Community Guide Packs, Filter Checkbox Guards, & Craft Lab Handoff
+  const leaguePillBtn = document.getElementById("leaguePill");
+  if (leaguePillBtn) leaguePillBtn.onclick = (ev) => { ev.stopPropagation(); openEconomyPopover(!economyPopoverOpen); };
+  const closeEconBtn = document.getElementById("closeEconomyPopoverBtn");
+  if (closeEconBtn) closeEconBtn.onclick = () => openEconomyPopover(false);
+  const econRefBtn = document.getElementById("econRefreshBtn");
+  if (econRefBtn) econRefBtn.onclick = () => fetchEconomyRates(economyActiveCat, true);
+  const econTabsEl = document.getElementById("econCategoryTabs");
+  if (econTabsEl) {
+    econTabsEl.querySelectorAll("[data-econ-cat]").forEach(b => {
+      b.onclick = () => {
+        economyActiveCat = b.dataset.econCat || "currency";
+        fetchEconomyRates(economyActiveCat, false);
+      };
+    });
+  }
+  const diagEconDet = document.getElementById("diagEconomyDetails");
+  if (diagEconDet) {
+    diagEconDet.addEventListener("toggle", () => {
+      if (diagEconDet.open) fetchEconomyRates(economyActiveCat, false);
+    });
+  }
+  const roiRefBtn = document.getElementById("roiRefreshBtn");
+  if (roiRefBtn) roiRefBtn.onclick = () => fetchRoiSession();
+  const roiRstBtn = document.getElementById("roiResetSessionBtn");
+  if (roiRstBtn) {
+    roiRstBtn.onclick = (ev) => confirmTwice(ev.currentTarget, "Reset Session", async () => {
+      const res = await apiFetch("/api/roi/reset-session", { method: "POST" }).then(r => r.json()).catch(() => null);
+      if (res && res.ok && res.summary) {
+        roiSessionData = { ...res.summary, ok: true, defaultMapCostEx: roiDefaultMapCostEx };
+        renderRoiLedger();
+        if (state.activeTab === "overview") renderOverview();
+        showToast("Session ROI ledger reset!");
+      }
+    });
+  }
+
+  // Community Guide Pack Picker Controls
+  const gpSel = document.getElementById("guidePackSelect");
+  if (gpSel) {
+    gpSel.onchange = async () => {
+      const id = gpSel.value || "";
+      const res = await apiFetch("/api/guides/select", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: id || null })
+      }).then(r => r.json()).catch(() => null);
+      if (res && res.ok) {
+        if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+        const srvProfRaw = String(res.activeProfile || "");
+        if (srvProfRaw === "arc_v2_merc") state.buildProfile = "arc_v2";
+        else if (srvProfRaw === "freeform" || srvProfRaw === "imported" || srvProfRaw.startsWith("guide:")) state.buildProfile = srvProfRaw;
+        else if (res.guide && res.guide.id) state.buildProfile = res.guide.id === "arc_overdrive_v2_gemling" ? "arc_v2" : `guide:${res.guide.id}`;
+        saveState();
+        applyActiveGuidePack(res.guide || null);
+        await refreshTreeAtlas(true);
+        renderAll();
+        showToast(res.guide ? `Activated guide pack: ${res.guide.name}` : "Switched to Freeform (no guide pack)");
+      }
+    };
+  }
+  const impGpBtn = document.getElementById("importGuidePackBtn");
+  const gpFileInp = document.getElementById("guidePackFileInput");
+  if (impGpBtn && gpFileInp) {
+    impGpBtn.onclick = () => { gpFileInp.value = ""; gpFileInp.click(); };
+    gpFileInp.onchange = async () => {
+      const f = gpFileInp.files && gpFileInp.files[0];
+      if (!f) return;
+      try { await importGuidePackJson(await f.text(), f.name); } catch (e) { showToast(`Read failed: ${e}`); }
+    };
+  }
+  const expGpBtn = document.getElementById("exportGuidePackBtn");
+  if (expGpBtn) expGpBtn.onclick = () => exportCurrentGuidePack();
+  const delGpBtn = document.getElementById("deleteGuidePackBtn");
+  if (delGpBtn) {
+    delGpBtn.onclick = (ev) => {
+      const id = gpSel ? gpSel.value : "";
+      if (!id) return;
+      confirmTwice(ev.currentTarget, "Delete", async () => {
+        const res = await apiFetch(`/api/guides/${encodeURIComponent(id)}`, { method: "DELETE" }).then(r => r.json()).catch(() => null);
+        if (res && res.ok) {
+          await fetchGuidePacksList();
+          await refreshTreeAtlas(true);
+          renderAll();
+          showToast(`Deleted guide pack '${id}'`);
+        } else {
+          showToast((res && res.error) || "Could not delete guide pack");
+        }
+      });
+    };
+  }
+
+  ["ovHumanRhoa", "ovCrossbows"].forEach(fid => {
+    const cb = document.getElementById(fid);
+    if (cb) cb.addEventListener("change", () => { userManuallyToggledMercFilters = true; });
+  });
+
+  // Cross-Window Handoff from popup.html ("Full Craft Lab ↗") — handles both Wave 3C's localStorage keys + postMessage + URL!
+  let lastCraftHandoffTs = 0;
+  async function openCraftLabFromHandoff(rawText = null, slotName = null) {
+    if (rawText && typeof rawText === "string" && rawText.trim()) {
+      const parsed = parsePoE2Item(rawText);
+      if (parsed) {
+        if (slotName) parsed._equippedSlotKey = UI_SLOT_FROM_POB[slotName] || slotName;
+        state.lastEvaluated = parsed;
+        selectedPaperdollSlot = null;
+        craftLabCache.key = "";
+        craftLabUi.preview = null;
+      }
+    } else if (isLocalBridge) {
+      try {
+        const stObj = await (await apiFetch("/api/state", { cache: "no-store" })).json();
+        if (stObj && stObj.lastEvaluatedItem && stObj.lastEvaluatedItem.raw) {
+          const parsed = parsePoE2Item(stObj.lastEvaluatedItem.raw);
+          if (parsed) {
+            state.lastEvaluated = parsed;
+            selectedPaperdollSlot = null;
+            craftLabCache.key = "";
+          }
+        }
+      } catch (_) {}
+    }
+    state.inspectorTab = "craft";
+    saveState();
+    setTab("gear");
+    renderGear();
+    ensureCraftAnalysis(true);
+  }
+  function readPendingCraftPayload() {
+    try {
+      const rawPay = localStorage.getItem("omen_open_craft_lab_payload");
+      if (!rawPay) return null;
+      const payload = JSON.parse(rawPay);
+      return (payload && typeof payload === "object") ? payload : null;
+    } catch (_) {
+      return null;
+    }
+  }
+  function checkPendingPopupCraftHandoff() {
+    const payload = readPendingCraftPayload();
+    if (!payload) return false;
+    const ts = Number(payload.ts || 0);
+    if (ts > lastCraftHandoffTs && (Date.now() - ts) < 15000) {
+      lastCraftHandoffTs = ts;
+      openCraftLabFromHandoff(payload.rawText || null, payload.slotName || null);
+      return true;
+    }
+    return false;
+  }
+  window.addEventListener("storage", (ev) => {
+    if (ev.key === "omen_open_craft_lab_payload" && ev.newValue) {
+      checkPendingPopupCraftHandoff();
+    } else if (ev.key === "omen_open_craft_lab" && ev.newValue) {
+      const sigTs = Number(ev.newValue);
+      if (Number.isFinite(sigTs) && sigTs > 0 && sigTs <= lastCraftHandoffTs) return;
+      setTimeout(() => {
+        if (Number.isFinite(sigTs) && sigTs > 0 && sigTs <= lastCraftHandoffTs) return;
+        if (checkPendingPopupCraftHandoff()) return;
+        const existingPay = readPendingCraftPayload();
+        const existingTs = Number((existingPay && existingPay.ts) || 0);
+        if (existingTs > 0 && existingTs <= lastCraftHandoffTs) return;
+        try {
+          const p = JSON.parse(ev.newValue);
+          if (p && typeof p === "object") {
+            const pTs = Number(p.ts || 0);
+            if (pTs > 0 && pTs <= lastCraftHandoffTs) return;
+            if (pTs > lastCraftHandoffTs) lastCraftHandoffTs = pTs;
+            openCraftLabFromHandoff(p.rawText || null, p.slotName || null);
+            return;
+          }
+        } catch (_) {}
+        if (Number.isFinite(sigTs) && sigTs > lastCraftHandoffTs) lastCraftHandoffTs = sigTs;
+        openCraftLabFromHandoff(null, null);
+      }, 35);
+    }
+  });
+  window.addEventListener("focus", () => { checkPendingPopupCraftHandoff(); });
+  window.addEventListener("message", (ev) => {
+    if (ev.data && ev.data.type === "omen_open_craft_lab") {
+      openCraftLabFromHandoff(ev.data.rawText || null, ev.data.slotName || null);
+    }
+  });
+  window.addEventListener("hashchange", () => {
+    if (/craftlab/i.test(window.location.hash || "")) openCraftLabFromHandoff(null, null);
+  });
 
   // Keep Passive Tree canvas sized & centered whenever window appears or resizes
   if (typeof ResizeObserver !== "undefined" && treeWrap) {
@@ -5006,14 +13437,30 @@
     }).observe(treeWrap);
   }
 
-  // Initialize UI
-  document.getElementById("hideDoneToggle").textContent = state.hideDone ? "Show Checked" : "Hide Checked";
+  // Enable global drag-and-drop (.xml, poe_api_response.json, .build)
+  setupGlobalDragAndDrop();
+
+  // Initialize UI (v7.0 default tab: Overview! Also honors ?openCraftLab=1 / #craftlab handoff)
   const qaParams = new URLSearchParams(window.location.search);
   const initialTab = qaParams.get("qaTab");
   const initialAdv = qaParams.get("qaAdvisor");
-  if (["top", "all", "uniques"].includes(initialAdv)) state.advisorView = initialAdv;
-  setTab(["tree", "skills", "gear", "tools"].includes(initialTab) ? initialTab : "tree");
+  const wantCraftLab = qaParams.get("openCraftLab") === "1" || /craftlab/i.test(window.location.hash || "");
+  if (initialAdv === "top" || initialAdv === "all" || initialAdv === "slots") state.advisorView = "slots";
+  else if (initialAdv === "runes" || initialAdv === "anoints" || initialAdv === "augments") state.advisorView = "augments";
+  else if (["market", "uniques"].includes(initialAdv)) state.advisorView = initialAdv;
+  if (wantCraftLab) {
+    state.inspectorTab = "craft";
+    setTab("gear");
+  } else if (initialTab === "tools") {
+    setTab("overview");
+    openToolsDrawer(true);
+  } else {
+    setTab(["overview", "tree", "skills", "gear"].includes(initialTab) ? initialTab : "overview");
+  }
   resizeTreeCanvas();
   renderAll();
   connectBridge();
+  if (isTauriApp) {
+    setTimeout(() => { checkAppUpdate(true); }, 12000);
+  }
 })();

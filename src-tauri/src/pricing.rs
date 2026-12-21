@@ -1,7 +1,697 @@
-use crate::state::{AppRuntime, PriceItemRecord};
+use crate::state::{AppRuntime, PriceCache, PriceItemRecord};
 use chrono::Utc;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+
+const USER_AGENT: &str = "Omen-PoE2-Companion/7.0";
+const HISTORY_LRU_TTL_MINUTES: i64 = 30;
+const HISTORY_LRU_MAX_ENTRIES: usize = 128;
+
+#[inline]
+fn round1(v: f64) -> f64 {
+    if v.is_finite() {
+        (v * 10.0).round() / 10.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn round2(v: f64) -> f64 {
+    if v.is_finite() {
+        (v * 100.0).round() / 100.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn round3(v: f64) -> f64 {
+    if v.is_finite() {
+        (v * 1000.0).round() / 1000.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn round4(v: f64) -> f64 {
+    if v.is_finite() {
+        (v * 10000.0).round() / 10000.0
+    } else {
+        0.0
+    }
+}
+
+#[inline]
+fn round_unit_ex(v: f64) -> f64 {
+    if !v.is_finite() || v <= 0.0 {
+        0.0
+    } else if v < 1.0 {
+        round4(v)
+    } else {
+        round2(v)
+    }
+}
+
+fn normalize_sparkline_7d(raw: &[f64]) -> Vec<f64> {
+    let clean: Vec<f64> = raw.iter().copied().filter(|v| v.is_finite()).collect();
+    if clean.is_empty() {
+        return Vec::new();
+    }
+    if clean.len() <= 7 {
+        return clean.into_iter().map(round2).collect();
+    }
+    let last_idx = clean.len() - 1;
+    let mut out = Vec::with_capacity(7);
+    for i in 0..7 {
+        let idx = (i * last_idx + 3) / 6;
+        out.push(round2(clean[idx.min(last_idx)]));
+    }
+    out
+}
+
+fn compute_change_7d_pct(points: &[f64]) -> Option<f64> {
+    if points.len() < 2 {
+        return None;
+    }
+    let first = *points.first()?;
+    let last = *points.last()?;
+    if first.is_finite() && last.is_finite() && first > 0.0 {
+        Some(round1(((last - first) / first) * 100.0))
+    } else {
+        None
+    }
+}
+
+fn parse_log_timestamp(entry: &Value) -> Option<i64> {
+    let t_val = entry
+        .get("Time")
+        .or_else(|| entry.get("time"))
+        .or_else(|| entry.get("Timestamp"))
+        .or_else(|| entry.get("timestamp"))
+        .or_else(|| entry.get("Date"))
+        .or_else(|| entry.get("date"))?;
+    if let Some(n) = t_val.as_i64() {
+        return Some(n);
+    }
+    if let Some(f) = t_val.as_f64() {
+        if f.is_finite() {
+            return Some(f as i64);
+        }
+    }
+    if let Some(s) = t_val.as_str() {
+        let trimmed = s.trim();
+        if let Ok(dt) = chrono::DateTime::parse_from_rfc3339(trimmed) {
+            return Some(dt.timestamp_millis());
+        }
+        if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%dT%H:%M:%S") {
+            return Some(naive.and_utc().timestamp_millis());
+        }
+        if let Ok(naive) = chrono::NaiveDateTime::parse_from_str(trimmed, "%Y-%m-%d %H:%M:%S") {
+            return Some(naive.and_utc().timestamp_millis());
+        }
+        if let Ok(d) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d") {
+            return Some(d.and_hms_opt(0, 0, 0)?.and_utc().timestamp_millis());
+        }
+        if let Ok(n) = trimmed.parse::<i64>() {
+            return Some(n);
+        }
+    }
+    None
+}
+
+fn parse_price_logs(val: &Value) -> (Vec<f64>, Option<f64>) {
+    let arr_opt = val
+        .as_array()
+        .or_else(|| val.get("PriceLogs").and_then(|v| v.as_array()))
+        .or_else(|| val.get("priceLogs").and_then(|v| v.as_array()))
+        .or_else(|| val.get("PriceHistory").and_then(|v| v.as_array()))
+        .or_else(|| val.get("priceHistory").and_then(|v| v.as_array()))
+        .or_else(|| val.get("history").and_then(|v| v.as_array()))
+        .or_else(|| val.get("data").and_then(|v| v.as_array()));
+
+    let Some(arr) = arr_opt else {
+        return (Vec::new(), None);
+    };
+
+    let mut entries: Vec<(Option<i64>, f64)> = Vec::with_capacity(arr.len());
+    for entry in arr {
+        let p = entry
+            .as_f64()
+            .or_else(|| entry.get("Price").and_then(|v| v.as_f64()))
+            .or_else(|| entry.get("price").and_then(|v| v.as_f64()))
+            .or_else(|| entry.get("Value").and_then(|v| v.as_f64()))
+            .or_else(|| entry.get("value").and_then(|v| v.as_f64()));
+        if let Some(v) = p {
+            if v.is_finite() && v > 0.0 {
+                entries.push((parse_log_timestamp(entry), v));
+            }
+        }
+    }
+
+    if entries.is_empty() {
+        return (Vec::new(), None);
+    }
+
+    // Ensure chronological (oldest -> newest) order whenever timestamps are present
+    // so newest-first APIs (e.g. poe2scout PriceLogs) never invert sparklines or change_7d_pct!
+    let all_have_ts = entries.iter().all(|(ts, _)| ts.is_some());
+    if all_have_ts {
+        entries.sort_by_key(|(ts, _)| ts.unwrap());
+    } else {
+        let first_ts = entries.iter().find_map(|(ts, _)| *ts);
+        let last_ts = entries.iter().rev().find_map(|(ts, _)| *ts);
+        if let (Some(ft), Some(lt)) = (first_ts, last_ts) {
+            if ft > lt {
+                entries.reverse();
+            }
+        }
+    }
+
+    let raw_prices: Vec<f64> = entries.into_iter().map(|(_, p)| p).collect();
+    let spark = normalize_sparkline_7d(&raw_prices);
+    let pct = compute_change_7d_pct(&raw_prices);
+    (spark, pct)
+}
+
+fn parse_poe2scout_item(
+    it: &Value,
+    div_ex: f64,
+    ex_per_chaos: f64,
+    fallback_category: &str,
+) -> Option<PriceItemRecord> {
+    let price = it
+        .get("CurrentPrice")
+        .and_then(|v| v.as_f64())
+        .or_else(|| it.get("currentPrice").and_then(|v| v.as_f64()))
+        .or_else(|| it.get("Price").and_then(|v| v.as_f64()))?;
+    if !price.is_finite() || price <= 0.0 {
+        return None;
+    }
+
+    let name = it
+        .get("Name")
+        .or_else(|| it.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    let text = it
+        .get("Text")
+        .or_else(|| it.get("text"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if name.is_empty() && text.is_empty() {
+        return None;
+    }
+
+    let cat_raw = it
+        .get("CategoryApiId")
+        .or_else(|| it.get("categoryApiId"))
+        .or_else(|| it.get("Category"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let category_api_id = if !cat_raw.is_empty() {
+        cat_raw.to_string()
+    } else {
+        fallback_category.to_string()
+    };
+
+    let icon_url = it
+        .get("IconUrl")
+        .or_else(|| it.get("iconUrl"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    let item_id = it
+        .get("ItemId")
+        .or_else(|| it.get("itemId"))
+        .or_else(|| it.get("Id"))
+        .or_else(|| it.get("id"))
+        .and_then(|v| v.as_u64());
+
+    let volume = it
+        .get("Volume")
+        .or_else(|| it.get("volume"))
+        .or_else(|| it.get("Quantity"))
+        .or_else(|| it.get("quantity"))
+        .or_else(|| it.get("ListingCount"))
+        .and_then(|v| {
+            v.as_u64().or_else(|| {
+                v.as_f64()
+                    .filter(|f| f.is_finite() && *f >= 0.0)
+                    .map(|f| f.round() as u64)
+            })
+        });
+
+    let (sparkline_7d, mut change_7d_pct) = it
+        .get("PriceLogs")
+        .or_else(|| it.get("priceLogs"))
+        .map(parse_price_logs)
+        .unwrap_or_else(|| (Vec::new(), None));
+
+    if change_7d_pct.is_none() {
+        change_7d_pct = it
+            .get("Change7d")
+            .or_else(|| it.get("TotalChange"))
+            .or_else(|| it.get("PriceChange"))
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite())
+            .map(round1);
+    }
+
+    Some(PriceItemRecord {
+        name: if !name.is_empty() { name } else { text.clone() },
+        text: if !text.is_empty() { text } else { name_fallback(it) },
+        current_price: price,
+        category_api_id,
+        icon_url,
+        item_id,
+        chaos_price: if ex_per_chaos > 0.0 {
+            round2(price / ex_per_chaos)
+        } else {
+            0.0
+        },
+        divine_price: if div_ex > 0.0 {
+            round4(price / div_ex)
+        } else {
+            0.0
+        },
+        sparkline_7d,
+        change_7d_pct,
+        volume,
+        source: "poe2scout".to_string(),
+    })
+}
+
+fn name_fallback(it: &Value) -> String {
+    it.get("Name")
+        .or_else(|| it.get("name"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string()
+}
+
+fn merge_record(
+    by_name: &mut HashMap<String, PriceItemRecord>,
+    by_text: &mut HashMap<String, PriceItemRecord>,
+    rec: PriceItemRecord,
+    enrich_only_if_exists: bool,
+) {
+    let nk = rec.name.trim().to_lowercase();
+    let tk = rec.text.trim().to_lowercase();
+
+    if !nk.is_empty() {
+        if let Some(existing) = by_name.get_mut(&nk) {
+            if existing.sparkline_7d.is_empty() && !rec.sparkline_7d.is_empty() {
+                existing.sparkline_7d = rec.sparkline_7d.clone();
+            }
+            if existing.change_7d_pct.is_none() && rec.change_7d_pct.is_some() {
+                existing.change_7d_pct = rec.change_7d_pct;
+            }
+            if existing.volume.is_none() && rec.volume.is_some() {
+                existing.volume = rec.volume;
+            }
+            if existing.item_id.is_none() && rec.item_id.is_some() {
+                existing.item_id = rec.item_id;
+            }
+            if existing.icon_url.is_empty() && !rec.icon_url.is_empty() {
+                existing.icon_url = rec.icon_url.clone();
+            }
+            if existing.category_api_id.is_empty() && !rec.category_api_id.is_empty() {
+                existing.category_api_id = rec.category_api_id.clone();
+            }
+            let existing_tk = existing.text.trim().to_lowercase();
+            let updated_clone = existing.clone();
+            if !existing_tk.is_empty() {
+                by_text.insert(existing_tk.clone(), updated_clone.clone());
+            }
+            if !tk.is_empty() && tk != existing_tk {
+                by_text.insert(tk, updated_clone);
+            }
+            return;
+        }
+    }
+
+    if !tk.is_empty() {
+        if let Some(existing) = by_text.get_mut(&tk) {
+            if existing.sparkline_7d.is_empty() && !rec.sparkline_7d.is_empty() {
+                existing.sparkline_7d = rec.sparkline_7d.clone();
+            }
+            if existing.change_7d_pct.is_none() && rec.change_7d_pct.is_some() {
+                existing.change_7d_pct = rec.change_7d_pct;
+            }
+            if existing.volume.is_none() && rec.volume.is_some() {
+                existing.volume = rec.volume;
+            }
+            if existing.item_id.is_none() && rec.item_id.is_some() {
+                existing.item_id = rec.item_id;
+            }
+            if existing.icon_url.is_empty() && !rec.icon_url.is_empty() {
+                existing.icon_url = rec.icon_url.clone();
+            }
+            if existing.category_api_id.is_empty() && !rec.category_api_id.is_empty() {
+                existing.category_api_id = rec.category_api_id.clone();
+            }
+            let existing_nk = existing.name.trim().to_lowercase();
+            let updated_clone = existing.clone();
+            if !existing_nk.is_empty() {
+                by_name.insert(existing_nk.clone(), updated_clone.clone());
+            }
+            if !nk.is_empty() && nk != existing_nk {
+                by_name.insert(nk, updated_clone);
+            }
+            return;
+        }
+    }
+
+    if enrich_only_if_exists && (!rec.current_price.is_finite() || rec.current_price <= 0.0) {
+        return;
+    }
+
+    if !nk.is_empty() {
+        by_name.insert(nk, rec.clone());
+    }
+    if !tk.is_empty() {
+        by_text.insert(tk, rec);
+    }
+}
+
+fn parse_poe2scout_currencies_by_category(
+    val: &Value,
+    div_ex: f64,
+    ex_per_chaos: f64,
+) -> Vec<PriceItemRecord> {
+    let mut out = Vec::new();
+    if let Some(obj) = val.as_object() {
+        for (cat_key, items_val) in obj {
+            if let Some(arr) = items_val.as_array() {
+                for it in arr {
+                    if let Some(rec) = parse_poe2scout_item(it, div_ex, ex_per_chaos, cat_key) {
+                        out.push(rec);
+                    }
+                }
+            }
+        }
+    } else if let Some(arr) = val.as_array() {
+        for entry in arr {
+            if let Some(nested) = entry
+                .get("Items")
+                .or_else(|| entry.get("items"))
+                .or_else(|| entry.get("Currencies"))
+                .or_else(|| entry.get("currencies"))
+                .and_then(|v| v.as_array())
+            {
+                let cat_key = entry
+                    .get("CategoryApiId")
+                    .or_else(|| entry.get("ApiId"))
+                    .or_else(|| entry.get("Name"))
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("currency");
+                for it in nested {
+                    if let Some(rec) = parse_poe2scout_item(it, div_ex, ex_per_chaos, cat_key) {
+                        out.push(rec);
+                    }
+                }
+            } else if let Some(rec) = parse_poe2scout_item(entry, div_ex, ex_per_chaos, "currency") {
+                out.push(rec);
+            }
+        }
+    }
+    out
+}
+
+fn ninja_category_slug(ninja_type: &str) -> &'static str {
+    match ninja_type {
+        "Currency" => "currency",
+        "Runes" => "runes",
+        "SoulCores" => "soul_cores",
+        "Omens" => "omens",
+        "Essences" => "essences",
+        "Fragments" => "fragments",
+        _ => "currency",
+    }
+}
+
+fn parse_poe_ninja_exchange_payload(
+    val: &Value,
+    ninja_type: &str,
+    div_ex: f64,
+    ex_per_chaos: f64,
+) -> Vec<PriceItemRecord> {
+    let mut out = Vec::new();
+    let cat_slug = ninja_category_slug(ninja_type);
+
+    // Build lookup maps from `items` (newer PoE 2 exchange shape) and `currencyDetails` (classic shape)
+    let mut id_to_meta: HashMap<String, (String, String)> = HashMap::new();
+    let mut name_to_icon: HashMap<String, String> = HashMap::new();
+
+    if let Some(items_arr) = val.get("items").and_then(|v| v.as_array()) {
+        for it in items_arr {
+            let id = it.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let name = it.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let img_raw = it
+                .get("image")
+                .or_else(|| it.get("icon"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .trim();
+            let icon = if img_raw.starts_with('/') {
+                format!("https://web.poecdn.com{}", img_raw)
+            } else {
+                img_raw.to_string()
+            };
+            if !id.is_empty() && !name.is_empty() {
+                id_to_meta.insert(id.to_string(), (name.to_string(), icon.clone()));
+            }
+            if !name.is_empty() && !icon.is_empty() {
+                name_to_icon.insert(name.to_lowercase(), icon);
+            }
+        }
+    }
+    if let Some(details_arr) = val.get("currencyDetails").and_then(|v| v.as_array()) {
+        for det in details_arr {
+            let name = det.get("name").and_then(|v| v.as_str()).unwrap_or("").trim();
+            let icon = det.get("icon").and_then(|v| v.as_str()).unwrap_or("").trim();
+            if !name.is_empty() && !icon.is_empty() {
+                name_to_icon.insert(name.to_lowercase(), icon.to_string());
+            }
+        }
+    }
+
+    let core_primary = val
+        .pointer("/core/primary")
+        .and_then(|v| v.as_str())
+        .unwrap_or("divine")
+        .to_ascii_lowercase();
+
+    let Some(lines) = val.get("lines").and_then(|v| v.as_array()) else {
+        return out;
+    };
+
+    for line in lines {
+        let id_str = line
+            .get("id")
+            .or_else(|| line.get("detailsId"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim();
+
+        let mut name = line
+            .get("currencyTypeName")
+            .or_else(|| line.get("name"))
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
+        let mut icon_url = line
+            .get("icon")
+            .and_then(|v| v.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+
+        if name.is_empty() && !id_str.is_empty() {
+            if let Some((mapped_name, mapped_icon)) = id_to_meta.get(id_str) {
+                name = mapped_name.clone();
+                if icon_url.is_empty() {
+                    icon_url = mapped_icon.clone();
+                }
+            }
+        }
+        if name.is_empty() {
+            continue;
+        }
+        if icon_url.is_empty() {
+            if let Some(ic) = name_to_icon.get(&name.to_lowercase()) {
+                icon_url = ic.clone();
+            }
+        }
+
+        // Parse sparkline + totalChange from `sparkline`, `receiveSparkLine`, or `paySparkLine`
+        let spark_obj = line
+            .get("sparkline")
+            .or_else(|| line.get("receiveSparkLine"))
+            .or_else(|| line.get("paySparkLine"));
+
+        let mut sparkline_7d = Vec::new();
+        let mut change_7d_pct: Option<f64> = None;
+        if let Some(so) = spark_obj {
+            if let Some(data_arr) = so.get("data").and_then(|v| v.as_array()) {
+                let pts: Vec<f64> = data_arr
+                    .iter()
+                    .filter_map(|v| v.as_f64())
+                    .filter(|v| v.is_finite())
+                    .collect();
+                sparkline_7d = normalize_sparkline_7d(&pts);
+            }
+            change_7d_pct = so
+                .get("totalChange")
+                .and_then(|v| v.as_f64())
+                .filter(|v| v.is_finite())
+                .map(round1);
+        }
+
+        // Resolve volume / trade count
+        let volume = line
+            .get("count")
+            .or_else(|| line.get("listingCount"))
+            .or_else(|| line.pointer("/receive/count"))
+            .or_else(|| line.get("volumePrimaryValue"))
+            .and_then(|v| {
+                v.as_u64().or_else(|| {
+                    v.as_f64()
+                        .filter(|f| f.is_finite() && *f >= 0.0)
+                        .map(|f| f.round() as u64)
+                })
+            });
+
+        // Resolve Exalted equivalent price
+        let ex_price = if let Some(ex_eq) = line
+            .get("exaltedEquivalent")
+            .or_else(|| line.get("exaltedValue"))
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            ex_eq
+        } else if let Some(pv) = line
+            .get("primaryValue")
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            match core_primary.as_str() {
+                "exalted" | "exalted-orb" => pv,
+                "chaos" | "chaos-orb" => pv * ex_per_chaos,
+                _ => pv * div_ex,
+            }
+        } else if let Some(div_v) = line
+            .get("divineValue")
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            div_v * div_ex
+        } else if let Some(ch_eq) = line
+            .get("chaosEquivalent")
+            .or_else(|| line.get("chaosValue"))
+            .and_then(|v| v.as_f64())
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            ch_eq * ex_per_chaos
+        } else {
+            0.0
+        };
+
+        out.push(PriceItemRecord {
+            name: name.clone(),
+            text: name,
+            current_price: ex_price,
+            category_api_id: cat_slug.to_string(),
+            icon_url,
+            item_id: None,
+            chaos_price: if ex_price > 0.0 && ex_per_chaos > 0.0 {
+                round2(ex_price / ex_per_chaos)
+            } else {
+                0.0
+            },
+            divine_price: if ex_price > 0.0 && div_ex > 0.0 {
+                round4(ex_price / div_ex)
+            } else {
+                0.0
+            },
+            sparkline_7d,
+            change_7d_pct,
+            volume,
+            source: "poe.ninja".to_string(),
+        });
+    }
+
+    out
+}
+
+async fn fetch_poe2scout_currencies_by_category(
+    client: &reqwest::Client,
+    lg_esc: &str,
+    div_ex: f64,
+    ex_per_chaos: f64,
+) -> Vec<PriceItemRecord> {
+    let url = format!(
+        "https://api.poe2scout.com/poe2/Leagues/{}/Currencies/ByCategory",
+        lg_esc
+    );
+    let Ok(resp) = client
+        .get(&url)
+        .header("User-Agent", USER_AGENT)
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+    else {
+        return Vec::new();
+    };
+    if !resp.status().is_success() {
+        return Vec::new();
+    }
+    let Ok(val) = resp.json::<Value>().await else {
+        return Vec::new();
+    };
+    parse_poe2scout_currencies_by_category(&val, div_ex, ex_per_chaos)
+}
+
+async fn fetch_poe_ninja_exchange(
+    client: &reqwest::Client,
+    lg_esc: &str,
+    ninja_type: &str,
+    div_ex: f64,
+    ex_per_chaos: f64,
+) -> Vec<PriceItemRecord> {
+    let url = format!(
+        "https://poe.ninja/poe2/api/economy/exchange/current/overview?league={}&type={}",
+        lg_esc, ninja_type
+    );
+    let Ok(resp) = client
+        .get(&url)
+        .header("User-Agent", USER_AGENT)
+        .header("Accept", "application/json")
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+    else {
+        return Vec::new();
+    };
+    if !resp.status().is_success() {
+        return Vec::new();
+    }
+    let Ok(val) = resp.json::<Value>().await else {
+        return Vec::new();
+    };
+    parse_poe_ninja_exchange_payload(&val, ninja_type, div_ex, ex_per_chaos)
+}
 
 pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
     {
@@ -16,23 +706,32 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         }
     }
 
-    let mut league = rt
+    let (prev_league, mut league, mut divine_price, mut chaos_divine) = rt
         .price_cache
         .read()
-        .map(|c| c.league.clone())
-        .unwrap_or_else(|_| "Conquerors of Wraeclast".to_string());
-    let mut divine_price = rt.price_cache.read().map(|c| c.divine_price).unwrap_or(306.0);
-    let mut chaos_divine = rt
-        .price_cache
-        .read()
-        .map(|c| c.chaos_divine_price)
-        .unwrap_or(20.0);
+        .map(|c| {
+            (
+                c.league.clone(),
+                c.league.clone(),
+                c.divine_price,
+                c.chaos_divine_price,
+            )
+        })
+        .unwrap_or_else(|_| {
+            (
+                "Conquerors of Wraeclast".to_string(),
+                "Conquerors of Wraeclast".to_string(),
+                306.0,
+                20.0,
+            )
+        });
 
     // 1. Active PoE 2 realm league
     if let Ok(resp) = rt
         .http_client
         .get("https://api.poe2scout.com/Realms")
-        .header("User-Agent", "ARC-Overdrive-Companion/3.0")
+        .header("User-Agent", USER_AGENT)
+        .timeout(Duration::from_secs(6))
         .send()
         .await
     {
@@ -51,96 +750,230 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
     if let Ok(resp) = rt
         .http_client
         .get("https://api.poe2scout.com/poe2/Leagues")
-        .header("User-Agent", "ARC-Overdrive-Companion/3.0")
+        .header("User-Agent", USER_AGENT)
+        .timeout(Duration::from_secs(6))
         .send()
         .await
     {
         if let Ok(leagues) = resp.json::<Vec<Value>>().await {
             if let Some(cur) = leagues.iter().find(|l| l["Value"].as_str() == Some(&league)) {
-                if let Some(dp) = cur["DivinePrice"].as_f64() {
-                    divine_price = (dp * 10.0).round() / 10.0;
+                if let Some(dp) = cur["DivinePrice"].as_f64().filter(|v| v.is_finite() && *v > 0.0) {
+                    divine_price = round1(dp);
                 }
-                if let Some(cdp) = cur["ChaosDivinePrice"].as_f64() {
-                    chaos_divine = (cdp * 10.0).round() / 10.0;
+                if let Some(cdp) = cur["ChaosDivinePrice"]
+                    .as_f64()
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                {
+                    chaos_divine = round1(cdp);
                 }
             }
         }
     }
 
-    // 3. League items price table
-    let lg_esc = urlencoding::encode(&league);
+    let div_ex = if divine_price > 0.5 { divine_price } else { 300.0 };
+    let chaos_per_div = if chaos_divine > 0.5 { chaos_divine } else { 20.0 };
+    let ex_per_chaos = div_ex / chaos_per_div;
+    let lg_esc = urlencoding::encode(&league).into_owned();
+
+    // 3. Primary league items price table + concurrent Currencies/ByCategory + poe.ninja enrichment
     let items_url = format!("https://api.poe2scout.com/poe2/Leagues/{}/Items", lg_esc);
-    match rt
-        .http_client
-        .get(&items_url)
-        .header("User-Agent", "ARC-Overdrive-Companion/3.0")
-        .send()
-        .await
-    {
-        Ok(resp) => match resp.json::<Vec<Value>>().await {
-            Ok(items) => {
-                let mut by_name = HashMap::new();
-                let mut by_text = HashMap::new();
-                for it in &items {
-                    let price = match it["CurrentPrice"].as_f64() {
-                        Some(p) => p,
-                        None => continue,
-                    };
-                    let rec = PriceItemRecord {
-                        name: it["Name"].as_str().unwrap_or("").to_string(),
-                        text: it["Text"].as_str().unwrap_or("").to_string(),
-                        current_price: price,
-                        category_api_id: it["CategoryApiId"].as_str().unwrap_or("").to_string(),
-                        icon_url: it["IconUrl"].as_str().unwrap_or("").to_string(),
-                    };
-                    let nk = rec.name.trim().to_lowercase();
-                    if !nk.is_empty() && !by_name.contains_key(&nk) {
-                        by_name.insert(nk, rec.clone());
-                    }
-                    let tk = rec.text.trim().to_lowercase();
-                    if !tk.is_empty() && !by_text.contains_key(&tk) {
-                        by_text.insert(tk, rec);
-                    }
+    let primary_fut = async {
+        match rt
+            .http_client
+            .get(&items_url)
+            .header("User-Agent", USER_AGENT)
+            .timeout(Duration::from_secs(8))
+            .send()
+            .await
+        {
+            Ok(resp) => resp
+                .json::<Vec<Value>>()
+                .await
+                .map_err(|e| e.to_string()),
+            Err(e) => Err(e.to_string()),
+        }
+    };
+
+    let (
+        primary_res,
+        by_cat_recs,
+        ninja_currency,
+        ninja_runes,
+        ninja_soul_cores,
+        ninja_omens,
+        ninja_essences,
+        ninja_fragments,
+    ) = tokio::join!(
+        primary_fut,
+        fetch_poe2scout_currencies_by_category(&rt.http_client, &lg_esc, div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Currency", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Runes", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "SoulCores", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Omens", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Essences", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Fragments", div_ex, ex_per_chaos),
+    );
+
+    let mut by_name: HashMap<String, PriceItemRecord> = HashMap::new();
+    let mut by_text: HashMap<String, PriceItemRecord> = HashMap::new();
+    let mut primary_err = String::new();
+
+    match primary_res {
+        Ok(items) => {
+            for it in &items {
+                if let Some(rec) = parse_poe2scout_item(it, div_ex, ex_per_chaos, "") {
+                    merge_record(&mut by_name, &mut by_text, rec, false);
                 }
-                if let Ok(mut cache) = rt.price_cache.write() {
-                    cache.league = league;
-                    cache.divine_price = divine_price;
-                    cache.chaos_divine_price = chaos_divine;
-                    cache.by_name = by_name;
-                    cache.by_text = by_text;
-                    cache.item_count = items.len();
-                    cache.loaded = true;
-                    cache.loaded_at = Some(Utc::now());
-                    cache.error.clear();
-                }
-            }
-            Err(e) => {
-                if let Ok(mut cache) = rt.price_cache.write() {
-                    cache.error = e.to_string();
-                    cache.loaded_at = Some(Utc::now() - chrono::Duration::minutes(12));
-                }
-            }
-        },
-        Err(e) => {
-            if let Ok(mut cache) = rt.price_cache.write() {
-                cache.error = e.to_string();
-                cache.loaded_at = Some(Utc::now() - chrono::Duration::minutes(12));
             }
         }
+        Err(e) => {
+            primary_err = e;
+        }
+    }
+
+    // Merge poe2scout Currencies/ByCategory (fills missing Runes/Soul Cores/Omens/Essences/Fragments)
+    for rec in by_cat_recs {
+        merge_record(&mut by_name, &mut by_text, rec, false);
+    }
+
+    // Merge poe.ninja exchange data (enriches sparklines/volume + fills gaps with source = "poe.ninja")
+    for batch in [
+        ninja_currency,
+        ninja_runes,
+        ninja_soul_cores,
+        ninja_omens,
+        ninja_essences,
+        ninja_fragments,
+    ] {
+        for rec in batch {
+            merge_record(&mut by_name, &mut by_text, rec, true);
+        }
+    }
+
+    if !by_name.is_empty() {
+        let total_items = by_name.len();
+        if let Ok(mut cache) = rt.price_cache.write() {
+            if prev_league != league {
+                cache.history_lru.clear();
+            }
+            cache.league = league;
+            cache.divine_price = divine_price;
+            cache.chaos_divine_price = chaos_divine;
+            cache.by_name = by_name;
+            cache.by_text = by_text;
+            cache.item_count = total_items;
+            cache.loaded = true;
+            cache.loaded_at = Some(Utc::now());
+            cache.error.clear();
+        }
+    } else if let Ok(mut cache) = rt.price_cache.write() {
+        cache.error = if primary_err.is_empty() {
+            "Economy price sources unavailable".to_string()
+        } else {
+            primary_err
+        };
+        cache.loaded_at = Some(Utc::now() - chrono::Duration::minutes(12));
     }
 }
 
-pub fn build_trade2_url(league: &str, name: &str, base_type: &str, rarity: &str, item_class: &str) -> String {
+/// Synchronous currency-to-Exalted lookup against live `PriceCache`.
+/// Handles canonical core currencies (`exalted`, `divine`, `chaos`), full names,
+/// and GGG Trade 2 short currency slugs (`alchemy`, `regal`, `vaal`, `annul`, etc.).
+pub fn lookup_currency_ex_sync(cache: &PriceCache, name: &str) -> Option<f64> {
+    let key = name.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+
+    match key.as_str() {
+        "exalted orb" | "exalted" | "ex" | "exa" => return Some(1.0),
+        "divine orb" | "divine" | "div" => {
+            return Some(if cache.divine_price.is_finite() && cache.divine_price > 0.5 {
+                cache.divine_price
+            } else {
+                300.0
+            });
+        }
+        "chaos orb" | "chaos" | "c" => {
+            let div_px = if cache.divine_price.is_finite() && cache.divine_price > 0.5 {
+                cache.divine_price
+            } else {
+                300.0
+            };
+            let val = if cache.chaos_divine_price.is_finite() && cache.chaos_divine_price > 0.5 {
+                div_px / cache.chaos_divine_price
+            } else {
+                15.0
+            };
+            return Some(val);
+        }
+        _ => {}
+    }
+
+    if let Some(rec) = cache.by_name.get(&key).or_else(|| cache.by_text.get(&key)) {
+        if rec.current_price.is_finite() && rec.current_price > 0.0 {
+            return Some(rec.current_price);
+        }
+    }
+
+    // Trade 2 API short currency slugs -> full PoE 2 item display name
+    let alias: Option<&str> = match key.as_str() {
+        "mirror" => Some("mirror of kalandra"),
+        "alchemy" | "alch" => Some("orb of alchemy"),
+        "regal" => Some("regal orb"),
+        "vaal" => Some("vaal orb"),
+        "annul" => Some("orb of annulment"),
+        "aug" | "augmentation" => Some("orb of augmentation"),
+        "transmute" | "transmutation" => Some("orb of transmutation"),
+        "chance" => Some("orb of chance"),
+        "artificer" => Some("artificer's orb"),
+        "gcp" | "gemcutter" => Some("gemcutter's prism"),
+        "fracturing" => Some("fracturing orb"),
+        "greater-exalted" => Some("greater exalted orb"),
+        "perfect-exalted" => Some("perfect exalted orb"),
+        _ => None,
+    };
+
+    if let Some(canonical) = alias {
+        if let Some(rec) = cache
+            .by_name
+            .get(canonical)
+            .or_else(|| cache.by_text.get(canonical))
+        {
+            if rec.current_price.is_finite() && rec.current_price > 0.0 {
+                return Some(rec.current_price);
+            }
+        }
+    }
+
+    None
+}
+
+pub fn build_trade2_url(
+    league: &str,
+    name: &str,
+    base_type: &str,
+    rarity: &str,
+    item_class: &str,
+) -> String {
     let lg_esc = urlencoding::encode(league);
     let mut query = serde_json::Map::new();
-    query.insert("status".to_string(), json!({ "option": "online" }));
+    query.insert("status".to_string(), json!({ "option": "available" }));
 
     let rar_low = rarity.to_lowercase();
     let cls_low = item_class.to_lowercase();
     let is_bulk = rar_low == "currency"
-        || ["currency", "rune", "omen", "soul core", "tablet", "waystone", "fragment"]
-            .iter()
-            .any(|k| cls_low.contains(k));
+        || [
+            "currency",
+            "rune",
+            "omen",
+            "soul core",
+            "tablet",
+            "waystone",
+            "fragment",
+        ]
+        .iter()
+        .any(|k| cls_low.contains(k));
 
     if rar_low == "unique" && !name.is_empty() {
         query.insert("name".to_string(), json!(name));
@@ -173,23 +1006,80 @@ pub fn build_trade2_url(league: &str, name: &str, base_type: &str, rarity: &str,
     });
     let q_json = q_obj.to_string();
     let q_enc = urlencoding::encode(&q_json);
-    format!("https://www.pathofexile.com/trade2/search/poe2/{}?q={}", lg_esc, q_enc)
+    format!(
+        "https://www.pathofexile.com/trade2/search/poe2/{}?q={}",
+        lg_esc, q_enc
+    )
 }
 
-pub async fn lookup_item_price(
+async fn fetch_lazy_item_history(
+    rt: &AppRuntime,
+    league: &str,
+    item_id: u64,
+) -> (Vec<f64>, Option<f64>) {
+    // 1. Check 30-min bounded LRU cache
+    if let Ok(cache) = rt.price_cache.read() {
+        if let Some((cached_at, spark, pct)) = cache.history_lru.get(&item_id) {
+            if (Utc::now() - *cached_at).num_minutes() < HISTORY_LRU_TTL_MINUTES {
+                return (spark.clone(), *pct);
+            }
+        }
+    }
+
+    // 2. Best-effort fetch from poe2scout item history endpoint (4s timeout)
+    let lg_esc = urlencoding::encode(league);
+    let url = format!(
+        "https://api.poe2scout.com/poe2/Leagues/{}/Items/{}/History",
+        lg_esc, item_id
+    );
+    let (spark, pct) = match rt
+        .http_client
+        .get(&url)
+        .header("User-Agent", USER_AGENT)
+        .timeout(Duration::from_secs(4))
+        .send()
+        .await
+    {
+        Ok(resp) if resp.status().is_success() => match resp.json::<Value>().await {
+            Ok(val) => parse_price_logs(&val),
+            Err(_) => (Vec::new(), None),
+        },
+        _ => (Vec::new(), None),
+    };
+
+    // 3. Insert into history_lru (evict oldest if >= 128 entries)
+    if let Ok(mut cache) = rt.price_cache.write() {
+        if cache.history_lru.len() >= HISTORY_LRU_MAX_ENTRIES
+            && !cache.history_lru.contains_key(&item_id)
+        {
+            if let Some(oldest_key) = cache
+                .history_lru
+                .iter()
+                .min_by_key(|(_, (ts, _, _))| *ts)
+                .map(|(k, _)| *k)
+            {
+                cache.history_lru.remove(&oldest_key);
+            }
+        }
+        cache
+            .history_lru
+            .insert(item_id, (Utc::now(), spark.clone(), pct));
+    }
+
+    (spark, pct)
+}
+
+pub async fn lookup_item_price_with_stack(
     rt: &AppRuntime,
     name: &str,
     base_type: &str,
     rarity: &str,
     item_class: &str,
+    stack: u32,
 ) -> Value {
     ensure_price_cache(rt, false).await;
-    let cache = match rt.price_cache.read() {
-        Ok(g) => g,
-        Err(_) => return json!({ "found": false, "label": "Error" }),
-    };
 
-    let trade_url = build_trade2_url(&cache.league, name, base_type, rarity, item_class);
+    let stack_qty = stack.max(1);
     let n_key = name.trim().to_lowercase();
     let b_key = base_type.trim().to_lowercase();
     let combo = if !n_key.is_empty() && !b_key.is_empty() {
@@ -197,44 +1087,152 @@ pub async fn lookup_item_price(
     } else {
         String::new()
     };
-
     let is_generic_rarity = matches!(
         rarity.to_lowercase().as_str(),
         "rare" | "magic" | "normal"
     );
+    let is_currency_like = rarity.eq_ignore_ascii_case("currency")
+        || item_class.to_ascii_lowercase().contains("currency");
 
-    let found = if cache.loaded {
-        if !combo.is_empty() && cache.by_text.contains_key(&combo) {
-            cache.by_text.get(&combo)
-        } else if !n_key.is_empty() && cache.by_name.contains_key(&n_key) {
-            cache.by_name.get(&n_key)
-        } else if !n_key.is_empty() && cache.by_text.contains_key(&n_key) {
-            cache.by_text.get(&n_key)
-        } else if !b_key.is_empty() && !is_generic_rarity && cache.by_text.contains_key(&b_key) {
-            cache.by_text.get(&b_key)
+    let (league, divine_price, chaos_divine_price, cache_err, found_rec) = {
+        let cache = match rt.price_cache.read() {
+            Ok(g) => g,
+            Err(_) => return json!({ "found": false, "label": "Error" }),
+        };
+
+        let mut matched: Option<PriceItemRecord> = if cache.loaded {
+            if !combo.is_empty() && cache.by_text.contains_key(&combo) {
+                cache.by_text.get(&combo).cloned()
+            } else if !n_key.is_empty() && cache.by_name.contains_key(&n_key) {
+                cache.by_name.get(&n_key).cloned()
+            } else if !n_key.is_empty() && cache.by_text.contains_key(&n_key) {
+                cache.by_text.get(&n_key).cloned()
+            } else if !b_key.is_empty() && !is_generic_rarity && cache.by_text.contains_key(&b_key)
+            {
+                cache.by_text.get(&b_key).cloned()
+            } else {
+                None
+            }
         } else {
             None
+        };
+
+        // Synthesize core currency record when upstream omits self-denominated Exalted/Divine/Chaos
+        if matched.is_none() && is_currency_like {
+            let core_key = if !n_key.is_empty() { &n_key } else { &b_key };
+            if matches!(
+                core_key.as_str(),
+                "exalted orb" | "divine orb" | "chaos orb"
+            ) {
+                if let Some(ex_val) = lookup_currency_ex_sync(&cache, core_key) {
+                    let div_rate = if cache.divine_price > 0.5 {
+                        cache.divine_price
+                    } else {
+                        300.0
+                    };
+                    let cpd = if cache.chaos_divine_price > 0.5 {
+                        cache.chaos_divine_price
+                    } else {
+                        20.0
+                    };
+                    let epc = div_rate / cpd;
+                    let canonical_name = match core_key.as_str() {
+                        "exalted orb" => "Exalted Orb",
+                        "divine orb" => "Divine Orb",
+                        _ => "Chaos Orb",
+                    };
+                    matched = Some(PriceItemRecord {
+                        name: canonical_name.to_string(),
+                        text: canonical_name.to_string(),
+                        current_price: ex_val,
+                        category_api_id: "currency".to_string(),
+                        icon_url: String::new(),
+                        item_id: None,
+                        chaos_price: round2(ex_val / epc),
+                        divine_price: round4(ex_val / div_rate),
+                        sparkline_7d: Vec::new(),
+                        change_7d_pct: None,
+                        volume: None,
+                        source: "poe2scout".to_string(),
+                    });
+                }
+            }
         }
-    } else {
-        None
+
+        (
+            cache.league.clone(),
+            cache.divine_price,
+            cache.chaos_divine_price,
+            cache.error.clone(),
+            matched,
+        )
     };
 
-    if let Some(rec) = found {
-        let ex = (rec.current_price * 100.0).round() / 100.0;
-        let div_rate = if cache.divine_price > 0.0 { cache.divine_price } else { 300.0 };
-        let div = ((ex / div_rate) * 100.0).round() / 100.0;
-        let label = if div >= 1.0 {
-            format!("{} Div (~{} Ex)", div, ex)
+    let trade_url = build_trade2_url(&league, name, base_type, rarity, item_class);
+    let div_rate = if divine_price > 0.5 {
+        divine_price
+    } else {
+        300.0
+    };
+    let chaos_per_div = if chaos_divine_price > 0.5 {
+        chaos_divine_price
+    } else {
+        20.0
+    };
+    let ex_per_chaos = div_rate / chaos_per_div;
+
+    if let Some(mut rec) = found_rec {
+        if rec.sparkline_7d.is_empty() {
+            if let Some(item_id) = rec.item_id {
+                let (spark, pct) = fetch_lazy_item_history(rt, &league, item_id).await;
+                if !spark.is_empty() {
+                    rec.sparkline_7d = spark;
+                }
+                if rec.change_7d_pct.is_none() && pct.is_some() {
+                    rec.change_7d_pct = pct;
+                }
+            }
+        }
+
+        let unit_ex = round_unit_ex(rec.current_price);
+        let div_v6 = round2(rec.current_price / div_rate);
+        let unit_div = round3(rec.current_price / div_rate);
+        let unit_chaos = if rec.chaos_price > 0.0 {
+            round2(rec.chaos_price)
         } else {
-            format!("{} Ex", ex)
+            round2(rec.current_price / ex_per_chaos)
         };
-        let matched_name = if !rec.text.is_empty() { &rec.text } else { &rec.name };
+        let stack_ex = round2(rec.current_price * stack_qty as f64);
+        let stack_div = round2((rec.current_price * stack_qty as f64) / div_rate);
+
+        let label = if div_v6 >= 1.0 {
+            format!("{} Div (~{} Ex)", div_v6, unit_ex)
+        } else {
+            format!("{} Ex", unit_ex)
+        };
+        let matched_name = if !rec.text.is_empty() {
+            &rec.text
+        } else {
+            &rec.name
+        };
+
         return json!({
             "found": true,
-            "league": cache.league,
-            "divinePrice": cache.divine_price,
-            "exalted": ex,
-            "divine": div,
+            "league": league,
+            "divinePrice": divine_price,
+            "chaosPerDiv": chaos_per_div,
+            "exalted": unit_ex,
+            "divine": div_v6,
+            "unitEx": unit_ex,
+            "unitDiv": unit_div,
+            "unitChaos": unit_chaos,
+            "stackQty": stack_qty,
+            "stackEx": stack_ex,
+            "stackDiv": stack_div,
+            "change7dPct": rec.change_7d_pct,
+            "sparkline7d": rec.sparkline_7d,
+            "volume": rec.volume,
+            "source": rec.source,
             "label": label,
             "matchedName": matched_name,
             "category": rec.category_api_id,
@@ -245,10 +1243,467 @@ pub async fn lookup_item_price(
 
     json!({
         "found": false,
-        "league": cache.league,
-        "divinePrice": cache.divine_price,
+        "league": league,
+        "divinePrice": divine_price,
+        "chaosPerDiv": chaos_per_div,
+        "stackQty": stack_qty,
         "label": if rarity.eq_ignore_ascii_case("rare") { "Rare (Check Trade)" } else { "Unlisted" },
         "tradeUrl": trade_url,
-        "error": cache.error
+        "error": cache_err
     })
+}
+
+pub async fn lookup_item_price(
+    rt: &AppRuntime,
+    name: &str,
+    base_type: &str,
+    rarity: &str,
+    item_class: &str,
+) -> Value {
+    lookup_item_price_with_stack(rt, name, base_type, rarity, item_class, 1).await
+}
+
+fn normalize_economy_category_filter(raw: &str) -> &'static str {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "currency" | "currencies" => "currency",
+        "rune" | "runes" => "runes",
+        "soul_core" | "soul_cores" | "soulcore" | "soulcores" | "soul cores" => "soul_cores",
+        "omen" | "omens" | "ritual" => "omens",
+        "essence" | "essences" => "essences",
+        "fragment" | "fragments" | "breach" | "delirium" => "fragments",
+        _ => "all",
+    }
+}
+
+fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
+    let cat = rec.category_api_id.trim().to_ascii_lowercase();
+    let name = rec.name.trim().to_ascii_lowercase();
+    let text = rec.text.trim().to_ascii_lowercase();
+
+    if cat.contains("soul") || name.contains("soul core") || text.contains("soul core") {
+        return Some("soul_cores");
+    }
+    if cat.contains("rune") || name.ends_with(" rune") || name.contains("greater rune") || name.contains("lesser rune") {
+        return Some("runes");
+    }
+    if cat.contains("omen") || cat == "ritual" || name.starts_with("omen of ") {
+        return Some("omens");
+    }
+    if cat.contains("essence") || name.contains("essence of ") {
+        return Some("essences");
+    }
+    if cat.contains("fragment")
+        || cat.contains("breach")
+        || cat.contains("splinter")
+        || cat.contains("ultimatum")
+        || name.contains("breachstone")
+        || name.contains("simulacrum")
+        || name.contains("splinter")
+        || name.contains("crisis fragment")
+        || name.contains("audience with the king")
+    {
+        return Some("fragments");
+    }
+    if cat == "currency"
+        || cat == "currencies"
+        || cat == "catalyst"
+        || cat == "catalysts"
+        || cat == "delirium"
+        || cat.contains("emotion")
+        || name.contains(" orb")
+        || name.starts_with("orb of ")
+        || name == "mirror of kalandra"
+        || name.contains("distilled ")
+        || name.contains("catalyst")
+        || name.contains("prism")
+        || name.contains("bauble")
+        || name.contains("whetstone")
+        || name.contains("armourer's scrap")
+        || name.contains("arcanist's etcher")
+    {
+        return Some("currency");
+    }
+
+    None
+}
+
+fn economy_priority_rank(name_lo: &str) -> usize {
+    const STAPLES: &[&str] = &[
+        "mirror of kalandra",
+        "divine orb",
+        "perfect jeweller's orb",
+        "greater jeweller's orb",
+        "fracturing orb",
+        "orb of annulment",
+        "orb of chance",
+        "chaos orb",
+        "exalted orb",
+        "perfect exalted orb",
+        "greater exalted orb",
+        "vaal orb",
+        "regal orb",
+        "orb of alchemy",
+        "artificer's orb",
+        "gemcutter's prism",
+        "omen of whittling",
+        "omen of sinistral erasure",
+        "omen of dextral erasure",
+        "omen of sinistral annulment",
+        "omen of dextral annulment",
+        "omen of corruption",
+        "soul core of azcapa",
+        "soul core of citaqualotl",
+        "soul core of zalatl",
+        "soul core of jiquani",
+        "soul core of ticaba",
+        "iron rune",
+        "storm rune",
+        "glacial rune",
+        "desert rune",
+        "vision rune",
+    ];
+    STAPLES
+        .iter()
+        .position(|s| *s == name_lo)
+        .unwrap_or(usize::MAX)
+}
+
+pub async fn get_economy_rates(rt: &AppRuntime, category: &str) -> Value {
+    ensure_price_cache(rt, false).await;
+    let req_cat = normalize_economy_category_filter(category);
+
+    let (league, divine_price, chaos_divine_price, updated_at, item_count, records) = {
+        let cache = match rt.price_cache.read() {
+            Ok(g) => g,
+            Err(_) => {
+                return json!({
+                    "ok": false,
+                    "league": "",
+                    "divinePrice": 306.0,
+                    "chaosPerDiv": 20.0,
+                    "updatedAt": Value::Null,
+                    "itemCount": 0,
+                    "category": req_cat,
+                    "items": []
+                });
+            }
+        };
+
+        let mut list: Vec<PriceItemRecord> = cache.by_name.values().cloned().collect();
+        let seen_names: HashSet<String> = list
+            .iter()
+            .map(|r| r.name.trim().to_ascii_lowercase())
+            .collect();
+
+        let div_rate = if cache.divine_price > 0.5 {
+            cache.divine_price
+        } else {
+            300.0
+        };
+        let cpd = if cache.chaos_divine_price > 0.5 {
+            cache.chaos_divine_price
+        } else {
+            20.0
+        };
+        let epc = div_rate / cpd;
+
+        // Ensure flagship reference currencies always appear in `currency` / `all`
+        for (cname, price_ex) in [
+            ("Divine Orb", div_rate),
+            ("Chaos Orb", epc),
+            ("Exalted Orb", 1.0),
+        ] {
+            if !seen_names.contains(&cname.to_ascii_lowercase()) {
+                list.push(PriceItemRecord {
+                    name: cname.to_string(),
+                    text: cname.to_string(),
+                    current_price: price_ex,
+                    category_api_id: "currency".to_string(),
+                    icon_url: String::new(),
+                    item_id: None,
+                    chaos_price: round2(price_ex / epc),
+                    divine_price: round4(price_ex / div_rate),
+                    sparkline_7d: Vec::new(),
+                    change_7d_pct: None,
+                    volume: None,
+                    source: "poe2scout".to_string(),
+                });
+            }
+        }
+
+        (
+            cache.league.clone(),
+            cache.divine_price,
+            cache.chaos_divine_price,
+            cache.loaded_at.map(|dt| dt.to_rfc3339()),
+            cache.item_count,
+            list,
+        )
+    };
+
+    let div_rate = if divine_price > 0.5 {
+        divine_price
+    } else {
+        300.0
+    };
+    let chaos_per_div = if chaos_divine_price > 0.5 {
+        chaos_divine_price
+    } else {
+        20.0
+    };
+    let ex_per_chaos = div_rate / chaos_per_div;
+
+    let mut filtered: Vec<(&'static str, usize, PriceItemRecord)> = Vec::new();
+    let mut dedup: HashSet<String> = HashSet::new();
+
+    for rec in records {
+        if !rec.current_price.is_finite() || rec.current_price <= 0.0 {
+            continue;
+        }
+        let Some(exch_cat) = classify_exchange_category(&rec) else {
+            continue;
+        };
+        if req_cat != "all" && exch_cat != req_cat {
+            continue;
+        }
+        let key = rec.name.trim().to_ascii_lowercase();
+        if key.is_empty() || !dedup.insert(key.clone()) {
+            continue;
+        }
+        let rank = economy_priority_rank(&key);
+        filtered.push((exch_cat, rank, rec));
+    }
+
+    filtered.sort_by(|a, b| {
+        a.1.cmp(&b.1)
+            .then_with(|| {
+                b.2.current_price
+                    .partial_cmp(&a.2.current_price)
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .then_with(|| b.2.volume.unwrap_or(0).cmp(&a.2.volume.unwrap_or(0)))
+            .then_with(|| a.2.name.cmp(&b.2.name))
+    });
+    filtered.truncate(36);
+
+    let items: Vec<Value> = filtered
+        .into_iter()
+        .map(|(cat, _, rec)| {
+            let unit_ex = round_unit_ex(rec.current_price);
+            let unit_div = round3(rec.current_price / div_rate);
+            let unit_chaos = if rec.chaos_price > 0.0 {
+                round2(rec.chaos_price)
+            } else {
+                round2(rec.current_price / ex_per_chaos)
+            };
+            let display_text = if !rec.text.is_empty() {
+                rec.text
+            } else {
+                rec.name.clone()
+            };
+            json!({
+                "name": rec.name,
+                "text": display_text,
+                "category": cat,
+                "unitEx": unit_ex,
+                "unitDiv": unit_div,
+                "unitChaos": unit_chaos,
+                "change7dPct": rec.change_7d_pct,
+                "sparkline7d": rec.sparkline_7d,
+                "volume": rec.volume,
+                "source": rec.source,
+                "iconUrl": rec.icon_url,
+            })
+        })
+        .collect();
+
+    json!({
+        "ok": true,
+        "league": league,
+        "divinePrice": divine_price,
+        "chaosPerDiv": chaos_per_div,
+        "updatedAt": updated_at,
+        "itemCount": item_count,
+        "category": req_cat,
+        "items": items
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lookup_currency_ex_sync_handles_core_aliases_and_live_cache() {
+        let mut cache = PriceCache::default();
+        cache.divine_price = 320.0;
+        cache.chaos_divine_price = 16.0;
+        cache.by_name.insert(
+            "orb of annulment".to_string(),
+            PriceItemRecord {
+                name: "Orb of Annulment".to_string(),
+                text: "Orb of Annulment".to_string(),
+                current_price: 27.5,
+                category_api_id: "currency".to_string(),
+                icon_url: String::new(),
+                item_id: Some(42),
+                chaos_price: 1.38,
+                divine_price: 0.0859,
+                sparkline_7d: vec![20.0, 24.0, 27.5],
+                change_7d_pct: Some(37.5),
+                volume: Some(150),
+                source: "poe2scout".to_string(),
+            },
+        );
+
+        assert_eq!(lookup_currency_ex_sync(&cache, "Exalted Orb"), Some(1.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "exalted"), Some(1.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Divine Orb"), Some(320.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "divine"), Some(320.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Chaos Orb"), Some(20.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "chaos"), Some(20.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Orb of Annulment"), Some(27.5));
+        assert_eq!(lookup_currency_ex_sync(&cache, "annul"), Some(27.5));
+        assert_eq!(lookup_currency_ex_sync(&cache, "unknown_currency"), None);
+    }
+
+    #[test]
+    fn sparkline_normalization_and_poe_ninja_merge() {
+        let logs = json!({
+            "PriceLogs": [
+                { "Price": 10.0 },
+                { "Price": 11.0 },
+                { "Price": 12.0 },
+                { "Price": 13.0 },
+                { "Price": 14.0 },
+                { "Price": 15.0 },
+                { "Price": 16.0 },
+                { "Price": 18.0 },
+                { "Price": 20.0 }
+            ]
+        });
+        let (spark, pct) = parse_price_logs(&logs);
+        assert_eq!(spark.len(), 7);
+        assert_eq!(spark[0], 10.0);
+        assert_eq!(*spark.last().unwrap(), 20.0);
+        assert_eq!(pct, Some(100.0));
+
+        // poe.ninja exchange overview (Shape A with items[] + primaryValue)
+        let ninja_payload = json!({
+            "core": { "primary": "divine" },
+            "items": [
+                { "id": "soul-core-azcapa", "name": "Soul Core of Azcapa", "image": "/gen/image/azcapa.png" }
+            ],
+            "lines": [
+                {
+                    "id": "soul-core-azcapa",
+                    "primaryValue": 0.5,
+                    "volumePrimaryValue": 85.0,
+                    "sparkline": { "data": [0.0, 2.0, 5.5, 4.0, 8.2], "totalChange": 8.2 }
+                }
+            ]
+        });
+        let parsed = parse_poe_ninja_exchange_payload(&ninja_payload, "SoulCores", 300.0, 15.0);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].name, "Soul Core of Azcapa");
+        assert_eq!(parsed[0].current_price, 150.0);
+        assert_eq!(parsed[0].change_7d_pct, Some(8.2));
+        assert_eq!(parsed[0].volume, Some(85));
+        assert_eq!(parsed[0].source, "poe.ninja");
+        assert_eq!(parsed[0].category_api_id, "soul_cores");
+
+        // Enriching existing poe2scout item preserves poe2scout price/source while adding sparkline/volume
+        let mut by_name = HashMap::new();
+        let mut by_text = HashMap::new();
+        let scout = PriceItemRecord {
+            name: "Soul Core of Azcapa".to_string(),
+            text: "Soul Core of Azcapa".to_string(),
+            current_price: 155.0,
+            category_api_id: "soul_cores".to_string(),
+            icon_url: String::new(),
+            item_id: Some(77),
+            chaos_price: 10.33,
+            divine_price: 0.5167,
+            sparkline_7d: Vec::new(),
+            change_7d_pct: None,
+            volume: None,
+            source: "poe2scout".to_string(),
+        };
+        merge_record(&mut by_name, &mut by_text, scout, false);
+        merge_record(&mut by_name, &mut by_text, parsed[0].clone(), true);
+
+        let merged = by_name.get("soul core of azcapa").unwrap();
+        assert_eq!(merged.current_price, 155.0);
+        assert_eq!(merged.source, "poe2scout");
+        assert_eq!(merged.change_7d_pct, Some(8.2));
+        assert_eq!(merged.volume, Some(85));
+        assert_eq!(merged.sparkline_7d.len(), 5);
+    }
+
+    #[test]
+    fn pricing_remediation_newest_first_logs_sub_ex_unit_precision_merge_sync_and_chaos_guard() {
+        // 1. Newest-first timestamped PriceLogs are reversed to chronological oldest->newest!
+        let newest_first = json!({
+            "PriceLogs": [
+                { "Time": "2026-04-07T00:00:00Z", "Price": 20.0 },
+                { "Time": "2026-04-05T00:00:00Z", "Price": 15.0 },
+                { "Time": "2026-04-01T00:00:00Z", "Price": 10.0 }
+            ]
+        });
+        let (spark, pct) = parse_price_logs(&newest_first);
+        assert_eq!(spark, vec![10.0, 15.0, 20.0]);
+        assert_eq!(pct, Some(100.0));
+
+        // 2. Sub-1 Ex splinter preserves 4 decimal places instead of rounding to 0.0!
+        assert!((round_unit_ex(0.004) - 0.004).abs() < 1e-6);
+        assert!((round_unit_ex(12.345) - 12.35).abs() < 1e-6);
+
+        // 3. merge_record propagates enriched sparkline/volume into BOTH by_name and by_text
+        // even when existing.text differs from incoming rec.text!
+        let mut by_name = HashMap::new();
+        let mut by_text = HashMap::new();
+        let scout_rec = PriceItemRecord {
+            name: "Headhunter".to_string(),
+            text: "Headhunter Heavy Belt".to_string(),
+            current_price: 9000.0,
+            category_api_id: "unique".to_string(),
+            icon_url: String::new(),
+            item_id: Some(99),
+            chaos_price: 600.0,
+            divine_price: 30.0,
+            sparkline_7d: Vec::new(),
+            change_7d_pct: None,
+            volume: None,
+            source: "poe2scout".to_string(),
+        };
+        let ninja_enrich = PriceItemRecord {
+            name: "Headhunter".to_string(),
+            text: "Headhunter".to_string(),
+            current_price: 8900.0,
+            category_api_id: "unique".to_string(),
+            icon_url: String::new(),
+            item_id: None,
+            chaos_price: 593.0,
+            divine_price: 29.6,
+            sparkline_7d: vec![8500.0, 9000.0],
+            change_7d_pct: Some(5.9),
+            volume: Some(42),
+            source: "poe.ninja".to_string(),
+        };
+        merge_record(&mut by_name, &mut by_text, scout_rec, false);
+        merge_record(&mut by_name, &mut by_text, ninja_enrich, true);
+
+        let via_name = by_name.get("headhunter").unwrap();
+        let via_text = by_text.get("headhunter heavy belt").unwrap();
+        assert_eq!(via_name.volume, Some(42));
+        assert_eq!(via_text.volume, Some(42));
+        assert_eq!(via_text.sparkline_7d, vec![8500.0, 9000.0]);
+        assert_eq!(via_text.change_7d_pct, Some(5.9));
+
+        // 4. lookup_currency_ex_sync guards chaos_divine_price <= 0.5 consistently
+        let mut bad_cache = PriceCache::default();
+        bad_cache.divine_price = 300.0;
+        bad_cache.chaos_divine_price = 0.01; // malformed tiny ratio
+        assert_eq!(lookup_currency_ex_sync(&bad_cache, "chaos"), Some(15.0));
+    }
 }

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "source": "omen-v7-default",
+  "updatedAt": "2026-12-21T00:00:00Z",
+  "notes": "Optional PoE 2 empirical spawn-weight overlay keyed by PoB2 modId (positive numeric weight). When empty, Omen uses exact PoB2 eligibility pools and transparently reports weightMode = 'estimated_pool'. Populating modId weights automatically upgrades odds to weightMode = 'weighted'.",
+  "weights": {}
+}

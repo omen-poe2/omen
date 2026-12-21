@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "ARC Overdrive",
-  "version": "4.0.9",
-  "identifier": "com.arcoverdrive.poe2companion",
+  "productName": "Omen",
+  "version": "7.0.0",
+  "identifier": "com.omenpoe2.companion",
   "build": {
     "frontendDist": "../ui"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "ARC Overdrive — PoE 2 Companion",
+        "title": "Omen — Path of Exile 2 Companion",
         "url": "index.html",
         "width": 1380,
         "height": 880,
@@ -20,11 +20,11 @@
         "resizable": true,
         "center": true,
         "visible": true,
-        "backgroundColor": "#0c0b0a"
+        "backgroundColor": "#080b12"
       },
       {
         "label": "overlay",
-        "title": "ARC Overdrive HUD",
+        "title": "Omen HUD",
         "url": "overlay.html",
         "width": 412,
         "height": 220,
@@ -39,9 +39,9 @@
       },
       {
         "label": "popup",
-        "title": "ARC Overdrive Price Check",
+        "title": "Omen — PoB2 Item Check",
         "url": "popup.html",
-        "width": 366,
+        "width": 430,
         "height": 340,
         "resizable": false,
         "decorations": false,
@@ -54,7 +54,7 @@
       },
       {
         "label": "whisper",
-        "title": "ARC Overdrive Trade Whisper",
+        "title": "Omen Trade Whisper",
         "url": "whisper.html",
         "width": 348,
         "height": 116,
@@ -74,21 +74,38 @@
   },
   "bundle": {
     "active": true,
+    "createUpdaterArtifacts": true,
     "targets": ["nsis", "msi"],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/icon.ico"
     ],
-    "resources": [
-      "resources/*"
-    ],
+    "resources": {
+      "resources/*": "resources/",
+      "resources/guides/*": "resources/guides/",
+      "../pob2-runtime/bundle": "pob2-runtime/bundle",
+      "../pob2-runtime/craft_weights.json": "pob2-runtime/craft_weights.json",
+      "../pob2-runtime/trade2_stats.json": "pob2-runtime/trade2_stats.json",
+      "../pob2-runtime/trade2_items.json": "pob2-runtime/trade2_items.json"
+    },
     "windows": {
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
       },
       "nsis": {
         "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/poggywoggy123/omen/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDBFNkE0NTRCNEQ2QTBDNTYKUldSV0RHcE5TMFZxRGdTUTlhWmM4UHJqK0crUkV0bzB5eTB4L1EzRWdnMzNPc1FRSDQzZWI4NnYK",
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

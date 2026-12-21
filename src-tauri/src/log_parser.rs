@@ -59,13 +59,13 @@ const BOSS_CATALOG: &[BossDef] = &[
     BossDef { key: "blackjaw", name: "Blackjaw, the Remnant", element: "Heavy Fire", tip: "Ruby Ring; roll behind triple flame cleave. Drops +10% Fire Res." },
     BossDef { key: "ignagduk", name: "Ignagduk, the Bog Witch", element: "Heavy Fire", tip: "Dodge fire spears; consume Gemrot Skull for +30 Spirit (60 total)!" },
     BossDef { key: "viper napuatzi", name: "Viper Napuatzi", element: "Heavy Chaos", tip: "Amethyst Ring/Charm; sprint/roll through spear wall gaps." },
-    BossDef { key: "doryani", name: "Doryani, Royal Thaumaturge", element: "Fire / Light / Phys", tip: "Shock with Galvanic Rounds, then melt mech phase with Shockburst Shards." },
+    BossDef { key: "doryani", name: "Doryani, Royal Thaumaturge", element: "Fire / Light / Phys", tip: "Dodge rotating laser sweeps & ground slams in mech phase; cap Fire/Lightning Res and keep sustain ready!" },
     BossDef { key: "diamora", name: "Diamora, Song of Death", element: "Cold / Phys", tip: "Break gaze line-of-sight; unlocks free Shoreline Hideout." },
     BossDef { key: "blind beast", name: "The Blind Beast", element: "Phys / Light", tip: "Stay behind flanks; drops +10% Light Res + Greater Rune." },
     BossDef { key: "yama", name: "Yama the White", element: "Cold / Phys", tip: "Dodge clone dashes; drops +2 Weapon Set Points." },
     BossDef { key: "omniphobia", name: "Omniphobia", element: "Phys / Chaos", tip: "Keep moving on leap slams; turn in to Tujen for +2 Points." },
     BossDef { key: "oriana", name: "Oriana", element: "Ele / Phys", tip: "WAIT ~30s after kill for the +2 Skill Book drop — don't portal early!" },
-    BossDef { key: "the beast", name: "The Beast", element: "All Elements", tip: "75% Ele Res + Galvanic/Shockburst burst — drops final +2 Skill Book!" },
+    BossDef { key: "the beast", name: "The Beast", element: "All Elements", tip: "Cap 75% Elemental Res & stay mobile through multi-element slams — drops final +2 Skill Book!" },
 ];
 
 static RE_TS: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2})").unwrap());
@@ -77,7 +77,6 @@ static RE_LOADING: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[LOADING SCREEN\]\s*
 static RE_SCENE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[SCENE\]\s+Set Source \[([^\]]+)\]").unwrap());
 static RE_IGNORE_ZONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^(login|character|loading|splash|\(null\)|\(unknown\)|act\s*\d+|world\s*map)$").unwrap());
 static RE_LEVEL: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+([^\s:(]+)\s*\(([^)]+)\)\s+is now level (\d+)").unwrap());
-static RE_MERC_CLASS: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)Mercenary|Gemling|Witchhunter|Tactician").unwrap());
 static RE_ACH: Lazy<Regex> = Lazy::new(|| Regex::new(r"Achi(?:e)?vement stored:\s*([^\r\n]+)").unwrap());
 static RE_RECV: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+(?:You have|([^\s:]+) has)\s+received ([^.\r\n]+)").unwrap());
 static RE_RECV_PASSIVES: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d+)\s+Passive Skill Points?").unwrap());
@@ -94,6 +93,38 @@ pub fn is_town_zone(zone: &str) -> bool {
     TOWN_PATTERNS.iter().any(|t| zl == *t || zl.contains(t))
 }
 
+/// Detects whether a PoE 2 zone transition represents an Endgame Map / Pinnacle instance
+/// (`area_level >= 65` non-town/non-hideout/non-campaign hub, or Endgame/Map/Tower/Citadel/Breach/Simulacrum area code).
+pub fn is_endgame_map_area(zone: &str, area_code: &str, area_level: Option<i32>) -> bool {
+    let z = zone.trim();
+    if z.is_empty() || is_town_zone(z) {
+        return false;
+    }
+    let code_lo = area_code.trim().to_ascii_lowercase();
+    if code_lo.ends_with("_town") || code_lo.starts_with("hideout") {
+        return false;
+    }
+    if code_lo.starts_with("map")
+        || code_lo.starts_with("endgame")
+        || code_lo.starts_with("tower")
+        || code_lo.starts_with("citadel")
+        || code_lo.starts_with("breach")
+        || code_lo.starts_with("simulacrum")
+    {
+        return true;
+    }
+    if area_level.unwrap_or(0) >= 65 {
+        let zl = z.to_ascii_lowercase();
+        let is_hub = zl.contains("encampment")
+            || zl.contains("caravan")
+            || zl.contains("hideout")
+            || zl.contains("refuge")
+            || zl == "kingsmarch";
+        return !is_hub;
+    }
+    false
+}
+
 fn act_from_area_code(code: &str) -> Option<&'static str> {
     if code.starts_with("G1_") { Some("Act 1") }
     else if code.starts_with("G2_") { Some("Act 2") }
@@ -101,7 +132,15 @@ fn act_from_area_code(code: &str) -> Option<&'static str> {
     else if code.starts_with("G4_") { Some("Act 4") }
     else if code.starts_with("G5_") { Some("Act 5") }
     else if code.starts_with("G6_") { Some("Act 6") }
-    else if code.starts_with("Endgame") || code.starts_with("Map") { Some("Endgame") }
+    else if code.starts_with("Endgame")
+        || code.starts_with("Map")
+        || code.starts_with("Tower")
+        || code.starts_with("Citadel")
+        || code.starts_with("Breach")
+        || code.starts_with("Simulacrum")
+    {
+        Some("Endgame")
+    }
     else { None }
 }
 
@@ -267,7 +306,14 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
     if text.is_empty() {
         return false;
     }
+    let active_guide = rt.active_guide_clone();
+    let default_map_cost_ex = rt
+        .config
+        .read()
+        .map(|c| c.default_map_cost_ex)
+        .unwrap_or(2.0);
     let mut changed = false;
+    let mut ledger_dirty = false;
     let mut ctx = match rt.parser_ctx.lock() {
         Ok(g) => g,
         Err(_) => return false,
@@ -348,6 +394,18 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         ctx.active_combat_accum_sec += elapsed;
                     }
                     ctx.active_combat_paused = true;
+                    if entering_town && !is_backfill {
+                        if let Ok(mut ledger) = rt.session_ledger.write() {
+                            if ledger.on_map_ended(
+                                &ctx.active_combat_tile_hash,
+                                ctx.active_combat_accum_sec,
+                                ctx.active_combat_deaths,
+                                now_ms,
+                            ) {
+                                ledger_dirty = true;
+                            }
+                        }
+                    }
                 }
 
                 let mut same_inst = false;
@@ -361,7 +419,63 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         same_inst = true;
                         ctx.instance_resumed_at = now_utc;
                         ctx.active_combat_paused = false;
+                        if !ctx.active_combat_area_code.is_empty() {
+                            live.location.area_code = ctx.active_combat_area_code.clone();
+                        }
+                        if ctx.active_combat_area_level.is_some() {
+                            live.location.area_level = ctx.active_combat_area_level;
+                        }
+                        if !is_backfill
+                            && is_endgame_map_area(
+                                &zn,
+                                &ctx.active_combat_area_code,
+                                ctx.active_combat_area_level,
+                            )
+                        {
+                            if let Ok(mut ledger) = rt.session_ledger.write() {
+                                let _ = ledger.on_map_entered(
+                                    &zn,
+                                    &ctx.active_combat_area_code,
+                                    ctx.active_combat_area_level,
+                                    &th,
+                                    default_map_cost_ex,
+                                    now_ms,
+                                );
+                                ledger_dirty = true;
+                            }
+                        }
                     } else {
+                        let prev_endgame_meta = if !is_backfill && !ctx.active_combat_zone.is_empty()
+                        {
+                            let mut meta: Option<(u64, bool, Option<u8>, f64, f64)> = None;
+                            if let Ok(mut ledger) = rt.session_ledger.write() {
+                                if ledger.on_map_ended(
+                                    &ctx.active_combat_tile_hash,
+                                    ctx.active_combat_accum_sec,
+                                    ctx.active_combat_deaths,
+                                    now_ms,
+                                ) {
+                                    ledger_dirty = true;
+                                }
+                                if let Some(run) = ledger.runs.iter().rev().find(|r| {
+                                    (!ctx.active_combat_tile_hash.is_empty()
+                                        && r.tile_hash == ctx.active_combat_tile_hash)
+                                        || r.zone.eq_ignore_ascii_case(&ctx.active_combat_zone)
+                                }) {
+                                    meta = Some((
+                                        run.id,
+                                        run.is_endgame_map,
+                                        run.waystone_tier,
+                                        run.cost_ex,
+                                        run.loot_ex,
+                                    ));
+                                }
+                            }
+                            meta
+                        } else {
+                            None
+                        };
+
                         if !is_backfill
                             && !ctx.active_combat_zone.is_empty()
                             && ctx.active_combat_accum_sec >= 8
@@ -371,14 +485,39 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                             } else {
                                 Local::now().format("%H:%M:%S").to_string()
                             };
+                            let fallback_endgame = is_endgame_map_area(
+                                &ctx.active_combat_zone,
+                                &ctx.active_combat_area_code,
+                                ctx.active_combat_area_level,
+                            );
+                            let fallback_tier = ctx.active_combat_area_level.and_then(|al| {
+                                if fallback_endgame && al >= 65 {
+                                    Some((al - 64).clamp(1, 16) as u8)
+                                } else {
+                                    None
+                                }
+                            });
+                            let (run_id, is_endgame_map, waystone_tier, cost_ex, loot_ex) =
+                                prev_endgame_meta.unwrap_or((
+                                    0,
+                                    fallback_endgame,
+                                    fallback_tier,
+                                    0.0,
+                                    0.0,
+                                ));
                             live.recent_runs.insert(
                                 0,
                                 RunRecord {
+                                    id: run_id,
                                     zone: ctx.active_combat_zone.clone(),
                                     area_level: ctx.active_combat_area_level,
                                     duration_sec: ctx.active_combat_accum_sec,
                                     deaths: ctx.active_combat_deaths,
                                     ended_at,
+                                    is_endgame_map,
+                                    waystone_tier,
+                                    cost_ex,
+                                    loot_ex,
                                 },
                             );
                             live.recent_runs.truncate(15);
@@ -386,11 +525,32 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         }
                         ctx.active_combat_tile_hash = th;
                         ctx.active_combat_zone = zn.clone();
+                        ctx.active_combat_area_code = live.location.area_code.clone();
                         ctx.active_combat_area_level = live.location.area_level;
                         ctx.active_combat_accum_sec = 0;
                         ctx.active_combat_deaths = 0;
                         ctx.instance_resumed_at = now_utc;
                         ctx.active_combat_paused = false;
+
+                        if !is_backfill
+                            && is_endgame_map_area(
+                                &zn,
+                                &live.location.area_code,
+                                live.location.area_level,
+                            )
+                        {
+                            if let Ok(mut ledger) = rt.session_ledger.write() {
+                                let _ = ledger.on_map_entered(
+                                    &zn,
+                                    &live.location.area_code,
+                                    live.location.area_level,
+                                    &ctx.active_combat_tile_hash,
+                                    default_map_cost_ex,
+                                    now_ms,
+                                );
+                                ledger_dirty = true;
+                            }
+                        }
                     }
                     ctx.visited_combat_zones.insert(zn.to_lowercase());
                 }
@@ -427,6 +587,21 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 }
                 if !entering_town {
                     live.location.last_combat_zone = zn.clone();
+                    if !is_backfill && hud.scan_mode {
+                        hud.scan_mode = false;
+                        hud.toast_text = "Scan Mode auto-paused in combat zone".to_string();
+                        hud.toast_color = "#F5B942".to_string();
+                        hud.toast_expires_at = now_ms + 4500;
+                        hud.force_visible_until = hud.force_visible_until.max(now_ms + 4500);
+                        rt.sweep_last_capture_ms.store(0, Ordering::SeqCst);
+                        if let Ok(mut q) = rt.pending_actions.lock() {
+                            q.push(serde_json::json!({
+                                "action": "set_scan_mode",
+                                "value": false,
+                                "ts": now_ms
+                            }));
+                        }
+                    }
                 }
                 live.recent_zones.retain(|z| z != &zn);
                 live.recent_zones.insert(0, zn.clone());
@@ -454,14 +629,14 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
             continue;
         }
 
-        // Level-up detection
+        // Level-up detection (multi-class: auto-detect any PoE 2 class not already seen as a co-op partner!)
         if let Some(c) = RE_LEVEL.captures(raw) {
             let who = c[1].to_string();
             let cls = c[2].to_string();
             if let Ok(new_lvl) = c[3].parse::<i32>() {
                 let wanted = live.character.name.clone();
                 let is_self = (!wanted.is_empty() && who.eq_ignore_ascii_case(&wanted))
-                    || (wanted.is_empty() && RE_MERC_CLASS.is_match(&cls));
+                    || (wanted.is_empty() && !live.coop_partners.contains_key(&who));
                 if is_self {
                     let prev_lvl = live.character.level;
                     live.character.name = who.clone();
@@ -480,22 +655,32 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                     }
                     if !is_backfill && new_lvl > prev_lvl {
                         live.character.vendor_check_pending = true;
-                        let ms_body = match new_lvl {
-                            14 => "Cut Rapid Shot + Galvanic Rounds (Tier 5 Uncut Gem) — see Gems tab!",
-                            18 => "Wind Dancer unlocked (30 Spirit) — see Gems tab!",
-                            22 => "Ready for Trial of the Sekhemas (1st Ascendancy) + Streamlined Rounds — see Gems tab!",
-                            26 => "Combat Frenzy unlocked (30 Spirit) — see Gems tab!",
-                            31 => "Cut Shockburst Shards (Tier 9 Uncut Gem, bind E) — boss melter! See Gems tab.",
-                            35 => "New supports: Nimble Reload (Shockburst) + Culling Strike + Death Rush ring — see Gems tab!",
-                            41 => "Cut Emergency Reload (bind R) + Second Wind — boss burst! See Gems tab.",
-                            45 => "Tier II supports unlocked (Rapid Attacks II + Ammo Conservation II) — see Gems tab!",
-                            55 => "3rd Trial (Essence of Virtue) + Rapid Attacks II on Shockburst — see Gems tab!",
-                            58 => "Cut Charge Regulation (120 Spirit Overdrive) — see Gems tab!",
-                            65 => "Endgame Tier III supports + Weapon Lock + Falcon Technique anoint — see Gems tab!",
-                            _ => "Town vendors refreshed! Press F10 -> Ctrl+F -> Ctrl+V.",
-                        };
-                        hud.milestone_title = format!("Level {} Reached (+1 Skill Point)", new_lvl);
-                        hud.milestone_body = ms_body.to_string();
+                        if let Some(ms) = active_guide
+                            .as_ref()
+                            .and_then(|g| g.milestone_for_level(new_lvl))
+                        {
+                            hud.milestone_title = if !ms.title.trim().is_empty() {
+                                format!("Level {} — {}", new_lvl, ms.title.trim())
+                            } else {
+                                format!("Level {} Reached (+1 Skill Point)", new_lvl)
+                            };
+                            hud.milestone_body = ms.body.clone();
+                        } else {
+                            let ms_body = match new_lvl {
+                                14 => "Tier 5 Uncut Skill Gems unlocked + check Act 1 Freythorn (+30 Spirit Skull) — vendors refreshed (F10)!",
+                                22 => "Ready for Trial of the Sekhemas (1st Ascendancy) + Tier 7 Uncut Gems — vendors refreshed (F10)!",
+                                31 => "Tier 9 Uncut Skill Gems + Act 3 Azak Bog (+30 Spirit = 60 total) — vendors refreshed (F10)!",
+                                38 => "Ready for Trial of Chaos (2nd Ascendancy) + Tier 3 Supports — vendors refreshed (F10)!",
+                                45 => "Tier 4 Supports unlocked (watch Mana/Spirit cost multipliers!) — vendors refreshed (F10)!",
+                                52 => "Mid-campaign gear spike: check Resistance caps, upgraded bases & vendors (F10)!",
+                                55 => "3rd Ascendancy Trial + Act 5 Blighted Crypt (+40 Spirit = 100 total) — vendors refreshed (F10)!",
+                                65 => "Endgame Maps & Tier 5 Supports (-60% Ele Res penalty!) — verify capped Res & Max Hit in PoB2 Calc!",
+                                _ => "Town vendors refreshed! Press F10 -> Ctrl+F -> Ctrl+V.",
+                            };
+                            hud.milestone_title =
+                                format!("Level {} Reached (+1 Skill Point)", new_lvl);
+                            hud.milestone_body = ms_body.to_string();
+                        }
                         hud.milestone_expires_at = now_ms + 11_000;
                     }
                     push_event(
@@ -545,9 +730,9 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 } else if al.contains("candlemass") {
                     add_auto_checked_bonus(&mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
                 } else if al.contains("frascend1") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a2_asc1", "1st Ascendancy (Gemling 2/8)", log_ts, is_backfill);
+                    add_auto_checked_bonus(&mut live, &mut hud, "a2_asc1", "1st Ascendancy (2/8)", log_ts, is_backfill);
                 } else if al.contains("frascend2") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a3_asc2", "2nd Ascendancy (Gemling 4/8)", log_ts, is_backfill);
+                    add_auto_checked_bonus(&mut live, &mut hud, "a3_asc2", "2nd Ascendancy (4/8)", log_ts, is_backfill);
                 }
                 changed = true;
             }
@@ -655,6 +840,14 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                     if let Some(ref mut b) = live.boss_encounter {
                         b.deaths += 1;
                     }
+                    if let Ok(mut ledger) = rt.session_ledger.write() {
+                        if let Some(aid) = ledger.active_run_id {
+                            if let Some(run) = ledger.runs.iter_mut().rev().find(|r| r.id == aid) {
+                                run.deaths = ctx.active_combat_deaths;
+                                ledger_dirty = true;
+                            }
+                        }
+                    }
                 }
                 let act_k = ctx.current_act_key.clone();
                 let cur_lvl = live.character.level;
@@ -708,9 +901,28 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
             live.recent_whispers.insert(0, w_entry.clone());
             live.recent_whispers.truncate(15);
             if !is_backfill {
+                let seq = rt.whisper_seq.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
                 if let Ok(mut aw) = rt.active_whisper.write() {
-                    let seq = aw.as_ref().map(|(s, _)| s + 1).unwrap_or(1);
-                    *aw = Some((seq, w_entry));
+                    *aw = Some((seq, w_entry.clone()));
+                }
+                if let Ok(mut wq) = rt.whisper_queue.lock() {
+                    let is_dup = wq.iter().any(|v| {
+                        v["from"].as_str() == Some(w_entry.from.as_str())
+                            && v["message"].as_str() == Some(w_entry.message.as_str())
+                            && v["ts"].as_str() == Some(w_entry.ts.as_str())
+                    });
+                    if !is_dup {
+                        wq.push(serde_json::json!({
+                            "seq": seq,
+                            "ts": w_entry.ts,
+                            "from": w_entry.from,
+                            "message": w_entry.message,
+                            "isTrade": w_entry.is_trade,
+                        }));
+                        while wq.len() > 25 {
+                            wq.remove(0);
+                        }
+                    }
                 }
                 push_event(&mut live.recent_events, "whisper", format!("From {}: {}", from_who, w_msg), log_ts);
                 let short = if w_msg.chars().count() > 85 {
@@ -819,6 +1031,13 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
         }
     }
 
+    drop(hud);
+    drop(live);
+    drop(ctx);
+    if ledger_dirty {
+        rt.save_session_ledger();
+    }
+
     changed
 }
 
@@ -828,39 +1047,102 @@ fn quick_hash(s: &str) -> String {
     format!("{}_{}", s.len(), h.finish())
 }
 
-/// Lock-free Win32 clipboard sequence check — ONLY captures text starting with "Item Class:"
-pub fn poll_clipboard(rt: &AppRuntime) -> bool {
-    let seq = win32_bridge::clipboard_sequence_number();
-    {
-        let ctx = match rt.parser_ctx.lock() {
-            Ok(g) => g,
-            Err(_) => return false,
-        };
-        if seq == ctx.last_clip_seq {
-            return false;
+fn record_sweep_event(rt: &AppRuntime, ev: serde_json::Value) {
+    if let Ok(mut le) = rt.sweep_last_event.lock() {
+        *le = Some(ev);
+    }
+}
+
+fn is_gem_clipboard_text(cleaned: &str) -> bool {
+    for line in cleaned.lines().take(8) {
+        let lo = line.trim().to_ascii_lowercase();
+        if lo.starts_with("----") {
+            break;
+        }
+        if lo == "rarity: gem" || (lo.starts_with("item class:") && lo.contains("gem")) {
+            return true;
         }
     }
-    let txt = win32_bridge::try_get_clipboard_text();
-    let item_txt = {
+    false
+}
+
+/// Processes a single clipboard text snapshot synchronously:
+/// 1. Detects PoB2 URLs / share codes for non-intrusive 1-click UI import banner (never overwrites!)
+/// 2. Strips PoE 2's unusable-item warning line before parsing
+/// 3. When `hud.scan_mode` is ON, runs Rust-owned FIFO F6 Guided Sweep intake (gems + gear + dup/error feedback + 400ms debounced recalc!)
+/// 4. When `hud.scan_mode` is OFF, queues PoE 2 items for Compare Mode in the UI
+pub fn process_clipboard_text(rt: &AppRuntime, raw_text: &str) -> bool {
+    if raw_text.trim().is_empty() {
+        return false;
+    }
+
+    // 1. Non-intrusive PoB2 build URL / share code detection (NEVER silently overwrite live.pob_import!)
+    if let Some(candidate) = crate::pob::detect_pob_clipboard_candidate(raw_text) {
+        let resolved_site = crate::pob::normalize_build_site_url(&candidate);
+        let (kind, preview, site_name) = if let Some(ref rs) = resolved_site {
+            ("url", candidate.clone(), Some(rs.site.clone()))
+        } else {
+            let prefix: String = candidate.chars().take(40).collect();
+            (
+                "shareCode",
+                format!("{}… ({} chars)", prefix, candidate.len()),
+                None,
+            )
+        };
+        if let Ok(mut slot) = rt.clipboard_pob_candidate.lock() {
+            *slot = Some(serde_json::json!({
+                "detectedAt": Utc::now().to_rfc3339(),
+                "preview": preview,
+                "raw": candidate,
+                "kind": kind,
+                "site": site_name,
+            }));
+        }
+        return false;
+    }
+
+    // 2. Strip PoE 2's "You cannot use this item. Its stats will be ignored" warning line BEFORE parsing
+    let cleaned = crate::http_api::strip_unusable_warning(raw_text);
+    if !cleaned.trim_start().starts_with("Item Class:") {
+        return false;
+    }
+
+    let scan_mode = rt.hud.read().map(|h| h.scan_mode).unwrap_or(false);
+    let now_ms = AppRuntime::now_ms();
+
+    // 3. Deduplication check (respecting F6 reset flag & emitting "dup" event during F6 Scan Mode!)
+    {
         let mut ctx = match rt.parser_ctx.lock() {
             Ok(g) => g,
             Err(_) => return false,
         };
-        ctx.last_clip_seq = seq;
-        match txt {
-            Some(t) if t.starts_with("Item Class:") => {
-                let h = quick_hash(&t);
-                if h == ctx.last_state_clip_hash {
-                    return false;
-                }
-                ctx.last_state_clip_hash = h;
-                t
-            }
-            _ => return false,
+        if rt.clip_hash_reset_pending.swap(false, Ordering::SeqCst) {
+            ctx.last_state_clip_hash.clear();
         }
-    };
+        let h = quick_hash(&cleaned);
+        if h == ctx.last_state_clip_hash {
+            drop(ctx);
+            if scan_mode {
+                let seq = rt.sweep_seq.fetch_add(1, Ordering::SeqCst) + 1;
+                let title = crate::http_api::quick_item_title(&cleaned);
+                record_sweep_event(
+                    rt,
+                    serde_json::json!({
+                        "seq": seq,
+                        "kind": "dup",
+                        "label": "Already scanned",
+                        "message": format!("Already scanned: {}", title),
+                        "itemName": title,
+                        "ts": now_ms,
+                    }),
+                );
+            }
+            return false;
+        }
+        ctx.last_state_clip_hash = h;
+    }
 
-    let summary: String = item_txt
+    let summary: String = cleaned
         .lines()
         .map(|l| l.trim())
         .filter(|l| !l.is_empty())
@@ -871,21 +1153,403 @@ pub fn poll_clipboard(rt: &AppRuntime) -> bool {
     let entry = ClipboardEntry {
         captured_at: Utc::now().to_rfc3339(),
         summary: summary.clone(),
-        raw: item_txt.clone(),
+        raw: cleaned.clone(),
     };
 
     if let Ok(mut live) = rt.live.write() {
         live.last_clipboard_item = Some(entry.clone());
-        live.recent_clipboard_items.retain(|e| e.raw != item_txt);
+        live.recent_clipboard_items.retain(|e| e.raw != cleaned);
         live.recent_clipboard_items.insert(0, entry);
         live.recent_clipboard_items.truncate(14);
-        push_event(&mut live.recent_events, "clipboard", format!("Ctrl+C: {}", summary), "");
+        push_event(
+            &mut live.recent_events,
+            "clipboard",
+            format!("Ctrl+C: {}", summary),
+            "",
+        );
     }
-    if let Ok(mut q) = rt.browser_clip_queue.lock() {
-        q.push(item_txt);
+
+    if scan_mode {
+        let seq = rt.sweep_seq.fetch_add(1, Ordering::SeqCst) + 1;
+        if is_gem_clipboard_text(&cleaned) {
+            match crate::http_api::ingest_gem_sync(rt, &cleaned, None, None, false) {
+                Ok(out) => {
+                    let kind = if out.is_support { "support" } else { "skill" };
+                    let msg = if out.is_support {
+                        format!(
+                            "Linked {} -> {} ({} gems)",
+                            out.name, out.target_group_name, out.group_gem_count
+                        )
+                    } else if out.socket_count > 0 {
+                        format!(
+                            "Scanned {} Lv{} ({} sockets)",
+                            out.name, out.level, out.socket_count
+                        )
+                    } else {
+                        format!("Scanned {} Lv{}", out.name, out.level)
+                    };
+                    record_sweep_event(
+                        rt,
+                        serde_json::json!({
+                            "seq": seq,
+                            "kind": kind,
+                            "label": out.name,
+                            "message": msg,
+                            "groupIndex": out.group_index,
+                            "targetGroupName": out.target_group_name,
+                            "ts": now_ms,
+                        }),
+                    );
+                    rt.sweep_recalc_pending.store(true, Ordering::SeqCst);
+                    rt.sweep_last_capture_ms
+                        .store(now_ms.max(0) as u64, Ordering::SeqCst);
+                }
+                Err(err_msg) => {
+                    record_sweep_event(
+                        rt,
+                        serde_json::json!({
+                            "seq": seq,
+                            "kind": "error",
+                            "label": "Gem rejected",
+                            "message": err_msg.clone(),
+                            "ts": now_ms,
+                        }),
+                    );
+                    if let Ok(mut hud) = rt.hud.write() {
+                        hud.toast_text = err_msg;
+                        hud.toast_color = "#F87171".to_string();
+                        hud.toast_expires_at = now_ms + 3800;
+                        hud.force_visible_until = hud.force_visible_until.max(now_ms + 3800);
+                    }
+                }
+            }
+        } else if crate::http_api::detect_equippable_slot_class(&cleaned).is_some() {
+            match crate::http_api::equip_gear_sync(rt, Some(&cleaned), None, false, true) {
+                Ok(out) => {
+                    let msg = format!("Equipped {} -> {}", out.item_name, out.slot);
+                    record_sweep_event(
+                        rt,
+                        serde_json::json!({
+                            "seq": seq,
+                            "kind": "gear",
+                            "slot": out.slot,
+                            "label": format!("{} -> {}", out.item_name, out.slot),
+                            "message": msg,
+                            "itemName": out.item_name,
+                            "ts": now_ms,
+                        }),
+                    );
+                    if let Ok(mut hud) = rt.hud.write() {
+                        hud.toast_text = format!("Scanned {} -> {}", out.item_name, out.slot);
+                        hud.toast_color = "#62ab7a".to_string();
+                        hud.toast_expires_at = now_ms + 3200;
+                        hud.force_visible_until = hud.force_visible_until.max(now_ms + 3200);
+                    }
+                    rt.sweep_recalc_pending.store(true, Ordering::SeqCst);
+                    rt.sweep_last_capture_ms
+                        .store(now_ms.max(0) as u64, Ordering::SeqCst);
+                }
+                Err(err_msg) => {
+                    record_sweep_event(
+                        rt,
+                        serde_json::json!({
+                            "seq": seq,
+                            "kind": "error",
+                            "label": "Equip failed",
+                            "message": err_msg,
+                            "ts": now_ms,
+                        }),
+                    );
+                }
+            }
+        } else {
+            let title = crate::http_api::quick_item_title(&cleaned);
+            record_sweep_event(
+                rt,
+                serde_json::json!({
+                    "seq": seq,
+                    "kind": "error",
+                    "label": "Not equippable",
+                    "message": format!("Skipped non-gear: {}", title),
+                    "ts": now_ms,
+                }),
+            );
+        }
+    } else if let Ok(mut q) = rt.browser_clip_queue.lock() {
+        q.push(cleaned);
         if q.len() > 20 {
             q.remove(0);
         }
     }
     true
+}
+
+/// Lock-free Win32 clipboard sequence check — captures PoE 2 items/gems AND PoB2 URLs/share codes.
+/// Suppresses clipboard writes triggered by Ctrl+D PricePopup (H4 fix) so F6 Scan Mode never auto-equips ground drops!
+pub fn poll_clipboard(rt: &AppRuntime) -> bool {
+    if rt.ctrl_d_in_flight.load(std::sync::atomic::Ordering::SeqCst) {
+        return false;
+    }
+    let seq = win32_bridge::clipboard_sequence_number();
+    let ctrl_d_seq = rt.last_ctrl_d_clip_seq.load(std::sync::atomic::Ordering::SeqCst);
+    if ctrl_d_seq != 0 && seq == ctrl_d_seq {
+        if let Ok(mut ctx) = rt.parser_ctx.lock() {
+            ctx.last_clip_seq = seq;
+        }
+        return false;
+    }
+    {
+        let mut ctx = match rt.parser_ctx.lock() {
+            Ok(g) => g,
+            Err(_) => return false,
+        };
+        if seq == ctx.last_clip_seq {
+            if rt.clip_hash_reset_pending.swap(false, Ordering::SeqCst) {
+                ctx.last_state_clip_hash.clear();
+            }
+            return false;
+        }
+        ctx.last_clip_seq = seq;
+    }
+    let Some(txt) = win32_bridge::try_get_clipboard_text() else {
+        return false;
+    };
+    process_clipboard_text(rt, &txt)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pob_engine::PoBEngineHandle;
+    use crate::state::{AppConfig, AppPaths, HudState, LiveState, LogParserContext, PriceCache};
+    use once_cell::sync::OnceCell;
+    use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize};
+    use std::sync::{Mutex, RwLock};
+
+    fn make_test_runtime(tag: &str) -> (AppRuntime, std::path::PathBuf) {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "omen-log-parser-{}-{}",
+            tag,
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&tmp_dir);
+        let rt = AppRuntime {
+            paths: AppPaths {
+                app_data_dir: tmp_dir.clone(),
+                resource_dir: tmp_dir.clone(),
+                poe2_docs_dir: tmp_dir.clone(),
+                build_planner_dir: tmp_dir.clone(),
+                ini_path: tmp_dir.join("ini"),
+                overrides_path: tmp_dir.join("overrides.json"),
+                config_path: tmp_dir.join("config.json"),
+                state_path: tmp_dir.join("state.json"),
+            },
+            client_log: RwLock::new(None),
+            config: RwLock::new(AppConfig::default()),
+            live: RwLock::new(LiveState::default()),
+            hud: RwLock::new(HudState::default()),
+            price_cache: RwLock::new(PriceCache::default()),
+            pending_actions: Mutex::new(Vec::new()),
+            browser_clip_queue: Mutex::new(Vec::new()),
+            parser_ctx: Mutex::new(LogParserContext::default()),
+            last_written_sig: Mutex::new(String::new()),
+            regex_index: AtomicUsize::new(0),
+            api_port: AtomicU16::new(8765),
+            last_browser_hud_ms: AtomicI64::new(0),
+            popup_item_raw: RwLock::new(None),
+            active_whisper: RwLock::new(None),
+            whisper_seq: AtomicU64::new(0),
+            ctrl_d_in_flight: AtomicBool::new(false),
+            last_ctrl_d_clip_seq: AtomicU32::new(0),
+            node_names: OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: PoBEngineHandle::spawn(Some(tmp_dir.join("nonexistent-bundle"))),
+            pob_config: RwLock::new(None),
+            tree_atlas_cache: RwLock::new(None),
+            last_scanned_skill_group: RwLock::new(None),
+            fresh_skill_scan: AtomicBool::new(false),
+            state_rev: AtomicU64::new(0),
+            sweep_seq: AtomicU64::new(0),
+            sweep_last_event: Mutex::new(None),
+            sweep_recalc_pending: AtomicBool::new(false),
+            sweep_last_capture_ms: AtomicU64::new(0),
+            clipboard_pob_candidate: Mutex::new(None),
+            whisper_queue: Mutex::new(Vec::new()),
+            active_league_cache: RwLock::new(None),
+            oauth_pending_login: Mutex::new(None),
+            pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new_custom_only()),
+            clip_hash_reset_pending: AtomicBool::new(false),
+            sweep_ring_toggle: AtomicBool::new(false),
+            last_scanned_skill_sockets: AtomicU32::new(0),
+            session_ledger: RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: Mutex::new(crate::chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: AtomicI64::new(0),
+            sweep_charm_cursor: AtomicUsize::new(0),
+            sweep_jewel_cursor: AtomicUsize::new(0),
+        };
+        (rt, tmp_dir)
+    }
+
+    #[test]
+    fn endgame_map_detection_and_roi_client_txt_hooks() {
+        assert!(!is_endgame_map_area("Clearfell Encampment", "G1_town", Some(1)));
+        assert!(!is_endgame_map_area("Shoreline Hideout", "HideoutShoreline", Some(68)));
+        assert!(!is_endgame_map_area("Ziggurat Refuge", "G3_town", Some(65)));
+        assert!(!is_endgame_map_area("Ogham Farmlands", "G1_5", Some(12)));
+        assert!(is_endgame_map_area("Crypt", "MapCrypt", Some(79)));
+        assert!(is_endgame_map_area("Lost Tower", "TowerRuins", Some(70)));
+        assert!(is_endgame_map_area("Copper Citadel", "CitadelCopper", Some(80)));
+        assert!(is_endgame_map_area("Twisted Domain", "BreachDomain", Some(82)));
+        assert!(is_endgame_map_area("Simulacrum", "Simulacrum1", Some(75)));
+        assert!(is_endgame_map_area("Savannah", "EndgameSavannah", Some(79)));
+
+        let (rt, tmp) = make_test_runtime("roi");
+        // Enter T15 Crypt map (area level 79 -> T15)
+        let log_enter = concat!(
+            "2026/12/21 14:00:00 100 [INFO Client 1] Generating level 79 area \"MapCrypt\" with seed 123\n",
+            "2026/12/21 14:00:00 101 [INFO Client 1] Tile hash: 555111\n",
+            "2026/12/21 14:00:01 102 [INFO Client 1] : You have entered Crypt.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_enter, false));
+        {
+            let ledger = rt.session_ledger.read().unwrap();
+            assert_eq!(ledger.runs.len(), 1);
+            assert!(ledger.runs[0].is_endgame_map);
+            assert_eq!(ledger.runs[0].waystone_tier, Some(15));
+            assert_eq!(ledger.runs[0].cost_ex, 2.0);
+            assert!(ledger.runs[0].active);
+        }
+
+        // Portal to Hideout -> pauses/ends run without creating a 2nd run
+        let log_hideout = concat!(
+            "2026/12/21 14:02:00 200 [INFO Client 1] Generating level 65 area \"HideoutShoreline\" with seed 456\n",
+            "2026/12/21 14:02:01 201 [INFO Client 1] : You have entered Shoreline Hideout.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_hideout, false));
+        assert!(!rt.session_ledger.read().unwrap().runs[0].active);
+
+        // Re-enter SAME Crypt instance (same tile hash) -> resumes run 1 without double-charging!
+        assert!(update_state_from_log_text(&rt, log_enter, false));
+        {
+            let ledger = rt.session_ledger.read().unwrap();
+            assert_eq!(ledger.runs.len(), 1);
+            assert!(ledger.runs[0].active);
+            assert_eq!(ledger.runs[0].cost_ex, 2.0);
+        }
+
+        // Simulate >= 8s elapsed and transition to next T16 map
+        rt.parser_ctx.lock().unwrap().active_combat_accum_sec = 145;
+        let log_next = concat!(
+            "2026/12/21 14:05:00 300 [INFO Client 1] Generating level 80 area \"MapSavannah\" with seed 789\n",
+            "2026/12/21 14:05:00 301 [INFO Client 1] Tile hash: 999222\n",
+            "2026/12/21 14:05:01 302 [INFO Client 1] : You have entered Savannah.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_next, false));
+        {
+            let live = rt.live.read().unwrap();
+            assert_eq!(live.recent_runs.len(), 1);
+            assert_eq!(live.recent_runs[0].zone, "Crypt");
+            assert!(live.recent_runs[0].is_endgame_map);
+            assert_eq!(live.recent_runs[0].waystone_tier, Some(15));
+            assert_eq!(live.recent_runs[0].cost_ex, 2.0);
+            assert!(live.recent_runs[0].id >= 1);
+        }
+        assert!(crate::paths::ledger_path(&rt.paths).is_file());
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn portal_reentry_without_generating_level_resumes_active_map_run() {
+        let (rt, tmp) = make_test_runtime("portal-reentry");
+
+        // 1. Initial entry into T15 Crypt map (emits Generating level + Tile hash + You have entered)
+        let log_enter = concat!(
+            "2026/12/21 15:00:00 100 [INFO Client 1] Generating level 79 area \"MapCrypt\" with seed 123\n",
+            "2026/12/21 15:00:00 101 [INFO Client 1] Tile hash: 777888\n",
+            "2026/12/21 15:00:01 102 [INFO Client 1] : You have entered Crypt.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_enter, false));
+        let run_id = {
+            let ledger = rt.session_ledger.read().unwrap();
+            assert_eq!(ledger.runs.len(), 1);
+            assert!(ledger.runs[0].active);
+            assert_eq!(ledger.active_run_id, Some(ledger.runs[0].id));
+            assert_eq!(ledger.runs[0].waystone_tier, Some(15));
+            assert_eq!(ledger.runs[0].cost_ex, 2.0);
+            ledger.runs[0].id
+        };
+
+        // 2. Portal to Hideout (overwrites live.location.area_code to HideoutShoreline & pauses run)
+        let log_hideout = concat!(
+            "2026/12/21 15:01:30 200 [INFO Client 1] Generating level 65 area \"HideoutShoreline\" with seed 456\n",
+            "2026/12/21 15:01:31 201 [INFO Client 1] : You have entered Shoreline Hideout.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_hideout, false));
+        assert_eq!(rt.live.read().unwrap().location.area_code, "HideoutShoreline");
+        {
+            let ledger = rt.session_ledger.read().unwrap();
+            assert!(!ledger.runs[0].active);
+            assert_eq!(ledger.active_run_id, None);
+        }
+
+        // 3. Re-enter portal into EXISTING Crypt instance WITHOUT a new "Generating level" line
+        let log_portal_reentry = concat!(
+            "2026/12/21 15:02:00 300 [INFO Client 1] Tile hash: 777888\n",
+            "2026/12/21 15:02:01 301 [INFO Client 1] : You have entered Crypt.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_portal_reentry, false));
+        {
+            let ledger = rt.session_ledger.read().unwrap();
+            assert_eq!(ledger.runs.len(), 1, "Portal re-entry must NOT create a duplicate run");
+            assert!(ledger.runs[0].active, "Portal re-entry MUST resume active map run in SessionLedger");
+            assert_eq!(ledger.active_run_id, Some(run_id));
+            assert_eq!(ledger.runs[0].cost_ex, 2.0, "Portal re-entry must NOT double-charge map cost");
+        }
+        {
+            let live = rt.live.read().unwrap();
+            assert!(live.instance.is_same_instance);
+            assert_eq!(live.location.area_code, "MapCrypt");
+            assert_eq!(live.location.area_level, Some(79));
+        }
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn level_up_milestones_respect_active_guide_vs_class_neutral_freeform() {
+        let (rt, tmp) = make_test_runtime("milestones");
+        rt.live.write().unwrap().character.level = 13;
+
+        // 1. Freeform mode (active_guide = None) -> strictly class-neutral Lv 14 milestone (NO Rapid Shot / Crossbow!)
+        let lvl_line = "2026/12/21 14:10:00 400 [INFO Client 1] : AuraMonk (Monk) is now level 14\n";
+        assert!(update_state_from_log_text(&rt, lvl_line, false));
+        {
+            let body = rt.hud.read().unwrap().milestone_body.clone();
+            assert!(body.contains("Tier 5 Uncut"));
+            assert!(!body.to_lowercase().contains("rapid shot"));
+            assert!(!body.to_lowercase().contains("crossbow"));
+        }
+
+        // 2. With bundled ARC guide active -> uses guide.milestone_for_level(14)
+        rt.live.write().unwrap().character.level = 13;
+        rt.live.write().unwrap().character.name.clear();
+        rt.live.write().unwrap().character.class = "Mercenary".to_string();
+        rt.reload_active_guide();
+        assert!(rt.active_guide_clone().is_some());
+        let merc_line = "2026/12/21 14:11:00 401 [INFO Client 1] : RhoaMerc (Mercenary) is now level 14\n";
+        assert!(update_state_from_log_text(&rt, merc_line, false));
+        {
+            let hud = rt.hud.read().unwrap();
+            assert!(hud.milestone_body.contains("Rapid Shot"));
+            assert!(hud.milestone_title.contains("14"));
+        }
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
 }

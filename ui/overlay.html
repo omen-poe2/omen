@@ -2,147 +2,461 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>ARC Overdrive HUD</title>
+<title>Omen HUD</title>
 <link rel="stylesheet" href="./assets/fonts/fonts.css" />
 <style>
+  :root {
+    --glass: rgba(10, 12, 16, 0.90);
+    --panel: rgba(18, 21, 28, 0.86);
+    --line: rgba(232, 197, 123, 0.14);
+    --line-soft: rgba(255, 255, 255, 0.07);
+    --gold: #e8c57b;
+    --gold-deep: #c89e4f;
+    --cyan: #5b9ee6;
+    --cyan-deep: #3d7cc4;
+    --violet: #9d7ce0;
+    --emerald: #48a870;
+    --crimson: #c94a4a;
+    --text: #ebe6dc;
+    --text-2: #b5afa4;
+    --muted: #7d786f;
+  }
+
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body {
     width: 412px;
     background: transparent !important;
     overflow: hidden;
     font-family: "Inter", "Segoe UI", sans-serif;
-    color: #eae2d3;
+    color: var(--text);
     -webkit-font-smoothing: antialiased;
   }
   .hud-card {
     width: 408px;
     margin: 2px;
-    border-radius: 3px;
-    background: rgba(13, 12, 10, 0.92);
-    border: 1px solid #4c3e2c;
-    box-shadow: inset 0 0 0 1px rgba(200, 164, 93, 0.12), 0 8px 24px rgba(0, 0, 0, 0.78);
+    border-radius: 10px;
+    background:
+      radial-gradient(120% 80% at 50% 0%, rgba(200, 158, 79, 0.08), transparent 55%),
+      var(--glass);
+    border: 1px solid var(--line);
+    box-shadow:
+      inset 0 1px 0 rgba(232, 197, 123, 0.32),
+      0 10px 28px rgba(0, 0, 0, 0.82);
     overflow: hidden;
     transition: border-color 180ms ease;
   }
-  .hud-card.unlocked { border-color: #e7c989; cursor: move; }
+  .hud-card.unlocked { border-color: rgba(232, 197, 123, 0.78); cursor: move; }
+  .hud-card.scanning {
+    border-color: rgba(91, 158, 230, 0.55);
+    box-shadow: inset 0 1px 0 rgba(91, 158, 230, 0.45), 0 10px 28px rgba(0, 0, 0, 0.84);
+  }
   .brass-trim {
     height: 2px;
-    background: linear-gradient(90deg, transparent, #8e7242 18%, #e5c687 50%, #8e7242 82%, transparent);
+    background: linear-gradient(90deg, transparent, rgba(200, 158, 79, 0.48) 18%, #e8c57b 50%, rgba(200, 158, 79, 0.48) 82%, transparent);
+  }
+  .hud-card.scanning .brass-trim {
+    background: linear-gradient(90deg, transparent, rgba(61, 124, 196, 0.52) 18%, #5b9ee6 50%, rgba(61, 124, 196, 0.52) 82%, transparent);
   }
   .move-bar {
     display: none;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 12px;
-    background: #231c12;
-    border-bottom: 1px solid #7d653b;
-    font-size: 11.5px;
+    padding: 5px 11px;
+    background: rgba(18, 21, 28, 0.94);
+    border-bottom: 1px solid rgba(232, 197, 123, 0.34);
+    font-size: 10.8px;
     font-weight: 600;
-    color: #f4e6c6;
+    color: #f6e7c5;
   }
   .hud-card.unlocked .move-bar { display: flex; }
   .lock-btn {
-    border: 1px solid #9e7f48;
-    border-radius: 2px;
-    background: linear-gradient(180deg, #3b2f1c 0%, #261e12 100%);
-    color: #f4e6c6;
-    font-family: "Cinzel", serif;
-    font-weight: 700;
-    font-size: 11px;
+    border: 1px solid #e8c57b;
+    border-radius: 6px;
+    background: linear-gradient(180deg, #e8c57b 0%, #c89e4f 55%, #9a7430 100%);
+    color: #0a0c10;
+    font-family: "Inter", sans-serif;
+    font-weight: 800;
+    font-size: 10px;
+    letter-spacing: 0.05em;
     padding: 2px 10px;
     cursor: pointer;
+    transition: filter 140ms ease, transform 100ms ease;
   }
-  .body { padding: 9px 13px 8px; display: flex; flex-direction: column; gap: 6px; }
+  .lock-btn:active:not(:disabled),
+  .icon-btn:active:not(:disabled) { transform: scale(0.98); }
+
+  .body { padding: 7px 10px 7px; display: flex; flex-direction: column; gap: 5px; }
+  .hud-card.compact-mode .body { padding: 5px 7px; gap: 3px; }
+
+  /* Expanded Header */
   .hdr {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 6px;
+    padding: 0 44px 0 42px;
+    min-height: 19px;
+  }
+  .omen-tag {
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: "Cinzel", serif;
+    font-size: 8.2px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: rgba(232, 197, 123, 0.80);
+  }
+  .omen-pip {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #e8c57b;
+    box-shadow: 0 0 5px rgba(232, 197, 123, 0.70);
   }
   .zone {
-    font-family: "Cinzel", serif;
-    font-weight: 600;
-    font-size: 13px;
-    letter-spacing: 0.04em;
-    color: #eae2d3;
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    letter-spacing: -0.01em;
+    color: var(--text);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .timer {
     font-family: "JetBrains Mono", Consolas, monospace;
-    font-size: 11px;
-    color: #c8a45d;
+    font-size: 10.5px;
+    color: var(--gold);
+    flex-shrink: 0;
   }
-  .sep-dot { color: #6d6151; font-size: 11px; }
+  .sep-dot { color: rgba(181, 175, 164, 0.50); font-size: 10px; flex-shrink: 0; }
+  .hdr-tools {
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .icon-btn {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: rgba(18, 21, 28, 0.90);
+    color: var(--text-2);
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .icon-btn:hover { border-color: rgba(232, 197, 123, 0.55); color: #fff; }
+  .icon-btn.active { border-color: rgba(232, 197, 123, 0.65); color: #f6e7c5; background: rgba(200, 158, 79, 0.16); }
+  .icon-btn.muted { color: #e38686; border-color: rgba(201, 74, 74, 0.48); }
 
+  /* Color-coded telemetry tokens (shared between Compact & Expanded) */
+  .t-dps { color: var(--gold); font-weight: 700; }
+  .t-ehp { color: #dad4c8; }
+  .res-ok { color: #6bc490; font-weight: 600; }
+  .res-low { color: #e38686; font-weight: 700; }
+  .res-muted { color: #b59be8; }
+  .mana-ok { color: #8bbef0; font-weight: 600; }
+  .mana-oom { color: #e38686; font-weight: 700; }
+
+  /* True 2-Line Compact Mode (F9) */
+  .compact-view { display: none; flex-direction: column; gap: 3px; }
+  .compact-view.show { display: flex; }
+  .compact-line1 {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    overflow: hidden;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.1px;
+    line-height: 1.3;
+    color: var(--text-2);
+  }
+  .c-zone {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 700;
+    font-size: 9.8px;
+    letter-spacing: -0.01em;
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 0 1 auto;
+    min-width: 34px;
+    max-width: 96px;
+  }
+  .c-sep { color: rgba(181, 175, 164, 0.42); flex-shrink: 0; }
+  .c-tok { flex-shrink: 0; }
+  .compact-line2 {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--line-soft);
+    background: var(--panel);
+    font-size: 10.2px;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text-2);
+  }
+  .compact-line2 .c2-txt {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+  .compact-line2.lvl-boss { background: rgba(120, 32, 32, 0.38); border-color: rgba(201, 74, 74, 0.52); color: #f2bdbd; font-weight: 600; }
+  .compact-line2.lvl-scan { background: rgba(24, 48, 76, 0.48); border-color: rgba(91, 158, 230, 0.48); color: #cfe3fa; font-weight: 600; }
+  .compact-line2.lvl-bonus { background: rgba(200, 158, 79, 0.14); border-color: rgba(232, 197, 123, 0.42); color: #f6e7c5; }
+  .compact-line2.lvl-ms { background: rgba(72, 168, 112, 0.16); border-color: rgba(72, 168, 112, 0.45); color: #9adab4; font-weight: 600; }
+  .compact-line2.lvl-toast { background: rgba(157, 124, 224, 0.16); border-color: rgba(157, 124, 224, 0.44); color: #e2d6f8; font-weight: 600; }
+  .compact-line2.lvl-passive { background: var(--panel); border-color: var(--line-soft); color: var(--text-2); }
+
+  /* Expanded PoB2 Telemetry Strip */
+  .pob-strip {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex-wrap: nowrap;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.8px;
+    color: var(--text-2);
+    padding: 3px 7px;
+    background: var(--panel);
+    border: 1px solid var(--line-soft);
+    border-radius: 7px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .pob-strip.show { display: flex; }
+
+  /* Standard Cards (Strict Max 4 Boxes Budget Preserved) */
   .box {
     display: none;
-    border-radius: 2px;
-    padding: 6px 10px;
-    font-size: 11.5px;
-    line-height: 1.38;
-    border: 1px solid #352d24;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 10.8px;
+    line-height: 1.35;
+    border: 1px solid var(--line-soft);
+    background: var(--panel);
   }
   .box.show { display: block; }
-  .box-scan { background: rgba(98, 171, 122, 0.14); border-color: #4f8a63; color: #c7ecd4; font-weight: 600; text-align: center; }
-  .box-boss { background: linear-gradient(90deg, #2a1212, #221010); border-color: #8f3a3a; text-align: center; }
-  .boss-line { color: #f4bebe; font-weight: 600; font-size: 12px; }
-  .boss-tip { color: #dfcdcd; font-size: 11px; margin-top: 2px; }
-  .box-toast { background: #1e1912; border-color: #8a6e3e; color: #f4e6c6; font-weight: 600; text-align: center; }
-  .box-milestone { background: rgba(98, 171, 122, 0.14); border-color: #4c8660; }
-  .ms-title { color: #9de0b4; font-family: "Cinzel", serif; font-weight: 700; font-size: 11.5px; }
-  .box-alert { background: rgba(200, 164, 93, 0.10); border-color: #7c6438; }
-  .al-title { color: #e7c989; font-weight: 600; }
+  .box-boss { background: linear-gradient(90deg, rgba(110, 30, 30, 0.46), rgba(76, 22, 26, 0.42)); border-color: rgba(201, 74, 74, 0.52); text-align: center; }
+  .boss-line { color: #f2bdbd; font-weight: 700; font-size: 11.2px; }
+  .boss-tip { color: #ded0d0; font-size: 10.2px; margin-top: 2px; }
+  .box-toast { background: rgba(157, 124, 224, 0.14); border-color: rgba(157, 124, 224, 0.42); color: #e2d6f8; font-weight: 600; text-align: center; }
+  .box-milestone { background: rgba(72, 168, 112, 0.14); border-color: rgba(72, 168, 112, 0.42); }
+  .ms-title { color: #7ad49e; font-family: "Inter", "Segoe UI", sans-serif; font-weight: 700; font-size: 10.8px; letter-spacing: -0.01em; }
+  .box-alert { background: rgba(200, 158, 79, 0.11); border-color: rgba(232, 197, 123, 0.36); }
+  .al-title { color: var(--gold); font-weight: 600; }
 
-  .passive-wrap { display: none; flex-direction: column; gap: 5px; }
+  /* Visual F6 Guided Sweep HUD */
+  .box-sweep {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    background: rgba(14, 22, 34, 0.84);
+    border: 1px solid rgba(91, 158, 230, 0.42);
+  }
+  .box-sweep.show { display: flex; }
+  .sweep-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 10.2px;
+  }
+  .sweep-title {
+    font-family: "Inter", "Segoe UI", sans-serif;
+    font-weight: 800;
+    color: var(--cyan);
+    letter-spacing: 0.04em;
+  }
+  .sweep-meta {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.6px;
+    color: #cfe3fa;
+  }
+  .sweep-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 3px;
+  }
+  .sweep-grid.cols-6 {
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .sw-slot {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.2px;
+    font-weight: 600;
+    text-align: center;
+    padding: 2px 2px;
+    border-radius: 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sw-slot.filled {
+    background: rgba(72, 168, 112, 0.20);
+    border: 1px solid rgba(72, 168, 112, 0.50);
+    color: #9adab4;
+  }
+  .sw-slot.empty {
+    background: rgba(200, 158, 79, 0.08);
+    border: 1px dashed rgba(232, 197, 123, 0.40);
+    color: #e8c57b;
+  }
+  .sw-slot.recent {
+    box-shadow: 0 0 0 1px var(--cyan);
+  }
+  .sweep-skill-bar {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.5px;
+    line-height: 1.3;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(12, 14, 19, 0.88);
+    border: 1px solid rgba(157, 124, 224, 0.34);
+    color: #d7c7f5;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sweep-toast {
+    display: none;
+    font-size: 9.8px;
+    line-height: 1.3;
+    padding: 3px 6px;
+    border-radius: 5px;
+    border-left: 2px solid var(--emerald);
+    background: rgba(12, 14, 19, 0.90);
+    color: #b7e5c9;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sweep-toast.show { display: block; }
+  .sweep-toast.ev-dup { border-left-color: var(--gold); color: #f6e7c5; }
+  .sweep-toast.ev-error { border-left-color: var(--crimson); color: #f2bdbd; }
+  .sweep-toast.ev-support { border-left-color: var(--cyan); color: #cfe3fa; }
+
+  .passive-wrap { display: none; flex-direction: column; gap: 4px; }
   .passive-wrap.show { display: flex; }
-  .pas-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 11.5px; }
-  .pas-txt { color: #d5c9b6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pas-pct { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: #c8a45d; flex-shrink: 0; }
-  .prog-track { height: 4px; background: #090807; border: 1px solid #2b241d; border-radius: 1px; overflow: hidden; }
-  .prog-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #8b6d3b, #e5c687); transition: width 240ms cubic-bezier(.22,1,.36,1); }
+  .pas-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 10.6px; }
+  .pas-txt { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pas-pct { font-family: "JetBrains Mono", monospace; font-size: 9.8px; color: var(--gold); flex-shrink: 0; }
+  .prog-track { height: 4px; background: rgba(10, 12, 16, 0.92); border: 1px solid var(--line-soft); border-radius: 99px; overflow: hidden; }
+  .prog-fill { height: 100%; width: 100%; transform-origin: left center; transform: scaleX(0); background: linear-gradient(90deg, #c89e4f, #5b9ee6); transition: transform 240ms cubic-bezier(.22,1,.36,1); will-change: transform; }
 
-  .box-weak { background: rgba(194, 75, 75, 0.13); border-color: #7d3636; color: #f0b9b9; font-size: 11px; }
-  .box-item { background: #141210; border-color: #8f7242; }
-  .it-head { font-family: "Cinzel", serif; font-weight: 700; font-size: 12px; color: #e7c989; }
-  .it-det { color: #ada18e; font-size: 11px; margin-top: 1px; }
-  .it-price { color: #e5c687; font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 11px; margin-top: 3px; }
-  .footer { font-size: 9.5px; color: #6e6355; text-align: center; letter-spacing: 0.03em; padding-top: 2px; border-top: 1px solid rgba(56, 48, 39, 0.45); }
+  .box-item { background: var(--panel); border-color: rgba(232, 197, 123, 0.40); }
+  .it-head { font-family: "Inter", "Segoe UI", sans-serif; font-weight: 700; font-size: 11.2px; letter-spacing: -0.01em; color: var(--gold); }
+  .it-det { color: var(--text-2); font-size: 10.2px; margin-top: 1px; }
+  .it-price { color: #8bbef0; font-family: "JetBrains Mono", monospace; font-weight: 600; font-size: 10.2px; margin-top: 2px; }
+
+  .footer {
+    display: none;
+    font-size: 9px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.02em;
+    padding-top: 3px;
+    border-top: 1px solid var(--line-soft);
+  }
+  .footer.show { display: block; }
+  .ico-hud {
+    width: 11px;
+    height: 11px;
+    display: inline-block;
+    vertical-align: -1.5px;
+    flex-shrink: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 </style>
 </head>
 <body>
 <div id="hudCard" class="hud-card" data-tauri-drag-region>
   <div class="brass-trim" data-tauri-drag-region></div>
   <div class="move-bar" data-tauri-drag-region>
-    <span data-tauri-drag-region>Drag anywhere — press F11 or click Lock</span>
+    <span data-tauri-drag-region>Omen HUD — Drag anywhere · F11 or Lock</span>
     <button id="lockBtn" class="lock-btn" type="button">LOCK</button>
   </div>
   <div class="body" data-tauri-drag-region>
-    <div class="hdr" data-tauri-drag-region>
+    <!-- True 2-Line Compact Mode (F9) -->
+    <div id="compactView" class="compact-view" data-tauri-drag-region>
+      <div id="compactLine1" class="compact-line1" data-tauri-drag-region></div>
+      <div id="compactLine2" class="compact-line2" data-tauri-drag-region></div>
+    </div>
+
+    <!-- Expanded Mode Header -->
+    <div id="expHeader" class="hdr" data-tauri-drag-region>
+      <span class="omen-tag" data-tauri-drag-region><span class="omen-pip"></span>OMEN</span>
       <span id="zoneText" class="zone" data-tauri-drag-region>Path of Exile 2</span>
       <span class="sep-dot">·</span>
       <span id="timerText" class="timer">00:00</span>
-    </div>
-
-    <div id="scanBox" class="box box-scan">Loadout Scan ON — hover equipped gear &amp; Ctrl+C (F6 done)</div>
-
-    <div id="passiveBox" class="passive-wrap">
-      <div class="pas-row">
-        <span id="passiveText" class="pas-txt"></span>
-        <span id="stepPctText" class="pas-pct"></span>
+      <div class="hdr-tools">
+        <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sweep Chimes" aria-label="Toggle Sweep Chimes"><svg class="ico-hud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/></svg></button>
+        <button id="hintToggleBtn" class="icon-btn" type="button" title="Toggle Hotkey Hints" aria-label="Toggle Hotkey Hints">?</button>
       </div>
-      <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
     </div>
 
+    <div id="pobStrip" class="pob-strip"></div>
+    <div id="toastBox" class="box box-toast"></div>
+
+    <!-- Priority 1: Live Boss -->
     <div id="bossBox" class="box box-boss">
       <div id="bossLine" class="boss-line"></div>
       <div id="bossTip" class="boss-tip"></div>
     </div>
 
-    <div id="toastBox" class="box box-toast"></div>
+    <!-- Priority 2a: Visual F6 Guided Sweep HUD (with Dynamic Offhand Cell!) -->
+    <div id="sweepBox" class="box-sweep">
+      <div class="sweep-hdr">
+        <span class="sweep-title">F6 GUIDED SWEEP</span>
+        <span id="sweepCountText" class="sweep-meta">0/10 Gear · F6 Done</span>
+      </div>
+      <div id="sweepGrid" class="sweep-grid"></div>
+      <div id="sweepSkillBar" class="sweep-skill-bar">Target: Ctrl+C an Active Skill Gem, then its Supports</div>
+      <div id="sweepLastToast" class="sweep-toast"></div>
+    </div>
 
+    <!-- Priority 2b: Last Evaluated Item (when not scanning) -->
+    <div id="itemBox" class="box box-item">
+      <div id="itemHead" class="it-head"></div>
+      <div id="itemDetail" class="it-det"></div>
+      <div id="itemPrice" class="it-price" style="display:none;"></div>
+    </div>
+
+    <!-- Priority 3: Active Zone Bonus / Milestone -->
     <div id="msBox" class="box box-milestone">
       <div id="msTitle" class="ms-title"></div>
       <div id="msBody"></div>
@@ -153,15 +467,16 @@
       <div id="alertBody"></div>
     </div>
 
-    <div id="weakBox" class="box box-weak"></div>
-
-    <div id="itemBox" class="box box-item">
-      <div id="itemHead" class="it-head"></div>
-      <div id="itemDetail" class="it-det"></div>
-      <div id="itemPrice" class="it-price" style="display:none;"></div>
+    <!-- Priority 4: Next Passive -->
+    <div id="passiveBox" class="passive-wrap">
+      <div class="pas-row">
+        <span id="passiveText" class="pas-txt"></span>
+        <span id="stepPctText" class="pas-pct"></span>
+      </div>
+      <div class="prog-track"><div id="progFill" class="prog-fill"></div></div>
     </div>
 
-    <div id="hintFooter" class="footer" data-tauri-drag-region>Ctrl+D Price · F5 Hideout · F6 Scan · F9 Mode · F10 Regex · F11 Move</div>
+    <div id="hintFooter" class="footer" data-tauri-drag-region>Ctrl+D Check · F5 Hideout · F6 Scan · F7 Done · F9 Mode · F10 Regex · F11 Move</div>
   </div>
 </div>
 
@@ -169,109 +484,713 @@
 (async () => {
   const tauri = window.__TAURI__;
   const inv = (tauri && tauri.core && tauri.core.invoke) || (window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke);
-  let apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
+  const apiBase = /^https?:\/\/(localhost|127\.0\.0\.1)/i.test(location.href) ? location.origin : "http://127.0.0.1:8765";
+
   async function apiGet(path) {
     if (inv) return JSON.parse(await inv("local_api", { method: "GET", path, body: null }));
     return (await fetch(`${apiBase}${path}`, { cache: "no-store" })).json();
   }
 
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  }
+
+  function fmtCompactNum(v) {
+    const n = Number(v || 0);
+    if (!Number.isFinite(n) || n <= 0) return "0";
+    if (n >= 1000000) return `${(n / 1000000).toFixed(2)}M`;
+    if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+    return `${Math.round(n)}`;
+  }
+
+  // Canonical Guided F6 Sweep slots + dynamic Offhand (`Weapon 2`) slot definition!
+  const OFFHAND_SLOT = {
+    key: "Weapon 2",
+    label: "Off",
+    aliases: ["weapon 2", "weapon2", "offhand", "off", "shield", "quiver", "focus", "buckler"]
+  };
+  const BASE_SWEEP_SLOTS = [
+    { key: "Weapon 1", label: "Wep", aliases: ["weapon 1", "weapon", "wep", "weapon1", "mainhand"] },
+    { key: "Helmet", label: "Helm", aliases: ["helmet", "helm"] },
+    { key: "Body Armour", label: "Body", aliases: ["body armour", "bodyarmour", "body", "chest"] },
+    { key: "Gloves", label: "Glov", aliases: ["gloves", "glov"] },
+    { key: "Boots", label: "Boot", aliases: ["boots", "boot"] },
+    { key: "Amulet", label: "Amu", aliases: ["amulet", "amu"] },
+    { key: "Ring 1", label: "R1", aliases: ["ring 1", "ring1", "r1"] },
+    { key: "Ring 2", label: "R2", aliases: ["ring 2", "ring2", "r2"] },
+    { key: "Belt", label: "Belt", aliases: ["belt"] },
+    { key: "Jewel 1", label: "Jwl", aliases: ["jewel 1", "jewel1", "jewel", "jewels", "jwl"] }
+  ];
+
+  // Pure WebAudio synthesized sweep chimes (preserving v6.0 mute/hints preferences smoothly!)
+  let audioCtx = null;
+  let hudMuted = false;
+  let hintsOpen = false;
+  try {
+    hudMuted = (localStorage.getItem("omen_hud_mute") ?? localStorage.getItem("arc_hud_mute")) === "1";
+    hintsOpen = (localStorage.getItem("omen_hud_hints") ?? localStorage.getItem("arc_hud_hints")) === "1";
+  } catch (_) {}
+
+  function playChime(kind) {
+    if (hudMuted) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      const t = audioCtx.currentTime;
+      const tone = (freq, start, dur, type = "sine", vol = 0.065) => {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t + start);
+        g.gain.setValueAtTime(0.0001, t + start);
+        g.gain.linearRampToValueAtTime(vol, t + start + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + start + dur);
+        osc.connect(g); g.connect(audioCtx.destination);
+        osc.start(t + start); osc.stop(t + start + dur + 0.015);
+      };
+      const k = String(kind || "gear").toLowerCase();
+      if (k === "support") tone(920, 0, 0.065, "sine", 0.055);
+      else if (k === "dup") { tone(520, 0, 0.055, "triangle", 0.05); tone(520, 0.085, 0.055, "triangle", 0.045); }
+      else if (k === "error") { tone(200, 0, 0.08, "sawtooth", 0.035); tone(155, 0.07, 0.11, "sawtooth", 0.035); }
+      else { tone(660, 0, 0.08, "sine", 0.065); tone(990, 0.075, 0.11, "sine", 0.065); }
+    } catch (_) {}
+  }
+
   const card = document.getElementById("hudCard");
   const lockBtn = document.getElementById("lockBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const hintToggleBtn = document.getElementById("hintToggleBtn");
   let isUnlocked = false;
   let lastH = 0;
 
+  const hudSvg = (d) => `<svg class="ico-hud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const SVG_VOL_ON = hudSvg(`<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.8a9 9 0 0 1 0 12.4"/>`);
+  const SVG_VOL_OFF = hudSvg(`<path d="M11 5L6 9H3v6h3l5 4V5z"/><path d="M22 9l-6 6M16 9l6 6"/>`);
+  const SVG_WARN = hudSvg(`<path d="M10.3 3.9L1.8 18.2A1.8 1.8 0 0 0 3.4 21h17.2a1.8 1.8 0 0 0 1.6-2.8L13.7 3.9a1.9 1.9 0 0 0-3.4 0z"/><path d="M12 9.2v4.6M12 17.2h.01"/>`);
+  const SVG_STAR = `<svg class="ico-hud" viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><path d="M12 2.5l2.8 6 6.5.8-4.8 4.5 1.3 6.5L12 17.1 6.2 20.3l1.3-6.5-4.8-4.5 6.5-.8L12 2.5z"/></svg>`;
+  const SVG_CHECK = hudSvg(`<path d="M20 6L9 17l-5-5"/>`);
+
+  function updateToolButtons() {
+    muteBtn.innerHTML = hudMuted ? SVG_VOL_OFF : SVG_VOL_ON;
+    muteBtn.classList.toggle("muted", hudMuted);
+    muteBtn.title = hudMuted ? "Sweep Chimes Muted (click to unmute)" : "Sweep Chimes ON (click to mute)";
+    hintToggleBtn.classList.toggle("active", hintsOpen);
+  }
+  updateToolButtons();
+
   lockBtn.onclick = (e) => {
     e.stopPropagation();
-    if (tauri && tauri.core) tauri.core.invoke("lock_overlay_here").catch(() => {});
+    if (inv) inv("lock_overlay_here").catch(() => {});
+  };
+  muteBtn.onclick = (e) => {
+    e.stopPropagation();
+    hudMuted = !hudMuted;
+    try {
+      localStorage.setItem("omen_hud_mute", hudMuted ? "1" : "0");
+      localStorage.setItem("arc_hud_mute", hudMuted ? "1" : "0");
+    } catch (_) {}
+    updateToolButtons();
+    if (!hudMuted) playChime("support");
+  };
+  hintToggleBtn.onclick = (e) => {
+    e.stopPropagation();
+    hintsOpen = !hintsOpen;
+    try {
+      localStorage.setItem("omen_hud_hints", hintsOpen ? "1" : "0");
+      localStorage.setItem("arc_hud_hints", hintsOpen ? "1" : "0");
+    } catch (_) {}
+    updateToolButtons();
+    lastRenderSig = "";
+    pollHud();
   };
 
   card.addEventListener("mousedown", (e) => {
-    if (!isUnlocked || e.target === lockBtn) return;
+    if (!isUnlocked || (e.target && e.target.closest && e.target.closest("button"))) return;
     if (tauri && tauri.window) {
       try { tauri.window.getCurrentWindow().startDragging(); } catch (_) {}
     }
   });
 
   function syncHeight() {
-    const h = Math.ceil(card.getBoundingClientRect().height) + 6;
-    if (Math.abs(h - lastH) >= 3 && tauri && tauri.core) {
-      lastH = h;
-      tauri.core.invoke("set_overlay_height", { height: h }).catch(() => {});
+    requestAnimationFrame(() => {
+      const h = Math.ceil(card.getBoundingClientRect().height) + 6;
+      if (Math.abs(h - lastH) >= 3 && inv) {
+        lastH = h;
+        inv("set_overlay_height", { height: h }).catch(() => {});
+      }
+    });
+  }
+
+  // Fallback & Sweep Offhand state cache
+  let fallbackSheet = null;
+  let lastSheetFetchMs = 0;
+  let fallbackState = null;
+  let fallbackSkills = null;
+  let lastSweepFallbackMs = 0;
+  let lastSweepStateRev = -1;
+  let lastPobSummarySeen = "";
+  let wasScanning = false;
+
+  // Sweep chime seq tracking (never fire historical chime on boot!)
+  let sweepSeqInitialized = false;
+  let lastSweepEventSeq = 0;
+
+  async function maybeRefreshFallbacks(d, now) {
+    const hasStructPob = !!(d.pob || d.metrics || d.pobMetrics);
+    if (!hasStructPob && (d.pobSummary !== lastPobSummarySeen || (now - lastSheetFetchMs) > 4500)) {
+      lastPobSummarySeen = d.pobSummary || "";
+      lastSheetFetchMs = now;
+      apiGet("/api/calc/character").then(r => {
+        if (r && r.sheet) {
+          fallbackSheet = r.sheet;
+          lastRenderSig = "";
+        }
+      }).catch(() => {});
+    }
+
+    // Keep /api/state fresh during F6 Sweep so dynamic Offhand (Weapon 2) & weapon2Locked stay live!
+    const stateRev = typeof d.stateRev === "number" ? d.stateRev : -1;
+    const scanJustStarted = !!d.scanMode && !wasScanning;
+    wasScanning = !!d.scanMode;
+    const needsSweepState = d.scanMode && (
+      scanJustStarted ||
+      !fallbackState ||
+      (stateRev >= 0 && stateRev !== lastSweepStateRev) ||
+      (!d.sweep && (now - lastSweepFallbackMs) > 1300) ||
+      (now - lastSweepFallbackMs) > 2800
+    );
+    if (needsSweepState) {
+      lastSweepFallbackMs = now;
+      if (stateRev >= 0) lastSweepStateRev = stateRev;
+      const calls = [apiGet("/api/state").catch(() => null)];
+      if (!d.sweep) calls.push(apiGet("/api/calc/skills").catch(() => null));
+      Promise.all(calls).then(([st, sk]) => {
+        if (st) {
+          fallbackState = st;
+          if (st.pobCalc) fallbackSheet = st.pobCalc;
+        }
+        if (sk) fallbackSkills = sk;
+        lastRenderSig = "";
+      }).catch(() => {});
     }
   }
 
+  function extractTelemetry(d) {
+    const src = d.pob || d.pobMetrics || d.metrics || null;
+    if (src && typeof src === "object") {
+      const m = src.metrics && typeof src.metrics === "object" ? src.metrics : src;
+      const clearDps = Number(m.clearDps ?? m.combinedDps ?? m.totalDps ?? 0);
+      const bossDps = Number(src.bossDpsMerged || m.bossDpsMerged || src.bossDps || m.bossDps || 0);
+      const ehp = Number(m.totalEhp ?? m.ehp ?? 0);
+      const fireRes = m.fireRes != null ? Number(m.fireRes) : null;
+      const coldRes = m.coldRes != null ? Number(m.coldRes) : null;
+      const lightRes = m.lightRes != null ? Number(m.lightRes) : null;
+      const chaosRes = m.chaosRes != null ? Number(m.chaosRes) : null;
+      const fireMax = Number(m.fireResMax || 75);
+      const coldMax = Number(m.coldResMax || 75);
+      const lightMax = Number(m.lightResMax || 75);
+      const manaCostPerSec = Number(m.manaCostPerSec ?? m.manaCostSec ?? 0);
+      const manaRegen = Number(m.manaRegen ?? 0);
+      const manaLeechRate = Number(m.manaLeechRate ?? 0);
+      const manaNet = m.manaNetPerSec != null
+        ? Number(m.manaNetPerSec)
+        : (manaCostPerSec > 0 ? (manaRegen + manaLeechRate - manaCostPerSec) : null);
+      return {
+        available: true,
+        clearSkillName: src.clearSkillName || m.clearSkillName || "",
+        clearDps, bossDps, ehp,
+        fireRes, coldRes, lightRes, chaosRes,
+        fireMax, coldMax, lightMax,
+        manaCostPerSec, manaNet
+      };
+    }
+
+    if (fallbackSheet && fallbackSheet.metrics) {
+      const m = fallbackSheet.metrics;
+      const manaCostPerSec = Number(m.manaCostPerSec ?? m.manaCostSec ?? 0);
+      const manaNet = m.manaNetPerSec != null
+        ? Number(m.manaNetPerSec)
+        : (manaCostPerSec > 0 ? (Number(m.manaRegen || 0) + Number(m.manaLeechRate || 0) - manaCostPerSec) : null);
+      return {
+        available: true,
+        clearSkillName: fallbackSheet.clearSkillName || "",
+        clearDps: Number(m.combinedDps || m.totalDps || 0),
+        bossDps: Number(fallbackSheet.bossDpsMerged || m.bossDpsMerged || fallbackSheet.bossDps || 0),
+        ehp: Number(m.totalEhp || 0),
+        fireRes: Number(m.fireRes ?? 0),
+        coldRes: Number(m.coldRes ?? 0),
+        lightRes: Number(m.lightRes ?? 0),
+        chaosRes: Number(m.chaosRes ?? 0),
+        fireMax: Number(m.fireResMax || 75),
+        coldMax: Number(m.coldResMax || 75),
+        lightMax: Number(m.lightResMax || 75),
+        manaCostPerSec, manaNet
+      };
+    }
+
+    if (d.pobSummary) {
+      const s = String(d.pobSummary);
+      const dpsM = s.match(/([\d.]+)(k|M)?\s*DPS/i);
+      const ehpM = s.match(/([\d.]+)(k|M)?\s*eHP/i);
+      const resM = s.match(/F(-?\d+)\/C(-?\d+)\/L(-?\d+)/i);
+      const parseScaled = (m) => {
+        if (!m) return 0;
+        const v = Number(m[1] || 0);
+        if (!m[2]) return v;
+        return m[2].toLowerCase() === "m" ? v * 1000000 : v * 1000;
+      };
+      return {
+        available: true,
+        clearSkillName: "",
+        clearDps: parseScaled(dpsM),
+        bossDps: 0,
+        ehp: parseScaled(ehpM),
+        fireRes: resM ? Number(resM[1]) : null,
+        coldRes: resM ? Number(resM[2]) : null,
+        lightRes: resM ? Number(resM[3]) : null,
+        chaosRes: null,
+        fireMax: 75, coldMax: 75, lightMax: 75,
+        manaCostPerSec: 0, manaNet: null
+      };
+    }
+
+    return { available: false };
+  }
+
+  function renderTelemetryHtml(tel, isCompact) {
+    if (!tel || !tel.available) return "";
+    const parts = [];
+    if (tel.clearDps > 0 || tel.bossDps > 0) {
+      const showBoss = tel.bossDps > 0 && Math.abs(tel.bossDps - tel.clearDps) / Math.max(1, tel.clearDps) > 0.08;
+      const dpsTxt = showBoss
+        ? `${fmtCompactNum(tel.clearDps)}/${fmtCompactNum(tel.bossDps)}`
+        : `${fmtCompactNum(tel.clearDps)}${isCompact ? "" : " DPS"}`;
+      parts.push(`<span class="c-tok t-dps" title="Clear${showBoss ? " / Boss" : ""} DPS">${esc(dpsTxt)}</span>`);
+    }
+    if (tel.ehp > 0) {
+      parts.push(`<span class="c-tok t-ehp">${fmtCompactNum(tel.ehp)} eHP</span>`);
+    }
+    if (tel.fireRes != null && tel.coldRes != null && tel.lightRes != null) {
+      const fCls = tel.fireRes >= 75 ? "res-ok" : "res-low";
+      const cCls = tel.coldRes >= 75 ? "res-ok" : "res-low";
+      const lCls = tel.lightRes >= 75 ? "res-ok" : "res-low";
+      const chPart = tel.chaosRes != null ? ` <span class="res-muted">Ch${Math.round(tel.chaosRes)}</span>` : "";
+      parts.push(`<span class="c-tok"><span class="${fCls}">F${Math.round(tel.fireRes)}</span> <span class="${cCls}">C${Math.round(tel.coldRes)}</span> <span class="${lCls}">L${Math.round(tel.lightRes)}</span>${chPart}</span>`);
+    }
+    if (tel.manaCostPerSec > 0 && tel.manaNet != null) {
+      const rounded = Math.round(tel.manaNet);
+      if (tel.manaNet >= 0) {
+        parts.push(`<span class="c-tok mana-ok">Mana +${rounded}/s</span>`);
+      } else {
+        parts.push(`<span class="c-tok mana-oom">Mana ${rounded}/s OOM</span>`);
+      }
+    }
+    return parts.join(`<span class="c-sep">·</span>`);
+  }
+
+  function isWeapon1TwoHandNoOffhand(sw, stateObj, sheetObj) {
+    const chunks = [];
+    const eg = (stateObj && stateObj.equippedGear) || {};
+    for (const [k, v] of Object.entries(eg)) {
+      const kl = k.trim().toLowerCase();
+      if (kl === "weapon 1" || kl === "weapon1" || kl === "weapon" || kl === "mainhand") {
+        if (v && typeof v === "object") {
+          chunks.push(v.itemClass || "", v.baseName || "", v.name || "", v.raw || "");
+        } else if (typeof v === "string") {
+          chunks.push(v);
+        }
+      }
+    }
+    if (stateObj && stateObj.equippedXbow) {
+      const xb = stateObj.equippedXbow;
+      chunks.push(xb.itemClass || "", xb.baseName || "", xb.name || "", xb.raw || "");
+    }
+    const ps = (sheetObj && sheetObj.equippedSlots) || {};
+    if (ps["Weapon 1"]) {
+      chunks.push(ps["Weapon 1"].itemType || "", ps["Weapon 1"].baseName || "", ps["Weapon 1"].name || "");
+    }
+    if (sw && Array.isArray(sw.slots)) {
+      const w1 = sw.slots.find(s => s && String(s.key || s.slot || "").toLowerCase() === "weapon 1");
+      if (w1 && w1.name) chunks.push(String(w1.name));
+    }
+    const text = chunks.join(" ").trim();
+    if (!text) return false;
+    // Bows CAN equip Quivers in Weapon 2! Only lock Offhand on true 2H non-Bow weapons.
+    return /\b(crossbows?|two[\s-]hand(?:ed)?\s*(?:maces?|swords?|axes?|weapons?)?|quarterstaff|quarterstaves|warstaff|warstaves|staves|\bstaff\b)\b/i.test(text);
+  }
+
+  function resolveSweepModel(d) {
+    const sw = d.sweep && typeof d.sweep === "object" ? d.sweep : null;
+    const recentSlotLo = sw && sw.lastEvent && sw.lastEvent.slot ? String(sw.lastEvent.slot).toLowerCase() : "";
+
+    const filledSet = new Set();
+    if (sw && sw.slots) {
+      if (Array.isArray(sw.slots)) {
+        sw.slots.forEach(entry => {
+          if (!entry) return;
+          if (typeof entry === "string") {
+            filledSet.add(entry.toLowerCase());
+          } else if (entry.filled || entry.hasItem || entry.scanned) {
+            if (entry.key) filledSet.add(String(entry.key).toLowerCase());
+            if (entry.slot) filledSet.add(String(entry.slot).toLowerCase());
+            if (entry.label) filledSet.add(String(entry.label).toLowerCase());
+          }
+        });
+      } else if (typeof sw.slots === "object") {
+        Object.entries(sw.slots).forEach(([k, v]) => {
+          const isFilled = typeof v === "boolean" ? v : Boolean(v && (v.filled || v.hasItem || v.scanned || v.name || v.raw));
+          if (isFilled) filledSet.add(k.toLowerCase());
+        });
+      }
+    }
+
+    // Always merge live equippedGear & PoB2 equippedSlots so Weapon 2 (Offhand) updates live!
+    const eg = (fallbackState && fallbackState.equippedGear) || {};
+    Object.entries(eg).forEach(([k, v]) => { if (v) filledSet.add(k.trim().toLowerCase()); });
+    const sheetObj = (fallbackState && fallbackState.pobCalc) || fallbackSheet || null;
+    const ps = (sheetObj && sheetObj.equippedSlots) || {};
+    Object.entries(ps).forEach(([k, v]) => { if (v) filledSet.add(k.trim().toLowerCase()); });
+    if (fallbackState && fallbackState.equippedXbow) filledSet.add("weapon 1");
+    if (recentSlotLo && OFFHAND_SLOT.aliases.includes(recentSlotLo) && sw.lastEvent && sw.lastEvent.kind !== "error") {
+      filledSet.add("weapon 2");
+    }
+
+    // Dynamic Offhand (`Off` / Weapon 2) visibility:
+    // Show whenever Weapon 2 is filled OR PoB2 reports !weapon2Locked OR Weapon 1 is NOT a 2H non-Bow weapon!
+    const offhandFilled = OFFHAND_SLOT.aliases.some(a => filledSet.has(a));
+    let weapon2Locked = false;
+    if (offhandFilled) {
+      weapon2Locked = false;
+    } else if (sw && typeof sw.weapon2Locked === "boolean") {
+      weapon2Locked = sw.weapon2Locked;
+    } else if (sheetObj && typeof sheetObj.weapon2Locked === "boolean") {
+      weapon2Locked = sheetObj.weapon2Locked;
+    } else {
+      weapon2Locked = isWeapon1TwoHandNoOffhand(sw, fallbackState, sheetObj);
+    }
+
+    const activeDefs = weapon2Locked
+      ? BASE_SWEEP_SLOTS
+      : [BASE_SWEEP_SLOTS[0], OFFHAND_SLOT, ...BASE_SWEEP_SLOTS.slice(1)];
+
+    const slots = activeDefs.map(def => {
+      const filled = def.aliases.some(a => filledSet.has(a));
+      const isRecent = recentSlotLo && def.aliases.some(a => a === recentSlotLo);
+      return { key: def.key, label: def.label, filled, isRecent };
+    });
+    const filledCount = slots.filter(s => s.filled).length;
+    const totalSlots = slots.length;
+
+    // Resolve Active Skill Chain Target Bar
+    let skillBarText = "Target: None yet — Open G & Ctrl+C Skill Gem, then Supports";
+    let skillShort = "";
+    const asg = sw && sw.activeSkillGroup;
+    if (asg) {
+      if (typeof asg === "object") {
+        const nm = asg.name || asg.label || "Skill";
+        const lv = Number(asg.level || 0);
+        const sc = Number(asg.supportCount ?? asg.supports ?? 0);
+        const mx = Number(asg.maxSupports ?? asg.sockets ?? 0);
+        const supTxt = mx > 0 ? `[${sc}/${mx} supports]` : `[${sc} supports]`;
+        skillShort = `${nm}${lv > 0 ? ` Lv ${lv}` : ""} ${supTxt}`;
+        skillBarText = `Target: ${skillShort} — Ctrl+C next support or Skill Gem`;
+      } else {
+        const nm = String(asg);
+        const lv = Number(sw.activeSkillLevel || 0);
+        const sc = Number(sw.supportCount ?? sw.activeSkillSupports ?? 0);
+        const mx = Number(sw.maxSupports ?? sw.activeSkillMaxSupports ?? 0);
+        const supTxt = mx > 0 ? `[${sc}/${mx} supports]` : `[${sc} supports]`;
+        skillShort = `${nm}${lv > 0 ? ` Lv ${lv}` : ""} ${supTxt}`;
+        skillBarText = `Target: ${skillShort} — Ctrl+C next support or Skill Gem`;
+      }
+    } else if (fallbackSkills && Array.isArray(fallbackSkills.skills) && fallbackSkills.skills.length) {
+      const gi = (typeof fallbackSkills.lastScannedGroup === "number" && fallbackSkills.skills[fallbackSkills.lastScannedGroup])
+        ? fallbackSkills.lastScannedGroup : 0;
+      const grp = fallbackSkills.skills[gi];
+      if (grp && Array.isArray(grp.gems) && grp.gems.length) {
+        const mainGem = grp.gems[0];
+        const nm = grp.label || mainGem.name || "Skill";
+        const lv = Number(mainGem.level || 0);
+        const sc = Math.max(0, grp.gems.length - 1);
+        skillShort = `${nm}${lv > 0 ? ` Lv ${lv}` : ""} [${sc} supports]`;
+        skillBarText = `Target: ${skillShort} — Ctrl+C next support or Skill Gem`;
+      }
+    }
+
+    const lastEvent = (sw && sw.lastEvent && typeof sw.lastEvent === "object") ? sw.lastEvent : null;
+    return { slots, filledCount, totalSlots, showOffhand: !weapon2Locked, skillBarText, skillShort, lastEvent };
+  }
+
+  let lastRenderSig = "";
+  let lastStructSig = "";
+  let lastTimerVal = "";
+
   async function pollHud() {
+    if (document.hidden) return;
     try {
       const d = await apiGet("/api/hud");
       const now = Date.now();
-      isUnlocked = !!d.moveMode;
-      card.classList.toggle("unlocked", isUnlocked);
+      maybeRefreshFallbacks(d, now);
 
-      document.getElementById("zoneText").textContent = `Lv ${d.level || 1} · ${d.zone || "Waiting for PoE 2…"}`;
-      document.getElementById("timerText").textContent = d.zoneTimer || "00:00";
-      document.getElementById("scanBox").classList.toggle("show", !!d.scanMode);
+      // Trigger synthesized WebAudio chimes whenever data.sweep?.lastEvent?.seq advances!
+      const ev = d.sweep && d.sweep.lastEvent;
+      if (ev && typeof ev.seq === "number" && ev.seq > 0) {
+        if (!sweepSeqInitialized) {
+          sweepSeqInitialized = true;
+          lastSweepEventSeq = ev.seq;
+        } else if (ev.seq > lastSweepEventSeq) {
+          lastSweepEventSeq = ev.seq;
+          playChime(ev.kind || "gear");
+        }
+      } else if (!sweepSeqInitialized) {
+        sweepSeqInitialized = true;
+      }
+
+      isUnlocked = !!d.moveMode;
+      const hidden = d.hudMode === "hidden" && !isUnlocked;
+      const compact = d.hudMode === "compact" && !hidden;
+      const scanMode = !!d.scanMode;
 
       const hasToast = !!(d.toastText && d.toastExpiresAt > now);
-      const toastEl = document.getElementById("toastBox");
-      toastEl.classList.toggle("show", hasToast);
-      if (hasToast) toastEl.textContent = d.toastText;
-
-      const hidden = d.hudMode === "hidden" && !isUnlocked;
-      const compact = d.hudMode === "compact";
-      document.getElementById("hintFooter").style.display = (hidden || compact) ? "none" : "block";
-
-      const hasPas = !hidden && !!d.passiveHint;
-      document.getElementById("passiveBox").classList.toggle("show", hasPas);
-      if (hasPas) {
-        document.getElementById("passiveText").textContent = d.passiveHint;
-        const pct = Math.max(0, Math.min(100, Number(d.stepPct || 0)));
-        document.getElementById("stepPctText").textContent = `${Math.round(pct)}%`;
-        document.getElementById("progFill").style.width = `${pct}%`;
-      }
-
       const hasBoss = !hidden && !!(d.bossName && d.bossExpiresAt > now);
-      document.getElementById("bossBox").classList.toggle("show", hasBoss);
-      if (hasBoss) {
-        document.getElementById("bossLine").textContent = `${d.bossName}${d.bossElement ? ` · ${d.bossElement}` : ""}`;
-        document.getElementById("bossTip").textContent = d.bossTip || "";
-      }
-
       const hasMs = !hidden && !!(d.milestoneTitle && d.milestoneExpiresAt > now);
-      document.getElementById("msBox").classList.toggle("show", hasMs);
-      if (hasMs) {
-        document.getElementById("msTitle").textContent = d.milestoneTitle;
-        document.getElementById("msBody").textContent = d.milestoneBody || "";
-      }
-
       const hasAlert = !hidden && !!d.alertTitle;
-      document.getElementById("alertBox").classList.toggle("show", hasAlert);
-      if (hasAlert) {
-        document.getElementById("alertTitle").textContent = d.alertTitle;
-        document.getElementById("alertBody").textContent = d.alertBody || "";
-      }
-
-      const hasWeak = !hidden && !compact && !!d.weaknessNote;
-      const weakEl = document.getElementById("weakBox");
-      weakEl.classList.toggle("show", hasWeak);
-      if (hasWeak) weakEl.textContent = d.weaknessNote;
-
+      const hasPas = !hidden && !!d.passiveHint;
       const hasItem = !hidden && !!(d.itemHeadline && d.itemExpiresAt > now);
+
+      const tel = extractTelemetry(d);
+      const sweep = scanMode ? resolveSweepModel(d) : null;
+      const timerVal = d.zoneTimer || "00:00";
+
+      const renderSig = JSON.stringify([
+        isUnlocked, hidden, compact, hintsOpen, hudMuted,
+        d.level || 1, d.zone || "", scanMode,
+        tel.available ? [
+          Math.round(tel.clearDps || 0), Math.round(tel.bossDps || 0), Math.round(tel.ehp || 0),
+          tel.fireRes, tel.coldRes, tel.lightRes, tel.chaosRes,
+          Math.round((tel.manaCostPerSec || 0) * 10), tel.manaNet != null ? Math.round(tel.manaNet) : null
+        ] : 0,
+        sweep ? [
+          sweep.totalSlots,
+          sweep.slots.map(s => (s.filled ? (s.isRecent ? 2 : 1) : 0)),
+          sweep.skillBarText,
+          sweep.lastEvent ? [sweep.lastEvent.seq, sweep.lastEvent.kind, sweep.lastEvent.message || sweep.lastEvent.label] : 0
+        ] : 0,
+        hasToast ? [d.toastText, d.toastColor] : 0,
+        hasPas ? [d.passiveHint, Math.round(Number(d.stepPct || 0))] : 0,
+        hasBoss ? [d.bossName, d.bossElement, d.bossTip] : 0,
+        hasMs ? [d.milestoneTitle, d.milestoneBody] : 0,
+        hasAlert ? [d.alertTitle, d.alertBody] : 0,
+        hasItem ? [d.itemHeadline, d.itemColor, d.itemDetail, d.itemPrice] : 0
+      ]);
+
+      // Fast path: nothing changed -> 0 DOM mutations, 0 GPU repaints!
+      if (renderSig === lastRenderSig) {
+        if (timerVal !== lastTimerVal) {
+          lastTimerVal = timerVal;
+          const tEl = document.getElementById("timerText");
+          if (tEl) tEl.textContent = timerVal;
+          const ctEl = document.getElementById("compactTimer");
+          if (ctEl) ctEl.textContent = timerVal;
+        }
+        return;
+      }
+      lastRenderSig = renderSig;
+      lastTimerVal = timerVal;
+
+      card.classList.toggle("unlocked", isUnlocked);
+      card.classList.toggle("compact-mode", compact);
+      card.classList.toggle("scanning", scanMode && !hidden);
+
+      const compactView = document.getElementById("compactView");
+      const expHeader = document.getElementById("expHeader");
+      const pobEl = document.getElementById("pobStrip");
+      const toastEl = document.getElementById("toastBox");
+      const bossEl = document.getElementById("bossBox");
+      const sweepEl = document.getElementById("sweepBox");
       const itemEl = document.getElementById("itemBox");
-      itemEl.classList.toggle("show", hasItem);
-      if (hasItem) {
-        document.getElementById("itemHead").textContent = d.itemHeadline;
-        document.getElementById("itemDetail").textContent = d.itemDetail || "";
-        const pr = document.getElementById("itemPrice");
-        pr.style.display = d.itemPrice ? "block" : "none";
-        pr.textContent = d.itemPrice || "";
+      const msEl = document.getElementById("msBox");
+      const alertEl = document.getElementById("alertBox");
+      const pasEl = document.getElementById("passiveBox");
+      const hintFooter = document.getElementById("hintFooter");
+
+      if (compact) {
+        // TRUE 2-LINE COMPACT MODE (F9)
+        compactView.classList.add("show");
+        expHeader.style.display = "none";
+        pobEl.classList.remove("show");
+        toastEl.classList.remove("show");
+        bossEl.classList.remove("show");
+        sweepEl.classList.remove("show");
+        itemEl.classList.remove("show");
+        msEl.classList.remove("show");
+        alertEl.classList.remove("show");
+        pasEl.classList.remove("show");
+        hintFooter.classList.remove("show");
+
+        const zoneShort = d.zone || "PoE 2";
+        const telHtml = renderTelemetryHtml(tel, true);
+        document.getElementById("compactLine1").innerHTML = `
+          <span class="c-zone" title="${esc(zoneShort)}">${esc(zoneShort)}</span>
+          <span class="c-sep">·</span>
+          <span id="compactTimer" class="c-tok timer">${esc(timerVal)}</span>
+          ${telHtml ? `<span class="c-sep">·</span>${telHtml}` : ""}
+        `;
+
+        // Line 2: Highest-priority single alert ONLY
+        const c2 = document.getElementById("compactLine2");
+        let c2Cls = "compact-line2";
+        let c2Ico = "";
+        let c2Txt = "";
+        if (hasBoss) {
+          c2Cls += " lvl-boss";
+          c2Ico = SVG_WARN;
+          c2Txt = `${d.bossName}${d.bossElement ? ` (${d.bossElement})` : ""}${d.bossTip ? ` — ${d.bossTip}` : ""}`;
+        } else if (scanMode) {
+          c2Cls += " lvl-scan";
+          const evMsg = sweep && sweep.lastEvent && (sweep.lastEvent.message || sweep.lastEvent.label);
+          const tot = sweep ? sweep.totalSlots : 10;
+          const cnt = sweep ? sweep.filledCount : 0;
+          c2Txt = evMsg
+            ? `F6 SCAN (${cnt}/${tot}) · ${evMsg}`
+            : `F6 SCAN (${cnt}/${tot}) · ${sweep && sweep.skillShort ? `Target: ${sweep.skillShort}` : "Ctrl+C gear or gems (F6 done)"}`;
+        } else if (hasAlert) {
+          c2Cls += " lvl-bonus";
+          c2Ico = SVG_STAR;
+          c2Txt = `${d.alertTitle}${d.alertBody ? ` — ${d.alertBody}` : ""}`;
+        } else if (hasMs) {
+          c2Cls += " lvl-ms";
+          c2Ico = SVG_STAR;
+          c2Txt = `${d.milestoneTitle}${d.milestoneBody ? ` — ${d.milestoneBody}` : ""}`;
+        } else if (hasToast) {
+          c2Cls += " lvl-toast";
+          c2Txt = d.toastText;
+        } else if (hasPas) {
+          c2Cls += " lvl-passive";
+          const pct = Math.max(0, Math.min(100, Math.round(Number(d.stepPct || 0))));
+          c2Txt = `Next: ${d.passiveHint} (${pct}%)`;
+        } else {
+          c2Cls += " lvl-passive";
+          c2Txt = `Omen · Lv ${d.level || 1} Ready (F9 Mode · Ctrl+D Inspect)`;
+        }
+        c2.className = c2Cls;
+        c2.innerHTML = `${c2Ico}<span class="c2-txt">${esc(c2Txt)}</span>`;
+      } else {
+        // EXPANDED OR HIDDEN MODE
+        compactView.classList.remove("show");
+        expHeader.style.display = hidden ? "none" : "flex";
+        document.getElementById("zoneText").textContent = `Lv ${d.level || 1} · ${d.zone || "Waiting for PoE 2…"}`;
+        document.getElementById("timerText").textContent = timerVal;
+
+        const telHtml = !hidden ? renderTelemetryHtml(tel, false) : "";
+        pobEl.classList.toggle("show", !!telHtml);
+        if (telHtml) pobEl.innerHTML = telHtml;
+
+        const showStandaloneToast = hasToast && (!scanMode || hidden);
+        toastEl.classList.toggle("show", showStandaloneToast);
+        if (showStandaloneToast) {
+          toastEl.textContent = d.toastText;
+          toastEl.style.borderColor = d.toastColor || "rgba(157, 124, 224, 0.45)";
+        }
+
+        // Strict Anti-Bloat Cap: MAX 4 prioritized cards in Expanded Mode!
+        let cardBudget = 4;
+        const showBoss = !hidden && hasBoss && cardBudget > 0;
+        if (showBoss) cardBudget--;
+
+        const showSweep = !hidden && scanMode && cardBudget > 0;
+        if (showSweep) cardBudget--;
+
+        const showItem = !hidden && !scanMode && hasItem && cardBudget > 0;
+        if (showItem) cardBudget--;
+
+        const showAlert = !hidden && hasAlert && cardBudget > 0;
+        if (showAlert) cardBudget--;
+
+        const showMs = !hidden && hasMs && cardBudget > 0;
+        if (showMs) cardBudget--;
+
+        const showPas = !hidden && hasPas && cardBudget > 0;
+        if (showPas) cardBudget--;
+
+        bossEl.classList.toggle("show", showBoss);
+        if (showBoss) {
+          document.getElementById("bossLine").textContent = `${d.bossName}${d.bossElement ? ` · ${d.bossElement}` : ""}`;
+          document.getElementById("bossTip").textContent = d.bossTip || "";
+        }
+
+        sweepEl.classList.toggle("show", showSweep);
+        if (showSweep && sweep) {
+          document.getElementById("sweepCountText").textContent = `${sweep.filledCount}/${sweep.totalSlots} Gear · F6 Done`;
+          const gridEl = document.getElementById("sweepGrid");
+          gridEl.classList.toggle("cols-6", sweep.totalSlots > 10);
+          gridEl.innerHTML = sweep.slots.map(s =>
+            `<div class="sw-slot ${s.filled ? "filled" : "empty"}${s.isRecent ? " recent" : ""}" title="${esc(s.key)}: ${s.filled ? "Scanned" : "Empty — hover & Ctrl+C"}">${esc(s.label)}${s.filled ? ` ${SVG_CHECK}` : ""}</div>`
+          ).join("");
+          document.getElementById("sweepSkillBar").textContent = sweep.skillBarText;
+
+          const swToastEl = document.getElementById("sweepLastToast");
+          const evMsg = sweep.lastEvent && (sweep.lastEvent.message || sweep.lastEvent.label);
+          if (evMsg) {
+            const evKind = String(sweep.lastEvent.kind || "gear").toLowerCase();
+            swToastEl.className = `sweep-toast show${evKind === "dup" ? " ev-dup" : (evKind === "error" ? " ev-error" : (evKind === "support" ? " ev-support" : ""))}`;
+            swToastEl.textContent = evMsg;
+          } else if (hasToast) {
+            swToastEl.className = "sweep-toast show";
+            swToastEl.textContent = d.toastText;
+          } else {
+            swToastEl.className = "sweep-toast";
+            swToastEl.textContent = "";
+          }
+        }
+
+        itemEl.classList.toggle("show", showItem);
+        if (showItem) {
+          const headEl = document.getElementById("itemHead");
+          headEl.textContent = d.itemHeadline;
+          headEl.style.color = d.itemColor || "#e8c57b";
+          itemEl.style.borderColor = d.itemColor || "rgba(232, 197, 123, 0.42)";
+          document.getElementById("itemDetail").textContent = d.itemDetail || "";
+          const pr = document.getElementById("itemPrice");
+          pr.style.display = d.itemPrice ? "block" : "none";
+          pr.textContent = d.itemPrice || "";
+        }
+
+        msEl.classList.toggle("show", showMs);
+        if (showMs) {
+          document.getElementById("msTitle").textContent = d.milestoneTitle;
+          document.getElementById("msBody").textContent = d.milestoneBody || "";
+        }
+
+        alertEl.classList.toggle("show", showAlert);
+        if (showAlert) {
+          document.getElementById("alertTitle").textContent = d.alertTitle;
+          document.getElementById("alertBody").textContent = d.alertBody || "";
+        }
+
+        pasEl.classList.toggle("show", showPas);
+        if (showPas) {
+          document.getElementById("passiveText").textContent = d.passiveHint;
+          const pct = Math.max(0, Math.min(100, Number(d.stepPct || 0)));
+          document.getElementById("stepPctText").textContent = `${Math.round(pct)}%`;
+          document.getElementById("progFill").style.transform = `scaleX(${(pct / 100).toFixed(4)})`;
+        }
+
+        hintFooter.classList.toggle("show", !hidden && hintsOpen);
       }
 
-      syncHeight();
+      const structSig = `${isUnlocked}|${hidden}|${compact}|${hintsOpen}|${scanMode}|${hasToast}|${hasPas}|${hasBoss}|${hasMs}|${hasAlert}|${tel.available}|${hasItem}|${d.alertBody || ""}|${d.itemDetail || ""}|${sweep ? `${sweep.totalSlots}|${sweep.filledCount}|${!!(sweep.lastEvent && (sweep.lastEvent.message || sweep.lastEvent.label))}` : ""}`;
+      if (structSig !== lastStructSig) {
+        lastStructSig = structSig;
+        syncHeight();
+      }
     } catch (_) {}
   }
 
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollHud(); });
   pollHud();
-  setInterval(pollHud, 360);
+  setInterval(pollHud, 500);
 })();
 </script>
 </body>

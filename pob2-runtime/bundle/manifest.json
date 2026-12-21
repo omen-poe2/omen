@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "syncedAtUtc": "2026-12-20T05:56:07.548456+00:00",
+  "upstream": {
+    "repo": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
+    "branch": "dev",
+    "commit": "2dbd9de53bd0c8793fb01e2d551cd8df3fc88aa2",
+    "commitDate": "2026-12-19T23:35:19-06:00",
+    "subject": "Fix dropped item sets always going to the end of the shared item set list (#2899)"
+  },
+  "bundle": {
+    "luaFileCount": 1285,
+    "luaTotalBytes": 45562483,
+    "luaTotalMB": 43.45,
+    "normalizedCompoundOpFiles": {
+      "src/Modules/BuildExportPoE2.lua": 7,
+      "src/Modules/CalcOffence.lua": 5,
+      "src/Modules/CalcSetup.lua": 1,
+      "src/Modules/CalcTriggers.lua": 2,
+      "src/Modules/ItemTools.lua": 1,
+      "src/Modules/Main.lua": 1,
+      "src/Modules/ModParser.lua": 1,
+      "src/Classes/CompareBuySimilar.lua": 3,
+      "src/Classes/GemTooltip.lua": 1,
+      "src/Classes/Item.lua": 12,
+      "src/Classes/ItemsTab.lua": 5,
+      "src/Classes/PassiveSpec.lua": 1,
+      "src/Classes/PassiveTreeView.lua": 3,
+      "src/Classes/Tooltip.lua": 6
+    },
+    "tradeStatGroups": 10,
+    "tradeStatEntries": 9497,
+    "tradeItemGroups": 10,
+    "tradeItemEntries": 4381
+  },
+  "coreSha256": {
+    "src/HeadlessWrapper.lua": "a784dbb84753bf69",
+    "src/Modules/CalcOffence.lua": "cecdfec9edfa8fec",
+    "src/Modules/CalcDefence.lua": "8389ae1060b74df2",
+    "src/Modules/ModParser.lua": "ccada3e2dd98ac17",
+    "src/Classes/TradeQueryGenerator.lua": "245bf3717929e01a",
+    "src/Data/Misc.lua": "4fa6b9abdf3b982d",
+    "src/TreeData/1_0/tree.lua": "d475220d4f8d6cd3",
+    "trade2_stats.json": "ad9f958009b8d76a"
+  }
+}

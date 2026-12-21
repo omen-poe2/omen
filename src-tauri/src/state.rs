@@ -1,11 +1,21 @@
+use crate::pob_engine::{PoBEngineHandle, PobCharacterSheet, PobCombatConfig, PobSkillGroupInput};
 use chrono::{DateTime, Utc};
 use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicI64, AtomicU16, AtomicUsize};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize};
 use std::sync::{Arc, Mutex, RwLock};
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct F10RegexSlot {
+    pub name: String,
+    pub mode: String,
+    pub text: String,
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -18,6 +28,28 @@ pub struct AppConfig {
     pub hud_mode: String,
     #[serde(default = "default_true")]
     pub auto_hide: bool,
+    #[serde(default)]
+    pub oauth: crate::oauth::OAuthConfig,
+    #[serde(default)]
+    pub custom_pob_watch_path: Option<String>,
+    #[serde(default)]
+    pub pob_auto_watch: bool,
+    #[serde(default)]
+    pub pob_auto_watch_explicit: bool,
+    #[serde(default)]
+    pub active_profile: Option<String>,
+    #[serde(default)]
+    pub coop_archetype: Option<String>,
+    #[serde(default)]
+    pub waystone_profile: crate::waystone::WaystoneProfileConfig,
+    #[serde(default = "crate::chat_macros::default_chat_macros")]
+    pub chat_macros: Vec<crate::chat_macros::ChatMacroSlot>,
+    #[serde(default)]
+    pub active_guide_id: Option<String>,
+    #[serde(default = "default_map_cost_ex")]
+    pub default_map_cost_ex: f64,
+    #[serde(default)]
+    pub f10_regex_slots: Vec<F10RegexSlot>,
 }
 
 fn default_hud_mode() -> String {
@@ -26,6 +58,10 @@ fn default_hud_mode() -> String {
 
 fn default_true() -> bool {
     true
+}
+
+fn default_map_cost_ex() -> f64 {
+    2.0
 }
 
 impl Default for AppConfig {
@@ -37,6 +73,17 @@ impl Default for AppConfig {
             overlay_top: None,
             hud_mode: "expanded".to_string(),
             auto_hide: true,
+            oauth: crate::oauth::OAuthConfig::default(),
+            custom_pob_watch_path: None,
+            pob_auto_watch: false,
+            pob_auto_watch_explicit: false,
+            active_profile: None,
+            coop_archetype: None,
+            waystone_profile: crate::waystone::WaystoneProfileConfig::default(),
+            chat_macros: crate::chat_macros::default_chat_macros(),
+            active_guide_id: None,
+            default_map_cost_ex: default_map_cost_ex(),
+            f10_regex_slots: Vec::new(),
         }
     }
 }
@@ -51,6 +98,8 @@ pub struct CharacterState {
     pub weapon_set_points: i32,
     pub total_passive_points: i32,
     pub allocated_count: Option<i32>,
+    #[serde(default)]
+    pub allocated_node_ids: Vec<String>,
     pub asc_allocated_count: i32,
     pub is_afk: bool,
     pub vendor_check_pending: bool,
@@ -66,6 +115,7 @@ impl Default for CharacterState {
             weapon_set_points: 0,
             total_passive_points: 0,
             allocated_count: None,
+            allocated_node_ids: Vec::new(),
             asc_allocated_count: 0,
             is_afk: false,
             vendor_check_pending: false,
@@ -162,11 +212,21 @@ pub struct WhisperEntry {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunRecord {
+    #[serde(default)]
+    pub id: u64,
     pub zone: String,
     pub area_level: Option<i32>,
     pub duration_sec: i64,
     pub deaths: i32,
     pub ended_at: String,
+    #[serde(default)]
+    pub is_endgame_map: bool,
+    #[serde(default)]
+    pub waystone_tier: Option<u8>,
+    #[serde(default)]
+    pub cost_ex: f64,
+    #[serde(default)]
+    pub loot_ex: f64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -218,13 +278,19 @@ pub struct LiveState {
     pub campaign_splits: HashMap<String, ActSplit>,
     pub recent_zones: Vec<String>,
     pub recent_events: Vec<LiveEvent>,
+    #[serde(default)]
+    pub pob_calc: Option<PobCharacterSheet>,
+    #[serde(default)]
+    pub pob_config: Option<PobCombatConfig>,
+    #[serde(default)]
+    pub custom_skills: Option<Vec<PobSkillGroupInput>>,
 }
 
 impl Default for LiveState {
     fn default() -> Self {
         Self {
             updated_at: Utc::now().to_rfc3339(),
-            version: "3.0-rust".to_string(),
+            version: "7.0-omen-pob2".to_string(),
             status: "live".to_string(),
             tos_compliance: "Read-only Client.txt (FILE_SHARE_READ|WRITE) + Ctrl+C Item Class clipboard only. Zero memory reading.".to_string(),
             client_log: String::new(),
@@ -255,6 +321,9 @@ impl Default for LiveState {
             campaign_splits: HashMap::new(),
             recent_zones: Vec::new(),
             recent_events: Vec::new(),
+            pob_calc: None,
+            pob_config: None,
+            custom_skills: None,
         }
     }
 }
@@ -342,6 +411,13 @@ pub struct PriceItemRecord {
     pub current_price: f64,
     pub category_api_id: String,
     pub icon_url: String,
+    pub item_id: Option<u64>,
+    pub chaos_price: f64,
+    pub divine_price: f64,
+    pub sparkline_7d: Vec<f64>,
+    pub change_7d_pct: Option<f64>,
+    pub volume: Option<u64>,
+    pub source: String,
 }
 
 #[derive(Debug, Clone)]
@@ -353,6 +429,7 @@ pub struct PriceCache {
     pub chaos_divine_price: f64,
     pub by_name: HashMap<String, PriceItemRecord>,
     pub by_text: HashMap<String, PriceItemRecord>,
+    pub history_lru: HashMap<u64, (DateTime<Utc>, Vec<f64>, Option<f64>)>,
     pub item_count: usize,
     pub error: String,
 }
@@ -367,6 +444,7 @@ impl Default for PriceCache {
             chaos_divine_price: 20.0,
             by_name: HashMap::new(),
             by_text: HashMap::new(),
+            history_lru: HashMap::new(),
             item_count: 0,
             error: String::new(),
         }
@@ -380,6 +458,7 @@ pub struct LogParserContext {
     pub instance_resumed_at: DateTime<Utc>,
     pub active_combat_tile_hash: String,
     pub active_combat_zone: String,
+    pub active_combat_area_code: String,
     pub active_combat_area_level: Option<i32>,
     pub active_combat_accum_sec: i64,
     pub active_combat_deaths: i32,
@@ -388,7 +467,6 @@ pub struct LogParserContext {
     pub visited_combat_zones: HashSet<String>,
     pub last_clip_seq: u32,
     pub last_state_clip_hash: String,
-    pub last_written_sig: String,
 }
 
 impl Default for LogParserContext {
@@ -400,6 +478,7 @@ impl Default for LogParserContext {
             instance_resumed_at: Utc::now(),
             active_combat_tile_hash: String::new(),
             active_combat_zone: String::new(),
+            active_combat_area_code: String::new(),
             active_combat_area_level: None,
             active_combat_accum_sec: 0,
             active_combat_deaths: 0,
@@ -408,7 +487,6 @@ impl Default for LogParserContext {
             visited_combat_zones: HashSet::new(),
             last_clip_seq: 0,
             last_state_clip_hash: String::new(),
-            last_written_sig: String::new(),
         }
     }
 }
@@ -436,19 +514,21 @@ impl AppPaths {
     }
 }
 
+#[allow(dead_code)]
 pub struct RegexPreset {
     pub name: &'static str,
     pub text: &'static str,
 }
 
+#[allow(dead_code)]
 pub const REGEX_PRESETS: &[RegexPreset] = &[
     RegexPreset {
         name: "Vendor Check (Acts 1-6)",
-        text: r#""movement speed|attack speed|adds.*(phys|light)|projectile skills""#,
+        text: r#""movement speed|attack speed|adds.*(phys|light)|projectile skills|leeched as mana""#,
     },
     RegexPreset {
         name: "Crossbow Hunter",
-        text: r#"crossbow "(% increased physical|adds.*(phys|light)|attack speed|projectile skills)""#,
+        text: r#"crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|projectile skills|movement speed penalty)""#,
     },
     RegexPreset {
         name: "Salvage Bench (Quality/Sockets)",
@@ -464,6 +544,100 @@ pub const REGEX_PRESETS: &[RegexPreset] = &[
     },
 ];
 
+/// Returns a class/weapon-tailored PoE 2 vendor search regex (<= 250 chars) for multi-class support.
+pub fn dynamic_vendor_regex_for_class(class_name: &str, weapon_type: Option<&str>) -> String {
+    let cls = class_name.trim().to_ascii_lowercase();
+    let wep = weapon_type.unwrap_or("").trim().to_ascii_lowercase();
+
+    if wep.contains("crossbow")
+        || (wep.is_empty()
+            && (cls.is_empty()
+                || cls.contains("mercenary")
+                || cls.contains("gemling")
+                || cls.contains("witchhunter")
+                || cls.contains("tactician")))
+    {
+        return r#""movement speed|attack speed|adds.*(phys|light|fire|cold)|projectile skills|leeched as mana|movement speed penalty""#
+            .to_string();
+    }
+    if wep.contains("bow")
+        || wep.contains("quiver")
+        || cls.contains("ranger")
+        || cls.contains("deadeye")
+        || cls.contains("pathfinder")
+    {
+        return r#""movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|leeched as mana""#
+            .to_string();
+    }
+    if wep.contains("sceptre")
+        || cls.contains("witch")
+        || cls.contains("infernalist")
+        || cls.contains("blood mage")
+        || cls.contains("lich")
+    {
+        return r#""movement speed|minion skills|\+\d+ to spirit|allies in your presence|cast speed|spell skills""#
+            .to_string();
+    }
+    if wep.contains("wand")
+        || wep.contains("staff")
+        || wep.contains("focus")
+        || cls.contains("sorceress")
+        || cls.contains("stormweaver")
+        || cls.contains("chronomancer")
+    {
+        return r#""movement speed|cast speed|spell damage|spell skills|gain.*extra.*damage|mana regeneration""#
+            .to_string();
+    }
+    if wep.contains("quarterstaff")
+        || cls.contains("monk")
+        || cls.contains("invoker")
+        || cls.contains("acolyte")
+    {
+        return r#""movement speed|attack speed|adds.*(phys|cold|light)|melee skills|critical hit|leeched as mana""#
+            .to_string();
+    }
+    if wep.contains("spear")
+        || wep.contains("buckler")
+        || cls.contains("huntress")
+        || cls.contains("amazon")
+        || cls.contains("ritualist")
+    {
+        return r#""movement speed|attack speed|adds.*(phys|light|cold)|melee skills|projectile skills|accuracy""#
+            .to_string();
+    }
+    if wep.contains("mace")
+        || wep.contains("sword")
+        || wep.contains("axe")
+        || cls.contains("warrior")
+        || cls.contains("titan")
+        || cls.contains("warbringer")
+        || cls.contains("smith")
+    {
+        return r#""movement speed|% increased physical|adds.*phys|attack speed|melee skills|maximum life""#
+            .to_string();
+    }
+    if wep.contains("talisman")
+        || cls.contains("druid")
+        || cls.contains("shaman")
+        || cls.contains("oracle")
+    {
+        return r#""movement speed|spell damage|cast speed|attack speed|\+\d+ to spirit|maximum life""#
+            .to_string();
+    }
+
+    r#""movement speed|maximum life|to (fire|cold|lightning|all elemental) resistance|\+\d+ to spirit|attack speed|cast speed""#
+        .to_string()
+}
+
+pub fn is_merc_family_class(class_name: &str) -> bool {
+    let lo = class_name.trim().to_ascii_lowercase();
+    lo.is_empty()
+        || lo.contains("mercenary")
+        || lo.contains("gemling")
+        || lo.contains("witchhunter")
+        || lo.contains("tactician")
+}
+
 pub struct AppRuntime {
     pub paths: AppPaths,
     pub client_log: RwLock<Option<PathBuf>>,
@@ -474,18 +648,160 @@ pub struct AppRuntime {
     pub pending_actions: Mutex<Vec<Value>>,
     pub browser_clip_queue: Mutex<Vec<String>>,
     pub parser_ctx: Mutex<LogParserContext>,
+    /// Dedicated mutex for save_live_state() dedup signature — NEVER nested with parser_ctx (C1 deadlock fix!).
+    pub last_written_sig: Mutex<String>,
     pub regex_index: AtomicUsize,
     pub api_port: AtomicU16,
     pub last_browser_hud_ms: AtomicI64,
     pub popup_item_raw: RwLock<Option<(u64, String)>>,
     pub active_whisper: RwLock<Option<(u64, WhisperEntry)>>,
+    pub whisper_seq: AtomicU64,
+    pub ctrl_d_in_flight: AtomicBool,
+    pub last_ctrl_d_clip_seq: AtomicU32,
     pub node_names: OnceCell<HashMap<String, String>>,
     pub http_client: reqwest::Client,
+    pub pob_engine: PoBEngineHandle,
+    /// User combat config override (`None` = auto smart defaults from live gear/level/act; C2 fix!).
+    pub pob_config: RwLock<Option<PobCombatConfig>>,
+    /// Cached full PoE 2 1.0 passive tree atlas JSON bytes (O(1) Bytes refcount clone) keyed by `bundle_path|commit|reload_gen` (v5.2 Pass 1).
+    pub tree_atlas_cache: RwLock<Option<(String, axum::body::Bytes)>>,
+    /// Most recently scanned active Skill/Spirit gem group index for sequential F6 Support Gem linking (v5.2.1).
+    pub last_scanned_skill_group: RwLock<Option<usize>>,
+    /// True after user clicks "Clear & Scan Real Gems" until first real gem is scanned or skills are reset/saved (v5.2.1).
+    pub fresh_skill_scan: AtomicBool,
+    /// Monotonic state revision bumped on authoritative gear, skill, import, or profile mutations (v6.0).
+    pub state_rev: AtomicU64,
+    /// Monotonic sequence counter for F6 Guided Sweep HUD events & WebAudio chimes (v6.0).
+    pub sweep_seq: AtomicU64,
+    /// Most recent F6 Guided Sweep event (`{ seq, kind, slot?, label, message, ts }`).
+    pub sweep_last_event: Mutex<Option<Value>>,
+    /// Set to `true` after an F6 scan mutation; cleared once debounced (400ms) PoB2 recalc runs.
+    pub sweep_recalc_pending: AtomicBool,
+    /// Timestamp (ms since epoch) of the most recent F6 sweep capture (`0` forces immediate flush).
+    pub sweep_last_capture_ms: AtomicU64,
+    /// Non-intrusive PoB2 clipboard candidate banner (`{ detectedAt, preview, raw, kind }`).
+    pub clipboard_pob_candidate: Mutex<Option<Value>>,
+    /// Persistent multi-whisper queue (capped at 25, deduped) powering `whisper.html` & `/api/whisper-bar`.
+    pub whisper_queue: Mutex<Vec<Value>>,
+    /// Dynamic active PoE 2 challenge league fetched from official GGG Trade 2 leagues endpoint.
+    pub active_league_cache: RwLock<Option<String>>,
+    /// Active GGG OAuth authorize URL while loopback PKCE callback is in flight.
+    pub oauth_pending_login: Mutex<Option<String>>,
+    /// Local OneDrive-aware PoB2 XML & `poe_api_response.json` watcher state.
+    pub pob_watcher: Mutex<crate::pob_watcher::PobWatcherState>,
+    /// Flag set when F6 Scan Mode turns ON so re-copying the currently hovered item fires immediately.
+    pub clip_hash_reset_pending: AtomicBool,
+    /// Alternates Ring1/Ring2 during full-loadout F6 sweeps when both ring slots are already populated.
+    pub sweep_ring_toggle: AtomicBool,
+    /// Socket count of the most recently scanned active Skill/Spirit gem for F6 HUD `[x/y supports]` display.
+    pub last_scanned_skill_sockets: AtomicU32,
+    /// Persistent zero-scrape Map-Run Profit & ROI session ledger (Omen v7.0).
+    pub session_ledger: RwLock<crate::roi_tracker::SessionLedger>,
+    /// Active validated Community Guide Pack (`*.guide.json`, `None` in Freeform/Imported mode).
+    pub active_guide: RwLock<Option<crate::guide_pack::GuidePack>>,
+    /// Live-reloadable Win32 PoE 2 foreground-only chat macro hotkey registry.
+    pub macro_registry: crate::win32_bridge::DynamicMacroRegistry,
+    /// Per-macro cooldown tracker (`>= 600ms`) preventing double-fires.
+    pub macro_cooldowns: Mutex<crate::chat_macros::MacroCooldownTracker>,
+    /// Last `F10` press timestamp (ms) enabling context-smart reset vs 4-second cycling.
+    pub last_f10_press_ms: AtomicI64,
+    /// Round-robin cursor for F6 sweep Charm slot cycling (`Charm 1..3`).
+    pub sweep_charm_cursor: AtomicUsize,
+    /// Round-robin cursor for F6 sweep Jewel slot cycling.
+    pub sweep_jewel_cursor: AtomicUsize,
 }
 
 pub type SharedRuntime = Arc<AppRuntime>;
 
 impl AppRuntime {
+    pub fn bump_state_rev(&self) -> u64 {
+        self.state_rev
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+            + 1
+    }
+
+    pub fn current_state_rev(&self) -> u64 {
+        self.state_rev.load(std::sync::atomic::Ordering::SeqCst)
+    }
+
+    pub fn reset_clipboard_dedup(&self) {
+        self.clip_hash_reset_pending
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Ok(mut ctx) = self.parser_ctx.try_lock() {
+            ctx.last_state_clip_hash.clear();
+        }
+    }
+
+    pub fn active_league(&self) -> String {
+        if let Ok(g) = self.active_league_cache.read() {
+            if let Some(ref lg) = *g {
+                if !lg.trim().is_empty() {
+                    return lg.clone();
+                }
+            }
+        }
+        if let Ok(pc) = self.price_cache.read() {
+            if !pc.league.trim().is_empty() {
+                return pc.league.clone();
+            }
+        }
+        if let Ok(lv) = self.live.read() {
+            if !lv.league.trim().is_empty() {
+                return lv.league.clone();
+            }
+        }
+        "Conquerors of Wraeclast".to_string()
+    }
+
+    pub fn resolve_active_profile(&self) -> String {
+        if let Ok(cfg) = self.config.read() {
+            if let Some(ref p) = cfg.active_profile {
+                let t = p.trim();
+                if !t.is_empty() && !t.eq_ignore_ascii_case("auto") {
+                    return t.to_string();
+                }
+            }
+        }
+        let (char_cls, imp_cls) = self
+            .live
+            .read()
+            .map(|l| {
+                let imp_c = l
+                    .pob_import
+                    .as_ref()
+                    .and_then(|v| v.get("className").and_then(|c| c.as_str()))
+                    .map(|s| s.to_string());
+                (l.character.class.clone(), imp_c)
+            })
+            .unwrap_or_default();
+
+        if let Some(ic) = imp_cls {
+            if !ic.trim().is_empty() && !is_merc_family_class(&ic) {
+                return "imported".to_string();
+            }
+        }
+        if !char_cls.trim().is_empty() && !is_merc_family_class(&char_cls) {
+            return "freeform".to_string();
+        }
+        "arc_v2_merc".to_string()
+    }
+
+    pub fn is_arc_merc_profile(&self) -> bool {
+        self.resolve_active_profile()
+            .eq_ignore_ascii_case("arc_v2_merc")
+    }
+
+    pub fn oauth_token_path(&self) -> PathBuf {
+        #[cfg(test)]
+        {
+            self.paths.app_data_dir.join("oauth_token.bin")
+        }
+        #[cfg(not(test))]
+        {
+            crate::oauth::default_token_path()
+        }
+    }
+
     pub fn save_config(&self) {
         if let Ok(cfg) = self.config.read() {
             if let Ok(json) = serde_json::to_string_pretty(&*cfg) {
@@ -503,11 +819,7 @@ impl AppRuntime {
             .and_then(|p| p.as_ref().and_then(|f| std::fs::metadata(f).ok()))
             .map(|m| m.len())
             .unwrap_or(0);
-        let league = self
-            .price_cache
-            .read()
-            .map(|p| p.league.clone())
-            .unwrap_or_else(|_| "Conquerors of Wraeclast".to_string());
+        let league = self.active_league();
 
         let snapshot = {
             let mut live = match self.live.write() {
@@ -517,32 +829,118 @@ impl AppRuntime {
             live.client_log_size = client_log_size;
             live.league = league;
 
+            // Defect #10 + M3 + M6 fix: deterministic content hash covering equipped gear, bonuses,
+            // pob_import, pob_calc (with sync_ms zeroed), pob_config, clipboard, gear summary, and capped logs.
+            let mut content_hasher = std::collections::hash_map::DefaultHasher::new();
+            live.character.class.hash(&mut content_hasher);
+            live.character.weapon_set_points.hash(&mut content_hasher);
+            live.character.allocated_node_ids.hash(&mut content_hasher);
+            live.location.area_code.hash(&mut content_hasher);
+            live.location.area_level.hash(&mut content_hasher);
+            live.session_stats.trades_accepted.hash(&mut content_hasher);
+            live.session_stats.trades_cancelled.hash(&mut content_hasher);
+            live.session_stats.total_deaths.hash(&mut content_hasher);
+            live.session_stats.instances_cleared.hash(&mut content_hasher);
+            if let Some(ev) = live.recent_events.first() {
+                ev.ts.hash(&mut content_hasher);
+                ev.text.hash(&mut content_hasher);
+            }
+            if let Some(wh) = live.recent_whispers.first() {
+                wh.ts.hash(&mut content_hasher);
+                wh.message.hash(&mut content_hasher);
+            }
+            if let Some(ref clip) = live.last_clipboard_item {
+                clip.captured_at.hash(&mut content_hasher);
+            }
+            if let Some(ref eval) = live.last_evaluated_item {
+                if let Ok(s) = serde_json::to_string(eval) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            if let Some(ref gs) = live.gear_summary {
+                if let Ok(s) = serde_json::to_string(gs) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            let mut gear_keys: Vec<&String> = live.equipped_gear.keys().collect();
+            gear_keys.sort();
+            for k in gear_keys {
+                k.hash(&mut content_hasher);
+                if let Some(v) = live.equipped_gear.get(k) {
+                    if let Some(raw) = v.get("raw").and_then(|r| r.as_str()) {
+                        raw.hash(&mut content_hasher);
+                    } else if let Ok(s) = serde_json::to_string(v) {
+                        s.hash(&mut content_hasher);
+                    }
+                }
+            }
+            live.equipped_xbow.is_some().hash(&mut content_hasher);
+            if let Some(ref xb) = live.equipped_xbow {
+                if let Some(raw) = xb.get("raw").and_then(|r| r.as_str()) {
+                    raw.hash(&mut content_hasher);
+                }
+            }
+            let mut sorted_checked = live.checked_bonuses.clone();
+            sorted_checked.sort();
+            sorted_checked.hash(&mut content_hasher);
+            let mut sorted_auto = live.auto_checked_bonuses.clone();
+            sorted_auto.sort();
+            sorted_auto.hash(&mut content_hasher);
+            let mut sorted_ach = live.achievements_seen.clone();
+            sorted_ach.sort();
+            sorted_ach.hash(&mut content_hasher);
+            live.pob_import.is_some().hash(&mut content_hasher);
+            if let Some(ref pi) = live.pob_import {
+                if let Ok(s) = serde_json::to_string(pi) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            live.pob_calc.is_some().hash(&mut content_hasher);
+            if let Some(ref pc) = live.pob_calc {
+                // Zero wall-clock sync_ms so jitter never triggers spurious disk writes (M3)
+                let mut pc_norm = pc.clone();
+                pc_norm.sync_ms = 0;
+                if let Ok(s) = serde_json::to_string(&pc_norm) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            live.pob_config.is_some().hash(&mut content_hasher);
+            if let Some(ref pcfg) = live.pob_config {
+                if let Ok(s) = serde_json::to_string(pcfg) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            live.custom_skills.is_some().hash(&mut content_hasher);
+            if let Some(ref csk) = live.custom_skills {
+                if let Ok(s) = serde_json::to_string(csk) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            let content_hash = content_hasher.finish();
+
             let sig = format!(
-                "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+                "{}|{}|{}|{}|{}|{}|{}|{}|{:016x}",
                 live.character.name,
                 live.character.level,
                 live.character.quest_passive_points,
                 live.character.allocated_count.unwrap_or(-1),
                 live.character.asc_allocated_count,
                 live.location.zone,
-                live.equipped_gear.len(),
-                live.checked_bonuses.len(),
-                live.auto_checked_bonuses.len(),
                 live.recent_whispers.len(),
                 live.recent_events.len(),
-                live.pob_import.is_some()
+                content_hash
             );
 
             if !force {
-                if let Ok(ctx) = self.parser_ctx.lock() {
-                    if ctx.last_written_sig == sig {
+                if let Ok(prev_sig) = self.last_written_sig.lock() {
+                    if *prev_sig == sig {
                         return;
                     }
                 }
             }
             live.updated_at = Utc::now().to_rfc3339();
-            if let Ok(mut ctx) = self.parser_ctx.lock() {
-                ctx.last_written_sig = sig;
+            if let Ok(mut prev_sig) = self.last_written_sig.lock() {
+                *prev_sig = sig;
             }
             live.clone()
         };
@@ -571,5 +969,546 @@ impl AppRuntime {
 
     pub fn now_ms() -> i64 {
         Utc::now().timestamp_millis()
+    }
+
+    /// Builds a complete 34-field [`crate::waystone::WaystoneBuildSnapshot`] from live PoB2 metrics
+    /// and effective combat configuration (never holding multiple locks simultaneously).
+    pub fn build_waystone_snapshot(&self) -> crate::waystone::WaystoneBuildSnapshot {
+        let (pob_calc_opt, live_cfg_opt) = self
+            .live
+            .read()
+            .map(|l| (l.pob_calc.clone(), l.pob_config.clone()))
+            .unwrap_or((None, None));
+        let runtime_cfg_opt = self.pob_config.read().ok().and_then(|c| c.clone());
+
+        if let Some(sheet) = pob_calc_opt {
+            let m = &sheet.metrics;
+            let eff_cfg = runtime_cfg_opt
+                .or(live_cfg_opt)
+                .unwrap_or_else(|| sheet.config.clone());
+
+            crate::waystone::WaystoneBuildSnapshot {
+                life: m.life as f64,
+                energy_shield: m.energy_shield as f64,
+                armour: m.armour as f64,
+                phys_damage_reduction: m.phys_damage_reduction,
+                evasion: m.evasion as f64,
+                evade_chance: m.evade_chance,
+                block_chance: m.block_chance,
+                es_recharge_rate: m.es_recharge_rate,
+                fire_res: m.fire_res as f64,
+                cold_res: m.cold_res as f64,
+                light_res: m.light_res as f64,
+                chaos_res: m.chaos_res as f64,
+                fire_res_over_cap: m.fire_res_over_cap as f64,
+                cold_res_over_cap: m.cold_res_over_cap as f64,
+                light_res_over_cap: m.light_res_over_cap as f64,
+                fire_max_hit: m.fire_max_hit as f64,
+                cold_max_hit: m.cold_max_hit as f64,
+                light_max_hit: m.light_max_hit as f64,
+                chaos_max_hit: m.chaos_max_hit as f64,
+                worst_max_hit: m.worst_max_hit as f64,
+                life_leech_rate: m.life_leech_rate,
+                mana_leech_rate: m.mana_leech_rate,
+                life_regen: m.life_regen,
+                mana_regen: m.mana_regen,
+                mana_cost_per_sec: m.mana_cost_per_sec,
+                mana_sustain_net: m.mana_sustain_net,
+                crit_chance: m.crit_chance,
+                crit_multiplier: m.crit_multiplier,
+                ele_pen_max: m.ele_pen_max,
+                ele_dps_share: m.ele_dps_share,
+                use_frenzy_charges: eff_cfg.use_frenzy_charges,
+                use_power_charges: eff_cfg.use_power_charges,
+                use_endurance_charges: eff_cfg.use_endurance_charges,
+                has_pob_data: true,
+            }
+        } else {
+            let eff_cfg = runtime_cfg_opt.or(live_cfg_opt).unwrap_or_default();
+            crate::waystone::WaystoneBuildSnapshot {
+                use_frenzy_charges: eff_cfg.use_frenzy_charges,
+                use_power_charges: eff_cfg.use_power_charges,
+                use_endurance_charges: eff_cfg.use_endurance_charges,
+                has_pob_data: false,
+                ..Default::default()
+            }
+        }
+    }
+
+    /// Persists the Map-Run Profit & ROI session ledger to `%APPDATA%\Omen\omen_session_ledger.json`.
+    pub fn save_session_ledger(&self) {
+        if let Ok(ledger) = self.session_ledger.read() {
+            let _ = ledger.save(&crate::paths::ledger_path(&self.paths));
+        }
+    }
+
+    /// Reloads `self.active_guide` from `config.active_guide_id` (falling back to the bundled
+    /// ARC Overdrive guide ONLY when `active_guide_id` is `None` AND `is_arc_merc_profile()` is true).
+    pub fn reload_active_guide(&self) {
+        let configured_id = self
+            .config
+            .read()
+            .ok()
+            .and_then(|c| c.active_guide_id.clone());
+
+        let target_id: Option<String> = match configured_id {
+            Some(ref id) if id.trim().is_empty() || id.trim().eq_ignore_ascii_case("none") => None,
+            Some(id) => Some(id.trim().to_string()),
+            None => {
+                if self.is_arc_merc_profile() {
+                    Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID.to_string())
+                } else {
+                    None
+                }
+            }
+        };
+
+        let loaded = target_id.and_then(|id| {
+            let gdir = crate::paths::guides_dir(&self.paths);
+            crate::guide_pack::GuideRegistry::load_by_id(&id, &gdir)
+        });
+
+        if let Ok(mut guard) = self.active_guide.write() {
+            *guard = loaded;
+        }
+    }
+
+    pub fn active_guide_clone(&self) -> Option<crate::guide_pack::GuidePack> {
+        self.active_guide.read().ok().and_then(|g| g.clone())
+    }
+
+    /// Compiles enabled validated chat macros from `AppConfig` and pushes them to the live
+    /// Win32 foreground-only hotkey registry without restarting.
+    pub fn sync_macro_registry_from_config(&self) {
+        let slots = self
+            .config
+            .read()
+            .map(|c| c.chat_macros.clone())
+            .unwrap_or_else(|_| crate::chat_macros::default_chat_macros());
+        let bindings = crate::chat_macros::compile_dynamic_bindings(&slots);
+        let _ = crate::win32_bridge::update_dynamic_macros(&self.macro_registry, bindings);
+    }
+
+    /// Triggers a single PoE 2 chat QoL macro slot from a manual UI click (`1 click = 1 command`).
+    /// Enforces `>= 600ms` per-macro cooldown, strict command allowlist, safe placeholder resolution,
+    /// and displays a crisp 2400ms HUD toast on success or abort.
+    pub fn trigger_chat_macro(&self, slot_index: usize) -> Result<String, String> {
+        self.trigger_chat_macro_impl(slot_index, false)
+    }
+
+    /// Triggers a single PoE 2 chat QoL macro slot from a live Win32 hotkey press (`1 keypress = 1 command`).
+    /// Enforces PoE 2 foreground focus (`is_poe2_focused()`), slot enabled state, `>= 600ms` cooldown,
+    /// strict command allowlist, and safe placeholder resolution.
+    pub fn trigger_chat_macro_from_hotkey(&self, slot_index: usize) -> Result<String, String> {
+        self.trigger_chat_macro_impl(slot_index, true)
+    }
+
+    fn trigger_chat_macro_impl(
+        &self,
+        slot_index: usize,
+        require_poe_focus: bool,
+    ) -> Result<String, String> {
+        if require_poe_focus && !crate::win32_bridge::is_poe2_focused() {
+            let err =
+                "Focus Path of Exile 2 (not minimized) before running chat command".to_string();
+            self.push_macro_toast(&err, "#F5B942");
+            return Err(err);
+        }
+
+        let slot = {
+            let cfg = self
+                .config
+                .read()
+                .map_err(|_| "Config lock poisoned".to_string())?;
+            cfg.chat_macros
+                .get(slot_index)
+                .cloned()
+                .ok_or_else(|| format!("Chat macro slot {} does not exist", slot_index))?
+        };
+
+        if require_poe_focus && !slot.enabled {
+            return Err(format!("Macro '{}' is disabled", slot.label));
+        }
+
+        if slot.template.trim().is_empty() {
+            let err = format!("Macro '{}' has no command template configured", slot.label);
+            self.push_macro_toast(&format!("Macro aborted: {}", err), "#F5B942");
+            return Err(err);
+        }
+
+        // Enforce >= 600ms per-macro cooldown
+        {
+            let mut tracker = self
+                .macro_cooldowns
+                .lock()
+                .map_err(|_| "Macro cooldown lock poisoned".to_string())?;
+            if let Err(rem_ms) = tracker.check_and_record(&slot.id) {
+                return Err(format!(
+                    "Macro '{}' on cooldown ({}ms remaining)",
+                    slot.label, rem_ms
+                ));
+            }
+        }
+
+        let (char_name, recent_whisper_from, zone) = self
+            .live
+            .read()
+            .map(|l| {
+                let lw = l
+                    .recent_whispers
+                    .first()
+                    .map(|w| w.from.clone())
+                    .unwrap_or_default();
+                (l.character.name.clone(), lw, l.location.zone.clone())
+            })
+            .unwrap_or_default();
+
+        let last_whisper = if !recent_whisper_from.is_empty() {
+            recent_whisper_from
+        } else {
+            self.active_whisper
+                .read()
+                .ok()
+                .and_then(|g| g.as_ref().map(|(_, w)| w.from.clone()))
+                .unwrap_or_default()
+        };
+
+        let msg = match crate::chat_macros::resolve_macro_template(
+            &slot.template,
+            &char_name,
+            &last_whisper,
+            &zone,
+        ) {
+            Ok(resolved) => resolved,
+            Err(err) => {
+                self.push_macro_toast(&format!("Macro aborted: {}", err), "#F5B942");
+                return Err(err);
+            }
+        };
+
+        if crate::win32_bridge::send_poe2_chat_command(&msg) {
+            let preview = if msg.chars().count() > 64 {
+                format!("{}…", msg.chars().take(63).collect::<String>())
+            } else {
+                msg.clone()
+            };
+            self.push_macro_toast(&format!("{}: {}", slot.label, preview), "#c8a45d");
+            Ok(msg)
+        } else {
+            let err =
+                "Focus Path of Exile 2 (not minimized) before running chat command".to_string();
+            self.push_macro_toast(&err, "#F5B942");
+            Err(err)
+        }
+    }
+
+    fn push_macro_toast(&self, text: &str, color: &str) {
+        let now_ms = Self::now_ms();
+        if let Ok(mut hud) = self.hud.write() {
+            hud.toast_text = text.to_string();
+            hud.toast_color = color.to_string();
+            hud.toast_expires_at = now_ms + 2400;
+            hud.force_visible_until = hud.force_visible_until.max(now_ms + 2400);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn defect10_save_live_state_flushes_item_swap_at_10_of_10_slots() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "arc-overdrive-defect10-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&tmp_dir);
+        let state_path = tmp_dir.join("arc_live_state.json");
+
+        let mut live = LiveState::default();
+        for i in 1..=10 {
+            live.equipped_gear.insert(
+                format!("Slot{i}"),
+                json!({ "raw": format!("Item Class: Rings\nRarity: Rare\nOriginal {i}\nIron Ring") }),
+            );
+        }
+
+        let rt = AppRuntime {
+            paths: AppPaths {
+                app_data_dir: tmp_dir.clone(),
+                resource_dir: tmp_dir.clone(),
+                poe2_docs_dir: tmp_dir.clone(),
+                build_planner_dir: tmp_dir.clone(),
+                ini_path: tmp_dir.join("ini"),
+                overrides_path: tmp_dir.join("overrides.json"),
+                config_path: tmp_dir.join("config.json"),
+                state_path: state_path.clone(),
+            },
+            client_log: RwLock::new(None),
+            config: RwLock::new(AppConfig::default()),
+            live: RwLock::new(live),
+            hud: RwLock::new(HudState::default()),
+            price_cache: RwLock::new(PriceCache::default()),
+            pending_actions: Mutex::new(Vec::new()),
+            browser_clip_queue: Mutex::new(Vec::new()),
+            parser_ctx: Mutex::new(LogParserContext::default()),
+            last_written_sig: Mutex::new(String::new()),
+            regex_index: AtomicUsize::new(0),
+            api_port: AtomicU16::new(8765),
+            last_browser_hud_ms: AtomicI64::new(0),
+            popup_item_raw: RwLock::new(None),
+            active_whisper: RwLock::new(None),
+            whisper_seq: AtomicU64::new(0),
+            ctrl_d_in_flight: AtomicBool::new(false),
+            last_ctrl_d_clip_seq: AtomicU32::new(0),
+            node_names: OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: PoBEngineHandle::spawn(Some(tmp_dir.join("nonexistent-bundle"))),
+            pob_config: RwLock::new(None),
+            tree_atlas_cache: RwLock::new(None),
+            last_scanned_skill_group: RwLock::new(None),
+            fresh_skill_scan: AtomicBool::new(false),
+            state_rev: AtomicU64::new(0),
+            sweep_seq: AtomicU64::new(0),
+            sweep_last_event: Mutex::new(None),
+            sweep_recalc_pending: AtomicBool::new(false),
+            sweep_last_capture_ms: AtomicU64::new(0),
+            clipboard_pob_candidate: Mutex::new(None),
+            whisper_queue: Mutex::new(Vec::new()),
+            active_league_cache: RwLock::new(None),
+            oauth_pending_login: Mutex::new(None),
+            pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new_custom_only()),
+            clip_hash_reset_pending: AtomicBool::new(false),
+            sweep_ring_toggle: AtomicBool::new(false),
+            last_scanned_skill_sockets: AtomicU32::new(0),
+            session_ledger: RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: Mutex::new(crate::chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: AtomicI64::new(0),
+            sweep_charm_cursor: AtomicUsize::new(0),
+            sweep_jewel_cursor: AtomicUsize::new(0),
+        };
+
+        // Initial write at 10/10 slots
+        rt.save_live_state(false);
+        let first_disk = std::fs::read_to_string(&state_path).expect("first write must exist");
+        assert!(first_disk.contains("Original 1"));
+
+        // Swap Slot1 item while keeping length == 10 (old v4.0 bug skipped writing here!)
+        {
+            let mut g = rt.live.write().unwrap();
+            g.equipped_gear.insert(
+                "Slot1".to_string(),
+                json!({ "raw": "Item Class: Rings\nRarity: Unique\nSwapped Replacement\nSapphire Ring" }),
+            );
+            assert_eq!(g.equipped_gear.len(), 10);
+        }
+        rt.save_live_state(false);
+        let second_disk = std::fs::read_to_string(&state_path).expect("second write must exist");
+        assert!(
+            second_disk.contains("Swapped Replacement"),
+            "Defect #10 regression: save_live_state(false) MUST flush swapped item when slot count stays 10/10!"
+        );
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+    }
+
+    #[test]
+    fn v60_app_config_backwards_compat_and_dynamic_vendor_regex() {
+        // Legacy v5.2 config JSON without v6.0 fields must deserialize cleanly
+        let legacy = r#"{"clientLog":null,"customBuildPath":null,"overlayLeft":100.0,"overlayTop":200.0,"hudMode":"compact","autoHide":false}"#;
+        let cfg: AppConfig = serde_json::from_str(legacy).expect("legacy AppConfig deserialize");
+        assert_eq!(cfg.hud_mode, "compact");
+        assert!(!cfg.auto_hide);
+        assert!(!cfg.pob_auto_watch);
+        assert!(cfg.custom_pob_watch_path.is_none());
+        assert!(cfg.active_profile.is_none());
+        assert!(cfg.coop_archetype.is_none());
+        assert!(cfg.oauth.client_id.is_none());
+        assert_eq!(cfg.oauth.redirect_port, crate::oauth::DEFAULT_REDIRECT_PORT);
+        assert!(!cfg.pob_auto_watch_explicit);
+        assert_eq!(cfg.waystone_profile.regex_budget, 50);
+        assert_eq!(cfg.chat_macros.len(), crate::chat_macros::MAX_CHAT_MACROS);
+        assert!(cfg.active_guide_id.is_none());
+        assert!((cfg.default_map_cost_ex - 2.0).abs() < 1e-6);
+        assert!(cfg.f10_regex_slots.is_empty());
+
+        // Legacy RunRecord JSON without v7.0 ROI fields must deserialize cleanly
+        let legacy_run = r#"{"zone":"Crypt","areaLevel":79,"durationSec":180,"deaths":0,"endedAt":"12:00:00"}"#;
+        let run: RunRecord = serde_json::from_str(legacy_run).expect("legacy RunRecord deserialize");
+        assert_eq!(run.id, 0);
+        assert!(!run.is_endgame_map);
+        assert!(run.waystone_tier.is_none());
+        assert_eq!(run.cost_ex, 0.0);
+        assert_eq!(run.loot_ex, 0.0);
+
+        // Updated v2.0 REGEX_PRESETS must contain leeched as mana, fire|cold, and movement speed penalty
+        assert!(REGEX_PRESETS[0].text.contains("|leeched as mana"));
+        assert!(REGEX_PRESETS[1].text.contains("|fire|cold"));
+        assert!(REGEX_PRESETS[1].text.contains("|movement speed penalty"));
+
+        // Dynamic multi-class vendor regexes
+        let merc_rx = dynamic_vendor_regex_for_class("Gemling Legionnaire", Some("Crossbows"));
+        assert!(merc_rx.contains("leeched as mana") && merc_rx.contains("movement speed penalty"));
+        let witch_rx = dynamic_vendor_regex_for_class("Infernalist", Some("Sceptres"));
+        assert!(witch_rx.contains("minion") && witch_rx.contains("spirit"));
+        let sorc_rx = dynamic_vendor_regex_for_class("Stormweaver", Some("Wands"));
+        assert!(sorc_rx.contains("cast speed") && sorc_rx.contains("spell"));
+        let war_rx = dynamic_vendor_regex_for_class("Titan", Some("Two Hand Maces"));
+        assert!(war_rx.contains("melee skills") && war_rx.contains("increased physical"));
+    }
+
+    #[test]
+    fn v70_waystone_snapshot_guide_reload_and_macro_guardrails() {
+        let tmp_dir = std::env::temp_dir().join(format!(
+            "omen-v70-state-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&tmp_dir);
+
+        let rt = AppRuntime {
+            paths: AppPaths {
+                app_data_dir: tmp_dir.clone(),
+                resource_dir: tmp_dir.clone(),
+                poe2_docs_dir: tmp_dir.clone(),
+                build_planner_dir: tmp_dir.clone(),
+                ini_path: tmp_dir.join("ini"),
+                overrides_path: tmp_dir.join("overrides.json"),
+                config_path: tmp_dir.join("config.json"),
+                state_path: tmp_dir.join("state.json"),
+            },
+            client_log: RwLock::new(None),
+            config: RwLock::new(AppConfig::default()),
+            live: RwLock::new(LiveState::default()),
+            hud: RwLock::new(HudState::default()),
+            price_cache: RwLock::new(PriceCache::default()),
+            pending_actions: Mutex::new(Vec::new()),
+            browser_clip_queue: Mutex::new(Vec::new()),
+            parser_ctx: Mutex::new(LogParserContext::default()),
+            last_written_sig: Mutex::new(String::new()),
+            regex_index: AtomicUsize::new(0),
+            api_port: AtomicU16::new(8765),
+            last_browser_hud_ms: AtomicI64::new(0),
+            popup_item_raw: RwLock::new(None),
+            active_whisper: RwLock::new(None),
+            whisper_seq: AtomicU64::new(0),
+            ctrl_d_in_flight: AtomicBool::new(false),
+            last_ctrl_d_clip_seq: AtomicU32::new(0),
+            node_names: OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: PoBEngineHandle::spawn(Some(tmp_dir.join("nonexistent-bundle"))),
+            pob_config: RwLock::new(None),
+            tree_atlas_cache: RwLock::new(None),
+            last_scanned_skill_group: RwLock::new(None),
+            fresh_skill_scan: AtomicBool::new(false),
+            state_rev: AtomicU64::new(0),
+            sweep_seq: AtomicU64::new(0),
+            sweep_last_event: Mutex::new(None),
+            sweep_recalc_pending: AtomicBool::new(false),
+            sweep_last_capture_ms: AtomicU64::new(0),
+            clipboard_pob_candidate: Mutex::new(None),
+            whisper_queue: Mutex::new(Vec::new()),
+            active_league_cache: RwLock::new(None),
+            oauth_pending_login: Mutex::new(None),
+            pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new_custom_only()),
+            clip_hash_reset_pending: AtomicBool::new(false),
+            sweep_ring_toggle: AtomicBool::new(false),
+            last_scanned_skill_sockets: AtomicU32::new(0),
+            session_ledger: RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: Mutex::new(crate::chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: AtomicI64::new(0),
+            sweep_charm_cursor: AtomicUsize::new(0),
+            sweep_jewel_cursor: AtomicUsize::new(0),
+        };
+
+        // 1. LiveState version is v7.0 Omen
+        assert_eq!(rt.live.read().unwrap().version, "7.0-omen-pob2");
+
+        // 2. Waystone snapshot before PoB calc -> has_pob_data == false
+        let empty_snap = rt.build_waystone_snapshot();
+        assert!(!empty_snap.has_pob_data);
+
+        // Populate PobCharacterSheet including the 4 new Wave 1A fields
+        {
+            let mut m = crate::pob_engine::PobOutputMetrics::default();
+            m.life = 2800;
+            m.energy_shield = 4200;
+            m.block_chance = 48.5;
+            m.es_recharge_rate = 910.0;
+            m.ele_pen_max = 18.0;
+            m.ele_dps_share = 0.88;
+            m.chaos_res = 75;
+            let mut cfg = PobCombatConfig::default();
+            cfg.use_frenzy_charges = true;
+            let sheet = PobCharacterSheet {
+                class_name: "Witch".into(),
+                ascendancy_name: "Stormweaver".into(),
+                level: 88,
+                tree_version: "0_4".into(),
+                allocated_passives: 100,
+                allocated_ascendancy: 8,
+                clear_skill_name: "Spark".into(),
+                boss_skill_name: None,
+                boss_dps: None,
+                boss_dps_single_frag: None,
+                boss_pulse_dps: None,
+                boss_proj_count: None,
+                boss_dps_merged: None,
+                metrics: m,
+                equipped_slots: Default::default(),
+                active_slots: Vec::new(),
+                weapon_2_locked: false,
+                skills: Vec::new(),
+                config: cfg,
+                sync_ms: 12,
+            };
+            rt.live.write().unwrap().pob_calc = Some(sheet);
+        }
+        let snap = rt.build_waystone_snapshot();
+        assert!(snap.has_pob_data);
+        assert_eq!(snap.life, 2800.0);
+        assert_eq!(snap.energy_shield, 4200.0);
+        assert_eq!(snap.block_chance, 48.5);
+        assert_eq!(snap.es_recharge_rate, 910.0);
+        assert_eq!(snap.ele_pen_max, 18.0);
+        assert_eq!(snap.ele_dps_share, 0.88);
+        assert_eq!(snap.chaos_res, 75.0);
+        assert!(snap.use_frenzy_charges);
+        assert!(!snap.use_power_charges);
+
+        // 3. Guide reload: ARC Mercenary defaults to bundled guide; Freeform defaults to None
+        rt.reload_active_guide();
+        assert_eq!(
+            rt.active_guide_clone().map(|g| g.id),
+            Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID.to_string())
+        );
+        rt.config.write().unwrap().active_profile = Some("freeform".to_string());
+        rt.reload_active_guide();
+        assert!(rt.active_guide_clone().is_none());
+
+        // 4. Macro registry sync compiles enabled default F5 macro
+        rt.sync_macro_registry_from_config();
+        let bindings = rt.macro_registry.1.read().unwrap().clone();
+        assert_eq!(bindings.len(), 1);
+        assert_eq!(bindings[0].slot_index, 0);
+
+        // 5. Triggering Alt+1 reply macro with no recent whisper aborts cleanly + pushes HUD toast
+        let err = rt.trigger_chat_macro(4).unwrap_err();
+        assert!(err.to_lowercase().contains("whisper"));
+        let toast = rt.hud.read().unwrap().toast_text.clone();
+        assert!(toast.starts_with("Macro aborted:"));
+
+        // Immediate retry hits >= 600ms cooldown
+        let cd_err = rt.trigger_chat_macro(4).unwrap_err();
+        assert!(cd_err.to_lowercase().contains("cooldown"));
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp_dir);
     }
 }

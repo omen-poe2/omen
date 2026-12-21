@@ -1,0 +1,336 @@
+name: Release Omen (Windows Installer + Portable ZIP)
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag (e.g. v7.0.0; leave blank to use version from src-tauri/tauri.conf.json)'
+        required: false
+        default: ''
+      release_draft:
+        description: 'Publish GitHub Release as a draft'
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: 'Mark GitHub Release as a pre-release'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-windows:
+    name: Build & Publish Windows x64 Release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata & signing status
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_DRAFT: ${{ inputs.release_draft }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          SIGNING_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          OAUTH_CLIENT_ID: ${{ secrets.OMEN_GGG_OAUTH_CLIENT_ID }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $tauriConfPath = Join-Path $PWD 'src-tauri/tauri.conf.json'
+          $conf = Get-Content -LiteralPath $tauriConfPath -Raw | ConvertFrom-Json
+          $confVersion = [string]$conf.version
+
+          if ($env:EVENT_NAME -eq 'push' -and $env:REF_TYPE -eq 'tag') {
+            $rawTag = $env:REF_NAME
+          } elseif (-not [string]::IsNullOrWhiteSpace($env:INPUT_TAG)) {
+            $rawTag = $env:INPUT_TAG.Trim()
+          } else {
+            $rawTag = "v$confVersion"
+          }
+
+          $cleanVersion = $rawTag.TrimStart('v', 'V')
+          $tag = "v$cleanVersion"
+
+          if ($env:EVENT_NAME -eq 'push') {
+            $isDraft = 'false'
+            $isPrerelease = if ($cleanVersion -match '-') { 'true' } else { 'false' }
+          } else {
+            $isDraft = if ($env:INPUT_DRAFT -eq 'true') { 'true' } else { 'false' }
+            $isPrerelease = if ($env:INPUT_PRERELEASE -eq 'true' -or $cleanVersion -match '-') { 'true' } else { 'false' }
+          }
+
+          $hasSigningKey = -not [string]::IsNullOrWhiteSpace($env:SIGNING_KEY)
+          $hasUpdaterPubkey = ($null -ne $conf.plugins) -and ($null -ne $conf.plugins.updater) -and (-not [string]::IsNullOrWhiteSpace([string]$conf.plugins.updater.pubkey))
+          $hasCreateArtifacts = ($null -ne $conf.bundle) -and (($conf.bundle.createUpdaterArtifacts -eq $true) -or ($conf.bundle.createUpdaterArtifacts -eq 'v1Compatible'))
+          $includeUpdaterJson = ($hasSigningKey -and ($hasUpdaterPubkey -or $hasCreateArtifacts))
+
+          $portableZipName = "Omen_PoE2_v${cleanVersion}_Portable_Windows_x64.zip"
+
+          @(
+            "tag=$tag"
+            "clean_version=$cleanVersion"
+            "conf_version=$confVersion"
+            "release_draft=$isDraft"
+            "prerelease=$isPrerelease"
+            "has_signing_key=$($hasSigningKey.ToString().ToLowerInvariant())"
+            "include_updater_json=$($includeUpdaterJson.ToString().ToLowerInvariant())"
+            "portable_zip_name=$portableZipName"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+          Write-Host "Release Tag:            $tag (tauri.conf.json version: $confVersion)"
+          Write-Host "Portable ZIP:           $portableZipName"
+          Write-Host "Draft / Prerelease:     $isDraft / $isPrerelease"
+          Write-Host "Updater Signing Active: $includeUpdaterJson (key=$hasSigningKey, updaterConfig=$($hasUpdaterPubkey -or $hasCreateArtifacts))"
+          Write-Host "GGG OAuth Client ID:    $(if ([string]::IsNullOrWhiteSpace($env:OAUTH_CLIENT_ID)) { 'not set (runtime config mode)' } else { 'configured via repo secret' })"
+
+          if ($hasSigningKey -and -not ($hasUpdaterPubkey -or $hasCreateArtifacts)) {
+            Write-Warning 'TAURI_SIGNING_PRIVATE_KEY is set, but plugins.updater.pubkey / bundle.createUpdaterArtifacts is not enabled in src-tauri/tauri.conf.json yet. Skipping latest.json generation; see docs/RELEASE_AND_UPDATER_GUIDE.md.'
+          }
+
+      - name: Install Rust stable toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo & Rust target artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Setup Node.js for Tauri v2 CLI
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify or sync pob2-runtime bundle
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $runtimeDir = Join-Path $PWD 'pob2-runtime'
+          $bundleDir = Join-Path $runtimeDir 'bundle'
+          $headlessLua = Join-Path $bundleDir 'src/HeadlessWrapper.lua'
+          $tradeStats = Join-Path $runtimeDir 'trade2_stats.json'
+          $tradeItems = Join-Path $runtimeDir 'trade2_items.json'
+          $craftWeights = Join-Path $runtimeDir 'craft_weights.json'
+          $syncScript = Join-Path $PWD 'tools/sync_pob2_runtime.py'
+
+          $needsSync = (-not (Test-Path -LiteralPath $headlessLua)) -or (-not (Test-Path -LiteralPath $tradeStats)) -or (-not (Test-Path -LiteralPath $tradeItems))
+
+          if ($needsSync) {
+            Write-Host 'pob2-runtime/bundle or Trade 2 JSON missing — attempting tools/sync_pob2_runtime.py...'
+            if (Test-Path -LiteralPath $syncScript) {
+              try {
+                python $syncScript
+                if ($LASTEXITCODE -ne 0) {
+                  throw "sync_pob2_runtime.py exited with code $LASTEXITCODE"
+                }
+              } catch {
+                Write-Warning "PoB2 runtime sync script reported an error: $($_.Exception.Message)"
+                if (-not (Test-Path -LiteralPath $headlessLua)) {
+                  throw 'pob2-runtime/bundle/src/HeadlessWrapper.lua is still missing after sync fallback.'
+                }
+                Write-Warning 'Falling back to existing checked-in pob2-runtime/bundle files.'
+              }
+            } else {
+              throw 'pob2-runtime/bundle is incomplete and tools/sync_pob2_runtime.py was not found.'
+            }
+          } else {
+            Write-Host 'Verified checked-in pob2-runtime/bundle and Trade 2 schemas.'
+          }
+
+          if (-not (Test-Path -LiteralPath $headlessLua)) {
+            throw "Required PoB2 engine file missing: $headlessLua"
+          }
+
+          if (-not (Test-Path -LiteralPath $craftWeights)) {
+            Write-Warning 'pob2-runtime/craft_weights.json missing — writing valid schema v1 default fallback.'
+            '{"schemaVersion":1,"source":"default","weights":{}}' | Set-Content -LiteralPath $craftWeights -Encoding utf8 -NoNewline
+          }
+
+          $bundleFiles = Get-ChildItem -LiteralPath $bundleDir -Recurse -File
+          $bundleMB = [math]::Round((($bundleFiles | Measure-Object -Property Length -Sum).Sum / 1MB), 2)
+          Write-Host "pob2-runtime/bundle ready: $($bundleFiles.Count) files (${bundleMB} MB)"
+
+      - name: Install Tauri v2 CLI
+        id: tauri_cli
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          try {
+            npm install -g @tauri-apps/cli@2
+            if ($LASTEXITCODE -ne 0) { throw "npm install exited with code $LASTEXITCODE" }
+            tauri --version
+            if ($LASTEXITCODE -ne 0) { throw "tauri --version exited with code $LASTEXITCODE" }
+            'tauri_script=tauri' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          } catch {
+            Write-Warning "Global npm install of @tauri-apps/cli@2 failed ($($_.Exception.Message)); falling back to cargo install tauri-cli..."
+            cargo install tauri-cli --version '^2' --locked
+            if ($LASTEXITCODE -ne 0) { throw "cargo install tauri-cli exited with code $LASTEXITCODE" }
+            cargo tauri --version
+            if ($LASTEXITCODE -ne 0) { throw "cargo tauri --version exited with code $LASTEXITCODE" }
+            'tauri_script=cargo tauri' | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          }
+
+      - name: Build Windows NSIS & MSI installers (Tauri v2)
+        id: tauri_release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OMEN_GGG_OAUTH_CLIENT_ID: ${{ secrets.OMEN_GGG_OAUTH_CLIENT_ID }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ steps.meta.outputs.tag }}
+          releaseName: 'Omen — Path of Exile 2 Companion ${{ steps.meta.outputs.tag }}'
+          releaseBody: |
+            ## Omen — Path of Exile 2 Companion & Overlay (${{ steps.meta.outputs.tag }})
+
+            **100% GGG Terms of Service Compliant** — read-only `Client.txt`, manual clipboard, embedded offline Path of Building 2 engine, public rate-limited APIs, and official PKCE OAuth 2.1.
+
+            ### Downloads (Windows x64)
+            - **Windows Installer (NSIS / MSI):** Download the `.exe` setup or `.msi` installer below.
+            - **Portable ZIP (No Install Required):** `Omen_PoE2_v${{ steps.meta.outputs.clean_version }}_Portable_Windows_x64.zip` — extract anywhere and run `Omen_PoE2.exe`.
+            - **Integrity Verification:** Verify downloads against `SHA256SUMS.txt` (`Get-FileHash <file> -Algorithm SHA256`).
+
+            > **Upgrading from ARC Overdrive v6.0?** Omen automatically and non-destructively migrates saved settings, gear snapshots, OAuth tokens, and session ledgers from `%APPDATA%\ARC Overdrive` into `%APPDATA%\Omen` on first launch.
+          releaseDraft: ${{ steps.meta.outputs.release_draft == 'true' }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
+          includeUpdaterJson: ${{ steps.meta.outputs.include_updater_json == 'true' }}
+          tauriScript: ${{ steps.tauri_cli.outputs.tauri_script }}
+          args: --bundles nsis,msi
+
+      - name: Package Portable ZIP & generate SHA256SUMS.txt
+        id: package
+        shell: pwsh
+        env:
+          PORTABLE_ZIP_NAME: ${{ steps.meta.outputs.portable_zip_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $exeCandidates = @(
+            (Join-Path $PWD 'src-tauri/target/release/omen-poe2.exe'),
+            (Join-Path $PWD 'src-tauri/target/x86_64-pc-windows-msvc/release/omen-poe2.exe'),
+            (Join-Path $PWD 'src-tauri/target/release/Omen.exe'),
+            (Join-Path $PWD 'src-tauri/target/x86_64-pc-windows-msvc/release/Omen.exe')
+          )
+          $exePath = $exeCandidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $exePath) {
+            throw "Compiled release binary not found. Checked: $($exeCandidates -join ', ')"
+          }
+          Write-Host "Found compiled binary: $exePath"
+
+          $outDir = Join-Path $PWD 'release-artifacts'
+          $stageDir = Join-Path $outDir 'portable-stage'
+          if (Test-Path -LiteralPath $outDir) {
+            Remove-Item -LiteralPath $outDir -Recurse -Force
+          }
+          New-Item -ItemType Directory -Path (Join-Path $stageDir 'pob2-runtime') -Force | Out-Null
+
+          # Copy executable as Omen_PoE2.exe
+          Copy-Item -LiteralPath $exePath -Destination (Join-Path $stageDir 'Omen_PoE2.exe')
+
+          # Copy pob2-runtime/bundle (offline PoB2 engine + data; excludes upstream git clone)
+          Copy-Item -LiteralPath (Join-Path $PWD 'pob2-runtime/bundle') -Destination (Join-Path $stageDir 'pob2-runtime/bundle') -Recurse
+
+          # Copy craft_weights.json and trade2_*.json
+          Copy-Item -LiteralPath (Join-Path $PWD 'pob2-runtime/craft_weights.json') -Destination (Join-Path $stageDir 'pob2-runtime/craft_weights.json')
+          $tradeFiles = Get-ChildItem -Path (Join-Path $PWD 'pob2-runtime') -Filter 'trade2_*.json' -File
+          if ($tradeFiles.Count -eq 0) {
+            throw 'No pob2-runtime/trade2_*.json files found for portable package.'
+          }
+          foreach ($tf in $tradeFiles) {
+            Copy-Item -LiteralPath $tf.FullName -Destination (Join-Path $stageDir "pob2-runtime/$($tf.Name)")
+          }
+
+          # Copy README.md
+          Copy-Item -LiteralPath (Join-Path $PWD 'README.md') -Destination (Join-Path $stageDir 'README.md')
+
+          # Build clean Portable ZIP via .NET ZipFile (fast & reliable for 1,200+ Lua files)
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zipPath = Join-Path $outDir $env:PORTABLE_ZIP_NAME
+          [System.IO.Compression.ZipFile]::CreateFromDirectory(
+            $stageDir,
+            $zipPath,
+            [System.IO.Compression.CompressionLevel]::Optimal,
+            $false
+          )
+
+          $zipSizeMB = [math]::Round(((Get-Item -LiteralPath $zipPath).Length / 1MB), 2)
+          Write-Host "Packaged portable archive: $zipPath (${zipSizeMB} MB)"
+
+          # Collect Portable ZIP + NSIS (.exe) + MSI (.msi) installers for SHA256SUMS.txt
+          $hashTargets = New-Object System.Collections.Generic.List[System.IO.FileInfo]
+          $hashTargets.Add((Get-Item -LiteralPath $zipPath))
+
+          $bundleRoots = @(
+            (Join-Path $PWD 'src-tauri/target/release/bundle'),
+            (Join-Path $PWD 'src-tauri/target/x86_64-pc-windows-msvc/release/bundle')
+          )
+          foreach ($bRoot in $bundleRoots) {
+            if (Test-Path -LiteralPath $bRoot) {
+              Get-ChildItem -LiteralPath $bRoot -Recurse -File |
+                Where-Object { $_.Extension -in @('.exe', '.msi') } |
+                Sort-Object Name |
+                ForEach-Object { $hashTargets.Add($_) }
+            }
+          }
+
+          $seenNames = @{}
+          $lines = New-Object System.Collections.Generic.List[string]
+          foreach ($file in ($hashTargets | Sort-Object Name)) {
+            if ($seenNames.ContainsKey($file.Name)) { continue }
+            $seenNames[$file.Name] = $true
+            $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+            $lines.Add("$hash  $($file.Name)")
+          }
+
+          $sumsPath = Join-Path $outDir 'SHA256SUMS.txt'
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+          [System.IO.File]::WriteAllText($sumsPath, (($lines -join "`n") + "`n"), $utf8NoBom)
+
+          Write-Host 'Generated SHA256SUMS.txt:'
+          Get-Content -LiteralPath $sumsPath | ForEach-Object { Write-Host "  $_" }
+
+          @(
+            "zip_path=$zipPath"
+            "sums_path=$sumsPath"
+          ) | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Upload Portable ZIP & SHA256SUMS.txt to GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
+          ZIP_PATH: ${{ steps.package.outputs.zip_path }}
+          SUMS_PATH: ${{ steps.package.outputs.sums_path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release upload "$env:RELEASE_TAG" "$env:ZIP_PATH" "$env:SUMS_PATH" --repo "$env:GH_REPO" --clobber
+          if ($LASTEXITCODE -ne 0) { throw "gh release upload exited with code $LASTEXITCODE" }
+
+      - name: Upload build artifacts to workflow run
+        uses: actions/upload-artifact@v4
+        with:
+          name: omen-windows-x64-${{ steps.meta.outputs.tag }}
+          path: |
+            ${{ steps.package.outputs.zip_path }}
+            ${{ steps.package.outputs.sums_path }}
+          retention-days: 14

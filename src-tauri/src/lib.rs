@@ -1,11 +1,18 @@
 mod build_loader;
+pub mod chat_macros;
+pub mod guide_pack;
 mod http_api;
 mod log_parser;
+pub mod oauth;
 mod paths;
-mod pob;
+pub mod pob;
+pub mod pob_engine;
+pub mod pob_watcher;
 mod poe_files;
 mod pricing;
+pub mod roi_tracker;
 mod state;
+pub mod waystone;
 mod win32_bridge;
 
 use crate::http_api::{apply_action_value, build_router};
@@ -19,12 +26,12 @@ use http_body_util::BodyExt;
 use once_cell::sync::OnceCell;
 use serde_json::json;
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicI64, AtomicU16, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WindowEvent};
 use tower::ServiceExt;
 
 struct ManagedRuntime(SharedRuntime);
@@ -32,6 +39,79 @@ struct ManagedRuntime(SharedRuntime);
 #[tauri::command]
 fn get_api_port(rt: tauri::State<'_, ManagedRuntime>) -> u16 {
     rt.0.api_port.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+async fn check_app_update(app: AppHandle) -> Result<serde_json::Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let updater = match app.updater() {
+        Ok(u) => u,
+        Err(e) => {
+            return Ok(json!({
+                "ok": false,
+                "available": false,
+                "currentVersion": current,
+                "error": e.to_string(),
+            }));
+        }
+    };
+    match updater.check().await {
+        Ok(Some(update)) => Ok(json!({
+            "ok": true,
+            "available": true,
+            "currentVersion": current,
+            "version": update.version,
+            "body": update.body.unwrap_or_default(),
+            "date": update.date.map(|d| d.to_string()).unwrap_or_default(),
+        })),
+        Ok(None) => Ok(json!({
+            "ok": true,
+            "available": false,
+            "currentVersion": current,
+        })),
+        Err(e) => Ok(json!({
+            "ok": false,
+            "available": false,
+            "currentVersion": current,
+            "error": e.to_string(),
+        })),
+    }
+}
+
+#[tauri::command]
+async fn install_app_update(
+    app: AppHandle,
+    rt: tauri::State<'_, ManagedRuntime>,
+) -> Result<serde_json::Value, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let rt_arc = rt.0.clone();
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let Some(update) = updater.check().await.map_err(|e| e.to_string())? else {
+        return Ok(json!({
+            "ok": true,
+            "installed": false,
+            "message": "Omen is already up to date."
+        }));
+    };
+    let next_ver = update.version.clone();
+    update
+        .download_and_install(|_chunk, _total| {}, || {})
+        .await
+        .map_err(|e| e.to_string())?;
+    rt_arc.pob_engine.shutdown();
+    rt_arc.save_session_ledger();
+    rt_arc.save_live_state(true);
+    let app_restart = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(350));
+        app_restart.restart();
+    });
+    Ok(json!({
+        "ok": true,
+        "installed": true,
+        "version": next_ver,
+    }))
 }
 
 /// Zero-CORS, zero-PNA in-memory dispatch straight into our local Axum router!
@@ -62,19 +142,66 @@ async fn local_api(
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+fn scale_px(logical: f64, scale: f64) -> i32 {
+    (logical * scale.max(0.5)).ceil() as i32
+}
+
 #[tauri::command]
-fn set_overlay_height(app: AppHandle, height: u32) {
+fn set_overlay_height(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>, height: u32) {
     if let Some(ov) = app.get_webview_window("overlay") {
-        let clamped = height.clamp(68, 560);
-        let _ = ov.set_size(PhysicalSize::new(412u32, clamped));
+        let scale = ov.scale_factor().unwrap_or(1.0).max(0.5);
+        let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+        let max_logical_h = (((wb - wt) as f64 / scale).floor() as u32)
+            .saturating_sub(24)
+            .clamp(120, 560);
+        let clamped = height.clamp(68, max_logical_h);
+        let _ = ov.set_size(LogicalSize::new(412.0, clamped as f64));
+        let (move_mode, saved_top) = rt
+            .0
+            .hud
+            .read()
+            .map(|h| (h.move_mode, h.overlay_top))
+            .unwrap_or((false, None));
+        if !move_mode {
+            if let Ok(pos) = ov.outer_position() {
+                if pos.x >= wl - 32 && pos.x < wr && pos.y >= wt - 32 && pos.y < wb {
+                    let h_phys = scale_px(clamped as f64, scale);
+                    let max_y = (wb - h_phys - 8).max(wt + 4);
+                    let base_y = saved_top
+                        .filter(|y| y.is_finite())
+                        .map(|y| y.round() as i32)
+                        .unwrap_or(pos.y);
+                    let ny = base_y.min(max_y).max(wt + 4);
+                    if ny != pos.y {
+                        let _ = ov.set_position(PhysicalPosition::new(pos.x, ny));
+                    }
+                }
+            }
+        }
     }
 }
 
 #[tauri::command]
 fn set_popup_height(app: AppHandle, height: u32) {
     if let Some(pop) = app.get_webview_window("popup") {
-        let clamped = height.clamp(120, 560);
-        let _ = pop.set_size(PhysicalSize::new(366u32, clamped));
+        let scale = pop.scale_factor().unwrap_or(1.0).max(0.5);
+        let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+        let max_logical_h = (((wb - wt) as f64 / scale).floor() as u32)
+            .saturating_sub(24)
+            .clamp(240, 680);
+        let clamped = height.clamp(140, max_logical_h);
+        let _ = pop.set_size(LogicalSize::new(430.0, clamped as f64));
+        if let Ok(pos) = pop.outer_position() {
+            let w_phys = scale_px(430.0, scale);
+            let h_phys = scale_px(clamped as f64, scale);
+            let max_x = (wr - w_phys - 8).max(wl + 4);
+            let max_y = (wb - h_phys - 8).max(wt + 4);
+            let nx = pos.x.min(max_x).max(wl + 4);
+            let ny = pos.y.min(max_y).max(wt + 4);
+            if nx != pos.x || ny != pos.y {
+                let _ = pop.set_position(PhysicalPosition::new(nx, ny));
+            }
+        }
     }
 }
 
@@ -90,6 +217,9 @@ fn hide_whisper(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) {
     if let Ok(mut w) = rt.0.active_whisper.write() {
         *w = None;
     }
+    if let Ok(mut wq) = rt.0.whisper_queue.lock() {
+        wq.clear();
+    }
     if let Some(win) = app.get_webview_window("whisper") {
         let _ = win.hide();
     }
@@ -100,14 +230,34 @@ fn lock_overlay_here(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) {
     lock_and_save_overlay(&app, &rt.0);
 }
 
+#[tauri::command]
+fn toggle_move_hud(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) -> bool {
+    let currently_moving = rt.0.hud.read().map(|h| h.move_mode).unwrap_or(false);
+    if currently_moving {
+        lock_and_save_overlay(&app, &rt.0);
+        false
+    } else {
+        let _ = apply_action_value(
+            &rt.0,
+            &json!({ "action": "toggle_move_mode", "value": true }),
+        );
+        true
+    }
+}
+
 fn is_valid_overlay_coord(x: f64, y: f64) -> bool {
     x.is_finite() && y.is_finite() && x > -10000.0 && y > -10000.0 && x < 20000.0 && y < 20000.0
 }
 
 fn lock_and_save_overlay(app: &AppHandle, rt: &AppRuntime) {
     if let Some(ov) = app.get_webview_window("overlay") {
-        let (wl, _wt, wr, wb) = win32_bridge::get_primary_work_area();
-        let fallback = ((wl + ((wr - wl) - 412) / 2) as f64, (wb - 185) as f64);
+        let scale = ov.scale_factor().unwrap_or(1.0).max(0.5);
+        let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+        let w_phys = scale_px(412.0, scale);
+        let fallback = (
+            (wl + ((wr - wl) - w_phys) / 2) as f64,
+            (wb - scale_px(210.0, scale)).max(wt + 14) as f64,
+        );
         let (left, top) = ov
             .outer_position()
             .map(|p| (p.x as f64, p.y as f64))
@@ -129,13 +279,22 @@ fn lock_and_save_overlay(app: &AppHandle, rt: &AppRuntime) {
 fn snap_overlay_preset(app: &AppHandle, rt: &AppRuntime, preset: &str) {
     let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
     let ww = wr - wl;
+    let ov_opt = app.get_webview_window("overlay");
+    let scale = ov_opt
+        .as_ref()
+        .and_then(|ov| ov.scale_factor().ok())
+        .unwrap_or(1.0)
+        .max(0.5);
+    let w_phys = scale_px(412.0, scale);
+    let pad_x = scale_px(18.0, scale);
+    let pad_top = scale_px(14.0, scale);
     let (x, y) = match preset {
-        "top_center" => (wl + (ww - 396) / 2, wt + 14),
-        "top_left" => (wl + 18, wt + 120),
-        "bottom_left" => (wl + 18, wb - 360),
-        _ => (wl + (ww - 396) / 2, wb - 175), // bottom_center default
+        "top_center" => (wl + (ww - w_phys) / 2, wt + pad_top),
+        "top_left" => (wl + pad_x, wt + scale_px(120.0, scale)),
+        "bottom_left" => (wl + pad_x, (wb - scale_px(360.0, scale)).max(wt + pad_top)),
+        _ => (wl + (ww - w_phys) / 2, (wb - scale_px(210.0, scale)).max(wt + pad_top)), // bottom_center default
     };
-    if let Some(ov) = app.get_webview_window("overlay") {
+    if let Some(ov) = ov_opt {
         let _ = ov.set_position(PhysicalPosition::new(x, y));
         let _ = ov.set_ignore_cursor_events(true);
         #[cfg(windows)]
@@ -163,6 +322,8 @@ pub fn run() {
     }
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .setup(|app| {
             let res_dir = app
                 .path()
@@ -195,6 +356,11 @@ pub fn run() {
                 .build()
                 .unwrap_or_else(|_| reqwest::Client::new());
 
+            let initial_pob_cfg = live_state.pob_config.clone();
+            let pob_engine = crate::pob_engine::PoBEngineHandle::spawn(None);
+            let initial_ledger =
+                crate::roi_tracker::SessionLedger::load(&crate::paths::ledger_path(&app_paths));
+
             let runtime: SharedRuntime = Arc::new(AppRuntime {
                 paths: app_paths,
                 client_log: RwLock::new(discovered_log),
@@ -205,14 +371,45 @@ pub fn run() {
                 pending_actions: Mutex::new(Vec::new()),
                 browser_clip_queue: Mutex::new(Vec::new()),
                 parser_ctx: Mutex::new(LogParserContext::default()),
+                last_written_sig: Mutex::new(String::new()),
                 regex_index: AtomicUsize::new(0),
                 api_port: AtomicU16::new(8765),
                 last_browser_hud_ms: AtomicI64::new(0),
                 popup_item_raw: RwLock::new(None),
                 active_whisper: RwLock::new(None),
+                whisper_seq: AtomicU64::new(0),
+                ctrl_d_in_flight: AtomicBool::new(false),
+                last_ctrl_d_clip_seq: AtomicU32::new(0),
                 node_names: OnceCell::new(),
                 http_client,
+                pob_engine,
+                pob_config: RwLock::new(initial_pob_cfg),
+                tree_atlas_cache: RwLock::new(None),
+                last_scanned_skill_group: RwLock::new(None),
+                fresh_skill_scan: AtomicBool::new(false),
+                state_rev: AtomicU64::new(0),
+                sweep_seq: AtomicU64::new(0),
+                sweep_last_event: Mutex::new(None),
+                sweep_recalc_pending: AtomicBool::new(false),
+                sweep_last_capture_ms: AtomicU64::new(0),
+                clipboard_pob_candidate: Mutex::new(None),
+                whisper_queue: Mutex::new(Vec::new()),
+                active_league_cache: RwLock::new(None),
+                oauth_pending_login: Mutex::new(None),
+                pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new()),
+                clip_hash_reset_pending: AtomicBool::new(false),
+                sweep_ring_toggle: AtomicBool::new(false),
+                last_scanned_skill_sockets: AtomicU32::new(0),
+                session_ledger: RwLock::new(initial_ledger),
+                active_guide: RwLock::new(None),
+                macro_registry: win32_bridge::new_dynamic_macro_registry(),
+                macro_cooldowns: Mutex::new(crate::chat_macros::MacroCooldownTracker::new()),
+                last_f10_press_ms: AtomicI64::new(0),
+                sweep_charm_cursor: AtomicUsize::new(0),
+                sweep_jewel_cursor: AtomicUsize::new(0),
             });
+            runtime.reload_active_guide();
+            runtime.sync_macro_registry_from_config();
             runtime.save_config();
 
             // Bind embedded Axum HTTP server synchronously on 127.0.0.1:8765 (or OS free port if busy!)
@@ -234,6 +431,139 @@ pub fn run() {
                 let _ = axum::serve(listener, router).await;
             });
 
+            // v6.0 Background Tokio Sync Service:
+            // 1. One-shot official GGG Trade 2 active league discovery (cached with safe fallback)
+            // 2. Seed local OneDrive-aware PoB2 XML / poe_api_response.json watcher once on startup
+            // 3. 100ms ticker: 400ms debounced F6 sweep PoB2 recalc (flushes immediately when F6 turns OFF)
+            // 4. Every 2s: poll local PoB2 watcher when `config.pob_auto_watch` is enabled
+            let rt_league = runtime.clone();
+            tauri::async_runtime::spawn(async move {
+                let league = crate::http_api::fetch_active_poe2_league(&rt_league.http_client)
+                    .await
+                    .unwrap_or_else(|| "Conquerors of Wraeclast".to_string());
+                if let Ok(mut g) = rt_league.active_league_cache.write() {
+                    *g = Some(league.clone());
+                }
+                if let Ok(mut pc) = rt_league.price_cache.write() {
+                    if !pc.loaded {
+                        pc.league = league.clone();
+                    }
+                }
+                if let Ok(mut lv) = rt_league.live.write() {
+                    lv.league = league;
+                }
+            });
+
+            let rt_bg = runtime.clone();
+            tauri::async_runtime::spawn(async move {
+                let (initial_custom, should_probe_auto_watch) = rt_bg
+                    .config
+                    .read()
+                    .map(|c| {
+                        (
+                            c.custom_pob_watch_path.clone(),
+                            !c.pob_auto_watch && !c.pob_auto_watch_explicit,
+                        )
+                    })
+                    .unwrap_or((None, false));
+                let rt_seed = rt_bg.clone();
+                let found_local_pob_xmls = tokio::task::spawn_blocking(move || {
+                    let custom_ref = initial_custom.as_deref().map(std::path::Path::new);
+                    if let Ok(mut w) = rt_seed.pob_watcher.lock() {
+                        w.seed_existing(custom_ref);
+                    }
+                    if should_probe_auto_watch {
+                        let rep = crate::pob_watcher::PobWatcherState::discover_pob_paths_with_custom(
+                            custom_ref,
+                        );
+                        rep["xmlBuildCount"].as_u64().unwrap_or(0) > 0
+                    } else {
+                        false
+                    }
+                })
+                .await
+                .unwrap_or(false);
+
+                // Phase 0 Leak #4: Auto-enable PoB2 Auto-Watch once when local PoB2 XMLs are detected,
+                // unless the user explicitly toggled it previously.
+                if found_local_pob_xmls {
+                    if let Ok(mut cfg) = rt_bg.config.write() {
+                        if !cfg.pob_auto_watch && !cfg.pob_auto_watch_explicit {
+                            cfg.pob_auto_watch = true;
+                            cfg.pob_auto_watch_explicit = true;
+                        }
+                    }
+                    rt_bg.save_config();
+                }
+
+                let mut interval = tokio::time::interval(Duration::from_millis(100));
+                let mut tick: u64 = 0;
+                loop {
+                    interval.tick().await;
+                    tick = tick.wrapping_add(1);
+
+                    // Flush debounced F6 sweep PoB2 recalc after 400ms quiet (or immediately when scan turns OFF!)
+                    if rt_bg.sweep_recalc_pending.load(Ordering::SeqCst) {
+                        let last_ms = rt_bg.sweep_last_capture_ms.load(Ordering::SeqCst);
+                        let now_ms = AppRuntime::now_ms().max(0) as u64;
+                        let scan_active = rt_bg.hud.read().map(|h| h.scan_mode).unwrap_or(false);
+                        let elapsed = now_ms.saturating_sub(last_ms);
+                        if (!scan_active || elapsed >= 400) && rt_bg.pob_engine.status().ready {
+                            if rt_bg.sweep_recalc_pending.swap(false, Ordering::SeqCst) {
+                                let rt_sync = rt_bg.clone();
+                                let _ = tokio::task::spawn_blocking(move || {
+                                    let _ = crate::pob_engine::sync_live_to_pob(&rt_sync, false);
+                                })
+                                .await;
+                            }
+                        }
+                    }
+
+                    // Every 2 seconds: poll local PoB2 XML & poe_api_response.json watcher if enabled
+                    if tick % 20 == 0 {
+                        let (watch_on, custom_path) = rt_bg
+                            .config
+                            .read()
+                            .map(|c| (c.pob_auto_watch, c.custom_pob_watch_path.clone()))
+                            .unwrap_or((false, None));
+                        if watch_on {
+                            let rt_poll = rt_bg.clone();
+                            let ev_opt = tokio::task::spawn_blocking(move || {
+                                rt_poll.pob_watcher.lock().ok().and_then(|mut w| {
+                                    w.poll_changed_file(
+                                        custom_path.as_deref().map(std::path::Path::new),
+                                    )
+                                })
+                            })
+                            .await
+                            .ok()
+                            .flatten();
+
+                            if let Some(ev) = ev_opt {
+                                match ev.kind {
+                                    crate::pob_watcher::WatchedBuildKind::PobXml => {
+                                        let _ = crate::http_api::apply_pob_import_code(
+                                            &rt_bg,
+                                            &ev.content,
+                                            Some(&ev.file_name),
+                                        )
+                                        .await;
+                                    }
+                                    crate::pob_watcher::WatchedBuildKind::PoeApiCharacterJson => {
+                                        let _ = crate::http_api::apply_character_json_import(
+                                            &rt_bg,
+                                            ev.content,
+                                            Some(&ev.file_name),
+                                        )
+                                        .await;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
             // Background Client.txt backfill + polling thread (read-only FILE_SHARE_READ|WRITE)
             let rt_log = runtime.clone();
             std::thread::spawn(move || {
@@ -251,14 +581,39 @@ pub fn run() {
                 }
             });
 
-            // Position & configure transparent click-through HUD overlay
+            // Background PoB2 live character sync thread (state-hash memoized -> <1ms no-op when unchanged)
+            let rt_pob = runtime.clone();
+            let _ = std::thread::Builder::new()
+                .name("omen-pob2-sync".to_string())
+                .spawn(move || {
+                    // Wait briefly for initial log backfill + PoB2 warm boot
+                    for _ in 0..100 {
+                        if rt_pob.pob_engine.status().ready {
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(150));
+                    }
+                    loop {
+                        if rt_pob.pob_engine.status().ready {
+                            let _ = crate::pob_engine::sync_live_to_pob(&rt_pob, false);
+                        }
+                        std::thread::sleep(Duration::from_millis(1200));
+                    }
+                });
+
+            // Position & configure transparent click-through HUD overlay (DPI-aware physical coords)
             if let Some(ov) = app.get_webview_window("overlay") {
-                let (wl, _wt, wr, wb) = win32_bridge::get_primary_work_area();
+                let scale = ov.scale_factor().unwrap_or(1.0).max(0.5);
+                let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+                let w_phys = scale_px(412.0, scale);
                 let (init_x, init_y) = {
                     let h = runtime.hud.read().unwrap();
                     match (h.overlay_left, h.overlay_top) {
                         (Some(l), Some(t)) => (l.round() as i32, t.round() as i32),
-                        _ => (wl + ((wr - wl) - 396) / 2, wb - 175),
+                        _ => (
+                            wl + ((wr - wl) - w_phys) / 2,
+                            (wb - scale_px(210.0, scale)).max(wt + 14),
+                        ),
                     }
                 };
                 let _ = ov.set_position(PhysicalPosition::new(init_x, init_y));
@@ -269,10 +624,14 @@ pub fn run() {
                 }
             }
 
-            // Configure whisper & popup floating toolwindows cleanly
+            // Configure whisper & popup floating toolwindows cleanly (DPI-aware)
             let (wl_init, wt_init, wr_init, _wb_init) = win32_bridge::get_primary_work_area();
             if let Some(wh) = app.get_webview_window("whisper") {
-                let _ = wh.set_position(PhysicalPosition::new(wr_init - 366, wt_init + 235));
+                let scale = wh.scale_factor().unwrap_or(1.0).max(0.5);
+                let wh_w = scale_px(348.0, scale);
+                let wh_x = (wr_init - wh_w - scale_px(18.0, scale)).max(wl_init + 8);
+                let wh_y = wt_init + scale_px(235.0, scale);
+                let _ = wh.set_position(PhysicalPosition::new(wh_x, wh_y));
                 #[cfg(windows)]
                 if let Ok(hwnd) = wh.hwnd() {
                     win32_bridge::apply_floating_toolwindow(hwnd.0 as isize);
@@ -286,25 +645,26 @@ pub fn run() {
             }
             let _ = wl_init;
 
-            // Global Hotkeys (F5 Hideout, F6 Scan, F7 Done, F9 HUD Mode, F10 Regex, F11 Move, Ctrl+D Cursor Popup)
+            // Global Hotkeys (F5/Dynamic Chat Macros, F6 Scan, F7 Done, F9 HUD Mode, F10 Regex, F11 Move, Ctrl+D Cursor Popup)
             let app_hk = app.handle().clone();
             let rt_hk = runtime.clone();
             let popup_seq = Arc::new(AtomicUsize::new(1));
             let popup_seq_hk = popup_seq.clone();
-            win32_bridge::spawn_global_hotkeys(move |hk| match hk {
-                HotkeyAction::Hideout => {
-                    let rt_h = rt_hk.clone();
-                    std::thread::spawn(move || {
-                        if win32_bridge::send_poe2_chat_command("/hideout") {
-                            if let Ok(mut hud) = rt_h.hud.write() {
-                                hud.toast_text = "Travelling to Hideout (/hideout)".to_string();
-                                hud.toast_color = "#c8a45d".to_string();
-                                hud.toast_expires_at = AppRuntime::now_ms() + 2600;
-                                hud.force_visible_until = AppRuntime::now_ms() + 2600;
-                            }
-                        }
-                    });
-                }
+            win32_bridge::spawn_global_hotkeys_with_macros(
+                runtime.macro_registry.clone(),
+                move |hk| match hk {
+                    HotkeyAction::Hideout => {
+                        let rt_h = rt_hk.clone();
+                        std::thread::spawn(move || {
+                            let _ = rt_h.trigger_chat_macro_from_hotkey(0);
+                        });
+                    }
+                    HotkeyAction::ChatMacro(idx) => {
+                        let rt_m = rt_hk.clone();
+                        std::thread::spawn(move || {
+                            let _ = rt_m.trigger_chat_macro_from_hotkey(idx);
+                        });
+                    }
                 HotkeyAction::PricePopup => {
                     let app_p = app_hk.clone();
                     let rt_p = rt_hk.clone();
@@ -312,24 +672,34 @@ pub fn run() {
                     std::thread::spawn(move || {
                         let (cx, cy) = win32_bridge::get_cursor_pos();
                         let before_seq = win32_bridge::clipboard_sequence_number();
+                        rt_p.ctrl_d_in_flight.store(true, Ordering::SeqCst);
                         win32_bridge::send_ctrl_alt_c();
                         // Wait up to 280ms for PoE 2 to place item text on clipboard
                         let mut copied: Option<String> = None;
+                        let mut updated_seq = before_seq;
                         for _ in 0..14 {
                             std::thread::sleep(Duration::from_millis(20));
-                            if win32_bridge::clipboard_sequence_number() != before_seq {
+                            let cur_seq = win32_bridge::clipboard_sequence_number();
+                            if cur_seq != before_seq {
+                                updated_seq = cur_seq;
                                 if let Some(t) = win32_bridge::try_get_clipboard_text() {
-                                    if t.starts_with("Item Class:") {
-                                        copied = Some(t);
+                                    let cleaned = crate::http_api::strip_unusable_warning(&t);
+                                    if cleaned.trim_start().starts_with("Item Class:") {
+                                        copied = Some(cleaned);
                                         break;
                                     }
                                 }
                             }
                         }
+                        if updated_seq != before_seq {
+                            rt_p.last_ctrl_d_clip_seq.store(updated_seq, Ordering::SeqCst);
+                        }
+                        rt_p.ctrl_d_in_flight.store(false, Ordering::SeqCst);
                         if copied.is_none() {
                             if let Some(t) = win32_bridge::try_get_clipboard_text() {
-                                if t.starts_with("Item Class:") {
-                                    copied = Some(t);
+                                let cleaned = crate::http_api::strip_unusable_warning(&t);
+                                if cleaned.trim_start().starts_with("Item Class:") {
+                                    copied = Some(cleaned);
                                 }
                             }
                         }
@@ -338,10 +708,17 @@ pub fn run() {
                             if let Ok(mut slot) = rt_p.popup_item_raw.write() {
                                 *slot = Some((next_s, raw));
                             }
-                            let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
-                            let px = (cx + 18).min(wr - 376).max(wl + 10);
-                            let py = (cy - 40).min(wb - 360).max(wt + 10);
                             if let Some(pop) = app_p.get_webview_window("popup") {
+                                let scale = pop.scale_factor().unwrap_or(1.0).max(0.5);
+                                let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
+                                let pop_w = scale_px(430.0, scale);
+                                let pop_h = scale_px(420.0, scale);
+                                let px = (cx + scale_px(18.0, scale))
+                                    .min((wr - pop_w - 8).max(wl + 8))
+                                    .max(wl + 8);
+                                let py = (cy - scale_px(40.0, scale))
+                                    .min((wb - pop_h - 8).max(wt + 8))
+                                    .max(wt + 8);
                                 let _ = pop.set_position(PhysicalPosition::new(px, py));
                                 let _ = pop.show();
                                 let _ = pop.set_focus();
@@ -420,7 +797,11 @@ pub fn run() {
                     }
 
                     let active_title = win32_bridge::get_foreground_window_title();
-                    let poe2_focused = active_title.contains("Path of Exile 2");
+                    let poe2_focused = active_title.contains("Path of Exile 2")
+                        || active_title == "Omen — PoB2 Item Check"
+                        || active_title == "Omen Trade Whisper"
+                        || active_title == "ARC Overdrive — PoB2 Item Check"
+                        || active_title == "ARC Overdrive Trade Whisper";
                     let has_toast = !hud.toast_text.is_empty() && hud.toast_expires_at > now_ms;
                     let in_force = hud.force_visible_until > now_ms;
 
@@ -445,7 +826,12 @@ pub fn run() {
 
                     // Sync 1-Click Trade Whisper Bar visibility
                     if let Some(wh) = app_ov.get_webview_window("whisper") {
-                        let has_wh = rt_ov.active_whisper.read().map(|g| g.is_some()).unwrap_or(false);
+                        let has_wh = rt_ov
+                            .whisper_queue
+                            .lock()
+                            .map(|g| !g.is_empty())
+                            .unwrap_or(false)
+                            || rt_ov.active_whisper.read().map(|g| g.is_some()).unwrap_or(false);
                         let wh_vis = wh.is_visible().unwrap_or(false);
                         if has_wh && poe2_focused && !wh_vis {
                             let _ = wh.show();
@@ -457,12 +843,13 @@ pub fn run() {
             });
 
             // Native Windows System Tray Icon & Context Menu
-            let mi_open = MenuItem::with_id(app, "open", "Open ARC Overdrive Window", true, None::<&str>)?;
+            let mi_open = MenuItem::with_id(app, "open", "Open Omen Window", true, None::<&str>)?;
             let mi_scan = MenuItem::with_id(app, "scan", "Toggle Loadout Scan Mode (F6)", true, None::<&str>)?;
+            let mi_done = MenuItem::with_id(app, "mark_done", "Mark Current Zone Done (F7)", true, None::<&str>)?;
             let mi_move = MenuItem::with_id(app, "move", "Move / Drag Overlay Anywhere (F11)", true, None::<&str>)?;
             let mi_mode = MenuItem::with_id(app, "mode", "Cycle Overlay Mode (F9)", true, None::<&str>)?;
             let mi_autohide = MenuItem::with_id(app, "autohide", "Toggle Auto-Hide (PoE 2 Only)", true, None::<&str>)?;
-            let mi_regex = MenuItem::with_id(app, "regex", "Copy Vendor Regex (F10 Cycles All)", true, None::<&str>)?;
+            let mi_regex = MenuItem::with_id(app, "regex", "Cycle & Copy Vendor Regex (F10)", true, None::<&str>)?;
 
             let snap_bc = MenuItem::with_id(app, "snap_bc", "Bottom-Center (Recommended)", true, None::<&str>)?;
             let snap_tc = MenuItem::with_id(app, "snap_tc", "Top-Center", true, None::<&str>)?;
@@ -477,7 +864,7 @@ pub fn run() {
 
             let mi_pick = MenuItem::with_id(app, "pick_log", "Select PoE 2 Client.txt...", true, None::<&str>)?;
             let mi_docs = MenuItem::with_id(app, "open_docs", "Open PoE 2 Documents Folder", true, None::<&str>)?;
-            let mi_quit = MenuItem::with_id(app, "quit", "Exit ARC Overdrive", true, None::<&str>)?;
+            let mi_quit = MenuItem::with_id(app, "quit", "Exit Omen", true, None::<&str>)?;
 
             let sep1 = PredefinedMenuItem::separator(app)?;
             let sep2 = PredefinedMenuItem::separator(app)?;
@@ -487,6 +874,7 @@ pub fn run() {
                     &mi_open,
                     &sep1,
                     &mi_scan,
+                    &mi_done,
                     &mi_move,
                     &snap_menu,
                     &mi_mode,
@@ -501,9 +889,9 @@ pub fn run() {
 
             let tray_icon_img = tauri::image::Image::from_bytes(include_bytes!("../icons/32x32.png"))?;
             let rt_tray = runtime.clone();
-            TrayIconBuilder::with_id("arc-tray")
+            TrayIconBuilder::with_id("omen-tray")
                 .icon(tray_icon_img)
-                .tooltip("ARC Overdrive — PoE 2 Companion (F6–F11)")
+                .tooltip("Omen — Path of Exile 2 Companion (Ctrl+D · F5–F11)")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .on_tray_icon_event(|tray, event| {
@@ -520,6 +908,9 @@ pub fn run() {
                     "open" => show_main_window(app_h),
                     "scan" => {
                         let _ = apply_action_value(&rt_tray, &json!({ "action": "toggle_scan_mode" }));
+                    }
+                    "mark_done" => {
+                        let _ = apply_action_value(&rt_tray, &json!({ "action": "mark_zone_done" }));
                     }
                     "move" => {
                         let moving = rt_tray.hud.read().map(|h| h.move_mode).unwrap_or(false);
@@ -543,7 +934,7 @@ pub fn run() {
                         );
                     }
                     "regex" => {
-                        let _ = apply_action_value(&rt_tray, &json!({ "action": "copy_vendor_regex" }));
+                        let _ = apply_action_value(&rt_tray, &json!({ "action": "cycle_regex" }));
                     }
                     "snap_bc" => snap_overlay_preset(app_h, &rt_tray, "bottom_center"),
                     "snap_tc" => snap_overlay_preset(app_h, &rt_tray, "top_center"),
@@ -571,6 +962,8 @@ pub fn run() {
                         win32_bridge::open_folder_in_explorer(&rt_tray.paths.poe2_docs_dir);
                     }
                     "quit" => {
+                        rt_tray.pob_engine.shutdown();
+                        rt_tray.save_session_ledger();
                         rt_tray.save_live_state(true);
                         app_h.exit(0);
                     }
@@ -591,20 +984,44 @@ pub fn run() {
                     let _ = window.hide();
                 }
             } else if window.label() == "popup" {
-                if let WindowEvent::Focused(false) = event {
+                match event {
+                    WindowEvent::Focused(false) => {
+                        let _ = window.hide();
+                    }
+                    WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                    _ => {}
+                }
+            } else if window.label() == "overlay" || window.label() == "whisper" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    api.prevent_close();
                     let _ = window.hide();
                 }
             }
         })
         .invoke_handler(tauri::generate_handler![
             get_api_port,
+            check_app_update,
+            install_app_update,
             local_api,
             set_overlay_height,
             set_popup_height,
             hide_popup,
             hide_whisper,
-            lock_overlay_here
+            lock_overlay_here,
+            toggle_move_hud
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running ARC Overdrive");
+        .build(tauri::generate_context!())
+        .expect("error while building Omen")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app_handle.try_state::<ManagedRuntime>() {
+                    state.0.pob_engine.shutdown();
+                    state.0.save_session_ledger();
+                    state.0.save_live_state(true);
+                }
+            }
+        });
 }

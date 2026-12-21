@@ -1,5 +1,16 @@
 # Rust build outputs & release bundles
 src-tauri/target/
 dist/
+out/
+release-artifacts/
+pob2-runtime/upstream/
+
+# Node / OS / Editor / Secrets
+node_modules/
+.DS_Store
+Thumbs.db
 *.log
 *.bak*
+.env
+.env.*
+*.key

@@ -1,3 +1,6 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HotkeyAction {
     Hideout,
@@ -7,15 +10,46 @@ pub enum HotkeyAction {
     CycleRegex,
     ToggleMoveMode,
     PricePopup,
+    ChatMacro(usize),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DynamicMacroBinding {
+    pub slot_index: usize,
+    pub mods: u32,
+    pub vk: u32,
+}
+
+/// Shared live-reloadable PoE 2 foreground-only macro hotkey table: `(generation, bindings)`.
+pub type DynamicMacroRegistry = Arc<(AtomicU64, RwLock<Vec<DynamicMacroBinding>>)>;
+
+pub fn new_dynamic_macro_registry() -> DynamicMacroRegistry {
+    Arc::new((AtomicU64::new(0), RwLock::new(Vec::new())))
+}
+
+/// Replaces active dynamic macro bindings and bumps the generation counter so the Win32
+/// 220ms `WM_TIMER` loop re-registers hotkeys live without restarting.
+pub fn update_dynamic_macros(
+    registry: &DynamicMacroRegistry,
+    bindings: Vec<DynamicMacroBinding>,
+) -> u64 {
+    if let Ok(mut guard) = registry.1.write() {
+        *guard = bindings;
+    }
+    registry.0.fetch_add(1, Ordering::SeqCst) + 1
 }
 
 #[cfg(windows)]
 mod imp {
-    use super::HotkeyAction;
+    use super::{
+        new_dynamic_macro_registry, DynamicMacroBinding, DynamicMacroRegistry, HotkeyAction,
+    };
+    use std::collections::HashSet;
     use std::ffi::OsStr;
     use std::os::windows::ffi::OsStrExt;
     use std::path::{Path, PathBuf};
     use std::ptr::{null, null_mut};
+    use std::sync::atomic::Ordering;
     use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, POINT, RECT};
     use windows_sys::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
@@ -28,16 +62,16 @@ mod imp {
     };
     use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
         RegisterHotKey, SendInput, UnregisterHotKey, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
-        KEYEVENTF_KEYUP, MOD_CONTROL, MOD_NOREPEAT, VK_CONTROL, VK_F10, VK_F11, VK_F5, VK_F6,
-        VK_F7, VK_F9, VK_MENU, VK_RETURN,
+        KEYEVENTF_KEYUP, MOD_CONTROL, MOD_NOREPEAT, VK_CONTROL, VK_F10, VK_F11, VK_F6, VK_F7,
+        VK_F9, VK_MENU, VK_RETURN,
     };
     use windows_sys::Win32::UI::Shell::ShellExecuteW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         FindWindowW, GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongW,
-        GetWindowTextW, KillTimer, SetForegroundWindow, SetTimer, SetWindowLongW, SetWindowPos,
-        SystemParametersInfoW, GWL_EXSTYLE, MSG, SPI_GETWORKAREA, SWP_FRAMECHANGED,
-        SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL, WM_HOTKEY, WM_TIMER,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
+        GetWindowTextW, IsIconic, KillTimer, SetForegroundWindow, SetTimer, SetWindowLongW,
+        SetWindowPos, ShowWindow, SystemParametersInfoW, GWL_EXSTYLE, MSG, SPI_GETWORKAREA,
+        SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SW_SHOWNORMAL,
+        WM_HOTKEY, WM_TIMER, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TRANSPARENT,
     };
 
     const CF_UNICODETEXT: u32 = 13;
@@ -57,16 +91,48 @@ mod imp {
                 return true;
             }
             if GetLastError() == ERROR_ALREADY_EXISTS {
-                let title = to_wide_null("ARC Overdrive — PoE 2 Companion");
-                let existing = FindWindowW(null(), title.as_ptr());
-                if !existing.is_null() {
-                    windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(existing, 5);
-                    windows_sys::Win32::UI::WindowsAndMessaging::ShowWindow(existing, 9);
-                    SetForegroundWindow(existing);
+                for candidate in [
+                    "Omen — Path of Exile 2 Companion",
+                    "Omen — PoE 2 Companion",
+                    "ARC Overdrive — PoE 2 Companion",
+                ] {
+                    let title = to_wide_null(candidate);
+                    let existing = FindWindowW(null(), title.as_ptr());
+                    if !existing.is_null() {
+                        ShowWindow(existing, 5);
+                        ShowWindow(existing, 9);
+                        SetForegroundWindow(existing);
+                        break;
+                    }
                 }
                 return false;
             }
             true
+        }
+    }
+
+    pub fn focus_main_window() -> bool {
+        #[cfg(test)]
+        {
+            return false;
+        }
+        #[cfg(not(test))]
+        unsafe {
+            for candidate in [
+                "Omen — Path of Exile 2 Companion",
+                "Omen — PoE 2 Companion",
+                "ARC Overdrive — PoE 2 Companion",
+            ] {
+                let title = to_wide_null(candidate);
+                let existing = FindWindowW(null(), title.as_ptr());
+                if !existing.is_null() {
+                    ShowWindow(existing, 5);
+                    ShowWindow(existing, 9);
+                    SetForegroundWindow(existing);
+                    return true;
+                }
+            }
+            false
         }
     }
 
@@ -213,10 +279,17 @@ mod imp {
     }
 
     /// 100% GGG ToS-compliant single-action chat macro (1 manual click/key = 1 single chat command).
-    /// Used ONLY for F5 (/hideout) or clicking [Invite] / [Trade] / [TY] on the Trade Whisper Bar.
+    /// Used ONLY for enabled chat macros or clicking [Invite] / [Trade] / [TY] on the Trade Whisper Bar.
     pub fn send_poe2_chat_command(cmd: &str) -> bool {
         let clean = cmd.trim();
-        if clean.is_empty() || clean.contains('\n') || clean.contains('\r') || clean.len() > 220 {
+        if clean.is_empty()
+            || clean.len() > 1024
+            || clean.chars().count() > 180
+            || clean.contains(';')
+            || clean
+                .chars()
+                .any(|c| c.is_control() || matches!(c, '\u{2028}' | '\u{2029}'))
+        {
             return false;
         }
         unsafe {
@@ -225,9 +298,16 @@ mod imp {
             if poe_hwnd.is_null() {
                 return false;
             }
+            // Never attempt to fire input into a minimized PoE 2 window
+            if IsIconic(poe_hwnd) != 0 {
+                return false;
+            }
             if !is_poe2_focused() {
                 SetForegroundWindow(poe_hwnd);
                 std::thread::sleep(std::time::Duration::from_millis(70));
+                if !is_poe2_focused() {
+                    return false;
+                }
             }
         }
         let prev_clip = try_get_clipboard_text();
@@ -235,6 +315,12 @@ mod imp {
             return false;
         }
         std::thread::sleep(std::time::Duration::from_millis(25));
+        if !is_poe2_focused() {
+            if let Some(prev) = prev_clip {
+                let _ = set_clipboard_text(&prev);
+            }
+            return false;
+        }
         send_inputs(&[key_input(VK_RETURN, false), key_input(VK_RETURN, true)]);
         std::thread::sleep(std::time::Duration::from_millis(35));
         send_inputs(&[
@@ -367,9 +453,74 @@ mod imp {
         }
     }
 
+    const MACRO_HOTKEY_ID_BASE: i32 = 9100;
+    const MAX_MACRO_SLOTS: usize = 8;
+
+    unsafe fn unregister_dynamic_macros_and_legacy_f5() {
+        let _ = UnregisterHotKey(null_mut(), 9005);
+        for offset in 0..MAX_MACRO_SLOTS as i32 {
+            let _ = UnregisterHotKey(null_mut(), MACRO_HOTKEY_ID_BASE + offset);
+        }
+    }
+
+    unsafe fn apply_poe_focus_macro_bindings(macros: &DynamicMacroRegistry) {
+        unregister_dynamic_macros_and_legacy_f5();
+
+        let snapshot: Vec<DynamicMacroBinding> = macros
+            .1
+            .read()
+            .map(|g| g.clone())
+            .unwrap_or_default();
+
+        let mut seen_combos: HashSet<(u32, u32)> = HashSet::new();
+
+        for b in &snapshot {
+            if b.slot_index >= MAX_MACRO_SLOTS || b.vk == 0 {
+                continue;
+            }
+            let raw_mods = b.mods & !MOD_NOREPEAT;
+            // Defense-in-depth: never let a dynamic macro collide with Ctrl+D or global companion keys
+            if raw_mods == MOD_CONTROL && b.vk == VK_D as u32 {
+                continue;
+            }
+            if raw_mods == 0
+                && matches!(
+                    b.vk,
+                    x if x == VK_F6 as u32
+                        || x == VK_F7 as u32
+                        || x == VK_F9 as u32
+                        || x == VK_F10 as u32
+                        || x == VK_F11 as u32
+                )
+            {
+                continue;
+            }
+            let effective_mods = b.mods | MOD_NOREPEAT;
+            if !seen_combos.insert((effective_mods, b.vk)) {
+                continue;
+            }
+            let _ = RegisterHotKey(
+                null_mut(),
+                MACRO_HOTKEY_ID_BASE + b.slot_index as i32,
+                effective_mods,
+                b.vk,
+            );
+        }
+    }
+
     /// Registers F6/F7/F9/F10/F11 globally AND dynamically registers F5 (/hideout) + Ctrl+D (Price Popup)
     /// ONLY while Path of Exile 2 is the active foreground window (never hijacks browser F5/Ctrl+D!).
+    #[allow(dead_code)]
     pub fn spawn_global_hotkeys<F>(callback: F)
+    where
+        F: Fn(HotkeyAction) + Send + 'static,
+    {
+        spawn_global_hotkeys_with_macros(new_dynamic_macro_registry(), callback);
+    }
+
+    /// Same as `spawn_global_hotkeys`, plus live-reloadable PoE 2 foreground-only chat macro bindings
+    /// (`WM_HOTKEY` IDs `9100..9107`) synchronized on every 220ms `WM_TIMER` tick whenever `macro_gen` changes.
+    pub fn spawn_global_hotkeys_with_macros<F>(macros: DynamicMacroRegistry, callback: F)
     where
         F: Fn(HotkeyAction) + Send + 'static,
     {
@@ -382,34 +533,59 @@ mod imp {
 
             let timer_id = SetTimer(null_mut(), 0, 220, None);
             let mut poe_keys_bound = false;
+            let mut last_applied_gen: u64 = u64::MAX;
 
             let mut msg: MSG = std::mem::zeroed();
             while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
                 if msg.message == WM_TIMER {
                     let focused = is_poe2_focused();
+                    let cur_gen = macros.0.load(Ordering::Acquire);
                     if focused && !poe_keys_bound {
-                        let _ = RegisterHotKey(null_mut(), 9005, MOD_NOREPEAT, VK_F5 as u32);
                         let _ = RegisterHotKey(
                             null_mut(),
                             9068,
                             MOD_CONTROL | MOD_NOREPEAT,
                             VK_D as u32,
                         );
+                        apply_poe_focus_macro_bindings(&macros);
                         poe_keys_bound = true;
+                        last_applied_gen = cur_gen;
+                    } else if focused && poe_keys_bound && cur_gen != last_applied_gen {
+                        apply_poe_focus_macro_bindings(&macros);
+                        last_applied_gen = cur_gen;
                     } else if !focused && poe_keys_bound {
-                        let _ = UnregisterHotKey(null_mut(), 9005);
+                        unregister_dynamic_macros_and_legacy_f5();
                         let _ = UnregisterHotKey(null_mut(), 9068);
                         poe_keys_bound = false;
                     }
                 } else if msg.message == WM_HOTKEY {
-                    match msg.wParam {
-                        9005 => callback(HotkeyAction::Hideout),
+                    let id = msg.wParam as i32;
+                    match id {
+                        9005 => {
+                            if is_poe2_focused() {
+                                callback(HotkeyAction::Hideout);
+                            }
+                        }
                         9006 => callback(HotkeyAction::ToggleScanMode),
                         9007 => callback(HotkeyAction::MarkZoneDone),
                         9009 => callback(HotkeyAction::CycleHudMode),
                         9010 => callback(HotkeyAction::CycleRegex),
                         9011 => callback(HotkeyAction::ToggleMoveMode),
-                        9068 => callback(HotkeyAction::PricePopup),
+                        9068 => {
+                            if is_poe2_focused() {
+                                callback(HotkeyAction::PricePopup);
+                            }
+                        }
+                        n if (MACRO_HOTKEY_ID_BASE
+                            ..(MACRO_HOTKEY_ID_BASE + MAX_MACRO_SLOTS as i32))
+                            .contains(&n) =>
+                        {
+                            if is_poe2_focused() {
+                                callback(HotkeyAction::ChatMacro(
+                                    (n - MACRO_HOTKEY_ID_BASE) as usize,
+                                ));
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -418,7 +594,8 @@ mod imp {
             if timer_id != 0 {
                 let _ = KillTimer(null_mut(), timer_id);
             }
-            for id in [9005, 9006, 9007, 9009, 9010, 9011, 9068] {
+            unregister_dynamic_macros_and_legacy_f5();
+            for id in [9006, 9007, 9009, 9010, 9011, 9068] {
                 let _ = UnregisterHotKey(null_mut(), id);
             }
         });
@@ -427,10 +604,11 @@ mod imp {
 
 #[cfg(not(windows))]
 mod imp {
-    use super::HotkeyAction;
+    use super::{DynamicMacroRegistry, HotkeyAction};
     use std::path::{Path, PathBuf};
 
     pub fn acquire_single_instance_mutex() -> bool { true }
+    pub fn focus_main_window() -> bool { false }
     pub fn clipboard_sequence_number() -> u32 { 0 }
     pub fn try_get_clipboard_text() -> Option<String> { None }
     pub fn set_clipboard_text(_text: &str) -> bool { false }
@@ -446,6 +624,11 @@ mod imp {
     pub fn apply_overlay_exstyle(_hwnd_raw: isize, _click_through: bool) {}
     pub fn apply_floating_toolwindow(_hwnd_raw: isize) {}
     pub fn spawn_global_hotkeys<F>(_callback: F) where F: Fn(HotkeyAction) + Send + 'static {}
+    pub fn spawn_global_hotkeys_with_macros<F>(_macros: DynamicMacroRegistry, _callback: F)
+    where
+        F: Fn(HotkeyAction) + Send + 'static,
+    {
+    }
 }
 
 pub use imp::*;
