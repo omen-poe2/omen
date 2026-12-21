@@ -195,10 +195,12 @@ try {
   git push -f origin $tag
   if ($LASTEXITCODE -ne 0) { throw "git push tag $tag failed" }
 
-  # Create or update GitHub Release cleanly
-  $exists = $true
-  & $ghExe release view $tag --repo $ghRepo 2>$null | Out-Null
-  if ($LASTEXITCODE -ne 0) { $exists = $false }
+  # Create or update GitHub Release cleanly (suppress PS5.1 NativeCommandError on probe)
+  $prevEap = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  $null = & $ghExe release view $tag --repo $ghRepo 2>&1
+  $exists = ($LASTEXITCODE -eq 0)
+  $ErrorActionPreference = $prevEap
 
   if ($exists) {
     & $ghExe release upload $tag @uploadAssets --repo $ghRepo --clobber
