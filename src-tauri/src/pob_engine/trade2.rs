@@ -36,6 +36,14 @@ const UNLABELED_LOCAL_STAT_HASHES: &[&str] = &[
     "stat_3984865854", // #% increased Spirit (local Sceptre vs global Chest stat_1416406066)
 ];
 
+/// PoE 2 1.0 identical-text stat hashes that belong strictly to a single Trade 2 item category
+/// with NO qualifier in `trade2_stats.json` (v7.0.8 fix: `#% more Spell Damage` 3-way Staff/Wand/Focus split).
+const SLOT_SPECIFIC_STAT_HASHES: &[(&str, &str)] = &[
+    ("stat_2886964002", "weapon.staff"), // #% more Spell Damage (Staff ONLY: 32-99% + 11-40% hybrid)
+    ("stat_586295982", "weapon.wand"),   // #% more Spell Damage (Wand ONLY: 20-57% + 9-28% hybrid)
+    ("stat_3217704906", "armour.focus"), // #% more Spell Damage (Focus ONLY: 10-21%)
+];
+
 #[derive(Debug, Clone)]
 pub struct Trade2StatEntry {
     pub id: String,
@@ -43,6 +51,9 @@ pub struct Trade2StatEntry {
     pub group: String,
     pub is_local: bool,
     pub qualifier: Option<String>,
+    /// Official Trade 2 category (e.g. `"weapon.wand"`, `"weapon.staff"`, `"armour.focus"`) when
+    /// multiple identical-text hashes exist across different equipment slots (v7.0.8).
+    pub slot_category: Option<&'static str>,
     /// Fixed literal numbers embedded inside `text` (e.g., `["10"]` in `"per 10 Dexterity"`, M3).
     pub fixed_nums: Vec<String>,
 }
@@ -228,6 +239,9 @@ impl Trade2StatCatalog {
                             {
                                 is_local = true;
                             }
+                            let slot_category = SLOT_SPECIFIC_STAT_HASHES
+                                .iter()
+                                .find_map(|(h, cat)| if id.ends_with(h) { Some(*cat) } else { None });
                             let fixed_nums = extract_fixed_nums_from_catalog_text(text);
                             let rec = Trade2StatEntry {
                                 id: id.to_string(),
@@ -235,6 +249,7 @@ impl Trade2StatCatalog {
                                 group: group_id.clone(),
                                 is_local,
                                 qualifier,
+                                slot_category,
                                 fixed_nums,
                             };
                             by_group_template
@@ -276,17 +291,40 @@ impl Trade2StatCatalog {
         mod_line: &str,
         prefer_local: bool,
         item_qualifier: Option<&str>,
+        trade_category: Option<&str>,
     ) -> Option<&'a Trade2StatEntry> {
         // Filter candidates whose fixed literal digits match mod_line (e.g. "per 20 Dexterity" vs "per 10 Dexterity", M3!)
         let matching_fixed: Vec<&Trade2StatEntry> = cands
             .iter()
             .filter(|c| mod_line_contains_fixed_nums(mod_line, &c.fixed_nums))
             .collect();
-        let pool: Vec<&Trade2StatEntry> = if !matching_fixed.is_empty() {
+        let mut pool: Vec<&Trade2StatEntry> = if !matching_fixed.is_empty() {
             matching_fixed
         } else {
             cands.iter().collect()
         };
+
+        // 0. Exact slot-specific stat hash match (PoE 2 1.0 `#% more Spell Damage`: Staff vs Wand vs Focus!)
+        if let Some(cat) = trade_category.filter(|s| !s.is_empty()) {
+            if let Some(hit) = pool
+                .iter()
+                .find(|c| c.slot_category == Some(cat) && c.is_local == prefer_local)
+            {
+                return Some(*hit);
+            }
+            if let Some(hit) = pool.iter().find(|c| c.slot_category == Some(cat)) {
+                return Some(*hit);
+            }
+            // Exclude candidates pinned strictly to a different equipment slot when another candidate exists
+            let non_conflicting: Vec<&Trade2StatEntry> = pool
+                .iter()
+                .copied()
+                .filter(|c| c.slot_category.is_none() || c.slot_category == Some(cat))
+                .collect();
+            if !non_conflicting.is_empty() {
+                pool = non_conflicting;
+            }
+        }
 
         // 1. Exact qualifier + local preference match
         if let Some(iq) = item_qualifier {
@@ -320,14 +358,19 @@ impl Trade2StatCatalog {
         primary_group: &str,
         prefer_local: bool,
         item_qualifier: Option<&str>,
+        trade_category: Option<&str>,
     ) -> Option<&Trade2StatEntry> {
         if let Some(cands) = self
             .by_group_template
             .get(&(primary_group.to_string(), tpl.to_string()))
         {
-            if let Some(hit) =
-                Self::pick_best_candidate(cands, mod_line, prefer_local, item_qualifier)
-            {
+            if let Some(hit) = Self::pick_best_candidate(
+                cands,
+                mod_line,
+                prefer_local,
+                item_qualifier,
+                trade_category,
+            ) {
                 return Some(hit);
             }
         }
@@ -336,15 +379,25 @@ impl Trade2StatCatalog {
                 .by_group_template
                 .get(&("explicit".to_string(), tpl.to_string()))
             {
-                if let Some(hit) =
-                    Self::pick_best_candidate(cands, mod_line, prefer_local, item_qualifier)
-                {
+                if let Some(hit) = Self::pick_best_candidate(
+                    cands,
+                    mod_line,
+                    prefer_local,
+                    item_qualifier,
+                    trade_category,
+                ) {
                     return Some(hit);
                 }
             }
         }
         if let Some(cands) = self.by_template.get(tpl) {
-            return Self::pick_best_candidate(cands, mod_line, prefer_local, item_qualifier);
+            return Self::pick_best_candidate(
+                cands,
+                mod_line,
+                prefer_local,
+                item_qualifier,
+                trade_category,
+            );
         }
         None
     }
@@ -356,6 +409,7 @@ impl Trade2StatCatalog {
         category: &str,
         prefer_local: bool,
         item_qualifier: Option<&str>,
+        trade_category: Option<&str>,
     ) -> Option<(&Trade2StatEntry, bool)> {
         let (tpl, _, _) = normalize_stat_template(mod_line);
         if tpl.is_empty() {
@@ -372,9 +426,14 @@ impl Trade2StatCatalog {
             _ => "explicit",
         };
 
-        if let Some(hit) =
-            self.lookup_template(&tpl, mod_line, primary_group, prefer_local, item_qualifier)
-        {
+        if let Some(hit) = self.lookup_template(
+            &tpl,
+            mod_line,
+            primary_group,
+            prefer_local,
+            item_qualifier,
+            trade_category,
+        ) {
             return Some((hit, false));
         }
 
@@ -386,6 +445,7 @@ impl Trade2StatCatalog {
                 primary_group,
                 prefer_local,
                 item_qualifier,
+                trade_category,
             ) {
                 return Some((hit, true));
             }
@@ -617,9 +677,10 @@ pub fn item_type_to_trade_category(item_type: &str, sub_type: &str) -> &'static 
     match item_type {
         "Crossbow" => "weapon.crossbow",
         "Bow" => "weapon.bow",
+        "Quarterstaff" | "Warstaff" => "weapon.warstaff",
         "Staff" if sub_type.eq_ignore_ascii_case("Warstaff") => "weapon.warstaff",
-        "Staff" => "weapon.staff",
-        "Wand" => "weapon.wand",
+        "Staff" | "Staves" => "weapon.staff",
+        "Wand" | "Wands" => "weapon.wand",
         "Sceptre" => "weapon.sceptre",
         "Spear" => "weapon.spear",
         "Flail" => "weapon.flail",
@@ -636,7 +697,7 @@ pub fn item_type_to_trade_category(item_type: &str, sub_type: &str) -> &'static 
         "Claw" => "weapon.claw",
         "Shield" => "armour.shield",
         "Buckler" => "armour.buckler",
-        "Focus" => "armour.focus",
+        "Focus" | "Foci" => "armour.focus",
         "Quiver" => "armour.quiver",
         "Helmet" => "armour.helmet",
         "Body Armour" => "armour.chest",
@@ -706,6 +767,8 @@ fn is_high_value_default_mod(mod_line: &str, category: &str) -> bool {
         || lo.contains("attack speed")
         || lo.contains("skill speed")
         || lo.contains("cast speed")
+        || lo.contains("spell damage")
+        || lo.contains("as extra ")
         || lo.contains("physical damage")
         || lo.contains("adds ")
         || lo.contains("level of all")
@@ -790,6 +853,47 @@ pub fn extract_mod_scalar_value_for_entry(
     dynamic_nums.first().copied()
 }
 
+/// Guards Trade 2 upgrade queries against PoE 2 `1.0` dead (`weightVal = 0`) explicit slot mods
+/// and cross-slot `#% more Spell Damage` hash mismatches (v7.0.8).
+pub fn is_invalid_1_0_explicit_mod_for_category(trade_api_category: &str, stat_id: &str) -> bool {
+    let cat = trade_api_category.trim().to_ascii_lowercase();
+    if cat.is_empty() {
+        return false;
+    }
+    // 1. Cross-slot `#% more Spell Damage` mismatch guard (explicit/fractured/crafted/desecrated)
+    for (hash, expected_cat) in SLOT_SPECIFIC_STAT_HASHES {
+        if stat_id.ends_with(hash) && cat != *expected_cat {
+            return true;
+        }
+    }
+    // 2. Dead PoE 2 1.0 `explicit.*` mods (`weightVal = 0` in Data/ModItem.lua);
+    //    `rune.*` and `enchant.*` (e.g. rune.stat_2974417149) remain valid!
+    if let Some(hash) = stat_id.strip_prefix("explicit.") {
+        match cat.as_str() {
+            "weapon.wand" | "weapon.staff" | "armour.focus" => {
+                if matches!(
+                    hash,
+                    "stat_2974417149" // #% increased Spell Damage (legacy 0.1-0.4, weight=0 on Wand/Staff/Focus)
+                        | "stat_3962278098" // #% increased Fire Damage (weight=0 on Wand/Staff/Focus)
+                        | "stat_3291658075" // #% increased Cold Damage (weight=0 on Wand/Staff/Focus)
+                        | "stat_2231156303" // #% increased Lightning Damage (weight=0 on Wand/Staff/Focus)
+                        | "stat_736967255"  // #% increased Chaos Damage (weight=0 on Wand/Staff/Focus)
+                ) {
+                    return true;
+                }
+            }
+            "accessory.ring" => {
+                if hash == "stat_3489782002" {
+                    // +# to maximum Energy Shield (weight=0 on Ring in 1.0)
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 /// Exiled Exchange 2-style Mod Matcher: maps every PoB2-parsed item mod line
 /// against the full 9,497-entry official PoE 2 `trade2_stats.json` catalog!
 pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2MatchedMod> {
@@ -797,6 +901,8 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
     let mut out = Vec::new();
     let mut seen_ids: HashSet<String> = HashSet::new();
     let item_qual = item_qualifier_hint(parsed);
+    let trade_cat = item_type_to_trade_category(&parsed.item_type, &parsed.sub_type);
+    let trade_cat_opt = (!trade_cat.is_empty()).then_some(trade_cat);
 
     for ml in &parsed.mod_lines {
         let effective_cat = if ml.fractured {
@@ -809,9 +915,13 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
             ml.category.as_str()
         };
         let prefer_local = should_prefer_local(parsed, &ml.line);
-        if let Some((entry, inverted)) =
-            catalog.find_stat(&ml.line, effective_cat, prefer_local, item_qual)
-        {
+        if let Some((entry, inverted)) = catalog.find_stat(
+            &ml.line,
+            effective_cat,
+            prefer_local,
+            item_qual,
+            trade_cat_opt,
+        ) {
             if !seen_ids.insert(entry.id.clone()) {
                 continue;
             }
@@ -940,6 +1050,9 @@ pub fn build_weighted_upgrade_query(
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&w.stat_id) {
             continue;
         }
+        if is_invalid_1_0_explicit_mod_for_category(&weights.trade_api_category, &w.stat_id) {
+            continue;
+        }
         if !seen_ids.insert(w.stat_id.clone()) {
             continue;
         }
@@ -1060,6 +1173,9 @@ pub fn build_public_market_upgrade_query(
             continue;
         }
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&w.stat_id) {
+            continue;
+        }
+        if is_invalid_1_0_explicit_mod_for_category(&weights.trade_api_category, &w.stat_id) {
             continue;
         }
         if !seen_ids.insert(w.stat_id.clone()) {
@@ -2184,6 +2300,352 @@ mod tests {
         assert!(quiver_w.error.is_none());
         assert_eq!(quiver_w.item_category, "Quiver");
         assert_eq!(quiver_w.trade_api_category, "armour.quiver");
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v708_more_spell_damage_slot_disambiguation_and_dead_mod_guard() {
+        let catalog = Trade2StatCatalog::global();
+        assert!(catalog.total_entries >= 9000);
+
+        let mk_caster = |item_type: &str, base: &str, mods: Vec<(&str, &str, bool, bool, bool)>| PobParsedItemInfo {
+            name: format!("Test {item_type}"),
+            title: format!("Test {item_type}"),
+            base_name: base.into(),
+            rarity: "RARE".into(),
+            item_type: item_type.into(),
+            sub_type: String::new(),
+            item_level: 78,
+            quality: 0,
+            corrupted: false,
+            sockets: 0,
+            runes: Vec::new(),
+            requirements: Default::default(),
+            weapon: None,
+            armour: None,
+            mod_lines: mods
+                .into_iter()
+                .map(|(line, cat, frac, craft, desc)| PobParsedModLine {
+                    line: line.into(),
+                    category: cat.into(),
+                    fractured: frac,
+                    crafted: craft,
+                    desecrated: desc,
+                    parsed: true,
+                })
+                .collect(),
+        };
+
+        // 1. Wand -> explicit.stat_586295982 (NOT Staff stat_2886964002!)
+        let wand = mk_caster(
+            "Wand",
+            "Attuned Wand",
+            vec![
+                ("48% more Spell Damage", "explicit", false, false, false),
+                ("Gain 24% of Damage as Extra Cold Damage", "explicit", false, false, false),
+                ("+3 to Level of all Cold Spell Skills", "explicit", false, false, false),
+                ("22% increased Cast Speed", "explicit", false, false, false),
+            ],
+        );
+        let wm = match_item_mods_to_trade2(&wand);
+        let wand_more = wm
+            .iter()
+            .find(|m| m.raw_line == "48% more Spell Damage")
+            .expect("Wand more Spell Damage must match");
+        assert_eq!(
+            wand_more.stat_id, "explicit.stat_586295982",
+            "Wand must map #% more Spell Damage to stat_586295982!"
+        );
+        assert_eq!(wand_more.value, Some(48.0));
+        assert!(wand_more.default_checked, "#% more Spell Damage must default-check!");
+        let wand_extra = wm
+            .iter()
+            .find(|m| m.raw_line.contains("as Extra Cold Damage"))
+            .expect("Gain as Extra Cold must match");
+        assert!(wand_extra.default_checked, "Gain as Extra Damage must default-check!");
+
+        // Fractured & Desecrated variants on Wand also resolve to stat_586295982
+        let wand_frac = mk_caster(
+            "Wand",
+            "Attuned Wand",
+            vec![
+                ("48% more Spell Damage", "explicit", true, false, false),
+                ("24% more Spell Damage", "explicit", false, false, true),
+            ],
+        );
+        let wfm = match_item_mods_to_trade2(&wand_frac);
+        assert_eq!(wfm[0].stat_id, "fractured.stat_586295982");
+        assert_eq!(wfm[1].stat_id, "desecrated.stat_586295982");
+
+        // 2. Staff -> explicit.stat_2886964002 (and fractured.stat_2886964002)
+        let staff = mk_caster(
+            "Staff",
+            "Chiming Staff",
+            vec![
+                ("82% more Spell Damage", "explicit", false, false, false),
+                ("35% more Spell Damage", "explicit", true, false, false),
+            ],
+        );
+        let sm = match_item_mods_to_trade2(&staff);
+        assert_eq!(
+            sm[0].stat_id, "explicit.stat_2886964002",
+            "Staff must map #% more Spell Damage to stat_2886964002!"
+        );
+        assert_eq!(sm[0].value, Some(82.0));
+        assert!(sm[0].default_checked);
+        assert_eq!(sm[1].stat_id, "fractured.stat_2886964002");
+
+        // 3. Focus -> explicit.stat_3217704906 (and crafted.stat_3217704906)
+        let focus = mk_caster(
+            "Focus",
+            "Attuned Focus",
+            vec![
+                ("18% more Spell Damage", "explicit", false, false, false),
+                ("15% more Spell Damage", "explicit", false, true, false),
+                ("+1 to Level of all Spell Skills", "explicit", false, false, false),
+            ],
+        );
+        let fm = match_item_mods_to_trade2(&focus);
+        assert_eq!(
+            fm[0].stat_id, "explicit.stat_3217704906",
+            "Focus must map #% more Spell Damage to stat_3217704906!"
+        );
+        assert_eq!(fm[0].value, Some(18.0));
+        assert!(fm[0].default_checked);
+        assert_eq!(fm[1].stat_id, "crafted.stat_3217704906");
+
+        // 4. Dead 1.0 mod & cross-slot guard in weighted + public count queries
+        assert!(is_invalid_1_0_explicit_mod_for_category("weapon.wand", "explicit.stat_2974417149"));
+        assert!(is_invalid_1_0_explicit_mod_for_category("weapon.wand", "explicit.stat_2886964002"));
+        assert!(is_invalid_1_0_explicit_mod_for_category("weapon.wand", "explicit.stat_3217704906"));
+        assert!(!is_invalid_1_0_explicit_mod_for_category("weapon.wand", "explicit.stat_586295982"));
+        assert!(!is_invalid_1_0_explicit_mod_for_category("weapon.wand", "rune.stat_2974417149"));
+        assert!(!is_invalid_1_0_explicit_mod_for_category("weapon.wand", "enchant.stat_2974417149"));
+        assert!(is_invalid_1_0_explicit_mod_for_category("accessory.ring", "explicit.stat_3489782002"));
+        assert!(!is_invalid_1_0_explicit_mod_for_category("accessory.amulet", "explicit.stat_3489782002"));
+
+        let mk_w = |id: &str, text: &str, gain: f64| PobStatWeight {
+            stat_id: id.into(),
+            text: text.into(),
+            test_val: 30.0,
+            total_gain_pct: gain,
+            weight_per_point: gain / 3.0,
+            dps_pct: gain,
+            ehp_pct: 0.0,
+            worst_max_hit_pct: 0.0,
+        };
+        let dirty_wand_weights = PobSlotWeightsResult {
+            slot_name: "Weapon 1".into(),
+            item_category: "Wand".into(),
+            trade_api_category: "weapon.wand".into(),
+            mode: "dps".into(),
+            tested_mods: 5,
+            equipped_name: "Test Wand".into(),
+            blank_delta_dps_pct: -20.0,
+            blank_delta_ehp_pct: 0.0,
+            equipped_over_blank_dps_pct: 25.0,
+            equipped_over_blank_ehp_pct: 0.0,
+            equipped_over_blank_max_hit_pct: 0.0,
+            weights: vec![
+                mk_w("explicit.stat_2974417149", "#% increased Spell Damage", 45.0),
+                mk_w("explicit.stat_2886964002", "#% more Spell Damage", 40.0),
+                mk_w("explicit.stat_3217704906", "#% more Spell Damage", 35.0),
+                mk_w("explicit.stat_586295982", "#% more Spell Damage", 30.0),
+                mk_w("explicit.stat_2891184298", "#% increased Cast Speed", 20.0),
+            ],
+            calc_ms: 10,
+            cached: false,
+            error: None,
+        };
+        let opts = Trade2QueryOptions::default();
+        let pub_q = build_public_market_upgrade_query(&dirty_wand_weights, "Conquerors of Wraeclast", &opts);
+        let pub_ids: Vec<&str> = pub_q.query_json["query"]["stats"][0]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["id"].as_str())
+            .collect();
+        assert_eq!(pub_ids, vec!["explicit.stat_586295982", "explicit.stat_2891184298"]);
+        let w_q = build_weighted_upgrade_query(&dirty_wand_weights, "Conquerors of Wraeclast", &opts);
+        let w_ids: Vec<&str> = w_q.query_json["query"]["stats"][0]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["id"].as_str())
+            .collect();
+        assert_eq!(w_ids, vec!["explicit.stat_586295982", "explicit.stat_2891184298"]);
+    }
+
+    #[test]
+    fn v708_live_pob2_caster_wand_staff_focus_ring_1_0_weights() {
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 engine must boot");
+
+        let mut live = LiveState::default();
+        live.character.name = "FrostMage10Tester".into();
+        live.character.class = "Stormweaver".into();
+        live.character.level = 65;
+        live.location.area_code = "Map_T1".into();
+        live.location.area_level = Some(65);
+        live.achievements_seen = vec!["FRAct6Complete".into()];
+        live.custom_skills = Some(vec![PobSkillGroupInput {
+            label: "Spark".into(),
+            role: "clear".into(),
+            enabled: true,
+            include_in_full_dps: true,
+            weapon_set: 0,
+            gems: vec![PobGemInput {
+                name: "Spark".into(),
+                game_id: None,
+                level: 16,
+                quality: 0,
+                enabled: true,
+                count: 1,
+            }],
+        }]);
+        live.equipped_gear.insert(
+            "Weapon".into(),
+            json!({ "raw": "Item Class: Wands\nRarity: Rare\nStarter Twig\nAttuned Wand\n--------\nItem Level: 50\n--------\n25% more Spell Damage\n10% increased Cast Speed" }),
+        );
+        live.equipped_gear.insert(
+            "Weapon2".into(),
+            json!({ "raw": "Item Class: Foci\nRarity: Rare\nStarter Focus\nTwig Focus\n--------\nItem Level: 50\n--------\n12% more Spell Damage\n+15% to Fire Resistance" }),
+        );
+
+        let input = build_character_input_from_live(&live, None, None);
+        handle
+            .sync_character(input, true, Duration::from_secs(15))
+            .expect("Caster sync must succeed");
+
+        // 1. Wand (max_mods=36 like Slot Priority Advisor!) MUST include stat_586295982 and ZERO dead/cross-slot mods
+        let wand_w = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 1".into(),
+                    mode: "dps".into(),
+                    item_category: None,
+                    max_mods: Some(36),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Wand weights must succeed");
+        assert!(wand_w.error.is_none());
+        assert_eq!(wand_w.trade_api_category, "weapon.wand");
+        assert!(
+            wand_w.weights.iter().any(|w| w.stat_id == "explicit.stat_586295982" && w.total_gain_pct > 5.0),
+            "Wand MUST test & rank explicit.stat_586295982 (#% more Spell Damage), got: {:?}",
+            wand_w.weights.iter().take(10).map(|w| (&w.stat_id, &w.text, w.total_gain_pct)).collect::<Vec<_>>()
+        );
+        for forbidden in [
+            "explicit.stat_2974417149", // legacy % increased Spell Damage (weight=0)
+            "explicit.stat_2886964002", // Staff more Spell Damage
+            "explicit.stat_3217704906", // Focus more Spell Damage
+            "explicit.stat_3141070085", // Bloodmarked % increased Elemental Damage
+        ] {
+            assert!(
+                !wand_w.weights.iter().any(|w| w.stat_id == forbidden),
+                "Wand weights must NOT contain dead/non-natural/cross-slot {forbidden}"
+            );
+        }
+
+        // 2. Staff override (max_mods=36) MUST include stat_2886964002 and ZERO dead/cross-slot mods
+        let staff_w = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 1".into(),
+                    mode: "dps".into(),
+                    item_category: Some("Staff".into()),
+                    max_mods: Some(36),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Staff weights must succeed");
+        assert!(staff_w.error.is_none());
+        assert_eq!(staff_w.trade_api_category, "weapon.staff");
+        assert!(
+            staff_w.weights.iter().any(|w| w.stat_id == "explicit.stat_2886964002" && w.total_gain_pct > 5.0),
+            "Staff MUST test & rank explicit.stat_2886964002 (#% more Spell Damage), got: {:?}",
+            staff_w.weights.iter().take(10).map(|w| (&w.stat_id, &w.text, w.total_gain_pct)).collect::<Vec<_>>()
+        );
+        for forbidden in [
+            "explicit.stat_2974417149",
+            "explicit.stat_586295982",
+            "explicit.stat_3217704906",
+            "explicit.stat_2473828449",
+        ] {
+            assert!(
+                !staff_w.weights.iter().any(|w| w.stat_id == forbidden),
+                "Staff weights must NOT contain dead/non-natural/cross-slot {forbidden}"
+            );
+        }
+
+        // 3. Focus (max_mods=36) MUST include stat_3217704906 AND cap +Spell Skills test_val at +1 (natural cap!)
+        let focus_w = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 2".into(),
+                    mode: "dps".into(),
+                    item_category: None,
+                    max_mods: Some(36),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Focus weights must succeed");
+        assert!(focus_w.error.is_none());
+        assert_eq!(focus_w.trade_api_category, "armour.focus");
+        assert!(
+            focus_w.weights.iter().any(|w| w.stat_id == "explicit.stat_3217704906" && w.total_gain_pct > 3.0),
+            "Focus MUST test & rank explicit.stat_3217704906 (#% more Spell Damage), got: {:?}",
+            focus_w.weights.iter().take(10).map(|w| (&w.stat_id, &w.text, w.total_gain_pct)).collect::<Vec<_>>()
+        );
+        if let Some(spell_lvl) = focus_w.weights.iter().find(|w| w.stat_id == "explicit.stat_124131830") {
+            assert!(
+                spell_lvl.test_val <= 1.0,
+                "Focus natural +Spell Skills must cap at +1 (not Essence-only +2!), got test_val={}",
+                spell_lvl.test_val
+            );
+        }
+        for forbidden in [
+            "explicit.stat_2974417149",
+            "explicit.stat_2886964002",
+            "explicit.stat_586295982",
+        ] {
+            assert!(
+                !focus_w.weights.iter().any(|w| w.stat_id == forbidden),
+                "Focus weights must NOT contain dead/cross-slot {forbidden}"
+            );
+        }
+
+        // 4. Ring (max_mods=36) MUST NOT include dead flat ES (3489782002) or GenesisTree-only +1 Spell (124131830) / % Spell Dmg (2974417149)
+        let ring_w = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Ring 1".into(),
+                    mode: "dps".into(),
+                    item_category: None,
+                    max_mods: Some(36),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Ring weights must succeed");
+        assert!(ring_w.error.is_none());
+        for forbidden in [
+            "explicit.stat_3489782002", // dead flat ES on Ring
+            "explicit.stat_124131830",  // GenesisTree-only +1 Spell on Ring
+            "explicit.stat_2974417149", // GenesisTree-only % increased Spell Damage on Ring
+        ] {
+            assert!(
+                !ring_w.weights.iter().any(|w| w.stat_id == forbidden),
+                "Ring weights must NOT contain dead/GenesisTree-only {forbidden}"
+            );
+        }
+        assert!(
+            ring_w.weights.iter().any(|w| w.stat_id == "explicit.stat_2891184298"),
+            "Ring DPS weights for caster must include natural Cast Speed (stat_2891184298)"
+        );
 
         handle.shutdown();
     }

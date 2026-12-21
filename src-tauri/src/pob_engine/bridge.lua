@@ -3093,8 +3093,8 @@ local CATEGORY_DEFAULT_BASE = {
     ["Crossbow"] = "Intricate Crossbow",
     ["Bow"] = "Shortbow",
     ["Quarterstaff"] = "Wrapped Quarterstaff",
-    ["Staff"] = "Ashen Staff",
-    ["Wand"] = "Withered Wand",
+    ["Staff"] = "Chiming Staff",
+    ["Wand"] = "Attuned Wand",
     ["Sceptre"] = "Rattling Sceptre",
     ["Spear"] = "Hardwood Spear",
     ["Flail"] = "Splintered Flail",
@@ -3176,6 +3176,7 @@ local PURE_RES_PRIORITY = {
 local function mod_priority_score(text)
     local lo = text:lower()
     if PURE_RES_PRIORITY[lo] then return 125 end
+    if lo:find("more spell damage") then return 122 end
     if lo:find("^adds # to # .* damage") then return 122 end
     if lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then return 121 end
     if lo == "# to maximum life" or lo:find("^# to maximum energy shield") then return 120 end
@@ -3191,6 +3192,124 @@ local function mod_priority_score(text)
     if lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") then return 84 end
     if lo:find("mana") or lo:find("rarity") then return 60 end
     return 10
+end
+
+local CATEGORY_TO_BASE_TYPES = {
+    ["Chest"] = { ["Body Armour"] = true },
+    ["1HAxe"] = { ["One Hand Axe"] = true },
+    ["2HAxe"] = { ["Two Hand Axe"] = true },
+    ["1HSword"] = { ["One Hand Sword"] = true },
+    ["2HSword"] = { ["Two Hand Sword"] = true },
+    ["1HMace"] = { ["One Hand Mace"] = true },
+    ["2HMace"] = { ["Two Hand Mace"] = true },
+    ["1HWeapon"] = {
+        ["Wand"] = true, ["Sceptre"] = true, ["One Hand Axe"] = true,
+        ["One Hand Sword"] = true, ["One Hand Mace"] = true,
+        ["Claw"] = true, ["Dagger"] = true, ["Spear"] = true, ["Flail"] = true,
+    },
+    ["2HWeapon"] = {
+        ["Staff"] = true, ["Bow"] = true, ["Crossbow"] = true,
+        ["Two Hand Axe"] = true, ["Two Hand Sword"] = true,
+        ["Two Hand Mace"] = true, ["Talisman"] = true, ["Trap"] = true,
+    },
+}
+
+-- PoE 2 1.0 ModItem.lua live weightVal > 0 cross-check per equipment category (v7.0.8):
+-- Prevents dead legacy weight=0 mods (e.g. % increased Spell Damage on Wand/Staff/Focus, flat ES on Ring)
+-- and non-natural Bloodmarked/Desecrated/GenesisTree mods from stealing Trade 2 query slots.
+local function get_natural_explicit_hashes(b, category)
+    ARC_BRIDGE.state.naturalModHashesCache = ARC_BRIDGE.state.naturalModHashesCache or {}
+    local cached = ARC_BRIDGE.state.naturalModHashesCache[category]
+    if cached then
+        return cached.hashes, cached.count
+    end
+
+    local hashes = {}
+    local count = 0
+    local itemBases = b and b.data and b.data.itemBases
+    local itemMods = b and b.data and b.data.itemMods and b.data.itemMods.Item
+    if type(itemBases) ~= "table" or type(itemMods) ~= "table" then
+        ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = 0 }
+        return hashes, 0
+    end
+
+    -- Collect deduplicated natural tag sets across all non-hidden bases in this category
+    local tagSets = {}
+    local seenSigs = {}
+    local multiMap = CATEGORY_TO_BASE_TYPES[category]
+    for _, base in pairs(itemBases) do
+        if type(base) == "table" and not base.hidden and type(base.tags) == "table" then
+            local matches = false
+            if category == "Quarterstaff" then
+                matches = (base.type == "Staff" and base.subType == "Warstaff")
+            elseif category == "Staff" then
+                matches = (base.type == "Staff" and base.subType ~= "Warstaff")
+            elseif category == "Buckler" then
+                matches = (base.type == "Shield" and (base.subType == "Evasion" or base.tags.buckler == true))
+            elseif multiMap then
+                matches = (multiMap[base.type] == true)
+            else
+                matches = (base.type == category)
+            end
+
+            if matches then
+                local keys = {}
+                local tset = { default = true }
+                for tag, enabled in pairs(base.tags) do
+                    if enabled and tag ~= "default" and tag ~= "demigods" and tag ~= "not_for_sale"
+                        and not tag:match("_basetype$")
+                        and not tag:match("^genesis_tree_")
+                        and not tag:match("^no_.*_spell_mods$")
+                    then
+                        tset[tag] = true
+                        keys[#keys + 1] = tag
+                    end
+                end
+                table.sort(keys)
+                local sig = table.concat(keys, ",")
+                if not seenSigs[sig] then
+                    seenSigs[sig] = true
+                    tagSets[#tagSets + 1] = tset
+                end
+            end
+        end
+    end
+
+    if #tagSets > 0 then
+        for _, mod in pairs(itemMods) do
+            if type(mod) == "table"
+                and (mod.type == "Prefix" or mod.type == "Suffix")
+                and type(mod.tradeHashes) == "table"
+                and type(mod.weightKey) == "table"
+                and type(mod.weightVal) == "table"
+            then
+                local canSpawn = false
+                for _, tset in ipairs(tagSets) do
+                    for i, wkey in ipairs(mod.weightKey) do
+                        if tset[wkey] then
+                            if (mod.weightVal[i] or 0) > 0 then
+                                canSpawn = true
+                            end
+                            break
+                        end
+                    end
+                    if canSpawn then break end
+                end
+                if canSpawn then
+                    for h, _ in pairs(mod.tradeHashes) do
+                        local hs = tostring(h)
+                        if not hashes[hs] then
+                            hashes[hs] = true
+                            count = count + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = count }
+    return hashes, count
 end
 
 -- PoB2 TradeQueryGenerator-faithful marginal stat weight engine:
@@ -3286,13 +3405,26 @@ function ARC_BRIDGE.compute_slot_weights(req)
 
     local qMods = load_query_mods()
     local explicitTable = qMods and qMods["Explicit"] or {}
+    -- v7.0.8: Cross-check explicit QueryMods against live Data/ModItem.lua natural weightVal > 0 rolls
+    -- so dead 1.0 mods (weight=0) and non-natural Bloodmarked/GenesisTree/Essence traps never hijack slots.
+    local activeNatural, activeNaturalCount = get_natural_explicit_hashes(b, category)
+    local useNaturalFilter = (activeNaturalCount >= 5)
     local candidates = {}
-    for _, entry in pairs(explicitTable) do
+    for hashKey, entry in pairs(explicitTable) do
         local range = entry[category]
         if range and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
-            local _, hashCount = entry.tradeMod.text:gsub("#", "")
-            if (hashCount == 1 or hashCount == 2) and range.max ~= nil and range.min ~= nil and (range.max ~= 0 or range.min ~= 0) then
-                candidates[#candidates + 1] = { entry = entry, range = range }
+            local hashStr = tostring(hashKey)
+            local allowed = (not useNaturalFilter) or (activeNatural[hashStr] == true)
+            if allowed then
+                local _, hashCount = entry.tradeMod.text:gsub("#", "")
+                if (hashCount == 1 or hashCount == 2) and range.max ~= nil and range.min ~= nil and (range.max ~= 0 or range.min ~= 0) then
+                    local effRange = range
+                    -- PoE 2 1.0: Natural Focus +Spell Skills caps at +1 (GlobalSpellGemsLevelFociPrefix1, ilvl 33); +2 is Essence-only ilvl 72+.
+                    if category == "Focus" and hashStr == "124131830" and effRange.max > 1 then
+                        effRange = { min = math.min(effRange.min, 1), max = 1 }
+                    end
+                    candidates[#candidates + 1] = { entry = entry, range = effRange }
+                end
             end
         end
     end

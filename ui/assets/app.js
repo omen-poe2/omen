@@ -19,7 +19,7 @@
     caster: {
       label: "Caster (Wands/Staves/Foci)",
       desc: "Highlight Rare Wands, Staves & Foci",
-      match: (ic, raw) => (/wand|\bstaff|\bstaves|focus|foci/i.test(ic) && !/quarterstaff|warstaff/i.test(ic)) || /\+\d+.*spell skills/i.test(raw)
+      match: (ic, raw) => (/wand|\bstaff|\bstaves|focus|foci/i.test(ic) && !/quarterstaff|warstaff/i.test(ic)) || /\+\d+.*spell skills|\d+%\s+more\s+spell\s+damage/i.test(raw)
     },
     melee: {
       label: "Melee (Maces/Swords/Staves)",
@@ -4899,9 +4899,11 @@
     }
     for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
     if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
-    let castSpeed = 0, spellDmg = 0, extraEleDmg = 0, flatEs = 0, maxMana = 0;
+    let castSpeed = 0, moreSpellDmg = 0, spellDmg = 0, extraEleDmg = 0, flatEs = 0, maxMana = 0;
     for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Cast Speed/gi)) castSpeed += Number(m[1]);
     if (castSpeed) tags.push(`${castSpeed}% Cast Speed`);
+    for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+more Spell Damage/gi)) moreSpellDmg += Number(m[1]);
+    if (moreSpellDmg) tags.push(`${moreSpellDmg}% more Spell Dmg`);
     for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Spell|Cold|Fire|Lightning|Chaos|Elemental) Damage/gi)) spellDmg += Number(m[1]);
     if (spellDmg) tags.push(`+${spellDmg}% Spell/Ele Dmg`);
     for (const m of playerCleanRaw.matchAll(/Gain (\d+)(?:\([^)]*\))?%\s+of Damage as Extra (?:Cold|Fire|Lightning|Chaos)/gi)) extraEleDmg += Number(m[1]);
@@ -6375,10 +6377,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.7"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.8"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.7" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.8" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6418,7 +6420,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.7";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.8";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
