@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="none">
+  <defs>
+    <mask id="omenSlitTray">
+      <rect width="16" height="16" fill="#FFFFFF"/>
+      <g transform="translate(8 8) rotate(-45)">
+        <rect x="-10" y="-1.1" width="20" height="2.2" fill="#000000"/>
+      </g>
+    </mask>
+  </defs>
+  <circle cx="8" cy="8" r="5.1" stroke="#ECEEF2" stroke-width="2" mask="url(#omenSlitTray)"/>
+  <g transform="translate(8 8) rotate(-45)" stroke="#ECEEF2" stroke-linecap="square">
+    <line x1="-7.2" y1="0" x2="7.2" y2="0" stroke-width="0.9"/>
+    <line x1="-3.2" y1="0.6" x2="-3.2" y2="2.1" stroke-width="0.8"/>
+    <line x1="0" y1="0.6" x2="0" y2="2.1" stroke-width="0.8"/>
+    <line x1="3.2" y1="0.6" x2="3.2" y2="2.1" stroke-width="0.8"/>
+  </g>
+</svg>
