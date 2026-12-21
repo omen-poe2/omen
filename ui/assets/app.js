@@ -738,6 +738,85 @@
     const cls = String((pobSheet && (pobSheet.ascendancyName || pobSheet.className)) || (liveServerState && liveServerState.character && liveServerState.character.class) || "");
     return !cls || /mercenary|gemling|witchhunter|tactician/i.test(cls);
   }
+  function isGuidePackPayload(rawText) {
+    const s = String(rawText || "").trim();
+    if (!s.startsWith("{")) return false;
+    return s.includes('"schemaVersion"') && (s.includes('"tree"') || s.includes('"stages"') || s.includes('"gemAdvice"'));
+  }
+  function getActiveGuideBaseClass() {
+    if (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass) {
+      return String(activeGuidePack.class.baseClass).trim().toLowerCase();
+    }
+    if (isArcMercBuild()) return "mercenary";
+    return "";
+  }
+  function getActiveGuideAscName() {
+    if (activeGuidePack && activeGuidePack.class && activeGuidePack.class.ascendancy) {
+      return String(activeGuidePack.class.ascendancy).trim();
+    }
+    if (isArcMercBuild()) return "Gemling Legionnaire";
+    return "";
+  }
+  function hasActiveTreeGuide() {
+    if (isArcMercBuild()) return true;
+    if (isCustomGuidePackActive()) {
+      const hasPackPassives = Boolean(activeGuidePack.tree && Array.isArray(activeGuidePack.tree.passives) && activeGuidePack.tree.passives.length > 0);
+      const hasShareCode = Boolean(activeGuidePack.pobShareCode && String(activeGuidePack.pobShareCode).trim().length > 10);
+      const hasAtlasOverlay = Boolean(liveTreeData && liveTreeData.activeGuideId === activeGuidePack.id && (Number(liveTreeData.mainCount || 0) > 0 || Number(liveTreeData.ascCount || 0) > 0));
+      return hasPackPassives || hasShareCode || hasAtlasOverlay;
+    }
+    // Bundled ARC Overdrive guide explicitly active (even with a Mercenary PoB2 import)
+    if (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling") return true;
+    return false;
+  }
+  function getActiveGuideStartKey(forMode = "main") {
+    if (!liveTreeData) return null;
+    if (forMode === "asc") {
+      if (isArcMercBuild() && liveTreeData.gemlingStartKey) return String(liveTreeData.gemlingStartKey);
+      const ascBucket = resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName());
+      const ascList = treeState.ascNodesByName[ascBucket] || getActiveTreeNodes();
+      const startN = ascList.find(n => n.kind === "ascStart");
+      if (startN) return String(startN.key);
+      return liveTreeData.gemlingStartKey ? String(liveTreeData.gemlingStartKey) : null;
+    }
+    const baseCls = getActiveGuideBaseClass();
+    if (!baseCls || baseCls === "mercenary") {
+      if (liveTreeData.mercStartKey) return String(liveTreeData.mercStartKey);
+    }
+    if (baseCls && Array.isArray(treeState.mainNodes)) {
+      const hit = treeState.mainNodes.find(n =>
+        n.kind === "classStart" &&
+        Array.isArray(n.classesStart) &&
+        n.classesStart.some(c => String(c || "").trim().toLowerCase() === baseCls)
+      );
+      if (hit) return String(hit.key);
+    }
+    return liveTreeData.mercStartKey ? String(liveTreeData.mercStartKey) : null;
+  }
+  function isPobImportMatchingActiveGuide() {
+    if (!pobImportState || !pobImportState.nodes || pobImportState.nodes.size === 0) return false;
+    const impCls = String(pobImportState.className || "").trim().toLowerCase();
+    const impAsc = String(pobImportState.ascendClassName || "").trim().toLowerCase();
+    // Custom community guide pack (e.g. Oops's Witch/Infernalist guide)
+    if (isCustomGuidePackActive() && hasActiveTreeGuide()) {
+      const gCls = getActiveGuideBaseClass();
+      const gAsc = getActiveGuideAscName().toLowerCase();
+      if (!gCls && !gAsc) return true;
+      if (!impCls && !impAsc) return true;
+      if (gCls && impCls && impCls === gCls) return true;
+      if (gAsc && impAsc) {
+        if (impAsc === gAsc) return true;
+        if (resolveAscBucketName(impAsc).toLowerCase() === resolveAscBucketName(gAsc).toLowerCase()) return true;
+      }
+      return false;
+    }
+    // Bundled ARC Overdrive Mercenary guide (or default when no custom guide is active and imported build is Mercenary)
+    if (state.buildProfile === "freeform") return false;
+    return !impCls || impCls === "mercenary";
+  }
+  function isPobImportArcGuide() {
+    return isPobImportMatchingActiveGuide();
+  }
   function getActiveClassLabel() {
     return String(
       (pobImportState && (pobImportState.ascendClassName || pobImportState.className)) ||
@@ -1128,7 +1207,8 @@
     const adj = {};
     if (!liveTreeData || !liveTreeData.edges) return adj;
     const valid = new Set();
-    if (liveTreeData.mercStartKey) valid.add(liveTreeData.mercStartKey);
+    const startKey = getActiveGuideStartKey("main");
+    if (startKey) valid.add(startKey);
     for (const n of treeState.mainNodes) {
       if (n.build && !n.build.isAsc && n.build.weaponSet === 0) valid.add(n.key);
     }
@@ -1152,7 +1232,7 @@
 
   function computePathToAllocateNode(targetNode) {
     if (!targetNode || !targetNode.build || targetNode.build.isAsc || targetNode.build.weaponSet !== 0) return [];
-    const startKey = liveTreeData && liveTreeData.mercStartKey;
+    const startKey = getActiveGuideStartKey("main");
     if (!startKey) return [targetNode];
     const allocSet = getAllocatedOrderSet();
     if (allocSet.has(targetNode.build.order)) return [];
@@ -1192,7 +1272,7 @@
   }
 
   function pruneDisconnectedAllocatedOrders(orderSet) {
-    const startKey = liveTreeData && liveTreeData.mercStartKey;
+    const startKey = getActiveGuideStartKey("main");
     if (!startKey || !orderSet.size) return orderSet;
     const adj = buildMainGraphAdjacency();
     const allocKeys = new Set([startKey]);
@@ -1231,7 +1311,24 @@
     return out;
   }
   function getStepCompletion(step, forMode = treeState.mode) {
-    const total = step.end - step.start + 1;
+    const total = Math.max(1, step.end - step.start + 1);
+    if (isPobImportMatchingActiveGuide() && liveTreeData) {
+      const src = forMode === "asc"
+        ? (treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || treeState.ascNodes || [])
+        : treeState.mainNodes;
+      let done = 0;
+      let stepNodeCount = 0;
+      for (const n of src) {
+        if (!n.build) continue;
+        if (forMode === "asc" ? !n.build.isAsc : (n.build.isAsc || n.build.weaponSet !== 0)) continue;
+        if (n.build.order >= step.start && n.build.order <= step.end) {
+          stepNodeCount++;
+          if (pobImportState.nodes.has(n.key)) done++;
+        }
+      }
+      const effTotal = stepNodeCount > 0 ? stepNodeCount : total;
+      return { done, total: effTotal, complete: done >= effTotal };
+    }
     if (forMode === "asc") {
       const ascDone = state.ascAllocatedCount || 0;
       const done = Math.max(0, Math.min(total, ascDone - (step.start - 1)));
@@ -1309,6 +1406,7 @@
     const charAsc = normalizeAscName(
       (pobSheet && pobSheet.ascendancyName)
       || (pobImportState && pobImportState.ascendClassName)
+      || (activeGuidePack && activeGuidePack.class && activeGuidePack.class.ascendancy)
       || ""
     );
     if (charAsc && treeState.ascNodesByName[resolveAscBucketName(charAsc)]) {
@@ -1531,21 +1629,32 @@
     return steps.find(s => !getStepCompletion(s, forMode).complete) || steps[steps.length - 1];
   }
   function isViewingGemlingAscGuide() {
-    return resolveAscBucketName(getEffectiveSelectedAscName()) === "Gemling Legionnaire" && isArcMercBuild();
+    if (!hasActiveTreeGuide() && !isPobImportMatchingActiveGuide()) return false;
+    const guideAsc = getActiveGuideAscName();
+    if (!guideAsc) return false;
+    const curBucket = resolveAscBucketName(getEffectiveSelectedAscName());
+    const guideBucket = resolveAscBucketName(guideAsc);
+    if (!curBucket || !guideBucket || curBucket !== guideBucket) return false;
+    // Ensure this ascendancy actually has guide overlay nodes or ascSteps
+    const ascNodesNow = getActiveTreeNodes();
+    const hasAscBuildNodes = ascNodesNow.some(n => n.build && n.build.isAsc);
+    return hasAscBuildNodes || (isArcMercBuild() && curBucket === "Gemling Legionnaire");
   }
   function getStepNodes(step) {
     if (!liveTreeData || !step) return [];
     if (treeState.mode === "asc" && !isViewingGemlingAscGuide()) {
       return getActiveTreeNodes();
     }
-    const src = treeState.mode === "asc" ? treeState.ascNodes : treeState.mainNodes;
+    const src = treeState.mode === "asc" ? getActiveTreeNodes() : treeState.mainNodes;
     const list = src.filter(n => n.build && (treeState.mode === "asc" ? n.build.isAsc : (!n.build.isAsc && n.build.weaponSet === 0)) && n.build.order >= step.start && n.build.order <= step.end)
       .sort((a, b) => a.build.order - b.build.order);
-    if (step.idx === 1 && treeState.mode === "main" && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey]) {
-      return [treeState.nodeByKey[liveTreeData.mercStartKey], ...list];
+    if (step.idx === 1 && treeState.mode === "main") {
+      const sk = getActiveGuideStartKey("main");
+      if (sk && treeState.nodeByKey[sk]) return [treeState.nodeByKey[sk], ...list];
     }
-    if (step.idx === 1 && treeState.mode === "asc" && liveTreeData.gemlingStartKey && treeState.nodeByKey[liveTreeData.gemlingStartKey]) {
-      return [treeState.nodeByKey[liveTreeData.gemlingStartKey], ...list];
+    if (step.idx === 1 && treeState.mode === "asc") {
+      const ask = getActiveGuideStartKey("asc");
+      if (ask && treeState.nodeByKey[ask]) return [treeState.nodeByKey[ask], ...list];
     }
     return list;
   }
@@ -1609,8 +1718,13 @@
       return;
     }
     const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
-    // Non-Mercenary imported builds and freeform/non-Mercenary neutral builds never zoom to Mercenary Step 1!
-    if ((hasPob && !isPobImportArcGuide()) || (!hasPob && !isArcMercBuild())) {
+    // When imported character matches active guide, fit BOTH character + guide path cleanly;
+    // non-matching imports & freeform builds fit their own nodes!
+    if ((hasPob && !isPobImportMatchingActiveGuide()) || (!hasPob && !hasActiveTreeGuide())) {
+      fitBuildNodes(smooth);
+      return;
+    }
+    if (hasPob && isPobImportMatchingActiveGuide()) {
       fitBuildNodes(smooth);
       return;
     }
@@ -1630,9 +1744,13 @@
       ns = treeState.mainNodes.filter(n => targetBuildState.nodes.has(n.key) || curSet.has(n.key));
       if (!ns.length) ns = getActiveTreeNodes();
     } else if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
-      ns = treeState.mainNodes.filter(n => pobImportState.nodes.has(n.key));
+      const matchGuide = isPobImportMatchingActiveGuide();
+      ns = treeState.mainNodes.filter(n =>
+        pobImportState.nodes.has(n.key) ||
+        (matchGuide && n.build && !n.build.isAsc && (treeState.showWeaponSets || n.build.weaponSet === 0))
+      );
       if (!ns.length) ns = getActiveTreeNodes();
-    } else if (!isArcMercBuild()) {
+    } else if (!hasActiveTreeGuide()) {
       ns = getActiveTreeNodes();
     } else {
       ns = treeState.mainNodes.filter(n => n.build && !n.build.isAsc && (treeState.showWeaponSets || n.build.weaponSet === 0));
@@ -1675,18 +1793,11 @@
     drawTree();
   }
 
-  // Gate #4 M4: Only diff against the ARC Mercenary/Gemling guide when an imported PoB2 build is Mercenary (or unknown)
-  function isPobImportArcGuide() {
-    if (!pobImportState) return true;
-    const cn = String(pobImportState.className || "").trim().toLowerCase();
-    return !cn || cn === "mercenary";
-  }
-
   function getCurrentAllocatedKeySet() {
     if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       return pobImportState.nodes;
     }
-    if (!isArcMercBuild()) {
+    if (!hasActiveTreeGuide()) {
       return getFreeformNodeSet();
     }
     const out = new Set();
@@ -1706,6 +1817,78 @@
 
   function hasCustomTargetBuild() {
     return Boolean(targetBuildState && targetBuildState.nodes && targetBuildState.nodes.size > 0);
+  }
+
+  // v7.0.4: Universal Guide Pack Diff (works for ANY class guide pack — Infernalist, Gemling, Monk, Ranger, etc.!)
+  function computeGuidePackDiff(forMode = treeState.mode) {
+    if (!isPobImportMatchingActiveGuide() || !liveTreeData) return null;
+    const isAsc = forMode === "asc";
+    const startKeys = new Set(treeState.allStartKeys);
+    const activeNodes = isAsc
+      ? (treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || getActiveTreeNodes())
+      : treeState.mainNodes;
+    const validKeySet = new Set();
+    const guideCoreKeys = new Set();
+    const guideAnyKeys = new Set();
+    const remainingNodes = [];
+    for (const n of activeNodes) {
+      if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
+      validKeySet.add(n.key);
+      if (n.build && (isAsc ? n.build.isAsc : !n.build.isAsc)) {
+        guideAnyKeys.add(n.key);
+        if (isAsc || n.build.weaponSet === 0) {
+          guideCoreKeys.add(n.key);
+          if (!pobImportState.nodes.has(n.key)) remainingNodes.push(n);
+        }
+      }
+    }
+    remainingNodes.sort((a, b) => (a.build.order || 0) - (b.build.order || 0));
+
+    const matched = [];
+    const refunds = [];
+    for (const nk of pobImportState.nodes) {
+      if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
+      if (guideAnyKeys.has(nk)) matched.push(nk);
+      else refunds.push(nk);
+    }
+    const remaining = remainingNodes.map(n => n.key);
+    const remainingSet = new Set(remaining);
+
+    // Count refunds on the OTHER mode (e.g. ascendancy refunds while viewing main tree) so nothing is ever hidden
+    const otherNodes = isAsc
+      ? treeState.mainNodes
+      : (treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || []);
+    const otherValid = new Set();
+    const otherGuide = new Set();
+    for (const n of otherNodes) {
+      if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
+      otherValid.add(n.key);
+      if (n.build && (isAsc ? !n.build.isAsc : n.build.isAsc)) otherGuide.add(n.key);
+    }
+    let otherRefundCount = 0;
+    for (const nk of pobImportState.nodes) {
+      if (!startKeys.has(nk) && otherValid.has(nk) && !otherGuide.has(nk)) otherRefundCount++;
+    }
+
+    // Immediate next clickable guide nodes: prefer unallocated guide nodes 1-edge adjacent to allocated/start nodes, ordered by guide step order!
+    const adjNext = [];
+    const edges = isAsc
+      ? (treeState.ascEdgesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || [])
+      : treeState.mainEdges;
+    const adjCandidates = new Set();
+    for (const item of edges) {
+      const a = item.na.key;
+      const b = item.nb.key;
+      const aOwned = pobImportState.nodes.has(a) || startKeys.has(a);
+      const bOwned = pobImportState.nodes.has(b) || startKeys.has(b);
+      if (aOwned && remainingSet.has(b)) adjCandidates.add(b);
+      else if (bOwned && remainingSet.has(a)) adjCandidates.add(a);
+    }
+    for (const rn of remainingNodes) {
+      if (adjCandidates.has(rn.key)) adjNext.push(rn.key);
+    }
+    const nextKeys = new Set((adjNext.length ? adjNext : remaining).slice(0, isAsc ? 2 : 4));
+    return { matched, refunds, remaining, remainingSet, nextKeys, otherRefundCount, totalTarget: guideCoreKeys.size };
   }
 
   function computeUniversalTargetDiff() {
@@ -1763,10 +1946,10 @@
         targetDiff: td,
         hasPob: !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0),
         pobNodes: (pobImportState && pobImportState.nodes) ? pobImportState.nodes : null,
-        pobIsArc: false,
-        showArcGuide: false,
+        pobMatchesGuide: false,
+        guideDiff: null,
+        showGuide: false,
         freeformSet: null,
-        pobNextMainKeys: null,
         allocOrderSet: null,
         nextMainOrder: null,
         ascDone: state.ascAllocatedCount || 0,
@@ -1774,18 +1957,12 @@
       };
     }
     const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
-    const pobIsArc = isPobImportArcGuide();
-    const showArcGuide = !hasPob && isArcMercBuild();
-    let pobNextMainKeys = null;
-    if (hasPob && pobIsArc) {
-      const missingMain = treeState.mainNodes
-        .filter(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && !pobImportState.nodes.has(n.key))
-        .sort((a, b) => a.build.order - b.build.order);
-      pobNextMainKeys = new Set(missingMain.slice(0, 4).map(n => n.key));
-    }
-    const allocOrderSet = showArcGuide ? getAllocatedOrderSet() : null;
+    const pobMatchesGuide = hasPob && isPobImportMatchingActiveGuide();
+    const showGuide = !hasPob && hasActiveTreeGuide();
+    const guideDiff = pobMatchesGuide ? computeGuidePackDiff(treeState.mode) : null;
+    const allocOrderSet = showGuide ? getAllocatedOrderSet() : null;
     let nextMainOrder = null;
-    if (showArcGuide && allocOrderSet) {
+    if (showGuide && allocOrderSet) {
       const cap = getMainTargetCount();
       for (let o = 1; o <= cap; o++) {
         if (!allocOrderSet.has(o)) { nextMainOrder = o; break; }
@@ -1796,10 +1973,10 @@
       targetDiff: null,
       hasPob,
       pobNodes: hasPob ? pobImportState.nodes : null,
-      pobIsArc,
-      showArcGuide,
-      freeformSet: (!hasPob && !showArcGuide) ? getFreeformNodeSet() : null,
-      pobNextMainKeys,
+      pobMatchesGuide,
+      guideDiff,
+      showGuide,
+      freeformSet: (!hasPob && !showGuide) ? getFreeformNodeSet() : null,
       allocOrderSet,
       nextMainOrder,
       ascDone: state.ascAllocatedCount || 0,
@@ -1822,19 +1999,19 @@
     }
     if (ctxObj.hasPob) {
       const hasInPob = ctxObj.pobNodes.has(node.key);
-      // Gate #4 M4: Non-Mercenary imported builds render their allocated nodes in Gold cleanly without false crimson refunds!
-      if (!ctxObj.pobIsArc) return hasInPob ? "allocated" : "bg";
+      // Imported builds without a matching guide pack render allocated nodes in Gold cleanly without false crimson refunds!
+      if (!ctxObj.pobMatchesGuide) return hasInPob ? "allocated" : "bg";
       if (!node.build) return hasInPob ? "refund" : "bg";
       if (node.build.isAsc) {
         if (hasInPob) return "allocated";
-        return node.build.order <= ctxObj.ascDone + 2 ? "next" : "planned";
+        return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
       }
       if (node.build.weaponSet === 1) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws1" : "bg");
       if (node.build.weaponSet === 2) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws2" : "bg");
       if (hasInPob) return "allocated";
-      return (ctxObj.pobNextMainKeys && ctxObj.pobNextMainKeys.has(node.key)) ? "next" : "planned";
+      return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
     }
-    if (!ctxObj.showArcGuide) {
+    if (!ctxObj.showGuide) {
       return (ctxObj.freeformSet && ctxObj.freeformSet.has(String(node.key))) ? "allocated" : "bg";
     }
     if (!node.build) return "bg";
@@ -1846,7 +2023,7 @@
     if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
     if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
     if (ctxObj.allocOrderSet && ctxObj.allocOrderSet.has(node.build.order)) return "allocated";
-    // ONLY highlight the single immediate next unallocated node as "next"; all other unallocated build nodes stay clean PoE 2 Blue "planned"!
+    // ONLY highlight the single immediate next unallocated node as "next"; all other unallocated build nodes stay clean Breach Orchid Pink "planned"!
     if (ctxObj.nextMainOrder !== null && node.build.order === ctxObj.nextMainOrder) return "next";
     return "planned";
   }
@@ -1860,7 +2037,7 @@
 
   function isNodeInFocusedStep(node) {
     if (!treeState.focusedStepIdx || !node || !node.build) return false;
-    if (!pobImportState && !isArcMercBuild()) return false;
+    if (!isPobImportMatchingActiveGuide() && !hasActiveTreeGuide()) return false;
     const step = getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx);
     return isNodeInStep(node, step);
   }
@@ -2009,9 +2186,9 @@
     const viewMaxY = treeState.camY + halfH;
     const lowZoomLod = treeState.zoom < 0.09;
 
-    // Hover shortest-path preview when hovering an unallocated build node (ARC Mercenary step guide only)
+    // Hover shortest-path preview when hovering an unallocated build node (active step guide)
     const hoverPathKeys = new Set();
-    if (treeState.mode === "main" && !pobImportState && isArcMercBuild() && treeState.hoverNode && treeState.hoverNode.build &&
+    if (treeState.mode === "main" && !pobImportState && hasActiveTreeGuide() && treeState.hoverNode && treeState.hoverNode.build &&
         !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0 &&
         !getAllocatedOrderSet().has(treeState.hoverNode.build.order)) {
       for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
@@ -2460,9 +2637,10 @@
     const maxPts = isAsc ? 8 : total;
     const unspent = Math.max(0, maxPts - alloc);
     const activeAscName = getEffectiveSelectedAscName();
-    const viewingGemlingGuide = isViewingGemlingAscGuide();
+    const viewingAscGuide = isViewingGemlingAscGuide();
     const hasPobImport = Boolean(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
-    const pobIsArc = hasPobImport && isPobImportArcGuide();
+    const pobMatchesGuide = hasPobImport && isPobImportMatchingActiveGuide();
+    const hasGuideTree = hasActiveTreeGuide();
     const isArcMerc = isArcMercBuild();
     const detectedCls = String(
       (pobImportState && (pobImportState.ascendClassName || pobImportState.className)) ||
@@ -2471,12 +2649,12 @@
     );
 
     const dirSig = JSON.stringify([
-      treeState.mode, activeAscName, viewingGemlingGuide, state.level || 1,
+      treeState.mode, activeAscName, viewingAscGuide, state.level || 1,
       total, qPts, wsPts, state.ascAllocatedCount || 0,
       Array.isArray(state.allocatedOrders) ? state.allocatedOrders.join(",") : String(state.allocatedCount || 0),
       Array.isArray(state.freeformNodeIds) ? state.freeformNodeIds.length : 0,
       treeState.focusedStepIdx || 0,
-      hasPobImport ? pobImportState.nodes.size : 0, pobIsArc, detectedCls,
+      hasPobImport ? pobImportState.nodes.size : 0, pobMatchesGuide, hasGuideTree, detectedCls,
       hasCustomTargetBuild() ? targetBuildState.nodes.size : 0,
       hasCustomTargetBuild() ? (targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "") : "",
       targetBuildInputOpen, targetBuildBusy, targetBuildError,
@@ -2493,17 +2671,26 @@
       const startKeysRing = new Set(treeState.allStartKeys);
       let ringAlloc = alloc;
       let ringMax = Math.max(1, maxPts);
-      if (!isAsc && hasPobImport) {
-        let cnt = 0;
-        for (const nk of pobImportState.nodes) { if (!startKeysRing.has(nk)) cnt++; }
-        ringAlloc = cnt;
-        ringMax = Math.max(cnt, total, 1);
-      } else if (!isAsc && !isArcMerc) {
+      if (hasPobImport) {
+        if (isAsc) {
+          const ascValid = new Set(getActiveTreeNodes().filter(n => n.kind !== "ascStart").map(n => n.key));
+          let cnt = 0;
+          for (const nk of pobImportState.nodes) { if (!startKeysRing.has(nk) && ascValid.has(nk)) cnt++; }
+          ringAlloc = cnt;
+          ringMax = 8;
+        } else {
+          const mainValid = new Set(treeState.mainNodes.filter(n => n.kind !== "classStart").map(n => n.key));
+          let cnt = 0;
+          for (const nk of pobImportState.nodes) { if (!startKeysRing.has(nk) && mainValid.has(nk)) cnt++; }
+          ringAlloc = cnt;
+          ringMax = Math.max(cnt, total, 1);
+        }
+      } else if (!isAsc && !hasGuideTree) {
         ringAlloc = (state.freeformNodeIds || []).length;
         ringMax = Math.max(ringAlloc, total, 1);
       }
       const ringPct = ringMax > 0 ? Math.min(100, Math.round((ringAlloc / ringMax) * 100)) : 0;
-      const showFreeformClear = !isAsc && !hasPobImport && !isArcMerc && ringAlloc > 0;
+      const showFreeformClear = !isAsc && !hasPobImport && !hasGuideTree && ringAlloc > 0;
       ringSlot.innerHTML = `
         ${renderRingGaugeHtml({
           pct: ringPct,
@@ -2527,14 +2714,14 @@
     const routeTabBtnEl = document.getElementById("toggleRouteTabBtn");
     const syncToLvlBtn = document.getElementById("syncTreeToLvlBtn");
     if (syncToLvlBtn) {
-      const showSyncLvl = !isAsc && !hasPobImport && isArcMerc && total > alloc;
+      const showSyncLvl = !isAsc && !hasPobImport && hasGuideTree && total > alloc;
       syncToLvlBtn.style.display = showSyncLvl ? "inline-flex" : "none";
       if (showSyncLvl && syncToLvlBtn.dataset.confirming !== "1") {
         syncToLvlBtn.textContent = `Sync to Lv ${state.level}`;
       }
     }
 
-    const showAllocBar = isAsc ? viewingGemlingGuide : (!hasPobImport && isArcMerc);
+    const showAllocBar = isAsc ? (viewingAscGuide && !hasPobImport) : (!hasPobImport && hasGuideTree);
     if (allocBarEl) allocBarEl.style.display = showAllocBar ? "flex" : "none";
 
     // v7.0.2 Universal Target Build Diff (works for ANY class — Witch, Ranger, Monk, Mercenary, etc.!)
@@ -2670,13 +2857,13 @@
       return;
     }
 
-    // Gate #5 C1: Multi-class & imported PoB2 main-tree inspector (never show Mercenary Step 1 for non-Merc builds!)
-    if (!isAsc && ((hasPobImport && !pobIsArc) || (!hasPobImport && !isArcMerc))) {
+    // Gate #5 C1: Multi-class & imported PoB2 main-tree inspector (never show a mismatched guide for another class!)
+    if (!isAsc && ((hasPobImport && !pobMatchesGuide) || (!hasPobImport && !hasGuideTree))) {
       if (!liveTreeData || !treeState.mainNodes.length) {
         dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
         return;
       }
-      if (hasPobImport && !pobIsArc) {
+      if (hasPobImport && !pobMatchesGuide) {
         const startKeys = new Set(treeState.allStartKeys);
         const allocNodes = liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key) && !startKeys.has(n.key));
         const majors = allocNodes
@@ -2798,18 +2985,38 @@
       return;
     }
 
+    const guideDiffNow = pobMatchesGuide ? computeGuidePackDiff(treeState.mode) : null;
+    const guideNameShort = (activeGuidePack && activeGuidePack.name) ? activeGuidePack.name : (liveTreeData && liveTreeData.buildName) || "Build Guide";
+
     if (isAsc) {
       earnedEl.textContent = `${activeAscName} Ascendancy`;
-      budgetEl.textContent = viewingGemlingGuide ? "4 Trials · 8 Ascendancy Points" : "Full PoE 2 Atlas · 26 Ascendancies";
-      badgeEl.textContent = `${alloc} / 8`;
-      pillEl.className = "pill pill-blue num";
-      pillEl.textContent = viewingGemlingGuide ? `${Math.max(0, 8 - alloc)} left` : `${getActiveTreeNodes().length} nodes`;
-      roadLbl.textContent = viewingGemlingGuide ? "Ascendancy Trials (4)" : `${activeAscName} Notables`;
-      if (routeTabBtnEl) routeTabBtnEl.textContent = viewingGemlingGuide ? "Trials (4)" : "Notables";
+      budgetEl.textContent = viewingAscGuide ? `${ASC_TREE_STEPS.length} Trials · 8 Ascendancy Points` : "Full PoE 2 Atlas · 26 Ascendancies";
+      badgeEl.textContent = `${guideDiffNow ? guideDiffNow.matched.length : alloc} / 8`;
+      pillEl.className = (guideDiffNow && guideDiffNow.refunds.length) ? "pill pill-red num" : "pill pill-blue num";
+      pillEl.textContent = (guideDiffNow && viewingAscGuide)
+        ? (guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`)
+        : (viewingAscGuide ? `${Math.max(0, 8 - alloc)} left` : `${getActiveTreeNodes().length} nodes`);
+      roadLbl.textContent = viewingAscGuide ? `Ascendancy Trials (${ASC_TREE_STEPS.length})` : `${activeAscName} Notables`;
+      if (routeTabBtnEl) routeTabBtnEl.textContent = viewingAscGuide ? `Trials (${ASC_TREE_STEPS.length})` : "Notables";
       if (routeHintEl) {
-        routeHintEl.innerHTML = viewingGemlingGuide
-          ? "Click a trial badge (<b>1–4</b>) to check/uncheck it, or click any Gemling node on the tree."
+        routeHintEl.innerHTML = viewingAscGuide
+          ? (pobMatchesGuide
+            ? `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Trial.`
+            : `Click a trial badge (<b>1–${ASC_TREE_STEPS.length}</b>) to check/uncheck it, or click any ${escHtml(activeAscName)} node on the tree.`)
           : `Browse all <b>${escHtml(activeAscName)}</b> notables — click any row to jump to it on the tree.`;
+      }
+    } else if (guideDiffNow) {
+      const gTot = Math.max(1, guideDiffNow.totalTarget || (guideDiffNow.matched.length + guideDiffNow.remaining.length));
+      const gPct = Math.min(100, Math.round((guideDiffNow.matched.length / gTot) * 100));
+      earnedEl.textContent = `${guideDiffNow.matched.length} / ${gTot} Matched`;
+      budgetEl.textContent = `${guideNameShort} · ${gPct}% Match`;
+      badgeEl.textContent = `${guideDiffNow.matched.length} / ${gTot}`;
+      pillEl.className = guideDiffNow.refunds.length ? "pill pill-red num" : "pill pill-pink num";
+      pillEl.textContent = guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`;
+      roadLbl.textContent = `Guide Route (${MAIN_TREE_STEPS.length} Steps)`;
+      if (routeTabBtnEl) routeTabBtnEl.textContent = guideDiffNow.refunds.length ? `Guide (${guideDiffNow.refunds.length} ref)` : `Route (${MAIN_TREE_STEPS.length})`;
+      if (routeHintEl) {
+        routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Path.`;
       }
     } else {
       earnedEl.textContent = `${total} Earned`;
@@ -2820,9 +3027,7 @@
       roadLbl.textContent = `Build Route (${MAIN_TREE_STEPS.length} Steps)`;
       if (routeTabBtnEl) routeTabBtnEl.textContent = `Route (${MAIN_TREE_STEPS.length})`;
       if (routeHintEl) {
-        routeHintEl.innerHTML = hasPobImport
-          ? "PoB2 Diff mode active — Gold nodes match the guide, Red nodes are off-path. Click a step to focus it, or clear PoB2 Diff to edit steps manually."
-          : `Click a step badge (<b>1–${MAIN_TREE_STEPS.length}</b>) to check/uncheck it, or click any node on the tree.`;
+        routeHintEl.innerHTML = `Click a step badge (<b>1–${MAIN_TREE_STEPS.length}</b>) to check/uncheck it, or click any node on the tree.`;
       }
       if (lastEarnedRendered !== null && lastEarnedRendered !== total) pulseElement(earnedEl);
       if (lastAllocRendered !== null && lastAllocRendered !== alloc) pulseElement(badgeEl);
@@ -2830,18 +3035,23 @@
       lastAllocRendered = alloc;
     }
 
-    // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy (Mercenary guide only!)
-    const useMercSteps = (!hasPobImport && isArcMerc) || pobIsArc;
+    // Compute Main Tree step progress for HUD overlay even while browsing Ascendancy (any active guide!)
+    const useGuideSteps = (!hasPobImport && hasGuideTree) || pobMatchesGuide;
+    const mainGuideDiff = pobMatchesGuide ? computeGuidePackDiff("main") : null;
     const mainTargetCnt = getMainTargetCount();
-    const mainAlloc = getAllocatedCount();
+    const mainAlloc = mainGuideDiff ? mainGuideDiff.matched.length : getAllocatedCount();
     const mainCurStep = getCurrentActiveStep("main");
-    const mainAllDone = mainAlloc >= mainTargetCnt;
+    const mainAllDone = mainGuideDiff ? (mainGuideDiff.remaining.length === 0 && mainGuideDiff.totalTarget > 0) : (mainAlloc >= mainTargetCnt);
     const mainComp = getStepCompletion(mainCurStep, "main");
-    if (useMercSteps) {
-      latestStepPct = mainAllDone ? 100 : Math.round((mainComp.done / mainComp.total) * 100);
+    if (useGuideSteps) {
+      latestStepPct = mainAllDone ? 100 : (mainGuideDiff
+        ? Math.min(100, Math.round((mainGuideDiff.matched.length / Math.max(1, mainGuideDiff.totalTarget)) * 100))
+        : Math.round((mainComp.done / mainComp.total) * 100));
       latestStepLabel = mainAllDone
         ? `Build Complete (${mainTargetCnt}/${mainTargetCnt})`
-        : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`;
+        : (mainGuideDiff && mainGuideDiff.refunds.length
+          ? `${mainGuideDiff.refunds.length} refund · Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length}`
+          : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`);
     } else if (hasPobImport) {
       const clsLbl = detectedCls || activeAscName || "PoB2 Build";
       const startKeys = new Set(treeState.allStartKeys);
@@ -2859,27 +3069,37 @@
 
     const steps = getOrderedSteps();
     const curStep = getCurrentActiveStep();
-    const allComplete = isAsc ? alloc >= 8 : alloc >= mainTargetCnt;
+    const allComplete = guideDiffNow
+      ? (guideDiffNow.remaining.length === 0 && guideDiffNow.totalTarget > 0)
+      : (isAsc ? alloc >= 8 : alloc >= mainTargetCnt);
     const curComp = getStepCompletion(curStep, treeState.mode);
-    const curPct = allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100);
+    const curPct = guideDiffNow
+      ? Math.min(100, Math.round((guideDiffNow.matched.length / Math.max(1, guideDiffNow.totalTarget)) * 100))
+      : (allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100));
 
     if (progLbl) {
-      progLbl.textContent = (isAsc && !viewingGemlingGuide)
+      progLbl.textContent = (isAsc && !viewingAscGuide)
         ? `${activeAscName} · Full PoE 2 Atlas`
-        : (allComplete
-          ? (isAsc ? "All 4 Trials Complete (8/8)" : `All ${MAIN_TREE_STEPS.length} Steps Complete (${mainTargetCnt}/${mainTargetCnt})`)
-          : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`);
+        : (guideDiffNow
+          ? `${guideDiffNow.matched.length} / ${guideDiffNow.totalTarget} guide nodes · Step ${curStep.idx}/${steps.length}`
+          : (allComplete
+            ? (isAsc ? `All ${ASC_TREE_STEPS.length} Trials Complete (8/8)` : `All ${MAIN_TREE_STEPS.length} Steps Complete (${mainTargetCnt}/${mainTargetCnt})`)
+            : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`));
     }
-    if (progPct) progPct.textContent = (isAsc && !viewingGemlingGuide) ? "Atlas" : `${curPct}%`;
-    if (progFill) progFill.style.transform = `scaleX(${((isAsc && !viewingGemlingGuide) ? 1 : (curPct / 100)).toFixed(4)})`;
+    if (progPct) progPct.textContent = (isAsc && !viewingAscGuide) ? "Atlas" : `${curPct}%`;
+    if (progFill) progFill.style.transform = `scaleX(${((isAsc && !viewingAscGuide) ? 1 : (curPct / 100)).toFixed(4)})`;
 
-    if (useMercSteps) {
+    if (useGuideSteps) {
       const mainUnspent = Math.max(0, total - mainAlloc);
-      latestPassiveHint = mainAllDone
-        ? `All ${mainTargetCnt} core build passives allocated!`
-        : (mainUnspent > 0
-          ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
-          : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+      if (mainGuideDiff && mainGuideDiff.refunds.length) {
+        latestPassiveHint = `Refund ${mainGuideDiff.refunds.length} off-guide node${mainGuideDiff.refunds.length > 1 ? "s" : ""} → Step ${mainCurStep.idx}: ${mainCurStep.title}`;
+      } else {
+        latestPassiveHint = mainAllDone
+          ? `All ${mainTargetCnt} core build passives allocated!`
+          : (mainUnspent > 0
+            ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
+            : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+      }
     }
 
     if (!liveTreeData || !treeState.mainNodes.length) {
@@ -2887,8 +3107,8 @@
       return;
     }
 
-    // Gate #4 CRITICAL-1: Non-Gemling ascendancies display their own real notables & fit button (never Gemling Trials!)
-    if (isAsc && !viewingGemlingGuide) {
+    // Gate #4 CRITICAL-1: Non-guide ascendancies display their own real notables & fit button
+    if (isAsc && !viewingAscGuide) {
       const ascNodesNow = getActiveTreeNodes();
       const majors = ascNodesNow
         .filter(n => n.kind === "notable" || n.kind === "keystone")
@@ -2934,28 +3154,82 @@
     }
 
     const ptsLeftInStep = Math.max(0, curComp.total - curComp.done);
-    const attrHintText = (curStep.idx === 2 || curStep.idx === 3)
-      ? "Attribute travel nodes: pick 7× +5 Strength first → 51 Str, then +5 Dexterity."
-      : "Attribute travel nodes: pick +5 Dexterity (or +5 Strength if needed for gear).";
-    dirEl.innerHTML = `
-      <div class="step-meta-row">
-        <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
-        <span class="pill ${allComplete ? "pill-green" : "pill-blue"}">${allComplete ? "Complete" : escHtml(curStep.lvl)}</span>
-      </div>
-      <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(curStep.title)}</div>
-      <div class="step-benefit">${escHtml(curStep.benefit)}</div>
-      <div class="step-hint">${escHtml(curStep.hint)}</div>
-      ${curStep.hasAttr ? `<div class="step-attr">${escHtml(attrHintText)}</div>` : ""}
-      <div class="step-actions">
-        <button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button>
-        <button id="heroShowStepBtn" class="btn" type="button">Focus</button>
-      </div>
-    `;
+    const attrHintText = isArcMerc
+      ? ((curStep.idx === 2 || curStep.idx === 3)
+        ? "Attribute travel nodes: pick 7× +5 Strength first → 51 Str, then +5 Dexterity."
+        : "Attribute travel nodes: pick +5 Dexterity (or +5 Strength if needed for gear).")
+      : "";
 
-    const hs = document.getElementById("heroShowStepBtn");
-    if (hs) hs.onclick = () => focusStep(curStep, true);
-    const hm = document.getElementById("heroMarkStepBtn");
-    if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
+    if (guideDiffNow) {
+      const gTot = Math.max(1, guideDiffNow.totalTarget || (guideDiffNow.matched.length + guideDiffNow.remaining.length));
+      const gPct = Math.min(100, Math.round((guideDiffNow.matched.length / gTot) * 100));
+      const refundChipsHtml = guideDiffNow.refunds.length
+        ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One (${guideDiffNow.refunds.length}):</b></div>
+           <div class="refund-list" style="margin-top:4px;">${guideDiffNow.refunds.slice(0, 24).map(nk => {
+             const nObj = treeState.nodeByKey[nk];
+             const nm = (nObj && nObj.name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
+             return `<button type="button" class="refund-chip" data-gd-key="${escHtml(nk)}" title="Click to locate off-guide node on tree">${escHtml(nm)}</button>`;
+           }).join("")}${guideDiffNow.refunds.length > 24 ? `<span class="dim" style="font-size:10px;">+${guideDiffNow.refunds.length - 24} more</span>` : ""}</div>`
+        : `<div style="margin-top:5px;font-size:11px;color:var(--sage-bright);">${ico("check")} Zero off-guide nodes to refund on this tree!</div>`;
+      const otherModeHint = guideDiffNow.otherRefundCount > 0
+        ? `<div style="margin-top:4px;font-size:10.5px;color:#fca5a5;">Also ${guideDiffNow.otherRefundCount} off-guide node${guideDiffNow.otherRefundCount > 1 ? "s" : ""} on <b>${isAsc ? "Passive Tree" : "Ascendancy"}</b> tab.</div>`
+        : "";
+
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">Guide Diff · ${isAsc ? "Ascendancy" : `Step ${curStep.idx}/${steps.length}`}</span>
+          <span class="pill pill-pink num">${gPct}% Match</span>
+        </div>
+        <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(allComplete ? `${guideNameShort} Complete` : curStep.title)}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 3px;">
+          <span class="pill pill-amber pill-xs num">${guideDiffNow.matched.length} Matched</span>
+          <span class="pill ${guideDiffNow.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${guideDiffNow.refunds.length} Refund</span>
+          <span class="pill pill-pink pill-xs num">${guideDiffNow.remaining.length} Remaining</span>
+        </div>
+        ${!allComplete ? `<div class="step-benefit">${escHtml(curStep.benefit)}</div>` : ""}
+        ${!allComplete && curStep.hint ? `<div class="step-hint">${escHtml(curStep.hint)}</div>` : ""}
+        ${refundChipsHtml}
+        ${otherModeHint}
+        <div class="step-actions" style="margin-top:8px;">
+          <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">${allComplete ? "Fit Tree" : `Focus Step ${curStep.idx}`}</button>
+          <button id="heroFitGuideBtn" class="btn" type="button">Fit All</button>
+          <button id="heroToggleTargetBoxBtn" class="btn btn-ghost" type="button" title="Compare against a different PoB2 URL or import another .guide.json">${targetBuildInputOpen ? "Cancel" : "Compare"}</button>
+        </div>
+        ${renderInlineTargetBuildHtml()}
+      `;
+      const hs = document.getElementById("heroShowStepBtn");
+      if (hs) hs.onclick = () => (allComplete ? fitBuildNodes(true) : focusStep(curStep, true));
+      const hf = document.getElementById("heroFitGuideBtn");
+      if (hf) hf.onclick = () => fitBuildNodes(true);
+      dirEl.querySelectorAll("[data-gd-key]").forEach(btn => {
+        btn.onclick = () => {
+          const nd = treeState.nodeByKey[btn.dataset.gdKey];
+          if (nd) flyToNode(nd);
+          else showToast(`"${btn.textContent}" — search in PoE 2's passive tree.`);
+        };
+      });
+      wireInlineTargetBuildUi(dirEl);
+    } else {
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
+          <span class="pill ${allComplete ? "pill-green" : "pill-blue"}">${allComplete ? "Complete" : escHtml(curStep.lvl)}</span>
+        </div>
+        <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(curStep.title)}</div>
+        <div class="step-benefit">${escHtml(curStep.benefit)}</div>
+        <div class="step-hint">${escHtml(curStep.hint)}</div>
+        ${(curStep.hasAttr && attrHintText) ? `<div class="step-attr">${escHtml(attrHintText)}</div>` : ""}
+        <div class="step-actions">
+          <button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button>
+          <button id="heroShowStepBtn" class="btn" type="button">Focus</button>
+        </div>
+      `;
+
+      const hs = document.getElementById("heroShowStepBtn");
+      if (hs) hs.onclick = () => focusStep(curStep, true);
+      const hm = document.getElementById("heroMarkStepBtn");
+      if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
+    }
 
     listEl.innerHTML = steps.map(s => {
       const comp = getStepCompletion(s, treeState.mode);
@@ -2963,8 +3237,11 @@
       const partial = !done && comp.done > 0;
       const isCur = !allComplete && s.idx === curStep.idx;
       const isFoc = treeState.focusedStepIdx === s.idx;
+      const badgeTitle = guideDiffNow
+        ? `Click to focus Step ${s.idx} (${comp.done}/${comp.total} matched on your imported tree)`
+        : `Click to toggle Step ${s.idx} done/undone independently`;
       return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
-        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="Click to toggle Step ${s.idx} done/undone independently">${done ? ico("check") : s.idx}</button>
+        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="${escHtml(badgeTitle)}">${done ? ico("check") : s.idx}</button>
         <div class="road-info">
           <div class="road-name">${escHtml(s.title)}</div>
           <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}${partial ? ` · ${comp.done}/${comp.total}` : ""}</div>
@@ -2977,7 +3254,9 @@
       btn.onclick = (ev) => {
         ev.stopPropagation();
         const st = steps.find(s => s.idx === Number(btn.dataset.toggleStep));
-        if (st) toggleStepAllocated(st);
+        if (!st) return;
+        if (guideDiffNow) focusStep(st, true);
+        else toggleStepAllocated(st);
       };
     });
 
@@ -3046,7 +3325,7 @@
     if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       return liveTreeData.nodes.filter(n => pobImportState.nodes.has(n.key));
     }
-    if (!isArcMercBuild()) {
+    if (!hasActiveTreeGuide()) {
       const fSet = getFreeformNodeSet();
       return fSet.size ? liveTreeData.nodes.filter(n => fSet.has(String(n.key))) : [];
     }
@@ -3312,11 +3591,12 @@
     if (!targetBuildInputOpen) return "";
     return `
       <div class="target-build-box">
-        <div style="font-size:11px;color:#f9cef0;font-weight:600;">Compare your tree against any Target Build</div>
-        <input id="inlineTargetBuildInput" class="target-build-input" type="text" placeholder="Paste pobb.in, poe.ninja, maxroll.gg, pastebin, or PoB2 code…" autocomplete="off" spellcheck="false" ${targetBuildBusy ? "disabled" : ""} />
+        <div style="font-size:11px;color:#f9cef0;font-weight:600;">Compare your tree against a Guide Pack or Target Build</div>
+        <input id="inlineTargetBuildInput" class="target-build-input" type="text" placeholder="Paste pobb.in, poe.ninja, maxroll.gg, PoB2 code, or .guide.json…" autocomplete="off" spellcheck="false" ${targetBuildBusy ? "disabled" : ""} />
         ${targetBuildError ? `<div style="font-size:10.5px;color:#fca5a5;">${escHtml(targetBuildError)}</div>` : ""}
-        <div style="display:flex;gap:6px;">
-          <button id="inlineTargetApplyBtn" class="btn btn-sm btn-brass" style="flex:1;justify-content:center;" type="button" ${targetBuildBusy ? "disabled" : ""}>${targetBuildBusy ? "Loading Target…" : "Apply Target"}</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button id="inlineTargetApplyBtn" class="btn btn-sm btn-brass" style="flex:1;justify-content:center;" type="button" ${targetBuildBusy ? "disabled" : ""}>${targetBuildBusy ? "Loading…" : "Apply Target"}</button>
+          <button id="inlineTargetImportGuideBtn" class="btn btn-sm" type="button" title="Load a *.guide.json build guide pack" ${targetBuildBusy ? "disabled" : ""}>Load .guide.json</button>
           <button id="inlineTargetCancelBtn" class="btn btn-sm btn-ghost" type="button" ${targetBuildBusy ? "disabled" : ""}>Close</button>
         </div>
       </div>
@@ -3349,12 +3629,23 @@
         updateTreeDirective(true);
       };
     }
+    const impGuideInline = rootEl.querySelector("#inlineTargetImportGuideBtn");
+    if (impGuideInline) {
+      impGuideInline.onclick = () => {
+        const gpFile = document.getElementById("guidePackFileInput");
+        if (gpFile) {
+          targetBuildInputOpen = false;
+          gpFile.value = "";
+          gpFile.click();
+        }
+      };
+    }
     const inp = rootEl.querySelector("#inlineTargetBuildInput");
     const applyBtn = rootEl.querySelector("#inlineTargetApplyBtn");
     const runApply = () => {
       const val = inp ? inp.value.trim() : "";
       if (!val) {
-        targetBuildError = "Paste a PoB2 code or build URL first.";
+        targetBuildError = "Paste a PoB2 code, build URL, or .guide.json first.";
         lastTreeDirectiveSig = "";
         updateTreeDirective(true);
         return;
@@ -3377,6 +3668,13 @@
 
   async function submitTargetBuild(rawCode) {
     if (!isLocalBridge || targetBuildBusy) return;
+    // Smart detection: if the user pastes a *.guide.json pack into Target Build, activate it as a full Guide Pack!
+    if (isGuidePackPayload(rawCode)) {
+      targetBuildInputOpen = false;
+      targetBuildError = "";
+      await importGuidePackJson(rawCode, "pasted.guide.json");
+      return;
+    }
     targetBuildBusy = true;
     targetBuildError = "";
     lastTreeDirectiveSig = "";
@@ -3503,11 +3801,12 @@
     if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
     if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
 
-    // Gate #4 M4: Non-Mercenary imported builds show their active Gold build summary cleanly (no false crimson refund diff!)
-    if (!isPobImportArcGuide()) {
+    // Non-matching imported builds (no guide pack for this class) show their active Gold build summary cleanly!
+    if (!isPobImportMatchingActiveGuide()) {
+      const validKeys = new Set(getActiveTreeNodes().filter(n => n.kind !== "classStart" && n.kind !== "ascStart").map(n => n.key));
       let allocatedCnt = 0;
       for (const nk of pobImportState.nodes) {
-        if (!startKeys.has(nk)) allocatedCnt++;
+        if (!startKeys.has(nk) && validKeys.has(nk)) allocatedCnt++;
       }
       if (refLeg) refLeg.style.display = "none";
       const clsTxt = pobImportState.ascendClassName || pobImportState.className || "PoB2 Build";
@@ -3526,10 +3825,10 @@
         } else {
           canvasPill.style.display = "block";
           canvasPill.innerHTML = `
-            <div style="display:flex;align-items:center;gap:6px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
               <span class="pill pill-amber pill-xs">PoB2 Import</span>
               <span style="color:var(--text);font-weight:600;">${escHtml(clsTxt)} · ${allocatedCnt} pts</span>
-              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Dismiss pill">×</button>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Dismiss pill">×</button>
             </div>
           `;
           const db = document.getElementById("canvasDiffDismissBtn");
@@ -3539,14 +3838,10 @@
       return;
     }
 
-    const buildKeys = new Set((liveTreeData ? liveTreeData.nodes : []).filter(n => n.build).map(n => n.key));
-    const matched = [];
-    const refunds = [];
-    for (const nk of pobImportState.nodes) {
-      if (startKeys.has(nk)) continue;
-      if (buildKeys.has(nk)) matched.push(nk);
-      else refunds.push(nk);
-    }
+    const gd = computeGuidePackDiff(treeState.mode);
+    const matched = gd ? gd.matched : [];
+    const refunds = gd ? gd.refunds : [];
+    const remaining = gd ? gd.remaining : [];
 
     if (refLeg) refLeg.style.display = refunds.length ? "inline" : "none";
 
@@ -3561,6 +3856,7 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
           <span class="pill pill-amber pill-xs num">${matched.length} Matched</span>
           <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} To Refund</span>
+          <span class="pill pill-pink pill-xs num">${remaining.length} Left</span>
           ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(pobImportState.ascendClassName || pobImportState.className)}</span>` : ""}
         </div>
         ${refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:5px;font-size:11px;color:var(--green);">100% on-path! Zero off-build nodes to refund.</div>`}
@@ -3574,13 +3870,14 @@
       } else {
         canvasPill.style.display = "block";
         canvasPill.innerHTML = `
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-            <span class="pill pill-amber pill-xs">PoB2 Diff</span>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
+            <span class="pill pill-pink pill-xs">Guide Diff</span>
             <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
             <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
+            <span class="num" style="color:#f9cef0;">${remaining.length} left</span>
             ${refunds.length ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
             <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
-            <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Hide banner">×</button>
+            <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
           </div>
           ${refunds.length && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}</div>` : ""}
         `;
@@ -3837,14 +4134,15 @@
     if (node.recipe && node.recipe.length) {
       meta += `<div class="tt-anoint"><b>Amulet Anoint:</b> ${escHtml(node.recipe.join(" + "))}</div>`;
     }
-    const showArcBuildMeta = pobImportState ? isPobImportArcGuide() : isArcMercBuild();
-    if (node.build && showArcBuildMeta) {
-      const tag = node.build.isAsc ? `Gemling Ascendancy #${node.build.order}`
-        : (node.build.weaponSet === 1 ? `Weapon Set I (Rapid Shot) #${node.build.order}`
-        : (node.build.weaponSet === 2 ? `Weapon Set II (Shockburst) #${node.build.order}`
+    const showGuideBuildMeta = pobImportState ? isPobImportMatchingActiveGuide() : hasActiveTreeGuide();
+    if (node.build && showGuideBuildMeta) {
+      const ascLbl = getActiveGuideAscName() || "Ascendancy";
+      const tag = node.build.isAsc ? `${ascLbl} Ascendancy #${node.build.order}`
+        : (node.build.weaponSet === 1 ? (isArcMercBuild() ? `Weapon Set I (Rapid Shot) #${node.build.order}` : `Weapon Set I #${node.build.order}`)
+        : (node.build.weaponSet === 2 ? (isArcMercBuild() ? `Weapon Set II (Shockburst) #${node.build.order}` : `Weapon Set II #${node.build.order}`)
         : `Point #${node.build.order} · Level ${node.build.minLevel}+`));
-      meta += `<div class="tt-note"><b>${tag}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
-      if (!pobImportState && isArcMercBuild()) {
+      meta += `<div class="tt-note"><b>${escHtml(tag)}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${escHtml(node.build.note)}</div>` : ""}</div>`;
+      if (!pobImportState && hasActiveTreeGuide()) {
         if (!node.build.isAsc && node.build.weaponSet === 0) {
           const isAlloc = getAllocatedOrderSet().has(node.build.order);
           if (isAlloc) {
@@ -3861,8 +4159,8 @@
         meta += `<div class="tt-hint">Click to toggle this node live in your PoB2 imported tree</div>`;
       }
     } else if (node.kind !== "classStart" && node.kind !== "ascStart") {
-      const isAllocFree = (pobImportState && pobImportState.nodes && pobImportState.nodes.has(node.key)) || (!isArcMercBuild() && getFreeformNodeSet().has(String(node.key)));
-      if (pobImportState || !isArcMercBuild()) {
+      const isAllocFree = (pobImportState && pobImportState.nodes && pobImportState.nodes.has(node.key)) || (!hasActiveTreeGuide() && getFreeformNodeSet().has(String(node.key)));
+      if (pobImportState || !hasActiveTreeGuide()) {
         meta += `<div class="tt-hint">${isAllocFree ? "Click to unallocate (syncs live to PoB2)" : "Click to allocate on atlas (syncs live to PoB2)"}</div>`;
       }
     }
@@ -3928,7 +4226,7 @@
           spawnRipple(hit, removing ? "#5b9ee6" : "#e8c57b");
           saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
           showToast(`${removing ? "Removed" : "Allocated"} ${hit.name || `Node #${keyStr}`} · ${pobImportState.nodes.size} pts (syncing to PoB2)`);
-        } else if (!isArcMercBuild()) {
+        } else if (!hasActiveTreeGuide()) {
           // Phase 0 Fix #3: Freeform / Multi-Class users can click ANY passive node on the 5,009-node atlas!
           const keyStr = String(hit.key);
           const fSet = getFreeformNodeSet();
@@ -4100,8 +4398,17 @@
     return "Equipment";
   }
 
+  function decodeXmlEntities(str) {
+    return String(str || "")
+      .replace(/&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">");
+  }
+
   function stripPobXmlTags(line) {
-    return String(line || "")
+    return decodeXmlEntities(line)
       .replace(/^(?:\{[^}]+\}\s*)+/g, "")
       .replace(/\((\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)))
       .trim();
@@ -4109,11 +4416,12 @@
 
   function parsePoE2Item(raw, hintSlot = null) {
     if (!raw || typeof raw !== "string") return null;
-    const hasItemClass = raw.includes("Item Class:");
-    const hasRarity = /^\s*Rarity:\s*\w+/im.test(raw);
+    const decodedRaw = decodeXmlEntities(raw);
+    const hasItemClass = decodedRaw.includes("Item Class:");
+    const hasRarity = /^\s*Rarity:\s*\w+/im.test(decodedRaw);
     if (!hasItemClass && !hasRarity) return null;
     // Strip PoE 2's unusable-item banner ("You cannot use this item. Its stats will be ignored") BEFORE extracting name/base!
-    const lines = raw
+    const lines = decodedRaw
       .split(/\r?\n/)
       .map(l => l.trim())
       .filter(l => l && !/^You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?$/i.test(l));
@@ -4127,24 +4435,30 @@
     const baseCand = lines[nameIdx + 1] || "";
     const base = (baseCand && !baseCand.startsWith("----") && !baseCand.includes(":")) ? baseCand : "";
     let itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
-    if (!itemClass) itemClass = inferItemClassFromHintAndBase(hintSlot, base || name, raw);
+    if (!itemClass) itemClass = inferItemClassFromHintAndBase(hintSlot, base || name, decodedRaw);
     const finalName = name || itemClass;
     const displayName = base ? `${finalName} (${base})` : finalName;
     const slot = hintSlot || detectGearSlot(itemClass);
-    const ilvlM = raw.match(/Item Level:\s*(\d+)/i);
+    const ilvlM = decodedRaw.match(/Item Level:\s*(\d+)/i);
     const ilvl = ilvlM ? Number(ilvlM[1]) : null;
-    const apsM = raw.match(/Attacks per Second:\s*([\d.]+)/i);
+    const apsM = decodedRaw.match(/Attacks per Second:\s*([\d.]+)/i);
     const aps = apsM ? parseFloat(apsM[1]) : 0;
-    const reloadM = raw.match(/Reload Time:\s*([\d.]+)/i);
+    const reloadM = decodedRaw.match(/Reload Time:\s*([\d.]+)/i);
     const reload = reloadM ? parseFloat(reloadM[1]) : null;
-    const smSock = raw.match(/^Sockets:\s*([^\r\n]+)/im);
+    const smSock = decodedRaw.match(/^Sockets:\s*([^\r\n]+)/im);
     const socketCount = smSock ? (smSock[1].match(/[SRGBW]/gi) || []).length : 0;
     const runes = [];
     for (const l of lines) {
       const rm = l.match(/^Rune:\s*(.+)$/i);
       if (rm && rm[1].trim() && rm[1].trim().toLowerCase() !== "none") runes.push(rm[1].trim());
     }
-    const cleanRaw = lines.map(stripPobXmlTags).join("\n");
+    const cleanLines = lines.map(stripPobXmlTags);
+    const cleanRaw = cleanLines.join("\n");
+    // Player-only lines exclude "Allies in your Presence ..." / "Minions ..." auras so Sceptre minion buffs
+    // don't falsely show as player resistances/life/speed on Gear cards!
+    const playerCleanRaw = cleanLines
+      .filter(l => !/^(?:Allies in your Presence|Minions?\b|Your Minions?\b)/i.test(l))
+      .join("\n");
 
     function sumRanges(line) {
       let avg = 0;
@@ -4175,29 +4489,29 @@
     }
     let isRandomMoveSpeed = false;
     let randMsMax = 0;
-    const randMsM = cleanRaw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
+    const randMsM = playerCleanRaw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
     if (randMsM) {
       isRandomMoveSpeed = true;
       randMsMax = Number(randMsM[1]);
       moveSpeed = Math.round(randMsMax / 2);
       tags.push(`0–${randMsMax}% Random Move Speed (~${moveSpeed}% avg)`);
     } else {
-      for (const m of cleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
+      for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
       if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
     }
-    for (const m of cleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
     if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
-    for (const m of cleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
-    const baseSpiritM = raw.match(/^Spirit:\s*(\d+)/im);
+    for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
+    const baseSpiritM = decodedRaw.match(/^Spirit:\s*(\d+)/im);
     if (baseSpiritM && !spirit) spirit = Number(baseSpiritM[1]);
     if (spirit) tags.push(`+${spirit} Spirit`);
-    for (const m of cleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
     if (life) tags.push(`+${life} Life`);
-    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
-    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
-    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
-    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
-    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
+    for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
     const totalEleRes = fireRes + coldRes + lightRes;
     if (fireRes || coldRes || lightRes) tags.push(`${totalEleRes >= 0 ? "+" : ""}${totalEleRes}% Ele Res (F${fireRes}/C${coldRes}/L${lightRes})`);
     if (chaosRes) tags.push(`${chaosRes >= 0 ? "+" : ""}${chaosRes}% Chaos Res`);
@@ -4449,8 +4763,8 @@
       body = `<div class="dim" style="font-size:11px;">Click <b>Refresh</b> to calculate your highest-value next passives (DPS per point) and lowest-impact nodes to refund.</div>`;
     } else {
       const icons = window.ICONS || window.ARC_ICONS || {};
-      const tipHtml = (!hasCustomTargetBuild() && !isArcMercBuild())
-        ? `<div class="subbox" style="margin-bottom:8px;font-size:11px;border-color:rgba(232,121,200,0.34);">Following a guide? Switch to the left tab and click <b style="color:#f9cef0;">Set Target Build</b> for full Red/Pink guide diffs.</div>`
+      const tipHtml = (!hasCustomTargetBuild() && !hasActiveTreeGuide())
+        ? `<div class="subbox" style="margin-bottom:8px;font-size:11px;border-color:rgba(232,121,200,0.34);">Following a guide? Switch to the left tab and click <b style="color:#f9cef0;">Set Target Build</b> (or load a <code>.guide.json</code>) for Red/Pink guide diffs.</div>`
         : "";
 
       // Prioritize Notables & Keystones (up to 5 hops) + top 1-hop value nodes
@@ -5648,10 +5962,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.3"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.4"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.3" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.4" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -5691,7 +6005,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.3";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.4";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -6055,7 +6369,9 @@
           <div>
             <div class="aug-sub-hdr">
               <span class="section-kicker" style="font-size:12px;">Amulet Anoints (Distilled Emotions)</span>
-              <span class="dim" style="font-size:11px;">${isArcMercBuild() ? "ARC v2.0 BIS: Crushing Verdict (Budget: Heavy Ammunition)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")}</span>
+              <span class="dim" style="font-size:11px;">${(activeGuidePack && activeGuidePack.tree && activeGuidePack.tree.bisAnoint && activeGuidePack.tree.bisAnoint.name)
+                ? `Guide BIS: ${escHtml(activeGuidePack.tree.bisAnoint.name)}${(activeGuidePack.tree.budgetAnoint && activeGuidePack.tree.budgetAnoint.name) ? ` (Budget: ${escHtml(activeGuidePack.tree.budgetAnoint.name)})` : ""}`
+                : (isArcMercBuild() ? "ARC v2.0 BIS: Crushing Verdict (Budget: Heavy Ammunition)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : ""))}</span>
             </div>
             ${anointsHtml}
           </div>
@@ -10366,7 +10682,51 @@
     const unspentPts = Math.max(0, pts.total - allocCnt);
     let move1Html = "";
     let activeStepForDone = null;
-    if (arcMerc && !hasPobImport) {
+    if (hasCustomTargetBuild()) {
+      const td = computeUniversalTargetDiff();
+      const totT = td ? (td.matched.length + td.remaining.length) : 0;
+      const pctT = totT > 0 ? Math.round((td.matched.length / totT) * 100) : 0;
+      const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+      move1Html = `
+        <div class="move-card ${td && td.refunds.length ? "move-warn" : ""}">
+          <div class="move-top">
+            <span class="move-kicker">1 · Passive Tree</span>
+            <span class="pill ${td && td.refunds.length ? "pill-red" : "pill-pink"} pill-xs num">${td && td.refunds.length ? `${td.refunds.length} to refund` : `${pctT}% target match`}</span>
+          </div>
+          <div class="move-title">${escHtml(td && td.refunds.length ? `Refund ${td.refunds.length} Off-Target Node${td.refunds.length > 1 ? "s" : ""}` : `${tTitle} (${td ? td.remaining.length : 0} left)`)}</div>
+          <div class="move-body">
+            <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#f9cef0;">Pink target path</b>.
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Target Tree →</button>
+            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
+          </div>
+        </div>
+      `;
+    } else if (hasPobImport && isPobImportMatchingActiveGuide()) {
+      const gd = computeGuidePackDiff("main");
+      const curStep = getCurrentActiveStep("main");
+      const totG = gd ? Math.max(1, gd.totalTarget || (gd.matched.length + gd.remaining.length)) : getMainTargetCount();
+      const pctG = gd ? Math.min(100, Math.round((gd.matched.length / totG) * 100)) : 0;
+      const refCnt = gd ? gd.refunds.length : 0;
+      const stepLabel = curStep ? `Step ${curStep.idx}/${MAIN_TREE_STEPS.length}` : "Guide";
+      move1Html = `
+        <div class="move-card ${refCnt ? "move-warn" : (gd && gd.remaining.length === 0 ? "move-good" : "")}">
+          <div class="move-top">
+            <span class="move-kicker">1 · Guide Passive Tree</span>
+            <span class="pill ${refCnt ? "pill-red" : "pill-pink"} pill-xs num">${refCnt ? `${refCnt} to refund` : `${pctG}% · ${stepLabel}`}</span>
+          </div>
+          <div class="move-title">${escHtml(refCnt ? `Refund ${refCnt} Off-Guide Node${refCnt > 1 ? "s" : ""}` : (curStep ? `Next: ${curStep.title}` : "Guide Tree Complete"))}</div>
+          <div class="move-body">
+            <b>${gd ? gd.matched.length : 0} / ${totG}</b> guide nodes matched${refCnt ? ` — <b style="color:#fca5a5;">${refCnt} Red refund${refCnt > 1 ? "s" : ""}</b> at The Hooded One` : ""}${curStep ? `. Next step: <b>${escHtml(curStep.title)}</b> (${escHtml(curStep.benefit || curStep.hint || "")})` : ""}.
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Guide Tree →</button>
+            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
+          </div>
+        </div>
+      `;
+    } else if (hasActiveTreeGuide() && !hasPobImport) {
       const curStep = getCurrentActiveStep("main");
       activeStepForDone = curStep || null;
       const nextOrd = getNextUnallocatedOrders(1)[0];
@@ -10374,7 +10734,7 @@
       const canSyncLv = (pts.total - allocCnt) >= 2;
       const allTreeDone = allocCnt >= getMainTargetCount() && getMainTargetCount() > 0;
       const stepLabel = curStep ? `Step ${curStep.idx} of ${MAIN_TREE_STEPS.length}` : "Route";
-      const attrNote = (curStep && curStep.hasAttr)
+      const attrNote = (arcMerc && curStep && curStep.hasAttr)
         ? ((curStep.idx === 2 || curStep.idx === 3)
           ? " · Pick 7× +5 STR first (51 Str), then +5 DEX"
           : (curStep.idx >= 4 ? " · Travel attributes: +5 DEX" : ""))
@@ -10394,27 +10754,6 @@
             ${canSyncLv ? `<button id="ovSyncTreeBtn" type="button" class="btn btn-sm btn-brass">Sync Tree to Lv ${state.level}</button>` : ""}
             ${!allTreeDone && curStep ? `<button id="ovMarkStepBtn" type="button" class="btn btn-sm btn-green">Mark Step Done</button>` : ""}
             <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
-          </div>
-        </div>
-      `;
-    } else if (hasCustomTargetBuild()) {
-      const td = computeUniversalTargetDiff();
-      const totT = td ? (td.matched.length + td.remaining.length) : 0;
-      const pctT = totT > 0 ? Math.round((td.matched.length / totT) * 100) : 0;
-      const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
-      move1Html = `
-        <div class="move-card ${td && td.refunds.length ? "move-warn" : ""}">
-          <div class="move-top">
-            <span class="move-kicker">1 · Passive Tree</span>
-            <span class="pill ${td && td.refunds.length ? "pill-red" : "pill-pink"} pill-xs num">${td && td.refunds.length ? `${td.refunds.length} to refund` : `${pctT}% target match`}</span>
-          </div>
-          <div class="move-title">${escHtml(td && td.refunds.length ? `Refund ${td.refunds.length} Off-Target Node${td.refunds.length > 1 ? "s" : ""}` : `${tTitle} (${td ? td.remaining.length : 0} left)`)}</div>
-          <div class="move-body">
-            <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#f9cef0;">Pink target path</b>.
-          </div>
-          <div class="move-actions">
-            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Target Tree →</button>
-            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
           </div>
         </div>
       `;
@@ -11376,6 +11715,10 @@
       showToast("Waiting for local companion engine...");
       return false;
     }
+    // Smart detection: if the user pastes a *.guide.json pack into the Build Importer, activate it as a full Guide Pack!
+    if (isGuidePackPayload(code)) {
+      return await importGuidePackJson(code, sourceLabel || "guide.json");
+    }
     const looksLikeJson = code.startsWith("{") && (code.includes('"character"') || code.includes('"items"') || code.includes('"hashes"') || code.includes('"equipment"'));
     try {
       let res = null;
@@ -11403,9 +11746,22 @@
           hydrateEquippedGearFromServer(freshSt, true);
           if (!res.sheet && freshSt.pobCalc) pobSheet = freshSt.pobCalc;
         }
-        state.buildProfile = "imported";
-        saveState();
-        await persistActiveProfile("imported");
+        // Preserve any active Custom Guide Pack (e.g. Oops's Infernalist Guide Pack!) so importing your
+        // live character IMMEDIATELY diffs against your Guide Pack instead of wiping it!
+        if (isCustomGuidePackActive()) {
+          state.buildProfile = `guide:${activeGuidePack.id}`;
+          saveState();
+        } else {
+          const impCls = String(importObj.className || "").trim().toLowerCase();
+          if (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!impCls || impCls === "mercenary")) {
+            state.buildProfile = "arc_v2";
+            saveState();
+          } else {
+            state.buildProfile = "imported";
+            saveState();
+            await persistActiveProfile("imported");
+          }
+        }
         applyPobImportData(importObj);
         updateBrandProfileBadge();
         renderAll();
@@ -11449,7 +11805,7 @@
         saveState();
         lastTreeDirectiveSig = "";
         if (srvProf.startsWith("guide:") && (!activeGuidePack || `guide:${activeGuidePack.id}` !== srvProf)) {
-          fetchGuidePacksList();
+          fetchGuidePacksList(true);
         }
         updateBrandProfileBadge();
         renderAll();
@@ -12216,9 +12572,10 @@
     updateBrandProfileBadge();
   }
 
-  async function fetchGuidePacksList() {
+  async function fetchGuidePacksList(rerenderIfChanged = false) {
     if (!isLocalBridge) return;
     try {
+      const prevId = activeGuidePack ? activeGuidePack.id : "";
       const [listRes, actRes] = await Promise.all([
         apiFetch("/api/guides", { cache: "no-store" }).then(r => r.json()).catch(() => null),
         apiFetch("/api/guides/active", { cache: "no-store" }).then(r => r.json()).catch(() => null)
@@ -12228,6 +12585,11 @@
       }
       if (actRes && actRes.ok) {
         applyActiveGuidePack(actRes.guide || null);
+        const nextId = activeGuidePack ? activeGuidePack.id : "";
+        if (rerenderIfChanged && nextId !== prevId) {
+          await refreshTreeAtlas(true);
+          renderAll();
+        }
       } else {
         renderGuidePackPicker();
       }
@@ -12270,10 +12632,33 @@
       })).json();
       if (res && res.ok && res.guide) {
         if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
-        await fetchGuidePacksList();
-        await refreshTreeAtlas(true);
+        const srvProfRaw = String(res.activeProfile || "");
+        if (srvProfRaw === "arc_v2_merc") state.buildProfile = "arc_v2";
+        else if (srvProfRaw.startsWith("guide:")) state.buildProfile = srvProfRaw;
+        else state.buildProfile = res.guide.id === "arc_overdrive_v2_gemling" ? "arc_v2" : `guide:${res.guide.id}`;
+        saveState();
+        // If user previously pasted a manual Target Build override, clear it so the newly imported Guide Pack's
+        // tree diff & roadmap are immediately visible instead of masked!
+        const hasGuidePassives = Boolean(
+          (res.guide.tree && Array.isArray(res.guide.tree.passives) && res.guide.tree.passives.length > 0) ||
+          (res.guide.pobShareCode && String(res.guide.pobShareCode).trim().length > 10)
+        );
+        if (hasGuidePassives && hasCustomTargetBuild()) {
+          try {
+            await apiFetch("/api/pob-target", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ clear: true })
+            });
+          } catch (_) {}
+          applyTargetBuildData(null, false);
+        }
+        treeState.selectedAscName = "";
+        await fetchGuidePacksList(false);
+        await refreshTreeAtlas(false);
+        fitBuildNodes(true);
         renderAll();
-        showToast(`Imported & activated guide pack: ${res.guide.name}!`);
+        showToast(`Activated Guide Pack: ${res.guide.name}!`);
         return true;
       }
       showToast((res && res.error) || `Could not import ${filename}`);
@@ -12561,13 +12946,23 @@
     if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       allocatedNodeIds = [...pobImportState.nodes];
       effectiveAllocCount = pobImportState.nodes.size;
-    } else if (!isArcMercBuild()) {
+    } else if (!hasActiveTreeGuide()) {
       allocatedNodeIds = [...(state.freeformNodeIds || [])];
       effectiveAllocCount = allocatedNodeIds.length;
     } else if (treeState.mainNodes && treeState.mainNodes.length) {
+      const useKeys = isCustomGuidePackActive();
       for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order) && n.id) {
-          allocatedNodeIds.push(n.id);
+        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order)) {
+          if (useKeys && n.key) allocatedNodeIds.push(String(n.key));
+          else if (n.id) allocatedNodeIds.push(n.id);
+        }
+      }
+      if (useKeys && (state.ascAllocatedCount || 0) > 0) {
+        const ascNodesNow = treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || [];
+        for (const n of ascNodesNow) {
+          if (n.build && n.build.isAsc && n.build.order <= (state.ascAllocatedCount || 0) && n.key) {
+            allocatedNodeIds.push(String(n.key));
+          }
         }
       }
     }
@@ -12746,14 +13141,26 @@
       if (typeof info.moveMode === "boolean") syncMoveHudBtnUi(info.moveMode);
       renderTopbarAutomations();
 
-      // Load local instant endpoints first (<5ms!) so the Skill Tree renders immediately without waiting on remote pricing
-      const [treeRes, buildRes, stRes, ovRes, chRes] = await Promise.all([
+      // Load local instant endpoints first (<5ms!) including Active Guide Pack so the Skill Tree & Guide Diff hydrate on frame 1!
+      const [treeRes, buildRes, stRes, ovRes, chRes, guidesListRes, activeGuideRes] = await Promise.all([
         apiFetch("/api/tree", { cache: "no-store" }).then(r => r.json()).catch(() => null),
         apiFetch("/api/build", { cache: "no-store" }).then(r => r.json()).catch(() => null),
         apiFetch("/api/state", { cache: "no-store" }).then(r => r.json()).catch(() => null),
         apiFetch("/api/overrides", { cache: "no-store" }).then(r => r.json()).catch(() => null),
-        apiFetch("/api/config-health", { cache: "no-store" }).then(r => r.json()).catch(() => null)
+        apiFetch("/api/config-health", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/guides", { cache: "no-store" }).then(r => r.json()).catch(() => null),
+        apiFetch("/api/guides/active", { cache: "no-store" }).then(r => r.json()).catch(() => null)
       ]);
+
+      // Apply Guide Pack metadata BEFORE tree & PoB import so 20-step Guide Route & Diff work on first render!
+      if (guidesListRes && guidesListRes.ok && Array.isArray(guidesListRes.guides)) {
+        installedGuidePacks = guidesListRes.guides;
+      }
+      if (activeGuideRes && activeGuideRes.ok) {
+        applyActiveGuidePack(activeGuideRes.guide || null);
+      } else {
+        renderGuidePackPicker();
+      }
 
       // Fetch live league pricing asynchronously in background (never blocks tree!)
       apiFetch("/api/league", { cache: "no-store" }).then(r => r.json()).then(lgRes => {
@@ -12800,6 +13207,7 @@
         const hydratedFromServer = hydrateEquippedGearFromServer(stRes, true);
         if (!hydratedFromServer) importRecentLoadout(true);
         if (stRes.pobImport && stRes.pobImport.ok) applyPobImportData(stRes.pobImport);
+        if (stRes.targetPobImport && stRes.targetPobImport.ok) applyTargetBuildData(stRes.targetPobImport, false);
         saveState();
       }
       if (typeof info.stateRev === "number") advanceServerStateRev(info.stateRev);
@@ -12864,7 +13272,6 @@
       pollSyncStatus();
       fetchOAuthStatus(false);
       fetchPobWatcher(false);
-      fetchGuidePacksList();
       fetchWaystoneProfile();
       fetchRoiSession();
       fetchChatMacros();
@@ -13900,8 +14307,20 @@
         else if (srvProfRaw === "freeform" || srvProfRaw === "imported" || srvProfRaw.startsWith("guide:")) state.buildProfile = srvProfRaw;
         else if (res.guide && res.guide.id) state.buildProfile = res.guide.id === "arc_overdrive_v2_gemling" ? "arc_v2" : `guide:${res.guide.id}`;
         saveState();
+        if (res.guide && hasCustomTargetBuild()) {
+          try {
+            await apiFetch("/api/pob-target", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ clear: true })
+            });
+          } catch (_) {}
+          applyTargetBuildData(null, false);
+        }
+        treeState.selectedAscName = "";
         applyActiveGuidePack(res.guide || null);
-        await refreshTreeAtlas(true);
+        await refreshTreeAtlas(false);
+        fitBuildNodes(true);
         renderAll();
         showToast(res.guide ? `Activated guide pack: ${res.guide.name}` : "Switched to Freeform (no guide pack)");
       }

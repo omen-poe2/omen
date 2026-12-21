@@ -761,10 +761,24 @@ fn merge_guide_overlay_into_atlas(
             }
         }
 
-        // Priority 1: Non-ARC Community Guide Pack with tree.passives overlays cleanly onto the atlas
+        // Priority 1: Non-ARC Community Guide Pack with tree.passives (or pobShareCode fallback) overlays cleanly onto the atlas
         let mut used_overlay = false;
         if let Some(pack) = active_guide {
-            if pack.id != BUNDLED_ARC_GUIDE_ID && !pack.tree.passives.is_empty() {
+            if pack.id != BUNDLED_ARC_GUIDE_ID
+                && (!pack.tree.passives.is_empty() || !pack.pob_share_code.trim().is_empty())
+            {
+                // Lookup real ascendancy membership from the PoB2 tree atlas so custom guide node IDs
+                // like "asc_life_1" / "asc_altered_flesh" are accurately separated from main tree nodes!
+                let mut atlas_is_asc_by_key: HashMap<String, bool> = HashMap::new();
+                let mut atlas_is_asc_by_id: HashMap<String, bool> = HashMap::new();
+                for n in &atlas.nodes {
+                    let node_is_asc = !n.asc.trim().is_empty();
+                    atlas_is_asc_by_key.insert(n.key.clone(), node_is_asc);
+                    if !n.id.is_empty() {
+                        atlas_is_asc_by_id.insert(n.id.clone(), node_is_asc);
+                    }
+                }
+
                 atlas.build_name = pack.name.clone();
                 if let Some(ref anoint) = pack.tree.bis_anoint {
                     if !anoint.name.trim().is_empty() {
@@ -778,43 +792,84 @@ fn merge_guide_overlay_into_atlas(
                 let mut ws1_ord: u32 = 0;
                 let mut ws2_ord: u32 = 0;
                 let mut asc_ord: u32 = 0;
-                for p in &pack.tree.passives {
-                    let id = p.id.trim();
-                    let is_asc = id.starts_with("Ascendancy");
-                    let ws = p.weapon_set as i64;
-                    let ord = if is_asc {
-                        asc_ord += 1;
-                        asc_ord
-                    } else if ws == 1 {
-                        ws1_ord += 1;
-                        ws1_ord
-                    } else if ws == 2 {
-                        ws2_ord += 1;
-                        ws2_ord
-                    } else {
-                        main_ord += 1;
-                        main_ord
-                    };
-                    let bval = json!({
-                        "isAsc": is_asc,
-                        "note": strip_build_markup(&p.note),
-                        "minLevel": p.min_level,
-                        "maxLevel": p.max_level,
-                        "weaponSet": ws,
-                        "order": ord
-                    });
-                    if let Some(nid) = p.node_id {
-                        build_by_key.insert(nid.to_string(), bval.clone());
+
+                if !pack.tree.passives.is_empty() {
+                    for p in &pack.tree.passives {
+                        let id = p.id.trim();
+                        let is_asc = p
+                            .node_id
+                            .and_then(|nid| atlas_is_asc_by_key.get(&nid.to_string()).copied())
+                            .or_else(|| {
+                                if !id.is_empty() {
+                                    atlas_is_asc_by_id.get(id).copied()
+                                } else {
+                                    None
+                                }
+                            })
+                            .unwrap_or_else(|| {
+                                id.starts_with("Ascendancy")
+                                    || id.starts_with("asc_")
+                                    || id.starts_with("Asc_")
+                            });
+                        let ws = p.weapon_set as i64;
+                        let ord = if is_asc {
+                            asc_ord += 1;
+                            asc_ord
+                        } else if ws == 1 {
+                            ws1_ord += 1;
+                            ws1_ord
+                        } else if ws == 2 {
+                            ws2_ord += 1;
+                            ws2_ord
+                        } else {
+                            main_ord += 1;
+                            main_ord
+                        };
+                        let bval = json!({
+                            "isAsc": is_asc,
+                            "note": strip_build_markup(&p.note),
+                            "minLevel": p.min_level,
+                            "maxLevel": p.max_level,
+                            "weaponSet": ws,
+                            "order": ord
+                        });
+                        if let Some(nid) = p.node_id {
+                            build_by_key.insert(nid.to_string(), bval.clone());
+                        }
+                        if !id.is_empty() {
+                            build_by_id.insert(id.to_string(), bval);
+                        }
                     }
-                    if !id.is_empty() {
-                        build_by_id.insert(id.to_string(), bval);
+                } else {
+                    let share_nodes = crate::pob::extract_nodes_from_share_code_sync(pack.pob_share_code.trim());
+                    for nk in &share_nodes {
+                        let is_asc = atlas_is_asc_by_key.get(nk).copied().unwrap_or(false);
+                        let ord = if is_asc {
+                            asc_ord += 1;
+                            asc_ord
+                        } else {
+                            main_ord += 1;
+                            main_ord
+                        };
+                        let bval = json!({
+                            "isAsc": is_asc,
+                            "note": "",
+                            "minLevel": 1,
+                            "maxLevel": 100,
+                            "weaponSet": 0,
+                            "order": ord
+                        });
+                        build_by_key.insert(nk.clone(), bval);
                     }
                 }
-                atlas.main_count = main_ord;
-                atlas.ws1_count = ws1_ord;
-                atlas.ws2_count = ws2_ord;
-                atlas.asc_count = asc_ord;
-                used_overlay = true;
+
+                if main_ord > 0 || asc_ord > 0 || ws1_ord > 0 || ws2_ord > 0 {
+                    atlas.main_count = main_ord;
+                    atlas.ws1_count = ws1_ord;
+                    atlas.ws2_count = ws2_ord;
+                    atlas.asc_count = asc_ord;
+                    used_overlay = true;
+                }
             }
         }
 
@@ -5558,8 +5613,15 @@ async fn api_post_profile(
             Some("arc_v2_merc") => {
                 cfg.active_guide_id = Some(BUNDLED_ARC_GUIDE_ID.to_string());
             }
-            Some("freeform") | Some("imported") | None => {
+            Some("freeform") | None => {
                 cfg.active_guide_id = None;
+            }
+            Some("imported") => {
+                // Preserve any custom community Guide Pack (e.g. Oops's Infernalist guide) when
+                // importing a character so Guide Pack + Imported Character diff works seamlessly!
+                if cfg.active_guide_id.as_deref() == Some(BUNDLED_ARC_GUIDE_ID) {
+                    cfg.active_guide_id = None;
+                }
             }
             Some(s) if s.starts_with("guide:") => {
                 let gid = s["guide:".len()..].trim();
@@ -9011,6 +9073,109 @@ mod tests {
         assert_eq!(t_clr["ok"], true);
         assert_eq!(t_clr["cleared"], true);
         assert!(rt.live.read().unwrap().target_pob_import.is_none());
+
+        // 8. v7.0.4: Custom community guide pack (Witch/Infernalist with "asc_*" node IDs) accurately separates
+        // main vs ascendancy passives in merge_guide_overlay_into_atlas AND survives POST /api/profile("imported")!
+        let inf_guide_json = json!({
+            "schemaVersion": 1,
+            "id": "infernalist_v704_test",
+            "name": "Infernalist Spectre Test",
+            "author": "QA",
+            "class": { "baseClass": "Witch", "ascendancy": "Infernalist", "tags": ["Minions"] },
+            "tree": {
+                "bisAnoint": { "name": "Warlord Leader", "oils": ["Fear", "Fear", "Paranoia"] },
+                "passives": [
+                    { "id": "witch_n4739", "nodeId": 4739, "weaponSet": 0, "minLevel": 1, "maxLevel": 100, "note": "Main 1" },
+                    { "id": "witch_n51184", "nodeId": 51184, "weaponSet": 0, "minLevel": 3, "maxLevel": 100, "note": "Raw Destruction" },
+                    { "id": "asc_life_1", "nodeId": 7793, "weaponSet": 0, "minLevel": 22, "maxLevel": 100, "note": "Small Life" },
+                    { "id": "asc_altered_flesh", "nodeId": 18348, "weaponSet": 0, "minLevel": 22, "maxLevel": 100, "note": "Altered Flesh" }
+                ]
+            }
+        });
+        let inf_imp = call_json(
+            &router,
+            Method::POST,
+            "/api/guides/import",
+            Some(json!({ "json": inf_guide_json.to_string(), "select": true })),
+        )
+        .await;
+        assert_eq!(inf_imp["ok"], true, "Infernalist guide import failed: {inf_imp}");
+        assert_eq!(inf_imp["activeGuideId"], "infernalist_v704_test");
+
+        // Importing a character profile MUST NOT wipe the active custom guide pack!
+        let prof_imp = call_json(
+            &router,
+            Method::POST,
+            "/api/profile",
+            Some(json!({ "activeProfile": "imported" })),
+        )
+        .await;
+        assert_eq!(prof_imp["ok"], true);
+        assert_eq!(
+            prof_imp["activeGuideId"], "infernalist_v704_test",
+            "Importing a character must preserve active custom guide pack"
+        );
+
+        // Verify merge_guide_overlay_into_atlas separates main_count=2 and asc_count=2 with isAsc=true on asc nodes
+        let synth_atlas = crate::pob_engine::PobTreeAtlas {
+            ok: true,
+            full_atlas: true,
+            tree_version: "0_4".into(),
+            min_x: 0.0,
+            max_x: 100.0,
+            min_y: 0.0,
+            max_y: 100.0,
+            build_name: String::new(),
+            main_count: 0,
+            ws1_count: 0,
+            ws2_count: 0,
+            asc_count: 0,
+            bis_anoint: None,
+            merc_start_key: String::new(),
+            gemling_start_key: String::new(),
+            classes: vec![],
+            nodes: vec![
+                crate::pob_engine::PobTreeNode {
+                    key: "4739".into(), id: "witch_4739".into(), name: "Minion Dmg".into(),
+                    kind: "small".into(), asc: String::new(), classes_start: vec![],
+                    x: 0.0, y: 0.0, stats: vec![], recipe: vec![],
+                    glyph: String::new(), group: String::new(), build: None,
+                },
+                crate::pob_engine::PobTreeNode {
+                    key: "51184".into(), id: "witch_51184".into(), name: "Raw Destruction".into(),
+                    kind: "notable".into(), asc: String::new(), classes_start: vec![],
+                    x: 10.0, y: 0.0, stats: vec![], recipe: vec![],
+                    glyph: String::new(), group: String::new(), build: None,
+                },
+                crate::pob_engine::PobTreeNode {
+                    key: "7793".into(), id: "inf_7793".into(), name: "Maximum Life".into(),
+                    kind: "small".into(), asc: "Infernalist".into(), classes_start: vec![],
+                    x: 0.0, y: 10.0, stats: vec![], recipe: vec![],
+                    glyph: String::new(), group: String::new(), build: None,
+                },
+                crate::pob_engine::PobTreeNode {
+                    key: "18348".into(), id: "inf_18348".into(), name: "Altered Flesh".into(),
+                    kind: "notable".into(), asc: "Infernalist".into(), classes_start: vec![],
+                    x: 10.0, y: 10.0, stats: vec![], recipe: vec![],
+                    glyph: String::new(), group: String::new(), build: None,
+                },
+            ],
+            edges: vec![],
+            groups: vec![],
+            export_ms: 0,
+            error: None,
+        };
+        let pack = rt.active_guide_clone().expect("active custom guide loaded");
+        let merged = merge_guide_overlay_into_atlas(synth_atlas, b"{}", None, Some(&pack));
+        assert_eq!(merged.main_count, 2, "Expected 2 main passives");
+        assert_eq!(merged.asc_count, 2, "Expected 2 ascendancy passives");
+        let n_main = merged.nodes.iter().find(|n| n.key == "51184").unwrap();
+        assert_eq!(n_main.build.as_ref().unwrap()["isAsc"], false);
+        assert_eq!(n_main.build.as_ref().unwrap()["order"], 2);
+        let n_asc = merged.nodes.iter().find(|n| n.key == "18348").unwrap();
+        assert_eq!(n_asc.build.as_ref().unwrap()["isAsc"], true);
+        assert_eq!(n_asc.build.as_ref().unwrap()["order"], 2);
+        assert_eq!(merged.bis_anoint.as_ref().unwrap()["name"], "Warlord Leader");
 
         engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

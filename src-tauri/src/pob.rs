@@ -1053,6 +1053,113 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
     out
 }
 
+/// Synchronously extracts passive node IDs from a PoB2 share code or raw `<PathOfBuilding2>` XML.
+/// Used as a safe fallback when a community `.guide.json` provides `pobShareCode` without explicit `tree.passives`.
+pub fn extract_nodes_from_share_code_sync(raw_code: &str) -> Vec<String> {
+    let s = clean_input(raw_code);
+    if s.is_empty() {
+        return Vec::new();
+    }
+    let xml_text = if s.starts_with('<') {
+        if s.len() > MAX_DECOMPRESS_BYTES {
+            return Vec::new();
+        }
+        s.to_string()
+    } else {
+        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        let Ok(raw_bytes) = decode_base64_flex(&compact) else {
+            return Vec::new();
+        };
+        if raw_bytes.len() < 4 {
+            return Vec::new();
+        }
+        match bounded_decompress_to_string(ZlibDecoder::new(&raw_bytes[..])) {
+            Ok(out) if !out.is_empty() => out,
+            _ => {
+                let offset = if raw_bytes.len() > 2
+                    && (raw_bytes[0] & 0x0F) == 8
+                    && (((raw_bytes[0] as usize) * 256 + (raw_bytes[1] as usize)) % 31) == 0
+                {
+                    2
+                } else {
+                    0
+                };
+                match bounded_decompress_to_string(DeflateDecoder::new(&raw_bytes[offset..])) {
+                    Ok(out) if !out.is_empty() => out,
+                    _ => return Vec::new(),
+                }
+            }
+        }
+    };
+
+    let mut reader = Reader::from_str(&xml_text);
+    reader.config_mut().trim_text(true);
+    let mut root_seen = false;
+    let mut in_tree = false;
+    let mut active_spec_1based: usize = 1;
+    let mut specs: Vec<Vec<String>> = Vec::new();
+    let mut buf = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
+                let name = e.name();
+                if !root_seen {
+                    root_seen = true;
+                    if name.as_ref() != b"PathOfBuilding2" {
+                        return Vec::new();
+                    }
+                    continue;
+                }
+                match name.as_ref() {
+                    b"Tree" => {
+                        in_tree = true;
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"activeSpec" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    if let Ok(n) = v.trim().parse::<usize>() {
+                                        if n >= 1 {
+                                            active_spec_1based = n;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    b"Spec" if in_tree => {
+                        let mut nodes: Vec<String> = Vec::new();
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"nodes" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    for tok in v.split(',') {
+                                        let t = tok.trim();
+                                        if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
+                                            nodes.push(t.to_string());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if !nodes.is_empty() {
+                            specs.push(nodes);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::End(ref e)) if e.name().as_ref() == b"Tree" => in_tree = false,
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    specs
+        .get(active_spec_1based.saturating_sub(1))
+        .filter(|ns| !ns.is_empty())
+        .or_else(|| specs.iter().max_by_key(|ns| ns.len()))
+        .cloned()
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
