@@ -42,17 +42,17 @@
       ringOuter: "rgba(224, 152, 92, 0.70)",
       label: "#f3cfa9"
     },
-    // Arcane Sapphire — Guide / Planned Route
+    // Breach Orchid Pink — Target / Planned Guide Route
     guide: {
-      core: "#5b9ee6",
-      highlight: "#c7e0fc",
-      mid: "rgba(91, 158, 230, 0.28)",
-      outer: "rgba(62, 122, 196, 0.12)",
-      auraRgb: "91, 158, 230",
-      fillInner: "#122033",
-      fillOuter: "#0c1018",
-      ringOuter: "rgba(116, 174, 236, 0.68)",
-      label: "#bed8f7"
+      core: "#e879c8",
+      highlight: "#fce7f6",
+      mid: "rgba(232, 121, 200, 0.34)",
+      outer: "rgba(196, 78, 168, 0.14)",
+      auraRgb: "232, 121, 200",
+      fillInner: "#2b1326",
+      fillOuter: "#110b13",
+      ringOuter: "rgba(240, 146, 214, 0.78)",
+      label: "#f9cef0"
     },
     // Viridian Emerald — Next Recommended Passive Node
     next: {
@@ -66,17 +66,17 @@
       ringOuter: "rgba(104, 212, 148, 0.78)",
       label: "#b7eed0"
     },
-    // Royal Amethyst / Breach Violet — PoB2 Node Power Hotspots
+    // Arcane Sapphire-Violet — Opt-in Tree Heatmap Hotspots
     power: {
-      core: "#a78bfa",
-      highlight: "#ede9fe",
-      mid: "rgba(157, 124, 224, 0.34)",
-      outer: "rgba(124, 92, 194, 0.14)",
-      auraRgb: "157, 124, 224",
-      fillInner: "#201730",
-      fillOuter: "#0f0d18",
-      ringOuter: "rgba(167, 139, 250, 0.74)",
-      label: "#ddd6fe"
+      core: "#8fa8ff",
+      highlight: "#e8eeff",
+      mid: "rgba(143, 168, 255, 0.34)",
+      outer: "rgba(102, 130, 224, 0.14)",
+      auraRgb: "143, 168, 255",
+      fillInner: "#161d34",
+      fillOuter: "#0c0f19",
+      ringOuter: "rgba(156, 178, 255, 0.76)",
+      label: "#d8e2ff"
     },
     // PoE 2 Crimson — Weapon Set I
     weapon1: {

@@ -262,6 +262,8 @@ pub struct LiveState {
     pub instance: InstanceState,
     pub boss_encounter: Option<BossEncounter>,
     pub pob_import: Option<Value>,
+    #[serde(default)]
+    pub target_pob_import: Option<Value>,
     pub session_stats: SessionStats,
     pub hud: HudMirror,
     pub equipped_xbow: Option<Value>,
@@ -305,6 +307,7 @@ impl Default for LiveState {
             instance: InstanceState::default(),
             boss_encounter: None,
             pob_import: None,
+            target_pob_import: None,
             session_stats: SessionStats::default(),
             hud: HudMirror::default(),
             equipped_xbow: None,
@@ -892,6 +895,12 @@ impl AppRuntime {
             live.pob_import.is_some().hash(&mut content_hasher);
             if let Some(ref pi) = live.pob_import {
                 if let Ok(s) = serde_json::to_string(pi) {
+                    s.hash(&mut content_hasher);
+                }
+            }
+            live.target_pob_import.is_some().hash(&mut content_hasher);
+            if let Some(ref tpi) = live.target_pob_import {
+                if let Ok(s) = serde_json::to_string(tpi) {
                     s.hash(&mut content_hasher);
                 }
             }

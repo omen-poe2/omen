@@ -687,6 +687,62 @@ async fn fetch_build_site_payload(
 }
 
 pub async fn decode_pob2_code(rt: &AppRuntime, raw_input: &str) -> Value {
+    decode_pob2_code_inner(rt, raw_input, true).await
+}
+
+/// Pure read-only PoB2 share code / URL / XML / GGG Character JSON decoder for Target Build diffing.
+/// NEVER mutates the live embedded PoB2 engine or overwrites the user's current gear/skills/tree.
+pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Value {
+    let trimmed = clean_input(raw_input).to_string();
+    if is_ggg_character_json(&trimmed) {
+        if let Ok(parsed) = serde_json::from_str::<Value>(&trimmed) {
+            let ch = parsed.get("character").unwrap_or(&parsed);
+            let mut nodes: Vec<String> = Vec::new();
+            let mut seen = HashSet::new();
+            if let Some(arr) = ch
+                .get("passives")
+                .and_then(|p| p.get("hashes"))
+                .and_then(|h| h.as_array())
+            {
+                for v in arr {
+                    if let Some(id) = v.as_u64() {
+                        let s = id.to_string();
+                        if seen.insert(s.clone()) {
+                            nodes.push(s);
+                        }
+                    }
+                }
+            }
+            if !nodes.is_empty() {
+                let name_map = rt.get_node_names();
+                let mut resolved_names = Map::new();
+                for nk in &nodes {
+                    if let Some(nm) = name_map.get(nk) {
+                        resolved_names.insert(nk.clone(), Value::String(nm.clone()));
+                    }
+                }
+                let cls = ch.get("class").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let lvl = ch.get("level").and_then(|v| v.as_i64()).unwrap_or(0);
+                let char_name = ch.get("name").and_then(|v| v.as_str()).unwrap_or("Target Character");
+                return json!({
+                    "ok": true,
+                    "engine": "target-character-json",
+                    "importedAt": Utc::now().to_rfc3339(),
+                    "level": lvl,
+                    "className": cls,
+                    "ascendClassName": cls,
+                    "specTitle": format!("{} (Lv {})", char_name, lvl),
+                    "nodeCount": nodes.len(),
+                    "nodes": nodes,
+                    "nodeNames": Value::Object(resolved_names),
+                });
+            }
+        }
+    }
+    decode_pob2_code_inner(rt, raw_input, false).await
+}
+
+async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_engine: bool) -> Value {
     let mut s = clean_input(raw_input).to_string();
     if s.is_empty() {
         return json!({
@@ -739,7 +795,7 @@ pub async fn decode_pob2_code(rt: &AppRuntime, raw_input: &str) -> Value {
     }
 
     // Primary path (Defect #8 + C3 fix): Full lossless import via embedded PoB2 engine (Tree + Items + Skills + Config!)
-    if rt.pob_engine.status().ready {
+    if mutate_live_engine && rt.pob_engine.status().ready {
         let engine = rt.pob_engine.clone();
         let code_owned = s.clone();
         let imp_res = tokio::task::spawn_blocking(move || {

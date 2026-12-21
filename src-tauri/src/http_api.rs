@@ -100,6 +100,7 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/build", get(api_build))
         .route("/api/tree", get(api_tree))
         .route("/api/pob-import", post(api_pob_import))
+        .route("/api/pob-target", post(api_pob_target))
         .route("/api/gear/equip", post(api_gear_equip))
         .route("/api/gem-advice", get(api_gem_advice))
         .route("/api/sync/status", get(api_sync_status))
@@ -1282,6 +1283,34 @@ async fn api_pob_import(State(rt): State<SharedRuntime>, Json(body): Json<Value>
         .and_then(|v| v.as_str())
         .unwrap_or("");
     Json(apply_pob_import_code(&rt, code, None).await)
+}
+
+async fn api_pob_target(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
+    if body.get("clear").and_then(|v| v.as_bool()).unwrap_or(false) {
+        if let Ok(mut live) = rt.live.write() {
+            live.target_pob_import = None;
+        }
+        let rev = rt.bump_state_rev();
+        rt.save_live_state(true);
+        return Json(json!({ "ok": true, "cleared": true, "stateRev": rev }));
+    }
+    let code = body
+        .get("code")
+        .or_else(|| body.get("raw"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let mut decoded = crate::pob::decode_pob2_target_readonly(&rt, code).await;
+    if decoded.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
+        if let Ok(mut live) = rt.live.write() {
+            live.target_pob_import = Some(decoded.clone());
+        }
+        let rev = rt.bump_state_rev();
+        rt.save_live_state(true);
+        if let Some(obj) = decoded.as_object_mut() {
+            obj.insert("stateRev".to_string(), json!(rev));
+        }
+    }
+    Json(decoded)
 }
 
 async fn api_league(State(rt): State<SharedRuntime>) -> Json<Value> {
@@ -8950,6 +8979,38 @@ mod tests {
         assert_eq!(no_upd["ok"], true);
         assert_eq!(no_upd["updated"], false);
         assert!(!ledger_file.exists(), "Unchanged map-cost must NOT write session ledger to disk");
+
+        // 7. POST /api/pob-target decodes target PoB2 XML read-only WITHOUT touching live.pob_import!
+        let target_xml = r#"<PathOfBuilding2><Build level="72" className="Witch" ascendClassName="Infernalist"/><Tree activeSpec="1"><Spec title="Minion Endgame" nodes="101,102,103,104"/></Tree></PathOfBuilding2>"#;
+        let t_res = call_json(
+            &router,
+            Method::POST,
+            "/api/pob-target",
+            Some(json!({ "code": target_xml })),
+        )
+        .await;
+        assert_eq!(t_res["ok"], true, "POST /api/pob-target failed: {t_res}");
+        assert_eq!(t_res["className"], "Witch");
+        assert_eq!(t_res["nodeCount"], 4);
+        {
+            let lv = rt.live.read().unwrap();
+            assert!(lv.target_pob_import.is_some());
+            assert_eq!(
+                lv.pob_import.as_ref().and_then(|v| v["className"].as_str()),
+                Some("Witch"),
+                "Existing live.pob_import must stay intact"
+            );
+        }
+        let t_clr = call_json(
+            &router,
+            Method::POST,
+            "/api/pob-target",
+            Some(json!({ "clear": true })),
+        )
+        .await;
+        assert_eq!(t_clr["ok"], true);
+        assert_eq!(t_clr["cleared"], true);
+        assert!(rt.live.read().unwrap().target_pob_import.is_none());
 
         engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

@@ -462,6 +462,11 @@
   let lastEarnedRendered = null;
   let lastAllocRendered = null;
   let pobImportState = null; // { nodes: Set<string>, nodeNames: {}, level, className, ascendClassName, specTitle }
+  let targetBuildState = null; // v7.0.2 Universal Target Build for ANY class diff (Gold=Matched, Red=Refund, Green=Next, Pink=Target)
+  let lastAppliedTargetBuildHash = "";
+  let targetBuildInputOpen = false;
+  let targetBuildBusy = false;
+  let targetBuildError = "";
   let pobImportedGear = {}; // H1: parsed equippedGearRaw fallback from imported PoB2 share code
   let hoveredRoadmapStepIdx = null;
   let lastCustomSkillsSig = "";
@@ -661,13 +666,24 @@
 
   function maybeApplyBackgroundPobImport(stObj) {
     if (!stObj) return false;
+    let changed = false;
     const imp = (stObj.pobImport && stObj.pobImport.ok && Array.isArray(stObj.pobImport.nodes) && stObj.pobImport.nodes.length)
       ? stObj.pobImport : null;
     const nextHash = computePobImportHash(imp);
-    if (nextHash === lastAppliedPobImportHash) return false;
-    lastAppliedPobImportHash = nextHash;
-    applyPobImportData(imp);
-    return true;
+    if (nextHash !== lastAppliedPobImportHash) {
+      lastAppliedPobImportHash = nextHash;
+      applyPobImportData(imp);
+      changed = true;
+    }
+    const tImp = (stObj.targetPobImport && stObj.targetPobImport.ok && Array.isArray(stObj.targetPobImport.nodes) && stObj.targetPobImport.nodes.length)
+      ? stObj.targetPobImport : null;
+    const nextTargetHash = computePobImportHash(tImp);
+    if (nextTargetHash !== lastAppliedTargetBuildHash) {
+      lastAppliedTargetBuildHash = nextTargetHash;
+      applyTargetBuildData(tImp, false);
+      changed = true;
+    }
+    return changed;
   }
 
   function maybeHydrateMirroredItem(stObj) {
@@ -1269,7 +1285,8 @@
     animTime: 0, lastFrameTs: 0,
     initializedCamera: false,
     ripples: [],
-    searchHighlight: null
+    searchHighlight: null,
+    previewPathKeys: new Set()
   };
 
   function normalizeAscName(raw) {
@@ -1608,6 +1625,10 @@
     let ns;
     if (treeState.mode === "asc") {
       ns = getActiveTreeNodes();
+    } else if (targetBuildState && targetBuildState.nodes && targetBuildState.nodes.size > 0) {
+      const curSet = getCurrentAllocatedKeySet();
+      ns = treeState.mainNodes.filter(n => targetBuildState.nodes.has(n.key) || curSet.has(n.key));
+      if (!ns.length) ns = getActiveTreeNodes();
     } else if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       ns = treeState.mainNodes.filter(n => pobImportState.nodes.has(n.key));
       if (!ns.length) ns = getActiveTreeNodes();
@@ -1661,8 +1682,100 @@
     return !cn || cn === "mercenary";
   }
 
+  function getCurrentAllocatedKeySet() {
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      return pobImportState.nodes;
+    }
+    if (!isArcMercBuild()) {
+      return getFreeformNodeSet();
+    }
+    const out = new Set();
+    if (!liveTreeData) return out;
+    const allocOrders = getAllocatedOrderSet();
+    const ascDone = state.ascAllocatedCount || 0;
+    for (const n of liveTreeData.nodes) {
+      if (!n.build) continue;
+      if (n.build.isAsc) {
+        if (n.build.order <= ascDone) out.add(String(n.key));
+      } else if (n.build.weaponSet === 0 && allocOrders.has(n.build.order)) {
+        out.add(String(n.key));
+      }
+    }
+    return out;
+  }
+
+  function hasCustomTargetBuild() {
+    return Boolean(targetBuildState && targetBuildState.nodes && targetBuildState.nodes.size > 0);
+  }
+
+  function computeUniversalTargetDiff() {
+    if (!hasCustomTargetBuild()) return null;
+    const curAlloc = getCurrentAllocatedKeySet();
+    const targetSet = targetBuildState.nodes;
+    const startKeys = new Set(treeState.allStartKeys);
+    if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
+    if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
+
+    const matched = [];
+    const refunds = [];
+    const remaining = [];
+    for (const nk of curAlloc) {
+      if (startKeys.has(nk)) continue;
+      if (targetSet.has(nk)) matched.push(nk);
+      else refunds.push(nk);
+    }
+    const remainingSet = new Set();
+    for (const nk of targetSet) {
+      if (startKeys.has(nk) || curAlloc.has(nk)) continue;
+      remaining.push(nk);
+      remainingSet.add(nk);
+    }
+
+    // Immediate next clickable target nodes: target nodes directly connected (1 edge) to an allocated or start node
+    const nextKeys = new Set();
+    const edgesAll = getActiveTreeEdges();
+    for (const item of edgesAll) {
+      const a = item.na.key;
+      const b = item.nb.key;
+      const aOwned = curAlloc.has(a) || startKeys.has(a);
+      const bOwned = curAlloc.has(b) || startKeys.has(b);
+      if (aOwned && remainingSet.has(b)) nextKeys.add(b);
+      else if (bOwned && remainingSet.has(a)) nextKeys.add(a);
+    }
+    // Also scan mainEdges when viewing main or computing sidebar next list
+    if (!nextKeys.size && treeState.mainEdges && treeState.mainEdges.length) {
+      for (const item of treeState.mainEdges) {
+        const a = item.na.key;
+        const b = item.nb.key;
+        const aOwned = curAlloc.has(a) || startKeys.has(a);
+        const bOwned = curAlloc.has(b) || startKeys.has(b);
+        if (aOwned && remainingSet.has(b)) nextKeys.add(b);
+        else if (bOwned && remainingSet.has(a)) nextKeys.add(a);
+      }
+    }
+    return { matched, refunds, remaining, remainingSet, nextKeys, curAlloc, targetSet, startKeys };
+  }
+
   // Gate #4 CRITICAL-2: O(1) per-node state lookup built ONCE per frame (eliminates 1.35M filter/sort/Set ops/frame!)
   function buildNodeStateFrameCtx() {
+    const hasTarget = hasCustomTargetBuild();
+    if (hasTarget) {
+      const td = computeUniversalTargetDiff();
+      return {
+        hasTarget: true,
+        targetDiff: td,
+        hasPob: !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0),
+        pobNodes: (pobImportState && pobImportState.nodes) ? pobImportState.nodes : null,
+        pobIsArc: false,
+        showArcGuide: false,
+        freeformSet: null,
+        pobNextMainKeys: null,
+        allocOrderSet: null,
+        nextMainOrder: null,
+        ascDone: state.ascAllocatedCount || 0,
+        showWs: !!treeState.showWeaponSets
+      };
+    }
     const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
     const pobIsArc = isPobImportArcGuide();
     const showArcGuide = !hasPob && isArcMercBuild();
@@ -1682,6 +1795,8 @@
       }
     }
     return {
+      hasTarget: false,
+      targetDiff: null,
       hasPob,
       pobNodes: hasPob ? pobImportState.nodes : null,
       pobIsArc,
@@ -1698,6 +1813,16 @@
   function getNodeState(node, fctx = null) {
     if (node.kind === "classStart" || node.kind === "ascStart") return "start";
     const ctxObj = fctx || buildNodeStateFrameCtx();
+    if (ctxObj.hasTarget && ctxObj.targetDiff) {
+      const td = ctxObj.targetDiff;
+      const inCur = td.curAlloc.has(node.key);
+      const inTgt = td.targetSet.has(node.key);
+      if (inCur && inTgt) return "allocated";
+      if (inCur && !inTgt) return "refund";
+      if (td.nextKeys.has(node.key)) return "next";
+      if (inTgt) return "planned";
+      return "bg";
+    }
     if (ctxObj.hasPob) {
       const hasInPob = ctxObj.pobNodes.has(node.key);
       // Gate #4 M4: Non-Mercenary imported builds render their allocated nodes in Gold cleanly without false crimson refunds!
@@ -2029,11 +2154,15 @@
           ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
         }
       }
-      // Hover auto-path preview conduits (Solar Gold glow!)
-      if (hoverPathKeys.size) {
+      // Hover auto-path preview & Optimize shortest-path preview conduits (Solar Gold / Emerald glow!)
+      const previewCombined = new Set(hoverPathKeys);
+      if (treeState.previewPathKeys && treeState.previewPathKeys.size) {
+        for (const k of treeState.previewPathKeys) previewCombined.add(k);
+      }
+      if (previewCombined.size) {
         for (const { na, nb, e } of activeEdges) {
-          const aIn = hoverPathKeys.has(e.a);
-          const bIn = hoverPathKeys.has(e.b);
+          const aIn = previewCombined.has(e.a);
+          const bIn = previewCombined.has(e.b);
           if ((aIn && bIn) ||
               (aIn && (getNodeState(nb, frameCtx) === "allocated" || getNodeState(nb, frameCtx) === "start")) ||
               (bIn && (getNodeState(na, frameCtx) === "allocated" || getNodeState(na, frameCtx) === "start"))) {
@@ -2041,8 +2170,8 @@
             const p2 = worldToScreen(nb.x, nb.y);
             const ctrl = computeEdgeCtrlPt(p1, p2, e);
             const edgeStyle = ctrl
-              ? { kind: "allocated", widthScale: zoomLineMul * 1.15, alpha: 0.92, cpX: ctrl.cpX, cpY: ctrl.cpY }
-              : { kind: "allocated", widthScale: zoomLineMul * 1.15, alpha: 0.92 };
+              ? { kind: "next", widthScale: zoomLineMul * 1.22, alpha: 0.96, cpX: ctrl.cpX, cpY: ctrl.cpY }
+              : { kind: "next", widthScale: zoomLineMul * 1.22, alpha: 0.96 };
             ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
           }
         }
@@ -2050,10 +2179,10 @@
     } else {
       const edgeStyles = {
         bg:        { color: "rgba(100, 116, 139, 0.24)", width: 1.1 },
-        planned:   { color: "rgba(79, 209, 255, 0.56)", width: 2.3, dash: [6, 5] },
+        planned:   { color: "rgba(232, 121, 200, 0.68)", width: 2.3, dash: [6, 5] },
         ws1:       { color: "rgba(244, 63, 94, 0.68)", width: 2.2 },
         ws2:       { color: "rgba(192, 132, 252, 0.72)", width: 2.2 },
-        power:     { color: "rgba(224, 86, 253, 0.78)", width: 2.6 },
+        power:     { color: "rgba(143, 168, 255, 0.80)", width: 2.6 },
         refund:    { color: `rgba(244, 63, 94, ${0.72 + pulse * 0.25})`, width: 3.0 },
         next:      { color: "#34d399", width: 3.0 },
         allocated: { color: "#f2cf8d", width: 3.4 }
@@ -2141,19 +2270,19 @@
           ctx.lineWidth = 2.4;
           ctx.stroke();
           ctx.restore();
-        } else if (hoverPathKeys.has(n.key)) {
+        } else if (hoverPathKeys.has(n.key) || (treeState.previewPathKeys && treeState.previewPathKeys.has(n.key))) {
           ctx.save();
           ctx.beginPath();
           ctx.arc(p.x, p.y, rad + 5.5 * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(250, 204, 21, 0.90)";
-          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = (treeState.previewPathKeys && treeState.previewPathKeys.has(n.key)) ? "rgba(82, 196, 128, 0.92)" : "rgba(250, 204, 21, 0.90)";
+          ctx.lineWidth = 2.1;
           ctx.stroke();
           ctx.restore();
         } else if (isFocused && st === "planned") {
           ctx.save();
           ctx.beginPath();
           ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(79, 209, 255, 0.56)";
+          ctx.strokeStyle = "rgba(232, 121, 200, 0.68)";
           ctx.lineWidth = 1.6;
           ctx.stroke();
           ctx.restore();
@@ -2199,7 +2328,7 @@
     if (useAstCallout) {
       let calloutDrawn = false;
 
-      // Priority 1: Hovered notable / keystone (or hovered PoB2 Power node)
+      // Priority 1: Hovered notable / keystone (or hovered Heatmap node)
       if (treeState.hoverNode) {
         const hn = treeState.hoverNode;
         const hState = getNodeState(hn, frameCtx);
@@ -2208,17 +2337,19 @@
           const hp = worldToScreen(hn.x, hn.y);
           const dDps = Number(hNp.clearDpsPct || 0);
           const dEhp = Number(hNp.ehpPct || 0);
-          const leadStr = Math.abs(dDps) >= Math.abs(dEhp) ? `${fmtPobPct(dDps)} DPS` : `${fmtPobPct(dEhp)} eHP`;
+          const hops = Math.max(1, Number(hNp.hops || 1));
+          const dpsLbl = pobNodePowerIsMinion ? "Minion DPS" : "DPS";
+          const leadStr = Math.abs(dDps) >= Math.abs(dEhp) ? `${fmtPobPct(dDps)} ${dpsLbl}` : `${fmtPobPct(dEhp)} eHP`;
           const subParts = [];
-          if (Math.abs(dDps) >= 0.05) subParts.push(`${fmtPobPct(dDps)} DPS`);
-          if (Math.abs(dEhp) >= 0.05) subParts.push(`${fmtPobPct(dEhp)} eHP`);
-          if (hn.stats && hn.stats[0]) subParts.push(hn.stats[0].slice(0, 44));
-          ast.drawFloatingCallout(ctx, hp.x, hp.y, `${leadStr} · ${hn.name}`, subParts.slice(0, 2).join("\n"), "#e056fd", r.width, r.height);
+          subParts.push(`${hops} pt${hops > 1 ? "s" : ""}${hops > 1 && Math.abs(dDps) >= 0.05 ? ` (${fmtPobPct(hNp.dpsPerPoint || (dDps / hops))}/pt)` : ""}`);
+          if (Math.abs(dEhp) >= 0.05 && Math.abs(dDps) >= 0.05) subParts.push(`${fmtPobPct(dEhp)} eHP`);
+          else if (hn.stats && hn.stats[0]) subParts.push(hn.stats[0].slice(0, 44));
+          ast.drawFloatingCallout(ctx, hp.x, hp.y, `${leadStr} · ${hn.name}`, subParts.slice(0, 2).join("\n"), "#8fa8ff", r.width, r.height);
           calloutDrawn = true;
         }
       }
 
-      // Priority 2: When PoB2 Power is ON, pin sleek floating callout right beside #1 visible DPS notable (Image #3!)
+      // Priority 2: When Tree Heatmap is explicitly toggled ON, pin callout beside #1 visible notable
       if (!calloutDrawn && powerOn && Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) {
         let bestTop = null;
         let bestNodeObj = null;
@@ -2237,13 +2368,13 @@
           const cp = worldToScreen(bestNodeObj.x, bestNodeObj.y);
           const dDps = Number(bestTop.clearDpsPct || 0);
           const dEhp = Number(bestTop.ehpPct || 0);
+          const hops = Math.max(1, Number(bestTop.hops || 1));
+          const dpsLbl = pobNodePowerIsMinion ? "Minion DPS" : "DPS";
           const leadStr = Math.abs(dDps) >= Math.abs(dEhp) && Math.abs(dDps) >= 0.05
-            ? `${fmtPobPct(dDps)} DPS`
+            ? `${fmtPobPct(dDps)} ${dpsLbl}`
             : `${fmtPobPct(dEhp)} eHP`;
-          const subLine = (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05)
-            ? `${fmtPobPct(dDps)} DPS · ${fmtPobPct(dEhp)} eHP`
-            : leadStr;
-          ast.drawFloatingCallout(ctx, cp.x, cp.y, `${leadStr} · ${bestNodeObj.name || bestTop.name}`, subLine, "#e056fd", r.width, r.height);
+          const subLine = `${hops} pt${hops > 1 ? "s" : ""}${hops > 1 && Math.abs(dDps) >= 0.05 ? ` · ${fmtPobPct(bestTop.dpsPerPoint || (dDps / hops))}/pt` : ""}`;
+          ast.drawFloatingCallout(ctx, cp.x, cp.y, `${leadStr} · ${bestNodeObj.name || bestTop.name}`, subLine, "#8fa8ff", r.width, r.height);
           calloutDrawn = true;
         }
       }
@@ -2349,6 +2480,9 @@
       Array.isArray(state.freeformNodeIds) ? state.freeformNodeIds.length : 0,
       treeState.focusedStepIdx || 0,
       hasPobImport ? pobImportState.nodes.size : 0, pobIsArc, detectedCls,
+      hasCustomTargetBuild() ? targetBuildState.nodes.size : 0,
+      hasCustomTargetBuild() ? (targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "") : "",
+      targetBuildInputOpen, targetBuildBusy, targetBuildError,
       liveTreeData ? (liveTreeData.nodes ? liveTreeData.nodes.length : 0) : 0,
       activeGuidePack ? activeGuidePack.id : "",
       pobAnointAdvisor && pobAnointAdvisor.recommendations && pobAnointAdvisor.recommendations[0] ? pobAnointAdvisor.recommendations[0].name : ""
@@ -2406,6 +2540,122 @@
     const showAllocBar = isAsc ? viewingGemlingGuide : (!hasPobImport && isArcMerc);
     if (allocBarEl) allocBarEl.style.display = showAllocBar ? "flex" : "none";
 
+    // v7.0.2 Universal Target Build Diff (works for ANY class — Witch, Ranger, Monk, Mercenary, etc.!)
+    if (!isAsc && hasCustomTargetBuild()) {
+      if (!liveTreeData || !treeState.mainNodes.length) {
+        dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
+        return;
+      }
+      const td = computeUniversalTargetDiff();
+      const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+      const tLvl = targetBuildState.level || 0;
+      const totTarget = td.matched.length + td.remaining.length;
+      const pctDone = totTarget > 0 ? Math.min(100, Math.round((td.matched.length / totTarget) * 100)) : 0;
+
+      earnedEl.textContent = `${td.matched.length} / ${totTarget} Matched`;
+      budgetEl.textContent = `Target: ${tTitle}${tLvl ? ` (Lv ${tLvl})` : ""}`;
+      pillEl.className = td.refunds.length ? "pill pill-red num" : "pill pill-pink num";
+      pillEl.textContent = td.refunds.length ? `${td.refunds.length} to refund` : `${td.remaining.length} left`;
+      roadLbl.textContent = `Target Path (${td.remaining.length} left)`;
+      if (routeTabBtnEl) routeTabBtnEl.textContent = td.refunds.length ? `Target (${td.refunds.length} ref)` : `Target (${pctDone}%)`;
+      if (progLbl) progLbl.textContent = `${td.matched.length} / ${totTarget} target nodes`;
+      if (progPct) progPct.textContent = `${pctDone}%`;
+      if (progFill) progFill.style.transform = `scaleX(${(pctDone / 100).toFixed(4)})`;
+      if (routeHintEl) routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Target Path.`;
+      latestStepPct = pctDone;
+      latestStepLabel = `${td.matched.length}/${totTarget} target`;
+      latestPassiveHint = td.refunds.length
+        ? `${td.refunds.length} off-target node${td.refunds.length > 1 ? "s" : ""} to refund · ${td.remaining.length} target left`
+        : `${td.remaining.length} target passives remaining (${pctDone}%)`;
+
+      const refundChipsHtml = td.refunds.length
+        ? `<div style="margin-top:7px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One (${td.refunds.length}):</b></div>
+           <div class="refund-list" style="margin-top:4px;">${td.refunds.slice(0, 24).map(nk => {
+             const nObj = treeState.nodeByKey[nk];
+             const nm = (nObj && nObj.name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
+             return `<button type="button" class="refund-chip" data-td-key="${escHtml(nk)}" title="Click to locate on tree">${escHtml(nm)}</button>`;
+           }).join("")}${td.refunds.length > 24 ? `<span class="dim" style="font-size:10px;">+${td.refunds.length - 24} more</span>` : ""}</div>`
+        : `<div style="margin-top:6px;font-size:11px;color:var(--sage-bright);">${ico("check")} Zero off-target nodes to refund!</div>`;
+
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">Target Build Diff</span>
+          <span class="pill pill-pink num">${pctDone}% Match</span>
+        </div>
+        <div class="step-title">${escHtml(tTitle)}</div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 2px;">
+          <span class="pill pill-amber pill-xs num">${td.matched.length} Matched</span>
+          <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} Refund</span>
+          <span class="pill pill-pink pill-xs num">${td.remaining.length} Remaining</span>
+        </div>
+        ${refundChipsHtml}
+        <div class="step-actions" style="margin-top:8px;">
+          <button id="heroFitTargetBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Tree</button>
+          <button id="heroToggleTargetBoxBtn" class="btn" type="button">${targetBuildInputOpen ? "Cancel" : "Change"}</button>
+          <button id="heroClearTargetBtn" class="btn btn-ghost" type="button" title="Clear target build comparison">Clear</button>
+        </div>
+        ${renderInlineTargetBuildHtml()}
+      `;
+      const fitT = document.getElementById("heroFitTargetBtn");
+      if (fitT) fitT.onclick = () => fitBuildNodes(true);
+      const clrT = document.getElementById("heroClearTargetBtn");
+      if (clrT) clrT.onclick = () => clearTargetBuild();
+      dirEl.querySelectorAll("[data-td-key]").forEach(btn => {
+        btn.onclick = () => {
+          const nd = treeState.nodeByKey[btn.dataset.tdKey];
+          if (nd) flyToNode(nd);
+          else showToast(`"${btn.textContent}" — search in PoE 2's passive tree.`);
+        };
+      });
+      wireInlineTargetBuildUi(dirEl);
+
+      // Build actionable sidebar list: Immediate Next Target Nodes (Green) -> Remaining Target Keystones & Notables (Pink)
+      const nextList = [...td.nextKeys].map(k => treeState.nodeByKey[k]).filter(Boolean);
+      const remMajors = td.remaining
+        .map(k => treeState.nodeByKey[k])
+        .filter(n => n && (n.kind === "keystone" || n.kind === "notable") && !td.nextKeys.has(n.key))
+        .sort((a, b) => (a.kind === "keystone" ? -1 : 0) - (b.kind === "keystone" ? -1 : 0) || (a.name || "").localeCompare(b.name || ""));
+      const rows = [];
+      if (nextList.length) {
+        rows.push(`<div class="opt-section-hdr"><span>Next Connected Points (${nextList.length})</span><span style="color:var(--sage-bright);">Green</span></div>`);
+        rows.push(...nextList.slice(0, 12).map((n, idx) => {
+          const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "notable" ? "Notable" : "Passive");
+          return `<div class="road-row active" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
+            <span class="road-badge num" style="background:rgba(82,196,128,0.22);border-color:rgba(82,196,128,0.6);color:#b7eed0;">${idx + 1}</span>
+            <div class="road-info">
+              <div class="road-name">${escHtml(n.name)}</div>
+              <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+            </div>
+          </div>`;
+        }));
+      }
+      if (remMajors.length) {
+        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Notables (${remMajors.length})</span><span style="color:#f9cef0;">Pink</span></div>`);
+        rows.push(...remMajors.slice(0, 24).map(n => {
+          const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
+          return `<div class="road-row" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
+            <span class="road-badge num" style="background:rgba(232,121,200,0.18);border-color:rgba(232,121,200,0.52);color:#f9cef0;">${ico("star")}</span>
+            <div class="road-info">
+              <div class="road-name">${escHtml(n.name)}</div>
+              <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+            </div>
+          </div>`;
+        }));
+      }
+      listEl.innerHTML = rows.length ? rows.join("") : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">All target nodes are matched!</div>`;
+      listEl.querySelectorAll("[data-pob-node-key]").forEach(row => {
+        const go = () => {
+          const nd = treeState.nodeByKey[row.dataset.pobNodeKey];
+          if (nd) flyToNode(nd);
+        };
+        row.onclick = go;
+        row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+      });
+      renderTreeStats();
+      renderPobDiff();
+      return;
+    }
+
     // Gate #5 C1: Multi-class & imported PoB2 main-tree inspector (never show Mercenary Step 1 for non-Merc builds!)
     if (!isAsc && ((hasPobImport && !pobIsArc) || (!hasPobImport && !isArcMerc))) {
       if (!liveTreeData || !treeState.mainNodes.length) {
@@ -2429,27 +2679,27 @@
         if (progLbl) progLbl.textContent = `${clsTitle} · ${allocNodes.length} passives`;
         if (progPct) progPct.textContent = "PoB2";
         if (progFill) progFill.style.transform = "scaleX(1)";
-        if (routeHintEl) routeHintEl.textContent = `Allocated Keystones & Notables from your imported ${clsTitle} tree — click any row to jump to it.`;
+        if (routeHintEl) routeHintEl.textContent = `Your allocated ${clsTitle} Keystones & Notables — set a Target Build above to see Red refunds & Pink next path, or check Optimize.`;
         latestStepPct = 100;
         latestStepLabel = `${clsTitle} · ${allocNodes.length} pts`;
         latestPassiveHint = `${clsTitle} · ${allocNodes.length} passives (PoB2)`;
 
         dirEl.innerHTML = `
           <div class="step-meta-row">
-            <span class="step-kicker">Imported PoB2 Build</span>
+            <span class="step-kicker">Your Current Tree</span>
             <span class="pill pill-amber">Lvl ${impLvl}</span>
           </div>
           <div class="step-title">${escHtml(clsTitle)}</div>
-          <div class="step-benefit"><b>${allocNodes.length}</b> passive nodes (${majors.length} Keystones &amp; Notables) highlighted in Gold across the full PoE 2 atlas.</div>
+          <div class="step-benefit"><b>${allocNodes.length}</b> allocated nodes in Gold. Paste any guide/build below as a <b>Target Build</b> to highlight <b style="color:#f87171;">Red refunds</b> &amp; <b style="color:#f9cef0;">Pink target path</b>.</div>
           <div class="step-actions">
-            <button id="heroFitPobBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Build</button>
-            <button id="heroOpenPobDiffBtn" class="btn" type="button">PoB2 Diff</button>
+            <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
+            <button id="heroFitPobBtn" class="btn" type="button">Fit</button>
           </div>
+          ${renderInlineTargetBuildHtml()}
         `;
         const fitB = document.getElementById("heroFitPobBtn");
         if (fitB) fitB.onclick = () => fitBuildNodes(true);
-        const diffB = document.getElementById("heroOpenPobDiffBtn");
-        if (diffB) diffB.onclick = () => openSyncCenter(true);
+        wireInlineTargetBuildUi(dirEl);
 
         listEl.innerHTML = majors.length ? majors.map((n, idx) => {
           const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
@@ -2501,16 +2751,16 @@
           <span class="pill pill-blue">${escHtml(clsLbl)}</span>
         </div>
         <div class="step-title">${escHtml(clsLbl)} · ${ffNodes.length} Allocated</div>
-        <div class="step-benefit">Click <b>any passive node</b> on the atlas to toggle allocation live in PoB2, or import a Path of Building 2 share code / <code>*.guide.json</code>.</div>
+        <div class="step-benefit">Click <b>any passive node</b> to toggle allocation, import your current build, or paste a <b>Target Build</b> link for Red refunds &amp; Pink target path.</div>
         <div class="step-actions">
-          <button id="heroOpenPobImportBtn" class="btn btn-primary" style="flex:1;" type="button">Import PoB2</button>
-          <button id="heroFitAtlasBtn" class="btn" type="button">Fit</button>
+          <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
+          <button id="heroOpenPobImportBtn" class="btn" type="button">Import Mine</button>
         </div>
+        ${renderInlineTargetBuildHtml()}
       `;
       const impB = document.getElementById("heroOpenPobImportBtn");
       if (impB) impB.onclick = () => openSyncCenter(true, true);
-      const fitA = document.getElementById("heroFitAtlasBtn");
-      if (fitA) fitA.onclick = () => fitBuildNodes(true);
+      wireInlineTargetBuildUi(dirEl);
       listEl.innerHTML = ffMajors.length ? ffMajors.map((n, idx) => {
         const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
         return `<div class="road-row done" tabindex="0" role="button" data-ff-node-key="${escHtml(n.key)}">
@@ -3017,11 +3267,213 @@
     }
   }
 
+  function applyTargetBuildData(data, shouldFit = false) {
+    lastAppliedTargetBuildHash = computePobImportHash(data);
+    if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
+      targetBuildState = null;
+    } else {
+      targetBuildState = {
+        nodes: new Set(data.nodes.map(String)),
+        nodeNames: data.nodeNames || {},
+        level: Number(data.level) || 0,
+        className: data.className || "",
+        ascendClassName: data.ascendClassName || "",
+        specTitle: data.specTitle || "",
+        sourceSite: data.sourceSite || "",
+        sourceUrl: data.sourceUrl || ""
+      };
+    }
+    canvasDiffDismissed = false;
+    lastTreeDirectiveSig = "";
+    renderPobDiff();
+    updateTreeDirective(true);
+    if (shouldFit && targetBuildState && liveTreeData) {
+      fitBuildNodes(true);
+    } else {
+      drawTree();
+    }
+  }
+
+  function renderInlineTargetBuildHtml() {
+    if (!targetBuildInputOpen) return "";
+    return `
+      <div class="target-build-box">
+        <div style="font-size:11px;color:#f9cef0;font-weight:600;">Compare your tree against any Target Build</div>
+        <input id="inlineTargetBuildInput" class="target-build-input" type="text" placeholder="Paste pobb.in, poe.ninja, maxroll.gg, pastebin, or PoB2 code…" autocomplete="off" spellcheck="false" ${targetBuildBusy ? "disabled" : ""} />
+        ${targetBuildError ? `<div style="font-size:10.5px;color:#fca5a5;">${escHtml(targetBuildError)}</div>` : ""}
+        <div style="display:flex;gap:6px;">
+          <button id="inlineTargetApplyBtn" class="btn btn-sm btn-brass" style="flex:1;justify-content:center;" type="button" ${targetBuildBusy ? "disabled" : ""}>${targetBuildBusy ? "Loading Target…" : "Apply Target"}</button>
+          <button id="inlineTargetCancelBtn" class="btn btn-sm btn-ghost" type="button" ${targetBuildBusy ? "disabled" : ""}>Close</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function wireInlineTargetBuildUi(rootEl) {
+    if (!rootEl) return;
+    const tog = rootEl.querySelector("#heroToggleTargetBoxBtn");
+    if (tog) {
+      tog.onclick = () => {
+        targetBuildInputOpen = !targetBuildInputOpen;
+        targetBuildError = "";
+        lastTreeDirectiveSig = "";
+        updateTreeDirective(true);
+        if (targetBuildInputOpen) {
+          setTimeout(() => {
+            const inp = document.getElementById("inlineTargetBuildInput");
+            if (inp) inp.focus();
+          }, 20);
+        }
+      };
+    }
+    const cancelBtn = rootEl.querySelector("#inlineTargetCancelBtn");
+    if (cancelBtn) {
+      cancelBtn.onclick = () => {
+        targetBuildInputOpen = false;
+        targetBuildError = "";
+        lastTreeDirectiveSig = "";
+        updateTreeDirective(true);
+      };
+    }
+    const inp = rootEl.querySelector("#inlineTargetBuildInput");
+    const applyBtn = rootEl.querySelector("#inlineTargetApplyBtn");
+    const runApply = () => {
+      const val = inp ? inp.value.trim() : "";
+      if (!val) {
+        targetBuildError = "Paste a PoB2 code or build URL first.";
+        lastTreeDirectiveSig = "";
+        updateTreeDirective(true);
+        return;
+      }
+      submitTargetBuild(val);
+    };
+    if (applyBtn) applyBtn.onclick = runApply;
+    if (inp) {
+      inp.onkeydown = (ev) => {
+        if (ev.key === "Enter") { ev.preventDefault(); runApply(); }
+        else if (ev.key === "Escape") {
+          targetBuildInputOpen = false;
+          targetBuildError = "";
+          lastTreeDirectiveSig = "";
+          updateTreeDirective(true);
+        }
+      };
+    }
+  }
+
+  async function submitTargetBuild(rawCode) {
+    if (!isLocalBridge || targetBuildBusy) return;
+    targetBuildBusy = true;
+    targetBuildError = "";
+    lastTreeDirectiveSig = "";
+    updateTreeDirective(true);
+    try {
+      const res = await (await apiFetch("/api/pob-target", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: rawCode })
+      })).json();
+      if (res && res.ok && Array.isArray(res.nodes) && res.nodes.length) {
+        targetBuildInputOpen = false;
+        targetBuildError = "";
+        applyTargetBuildData(res, true);
+        const td = computeUniversalTargetDiff();
+        const refCnt = td ? td.refunds.length : 0;
+        showToast(`Target Build active: ${res.nodes.length} nodes${refCnt ? ` · ${refCnt} to refund (Red)` : " · 0 refunds"}!`);
+      } else {
+        targetBuildError = (res && res.error) || "Could not decode Target Build — paste a valid PoB2 link or share code.";
+      }
+    } catch (e) {
+      targetBuildError = String(e || "Target build request failed");
+    } finally {
+      targetBuildBusy = false;
+      lastTreeDirectiveSig = "";
+      updateTreeDirective(true);
+    }
+  }
+
+  async function clearTargetBuild() {
+    targetBuildInputOpen = false;
+    targetBuildError = "";
+    if (isLocalBridge) {
+      try {
+        await apiFetch("/api/pob-target", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ clear: true })
+        });
+      } catch (_) {}
+    }
+    applyTargetBuildData(null, false);
+    showToast("Cleared Target Build comparison");
+  }
+
   function renderPobDiff() {
     const sumEl = document.getElementById("pobDiffSummary");
     const clrBtn = document.getElementById("clearPobDiffBtn");
     const refLeg = document.getElementById("refundLegendSpan");
     const canvasPill = document.getElementById("canvasPobDiffPill");
+
+    const wireRefundChips = (container) => {
+      if (!container) return;
+      container.querySelectorAll(".refund-chip").forEach(ch => {
+        ch.onclick = () => {
+          const target = treeState.nodeByKey[ch.dataset.refundKey];
+          if (target) flyToNode(target);
+          else showToast(`${ch.textContent} is outside the visible sector — search it in PoE 2's passive search bar.`);
+        };
+      });
+    };
+
+    // v7.0.2 Universal Target Build Diff pill & legend (works for EVERY class!)
+    if (hasCustomTargetBuild()) {
+      const td = computeUniversalTargetDiff();
+      if (refLeg) refLeg.style.display = td.refunds.length ? "inline" : "none";
+      const refundChips = td.refunds.map(nk => {
+        const nObj = treeState.nodeByKey[nk];
+        const nm = (nObj && nObj.name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
+        return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
+      }).join("");
+      if (canvasPill) {
+        if (canvasDiffDismissed) {
+          canvasPill.style.display = "none";
+        } else {
+          canvasPill.style.display = "block";
+          canvasPill.innerHTML = `
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="pill pill-pink pill-xs">Target Diff</span>
+              <span class="num" style="color:var(--gold-bright);">${td.matched.length} matched</span>
+              <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} refund</span>
+              <span class="num" style="color:#f9cef0;">${td.remaining.length} left</span>
+              ${td.refunds.length ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
+              <button type="button" id="canvasDiffClearTargetBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Hide banner">×</button>
+            </div>
+            ${td.refunds.length && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}</div>` : ""}
+          `;
+          wireRefundChips(canvasPill);
+          const tb = document.getElementById("canvasDiffToggleBtn");
+          if (tb) tb.onclick = () => { canvasDiffExpanded = !canvasDiffExpanded; renderPobDiff(); };
+          const cb = document.getElementById("canvasDiffClearTargetBtn");
+          if (cb) cb.onclick = () => clearTargetBuild();
+          const db = document.getElementById("canvasDiffDismissBtn");
+          if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
+        }
+      }
+      if (sumEl) {
+        sumEl.innerHTML = `
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <span class="pill pill-amber pill-xs num">${td.matched.length} Matched</span>
+            <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} To Refund</span>
+            <span class="pill pill-pink pill-xs num">${td.remaining.length} Target Left</span>
+          </div>
+          ${td.refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:5px;font-size:11px;color:var(--green);">Zero off-target nodes to refund!</div>`}
+        `;
+        wireRefundChips(sumEl);
+      }
+      if (clrBtn) clrBtn.style.display = (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) ? "inline-flex" : "none";
+      return;
+    }
 
     if (!pobImportState || !pobImportState.nodes || pobImportState.nodes.size === 0) {
       if (clrBtn) clrBtn.style.display = "none";
@@ -3036,17 +3488,6 @@
     const startKeys = new Set(treeState.allStartKeys);
     if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
     if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
-
-    const wireRefundChips = (container) => {
-      if (!container) return;
-      container.querySelectorAll(".refund-chip").forEach(ch => {
-        ch.onclick = () => {
-          const target = treeState.nodeByKey[ch.dataset.refundKey];
-          if (target) flyToNode(target);
-          else showToast(`${ch.textContent} is outside the visible sector — search it in PoE 2's passive search bar.`);
-        };
-      });
-    };
 
     // Gate #4 M4: Non-Mercenary imported builds show their active Gold build summary cleanly (no false crimson refund diff!)
     if (!isPobImportArcGuide()) {
@@ -3358,16 +3799,26 @@
     let meta = "";
     const nState = getNodeState(node);
     if (nState === "refund") {
-      meta += `<div class="tt-refund">OFF-PATH (PoB2) — Refund at The Hooded One</div>`;
+      meta += `<div class="tt-refund">OFF-TARGET — Refund at The Hooded One</div>`;
     }
-    const npEntry = (treeState.showNodePower && nState !== "allocated" && nState !== "start")
+    const npEntry = (nState !== "allocated" && nState !== "start")
       ? getNodePowerForNode(node) : null;
-    if (npEntry) {
+    if (npEntry && (treeState.showNodePower || (treeState.previewPathKeys && treeState.previewPathKeys.has(node.key)))) {
       const pBits = [];
-      if (Math.abs(npEntry.clearDpsPct || 0) >= 0.05) pBits.push(`${fmtPobPct(npEntry.clearDpsPct)} DPS`);
+      const dpsLbl = pobNodePowerIsMinion ? "Minion DPS" : "DPS";
+      const hops = Math.max(1, Number(npEntry.hops || 1));
+      if (Math.abs(npEntry.clearDpsPct || 0) >= 0.05) pBits.push(`${fmtPobPct(npEntry.clearDpsPct)} ${dpsLbl}`);
       if (Math.abs(npEntry.ehpPct || 0) >= 0.05) pBits.push(`${fmtPobPct(npEntry.ehpPct)} eHP`);
       if (Math.abs(npEntry.worstMaxHitDelta || 0) >= 1) pBits.push(`${fmtPobInt(npEntry.worstMaxHitDelta)} Max Hit`);
-      meta += `<div class="tt-power"><b>PoB2 Power (${Math.round((npEntry.normalizedPower || 0) * 100)}%):</b> ${escHtml(pBits.length ? pBits.join(" · ") : "Neutral")}</div>`;
+      const perPtStr = hops > 1 && Math.abs(npEntry.dpsPerPoint || 0) >= 0.05 ? ` · ${fmtPobPct(npEntry.dpsPerPoint)}/pt` : "";
+      meta += `<div class="tt-power"><b>Next Passive (${hops} pt${hops > 1 ? "s" : ""}${perPtStr}):</b> ${escHtml(pBits.length ? pBits.join(" · ") : "Utility")}</div>`;
+    }
+    if (treeState.showNodePower && nState === "allocated" && Array.isArray(pobNodePowerRefunds) && pobNodePowerRefunds.length) {
+      const refHit = pobNodePowerRefunds.find(rc => String(rc.nodeId) === String(node.key));
+      if (refHit) {
+        const dpsLbl = pobNodePowerIsMinion ? "Minion DPS" : "DPS";
+        meta += `<div class="tt-refund">Low-Impact Node: refunding frees ${refHit.pointsFreed || 1} pt${(refHit.pointsFreed || 1) > 1 ? "s" : ""} (${fmtPobPct(refHit.clearDpsPct || 0)} ${dpsLbl})</div>`;
+      }
     }
     if (node.recipe && node.recipe.length) {
       meta += `<div class="tt-anoint"><b>Amulet Anoint:</b> ${escHtml(node.recipe.join(" + "))}</div>`;
@@ -3810,6 +4261,8 @@
   let pobUpdateError = "";
   let pobNodePowerMap = new Map();
   let pobNodePowerNodes = [];
+  let pobNodePowerRefunds = [];
+  let pobNodePowerIsMinion = false;
   let pobNodePowerKey = "";
   let pobNodePowerLoadingKey = "";
   let pobSkillsDraft = null;
@@ -3882,6 +4335,9 @@
     pobNodePowerKey = "";
     pobNodePowerMap.clear();
     pobNodePowerNodes = [];
+    pobNodePowerRefunds = [];
+    pobNodePowerIsMinion = false;
+    if (treeState.previewPathKeys) treeState.previewPathKeys.clear();
     treeTopAnointFailedSig = "";
     overviewSlotWeightsFetchSig = "";
     Object.keys(pobSlotWeightsCache).forEach(k => delete pobSlotWeightsCache[k]);
@@ -3898,16 +4354,20 @@
     if (!el) return;
     const mode = state.advisorMode || "balanced";
     const loading = !!pobNodePowerLoadingKey;
+    const dpsLbl = pobNodePowerIsMinion ? "Minion DPS" : "DPS";
     const hdr = `
       <div class="pob-drawer-hdr" style="margin-bottom:6px;">
-        <b>Top PoB2 Nodes</b>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <b>Tree Optimizer</b>
+          ${pobNodePowerIsMinion ? `<span class="pill pill-green pill-xs">Minion DPS</span>` : ""}
+        </div>
         <div style="display:flex;gap:4px;align-items:center;">
-          <select id="npModeSel" class="pob-cfg-select" aria-label="Node Power mode">
+          <select id="npModeSel" class="pob-cfg-select" aria-label="Optimizer priority">
             <option value="balanced" ${mode === "balanced" ? "selected" : ""}>Balanced</option>
             <option value="dps" ${mode === "dps" ? "selected" : ""}>Max DPS</option>
             <option value="survival" ${mode === "survival" ? "selected" : ""}>Survival</option>
           </select>
-          <button id="npRefreshBtn" class="btn btn-sm btn-ghost" type="button" ${loading ? "disabled" : ""} aria-label="Refresh PoB2 Node Power">${loading ? "…" : ico("refresh")}</button>
+          <button id="npRefreshBtn" class="btn btn-sm btn-ghost" type="button" ${loading ? "disabled" : ""} aria-label="Refresh Tree Optimizer">${loading ? "…" : ico("refresh")}</button>
         </div>
       </div>
     `;
@@ -3917,35 +4377,77 @@
     } else if (loading && !pobNodePowerNodes.length) {
       body = renderSkeletonRows(4, "omen-skeleton-row");
     } else if (!pobNodePowerNodes.length) {
-      body = `<div class="dim" style="font-size:11px;">Click <b>Refresh</b> or enable <b>PoB2 Power</b> to rank your strongest next passive nodes.</div>`;
+      body = `<div class="dim" style="font-size:11px;">Click <b>Refresh</b> to calculate your highest-value next passives (DPS per point) and lowest-impact nodes to refund.</div>`;
     } else {
       const icons = window.ICONS || window.ARC_ICONS || {};
-      body = `<div style="display:flex;flex-direction:column;gap:7px;">${pobNodePowerNodes.slice(0, 12).map((nd, i) => {
+      const tipHtml = (!hasCustomTargetBuild() && !isArcMercBuild())
+        ? `<div class="subbox" style="margin-bottom:8px;font-size:11px;border-color:rgba(232,121,200,0.34);">Following a guide? Switch to the left tab and click <b style="color:#f9cef0;">Set Target Build</b> for full Red/Pink guide diffs.</div>`
+        : "";
+
+      // Prioritize Notables & Keystones (up to 5 hops) + top 1-hop value nodes
+      const majorsFirst = pobNodePowerNodes.filter(nd => nd.nodeType === "Notable" || nd.nodeType === "Keystone");
+      const pickList = (majorsFirst.length >= 6 ? majorsFirst : pobNodePowerNodes).slice(0, 10);
+
+      const nextCardsHtml = pickList.map((nd, i) => {
         const dDps = Number(nd.clearDpsPct || 0);
         const dEhp = Number(nd.ehpPct || 0);
+        const hops = Math.max(1, Number(nd.hops || 1));
+        const perPtDps = Number(nd.dpsPerPoint != null ? nd.dpsPerPoint : (dDps / hops));
+        const perPtEhp = Number(nd.ehpPerPoint != null ? nd.ehpPerPoint : (dEhp / hops));
         const isDpsLead = Math.abs(dDps) >= Math.abs(dEhp);
         const badgeTxt = isDpsLead && Math.abs(dDps) >= 0.05
-          ? `${fmtPobPct(dDps)} DPS`
+          ? `${fmtPobPct(dDps)} ${pobNodePowerIsMinion ? "Minion" : "DPS"}`
           : (Math.abs(dEhp) >= 0.05 ? `${fmtPobPct(dEhp)} eHP` : "Utility");
-        const badgeCls = isDpsLead && dDps > 0 ? "is-violet" : (dEhp > 0 ? "is-cyan" : "is-gold");
-        const subParts = [nd.nodeType || "Notable"];
-        if (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05) subParts.push(isDpsLead ? `${fmtPobPct(dEhp)} eHP` : `${fmtPobPct(dDps)} DPS`);
-        else if (nd.nodeId) subParts.push(`#${i + 1} PoB2 Rank`);
+        const badgeCls = isDpsLead && dDps > 0 ? "is-pink" : (dEhp > 0 ? "is-cyan" : "is-gold");
+        const subParts = [`${hops} pt${hops > 1 ? "s" : ""}`];
+        if (isDpsLead && Math.abs(perPtDps) >= 0.05) subParts.push(`${fmtPobPct(perPtDps)}/pt`);
+        else if (!isDpsLead && Math.abs(perPtEhp) >= 0.05) subParts.push(`${fmtPobPct(perPtEhp)}/pt`);
+        if (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05) subParts.push(isDpsLead ? `${fmtPobPct(dEhp)} eHP` : `${fmtPobPct(dDps)} ${dpsLbl}`);
         const emblemSvg = typeof icons.skillEmblem === "function"
           ? icons.skillEmblem(nd.name || nd.nodeType || "default")
           : `<span class="np-rank num">#${i + 1}</span>`;
-        const emblemBorder = badgeCls === "is-violet"
-          ? "rgba(192,132,252,0.44)"
-          : (badgeCls === "is-cyan" ? "rgba(79,209,255,0.44)" : "rgba(220,169,88,0.44)");
-        return `<div class="np-list-item omen-notable-card" tabindex="0" role="button" data-np-id="${escHtml(String(nd.nodeId || ""))}" data-np-name="${escHtml(nd.name || "")}" title="Click to locate on Passive Tree (or copy name if off-sector)">
-          <span class="omen-notable-icon ${badgeCls}">${emblemSvg}</span>
+        const pathAttr = Array.isArray(nd.pathNodeIds) ? nd.pathNodeIds.join(",") : "";
+        return `<div class="np-list-item omen-notable-card" tabindex="0" role="button" data-np-id="${escHtml(String(nd.nodeId || ""))}" data-np-name="${escHtml(nd.name || "")}" data-np-path="${escHtml(pathAttr)}" title="Hover to preview shortest path · Click to fly to node">
+          <span class="omen-notable-icon ${badgeCls === "is-pink" ? "is-violet" : badgeCls}">${emblemSvg}</span>
           <div class="omen-notable-info">
             <div class="omen-notable-name np-name">${escHtml(nd.name || `Node ${nd.nodeId}`)}</div>
             <div class="omen-notable-sub">${escHtml(subParts.join(" · "))}</div>
           </div>
           <span class="omen-dps-badge ${badgeCls} num">${escHtml(badgeTxt)}</span>
         </div>`;
-      }).join("")}</div>`;
+      }).join("");
+
+      let refundHtml = "";
+      if (Array.isArray(pobNodePowerRefunds) && pobNodePowerRefunds.length) {
+        const refCards = pobNodePowerRefunds.slice(0, 6).map(rc => {
+          const pts = Math.max(1, Number(rc.pointsFreed || 1));
+          const dDps = Number(rc.clearDpsPct || 0);
+          const dEhp = Number(rc.ehpPct || 0);
+          const impactTxt = Math.abs(dDps) >= Math.abs(dEhp)
+            ? `${fmtPobPct(dDps)} ${pobNodePowerIsMinion ? "Minion" : "DPS"}`
+            : `${fmtPobPct(dEhp)} eHP`;
+          const isLowImpact = Number(rc.lossPerPoint || 0) <= 0.75;
+          return `<div class="np-list-item omen-notable-card" tabindex="0" role="button" data-np-id="${escHtml(String(rc.nodeId || ""))}" data-np-name="${escHtml(rc.name || "")}" title="Click to locate allocated node on tree">
+            <span class="omen-notable-icon ${isLowImpact ? "is-red" : "is-gold"}">${ico("warn")}</span>
+            <div class="omen-notable-info">
+              <div class="omen-notable-name np-name">${escHtml(rc.name || `Node ${rc.nodeId}`)}</div>
+              <div class="omen-notable-sub">Frees ${pts} pt${pts > 1 ? "s" : ""} · ${escHtml(rc.nodeType || "Passive")}</div>
+            </div>
+            <span class="omen-dps-badge ${isLowImpact ? "is-red" : "is-gold"} num">${escHtml(impactTxt)}</span>
+          </div>`;
+        }).join("");
+        refundHtml = `
+          <div class="opt-section-hdr"><span>Consider Refunding (Lowest Impact)</span><span class="dim">${pobNodePowerRefunds.length}</span></div>
+          <div style="display:flex;flex-direction:column;gap:7px;">${refCards}</div>
+        `;
+      }
+
+      body = `
+        ${tipHtml}
+        <div class="opt-section-hdr"><span>Best Next Passives (Up to 5 Hops)</span><span class="dim">Value / pt</span></div>
+        <div style="display:flex;flex-direction:column;gap:7px;">${nextCardsHtml}</div>
+        ${refundHtml}
+      `;
     }
     el.innerHTML = hdr + body;
     const ms = document.getElementById("npModeSel");
@@ -3959,19 +4461,32 @@
     const rb = document.getElementById("npRefreshBtn");
     if (rb) rb.onclick = () => ensurePobNodePower(true);
     el.querySelectorAll(".np-list-item").forEach(row => {
+      const setPreview = (on) => {
+        if (!treeState.previewPathKeys) treeState.previewPathKeys = new Set();
+        treeState.previewPathKeys.clear();
+        if (on && row.dataset.npPath) {
+          for (const k of row.dataset.npPath.split(",")) {
+            if (k) treeState.previewPathKeys.add(k);
+          }
+        }
+        drawTree();
+      };
       const go = () => {
         const nid = row.dataset.npId;
         const nm = row.dataset.npName || "";
         const found = (liveTreeData && liveTreeData.nodes)
           ? (treeState.nodeByKey[nid] || liveTreeData.nodes.find(n => (n.name || "").toLowerCase() === nm.toLowerCase()))
           : null;
+        setPreview(true);
         if (found) {
           flyToNode(found);
           showToast(`Located ${found.name}`);
         } else if (nm) {
-          copyText(nm, `Copied "${nm}" (off-sector) — Ctrl+F in PoE 2's passive tree!`);
+          copyText(nm, `Copied "${nm}" — Ctrl+F in PoE 2's passive tree!`);
         }
       };
+      row.onmouseenter = () => setPreview(true);
+      row.onmouseleave = () => setPreview(false);
       row.onclick = go;
       row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
     });
@@ -3997,6 +4512,8 @@
         }
         pobNodePowerMap = nextMap;
         pobNodePowerNodes = res.power.nodes;
+        pobNodePowerRefunds = Array.isArray(res.power.refundCandidates) ? res.power.refundCandidates : [];
+        pobNodePowerIsMinion = Boolean(res.power.isMinionDps);
         pobNodePowerKey = reqKey;
         drawTree();
         if (state.activeTab === "overview") renderOverview();
@@ -5062,10 +5579,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.1"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.2"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.1" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.2" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -5105,7 +5622,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.1";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.2";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -9825,14 +10342,14 @@
             <span class="move-kicker">1 · Next Passive</span>
             <span class="pill pill-blue pill-xs num">${nodeCount} nodes</span>
           </div>
-          <div class="move-title">${escHtml(topNp ? `Top PoB2 Node: ${topNp.name}` : `${getActiveClassLabel()} Passive Tree`)}</div>
+          <div class="move-title">${escHtml(topNp ? `Best Next Node: ${topNp.name}` : `${getActiveClassLabel()} Passive Tree`)}</div>
           <div class="move-body">
             ${topNp
-              ? `<b>${fmtPobPct(topNp.clearDpsPct)} DPS · ${fmtPobPct(topNp.ehpPct)} eHP</b>${topNp.nodeType ? ` (${escHtml(topNp.nodeType)})` : ""}. Click <b>PoB2 Power</b> to inspect full ranked heatmap.`
-              : `Open the Passive Tree and toggle <b>PoB2 Power</b> to rank every reachable notable by exact DPS &amp; eHP gain.`}
+              ? `<b>${fmtPobPct(topNp.clearDpsPct)} ${pobNodePowerIsMinion ? "Minion DPS" : "DPS"} · ${fmtPobPct(topNp.ehpPct)} eHP</b> (${Math.max(1, Number(topNp.hops || 1))} pt${Number(topNp.hops || 1) > 1 ? "s" : ""}). Open <b>Optimize</b> to see best next nodes &amp; refund candidates, or set a <b>Target Build</b>.`
+              : `Open the Passive Tree to set a <b>Target Build</b> (Red refunds &amp; Pink path) or run <b>Optimize</b> for best next passives &amp; respecs.`}
           </div>
           <div class="move-actions">
-            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-brass">PoB2 Power</button>
+            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-brass">Optimize Tree</button>
             <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
           </div>
         </div>
@@ -12745,8 +13262,24 @@
   const syncTreeBtn = document.getElementById("syncTreeToLvlBtn");
   if (syncTreeBtn) syncTreeBtn.onclick = (e) => syncTreeToLevel(e.currentTarget);
 
-  // Synced 1:1 between canvas #toggleNodePowerBtn and sidebar Route (12) | PoB2 Power tabs!
+  // Decoupled Sidebar Inspector Tabs (Route / Target | Optimize) + Opt-In Canvas Tree Heatmap toggle!
   const toggleNpBtn = document.getElementById("toggleNodePowerBtn");
+  function setTreeHeatmapOn(on) {
+    treeState.showNodePower = !!on;
+    if (toggleNpBtn) {
+      toggleNpBtn.classList.toggle("btn-brass", treeState.showNodePower);
+      toggleNpBtn.classList.toggle("btn-ghost", !treeState.showNodePower);
+      toggleNpBtn.classList.toggle("is-on", treeState.showNodePower);
+      const lblSpan = toggleNpBtn.querySelector("span:last-child");
+      if (lblSpan) lblSpan.textContent = treeState.showNodePower ? "Heatmap ON" : "Tree Heatmap";
+    }
+    const pLeg = document.getElementById("powerLegendSpan");
+    if (pLeg) pLeg.style.display = treeState.showNodePower ? "inline" : "none";
+    if (treeState.showNodePower) {
+      ensurePobNodePower(false);
+    }
+    drawTree();
+  }
   function setInspectorTab(which) {
     const mode = which === "power" ? "power" : "route";
     const rD = document.getElementById("routeListDrawer");
@@ -12763,28 +13296,20 @@
       nB.classList.toggle("active", mode === "power");
       nB.setAttribute("aria-selected", String(mode === "power"));
     }
-    treeState.showNodePower = (mode === "power");
-    if (toggleNpBtn) {
-      toggleNpBtn.classList.toggle("btn-brass", treeState.showNodePower);
-      toggleNpBtn.classList.toggle("btn-ghost", !treeState.showNodePower);
-      toggleNpBtn.classList.toggle("is-on", treeState.showNodePower);
-      const lblSpan = toggleNpBtn.querySelector("span:last-child");
-      if (lblSpan) lblSpan.textContent = treeState.showNodePower ? "PoB2 Power ON" : "PoB2 Power";
-    }
-    const pLeg = document.getElementById("powerLegendSpan");
-    if (pLeg) pLeg.style.display = treeState.showNodePower ? "inline" : "none";
     if (mode === "power") {
       renderNodePowerList();
       ensurePobNodePower(false);
+    } else if (treeState.previewPathKeys) {
+      treeState.previewPathKeys.clear();
     }
     drawTree();
   }
   if (toggleNpBtn) {
     toggleNpBtn.onclick = () => {
-      const next = treeState.showNodePower ? "route" : "power";
-      setInspectorTab(next);
-      if (next === "power") {
-        showToast("PoB2 Passive Node Power heatmap ON — inspect top nodes on the right or hover the tree!");
+      const next = !treeState.showNodePower;
+      setTreeHeatmapOn(next);
+      if (next) {
+        showToast("Tree Heatmap ON — highlights best next passives (DPS/pt) on the tree.");
       }
     };
   }

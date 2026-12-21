@@ -901,9 +901,10 @@ select option { background: #11141c; color: var(--text); }
 .dot-gold { background: var(--gold-bright); box-shadow: 0 0 6px rgba(232, 197, 123, 0.62); }
 .dot-green { background: var(--sage); box-shadow: 0 0 7px var(--sage); }
 .dot-blue { background: var(--cyan); box-shadow: 0 0 6px rgba(91, 158, 230, 0.58); }
+.dot-pink { background: #e879c8; box-shadow: 0 0 7px rgba(232, 121, 200, 0.72); }
 .dot-red { background: var(--crimson); }
 .dot-sky { background: var(--magic); }
-.dot-power { background: var(--magenta); box-shadow: 0 0 7px rgba(157, 124, 224, 0.72); }
+.dot-power { background: #8fa8ff; box-shadow: 0 0 7px rgba(143, 168, 255, 0.72); }
 
 /* Right Floating Dark-Glass Passive Inspector */
 .tree-sidebar,
@@ -3903,6 +3904,65 @@ select option { background: #11141c; color: var(--text); }
   color: var(--gold-bright);
   box-shadow: 0 0 12px rgba(232, 197, 123, 0.14);
 }
+.omen-dps-badge.is-pink {
+  background: rgba(232, 121, 200, 0.16);
+  border-color: rgba(232, 121, 200, 0.44);
+  color: #f9cef0;
+  box-shadow: 0 0 12px rgba(232, 121, 200, 0.14);
+}
+.omen-dps-badge.is-red {
+  background: rgba(201, 74, 74, 0.18);
+  border-color: rgba(201, 74, 74, 0.44);
+  color: #fecaca;
+}
+.omen-notable-icon.is-red {
+  color: #f87171;
+  background: rgba(201, 74, 74, 0.15);
+  border-color: rgba(201, 74, 74, 0.38);
+}
+.pill-pink {
+  color: #f9cef0;
+  background: rgba(232, 121, 200, 0.16);
+  border: 1px solid rgba(232, 121, 200, 0.42);
+}
+.target-build-box {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: rgba(22, 13, 24, 0.88);
+  border: 1px solid rgba(232, 121, 200, 0.36);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.target-build-input {
+  width: 100%;
+  box-sizing: border-box;
+  background: rgba(8, 10, 15, 0.92);
+  border: 1px solid rgba(232, 121, 200, 0.32);
+  border-radius: 7px;
+  color: var(--text);
+  font-size: 11.5px;
+  padding: 7px 9px;
+  outline: none;
+}
+.target-build-input:focus {
+  border-color: #e879c8;
+  box-shadow: 0 0 0 2px rgba(232, 121, 200, 0.16);
+}
+.opt-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-2);
+  margin: 12px 0 6px;
+}
+.opt-section-hdr:first-child { margin-top: 2px; }
 
 /* Authentic PoE 2 Best Amulet Anoint Card with Distilled Emotion Chips */
 .omen-anoint-card {

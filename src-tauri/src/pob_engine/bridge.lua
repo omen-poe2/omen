@@ -561,6 +561,27 @@ local function extract_output_metrics(o, env)
     local totalDps = safe_num(o.TotalDPS, 0)
     local combinedDps = safe_num(o.CombinedDPS, totalDps)
     local fullDps = safe_num(o.FullDPS, combinedDps)
+    local isMinionDps = false
+    -- PoB2 writes Minion DPS under o.Minion (CalcPerform.lua:1441).
+    if type(o.Minion) == "table" then
+        local mTotal = safe_num(o.Minion.TotalDPS, 0)
+        local mComb = safe_num(o.Minion.CombinedDPS, mTotal)
+        if mComb <= 0 and mTotal > 0 then mComb = mTotal end
+        local mFull = safe_num(o.Minion.FullDPS, mComb)
+        if mComb > 0 then
+            local mainSkillIsMinion = false
+            if effectiveEnv and effectiveEnv.player and effectiveEnv.player.mainSkill
+                and effectiveEnv.player.mainSkill.minion then
+                mainSkillIsMinion = true
+            end
+            if mainSkillIsMinion or combinedDps <= 0 or (env == false and mComb > combinedDps) then
+                totalDps = (mTotal > 0) and mTotal or mComb
+                combinedDps = mComb
+                if mFull > fullDps then fullDps = mFull end
+                isMinionDps = true
+            end
+        end
+    end
     if combinedDps <= 0 and totalDps > 0 then combinedDps = totalDps end
     if fullDps <= 0 then fullDps = combinedDps end
 
@@ -753,6 +774,7 @@ local function extract_output_metrics(o, env)
         totalDps = round_n(totalDps, 1),
         combinedDps = round_n(combinedDps, 1),
         fullDps = round_n(fullDps, 1),
+        isMinionDps = isMinionDps,
         totalDotDps = round_n(o.TotalDotDPS, 1),
         averageHit = round_n(o.AverageDamage, 1),
         speed = round_n(o.Speed, 2),
@@ -3642,16 +3664,19 @@ function ARC_BRIDGE.compute_node_power(req)
     local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
     local curAsc = b.spec.curAscendClassName or ""
     local granted = (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.grantedPassives) or {}
+    local allocNodes = b.spec.allocNodes or {}
 
     local targetMap = {}
+    local pathById = {}
     local hasExplicit = false
     if type(req.nodeIds) == "table" and #req.nodeIds > 0 then
         hasExplicit = true
         for _, nid in ipairs(req.nodeIds) do
             local n = opt_num(nid)
             local node = n and b.spec.nodes[n]
-            if node and not b.spec.allocNodes[n] and not granted[n] then
+            if node and not allocNodes[n] and not granted[n] then
                 targetMap[n] = node
+                pathById[n] = { n }
             end
         end
     end
@@ -3661,48 +3686,112 @@ function ARC_BRIDGE.compute_node_power(req)
         for _, sid in ipairs(req.stringIds) do
             local nid = opt_str(sid) and strMap[sid]
             local node = nid and b.spec.nodes[nid]
-            if node and not b.spec.allocNodes[nid] and not granted[nid] then
+            if node and not allocNodes[nid] and not granted[nid] then
                 targetMap[nid] = node
+                pathById[nid] = { nid }
             end
         end
     end
 
-    -- Default: BFS 2 hops out from all currently allocated nodes (reachable upgrades!)
+    -- Default: Shortest-path BFS up to 5 hops out from all currently allocated nodes!
+    -- Includes all 1-2 hop nodes (for adjacent heatmap) + all Notables/Keystones up to 5 hops (for real DPS/pt upgrades).
     if not hasExplicit then
+        local visitedDist = {}
+        local parentOf = {}
         local frontier = {}
-        for nid, node in pairs(b.spec.allocNodes or {}) do
+        local frontierCount = 0
+        for nid, node in pairs(allocNodes) do
+            visitedDist[nid] = 0
             frontier[nid] = node
+            frontierCount = frontierCount + 1
         end
-        for hop = 1, 2 do
+        if frontierCount == 0 then
+            -- Fallback to class start if brand-new build has 0 allocated nodes
+            for nid, node in pairs(b.spec.nodes or {}) do
+                if node.type == "ClassStart" and node.classesStart then
+                    for _, clsName in ipairs(node.classesStart) do
+                        if clsName == b.spec.curClassName then
+                            visitedDist[nid] = 0
+                            frontier[nid] = node
+                            break
+                        end
+                    end
+                end
+            end
+        end
+
+        local maxHops = 5
+        for hop = 1, maxHops do
             local nextFrontier = {}
-            for _, fNode in pairs(frontier) do
+            for fNid, fNode in pairs(frontier) do
                 for _, linked in ipairs(fNode.linked or {}) do
                     local lnid = linked and linked.id
                     local specNode = lnid and b.spec.nodes[lnid]
-                    if specNode and not b.spec.allocNodes[lnid] and not granted[lnid] and not targetMap[lnid] then
+                    if specNode and not allocNodes[lnid] and not granted[lnid] and visitedDist[lnid] == nil then
                         local ascOk = (not specNode.ascendancyName) or (specNode.ascendancyName == curAsc)
                         if ascOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" and specNode.type ~= "Socket" then
-                            targetMap[lnid] = specNode
+                            visitedDist[lnid] = hop
+                            parentOf[lnid] = fNid
                             nextFrontier[lnid] = specNode
+                            if hop <= 2 or specNode.type == "Notable" or specNode.type == "Keystone" then
+                                targetMap[lnid] = specNode
+                            end
                         end
                     end
                 end
             end
             frontier = nextFrontier
         end
+
+        -- Reconstruct shortest unallocated path to each candidate
+        for nid, _ in pairs(targetMap) do
+            local rev = {}
+            local cur = nid
+            local guard = 0
+            while cur and (visitedDist[cur] or 0) > 0 and guard < 12 do
+                rev[#rev + 1] = cur
+                cur = parentOf[cur]
+                guard = guard + 1
+            end
+            local fwd = {}
+            for i = #rev, 1, -1 do
+                fwd[#fwd + 1] = rev[i]
+            end
+            pathById[nid] = fwd
+        end
     end
 
     local targets = {}
     for nid, node in pairs(targetMap) do
-        targets[#targets + 1] = { nid = nid, node = node }
+        local p = pathById[nid] or { nid }
+        local isMajor = (node.type == "Notable" or node.type == "Keystone") and 0 or 1
+        targets[#targets + 1] = { nid = nid, node = node, path = p, hops = math.max(1, #p), majorRank = isMajor }
     end
-    table.sort(targets, function(a, b2) return a.nid < b2.nid end)
+    table.sort(targets, function(a, b2)
+        if a.hops ~= b2.hops then
+            if a.hops == 1 or b2.hops == 1 then return a.hops < b2.hops end
+            if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+            return a.hops < b2.hops
+        end
+        if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+        return a.nid < b2.nid
+    end)
+    if not hasExplicit and #targets > 165 then
+        local trimmed = {}
+        for i = 1, 165 do trimmed[i] = targets[i] end
+        targets = trimmed
+    end
 
     local entries = {}
-    local maxScore = 0.001
+    local maxScorePerPt = 0.001
     for idxT, t in ipairs(targets) do
+        local addMap = {}
+        for _, pid in ipairs(t.path) do
+            local pn = b.spec.nodes[pid]
+            if pn then addMap[pn] = true end
+        end
         local okC, out = pcall(function()
-            return ARC_BRIDGE.state.calcFunc({ addNodes = { [t.node] = true } }, false)
+            return ARC_BRIDGE.state.calcFunc({ addNodes = addMap }, false)
         end)
         if idxT % 50 == 0 then
             collectgarbage("step", 50)
@@ -3714,7 +3803,13 @@ function ARC_BRIDGE.compute_node_power(req)
             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
             local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
-            if sc > maxScore then maxScore = sc end
+            local hops = t.hops
+            local scPerPt = sc / hops
+            if scPerPt > maxScorePerPt then maxScorePerPt = scPerPt end
+            local pathOut = {}
+            for _, pid in ipairs(t.path) do
+                pathOut[#pathOut + 1] = safe_u32(pid)
+            end
             entries[#entries + 1] = {
                 nodeId = safe_u32(t.nid),
                 stringId = tostring(t.node.stringId or ""),
@@ -3725,16 +3820,154 @@ function ARC_BRIDGE.compute_node_power(req)
                 worstMaxHitDelta = wDelta,
                 compositeScore = round_n(sc, 2),
                 normalizedPower = 0,
+                hops = safe_u32(hops),
+                dpsPerPoint = round_n(dPct / hops, 2),
+                ehpPerPoint = round_n(ePct / hops, 2),
+                scorePerPoint = round_n(scPerPt, 2),
+                pathNodeIds = pathOut,
             }
         end
     end
 
-    table.sort(entries, function(a, b2) return a.compositeScore > b2.compositeScore end)
+    table.sort(entries, function(a, b2)
+        if a.scorePerPoint ~= b2.scorePerPoint then
+            return a.scorePerPoint > b2.scorePerPoint
+        end
+        return a.compositeScore > b2.compositeScore
+    end)
     local outNodes = {}
     for i = 1, math.min(#entries, limit) do
         local e = entries[i]
-        e.normalizedPower = (e.compositeScore > 0 and maxScore > 0) and round_n(math.min(1.0, e.compositeScore / maxScore), 3) or 0
+        e.normalizedPower = (e.scorePerPoint > 0 and maxScorePerPt > 0) and round_n(math.min(1.0, e.scorePerPoint / maxScorePerPt), 3) or 0
         outNodes[i] = e
+    end
+
+    -- Refund / Respec Candidates: test removing removable allocated leaf nodes & dead-end notable branches (1-4 pts)
+    local refundCandidates = {}
+    if not hasExplicit then
+        local startIds = {}
+        local allocIds = {}
+        for nid, node in pairs(allocNodes) do
+            if not granted[nid] then
+                allocIds[#allocIds + 1] = nid
+                if node.type == "ClassStart" or node.type == "AscendClassStart" then
+                    startIds[#startIds + 1] = nid
+                end
+            end
+        end
+        if #startIds > 0 and #allocIds >= 4 then
+            local function disconnected_if_removed(skipId)
+                local seen = {}
+                local queue = {}
+                local qHead = 1
+                for _, sid in ipairs(startIds) do
+                    if sid ~= skipId then
+                        seen[sid] = true
+                        queue[#queue + 1] = sid
+                    end
+                end
+                while qHead <= #queue do
+                    local cid = queue[qHead]
+                    qHead = qHead + 1
+                    local cNode = allocNodes[cid]
+                    if cNode and cNode.linked then
+                        for _, linked in ipairs(cNode.linked) do
+                            local lnid = linked and linked.id
+                            if lnid and lnid ~= skipId and allocNodes[lnid] and not seen[lnid] then
+                                seen[lnid] = true
+                                queue[#queue + 1] = lnid
+                            end
+                        end
+                    end
+                end
+                local removed = {}
+                for _, aid in ipairs(allocIds) do
+                    local n = allocNodes[aid]
+                    if n and n.type ~= "ClassStart" and n.type ~= "AscendClassStart" and not seen[aid] then
+                        removed[#removed + 1] = aid
+                    end
+                end
+                return removed
+            end
+
+            local refWork = {}
+            local seenSig = {}
+            for _, aid in ipairs(allocIds) do
+                local n = allocNodes[aid]
+                if n and n.type ~= "ClassStart" and n.type ~= "AscendClassStart" and n.type ~= "Socket" then
+                    local removed = disconnected_if_removed(aid)
+                    if #removed >= 1 and #removed <= 4 then
+                        table.sort(removed)
+                        local sig = table.concat(removed, ",")
+                        if not seenSig[sig] then
+                            seenSig[sig] = true
+                            local isMajor = (n.type == "Notable" or n.type == "Keystone") and 0 or 1
+                            refWork[#refWork + 1] = {
+                                nid = aid,
+                                node = n,
+                                removed = removed,
+                                majorRank = isMajor,
+                            }
+                        end
+                    end
+                end
+            end
+
+            table.sort(refWork, function(a, b2)
+                if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+                if #a.removed ~= #b2.removed then return #a.removed > #b2.removed end
+                return a.nid < b2.nid
+            end)
+
+            local maxRefEval = math.min(#refWork, 36)
+            for i = 1, maxRefEval do
+                local rw = refWork[i]
+                local remMap = {}
+                local remOut = {}
+                for _, rid in ipairs(rw.removed) do
+                    local rn = allocNodes[rid] or b.spec.nodes[rid]
+                    if rn then remMap[rn] = true end
+                    remMap[rid] = true
+                    remOut[#remOut + 1] = safe_u32(rid)
+                end
+                local okR, outR = pcall(function()
+                    return ARC_BRIDGE.state.calcFunc({ removeNodes = remMap }, false)
+                end)
+                if okR and outR then
+                    local nm = extract_output_metrics(outR, false)
+                    local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+                    local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                    local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                    -- Loss is positive when removing hurts DPS/eHP; <= 0 means free/beneficial refund!
+                    local loss = -((dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit))
+                    local pts = math.max(1, #rw.removed)
+                    refundCandidates[#refundCandidates + 1] = {
+                        nodeId = safe_u32(rw.nid),
+                        stringId = tostring(rw.node.stringId or ""),
+                        name = rw.node.dn or ("Node " .. tostring(rw.nid)),
+                        nodeType = tostring(rw.node.type or "Normal"),
+                        pointsFreed = safe_u32(pts),
+                        clearDpsPct = dPct,
+                        ehpPct = ePct,
+                        compositeLoss = round_n(loss, 2),
+                        lossPerPoint = round_n(loss / pts, 2),
+                        removedNodeIds = remOut,
+                    }
+                end
+            end
+
+            table.sort(refundCandidates, function(a, b2)
+                if a.lossPerPoint ~= b2.lossPerPoint then
+                    return a.lossPerPoint < b2.lossPerPoint
+                end
+                return a.pointsFreed > b2.pointsFreed
+            end)
+            if #refundCandidates > 12 then
+                local topRef = {}
+                for i = 1, 12 do topRef[i] = refundCandidates[i] end
+                refundCandidates = topRef
+            end
+        end
     end
 
     collectgarbage("step", 200)
@@ -3742,6 +3975,8 @@ function ARC_BRIDGE.compute_node_power(req)
         mode = mode,
         evaluatedCount = #targets,
         nodes = outNodes,
+        refundCandidates = refundCandidates,
+        isMinionDps = baseM.isMinionDps and true or false,
         calcMs = safe_u32(GetTime() - t0),
     }
 end

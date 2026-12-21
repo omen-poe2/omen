@@ -150,11 +150,11 @@
               <select id="treeAscSelect" class="pob-cfg-select" style="display:none;max-width:152px;margin-left:4px;" aria-label="Select Ascendancy" title="Switch PoE 2 Ascendancy tree"></select>
             </div>
 
-            <!-- Top-Right PoB2 Power Violet Pill & Quick Controls -->
+            <!-- Top-Right Tree Heatmap Toggle & Quick Controls -->
             <div class="canvas-pob-tr">
               <button id="toggleWsBtn" class="btn btn-sm btn-ghost" type="button" title="Show Level 55+ Weapon Set branches" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Wep Sets</button>
               <button id="fitBuildBtn" class="btn btn-sm btn-ghost" type="button" title="Fit full build in view (F)" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Fit</button>
-              <button id="toggleNodePowerBtn" class="btn btn-sm btn-ghost omen-pob-pill" type="button" title="Shade reachable passive nodes by real PoB2 Δ% DPS &amp; Δ% eHP (synced 1:1 with sidebar)"><span class="omen-pill-dot" aria-hidden="true"></span><span>PoB2 Power</span></button>
+              <button id="toggleNodePowerBtn" class="btn btn-sm btn-ghost omen-pob-pill" type="button" title="Toggle passive tree heatmap — highlights highest-value next nodes (DPS/pt) on the tree"><span class="omen-pill-dot" aria-hidden="true"></span><span>Tree Heatmap</span></button>
             </div>
 
             <!-- Bottom-left Astrolabe Zoom & Recenter Controls -->
@@ -168,9 +168,9 @@
             <div class="canvas-legend-br">
               <span><span class="legend-dot dot-gold"></span>Allocated</span>
               <span><span class="legend-dot dot-green"></span>Next</span>
-              <span><span class="legend-dot dot-blue"></span>Guide Path</span>
-              <span id="powerLegendSpan" style="display:none;"><span class="legend-dot dot-power"></span>PoB2 Power</span>
-              <span id="refundLegendSpan" style="display:none;"><span class="legend-dot dot-red"></span>Refund (PoB2)</span>
+              <span><span class="legend-dot dot-pink"></span>Target Path</span>
+              <span id="powerLegendSpan" style="display:none;"><span class="legend-dot dot-power"></span>Heatmap</span>
+              <span id="refundLegendSpan" style="display:none;"><span class="legend-dot dot-red"></span>Refund</span>
               <span id="wsLegendSpan" style="display:none;">
                 <span class="legend-dot dot-red"></span>Set I &nbsp;
                 <span class="legend-dot dot-sky"></span>Set II
@@ -178,12 +178,12 @@
             </div>
           </div>
 
-          <!-- Right Inspector Rail (Top Tabs: Route (12) | PoB2 Power · Hero Ring · Cards · Anoint Footer) -->
+          <!-- Right Inspector Rail (Top Tabs: Route / Target | Optimize · Hero Ring · Cards · Anoint Footer) -->
           <aside class="tree-sidebar tree-inspector">
-            <!-- Top 2-Tab Bar (synced 1:1 with canvas PoB2 Power toggle) -->
+            <!-- Top 2-Tab Bar -->
             <div class="insp-mode-tabs tree-rail-top-tabs" role="tablist" aria-label="Passive Inspector Mode">
               <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button" role="tab" aria-selected="true">Route (12)</button>
-              <button id="toggleNodePowerListBtn" class="insp-mode-btn" type="button" role="tab" aria-selected="false" title="Top PoB2 ranked reachable passive nodes (synced with canvas PoB2 Power)">PoB2 Power</button>
+              <button id="toggleNodePowerListBtn" class="insp-mode-btn" type="button" role="tab" aria-selected="false" title="Best next passive nodes (DPS per point) &amp; lowest-impact refund candidates">Optimize</button>
             </div>
             <span id="roadmapLabel" style="display:none;">Build Route</span>
 

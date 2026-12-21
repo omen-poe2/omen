@@ -3361,4 +3361,164 @@ Item Level: 75
 
         handle.shutdown();
     }
+
+    #[test]
+    fn v702_minion_dps_and_tree_respec_optimizer() {
+        let handle = PoBEngineHandle::spawn(None);
+        handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("warm worker boot");
+
+        // 1. Minion Witch with Rattling Sceptre + Skeletal Arsonist must report positive Minion DPS
+        let mut gear = BTreeMap::new();
+        gear.insert(
+            "Weapon 1".to_string(),
+            r#"Item Class: Sceptres
+Rarity: Rare
+Mind Knell
+Rattling Sceptre
+--------
+Spirit: 100
+--------
+Requires: Level 48
+--------
+Item Level: 73
+--------
+Grants Skill: Level 16 Skeletal Warrior Minion
++124 to maximum Mana
++3 to Level of all Minion Skills
+Minions have 32% increased maximum Life"#
+                .to_string(),
+        );
+        let input = PobCharacterInput {
+            class_name: "Witch".to_string(),
+            ascendancy_name: "Infernalist".to_string(),
+            level: 55,
+            passive_node_ids: Vec::new(),
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            equipped_gear: gear,
+            skills: vec![PobSkillGroupInput {
+                label: "Skeletal Arsonist".to_string(),
+                role: "clear".to_string(),
+                enabled: true,
+                include_in_full_dps: true,
+                weapon_set: 0,
+                gems: vec![
+                    PobGemInput {
+                        name: "Skeletal Arsonist".to_string(),
+                        game_id: None,
+                        level: 14,
+                        quality: 0,
+                        enabled: true,
+                        count: 4,
+                    },
+                    PobGemInput {
+                        name: "Martial Tempo".to_string(),
+                        game_id: None,
+                        level: 1,
+                        quality: 0,
+                        enabled: true,
+                        count: 1,
+                    },
+                ],
+            }],
+            config: PobCombatConfig::default(),
+        };
+
+        let sheet = handle
+            .sync_character(input, true, Duration::from_secs(20))
+            .expect("Minion Witch sync_character must succeed");
+        assert!(
+            sheet.metrics.combined_dps > 10.0,
+            "Minion Witch must report positive Minion CombinedDPS (got {})",
+            sheet.metrics.combined_dps
+        );
+        assert!(
+            sheet.metrics.is_minion_dps,
+            "Minion Witch sheet must flag is_minion_dps = true"
+        );
+
+        let np_minion = handle
+            .compute_node_power(
+                PobNodePowerRequest {
+                    mode: "dps".to_string(),
+                    limit: Some(40),
+                    node_ids: Vec::new(),
+                    string_ids: Vec::new(),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("Minion compute_node_power must succeed");
+        assert!(np_minion.is_minion_dps, "NodePower must propagate is_minion_dps");
+        assert!(!np_minion.nodes.is_empty(), "Must discover reachable nodes up to 5 hops");
+        assert!(
+            np_minion.nodes.iter().any(|n| n.hops >= 2 && !n.path_node_ids.is_empty()),
+            "5-hop BFS must include multi-hop Notables with pathNodeIds"
+        );
+        assert!(
+            np_minion.nodes.iter().any(|n| n.clear_dps_pct > 0.5),
+            "Minion nodes near Witch start must yield positive Minion DPS gains!"
+        );
+
+        // 2. Build with allocated nodes must produce real refundCandidates (respec advisor)
+        let mut alloc_ids: Vec<u32> = Vec::new();
+        for n in np_minion.nodes.iter().take(3) {
+            for pid in &n.path_node_ids {
+                if !alloc_ids.contains(pid) {
+                    alloc_ids.push(*pid);
+                }
+            }
+        }
+        let input2 = PobCharacterInput {
+            class_name: "Witch".to_string(),
+            ascendancy_name: "Infernalist".to_string(),
+            level: 55,
+            passive_node_ids: alloc_ids,
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            equipped_gear: BTreeMap::new(),
+            skills: vec![PobSkillGroupInput {
+                label: "Skeletal Arsonist".to_string(),
+                role: "clear".to_string(),
+                enabled: true,
+                include_in_full_dps: true,
+                weapon_set: 0,
+                gems: vec![PobGemInput {
+                    name: "Skeletal Arsonist".to_string(),
+                    game_id: None,
+                    level: 14,
+                    quality: 0,
+                    enabled: true,
+                    count: 4,
+                }],
+            }],
+            config: PobCombatConfig::default(),
+        };
+        let _ = handle
+            .sync_character(input2, true, Duration::from_secs(20))
+            .expect("sync2");
+        let np2 = handle
+            .compute_node_power(
+                PobNodePowerRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(30),
+                    node_ids: Vec::new(),
+                    string_ids: Vec::new(),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("compute_node_power with allocated passives");
+        assert!(
+            !np2.refund_candidates.is_empty(),
+            "Must return real refundCandidates for allocated passive branches"
+        );
+        assert!(np2.refund_candidates[0].points_freed >= 1);
+
+        handle.shutdown();
+    }
 }

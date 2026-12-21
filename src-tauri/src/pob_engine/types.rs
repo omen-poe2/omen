@@ -186,6 +186,8 @@ pub struct PobOutputMetrics {
     pub total_dps: f64,
     pub combined_dps: f64,
     pub full_dps: f64,
+    #[serde(default)]
+    pub is_minion_dps: bool,
     pub total_dot_dps: f64,
     pub average_hit: f64,
     pub speed: f64,
@@ -817,6 +819,38 @@ pub struct PobNodePowerEntry {
     pub worst_max_hit_delta: i64,
     pub composite_score: f64,
     pub normalized_power: f64,
+    #[serde(default)]
+    pub hops: u32,
+    #[serde(default)]
+    pub dps_per_point: f64,
+    #[serde(default)]
+    pub ehp_per_point: f64,
+    #[serde(default)]
+    pub score_per_point: f64,
+    #[serde(default)]
+    pub path_node_ids: Vec<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PobRefundCandidate {
+    pub node_id: u32,
+    #[serde(default)]
+    pub string_id: String,
+    pub name: String,
+    pub node_type: String,
+    #[serde(default)]
+    pub points_freed: u32,
+    #[serde(default)]
+    pub clear_dps_pct: f64,
+    #[serde(default)]
+    pub ehp_pct: f64,
+    #[serde(default)]
+    pub composite_loss: f64,
+    #[serde(default)]
+    pub loss_per_point: f64,
+    #[serde(default)]
+    pub removed_node_ids: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -830,6 +864,10 @@ pub struct PobNodePowerResult {
     pub evaluated_count: u32,
     #[serde(default)]
     pub nodes: Vec<PobNodePowerEntry>,
+    #[serde(default)]
+    pub refund_candidates: Vec<PobRefundCandidate>,
+    #[serde(default)]
+    pub is_minion_dps: bool,
     #[serde(default)]
     pub calc_ms: u64,
     #[serde(default)]
