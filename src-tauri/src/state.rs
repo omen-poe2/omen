@@ -109,7 +109,7 @@ impl Default for CharacterState {
     fn default() -> Self {
         Self {
             name: String::new(),
-            class: "Mercenary".to_string(),
+            class: String::new(),
             level: 1,
             quest_passive_points: 0,
             weapon_set_points: 0,
@@ -779,14 +779,17 @@ impl AppRuntime {
             .unwrap_or_default();
 
         if let Some(ic) = imp_cls {
-            if !ic.trim().is_empty() && !is_merc_family_class(&ic) {
+            if !ic.trim().is_empty() {
+                if is_merc_family_class(&ic) {
+                    return "arc_v2_merc".to_string();
+                }
                 return "imported".to_string();
             }
         }
-        if !char_cls.trim().is_empty() && !is_merc_family_class(&char_cls) {
-            return "freeform".to_string();
+        if !char_cls.trim().is_empty() && is_merc_family_class(&char_cls) {
+            return "arc_v2_merc".to_string();
         }
-        "arc_v2_merc".to_string()
+        "freeform".to_string()
     }
 
     pub fn is_arc_merc_profile(&self) -> bool {
@@ -1491,7 +1494,10 @@ mod tests {
         assert!(snap.use_frenzy_charges);
         assert!(!snap.use_power_charges);
 
-        // 3. Guide reload: ARC Mercenary defaults to bundled guide; Freeform defaults to None
+        // 3. Guide reload: fresh universal Freeform defaults to None; explicit ARC Mercenary defaults to bundled guide
+        rt.reload_active_guide();
+        assert!(rt.active_guide_clone().is_none());
+        rt.config.write().unwrap().active_profile = Some("arc_v2_merc".to_string());
         rt.reload_active_guide();
         assert_eq!(
             rt.active_guide_clone().map(|g| g.id),

@@ -8223,7 +8223,7 @@ mod tests {
         assert!(!crate::log_parser::process_clipboard_text(&rt, "https://pobb.in/AbCdEf1234"));
         let sync_st = call_json(&router, Method::GET, "/api/sync/status", None).await;
         assert_eq!(sync_st["ok"], true);
-        assert_eq!(sync_st["activeProfile"], "arc_v2_merc");
+        assert_eq!(sync_st["activeProfile"], "freeform");
         assert_eq!(sync_st["clipboardPobCandidate"]["kind"], "url");
         assert_eq!(sync_st["clipboardPobCandidate"]["raw"], "https://pobb.in/AbCdEf1234");
         assert!(rt.live.read().unwrap().pob_import.is_none());
@@ -8987,9 +8987,9 @@ mod tests {
         });
         let router = build_router(rt.clone());
 
-        // 1. GET /api/state exposes activeProfile
+        // 1. GET /api/state exposes activeProfile (clean universal freeform on fresh install)
         let st = call_json(&router, Method::GET, "/api/state", None).await;
-        assert_eq!(st["activeProfile"], "arc_v2_merc");
+        assert_eq!(st["activeProfile"], "freeform");
 
         // 2. POST /api/action open_craft_lab queues into GET /api/actions
         let act_res = call_json(

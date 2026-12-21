@@ -119,37 +119,37 @@
     { key: "the grelwood", name: "The Grelwood (Act 1)", goal: "Talk to Una at Tree of Souls → Red Vale & Grim Tangle.", next: "Red Vale / Grim Tangle", boss: "Brambleghast", counter: "Kite melee swings." },
     { key: "the red vale", name: "The Red Vale (Act 1)", goal: "3 Obelisks of Rust → kill Rust King for Runed Spikes.", next: "Grelwood → Cemetery", boss: "The Rust King (Phys/Bleed)", counter: "Strafe spinning blades." },
     { key: "cemetery of the eternals", name: "Cemetery of the Eternals (Act 1)", goal: "Clear Mausoleum & Tomb → return to Lachlann.", next: "Hunting Grounds", boss: "Lachlann (Cold/Phys)", counter: "Sapphire Ring / Thawing Charm helps." },
-    { key: "mausoleum of the praetor", name: "Mausoleum of the Praetor (Act 1)", goal: "Kill Draven + Blood Basin for Varric's Reforging Bench.", next: "Tomb of the Consort", boss: "Draven (Phys/Fire)", counter: "Unlocks Crimson Copper Xbow crafting." },
+    { key: "mausoleum of the praetor", name: "Mausoleum of the Praetor (Act 1)", goal: "Kill Draven + Blood Basin for Varric's Reforging Bench.", next: "Tomb of the Consort", boss: "Draven (Phys/Fire)", counter: "Unlocks the Reforging Bench in town." },
     { key: "hunting grounds", name: "Hunting Grounds (Act 1)", goal: "Kill Crowbell (+2 Weapon Set Pts) & enter Freythorn.", next: "Freythorn → Ogham Farmlands", boss: "The Crowbell (Phys)", counter: "Don't skip Freythorn off the edge." },
-    { key: "freythorn", name: "Freythorn (Act 1 — Must Do)", goal: "3 Ritual Altars → King in the Mists → consume Gembloom Skull (+30 Spirit).", next: "Ogham Farmlands", boss: "King in the Mists (Chaos/Phys)", counter: "Unlocks +30 Spirit → turn on Herald of Thunder." },
-    { key: "ogham farmlands", name: "Ogham Farmlands (Act 1)", goal: "Find Una's Lute → return to Una (+2 Weapon Set Pts).", next: "Ogham Village", boss: "Vargir", counter: "Check vendors at Lvl 14 for Rapid Shot." },
+    { key: "freythorn", name: "Freythorn (Act 1 — Must Do)", goal: "3 Ritual Altars → King in the Mists → consume Gembloom Skull (+30 Spirit).", next: "Ogham Farmlands", boss: "King in the Mists (Chaos/Phys)", counter: "Unlocks +30 permanent Spirit for your first persistent buff." },
+    { key: "ogham farmlands", name: "Ogham Farmlands (Act 1)", goal: "Find Una's Lute → return to Una (+2 Weapon Set Pts).", next: "Ogham Village", boss: "Vargir", counter: "Check town vendors on level-up for weapon & boot upgrades." },
     { key: "ogham village", name: "Ogham Village (Act 1)", goal: "Renly's Smithing Tools (Salvage Bench) → kill Executioner.", next: "Manor Ramparts", boss: "The Executioner (Fire/Phys)", counter: "Roll through vertical slam; Ruby Ring helps." },
     { key: "ogham manor", name: "Ogham Manor (Act 1 Finale)", goal: "Floor 1: Candlemass (+20 Life) → Count Geonor.", next: "Act 2: Vastiri Outskirts", boss: "Count Geonor (Heavy Cold)", counter: "Equip Sapphire Ring + Thawing Charm; stay in fog circle." },
     { key: "vastiri outskirts", name: "Vastiri Outskirts (Act 2)", goal: "Kill Rathbreaker on cliff edge → Ardura Caravan.", next: "Ardura Caravan", boss: "Rathbreaker (Phys)", counter: "Stay off the cliff spear edge." },
-    { key: "traitor's passage", name: "Traitor's Passage (Act 2)", goal: "Kill Balbala → drops Barya for 1st Ascendancy (Sekhemas).", next: "Halani Gates", boss: "Balbala (Poison/Chaos)", counter: "Run Sekhemas at Lvl 22–26 for Gemling." },
+    { key: "traitor's passage", name: "Traitor's Passage (Act 2)", goal: "Kill Balbala → drops Barya for 1st Ascendancy (Trial of the Sekhemas).", next: "Halani Gates", boss: "Balbala (Poison/Chaos)", counter: "Run Trial of the Sekhemas at Lvl 22–26 for your 1st Ascendancy (2/8 pts)." },
     { key: "keth", name: "Keth (Act 2)", goal: "Kill Kabala (+2 Pts) & loot Kabala Clan Relic.", next: "Valley of the Titans", boss: "Kabala (Chaos/Poison)", counter: "Clear packs for the Clan Relic drop." },
-    { key: "valley of the titans", name: "Valley of the Titans (Act 2)", goal: "Place BOTH Clan Relics in Altar (+1 Charm Slot).", next: "Titan Grotto", boss: "Zalmarath (Fire/Phys)", counter: "Pick Kabala (+30% Charm Charges)." },
+    { key: "valley of the titans", name: "Valley of the Titans (Act 2)", goal: "Place BOTH Clan Relics in Altar (+1 Charm Slot).", next: "Titan Grotto", boss: "Zalmarath (Fire/Phys)", counter: "Pick Kabala (+30% Charm Charges) or Sun (+15% Mana Rec from Flasks)." },
     { key: "deshar", name: "Deshar (Act 2)", goal: "Loot Final Letter at tower base → Shambrin (+2 Pts).", next: "Spires of Deshar", boss: "Watchful Twins", counter: "Check outer tower bases." },
     { key: "spires of deshar", name: "The Spires of Deshar (Act 2)", goal: "Sisters of Garukhan Shrine (+10% Lightning Res) → Tor Gul.", next: "The Dreadnought", boss: "Tor Gul (Fire/Phys)", counter: "Grab +10% Light Res before Jamanra." },
     { key: "dreadnought", name: "The Dreadnought (Act 2 Finale)", goal: "Defeat Jamanra, the Abomination.", next: "Act 3: Sandswept Marsh", boss: "Jamanra (Heavy Lightning)", counter: "Equip Topaz Ring; hide behind Asala's shield in sandstorm." },
-    { key: "sandswept marsh", name: "Sandswept Marsh (Act 3)", goal: "Hanging Tree → guaranteed Lesser Jeweller's Orb (4-Link Rapid Shot).", next: "Ziggurat → Jungle Ruins", boss: "Rootdredge (Phys/Poison)", counter: "4-link Rapid Shot right away." },
+    { key: "sandswept marsh", name: "Sandswept Marsh (Act 3)", goal: "Hanging Tree → guaranteed Lesser Jeweller's Orb (4-Link your main skill).", next: "Ziggurat → Jungle Ruins", boss: "Rootdredge (Phys/Poison)", counter: "Upgrade your main damage skill to a 4-Link right away." },
     { key: "jungle ruins", name: "Jungle Ruins (Act 3)", goal: "Kill Mighty Silverfist (+2 Pts).", next: "Venom Crypts / Barrens", boss: "Silverfist (Heavy Phys)", counter: "Roll sideways on pillar slam." },
-    { key: "venom crypts", name: "The Venom Crypts (Act 3)", goal: "Corpse-snake Venom → Servi (permanent Venom Draught).", next: "Infested Barrens", boss: "Poison packs", counter: "Pick Stun Threshold or Mana Regen." },
-    { key: "chimeral wetlands", name: "Chimeral Wetlands (Act 3)", goal: "Kill Xyclucian → Chimeral Ultimatum (2nd Ascendancy, 4/8 pts).", next: "Jiquani's Machinarium", boss: "Xyclucian (Tri-Ele)", counter: "Grab Gemling points 3 & 4." },
+    { key: "venom crypts", name: "The Venom Crypts (Act 3)", goal: "Corpse-snake Venom → Servi (permanent Venom Draught).", next: "Infested Barrens", boss: "Poison packs", counter: "Pick Stun Threshold, Mana Regen, or All Attributes." },
+    { key: "chimeral wetlands", name: "Chimeral Wetlands (Act 3)", goal: "Kill Xyclucian → Chimeral Ultimatum (2nd Ascendancy, 4/8 pts).", next: "Jiquani's Machinarium", boss: "Xyclucian (Tri-Ele)", counter: "Run Trial of Chaos for Ascendancy points 3 & 4." },
     { key: "jiquani's machinarium", name: "Jiquani's Machinarium (Act 3)", goal: "Soul Cores + kill Blackjaw (+10% Fire Res).", next: "Jiquani's Sanctum", boss: "Blackjaw (Heavy Fire)", counter: "Ruby Ring; roll behind triple flame cleave." },
-    { key: "azak bog", name: "The Azak Bog (Act 3 — Must Do)", goal: "Kill Ignagduk → consume Gemrot Skull (+30 Spirit = 60 total).", next: "Matlan Waterways", boss: "Ignagduk (Heavy Fire)", counter: "Turn on Wind Dancer alongside Herald of Thunder." },
+    { key: "azak bog", name: "The Azak Bog (Act 3 — Must Do)", goal: "Kill Ignagduk → consume Gemrot Skull (+30 Spirit = 60 total).", next: "Matlan Waterways", boss: "Ignagduk (Heavy Fire)", counter: "Unlocks +30 permanent Spirit (60 total) for a 2nd Spirit buff or Meta gem." },
     { key: "utzaal", name: "Utzaal (Act 3)", goal: "Defeat Viper Napuatzi → Aggorat.", next: "Aggorat", boss: "Viper Napuatzi (Heavy Chaos)", counter: "Amethyst Ring/Charm + Move Speed for spear wall." },
     { key: "aggorat", name: "Aggorat (Act 3)", goal: "Sacrificial Heart → Blood Sacrifice Altar (+2 Pts).", next: "The Black Chambers", boss: "Vaal Goliaths", counter: "Do Blood Sacrifice before finishing Act 3." },
-    { key: "black chambers", name: "The Black Chambers (Act 3 Finale)", goal: "Defeat Doryani → Act 4 Kingsmarch.", next: "Act 4: Kingsmarch", boss: "Doryani (Fire/Light/Phys)", counter: "Galvanic → Shockburst Shards burst." },
+    { key: "black chambers", name: "The Black Chambers (Act 3 Finale)", goal: "Defeat Doryani → Act 4 Kingsmarch.", next: "Act 4: Kingsmarch", boss: "Doryani (Fire/Light/Phys)", counter: "Cap Fire/Lightning Res; dodge rotating laser beams." },
     { key: "singing caverns", name: "Singing Caverns (Act 4)", goal: "Ange's Hostile Takeover → Diamora → free Shoreline Hideout.", next: "Isle of Kin", boss: "Diamora (Cold/Phys)", counter: "Unlocks account-wide Hideout." },
-    { key: "isle of kin", name: "Isle of Kin (Act 4)", goal: "Blind Beast (+10% Light Res) + 2nd Lesser Jeweller's + Blank Greater Rune.", next: "Whakapanu Island", boss: "Blind Beast (Phys/Light)", counter: "Trade Blank Rune → Greater Rune of Alacrity." },
+    { key: "isle of kin", name: "Isle of Kin (Act 4)", goal: "Blind Beast (+10% Light Res) + 2nd Lesser Jeweller's + Blank Greater Rune.", next: "Whakapanu Island", boss: "Blind Beast (Phys/Light)", counter: "Upgrade a 2nd skill to 4-Link + socket a Greater Rune." },
     { key: "eye of hinekora", name: "Eye of Hinekora (Act 4)", goal: "Navali's Rest (+5% Max Mana) → Halls of the Dead.", next: "Halls of the Dead", boss: "Trial Guardians", counter: "Click the first Navali before leaving." },
     { key: "halls of the dead", name: "Halls of the Dead (Act 4)", goal: "3 Ancestral Tattoos + Yama The White (+2 Pts).", next: "Journey's End", boss: "Yama (Cold/Phys)", counter: "Tattoos can be respecced anytime." },
     { key: "the cisterns", name: "The Cisterns (Act 5)", goal: "Waterwheel Roach Nests → Mysterious Vial (+5% Max Life).", next: "Undercroft", boss: "Swarm Rares", counter: "Push all 3 Ele Res to 75%." },
     { key: "undercroft", name: "Undercroft (Act 5)", goal: "Talk to Rafe in Makeshift Prison (unlocks Blighted Crypt & Den).", next: "Plaza of Patrons", boss: "Lumerius later", counter: "Don't miss Rafe (+40 Spirit lead)." },
-    { key: "blighted crypt", name: "Blighted Crypt (Act 5 — Must Do)", goal: "Heart of the Blight → Gemcrust Skull (+40 Spirit = 100 total).", next: "Den of Pleasure", boss: "Blighted Revulsion (Chaos)", counter: "Run Herald + Wind Dancer + Clarity II + Cannibalism I (save Combat Frenzy for Lvl 58 Charge Regulation)." },
+    { key: "blighted crypt", name: "Blighted Crypt (Act 5 — Must Do)", goal: "Heart of the Blight → Gemcrust Skull (+40 Spirit = 100 total).", next: "Den of Pleasure", boss: "Blighted Revulsion (Chaos)", counter: "Completes +100 permanent campaign Spirit (enough for 100-Sp Meta/Archmage or multiple buffs)." },
     { key: "oriana's dream", name: "Oriana's Dream (Act 6)", goal: "Kill Oriana → wait ~30s for +2 Skill Book drop.", next: "Nexus of Nightmare", boss: "Oriana (Ele/Phys)", counter: "Don't portal out early." },
-    { key: "nexus of nightmare", name: "Nexus of Nightmare (Act 6 Finale)", goal: "Defeat The Beast → +2 Skill Book (24/24) → Endgame Atlas.", next: "Ziggurat Refuge", boss: "The Beast (All Elements)", counter: "75% Ele Res + Shockburst Shards melt." }
+    { key: "nexus of nightmare", name: "Nexus of Nightmare (Act 6 Finale)", goal: "Defeat The Beast → +2 Skill Book (24/24) → Endgame Atlas.", next: "Ziggurat Refuge", boss: "The Beast (All Elements)", counter: "Cap 75% Fire/Cold/Lightning Res before entering Maps." }
   ];
 
   const DEFAULT_STAGES = [
@@ -174,7 +174,7 @@
     { act: "Act 2", items: [
       { id: "a2_kabala", zone: "Keth", matchZones: ["keth"], task: "Kill Kabala → read Book", reward: "+2 Weapon Set Points" },
       { id: "a2_relics", zone: "Valley of the Titans", matchZones: ["valley of the titans"], task: "Place BOTH Clan Relics in Altar", reward: "+1 Charm Slot + Buff" },
-      { id: "a2_asc1", zone: "Trial of the Sekhemas", matchZones: ["trial of the sekhemas"], task: "Balbala's Barya → Gemling Legionnaire", reward: "1st Ascendancy (2/8)" },
+      { id: "a2_asc1", zone: "Trial of the Sekhemas", matchZones: ["trial of the sekhemas"], task: "Balbala's Barya → 1st Ascendancy", reward: "1st Ascendancy (2/8)" },
       { id: "a2_letter", zone: "Deshar", matchZones: ["deshar"], task: "Final Letter → Shambrin", reward: "+2 Weapon Set Points" },
       { id: "a2_spires", zone: "Spires of Deshar", matchZones: ["spires of deshar"], task: "Sisters of Garukhan Shrine", reward: "+10% Lightning Resistance" }
     ]},
@@ -344,7 +344,7 @@
   let state = {
     level: 1, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "overview", actFilter: "AUTO", hideDone: false,
     tradeBudget: "15ex", advisorView: "slots", advisorShowAllSlots: false, inspectorTab: "compare",
-    buildProfile: "arc_v2", coopArchetype: "minion_witch", onboardingDismissed: false,
+    buildProfile: "freeform", coopArchetype: "minion_witch", onboardingDismissed: false,
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
     allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0, freeformNodeIds: [],
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
@@ -362,7 +362,7 @@
   else if (state.advisorView === "runes" || state.advisorView === "anoints") { state.advisorView = "augments"; }
   if (!["slots", "market", "uniques", "augments"].includes(state.advisorView)) state.advisorView = "slots";
   if (!["compare", "price", "craft"].includes(state.inspectorTab)) state.inspectorTab = "compare";
-  if (!["arc_v2", "imported", "freeform"].includes(state.buildProfile) && !String(state.buildProfile || "").startsWith("guide:")) state.buildProfile = "arc_v2";
+  if (!["arc_v2", "imported", "freeform"].includes(state.buildProfile) && !String(state.buildProfile || "").startsWith("guide:")) state.buildProfile = "freeform";
   state.coopArchetype = normalizeCoopArchetypeKey(state.coopArchetype);
   if (!["overview", "tree", "skills", "gear"].includes(state.activeTab)) state.activeTab = "overview";
   if (state.actFilter === "ALL" && !rawSaved?.actFilterUserChosen) state.actFilter = "AUTO";
@@ -893,9 +893,11 @@
   }
   function getBaseSpiritCostForSkillName(skillName) {
     const lo = String(skillName || "").toLowerCase();
-    if (/cast on|blasphemy|blink|archmage|grim feast/.test(lo)) return 60;
+    // PoE 2 1.0: Meta triggers (Cast on Freeze/Shock/Crit/Dodge/Ignite/Minion Death/Elemental Ailment), Archmage, Trinity & Rhoa Mount are 100 Spirit!
+    if (/cast on|archmage|trinity|rhoa mount/.test(lo)) return 100;
+    if (/blasphemy|blink|grim feast|invocation|siphoning/.test(lo)) return 60;
     if (/virtuous barrier/.test(lo)) return 0;
-    if (/herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|lingering illusion|time of need|alchemist|magma barrier|arctic armour|barkskin|convalescence|elemental conflux|raging spirits|banner|withering presence|siphon elements/.test(lo)) return 30;
+    if (/herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|lingering illusion|time of need|alchemist|magma barrier|arctic armour|barkskin|convalescence|elemental conflux|raging spirits|banner|withering presence|siphon elements|mana remnants|grim/.test(lo)) return 30;
     return 0;
   }
   function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30) {
@@ -1506,9 +1508,11 @@
       || Object.values(treeState.ascNodesByName)[0]
       || [];
 
-    // Pre-partition edges once for 60 FPS canvas rendering (zero per-frame Set allocations!)
+    // Pre-partition edges & build full-atlas adjacency maps once for 60 FPS rendering & instant shortest-path auto-fill!
     treeState.mainEdges = [];
     treeState.ascEdgesByName = {};
+    treeState.mainAdj = {};
+    treeState.ascAdjByName = {};
     for (const e of (treeRes.edges || [])) {
       const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
       if (!na || !nb) continue;
@@ -1518,9 +1522,19 @@
         if (ascA && ascA === ascB) {
           if (!treeState.ascEdgesByName[ascA]) treeState.ascEdgesByName[ascA] = [];
           treeState.ascEdgesByName[ascA].push({ na, nb, e });
+          if (!treeState.ascAdjByName[ascA]) treeState.ascAdjByName[ascA] = {};
+          const aa = treeState.ascAdjByName[ascA];
+          if (!aa[e.a]) aa[e.a] = [];
+          if (!aa[e.b]) aa[e.b] = [];
+          aa[e.a].push(e.b);
+          aa[e.b].push(e.a);
         }
       } else {
         treeState.mainEdges.push({ na, nb, e });
+        if (!treeState.mainAdj[e.a]) treeState.mainAdj[e.a] = [];
+        if (!treeState.mainAdj[e.b]) treeState.mainAdj[e.b] = [];
+        treeState.mainAdj[e.a].push(e.b);
+        treeState.mainAdj[e.b].push(e.a);
       }
     }
 
@@ -1748,6 +1762,154 @@
     else fitNodesInView(liveTreeData.nodes.filter(n => !n.asc && n.build), 80, smooth);
   }
 
+  // v7.0.6: Universal 5,009-node Shortest-Path Auto-Fill & Disconnect Auto-Prune (works for Imported, Freeform, Target & Guide!)
+  function getActiveModeStartKeys(forMode = treeState.mode) {
+    const out = [];
+    if (!liveTreeData) return out;
+    if (forMode === "asc") {
+      const nodes = getActiveTreeNodes();
+      for (const n of nodes) if (n.kind === "ascStart") out.push(String(n.key));
+      return out;
+    }
+    const cls = String(
+      (pobImportState && pobImportState.className) ||
+      (pobSheet && pobSheet.className) ||
+      (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass) ||
+      (liveServerState && liveServerState.character && liveServerState.character.class) || ""
+    ).trim().toLowerCase();
+    const matched = [];
+    const allMainStarts = [];
+    for (const n of treeState.mainNodes) {
+      if (n.kind !== "classStart") continue;
+      allMainStarts.push(String(n.key));
+      if (cls && Array.isArray(n.classesStart) && n.classesStart.some(c => {
+        const cl = String(c || "").trim().toLowerCase();
+        return cl === cls || cls.includes(cl);
+      })) {
+        matched.push(String(n.key));
+      }
+    }
+    return matched.length ? matched : allMainStarts;
+  }
+
+  function computeUniversalShortestPath(targetNode, allocatedSet) {
+    if (!targetNode || !liveTreeData || targetNode.kind === "classStart" || targetNode.kind === "ascStart") return [];
+    const tKey = String(targetNode.key);
+    if (allocatedSet && allocatedSet.has(tKey)) return [];
+    const isAsc = Boolean(targetNode.asc);
+    const adj = isAsc
+      ? (treeState.ascAdjByName[resolveAscBucketName(targetNode.asc || getEffectiveSelectedAscName())] || {})
+      : (treeState.mainAdj || {});
+    if (!adj[tKey]) return [targetNode];
+
+    const seeds = [];
+    const seedSet = new Set();
+    const startKeys = getActiveModeStartKeys(isAsc ? "asc" : "main");
+    for (const sk of startKeys) {
+      if (adj[sk] && !seedSet.has(sk)) { seedSet.add(sk); seeds.push(sk); }
+    }
+    if (allocatedSet) {
+      for (const k of allocatedSet) {
+        const ks = String(k);
+        if (adj[ks] && !seedSet.has(ks)) { seedSet.add(ks); seeds.push(ks); }
+      }
+    }
+    if (!seeds.length) return [targetNode];
+
+    const preferSet = hasCustomTargetBuild()
+      ? targetBuildState.nodes
+      : null;
+    const isPreferred = (k) => {
+      if (preferSet && preferSet.has(k)) return true;
+      const nd = treeState.nodeByKey[k];
+      return Boolean(nd && nd.build);
+    };
+
+    const parent = Object.create(null);
+    const visited = new Set(seeds);
+    const queue = seeds.slice();
+    let head = 0;
+    let found = false;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      if (cur === tKey) { found = true; break; }
+      const nbrs = adj[cur];
+      if (!nbrs) continue;
+      // Tie-break equal-length shortest paths in favor of Target Build / Guide Pack nodes!
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 0; i < nbrs.length; i++) {
+          const nb = nbrs[i];
+          if (visited.has(nb)) continue;
+          const pref = isPreferred(nb);
+          if ((pass === 0) !== pref) continue;
+          const nbNode = treeState.nodeByKey[nb];
+          // Never path THROUGH a classStart/ascStart hub into another class's side of the tree
+          if (nb !== tKey && nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
+          visited.add(nb);
+          parent[nb] = cur;
+          if (nb === tKey) { found = true; break; }
+          queue.push(nb);
+        }
+        if (found) break;
+      }
+      if (found) break;
+    }
+    if (!found) return [targetNode];
+    const path = [];
+    let walk = tKey;
+    while (walk && parent[walk] !== undefined) {
+      const nObj = treeState.nodeByKey[walk];
+      if (nObj && nObj.kind !== "classStart" && nObj.kind !== "ascStart" && !(allocatedSet && allocatedSet.has(walk))) {
+        path.push(nObj);
+      }
+      walk = parent[walk];
+    }
+    path.reverse();
+    return path.length ? path : [targetNode];
+  }
+
+  function pruneDisconnectedUniversal(allocatedSet, forMode = treeState.mode) {
+    if (!allocatedSet || !allocatedSet.size || !liveTreeData) return 0;
+    const isAsc = forMode === "asc";
+    const adj = isAsc
+      ? (treeState.ascAdjByName[resolveAscBucketName(getEffectiveSelectedAscName())] || {})
+      : (treeState.mainAdj || {});
+    const modeKeys = new Set();
+    const activeNodes = isAsc ? getActiveTreeNodes() : treeState.mainNodes;
+    for (const n of activeNodes) {
+      if (n && n.key && n.kind !== "classStart" && n.kind !== "ascStart") modeKeys.add(String(n.key));
+    }
+    const startSeeds = [];
+    for (const n of activeNodes) {
+      if (n && (n.kind === "classStart" || n.kind === "ascStart")) startSeeds.push(String(n.key));
+    }
+    if (!startSeeds.length) return 0;
+    const reachable = new Set(startSeeds);
+    const q = startSeeds.slice();
+    let head = 0;
+    while (head < q.length) {
+      const cur = q[head++];
+      const nbrs = adj[cur];
+      if (!nbrs) continue;
+      for (let i = 0; i < nbrs.length; i++) {
+        const nb = nbrs[i];
+        if (!reachable.has(nb) && modeKeys.has(nb) && allocatedSet.has(nb)) {
+          reachable.add(nb);
+          q.push(nb);
+        }
+      }
+    }
+    // Only prune if at least 1 start-connected node remains OR all remaining nodes in this mode became isolated
+    let pruned = 0;
+    for (const k of [...allocatedSet]) {
+      if (modeKeys.has(k) && !reachable.has(k)) {
+        allocatedSet.delete(k);
+        pruned++;
+      }
+    }
+    return pruned;
+  }
+
   function fitBuildNodes(smooth = true) {
     if (!liveTreeData) return;
     treeState.focusedStepIdx = null;
@@ -1766,7 +1928,11 @@
       );
       if (!ns.length) ns = getActiveTreeNodes();
     } else if (!hasActiveTreeGuide()) {
-      ns = getActiveTreeNodes();
+      const fSet = getFreeformNodeSet();
+      ns = fSet.size
+        ? treeState.mainNodes.filter(n => fSet.has(String(n.key)))
+        : treeState.mainNodes.filter(n => n.kind === "classStart");
+      if (!ns.length) ns = getActiveTreeNodes();
     } else {
       ns = treeState.mainNodes.filter(n => n.build && !n.build.isAsc && (treeState.showWeaponSets || n.build.weaponSet === 0));
     }
@@ -2201,12 +2367,19 @@
     const viewMaxY = treeState.camY + halfH;
     const lowZoomLod = treeState.zoom < 0.09;
 
-    // Hover shortest-path preview when hovering an unallocated build node (active step guide)
+    // Universal shortest-path hover preview when hovering ANY unallocated passive node (Imported, Freeform, Target & Guide!)
     const hoverPathKeys = new Set();
-    if (treeState.mode === "main" && !pobImportState && hasActiveTreeGuide() && treeState.hoverNode && treeState.hoverNode.build &&
-        !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0 &&
-        !getAllocatedOrderSet().has(treeState.hoverNode.build.order)) {
-      for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
+    if (treeState.hoverNode && treeState.hoverNode.kind !== "classStart" && treeState.hoverNode.kind !== "ascStart") {
+      const hnState = getNodeState(treeState.hoverNode, frameCtx);
+      if (hnState !== "allocated" && hnState !== "refund" && hnState !== "start") {
+        if (!pobImportState && hasActiveTreeGuide() && treeState.mode === "main" && treeState.hoverNode.build &&
+            !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0) {
+          for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
+        } else if (pobImportState || !hasActiveTreeGuide()) {
+          const curAllocSet = getCurrentAllocatedKeySet();
+          for (const pn of computeUniversalShortestPath(treeState.hoverNode, curAllocSet)) hoverPathKeys.add(pn.key);
+        }
+      }
     }
 
     // 0. Subtle PoE 2 Constellation Cluster Orbit Hairlines (complements engraved brass Astrolabe backdrop!)
@@ -4171,12 +4344,28 @@
           meta += `<div class="tt-hint">Click to mark Ascendancy spent up to #${node.build.order}</div>`;
         }
       } else if (pobImportState) {
-        meta += `<div class="tt-hint">Click to toggle this node live in your PoB2 imported tree</div>`;
+        const isAllocPob = pobImportState.nodes.has(node.key);
+        if (isAllocPob) {
+          meta += `<div class="tt-hint">Click to unallocate (auto-prunes disconnected branch · syncs to PoB2)</div>`;
+        } else {
+          const uPath = computeUniversalShortestPath(node, pobImportState.nodes);
+          const extra = Math.max(0, uPath.length - 1);
+          meta += `<div class="tt-hint">Click to allocate${extra > 0 ? ` (+${extra} path node${extra > 1 ? "s" : ""} automatically)` : ""} · syncs to PoB2</div>`;
+        }
       }
     } else if (node.kind !== "classStart" && node.kind !== "ascStart") {
-      const isAllocFree = (pobImportState && pobImportState.nodes && pobImportState.nodes.has(node.key)) || (!hasActiveTreeGuide() && getFreeformNodeSet().has(String(node.key)));
-      if (pobImportState || !hasActiveTreeGuide()) {
-        meta += `<div class="tt-hint">${isAllocFree ? "Click to unallocate (syncs live to PoB2)" : "Click to allocate on atlas (syncs live to PoB2)"}</div>`;
+      const curSet = (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0)
+        ? pobImportState.nodes
+        : (!hasActiveTreeGuide() ? getFreeformNodeSet() : null);
+      if (curSet) {
+        const isAllocFree = curSet.has(String(node.key));
+        if (isAllocFree) {
+          meta += `<div class="tt-hint">Click to unallocate (auto-prunes disconnected branch · syncs to PoB2)</div>`;
+        } else {
+          const uPath = computeUniversalShortestPath(node, curSet);
+          const extra = Math.max(0, uPath.length - 1);
+          meta += `<div class="tt-hint">Click to allocate${extra > 0 ? ` (+${extra} path node${extra > 1 ? "s" : ""} automatically)` : ""} · syncs to PoB2</div>`;
+        }
       }
     }
     document.getElementById("ttBody").innerHTML = (statsHtml || `<div class="dim">Passive Node</div>`) + meta;
@@ -4231,28 +4420,60 @@
       const hit = findNodeAtScreen(e.clientX - r.left, e.clientY - r.top);
       if (hit && hit.kind !== "classStart" && hit.kind !== "ascStart") {
         if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
-          // Phase 0 Fix #3: Imported tree users can toggle ANY passive node on the 5,009-node atlas live!
+          // v7.0.6: Full shortest-path auto-fill on allocate & auto-prune disconnected branch on unallocate!
           const keyStr = String(hit.key);
+          const hitMode = hit.asc ? "asc" : "main";
           const removing = pobImportState.nodes.has(keyStr);
-          if (removing) pobImportState.nodes.delete(keyStr);
-          else pobImportState.nodes.add(keyStr);
-          state.freeformNodeIds = [...pobImportState.nodes];
-          lastTreeDirectiveSig = "";
-          spawnRipple(hit, removing ? "#5b9ee6" : "#e8c57b");
-          saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
-          showToast(`${removing ? "Removed" : "Allocated"} ${hit.name || `Node #${keyStr}`} · ${pobImportState.nodes.size} pts (syncing to PoB2)`);
+          if (removing) {
+            pobImportState.nodes.delete(keyStr);
+            const pruned = pruneDisconnectedUniversal(pobImportState.nodes, hitMode);
+            state.freeformNodeIds = [...pobImportState.nodes];
+            lastTreeDirectiveSig = "";
+            spawnRipple(hit, "#5b9ee6");
+            saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
+            showToast(`Removed ${hit.name || `Node #${keyStr}`}${pruned > 0 ? ` (+${pruned} disconnected)` : ""} · ${pobImportState.nodes.size} pts`);
+          } else {
+            const path = computeUniversalShortestPath(hit, pobImportState.nodes);
+            let added = 0;
+            for (const pn of path) {
+              const pk = String(pn.key);
+              if (!pobImportState.nodes.has(pk)) { pobImportState.nodes.add(pk); added++; }
+            }
+            if (!added) { pobImportState.nodes.add(keyStr); added = 1; }
+            state.freeformNodeIds = [...pobImportState.nodes];
+            lastTreeDirectiveSig = "";
+            spawnRipple(hit, "#e8c57b");
+            saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
+            showToast(`Allocated ${hit.name || `Node #${keyStr}`}${added > 1 ? ` (+${added - 1} path node${added - 1 > 1 ? "s" : ""})` : ""} · ${pobImportState.nodes.size} pts`);
+          }
         } else if (!hasActiveTreeGuide()) {
-          // Phase 0 Fix #3: Freeform / Multi-Class users can click ANY passive node on the 5,009-node atlas!
+          // v7.0.6: Universal Freeform shortest-path auto-fill & disconnect auto-prune on all 5,009 PoE 2 passives!
           const keyStr = String(hit.key);
+          const hitMode = hit.asc ? "asc" : "main";
           const fSet = getFreeformNodeSet();
           const removing = fSet.has(keyStr);
-          if (removing) fSet.delete(keyStr);
-          else fSet.add(keyStr);
-          state.freeformNodeIds = [...fSet];
-          lastTreeDirectiveSig = "";
-          spawnRipple(hit, removing ? "#5b9ee6" : "#e8c57b");
-          saveState(); updateTreeDirective(true); drawTree(); renderOverview(); syncHud(); schedulePobResync(220);
-          showToast(`${removing ? "Removed" : "Allocated"} ${hit.name || `Node #${keyStr}`} · ${state.freeformNodeIds.length} pts (syncing to PoB2)`);
+          if (removing) {
+            fSet.delete(keyStr);
+            const pruned = pruneDisconnectedUniversal(fSet, hitMode);
+            state.freeformNodeIds = [...fSet];
+            lastTreeDirectiveSig = "";
+            spawnRipple(hit, "#5b9ee6");
+            saveState(); updateTreeDirective(true); drawTree(); renderOverview(); syncHud(); schedulePobResync(220);
+            showToast(`Removed ${hit.name || `Node #${keyStr}`}${pruned > 0 ? ` (+${pruned} disconnected)` : ""} · ${state.freeformNodeIds.length} pts`);
+          } else {
+            const path = computeUniversalShortestPath(hit, fSet);
+            let added = 0;
+            for (const pn of path) {
+              const pk = String(pn.key);
+              if (!fSet.has(pk)) { fSet.add(pk); added++; }
+            }
+            if (!added) { fSet.add(keyStr); added = 1; }
+            state.freeformNodeIds = [...fSet];
+            lastTreeDirectiveSig = "";
+            spawnRipple(hit, "#e8c57b");
+            saveState(); updateTreeDirective(true); drawTree(); renderOverview(); syncHud(); schedulePobResync(220);
+            showToast(`Allocated ${hit.name || `Node #${keyStr}`}${added > 1 ? ` (+${added - 1} path node${added - 1 > 1 ? "s" : ""})` : ""} · ${state.freeformNodeIds.length} pts`);
+          }
         } else if (hit.build) {
           if (hit.build.isAsc) {
             const togglingOff = state.ascAllocatedCount === hit.build.order;
@@ -4495,10 +4716,10 @@
     const tags = [];
     let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
     let skillLvlTag = "";
-    const skillLvlM = cleanRaw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)?\s*Skills/i);
+    const skillLvlM = cleanRaw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all ((?:(?:Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)\s+){0,2})Skills/i);
     if (skillLvlM) {
       projLvls = Number(skillLvlM[1]);
-      const kindLbl = skillLvlM[2] ? `${skillLvlM[2]} ` : "";
+      const kindLbl = skillLvlM[2] ? `${skillLvlM[2].trim()} ` : "";
       skillLvlTag = `+${projLvls} ${kindLbl}Skills`;
       tags.push(skillLvlTag);
     }
@@ -4516,12 +4737,27 @@
     }
     for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
     if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
+    let castSpeed = 0, spellDmg = 0, extraEleDmg = 0, flatEs = 0, maxMana = 0;
+    for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Cast Speed/gi)) castSpeed += Number(m[1]);
+    if (castSpeed) tags.push(`${castSpeed}% Cast Speed`);
+    for (const m of playerCleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Spell|Cold|Fire|Lightning|Chaos|Elemental) Damage/gi)) spellDmg += Number(m[1]);
+    if (spellDmg) tags.push(`+${spellDmg}% Spell/Ele Dmg`);
+    for (const m of playerCleanRaw.matchAll(/Gain (\d+)(?:\([^)]*\))?%\s+of Damage as Extra (?:Cold|Fire|Lightning|Chaos)/gi)) extraEleDmg += Number(m[1]);
+    if (extraEleDmg) tags.push(`+${extraEleDmg}% Extra Ele`);
     for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
     const baseSpiritM = decodedRaw.match(/^Spirit:\s*(\d+)/im);
     if (baseSpiritM && !spirit) spirit = Number(baseSpiritM[1]);
     if (spirit) tags.push(`+${spirit} Spirit`);
     for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
     if (life) tags.push(`+${life} Life`);
+    const baseEsM = decodedRaw.match(/^Energy Shield:\s*(\d+)/im);
+    if (baseEsM) flatEs = Number(baseEsM[1]);
+    else {
+      for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Energy Shield/gi)) flatEs += Number(m[1]);
+    }
+    if (flatEs >= 20) tags.push(`${flatEs} ES`);
+    for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Mana/gi)) maxMana += Number(m[1]);
+    if (maxMana >= 25) tags.push(`+${maxMana} Mana`);
     for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
     for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
     for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
@@ -5977,10 +6213,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.5"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.6"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.5" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.6" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6020,7 +6256,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.5";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.6";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -10088,20 +10324,20 @@
     const spInfo = getStrictSpiritInfo(pobSheet);
     const hasPobImport = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
 
-    // 1. Optional First-Run Onboarding Card (Phase 0 Fix #1: True Multi-Class Onboarding & OAuth Polish!)
+    // 1. Clean Multi-Class Welcome Card (zero Mercenary preloading, zero developer jargon!)
     if (onbEl) {
       const showOnb = !state.onboardingDismissed && sum.equippedCount === 0 && !hasPobImport;
       if (showOnb) {
         const logOk = !!(liveStatusInfo && liveStatusInfo.clientLogFound);
         const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
         const oauthConfigured = !!(oauthStatusData && oauthStatusData.configured);
-        const curProf = state.buildProfile || "arc_v2";
+        const curProf = state.buildProfile || "freeform";
         onbEl.style.display = "block";
         onbEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:10px;">
             <div class="onboarding-row">
               <div>
-                <div style="font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:-0.015em;color:var(--gold-bright);">Welcome to Omen — Choose Your PoE 2 Setup</div>
+                <div style="font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:-0.015em;color:var(--gold-bright);">Welcome to Omen — Import Your PoE 2 Character</div>
                 <div class="onboarding-checks">
                   <span class="pill ${logOk ? "pill-green" : "pill-amber"} pill-xs">${logOk ? `${ico("check")} Client.txt Live` : `${ico("warn")} Locate Client.txt`}</span>
                   <span class="pill ${pobOk ? "pill-green" : "pill-amber"} pill-xs">${pobOk ? `${ico("check")} PoB2 Engine Ready` : `${ico("clock")} PoB2 Warming Up`}</span>
@@ -10111,32 +10347,20 @@
               <button id="onbDismissBtn" type="button" class="btn btn-sm btn-ghost">Dismiss</button>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">1. Profile:</span>
-              <button id="onbPickFreeformBtn" type="button" class="btn btn-sm ${curProf === "freeform" ? "btn-brass" : ""}">Any Class — PoB2 / Freeform</button>
-              <button id="onbPickArcBtn" type="button" class="btn btn-sm ${curProf === "arc_v2" && !isCustomGuidePackActive() ? "btn-brass" : ""}">ARC v2.0 Gemling Guide</button>
-              <button id="onbImportGuideBtn" type="button" class="btn btn-sm btn-ghost">Import .guide.json</button>
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">2. Sync Gear &amp; Tree:</span>
+              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">1. Your Character:</span>
               ${oauthConfigured
                 ? `<button id="onbOauthBtn" type="button" class="btn btn-sm btn-brass">Connect Path of Exile</button>
-                   <button id="onbPastePobBtn" type="button" class="btn btn-sm">Paste PoB2 Link</button>
+                   <button id="onbPastePobBtn" type="button" class="btn btn-sm">Paste PoB2 Code / URL</button>
                    <button id="onbSweepBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>`
-                : `<button id="onbPastePobBtn" type="button" class="btn btn-sm btn-brass">Paste PoB2 Link / Code</button>
-                   <button id="onbSweepBtn" type="button" class="btn btn-sm btn-brass">Start F6 Gear Sweep</button>`}
+                : `<button id="onbPastePobBtn" type="button" class="btn btn-sm btn-brass">Paste PoB2 Code / URL</button>
+                   <button id="onbSweepBtn" type="button" class="btn btn-sm">Start F6 Gear Sweep</button>`}
             </div>
-            ${!oauthConfigured ? `
-              <details class="oauth-config-details" style="margin-top:0;">
-                <summary>Developer: Configure GGG OAuth Client ID ▾</summary>
-                <div class="dim" style="font-size:10.5px;margin-top:5px;">
-                  Register an official public PKCE Client ID with GGG (never spoof <code>pob</code>) to unlock 1-click OAuth character sync.
-                </div>
-                <div style="display:flex;gap:6px;margin-top:6px;">
-                  <input id="onbOauthCidInput" type="text" style="flex:1;padding:4px 7px;font-size:11.5px;font-family:var(--mono);" placeholder="Registered GGG OAuth client_id…" autocomplete="off" spellcheck="false" />
-                  <button id="onbOauthCidSaveBtn" type="button" class="btn btn-sm btn-brass">Save</button>
-                </div>
-              </details>
-            ` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">2. Following a Build Guide? (Optional):</span>
+              <button id="onbImportGuideBtn" type="button" class="btn btn-sm">Load .guide.json</button>
+              <button id="onbPickFreeformBtn" type="button" class="btn btn-sm ${curProf === "freeform" ? "btn-brass" : "btn-ghost"}">Freeform (Any Class)</button>
+              <button id="onbPickArcBtn" type="button" class="btn btn-sm ${curProf === "arc_v2" && !isCustomGuidePackActive() ? "btn-brass" : "btn-ghost"}">ARC v2.0 Gemling Guide</button>
+            </div>
           </div>
         `;
         const pfBtn = document.getElementById("onbPickFreeformBtn");
@@ -10156,30 +10380,6 @@
         };
         const b4 = document.getElementById("onbDismissBtn");
         if (b4) b4.onclick = () => { state.onboardingDismissed = true; saveState(); renderOverview(); };
-        const cidBtn = document.getElementById("onbOauthCidSaveBtn");
-        if (cidBtn) {
-          cidBtn.onclick = async () => {
-            const inp = document.getElementById("onbOauthCidInput");
-            const cid = inp ? inp.value.trim() : "";
-            if (!cid) { showToast("Enter your registered GGG OAuth Client ID first."); return; }
-            if (/^(pob|pathofbuilding|path-of-building)$/i.test(cid)) {
-              showToast("Refused: never spoof third-party client_id 'pob'.");
-              return;
-            }
-            const res = await apiFetch("/api/oauth/config", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ clientId: cid })
-            }).then(r => r.json()).catch(() => null);
-            if (res && res.ok) {
-              showToast("Saved GGG OAuth Client ID!");
-              await fetchOAuthStatus(false);
-              renderOverview();
-            } else {
-              showToast((res && res.error) || "Could not save Client ID");
-            }
-          };
-        }
       } else {
         onbEl.style.display = "none";
       }
@@ -10798,7 +10998,9 @@
     // --- Move Card 2: Next Gem / Mana Fix ---
     let move2Html = "";
     let dueUpgradeItem = null;
-    if (manaInfo && manaInfo.starving) {
+    const isSpellCaster = /sorceress|stormweaver|chronomancer|witch|blood mage|lich/i.test(getActiveClassLabel());
+    const severeManaStarve = Boolean(manaInfo && manaInfo.starving && (!isSpellCaster || (oomSec !== null && oomSec < 6.0) || manaInfo.net < -35));
+    if (severeManaStarve) {
       const swapTier = effLvl >= 45 ? "Efficiency II" : "Efficiency I";
       const swapPct = effLvl >= 45 ? "-40%" : "-30%";
       const ovGroups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills : []);
@@ -10806,22 +11008,24 @@
         || ovGroups.find(g => g.enabled !== false && g.role === "clear")
         || ovGroups[0];
       const ovClearGems = (ovClearGrp && Array.isArray(ovClearGrp.gems)) ? ovClearGrp.gems : [];
-      const ovHasEleArm = ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+      const ovHasEleArm = !isSpellCaster && ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
       const ovSwapBody = ovHasEleArm
         ? `Swap Elemental Armament in-place for <b>${escHtml(swapTier)} (${swapPct} cost)</b>!`
-        : `Socket <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`;
+        : (isSpellCaster
+          ? `Consider <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>, Arcane Surge, or Mana Regen on rings/amulet if your Mana Flask can't keep up.`
+          : `Socket <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`);
       const ovSwapBtnLabel = ovHasEleArm
         ? `Swap Ele Armament → ${swapTier}`
         : `Socket ${swapTier} on ${clearSkillLabel}`;
       move2Html = `
-        <div class="move-card move-urgent">
+        <div class="move-card ${isSpellCaster ? "move-warn" : "move-urgent"}">
           <div class="move-top">
-            <span class="move-kicker">2 · Boss Mana Fix</span>
-            <span class="pill pill-red pill-xs num">OOM ${manaInfo.net.toFixed(1)}/s</span>
+            <span class="move-kicker">2 · ${isSpellCaster ? "Mana Sustain Note" : "Boss Mana Fix"}</span>
+            <span class="pill ${isSpellCaster ? "pill-amber" : "pill-red"} pill-xs num">OOM ${manaInfo.net.toFixed(1)}/s</span>
           </div>
-          <div class="move-title">Boss Mana Starvation Detected!</div>
+          <div class="move-title">${isSpellCaster ? "High Mana Burn During Chain-Casting" : "Boss Mana Starvation Detected!"}</div>
           <div class="move-body">
-            <b>${escHtml(clearSkillLabel)}</b> burns <b>${manaInfo.burn.toFixed(1)}/s</b> vs <b>${manaInfo.rec.toFixed(1)}/s</b> boss recovery (Regen + Leech). ${ovSwapBody}
+            <b>${escHtml(clearSkillLabel)}</b> burns <b>${manaInfo.burn.toFixed(1)}/s</b> vs <b>${manaInfo.rec.toFixed(1)}/s</b> passive recovery. ${ovSwapBody}
           </div>
           <div class="move-actions">
             <button id="ovSwapEffBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTier)}">${escHtml(ovSwapBtnLabel)}</button>
@@ -14096,12 +14300,12 @@
           if (clrRes && typeof clrRes.stateRev === "number") advanceServerStateRev(clrRes.stateRev);
         }
         if (state.buildProfile === "imported") {
-          state.buildProfile = "arc_v2";
-          await persistActiveProfile("arc_v2");
+          state.buildProfile = isCustomGuidePackActive() ? `guide:${activeGuidePack.id}` : "freeform";
+          await persistActiveProfile(state.buildProfile);
         }
         saveState();
         applyPobImportData(null);
-        showToast("Cleared imported build — back to step guide.");
+        showToast("Cleared imported build.");
       });
     };
   }
