@@ -5233,6 +5233,141 @@ select option { background: #11141c; color: var(--text); }
   transform: scale(0.98);
 }
 
+/* v7.0.3 Clean Above-the-Fold Overview Command Center & Paperdoll Rune Pips */
+.ov-cmd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.ov-cmd-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ov-cmd-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--gold-bright);
+}
+.ov-vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+@media (max-width: 1080px) {
+  .ov-vitals-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .ov-vitals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.ov-vital-card {
+  background: linear-gradient(180deg, rgba(18, 22, 31, 0.92), rgba(11, 14, 21, 0.96));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  cursor: pointer;
+  transition: border-color 0.16s ease, transform 0.12s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ov-vital-card:hover {
+  border-color: var(--border-brass);
+  transform: translateY(-1px);
+}
+.ov-vital-lbl {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-2);
+}
+.ov-vital-val {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text);
+}
+.ov-vital-val.is-gold { color: var(--gold-bright); }
+.ov-vital-val.is-cyan { color: #7bb4f0; }
+.ov-vital-res {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.ov-vital-sub {
+  font-size: 11px;
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-checklist-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.ov-check-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: rgba(14, 17, 25, 0.9);
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.ov-check-chip.is-ok {
+  border-color: rgba(72, 168, 112, 0.34);
+  background: rgba(72, 168, 112, 0.10);
+  color: #8ee0b0;
+}
+.ov-check-chip.is-warn {
+  border-color: rgba(200, 158, 79, 0.44);
+  background: rgba(200, 158, 79, 0.13);
+  color: var(--gold-bright);
+}
+.ov-check-chip.is-bad {
+  border-color: rgba(201, 74, 74, 0.50);
+  background: rgba(201, 74, 74, 0.16);
+  color: #fecaca;
+}
+.ov-check-chip:hover { filter: brightness(1.12); }
+.pd-rune-pips {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-top: 3px;
+}
+.pd-rune-pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid rgba(200, 158, 79, 0.65);
+  background: rgba(10, 12, 16, 0.8);
+}
+.pd-rune-pip.filled {
+  background: #e8c57b;
+  box-shadow: 0 0 6px rgba(232, 197, 123, 0.75);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

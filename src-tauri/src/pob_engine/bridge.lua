@@ -1272,9 +1272,19 @@ function ARC_BRIDGE.get_character_sheet()
     }
     local function extract_runes_list(item)
         local rl = {}
+        local seenIdx = {}
         if item and type(item.runes) == "table" then
             for _, rn in ipairs(item.runes) do
                 if type(rn) == "string" and rn ~= "" and rn ~= "None" then
+                    rl[#rl + 1] = rn
+                    seenIdx[rn:lower()] = true
+                end
+            end
+        end
+        if #rl == 0 and item and type(item.raw) == "string" then
+            for line in item.raw:gmatch("[^\r\n]+") do
+                local rn = line:match("^%s*Rune:%s*(.+)%s*$")
+                if rn and rn ~= "" and rn ~= "None" then
                     rl[#rl + 1] = rn
                 end
             end
@@ -4081,6 +4091,7 @@ function ARC_BRIDGE.export_tree_atlas()
     local sortedNodeIds = {}
     for nid, node in pairs(tree.nodes or {}) do
         if type(nid) == "number" and type(node) == "table" and node.type ~= "OnlyImage"
+           and not node.isFreeAllocate and not node.isQuestReward
            and is_finite_num(node.x) and is_finite_num(node.y) then
             sortedNodeIds[#sortedNodeIds + 1] = nid
         end

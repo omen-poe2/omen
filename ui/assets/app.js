@@ -1716,17 +1716,25 @@
     if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
     if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
 
+    // Filter strictly to real passive nodes that exist in the active tree mode (excludes hidden PoE 2 campaign
+    // quest reward nodes like Tattoo of Ngamahu / Venom Draught and prevents Ascendancy nodes leaking into Main count!)
+    const activeNodes = getActiveTreeNodes();
+    const validKeySet = new Set();
+    for (const n of activeNodes) {
+      if (n && n.key && n.kind !== "classStart" && n.kind !== "ascStart") validKeySet.add(n.key);
+    }
+
     const matched = [];
     const refunds = [];
     const remaining = [];
     for (const nk of curAlloc) {
-      if (startKeys.has(nk)) continue;
+      if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
       if (targetSet.has(nk)) matched.push(nk);
       else refunds.push(nk);
     }
     const remainingSet = new Set();
     for (const nk of targetSet) {
-      if (startKeys.has(nk) || curAlloc.has(nk)) continue;
+      if (startKeys.has(nk) || curAlloc.has(nk) || !validKeySet.has(nk)) continue;
       remaining.push(nk);
       remainingSet.add(nk);
     }
@@ -1742,18 +1750,7 @@
       if (aOwned && remainingSet.has(b)) nextKeys.add(b);
       else if (bOwned && remainingSet.has(a)) nextKeys.add(a);
     }
-    // Also scan mainEdges when viewing main or computing sidebar next list
-    if (!nextKeys.size && treeState.mainEdges && treeState.mainEdges.length) {
-      for (const item of treeState.mainEdges) {
-        const a = item.na.key;
-        const b = item.nb.key;
-        const aOwned = curAlloc.has(a) || startKeys.has(a);
-        const bOwned = curAlloc.has(b) || startKeys.has(b);
-        if (aOwned && remainingSet.has(b)) nextKeys.add(b);
-        else if (bOwned && remainingSet.has(a)) nextKeys.add(a);
-      }
-    }
-    return { matched, refunds, remaining, remainingSet, nextKeys, curAlloc, targetSet, startKeys };
+    return { matched, refunds, remaining, remainingSet, nextKeys, curAlloc, targetSet, startKeys, validKeySet };
   }
 
   // Gate #4 CRITICAL-2: O(1) per-node state lookup built ONCE per frame (eliminates 1.35M filter/sort/Set ops/frame!)
@@ -2641,8 +2638,25 @@
             </div>
           </div>`;
         }));
+      } else if (!nextList.length && td.remaining.length) {
+        const remSmalls = td.remaining.map(k => treeState.nodeByKey[k]).filter(Boolean);
+        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Nodes (${remSmalls.length})</span><span style="color:#f9cef0;">Pink</span></div>`);
+        rows.push(...remSmalls.slice(0, 20).map((n, idx) => {
+          const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : "Passive";
+          return `<div class="road-row" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
+            <span class="road-badge num" style="background:rgba(232,121,200,0.18);border-color:rgba(232,121,200,0.52);color:#f9cef0;">${idx + 1}</span>
+            <div class="road-info">
+              <div class="road-name">${escHtml(n.name || `Node #${n.key}`)}</div>
+              <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+            </div>
+          </div>`;
+        }));
       }
-      listEl.innerHTML = rows.length ? rows.join("") : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">All target nodes are matched!</div>`;
+      listEl.innerHTML = rows.length
+        ? rows.join("")
+        : (td.remaining.length === 0
+          ? `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${ico("check")} All target nodes on this tree are matched!</div>`
+          : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${td.remaining.length} target node${td.remaining.length > 1 ? "s" : ""} remaining on the pink path.</div>`);
       listEl.querySelectorAll("[data-pob-node-key]").forEach(row => {
         const go = () => {
           const nd = treeState.nodeByKey[row.dataset.pobNodeKey];
@@ -3222,12 +3236,12 @@
         ascendClassName: data.ascendClassName || "",
         specTitle: data.specTitle || ""
       };
-      // H1 fix: hydrate imported PoB2 gear into Paperdoll fallback layer!
+      // H1 fix + v7.0.3 PoB2 Rarity-only format fix: hydrate ALL imported PoB2 gear & runes into Paperdoll!
       if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
         for (const [rawSlot, rawTxt] of Object.entries(data.equippedGearRaw)) {
           if (!rawTxt || typeof rawTxt !== "string") continue;
           const uiKey = UI_SLOT_FROM_POB[rawSlot] || rawSlot;
-          const parsed = parsePoE2Item(rawTxt);
+          const parsed = parsePoE2Item(rawTxt, uiKey);
           if (parsed) {
             parsed._fromPobImport = true;
             pobImportedGear[uiKey] = parsed;
@@ -3440,14 +3454,14 @@
         } else {
           canvasPill.style.display = "block";
           canvasPill.innerHTML = `
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
               <span class="pill pill-pink pill-xs">Target Diff</span>
               <span class="num" style="color:var(--gold-bright);">${td.matched.length} matched</span>
               <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} refund</span>
               <span class="num" style="color:#f9cef0;">${td.remaining.length} left</span>
               ${td.refunds.length ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
               <button type="button" id="canvasDiffClearTargetBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
-              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;" title="Hide banner">×</button>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
             </div>
             ${td.refunds.length && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}</div>` : ""}
           `;
@@ -4056,30 +4070,81 @@
     return null;
   }
 
-  function parsePoE2Item(raw) {
-    if (!raw || !raw.includes("Item Class:")) return null;
+  function inferItemClassFromHintAndBase(hintSlot, base, raw) {
+    const b = String(base || "").toLowerCase();
+    const s = String(hintSlot || "");
+    if (/crossbow/i.test(b)) return "Crossbows";
+    if (/sceptre/i.test(b)) return "Sceptres";
+    if (/wand/i.test(b)) return "Wands";
+    if (/staff|quarterstaff/i.test(b)) return /quarterstaff/i.test(b) ? "Quarterstaves" : "Staves";
+    if (/\bbow\b/i.test(b)) return "Bows";
+    if (/quiver/i.test(b)) return "Quivers";
+    if (/focus|tome/i.test(b)) return "Foci";
+    if (/shield|buckler/i.test(b)) return "Shields";
+    if (/charm/i.test(b) || /^Charm/i.test(s)) return "Charms";
+    if (/life flask/i.test(b)) return "Life Flasks";
+    if (/mana flask/i.test(b)) return "Mana Flasks";
+    if (/flask/i.test(b) || /^Flask/i.test(s)) return "Flasks";
+    if (/jewel|diamond|emerald|ruby|sapphire/i.test(b) && /^Jewel/i.test(s)) return "Jewels";
+    if (s === "Helm" || s === "Helmet") return "Helmets";
+    if (s === "BodyArmour" || s === "Body Armour") return "Body Armours";
+    if (s === "Gloves") return "Gloves";
+    if (s === "Boots") return "Boots";
+    if (s === "Amulet") return "Amulets";
+    if (/^Ring/i.test(s)) return "Rings";
+    if (s === "Belt") return "Belts";
+    if (s === "Weapon" || s === "Weapon 1" || s === "Weapon2" || s === "Weapon 2") {
+      if (/^Spirit:\s*\d+/im.test(raw || "")) return "Sceptres";
+      return "Weapons";
+    }
+    return "Equipment";
+  }
+
+  function stripPobXmlTags(line) {
+    return String(line || "")
+      .replace(/^(?:\{[^}]+\}\s*)+/g, "")
+      .replace(/\((\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)))
+      .trim();
+  }
+
+  function parsePoE2Item(raw, hintSlot = null) {
+    if (!raw || typeof raw !== "string") return null;
+    const hasItemClass = raw.includes("Item Class:");
+    const hasRarity = /^\s*Rarity:\s*\w+/im.test(raw);
+    if (!hasItemClass && !hasRarity) return null;
     // Strip PoE 2's unusable-item banner ("You cannot use this item. Its stats will be ignored") BEFORE extracting name/base!
     const lines = raw
       .split(/\r?\n/)
       .map(l => l.trim())
       .filter(l => l && !/^You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?$/i.test(l));
-    const itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
-    const rarityLine = lines.find(l => l.startsWith("Rarity:")) || "";
-    const rarity = rarityLine.replace("Rarity:", "").trim() || "Normal";
+    const rarityLine = lines.find(l => /^Rarity:/i.test(l)) || "";
+    const rarityRaw = rarityLine.replace(/^Rarity:/i, "").trim() || "Normal";
+    const rarity = rarityRaw.charAt(0).toUpperCase() + rarityRaw.slice(1).toLowerCase();
     const rIdx = lines.indexOf(rarityLine);
     let nameIdx = rIdx >= 0 ? rIdx + 1 : 0;
     while (nameIdx < lines.length && lines[nameIdx].startsWith("----")) nameIdx++;
-    const name = (lines[nameIdx] && !lines[nameIdx].includes(":")) ? lines[nameIdx] : itemClass;
+    const name = (lines[nameIdx] && !lines[nameIdx].includes(":")) ? lines[nameIdx] : "";
     const baseCand = lines[nameIdx + 1] || "";
     const base = (baseCand && !baseCand.startsWith("----") && !baseCand.includes(":")) ? baseCand : "";
-    const displayName = base ? `${name} (${base})` : name;
-    const slot = detectGearSlot(itemClass);
+    let itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
+    if (!itemClass) itemClass = inferItemClassFromHintAndBase(hintSlot, base || name, raw);
+    const finalName = name || itemClass;
+    const displayName = base ? `${finalName} (${base})` : finalName;
+    const slot = hintSlot || detectGearSlot(itemClass);
     const ilvlM = raw.match(/Item Level:\s*(\d+)/i);
     const ilvl = ilvlM ? Number(ilvlM[1]) : null;
     const apsM = raw.match(/Attacks per Second:\s*([\d.]+)/i);
     const aps = apsM ? parseFloat(apsM[1]) : 0;
     const reloadM = raw.match(/Reload Time:\s*([\d.]+)/i);
     const reload = reloadM ? parseFloat(reloadM[1]) : null;
+    const smSock = raw.match(/^Sockets:\s*([^\r\n]+)/im);
+    const socketCount = smSock ? (smSock[1].match(/[SRGBW]/gi) || []).length : 0;
+    const runes = [];
+    for (const l of lines) {
+      const rm = l.match(/^Rune:\s*(.+)$/i);
+      if (rm && rm[1].trim() && rm[1].trim().toLowerCase() !== "none") runes.push(rm[1].trim());
+    }
+    const cleanRaw = lines.map(stripPobXmlTags).join("\n");
 
     function sumRanges(line) {
       let avg = 0;
@@ -4101,7 +4166,7 @@
     const tags = [];
     let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
     let skillLvlTag = "";
-    const skillLvlM = raw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)?\s*Skills/i);
+    const skillLvlM = cleanRaw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all (Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)?\s*Skills/i);
     if (skillLvlM) {
       projLvls = Number(skillLvlM[1]);
       const kindLbl = skillLvlM[2] ? `${skillLvlM[2]} ` : "";
@@ -4110,30 +4175,33 @@
     }
     let isRandomMoveSpeed = false;
     let randMsMax = 0;
-    const randMsM = raw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
+    const randMsM = cleanRaw.match(/0%\s+to\s+(\d+)%\s+increased Movement Speed\s+at random/i);
     if (randMsM) {
       isRandomMoveSpeed = true;
       randMsMax = Number(randMsM[1]);
       moveSpeed = Math.round(randMsMax / 2);
       tags.push(`0–${randMsMax}% Random Move Speed (~${moveSpeed}% avg)`);
     } else {
-      for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
+      for (const m of cleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased Movement Speed/gi)) moveSpeed += Number(m[1]);
       if (moveSpeed) tags.push(`${moveSpeed}% Move Speed`);
     }
-    for (const m of raw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/(\d+)(?:\([^)]*\))?%\s+increased (?:Attack|Skill) Speed/gi)) attackSpeed += Number(m[1]);
     if (attackSpeed) tags.push(`${attackSpeed}% Attack Speed`);
-    for (const m of raw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
+    const baseSpiritM = raw.match(/^Spirit:\s*(\d+)/im);
+    if (baseSpiritM && !spirit) spirit = Number(baseSpiritM[1]);
     if (spirit) tags.push(`+${spirit} Spirit`);
-    for (const m of raw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
     if (life) tags.push(`+${life} Life`);
-    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
-    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
-    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
-    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
-    for (const m of raw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Cold Resistance/gi)) coldRes += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
+    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
+    for (const m of cleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
     const totalEleRes = fireRes + coldRes + lightRes;
     if (fireRes || coldRes || lightRes) tags.push(`${totalEleRes >= 0 ? "+" : ""}${totalEleRes}% Ele Res (F${fireRes}/C${coldRes}/L${lightRes})`);
     if (chaosRes) tags.push(`${chaosRes >= 0 ? "+" : ""}${chaosRes}% Chaos Res`);
+    if (runes.length) tags.push(`Runes: ${runes.join(", ")}`);
     for (const m of raw.matchAll(/Adds (\d+)(?:\([^)]*\))?\s+to\s+(\d+)(?:\([^)]*\))?\s+(Physical|Fire|Cold|Lightning)\s+damage to Attacks/gi)) {
       if (!isWeapon) tags.push(`+${m[1]}-${m[2]} ${m[3]} Attack Dmg`);
     }
@@ -4178,7 +4246,8 @@
     if (topTierCount > 0) tags.unshift(`${topTierCount}× T1–T2 Mod${topTierCount > 1 ? "s" : ""}`);
 
     return {
-      raw, itemClass, rarity, name, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
+      raw, itemClass, rarity, name: finalName, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
+      socketCount, runes,
       physDps, eleDps, totalDps, projLvls, skillLvlTag, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
       life, spirit, moveSpeed, isRandomMoveSpeed, randMsMax, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
       parsedMods, hasAdvancedTiers, prefixCount, suffixCount, openPrefixes, openSuffixes, topTierCount,
@@ -5579,10 +5648,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.2"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.3"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.2" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.3" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -5622,7 +5691,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.2";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.3";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -6322,7 +6391,17 @@
       const visual = (it.price && it.price.iconUrl)
         ? `<img class="slot-item-img" src="${escHtml(it.price.iconUrl)}" alt="" loading="lazy" />`
         : artSvg;
-      return `<div class="pd-slot ${rarCls} ${impCls} ${isSel ? "selected" : ""} ${prioRank ? "has-rank-pill" : ""} ${extraCls}" tabindex="0" role="button" data-inspect-slot="${escHtml(key)}" title="${escHtml(it.displayName)}${importedIt ? " (from imported PoB2 build)" : ""} — click to inspect">
+      const pobSlotKey = POB_SLOT_FROM_UI[key] || key;
+      const pobSlotInfo = (pobSheet && pobSheet.equippedSlots && pobSheet.equippedSlots[pobSlotKey]) || null;
+      const sockTotal = Math.max(Number(it.socketCount || 0), Number((pobSlotInfo && pobSlotInfo.sockets) || 0));
+      const runeList = (Array.isArray(it.runes) && it.runes.length)
+        ? it.runes
+        : ((pobSlotInfo && Array.isArray(pobSlotInfo.runes)) ? pobSlotInfo.runes : []);
+      const filledRunes = Math.min(sockTotal, runeList.length);
+      const runePipsHtml = sockTotal > 0
+        ? `<div class="pd-rune-pips" title="${escHtml(runeList.length ? `Socketed: ${runeList.join(", ")}` : `${sockTotal} empty rune socket${sockTotal > 1 ? "s" : ""}`)}">${Array.from({ length: Math.min(sockTotal, 4) }, (_, pi) => `<span class="pd-rune-pip ${pi < filledRunes ? "filled" : "empty"}"></span>`).join("")}</div>`
+        : "";
+      return `<div class="pd-slot ${rarCls} ${impCls} ${isSel ? "selected" : ""} ${prioRank ? "has-rank-pill" : ""} ${extraCls}" tabindex="0" role="button" data-inspect-slot="${escHtml(key)}" title="${escHtml(it.displayName)}${runeList.length ? ` · Runes: ${runeList.join(", ")}` : ""}${importedIt ? " (from imported PoB2 build)" : ""} — click to inspect">
         ${rankPillHtml}
         ${importedIt ? `<span class="pob-slot-tag" title="Loaded from imported PoB2 build — scan in-game with F6 to override">PoB2</span>` : ""}
         <div class="pd-corner-actions">
@@ -6333,6 +6412,7 @@
         ${extraCls.includes("locked-conflict") ? `<div class="pill pill-red pill-xs" style="font-size:9px;padding:0 4px;margin-bottom:2px;">2H Locked</div>` : ""}
         <div class="pd-name">${escHtml(it.name || it.displayName)}</div>
         <div class="pd-stat num">${escHtml(statLine)}</div>
+        ${runePipsHtml}
       </div>`;
     }
 
@@ -9574,8 +9654,11 @@
       const sm = it.raw.match(/^Sockets:\s*([^\r\n]+)/im);
       if (!sm) continue;
       const sCount = (sm[1].match(/[SRGBW]/gi) || []).length;
-      const hasRuneTxt = /\(rune\)|\(soul core\)|\(augment\)|iron rune|storm rune|glacial rune|desert rune|vision rune|mind rune|body rune|rebirth rune|inspiration rune|soul core|talisman|idol of/i.test(it.raw);
-      if (sCount > 0 && !hasRuneTxt) emptyRaw += sCount;
+      const runeLines = (it.raw.match(/^\s*Rune:\s*(?!None\b).+/gim) || []).length;
+      const filledCnt = runeLines > 0
+        ? Math.min(sCount, runeLines)
+        : (/\(rune\)|\(soul core\)|\(augment\)|\{rune\}|iron rune|storm rune|glacial rune|desert rune|vision rune|mind rune|body rune|rebirth rune|inspiration rune|soul core|talisman|idol of|primate idol/i.test(it.raw) ? sCount : 0);
+      if (sCount > filledCnt) emptyRaw += (sCount - filledCnt);
     }
     return emptyRaw;
   }
@@ -10135,133 +10218,116 @@
       scalersBodyHtml = `<div class="omen-empty-state" style="padding:12px 10px;"><span>Scan gear (F6) or import PoB2 to calculate live stat scalers.</span></div>`;
     }
 
-    // Honest 5-Check PoE 2 Build Health Ring (Replaces arbitrary Target DPS denominator!)
+    // v7.0.3 Clean Above-the-Fold PoE 2 Command Center (replaces giant fluff Mana triangle, donut & dummy Sim button!)
     const emptyRuneCntV = countEmptyRuneSockets();
     const chaosReq = effLvl < 65 ? 0 : 20;
-    const healthChecks = [
-      { label: "Elemental Res Capped (75%+)", ok: fRes >= 75 && cRes >= 75 && lRes >= 75 },
-      { label: `Chaos Res Healthy (${chaosReq}%+)`, ok: chRes >= chaosReq },
-      { label: "Boss Mana Sustainable", ok: !hasManaData || manaNet >= -1.0 },
-      { label: "Spirit Budget Clean", ok: !spInfo.overcap },
-      { label: "No Empty Rune Sockets", ok: emptyRuneCntV === 0 }
-    ];
-    const healthPassed = healthChecks.filter(c => c.ok).length;
-    const healthPct = Math.round((healthPassed / 5) * 100);
-    const healthTone = healthPassed >= 3 ? "health-good" : (healthPassed === 2 ? "health-warn" : "danger");
-    const healthTitle = healthChecks.map(c => `${c.ok ? "✓" : "✗"} ${c.label}`).join("\n");
-
-    // 3 Crisp Stacked Live Bottleneck Diagnostic Cards (PoE 2 palette tones)
-    const diagCard1 = isDraining
-      ? { pill: `Mana Sustain: Draining`, pillCls: "is-crimson", head: `OOM in ${oomSecLabel} (${manaNet.toFixed(1)}/s)`, desc: `Burn ${burnRate.toFixed(1)}/s exceeds recovery ${recRate.toFixed(1)}/s — swap in Efficiency I/II or Mana Leech.`, navTab: "skills" }
-      : { pill: `Mana Sustain: ${burnRate > 0 ? "Healthy" : "Idle"}`, pillCls: burnRate > 0 ? "is-sage" : "is-cyan", head: burnRate > 0 ? `Sustainable (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)` : "Scan active skill for Mana/s", desc: burnRate > 0 ? `Recovery ${recRate.toFixed(1)}/s covers ${burnRate.toFixed(1)}/s burn.` : "Sync gems in Tab 3 to monitor live boss mana.", navTab: "skills" };
+    const isMinionSheet = Boolean(m && m.isMinionDps);
+    const mainDpsLabel = isMinionSheet ? "Minion DPS" : "Clear DPS";
+    const lifePoolStr = m ? `${fmtPobInt(m.life || 0)} Life${(m.energyShield || 0) >= 30 ? ` · ${fmtPobInt(m.energyShield)} ES` : ""}` : "Waiting for PoB2";
     const weakestEleName = fRes <= cRes && fRes <= lRes ? "Fire" : (cRes <= lRes ? "Cold" : "Lightning");
-    const diagCard2 = minEleRes < 75
-      ? { pill: `${weakestEleName} Res: ${minEleRes}% → 75%`, pillCls: "is-crimson", head: `${weakestEleName} resistance is below cap`, desc: `F ${fRes}% · C ${cRes}% · L ${lRes}% — cap all elemental resists to 75%.`, navTab: "gear" }
-      : { pill: `Chaos Res: ${chRes}% → ${chaosReq}%+`, pillCls: chRes < chaosReq ? "is-gold" : "is-sage", head: chRes < chaosReq ? "Chaos resistance is below target" : "Elemental & Chaos resists healthy", desc: chRes < chaosReq ? "Allocate chaos resistance or equip Amethyst Rings." : `F ${fRes}% · C ${cRes}% · L ${lRes}% · Ch ${chRes}%.`, navTab: "gear" };
-    const diagCard3 = spInfo.overcap
-      ? { pill: `Spirit Overcap: ${spInfo.used}/${spInfo.total}`, pillCls: "is-crimson", head: "Persistent Spirit buff disabled!", desc: "Remove a Spirit multiplier support in Skills & Gems.", navTab: "skills" }
-      : (emptyRuneCntV > 0
-        ? { pill: `Empty Sockets: ${emptyRuneCntV} Rune${emptyRuneCntV === 1 ? "" : "s"}`, pillCls: "is-gold", head: `${emptyRuneCntV} empty rune socket${emptyRuneCntV === 1 ? "" : "s"} available`, desc: "Socket Runes or Soul Cores for free DPS or Resistance.", navTab: "gear" }
-        : { pill: `Spirit: ${spInfo.free} / ${spInfo.total} Free`, pillCls: spInfo.zeroHeadroom ? "is-gold" : "is-sage", head: spInfo.zeroHeadroom ? "0 Spirit headroom — watch multipliers" : "Sockets & Spirit clean", desc: spInfo.zeroHeadroom ? "Avoid +110%/120% Spirit supports until +Spirit gear." : `Used ${spInfo.used} / ${spInfo.total} Spirit across active buffs.`, navTab: "skills" });
-
-    const ovIcons = window.ICONS || window.ARC_ICONS || {};
     const pobLiveReady = Boolean(pobEngineStatus && pobEngineStatus.ready);
-    const inlineVitalsHtml = `
-      <div class="omen-telemetry-vitals num">
-        <span class="omen-vital-item" title="${escHtml(clearSubTxt)}"><span class="omen-vital-v is-gold">${escHtml(clearDpsTxt)}</span><span class="omen-vital-k">Clear</span></span>
-        <span class="omen-vital-sep" aria-hidden="true"></span>
-        <span class="omen-vital-item" title="${escHtml(bossTipTxt)}"><span class="omen-vital-v">${escHtml(bossValTxt)}</span><span class="omen-vital-k">Boss</span></span>
-        <span class="omen-vital-sep" aria-hidden="true"></span>
-        <span class="omen-vital-item" title="${escHtml(worstHitTxt)}"><span class="omen-vital-v is-cyan">${escHtml(ehpValTxt)}</span><span class="omen-vital-k">eHP</span></span>
-        <span class="omen-vital-sep" aria-hidden="true"></span>
-        <span class="omen-vital-item" title="Effective Fire / Cold / Lightning / Chaos Resistances"><span class="omen-vital-k">Res</span><span class="omen-vital-v" style="font-size:11.5px;"><span style="color:${resCol(fRes)};">F${fRes}</span> <span style="color:${resCol(cRes)};">C${cRes}</span> <span style="color:${resCol(lRes)};">L${lRes}</span> <span style="color:${resCol(chRes, true)};">Ch${chRes}</span></span></span>
-        <span class="omen-vital-sep" aria-hidden="true"></span>
-        <span class="omen-vital-item" title="${m ? (attrBad ? `Need ${m.reqStr}S/${m.reqDex}D/${m.reqInt}I` : "All gem & gear attribute requirements met") : "Attributes (STR/DEX/INT)"}"><span class="omen-vital-v" style="font-size:11.5px;"><span style="color:${strLow ? "var(--crimson)" : "var(--crimson-bright)"};">${m ? strV : "—"}S</span>/<span style="color:${dexLow ? "var(--crimson)" : "var(--sage-bright)"};">${m ? dexV : "—"}D</span>/<span style="color:${intLow ? "var(--crimson)" : "var(--cyan-bright)"};">${m ? intV : "—"}I</span></span></span>
-      </div>
-    `;
+    const checklistItems = [
+      {
+        ok: minEleRes >= 75,
+        label: minEleRes >= 75 ? "Ele Res Capped" : `${weakestEleName} Res ${minEleRes}% / 75%`,
+        tip: `Fire ${fRes}% · Cold ${cRes}% · Lightning ${lRes}% — click to inspect Gear & Runes`,
+        navTab: "gear",
+        tone: minEleRes >= 75 ? "is-ok" : "is-bad"
+      },
+      {
+        ok: chRes >= chaosReq,
+        label: chRes >= chaosReq ? `Chaos Res ${chRes}%` : `Chaos Res ${chRes}% / ${chaosReq}%`,
+        tip: "Chaos resistance target (0%+ campaign, 20%+ endgame)",
+        navTab: "gear",
+        tone: chRes >= chaosReq ? "is-ok" : "is-warn"
+      },
+      {
+        ok: !isDraining,
+        label: isDraining ? `OOM @ ${oomSecLabel} (${manaNet.toFixed(1)}/s)` : (burnRate > 0 ? `Mana Sustained (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)` : "Mana Healthy"),
+        tip: hasManaData ? `Pool ${fmtPobInt(m ? m.mana : 0)} · Burn ${burnRate.toFixed(1)}/s vs Recovery ${recRate.toFixed(1)}/s` : "Click to inspect Skills & Supports",
+        navTab: "skills",
+        tone: isDraining ? "is-bad" : "is-ok"
+      },
+      {
+        ok: !spInfo.overcap,
+        label: spInfo.overcap ? `Spirit Overcap (${spInfo.used}/${spInfo.total})` : `Spirit ${spInfo.used}/${spInfo.total}`,
+        tip: spInfo.overcap ? "A persistent buff is disabled — remove a Spirit multiplier support" : `${spInfo.free} Spirit free`,
+        navTab: "skills",
+        tone: spInfo.overcap ? "is-bad" : (spInfo.zeroHeadroom ? "is-warn" : "is-ok")
+      },
+      {
+        ok: emptyRuneCntV === 0,
+        label: emptyRuneCntV === 0 ? "Runes Socketed" : `${emptyRuneCntV} Empty Rune Socket${emptyRuneCntV === 1 ? "" : "s"}`,
+        tip: emptyRuneCntV > 0 ? "Open Gear & Trade to socket free DPS or Resist Runes" : "All gear rune sockets filled",
+        navTab: "gear",
+        tone: emptyRuneCntV === 0 ? "is-ok" : "is-warn"
+      }
+    ];
+    const checksPassed = checklistItems.filter(c => c.ok).length;
 
     vitalsEl.innerHTML = `
-      <!-- Sleek Borderless Live Combat Telemetry Header -->
-      <div class="omen-telemetry-topbar">
-        <div class="omen-telemetry-title-wrap">
-          ${ovIcons.telemetryCrosshair || ""}
-          <div>
-            <div class="omen-telemetry-title"><span class="is-gold">LIVE</span> COMBAT TELEMETRY</div>
-            <div class="omen-telemetry-sub">Real-time PoB2 data · Identify bottlenecks · Optimize your build</div>
-          </div>
+      <div class="ov-cmd-header">
+        <div class="ov-cmd-title-group">
+          <span class="ov-cmd-title">${escHtml(getActiveClassLabel())} · Lv ${effLvl}</span>
+          <span class="dim" style="font-size:11.5px;">${escHtml(clearSkillLabel)}${state.currentZone ? ` · ${escHtml(state.currentZone)}` : ""}</span>
         </div>
-        ${inlineVitalsHtml}
-        <div class="omen-telemetry-badges">
-          <span class="omen-badge-pob">PoB2</span>
-          <span class="omen-badge-live" style="${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
-            <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "LIVE" : "WARMING"}
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="pill ${checksPassed === 5 ? "pill-green" : (checksPassed >= 3 ? "pill-amber" : "pill-red")} pill-xs num">${checksPassed}/5 Checks Clean</span>
+          <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
+            <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
           </span>
+          <button id="ovRunFullPobSimBtn" type="button" class="btn btn-sm btn-ghost" title="Refresh embedded Path of Building 2 calculations" aria-label="Refresh PoB2">${ico("refresh")}</button>
         </div>
       </div>
 
-      <!-- Honest PoE 2 Live Combat Telemetry Deck -->
-      <div class="omen-telemetry-deck">
-        <div class="omen-telemetry-main">
-          <div class="omen-chart-card">
-            <div class="omen-chart-hdr">
-              <div>
-                <div class="omen-chart-title">Mana Pool Drain Timeline</div>
-                <div class="omen-chart-sub num">${hasManaData ? escHtml(manaLegendLine) : "Live PoB2 boss encounter mana drain & recovery telemetry"}</div>
-              </div>
-              ${hasManaData ? `<span class="pill ${isDraining ? "pill-red" : "pill-green"} pill-xs num">${isDraining ? `OOM @ ${oomSecLabel}` : `${ico("check")} Sustainable`}</span>` : ""}
-            </div>
-            <div class="omen-spline-wrap">${manaChartBodyHtml}</div>
-          </div>
-
-          <div class="omen-sub-grid">
-            <div class="omen-donut-card">
-              <div>
-                <div class="omen-chart-title" style="font-size:13.5px;">Damage Breakdown</div>
-                <div class="omen-chart-sub">Live hit damage split (${escHtml(clearSkillLabel)})</div>
-              </div>
-              ${dmgCardBodyHtml}
-            </div>
-
-            <div class="omen-leverage-card">
-              <div>
-                <div class="omen-chart-title" style="font-size:13.5px;">${escHtml(scalerCardTitle)}</div>
-                <div class="omen-chart-sub">${escHtml(scalerCardSub)}</div>
-              </div>
-              ${scalersBodyHtml}
-            </div>
-          </div>
+      <div class="ov-vitals-grid num">
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="${escHtml(clearSubTxt)}">
+          <div class="ov-vital-lbl">${escHtml(mainDpsLabel)}</div>
+          <div class="ov-vital-val is-gold">${escHtml(clearDpsTxt)}</div>
+          <div class="ov-vital-sub">${bossInfo && bossInfo.dps > 0 ? `Boss: ${escHtml(bossValTxt)}` : escHtml(clearSkillLabel)}</div>
         </div>
 
-        <div class="omen-telemetry-rail">
-          <div class="omen-dps-hero" title="${escHtml(healthTitle)}">
-            ${renderRingGaugeHtml({
-              pct: healthPct,
-              valueText: `${healthPassed} / 5`,
-              subText: "Build Health",
-              size: 100,
-              tone: healthTone,
-              idSuffix: "ovHealth"
-            })}
-            <div class="omen-dps-hero-meta">
-              <div class="omen-dps-hero-val" style="color:var(--gold-bright,#e8c57b);font-size:19px;">${escHtml(clearDpsTxt)} <span class="is-target" style="font-size:12px;font-weight:600;color:var(--text-2);">Clear DPS</span></div>
-              ${bossInfo && bossInfo.dps > 0
-                ? `<div class="omen-dps-hero-lbl num" style="color:#8bbef0;font-size:13px;">${escHtml(bossValTxt)} <span style="font-weight:500;color:var(--text-2);font-size:11px;">Boss DPS</span></div>`
-                : `<div class="omen-dps-hero-lbl" style="font-size:12px;color:var(--text-2);">${escHtml(clearSkillLabel)}</div>`}
-              <div class="omen-dps-hero-sub">Live PoB2 Sim · Lv ${effLvl}</div>
-            </div>
-          </div>
-          <button id="ovRunFullPobSimBtn" type="button" class="btn btn-gold-cta" style="width:100%;justify-content:center;">${ico("play")} Run Full PoB2 Sim</button>
-          <div style="display:flex;flex-direction:column;gap:8px;flex:1;justify-content:space-between;">
-            ${[diagCard1, diagCard2, diagCard3].map(dc => {
-              const tone = dc.pillCls || "is-cyan";
-              return `<div class="omen-diag-card ${escHtml(tone)}" tabindex="0" role="button" data-diag-tab="${escHtml(dc.navTab || "")}" style="cursor:pointer;">
-                <span class="omen-diag-kicker ${escHtml(tone)}">${escHtml(dc.pill)}</span>
-                <div class="omen-diag-title">${escHtml(dc.head)}</div>
-                <div class="omen-diag-body">${escHtml(dc.desc)}</div>
-              </div>`;
-            }).join("")}
-          </div>
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="${escHtml(worstHitTxt)}">
+          <div class="ov-vital-lbl">Effective HP</div>
+          <div class="ov-vital-val is-cyan">${escHtml(ehpValTxt)}</div>
+          <div class="ov-vital-sub">${escHtml(lifePoolStr)}</div>
         </div>
+
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="Fire / Cold / Lightning / Chaos Resistances (Cap 75%)">
+          <div class="ov-vital-lbl">Resistances</div>
+          <div class="ov-vital-res">
+            <span style="color:${resCol(fRes)};">F ${fRes}%</span>
+            <span style="color:${resCol(cRes)};">C ${cRes}%</span>
+            <span style="color:${resCol(lRes)};">L ${lRes}%</span>
+            <span style="color:${resCol(chRes, true)};">Ch ${chRes}%</span>
+          </div>
+          <div class="ov-vital-sub">${minEleRes < 75 ? `${weakestEleName} needs +${75 - minEleRes}%` : "All elemental capped"}</div>
+        </div>
+
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="Live Boss Mana sustain &amp; Spirit reservation">
+          <div class="ov-vital-lbl">Mana &amp; Spirit</div>
+          <div class="ov-vital-val" style="font-size:15px;color:${isDraining ? "var(--crimson-bright)" : "var(--sage-bright)"};">${isDraining ? `OOM @ ${oomSecLabel}` : (burnRate > 0 ? `${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s` : `${m ? fmtPobInt(m.mana || 0) : "—"} Mana`)}</div>
+          <div class="ov-vital-sub" style="color:${spInfo.overcap ? "var(--crimson-bright)" : "var(--text-2)"};">Spirit ${spInfo.used}/${spInfo.total}${spInfo.overcap ? " (OVERCAP)" : ` (${spInfo.free} free)`}</div>
+        </div>
+
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="tree" title="${m ? (attrBad ? `Need ${m.reqStr} Str / ${m.reqDex} Dex / ${m.reqInt} Int` : "All gem & gear attribute requirements met") : "Attributes"}">
+          <div class="ov-vital-lbl">Attributes</div>
+          <div class="ov-vital-res">
+            <span style="color:${strLow ? "var(--crimson)" : "#f0a0a0"};">${m ? strV : "—"} S</span>
+            <span style="color:${dexLow ? "var(--crimson)" : "#8ee0b0"};">${m ? dexV : "—"} D</span>
+            <span style="color:${intLow ? "var(--crimson)" : "#93c5fd"};">${m ? intV : "—"} I</span>
+          </div>
+          <div class="ov-vital-sub">${attrBad ? "Missing stat requirement!" : "All requirements met"}</div>
+        </div>
+      </div>
+
+      <div class="ov-checklist-bar">
+        ${checklistItems.map(ci => `
+          <button type="button" class="ov-check-chip ${ci.tone}" data-diag-tab="${escHtml(ci.navTab)}" title="${escHtml(ci.tip)}">
+            <span>${ci.ok ? ico("check") : ico("warn")}</span>
+            <span>${escHtml(ci.label)}</span>
+          </button>
+        `).join("")}
       </div>
     `;
     vitalsEl.classList.remove("vitals-strip");
@@ -10277,15 +10343,13 @@
     if (runSimBtn) {
       runSimBtn.onclick = async () => {
         runSimBtn.disabled = true;
-        runSimBtn.textContent = "Running PoB2 Sim…";
         try {
           await pollPobCharacterSheet(true);
           ensurePobSlotAdvisor(true);
           ensurePobNodePower(true);
-          showToast("Refreshed full Path of Building 2 simulation!");
+          showToast("Refreshed Path of Building 2 calculations!");
         } finally {
           runSimBtn.disabled = false;
-          runSimBtn.innerHTML = `${ico("play")} Run Full PoB2 Sim`;
         }
       };
     }
@@ -10333,13 +10397,34 @@
           </div>
         </div>
       `;
+    } else if (hasCustomTargetBuild()) {
+      const td = computeUniversalTargetDiff();
+      const totT = td ? (td.matched.length + td.remaining.length) : 0;
+      const pctT = totT > 0 ? Math.round((td.matched.length / totT) * 100) : 0;
+      const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+      move1Html = `
+        <div class="move-card ${td && td.refunds.length ? "move-warn" : ""}">
+          <div class="move-top">
+            <span class="move-kicker">1 · Passive Tree</span>
+            <span class="pill ${td && td.refunds.length ? "pill-red" : "pill-pink"} pill-xs num">${td && td.refunds.length ? `${td.refunds.length} to refund` : `${pctT}% target match`}</span>
+          </div>
+          <div class="move-title">${escHtml(td && td.refunds.length ? `Refund ${td.refunds.length} Off-Target Node${td.refunds.length > 1 ? "s" : ""}` : `${tTitle} (${td ? td.remaining.length : 0} left)`)}</div>
+          <div class="move-body">
+            <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#f9cef0;">Pink target path</b>.
+          </div>
+          <div class="move-actions">
+            <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Target Tree →</button>
+            <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
+          </div>
+        </div>
+      `;
     } else {
       const topNp = (Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) ? pobNodePowerNodes[0] : null;
       const nodeCount = hasPobImport ? pobImportState.nodes.size : Number((pobSheet && pobSheet.allocatedPassives) || 0);
       move1Html = `
         <div class="move-card">
           <div class="move-top">
-            <span class="move-kicker">1 · Next Passive</span>
+            <span class="move-kicker">1 · Passive Tree</span>
             <span class="pill pill-blue pill-xs num">${nodeCount} nodes</span>
           </div>
           <div class="move-title">${escHtml(topNp ? `Best Next Node: ${topNp.name}` : `${getActiveClassLabel()} Passive Tree`)}</div>
