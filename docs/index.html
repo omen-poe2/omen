@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OMEN — Local PoB2 Companion for Path of Exile 2</title>
+  <meta name="description" content="Open-source Path of Exile 2 desktop companion running a headless PoB2 LuaJIT worker, F6 10-slot gear sweep, weighted craft odds, 50-char Waystone stash regex, and Win32 click-through overlay." />
+  <meta property="og:title" content="OMEN — Local PoB2 Companion for Path of Exile 2" />
+  <meta property="og:description" content="Headless PoB2 math, built into your overlay. Windows x64, MIT open source, zero telemetry." />
+  <meta property="og:image" content="assets/og-banner.jpg" />
+  <meta property="og:type" content="website" />
+  <meta name="theme-color" content="#0A0B0F" />
+  <link rel="icon" type="image/svg+xml" href="assets/omen-mark.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to main content</a>
+  <canvas id="galaxy-tree-canvas" class="galaxy-tree-canvas" aria-hidden="true"></canvas>
+  <div class="grain-layer" aria-hidden="true"></div>
+
+  <!-- TOP CHROME (56px full-width 1px hairline bar) -->
+  <header class="topbar" role="banner">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand-lockup" aria-label="OMEN home">
+        <svg class="brand-mark" viewBox="0 0 64 64" width="22" height="22" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="navBrass" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#DEC28B"/>
+              <stop offset="52%" stop-color="#C8A86B"/>
+              <stop offset="100%" stop-color="#A68851"/>
+            </linearGradient>
+            <mask id="navSlit">
+              <rect width="64" height="64" fill="#FFFFFF"/>
+              <g transform="translate(32 32) rotate(-45)">
+                <rect x="-36" y="-2.75" width="72" height="5.5" fill="#000000"/>
+              </g>
+            </mask>
+          </defs>
+          <circle cx="32" cy="32" r="20.5" stroke="url(#navBrass)" stroke-width="7.2" mask="url(#navSlit)"/>
+          <g transform="translate(32 32) rotate(-45)" stroke="#C8A86B" stroke-linecap="square">
+            <line x1="-30" y1="0" x2="30" y2="0" stroke-width="1.45"/>
+            <line x1="-18" y1="0.8" x2="-18" y2="4.6" stroke-width="1"/>
+            <line x1="-9" y1="0.8" x2="-9" y2="3.2" stroke-width="1"/>
+            <line x1="0" y1="0.8" x2="0" y2="4.6" stroke-width="1"/>
+            <line x1="9" y1="0.8" x2="9" y2="3.2" stroke-width="1"/>
+            <line x1="18" y1="0.8" x2="18" y2="4.6" stroke-width="1"/>
+          </g>
+        </svg>
+        <span class="brand-wordmark">OMEN</span>
+        <span class="brand-divider" aria-hidden="true"></span>
+        <span class="mono brand-version">v1.0.0</span>
+      </a>
+
+      <nav class="topnav" aria-label="Primary">
+        <a href="#architecture">Architecture</a>
+        <a href="#workbench">Workbench</a>
+        <a href="#overlay">Overlay</a>
+        <a href="#surfaces">Surfaces</a>
+        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <a href="#install" class="btn-brass btn-sm">Download .exe</a>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-expanded="false" aria-controls="mobile-nav" aria-label="Toggle navigation">
+          <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <line x1="2" y1="5" x2="16" y2="5" />
+            <line x1="2" y1="9" x2="16" y2="9" />
+            <line x1="2" y1="13" x2="16" y2="13" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="mobile-nav" id="mobile-nav" hidden>
+      <div class="container mobile-nav-inner">
+        <a href="#architecture">Architecture</a>
+        <a href="#workbench">Workbench</a>
+        <a href="#overlay">Overlay</a>
+        <a href="#surfaces">Surfaces</a>
+        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="#install" class="btn-brass mobile-cta">Download OMEN-Setup-1.0.0.exe</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ACT I — ASYMMETRIC 5fr / 7fr PRODUCT-FIRST HERO -->
+    <section class="hero" id="top" aria-label="OMEN overview">
+      <div class="hero-backdrop" aria-hidden="true">
+        <img src="assets/hero-plate.jpg" alt="" class="hero-plate" width="1408" height="768" fetchpriority="high" />
+        <div class="hero-mask"></div>
+      </div>
+
+      <div class="container hero-grid">
+        <!-- LEFT 5fr -->
+        <div class="hero-copy">
+          <p class="eyebrow mono">PATH OF EXILE 2 &middot; LOCAL POB2 ENGINE &middot; WINDOWS X64</p>
+          <h1 class="hero-title">Headless PoB2 math, built into your overlay.</h1>
+          <p class="hero-lead">
+            Local Path of Building 2 calculations over live gameplay. Sweep 10 gear slots from clipboard, score weighted craft rolls, and evaluate Trade 2 upgrades without leaving the client.
+          </p>
+
+          <div class="hero-cta-row">
+            <a href="#install" class="btn-brass btn-lg">
+              <span>Download for Windows</span>
+              <span class="mono btn-sub">v1.0.0 &middot; x64</span>
+            </a>
+            <a href="#workbench" class="btn-ghost btn-lg">Open Live Workbench</a>
+          </div>
+
+          <div class="hero-meta mono">
+            <a href="https://github.com/poggywoggy123/omen/releases" target="_blank" rel="noopener noreferrer" class="meta-link">MIT Open Source &middot; GitHub Releases &#8599;</a>
+            <span class="meta-sep" aria-hidden="true">&middot;</span>
+            <span>Signed x64 Installer</span>
+            <span class="meta-sep" aria-hidden="true">&middot;</span>
+            <span>0 Telemetry</span>
+          </div>
+
+          <dl class="hero-specs" aria-label="Core capabilities">
+            <div class="hero-spec-item">
+              <dt class="mono spec-key">F6</dt>
+              <dd class="spec-val">10-Slot Sync</dd>
+            </div>
+            <div class="hero-spec-item">
+              <dt class="mono spec-key">CTRL+D</dt>
+              <dd class="spec-val">Trade 2 Delta</dd>
+            </div>
+            <div class="hero-spec-item">
+              <dt class="mono spec-key">F9</dt>
+              <dd class="spec-val">2-Line HUD</dd>
+            </div>
+            <div class="hero-spec-item">
+              <dt class="mono spec-key">LOCAL</dt>
+              <dd class="spec-val">Zero Overwolf</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- RIGHT 7fr — NATIVE ELECTRON APP FRAME -->
+        <div class="hero-stage">
+          <div class="app-window" role="region" aria-label="OMEN desktop application preview">
+            <div class="app-chrome">
+              <div class="app-chrome-left">
+                <svg class="app-mini-mark" viewBox="0 0 64 64" width="14" height="14" fill="none" aria-hidden="true">
+                  <defs>
+                    <mask id="winSlit">
+                      <rect width="64" height="64" fill="#FFFFFF"/>
+                      <g transform="translate(32 32) rotate(-45)">
+                        <rect x="-36" y="-4" width="72" height="8" fill="#000000"/>
+                      </g>
+                    </mask>
+                  </defs>
+                  <circle cx="32" cy="32" r="20.5" stroke="#C8A86B" stroke-width="8" mask="url(#winSlit)"/>
+                  <line x1="10" y1="54" x2="54" y2="10" stroke="#C8A86B" stroke-width="3.2"/>
+                </svg>
+                <span class="mono app-chrome-title">OMEN</span>
+                <span class="chrome-sep" aria-hidden="true"></span>
+                <div class="hero-tabs" role="tablist" aria-label="Application views">
+                  <button type="button" class="hero-tab is-active" role="tab" aria-selected="true" data-hero-tab="0" id="htab-0" aria-controls="hpanel">
+                    <span class="mono tab-key">[1]</span>
+                    <span>Passive Tree</span>
+                  </button>
+                  <button type="button" class="hero-tab" role="tab" aria-selected="false" data-hero-tab="1" id="htab-1" aria-controls="hpanel">
+                    <span class="mono tab-key">[2]</span>
+                    <span>Combat Telemetry</span>
+                  </button>
+                  <button type="button" class="hero-tab" role="tab" aria-selected="false" data-hero-tab="2" id="htab-2" aria-controls="hpanel">
+                    <span class="mono tab-key">[3]</span>
+                    <span>Skills &amp; Spirit</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="app-chrome-right">
+                <span class="mono app-readout"><span class="readout-muted">LV 57 &middot;</span> 35.2K DPS</span>
+                <div class="win-controls" aria-hidden="true">
+                  <svg viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" stroke-width="1.2" fill="none"><line x1="2" y1="6" x2="10" y2="6"/></svg>
+                  <svg viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" stroke-width="1.2" fill="none"><rect x="2.5" y="2.5" width="7" height="7"/></svg>
+                  <svg viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" stroke-width="1.2" fill="none"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="app-viewport" id="hpanel" role="tabpanel" aria-labelledby="htab-0">
+              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree with PoB2 Power DPS heatmap showing +4.8% Full Salvo upgrade" class="hero-screen is-active" data-hero-screen="0" width="1408" height="768" />
+              <img src="assets/screen-telemetry.jpg" alt="OMEN Combat Telemetry plotting Boss Mana Burn 93/s vs Recovery 30/s with OOM at 4.2s" class="hero-screen" data-hero-screen="1" width="1408" height="768" loading="lazy" />
+              <img src="assets/screen-skills.jpg" alt="OMEN Skills and Spirit Studio showing 60/60 allocated Spirit and Rapid Shot links" class="hero-screen" data-hero-screen="2" width="1408" height="768" loading="lazy" />
+            </div>
+
+            <div class="app-statusbar mono">
+              <span id="hero-status-text">POB2 WORKER &middot; 51/72 PASSIVES &middot; NEXT +4.8% DPS (FULL SALVO)</span>
+              <span class="statusbar-right">WIN32 LOCAL &middot; 0.4% CPU</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT II — ENGINEERING ARCHITECTURE LEDGER (4fr / 8fr Sticky Split — ZERO Cards) -->
+    <section class="section" id="architecture" aria-labelledby="arch-heading">
+      <div class="container split-4-8">
+        <div class="sticky-col reveal" style="--stagger: 0">
+          <p class="section-index mono">01 / ENGINE</p>
+          <h2 id="arch-heading" class="section-title">Local math.<br/>No adware.</h2>
+          <p class="section-lead">
+            OMEN embeds a headless Path of Building 2 LuaJIT worker inside a signed Electron shell. Every DPS delta, mana sustain curve, and craft probability executes locally with zero remote tracking.
+          </p>
+
+          <dl class="fact-list mono">
+            <div class="fact-row">
+              <dt>RUNTIME</dt>
+              <dd>Electron 33 + LuaJIT PoB2</dd>
+            </div>
+            <div class="fact-row">
+              <dt>GAME ACCESS</dt>
+              <dd>Clipboard &amp; Trade 2 API only</dd>
+            </div>
+            <div class="fact-row">
+              <dt>FOOTPRINT</dt>
+              <dd>&lt;1% idle CPU &middot; 48 MB worker</dd>
+            </div>
+          </dl>
+        </div>
+
+        <ol class="spec-ledger" aria-label="Core engineering subsystems">
+          <li class="ledger-row reveal" style="--stagger: 1">
+            <span class="mono ledger-num">01</span>
+            <div class="ledger-head">
+              <h3>Headless PoB2 Worker</h3>
+              <span class="mono ledger-tag">IPC &middot; &lt;18MS RECALC</span>
+            </div>
+            <p class="ledger-desc">
+              Runs Path of Building 2's native calculation graph in a background worker process. Evaluates exact multiplicative DPS, ailment thresholds, armour mitigation, and Spirit caps without opening the desktop tree editor.
+            </p>
+          </li>
+
+          <li class="ledger-row reveal" style="--stagger: 2">
+            <span class="mono ledger-num">02</span>
+            <div class="ledger-head">
+              <h3>F6 Guided 10-Slot Sweep</h3>
+              <span class="mono ledger-tag">CLIPBOARD &middot; CTRL+C</span>
+            </div>
+            <p class="ledger-desc">
+              Walks through Weapon, Helmet, Body Armour, Gloves, Boots, Amulet, Rings, Belt, and Jewels in order. Pressing Ctrl+C over each equipped item parses raw PoE 2 clipboard text straight into the live build state.
+            </p>
+          </li>
+
+          <li class="ledger-row reveal" style="--stagger: 3">
+            <span class="mono ledger-num">03</span>
+            <div class="ledger-head">
+              <h3>Ctrl+D Trade 2 Evaluator</h3>
+              <span class="mono ledger-tag">TRADE API &middot; LIVE DELTA</span>
+            </div>
+            <p class="ledger-desc">
+              Queries official Path of Exile 2 Trade listings for any hovered item, strips low-ball outliers, and slots candidate rolls into your local PoB2 loadout to print true % DPS and eHP gain across instant-buyout listings before you buy.
+            </p>
+          </li>
+
+          <li class="ledger-row reveal" style="--stagger: 4">
+            <span class="mono ledger-num">04</span>
+            <div class="ledger-head">
+              <h3>Weighted Craft Odds Engine</h3>
+              <span class="mono ledger-tag">ILVL WEIGHTS &middot; TIERS</span>
+            </div>
+            <p class="ledger-desc">
+              Calculates exact item-level affix pool odds for Exalted Orbs, Omen of Dextral Exaltation, and Omen of Sinistral Exaltation, ranking every legal outcome by simulated PoB2 DPS return instead of guesswork.
+            </p>
+          </li>
+
+          <li class="ledger-row reveal" style="--stagger: 5">
+            <span class="mono ledger-num">05</span>
+            <div class="ledger-head">
+              <h3>Waystone Danger Matrix &amp; 50-Char Regex</h3>
+              <span class="mono ledger-tag">STASH FILTER &middot; &lt;=50 CHARS</span>
+            </div>
+            <p class="ledger-desc">
+              Compiles PoE 2 stash search expressions that exclude build-bricking Waystone modifiers and highlight pack size, rarity, and drop multipliers while enforcing the client's hard 50-character search cap.
+            </p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- ACT III — LIVE POE 2 COCKPIT WORKBENCH (border-y, 8fr / 4fr Hairline Split) -->
+    <section class="section workbench-band" id="workbench" aria-labelledby="wb-heading">
+      <div class="container">
+        <div class="wb-header reveal" style="--stagger: 0">
+          <div>
+            <p class="section-index mono">02 / LIVE WORKBENCH</p>
+            <h2 id="wb-heading" class="section-title">Inspect the solver directly.</h2>
+          </div>
+          <div class="fixture-badge mono" aria-label="Synthetic fixture notice">
+            <span>SYNTHETIC FIXTURE</span>
+            <span class="fixture-sep" aria-hidden="true">&middot;</span>
+            <span>LV 57 MERCENARY</span>
+            <span class="fixture-sep" aria-hidden="true">&middot;</span>
+            <span class="fixture-accent">35.2K DPS</span>
+          </div>
+        </div>
+
+        <div class="wb-shell reveal" style="--stagger: 1">
+          <!-- SEGMENTED 1px HAIRLINE MODE BAR -->
+          <div class="wb-tabs" role="tablist" aria-label="Workbench modules">
+            <button type="button" class="wb-tab is-active" role="tab" aria-selected="true" id="wbtab-craft" aria-controls="wbpanel-craft" data-wb="craft">
+              <span class="mono wb-tab-idx">01</span>
+              <span>Craft Odds</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" id="wbtab-mana" aria-controls="wbpanel-mana" data-wb="mana">
+              <span class="mono wb-tab-idx">02</span>
+              <span>Boss Mana &amp; Spirit</span>
+            </button>
+            <button type="button" class="wb-tab" role="tab" aria-selected="false" id="wbtab-regex" aria-controls="wbpanel-regex" data-wb="regex">
+              <span class="mono wb-tab-idx">03</span>
+              <span>Waystone Regex</span>
+            </button>
+          </div>
+
+          <!-- MODE 1: CRAFT ODDS -->
+          <div class="wb-panel is-active" id="wbpanel-craft" role="tabpanel" aria-labelledby="wbtab-craft">
+            <div class="wb-split">
+              <div class="wb-main">
+                <div class="wb-bar">
+                  <div>
+                    <h3 class="wb-item-title">Kraken Core &middot; Bombard Crossbow</h3>
+                    <span class="mono wb-item-sub">ITEM LEVEL 68 &middot; BASE CRIT 5.0% &middot; 1.65 APS</span>
+                  </div>
+                  <span class="mono wb-slot-state" id="craft-slot-state">2P / 2S &middot; 1 OPEN PREFIX / 1 OPEN SUFFIX</span>
+                </div>
+
+                <!-- VALID POE 2 CROSSBOW AFFIX LEDGER (2P / 2S) -->
+                <ul class="affix-ledger" aria-label="Equipped Bombard Crossbow modifiers">
+                  <li class="affix-row">
+                    <span class="mono affix-slot">P1</span>
+                    <span class="affix-text">+142% Physical Damage</span>
+                    <span class="mono affix-tier">T2</span>
+                  </li>
+                  <li class="affix-row">
+                    <span class="mono affix-slot">P2</span>
+                    <span class="affix-text">Adds 25 to 37 Lightning Damage</span>
+                    <span class="mono affix-tier">T3</span>
+                  </li>
+                  <li class="affix-row affix-row-open" id="craft-p3-row">
+                    <span class="mono affix-slot">P3</span>
+                    <span class="affix-text" id="craft-p3-text">&lt; Open Prefix &gt;</span>
+                    <span class="mono affix-tier" id="craft-p3-badge">OPEN</span>
+                  </li>
+                  <li class="affix-row">
+                    <span class="mono affix-slot">S1</span>
+                    <span class="affix-text">+4 to Level of all Projectile Skills</span>
+                    <span class="mono affix-tier">T1</span>
+                  </li>
+                  <li class="affix-row">
+                    <span class="mono affix-slot">S2</span>
+                    <span class="affix-text">+28% Critical Damage Bonus</span>
+                    <span class="mono affix-tier">T2</span>
+                  </li>
+                  <li class="affix-row affix-row-open" id="craft-s3-row">
+                    <span class="mono affix-slot">S3</span>
+                    <span class="affix-text" id="craft-s3-text">&lt; Open Suffix &gt;</span>
+                    <span class="mono affix-tier" id="craft-s3-badge">OPEN</span>
+                  </li>
+                </ul>
+
+                <!-- CURRENCY SEGMENTED BAR -->
+                <div class="wb-subhead">
+                  <span class="mono subhead-label">CURRENCY METHOD</span>
+                  <span class="mono subhead-note" id="craft-method-note">Full crossbow prefix + suffix pool &middot; item-level 68 weights</span>
+                </div>
+                <div class="currency-bar" role="radiogroup" aria-label="Crafting currency">
+                  <button type="button" class="currency-btn is-active" role="radio" aria-checked="true" data-currency="exalt">
+                    <span class="currency-name">Exalted Orb</span>
+                    <span class="mono currency-meta">Full Prefix + Suffix Pool</span>
+                  </button>
+                  <button type="button" class="currency-btn" role="radio" aria-checked="false" data-currency="dextral">
+                    <span class="currency-name">Omen of Dextral Exaltation</span>
+                    <span class="mono currency-meta">Locks Exalt to Suffix</span>
+                  </button>
+                  <button type="button" class="currency-btn" role="radio" aria-checked="false" data-currency="sinistral">
+                    <span class="currency-name">Omen of Sinistral Exaltation</span>
+                    <span class="mono currency-meta">Locks Exalt to Prefix</span>
+                  </button>
+                </div>
+
+                <!-- WEIGHTED OUTCOME DISTRIBUTION -->
+                <div class="wb-subhead">
+                  <span class="mono subhead-label" id="craft-outcomes-label">WEIGHTED AFFIX OUTCOMES (P + S)</span>
+                  <span class="mono subhead-note">PROBABILITY &middot; POB2 DELTA</span>
+                </div>
+                <div class="odds-table" id="craft-odds-table" aria-live="polite"></div>
+
+                <!-- INLINE AFFIX SLOT ERROR (Rule 5 Error State) -->
+                <div class="inline-error" id="craft-error-banner" role="alert" hidden>
+                  <div class="inline-error-body">
+                    <div class="inline-error-head mono">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M8 2L14.5 13.5H1.5L8 2Z" />
+                        <line x1="8" y1="6.2" x2="8" y2="9.6" />
+                        <circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none" />
+                      </svg>
+                      <span id="craft-error-title">NO OPEN PREFIX</span>
+                    </div>
+                    <p class="inline-error-desc" id="craft-error-desc">
+                      Reset open slots or switch to Omen of Dextral Exaltation.
+                    </p>
+                  </div>
+                  <div class="inline-error-actions">
+                    <button type="button" class="btn-err-resolve mono" id="craft-err-switch">Switch to Omen of Dextral Exaltation</button>
+                    <button type="button" class="btn-ghost btn-xs mono" id="craft-err-reset">Reset Open Slots</button>
+                  </div>
+                </div>
+
+                <!-- ACTIONS -->
+                <div class="wb-actions">
+                  <button type="button" class="btn-brass btn-md" id="craft-slam-btn">Slam Currency</button>
+                  <button type="button" class="btn-ghost btn-md" id="craft-reset-btn" disabled>Reset Open Slots</button>
+                  <span class="mono action-status" id="craft-status-msg" aria-live="polite"></span>
+                </div>
+              </div>
+
+              <!-- RIGHT 4fr RAIL -->
+              <aside class="wb-rail" aria-label="Simulated PoB2 output and roll log">
+                <div class="rail-block" id="craft-metrics-block">
+                  <span class="mono rail-label">SIMULATED POB2 OUTPUT</span>
+                  <div class="rail-primary-metric">
+                    <span class="mono metric-value" id="craft-dps-value">35,240</span>
+                    <span class="mono metric-delta" id="craft-dps-delta">BASE DPS</span>
+                  </div>
+                  <dl class="rail-dl mono">
+                    <div class="rail-dl-row">
+                      <dt>EXPECTED GAIN</dt>
+                      <dd id="craft-ev">+3.40% DPS</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>HIT RATE (&gt;=+4%)</dt>
+                      <dd id="craft-hitrate">32.2%</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>OPEN AFFIXES</dt>
+                      <dd id="craft-open-count">1P / 1S</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div class="rail-block rail-log-block">
+                  <div class="rail-log-head">
+                    <span class="mono rail-label">ROLL HISTORY (LAST 5)</span>
+                    <button type="button" class="text-btn mono" id="craft-clear-log" hidden>Clear</button>
+                  </div>
+                  <div id="craft-log-empty" class="empty-inline">
+                    <p>No currency slammed yet.</p>
+                    <p class="mono empty-hint">Select an orb and click Slam Currency to log PoB2 deltas.</p>
+                  </div>
+                  <ol class="roll-log mono" id="craft-roll-log" hidden></ol>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- MODE 2: BOSS MANA & SPIRIT -->
+          <div class="wb-panel" id="wbpanel-mana" role="tabpanel" aria-labelledby="wbtab-mana" hidden>
+            <div class="wb-split">
+              <div class="wb-main">
+                <div class="wb-bar">
+                  <div>
+                    <h3 class="wb-item-title">Boss Mana Burn vs. Recovery</h3>
+                    <span class="mono wb-item-sub">RAPID SHOT 4/5 LINKS &middot; 265 UNRESERVED MANA &middot; 10.0S WINDOW</span>
+                  </div>
+                  <div class="canvas-controls">
+                    <span class="mono curve-badge" id="mana-oom-badge">OOM @ 4.2S</span>
+                    <button type="button" class="btn-ghost btn-xs mono" id="mana-play-toggle" aria-pressed="true">Pause</button>
+                  </div>
+                </div>
+
+                <div class="chart-wrap">
+                  <canvas id="mana-canvas" class="mana-canvas" aria-label="Analytical graph comparing mana burn rate and recovery rate across a 10 second boss fight"></canvas>
+                </div>
+
+                <!-- INLINE SPIRIT OVERFLOW ERROR (Rule 5 Error State) -->
+                <div class="inline-error" id="spirit-error-banner" role="alert" hidden>
+                  <div class="inline-error-body">
+                    <div class="inline-error-head mono">
+                      <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                        <path d="M8 2L14.5 13.5H1.5L8 2Z" />
+                        <line x1="8" y1="6.2" x2="8" y2="9.6" />
+                        <circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none" />
+                      </svg>
+                      <span id="spirit-error-title">SPIRIT OVERFLOW: 80 / 60</span>
+                    </div>
+                    <p class="inline-error-desc" id="spirit-error-desc">
+                      Clarity II (+20 Sp) exceeds available Spirit budget. Disable Wind Dancer (-30 Sp) or add +20 Spirit on Amulet.
+                    </p>
+                  </div>
+                  <div class="inline-error-actions">
+                    <button type="button" class="btn-err-resolve mono" id="resolve-wind-dancer">Disable Wind Dancer (-30 Sp)</button>
+                    <button type="button" class="btn-ghost btn-xs mono" id="resolve-drop-clarity">Remove Clarity II</button>
+                  </div>
+                </div>
+
+                <!-- 2x2 HAIRLINE TOGGLE GRID -->
+                <div class="wb-subhead">
+                  <span class="mono subhead-label">SUSTAIN ADJUSTMENTS</span>
+                  <span class="mono subhead-note">TOGGLE TO RECOMPUTE OOM &amp; SPIRIT</span>
+                </div>
+                <div class="mana-toggle-grid" role="group" aria-label="Mana sustain adjustments">
+                  <button type="button" class="mana-toggle" data-mana-mod="efficiency" aria-pressed="false">
+                    <span class="mana-toggle-top">
+                      <span class="mana-toggle-name">Efficiency Support</span>
+                      <span class="mono mana-toggle-state">OFF</span>
+                    </span>
+                    <span class="mono mana-toggle-val">-44 mana/s &middot; 0 Sp</span>
+                    <span class="mana-toggle-desc">Swap 5th link on Rapid Shot</span>
+                  </button>
+
+                  <button type="button" class="mana-toggle" data-mana-mod="clarity" aria-pressed="false">
+                    <span class="mana-toggle-top">
+                      <span class="mana-toggle-name">Clarity II</span>
+                      <span class="mono mana-toggle-state">OFF</span>
+                    </span>
+                    <span class="mono mana-toggle-val">+18 mana/s &middot; +20 Sp</span>
+                    <span class="mana-toggle-desc">Persistent Spirit aura reservation</span>
+                  </button>
+
+                  <button type="button" class="mana-toggle" data-mana-mod="leech" aria-pressed="false">
+                    <span class="mana-toggle-top">
+                      <span class="mana-toggle-name">Mana Leech Gloves</span>
+                      <span class="mono mana-toggle-state">OFF</span>
+                    </span>
+                    <span class="mono mana-toggle-val">+26 mana/s &middot; 0 Sp</span>
+                    <span class="mana-toggle-desc">Physical attack damage leeched as mana</span>
+                  </button>
+
+                  <button type="button" class="mana-toggle" data-mana-mod="inspiration" aria-pressed="false">
+                    <span class="mana-toggle-top">
+                      <span class="mana-toggle-name">Inspiration Support</span>
+                      <span class="mono mana-toggle-state">OFF</span>
+                    </span>
+                    <span class="mono mana-toggle-val">-32 mana/s &middot; 0 Sp</span>
+                    <span class="mana-toggle-desc">35% less skill mana cost</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- RIGHT 4fr RAIL -->
+              <aside class="wb-rail" aria-label="Mana and Spirit telemetry">
+                <div class="rail-block">
+                  <span class="mono rail-label">SUSTAIN TELEMETRY</span>
+                  <div class="rail-primary-metric">
+                    <span class="mono metric-value" id="mana-net-value">-63 /s</span>
+                    <span class="mono metric-delta is-err" id="mana-state-label">CRITICAL OOM</span>
+                  </div>
+                  <dl class="rail-dl mono">
+                    <div class="rail-dl-row">
+                      <dt>SKILL BURN</dt>
+                      <dd id="mana-burn-val">93 /s</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>RECOVERY RATE</dt>
+                      <dd id="mana-recov-val">30 /s</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>TIME TO OOM</dt>
+                      <dd id="mana-oom-val">4.2 s</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>UNRESERVED POOL</dt>
+                      <dd>265 Mana</dd>
+                    </div>
+                  </dl>
+                </div>
+
+                <div class="rail-block">
+                  <span class="mono rail-label">SPIRIT RESERVATION</span>
+                  <div class="spirit-meter-head mono">
+                    <span>ALLOCATED</span>
+                    <span id="spirit-readout">60 / 60 Sp</span>
+                  </div>
+                  <div class="meter-track" aria-hidden="true">
+                    <div class="meter-fill" id="spirit-meter-fill"></div>
+                  </div>
+                  <ul class="spirit-list mono" id="spirit-list">
+                    <li class="spirit-item">
+                      <span>Herald of Thunder</span>
+                      <span>30 Sp</span>
+                    </li>
+                    <li class="spirit-item" id="spirit-wind-row">
+                      <span>Wind Dancer</span>
+                      <span>30 Sp</span>
+                    </li>
+                    <li class="spirit-item is-err" id="spirit-clarity-row" hidden>
+                      <span>Clarity II</span>
+                      <span>+20 Sp</span>
+                    </li>
+                  </ul>
+                  <button type="button" class="text-btn mono" id="restore-wind-dancer" hidden>Re-enable Wind Dancer (30 Sp)</button>
+                </div>
+              </aside>
+            </div>
+          </div>
+
+          <!-- MODE 3: WAYSTONE REGEX -->
+          <div class="wb-panel" id="wbpanel-regex" role="tabpanel" aria-labelledby="wbtab-regex" hidden>
+            <div class="wb-split">
+              <div class="wb-main">
+                <div class="wb-bar">
+                  <div>
+                    <h3 class="wb-item-title">PoE 2 Waystone Stash Filter</h3>
+                    <span class="mono wb-item-sub">IN-GAME STASH REGEX COMPILER &middot; STRICT 50-CHAR CLIENT CAP</span>
+                  </div>
+                  <div class="regex-bar-actions">
+                    <button type="button" class="btn-ghost btn-xs mono" id="regex-preset-btn">Load T15 Preset</button>
+                    <button type="button" class="btn-ghost btn-xs mono" id="regex-clear-btn">Clear All</button>
+                  </div>
+                </div>
+
+                <div class="wb-subhead">
+                  <span class="mono subhead-label">EXCLUDE BRICK MODS (!)</span>
+                  <span class="mono subhead-note">CLICK TO BLOCK DANGEROUS WAYSTONES</span>
+                </div>
+                <div class="mod-grid" id="regex-exclude-grid" role="group" aria-label="Excluded Waystone modifiers"></div>
+
+                <div class="wb-subhead">
+                  <span class="mono subhead-label">HIGHLIGHT TARGET JUICE</span>
+                  <span class="mono subhead-note">MATCH HIGH-YIELD WAYSTONE ROLLS</span>
+                </div>
+                <div class="mod-grid mod-grid-5" id="regex-include-grid" role="group" aria-label="Highlighted Waystone modifiers"></div>
+
+                <div class="regex-footer-note mono">
+                  <span>SYNTAX: &quot;!excl1|excl2&quot; &quot;incl1|incl2&quot;</span>
+                  <span>POE 2 EA 0.2.X MOD POOL &middot; 50-CHAR CLIENT CAP</span>
+                </div>
+              </div>
+
+              <!-- RIGHT 4fr RAIL -->
+              <aside class="wb-rail" aria-label="Compiled stash regex output">
+                <div class="rail-block">
+                  <div class="form-field">
+                    <div class="form-label-row">
+                      <label for="regex-output" class="mono rail-label">COMPILED STASH REGEX</label>
+                      <span class="mono char-counter" id="regex-char-count">44 / 50 CHARS</span>
+                    </div>
+
+                    <div class="meter-track" aria-hidden="true">
+                      <div class="meter-fill" id="regex-meter-fill"></div>
+                    </div>
+
+                    <!-- ACTIVE OUTPUT TEXTAREA -->
+                    <div id="regex-output-wrap">
+                      <textarea id="regex-output" class="regex-textarea mono" rows="3" readonly aria-describedby="regex-helper regex-error-box"></textarea>
+                      <p class="form-helper mono" id="regex-helper">Paste directly into the PoE 2 Waystone Stash search field (Ctrl+F).</p>
+                    </div>
+
+                    <!-- COMPOSED EMPTY STATE (Rule 5 Empty State) -->
+                    <div id="regex-empty-state" class="empty-composed" hidden>
+                      <p class="empty-title">No Waystone modifiers selected</p>
+                      <p class="empty-body">Select at least one brick exclusion or highlight target on the left to compile a stash search expression.</p>
+                      <button type="button" class="btn-ghost btn-xs mono" id="regex-empty-restore">Restore T15 Preset</button>
+                    </div>
+
+                    <!-- 50-CHAR OVERFLOW INLINE ERROR (Rule 5 Error State) -->
+                    <div class="inline-error inline-error-compact" id="regex-error-box" role="alert" hidden>
+                      <div class="inline-error-head mono">
+                        <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+                          <path d="M8 2L14.5 13.5H1.5L8 2Z" />
+                          <line x1="8" y1="6.2" x2="8" y2="9.6" />
+                          <circle cx="8" cy="11.6" r="0.6" fill="currentColor" stroke="none" />
+                        </svg>
+                        <span id="regex-error-title">50-CHAR CLIENT CAP EXCEEDED</span>
+                      </div>
+                      <p class="inline-error-desc" id="regex-error-desc">PoE 2 truncates stash queries past 50 characters. Compact tokens or drop a mod before copying.</p>
+                      <button type="button" class="btn-err-resolve mono" id="regex-compact-btn">Auto-Compact Tokens</button>
+                    </div>
+                  </div>
+
+                  <div class="rail-actions">
+                    <button type="button" class="btn-brass btn-md full-w" id="regex-copy-btn">Copy Regex</button>
+                    <button type="button" class="btn-ghost btn-sm full-w mono" id="regex-mode-toggle">Token Mode: Standard</button>
+                  </div>
+                </div>
+
+                <div class="rail-block">
+                  <span class="mono rail-label">FILTER SUMMARY</span>
+                  <dl class="rail-dl mono">
+                    <div class="rail-dl-row">
+                      <dt>EXCLUDED MODS</dt>
+                      <dd id="regex-excl-count">3</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>HIGHLIGHT TARGETS</dt>
+                      <dd id="regex-incl-count">2</dd>
+                    </div>
+                    <div class="rail-dl-row">
+                      <dt>SAFE PASS EST.</dt>
+                      <dd id="regex-safe-rate">68%</dd>
+                    </div>
+                  </dl>
+                </div>
+              </aside>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT IV — CLICK-THROUGH OVERLAY SANDBOX (4fr / 8fr Asymmetric Split) -->
+    <section class="section" id="overlay" aria-labelledby="overlay-heading">
+      <div class="container split-4-8">
+        <div class="overlay-controls-col reveal" style="--stagger: 0">
+          <p class="section-index mono">03 / IN-GAME HUD</p>
+          <h2 id="overlay-heading" class="section-title">Click-through over live maps.</h2>
+          <p class="section-lead">
+            Frameless Win32 transparent windows pass mouse clicks straight into Path of Exile 2 until you trigger a hotkey. Toggle each layer live on the canvas.
+          </p>
+
+          <div class="hotkey-list" role="group" aria-label="In-game HUD modules">
+            <div class="hotkey-row">
+              <button type="button" class="keycap-toggle is-on" data-hud="f9" aria-pressed="true">
+                <kbd class="keycap mono">F9</kbd>
+                <span class="hotkey-meta">
+                  <span class="hotkey-name">2-Line Combat HUD</span>
+                  <span class="mono hotkey-sub">DPS, eHP, resists, mana OOM</span>
+                </span>
+                <span class="mono hotkey-state">ON</span>
+              </button>
+            </div>
+
+            <div class="hotkey-row hotkey-row-sweep">
+              <button type="button" class="keycap-toggle is-on" data-hud="f6" aria-pressed="true">
+                <kbd class="keycap mono">F6</kbd>
+                <span class="hotkey-meta">
+                  <span class="hotkey-name">10-Slot Guided Sweep</span>
+                  <span class="mono hotkey-sub">Sequential Ctrl+C gear sync</span>
+                </span>
+                <span class="mono hotkey-state">ON</span>
+              </button>
+              <button type="button" class="btn-ghost btn-xs mono sweep-run-btn" id="run-sweep-btn">Run Sweep</button>
+            </div>
+
+            <div class="hotkey-row">
+              <button type="button" class="keycap-toggle is-on" data-hud="ctrld" aria-pressed="true">
+                <kbd class="keycap mono">CTRL+D</kbd>
+                <span class="hotkey-meta">
+                  <span class="hotkey-name">Trade 2 Price &amp; Delta</span>
+                  <span class="mono hotkey-sub">Live median + PoB2 DPS diff</span>
+                </span>
+                <span class="mono hotkey-state">ON</span>
+              </button>
+            </div>
+
+            <div class="hotkey-row">
+              <button type="button" class="keycap-toggle is-on" data-hud="tab" aria-pressed="true">
+                <kbd class="keycap mono">TAB</kbd>
+                <span class="hotkey-meta">
+                  <span class="hotkey-name">Whisper Trade Queue</span>
+                  <span class="mono hotkey-sub">1-click invite / 1m / trade</span>
+                </span>
+                <span class="mono hotkey-state">ON</span>
+              </button>
+            </div>
+          </div>
+
+          <p class="tos-spec mono">
+            Win32 click-through &middot; &lt;1% idle CPU &middot; No DLL injection &middot; GGG ToS compliant
+          </p>
+        </div>
+
+        <!-- RIGHT 8fr — LIVE POE 2 SCENE STAGE -->
+        <div class="overlay-stage-col reveal" style="--stagger: 1">
+          <div class="overlay-stage" id="overlay-stage" aria-label="Interactive in-game overlay simulation">
+            <img src="assets/screen-overlay.jpg" alt="Path of Exile 2 dungeon combat encounter with Mercenary crossbow build" class="overlay-bg" width="1408" height="768" loading="lazy" />
+            <div class="overlay-scrim" aria-hidden="true"></div>
+
+            <!-- HUD MODULE 1: F9 2-LINE TELEMETRY -->
+            <div class="hud-module hud-f9 mono" data-hud-panel="f9">
+              <div class="hud-f9-line">
+                <span>LV 57</span>
+                <span class="hud-sep">&middot;</span>
+                <span>DPS <strong class="hud-brass">35.2K</strong></span>
+                <span class="hud-sep">&middot;</span>
+                <span>eHP 5.3K</span>
+                <span class="hud-sep">&middot;</span>
+                <span>F37 C75 L43</span>
+              </div>
+              <div class="hud-f9-line hud-f9-sub">
+                <span class="hud-err">MANA -63/S (OOM 4.2S)</span>
+                <span class="hud-sep">&middot;</span>
+                <span>SPIRIT 60/60</span>
+                <span class="hud-sep">&middot;</span>
+                <span>CH 7%</span>
+              </div>
+            </div>
+
+            <!-- HUD MODULE 2: F6 GUIDED 10-SLOT SWEEP -->
+            <div class="hud-module hud-f6 mono" data-hud-panel="f6">
+              <div class="hud-f6-head">
+                <span>F6 GUIDED SWEEP</span>
+                <span id="sweep-counter" class="hud-brass">9 / 10 SYNCED</span>
+              </div>
+              <div class="sweep-slots" id="sweep-slots">
+                <span class="sweep-slot is-done" data-slot="0">WEP</span>
+                <span class="sweep-slot is-done" data-slot="1">HLM</span>
+                <span class="sweep-slot is-done" data-slot="2">BDY</span>
+                <span class="sweep-slot is-done" data-slot="3">GLV</span>
+                <span class="sweep-slot is-done" data-slot="4">BTS</span>
+                <span class="sweep-slot is-done" data-slot="5">AMU</span>
+                <span class="sweep-slot is-done" data-slot="6">RG1</span>
+                <span class="sweep-slot is-done" data-slot="7">RG2</span>
+                <span class="sweep-slot is-done" data-slot="8">BLT</span>
+                <span class="sweep-slot is-pending" data-slot="9">JWL</span>
+              </div>
+            </div>
+
+            <!-- HUD MODULE 3: CTRL+D TRADE 2 EVALUATOR -->
+            <div class="hud-module hud-ctrld" data-hud-panel="ctrld">
+              <div class="hud-panel-head mono">
+                <span>CTRL+D &middot; TRADE 2</span>
+                <span class="hud-muted">ILVL 68</span>
+              </div>
+              <div class="hud-item-name">Soul Core &middot; Alloy Crossbow</div>
+              <div class="hud-delta-bar mono" id="hud-delta-bar">
+                <span class="hud-pos" id="hud-delta-val">+51.4% POB2 DPS</span>
+                <span class="hud-muted">eHP +0.0%</span>
+              </div>
+              <div class="hud-tags mono">
+                <span>T1 Phys</span>
+                <span>T2 Speed</span>
+                <span>T3 +3 Proj</span>
+              </div>
+              <ul class="hud-prices mono">
+                <li><span>3 Ex &middot; Buyout</span><span class="hud-muted">2m ago</span></li>
+                <li><span>5 Ex &middot; Buyout</span><span class="hud-muted">6m ago</span></li>
+                <li><span>8 Ex &middot; Buyout</span><span class="hud-muted">14m ago</span></li>
+              </ul>
+              <button type="button" class="btn-brass btn-xs full-w mono" id="hud-sim-btn">Simulate in Weapon 1</button>
+            </div>
+
+            <!-- HUD MODULE 4: TAB WHISPER QUEUE -->
+            <div class="hud-module hud-tab mono" data-hud-panel="tab">
+              <div class="hud-whisper-text">
+                <span class="hud-muted" id="whisper-idx">1/3</span>
+                <span id="whisper-msg">@Kael_Merc: WTB Alloy Crossbow 5 Ex</span>
+              </div>
+              <div class="hud-whisper-actions">
+                <button type="button" class="hud-cmd" data-whisper-cmd="/invite Kael_Merc">Invite</button>
+                <button type="button" class="hud-cmd" data-whisper-cmd="@Kael_Merc 1 min, in boss">1m</button>
+                <button type="button" class="hud-cmd" data-whisper-cmd="/tradewith Kael_Merc">Trade</button>
+                <button type="button" class="hud-cmd" data-whisper-cmd="@Kael_Merc ty">Thanks</button>
+              </div>
+            </div>
+
+            <!-- OVERLAY EMPTY STATE (Rule 5 Empty State when all 4 modules toggled off) -->
+            <div class="hud-empty" id="hud-empty-state" hidden>
+              <p class="hud-empty-title">Overlay Hidden</p>
+              <p class="hud-empty-desc">All 4 Win32 HUD layers are toggled off. Enable any keycap on the left to inspect live click-through modules.</p>
+              <button type="button" class="btn-ghost btn-xs mono" id="hud-restore-btn">Restore Default HUD</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT V — SURFACE REFERENCE INDEX (3fr / 9fr Editorial Split — NO 3D Tilt) -->
+    <section class="section" id="surfaces" aria-labelledby="surfaces-heading">
+      <div class="container">
+        <div class="surfaces-head reveal" style="--stagger: 0">
+          <div>
+            <p class="section-index mono">04 / SURFACES</p>
+            <h2 id="surfaces-heading" class="section-title">Six views. One local state.</h2>
+          </div>
+          <span class="mono surfaces-kbd">USE &larr; / &rarr; TO STEP VIEWS</span>
+        </div>
+
+        <div class="split-3-9 reveal" style="--stagger: 1">
+          <div class="surface-index" role="tablist" aria-label="OMEN application surfaces" aria-orientation="vertical">
+            <button type="button" class="surface-entry is-active" role="tab" aria-selected="true" data-surface="0" id="stab-0" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">01</span>
+                <span class="surface-name">Passive Tree &amp; PoB2 Power</span>
+              </span>
+              <span class="surface-note">Evaluates every unallocated notable against equipped gear and highlights top next-point DPS return on the tree canvas.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="1" id="stab-1" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">02</span>
+                <span class="surface-name">Combat Telemetry</span>
+              </span>
+              <span class="surface-note">Plots boss-window mana burn against recovery, computes exact OOM timestamps, and ranks multiplicative DPS scalers.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="2" id="stab-2" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">03</span>
+                <span class="surface-name">Skills, Links &amp; Spirit</span>
+              </span>
+              <span class="surface-note">Audits active skill support chains, flags Spirit reservation overflow before entering maps, and verifies boss rotation order.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="3" id="stab-3" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">04</span>
+                <span class="surface-name">Gear &amp; Craft Odds</span>
+              </span>
+              <span class="surface-note">Maps all 10 equipped slots from F6 sweeps and calculates item-level weighted affix probabilities for open prefixes and suffixes.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="4" id="stab-4" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">05</span>
+                <span class="surface-name">Waystone Matrix &amp; Regex</span>
+              </span>
+              <span class="surface-note">Separates bricking Waystone rolls from pack-size targets and compiles valid &lt;=50-character stash search filters.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="5" id="stab-5" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">06</span>
+                <span class="surface-name">In-Game Click-Through HUD</span>
+              </span>
+              <span class="surface-note">Frameless Win32 transparent overlay combining 2-line telemetry, guided 10-slot sync, Trade 2 checks, and whisper triage.</span>
+            </button>
+          </div>
+
+          <div class="surface-viewer" id="surface-stage" role="tabpanel" aria-labelledby="stab-0">
+            <div class="surface-frame">
+              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree and PoB2 Power surface" id="surface-img" width="1408" height="768" loading="lazy" />
+            </div>
+            <div class="surface-caption">
+              <span class="mono" id="surface-caption-text">01 / 06 &middot; PASSIVE TREE &amp; POB2 POWER</span>
+              <div class="surface-stepper">
+                <button type="button" class="btn-ghost btn-xs mono" id="surface-prev" aria-label="Previous surface">&larr;</button>
+                <button type="button" class="btn-ghost btn-xs mono" id="surface-next" aria-label="Next surface">&rarr;</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT VI — ASYMMETRIC RELEASE & INSTALL LEDGER (7fr / 5fr, border-t, NO Centered Portal Box) -->
+    <section class="section install-section" id="install" aria-labelledby="install-heading">
+      <div class="container split-7-5">
+        <div class="install-main reveal" style="--stagger: 0">
+          <p class="section-index mono">05 / RELEASE</p>
+          <h2 id="install-heading" class="section-title">Install OMEN for Windows.</h2>
+          <p class="section-lead">
+            Signed Windows x64 installer with bundled headless PoB2 LuaJIT runtime. No account login, no launcher wrapper, no background ad services.
+          </p>
+
+          <div class="install-actions">
+            <button type="button" class="btn-brass btn-lg" id="download-exe-btn">
+              <span id="download-exe-label">Download OMEN-Setup-1.0.0.exe</span>
+              <span class="mono btn-sub">74.2 MB &middot; x64</span>
+            </button>
+            <a href="https://github.com/poggywoggy123/omen/releases/tag/v1.0.0" target="_blank" rel="noopener noreferrer" class="btn-ghost btn-lg">GitHub Releases &#8599;</a>
+          </div>
+
+          <div class="download-feedback mono" id="download-feedback" aria-live="polite" hidden></div>
+
+          <div class="source-block">
+            <div class="source-block-head mono">
+              <span>BUILD FROM SOURCE &middot; NODE 22 + LUAJIT</span>
+              <button type="button" class="text-btn mono" id="copy-source-btn">Copy</button>
+            </div>
+            <pre class="source-code mono"><code id="source-cmd">git clone https://github.com/poggywoggy123/omen.git
+cd omen &amp;&amp; npm install &amp;&amp; npm run dist:win</code></pre>
+          </div>
+        </div>
+
+        <aside class="manifest-col reveal" style="--stagger: 1" aria-label="Release manifest">
+          <span class="mono manifest-heading">RELEASE MANIFEST</span>
+          <dl class="manifest-list mono">
+            <div class="manifest-row">
+              <dt>VERSION</dt>
+              <dd>1.0.0 (PoE 2 EA 0.2.x)</dd>
+            </div>
+            <div class="manifest-row">
+              <dt>ENGINE</dt>
+              <dd>Headless PoB2 LuaJIT Worker</dd>
+            </div>
+            <div class="manifest-row">
+              <dt>OVERLAY</dt>
+              <dd>Win32 Click-Through &middot; &lt;1% CPU</dd>
+            </div>
+            <div class="manifest-row">
+              <dt>TELEMETRY</dt>
+              <dd>0 bytes (Fully Local)</dd>
+            </div>
+            <div class="manifest-row">
+              <dt>SHA-256</dt>
+              <dd>
+                <button type="button" class="sha-copy mono" id="copy-sha-btn" title="Copy full SHA-256 checksum">9f4a8d2c...e71b4c28</button>
+              </dd>
+            </div>
+            <div class="manifest-row">
+              <dt>LICENSE</dt>
+              <dd>MIT Open Source</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <div class="container footer-inner">
+      <div class="footer-left">
+        <svg viewBox="0 0 64 64" width="16" height="16" fill="none" aria-hidden="true">
+          <defs>
+            <mask id="footSlit">
+              <rect width="64" height="64" fill="#FFFFFF"/>
+              <g transform="translate(32 32) rotate(-45)">
+                <rect x="-36" y="-3.5" width="72" height="7" fill="#000000"/>
+              </g>
+            </mask>
+          </defs>
+          <circle cx="32" cy="32" r="20.5" stroke="#C8A86B" stroke-width="7.5" mask="url(#footSlit)"/>
+          <line x1="10" y1="54" x2="54" y2="10" stroke="#C8A86B" stroke-width="3"/>
+        </svg>
+        <span class="mono">OMEN &middot; Independent open-source Path of Exile 2 companion. Not affiliated with Grinding Gear Games.</span>
+      </div>
+      <div class="footer-links mono">
+        <button type="button" class="motion-toggle-btn mono" id="galaxy-motion-toggle" aria-pressed="true" title="Pause or resume 3D Passive Tree Galaxy animation">Motion: On</button>
+        <a href="https://github.com/poggywoggy123/omen" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/poggywoggy123/omen/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="assets/omen-app-icon.svg">Brand SVG</a>
+        <a href="https://github.com/poggywoggy123/omen/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="galaxy-tree.js" defer></script>
+  <script src="app.js" defer></script>
+</body>
+</html>

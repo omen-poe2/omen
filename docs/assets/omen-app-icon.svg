@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" fill="none">
+  <defs>
+    <linearGradient id="omenPlate" x1="128" y1="0" x2="128" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#161922"/>
+      <stop offset="100%" stop-color="#0B0D12"/>
+    </linearGradient>
+    <linearGradient id="omenBrassApp" x1="44" y1="44" x2="212" y2="212" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E2C894"/>
+      <stop offset="48%" stop-color="#C8A86B"/>
+      <stop offset="100%" stop-color="#9A7D48"/>
+    </linearGradient>
+    <mask id="omenSlitApp">
+      <rect width="256" height="256" fill="#FFFFFF"/>
+      <g transform="translate(128 128) rotate(-45)">
+        <rect x="-140" y="-7.5" width="280" height="15" fill="#000000"/>
+      </g>
+    </mask>
+  </defs>
+  <rect x="6" y="6" width="244" height="244" rx="52" fill="url(#omenPlate)"/>
+  <rect x="6.75" y="6.75" width="242.5" height="242.5" rx="51.25" stroke="#E8ECF4" stroke-opacity="0.11" stroke-width="1.5"/>
+  <path d="M58 8H198" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.5" stroke-linecap="round"/>
+
+  <circle cx="128" cy="128" r="71" stroke="url(#omenBrassApp)" stroke-width="25" mask="url(#omenSlitApp)"/>
+
+  <g transform="translate(128 128) rotate(-45)" stroke="#C8A86B" stroke-linecap="square">
+    <line x1="-116" y1="0" x2="116" y2="0" stroke-width="2.6"/>
+    <g stroke-width="1.5" opacity="0.9">
+      <line x1="-96" y1="1.5" x2="-96" y2="14"/>
+      <line x1="-88" y1="1.5" x2="-88" y2="8"/>
+      <line x1="-80" y1="1.5" x2="-80" y2="8"/>
+      <line x1="-72" y1="1.5" x2="-72" y2="8"/>
+      <line x1="-64" y1="1.5" x2="-64" y2="14"/>
+      <line x1="-56" y1="1.5" x2="-56" y2="8"/>
+      <line x1="-48" y1="1.5" x2="-48" y2="8"/>
+      <line x1="-40" y1="1.5" x2="-40" y2="8"/>
+      <line x1="-32" y1="1.5" x2="-32" y2="14"/>
+      <line x1="-24" y1="1.5" x2="-24" y2="8"/>
+      <line x1="-16" y1="1.5" x2="-16" y2="8"/>
+      <line x1="-8" y1="1.5" x2="-8" y2="8"/>
+      <line x1="0" y1="1.5" x2="0" y2="14"/>
+      <line x1="8" y1="1.5" x2="8" y2="8"/>
+      <line x1="16" y1="1.5" x2="16" y2="8"/>
+      <line x1="24" y1="1.5" x2="24" y2="8"/>
+      <line x1="32" y1="1.5" x2="32" y2="14"/>
+      <line x1="40" y1="1.5" x2="40" y2="8"/>
+      <line x1="48" y1="1.5" x2="48" y2="8"/>
+      <line x1="56" y1="1.5" x2="56" y2="8"/>
+      <line x1="64" y1="1.5" x2="64" y2="14"/>
+      <line x1="72" y1="1.5" x2="72" y2="8"/>
+      <line x1="80" y1="1.5" x2="80" y2="8"/>
+      <line x1="88" y1="1.5" x2="88" y2="8"/>
+      <line x1="96" y1="1.5" x2="96" y2="14"/>
+    </g>
+  </g>
+</svg>
