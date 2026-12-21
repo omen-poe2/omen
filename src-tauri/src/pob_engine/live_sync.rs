@@ -548,9 +548,9 @@ pub fn build_character_input_from_live(
         }
     }
 
-    if active_build.is_none() {
-        // Non-ARC / Freeform / Imported profile: NEVER inject Mercenary .build passives.
-        // Honor real imported PoB2 nodes plus any user-allocated `allocated_node_ids`.
+    if active_build.is_none() && passive_node_ids.is_empty() {
+        // Non-ARC / Freeform profile (no active PoB2 import): NEVER inject Mercenary .build passives,
+        // and NEVER union stale `allocated_node_ids` on top of an active PoB2 import!
         for raw_id in &live.character.allocated_node_ids {
             let trimmed = raw_id.trim();
             if trimmed.is_empty() {

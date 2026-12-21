@@ -66,6 +66,10 @@ enum WorkerCmd {
         req: PobImportRequest,
         reply: Reply<PobImportResult>,
     },
+    InspectPobTree {
+        req: PobImportRequest,
+        reply: Reply<PobInspectTreeResult>,
+    },
     ImportCharacterJson {
         json_str: String,
         reply: Reply<Value>,
@@ -139,6 +143,9 @@ impl WorkerCmd {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::ImportBuild { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::InspectPobTree { reply, .. } => {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::ImportCharacterJson { reply, .. } => {
@@ -498,6 +505,14 @@ impl PoBEngineHandle {
         timeout: Duration,
     ) -> Result<PobImportResult, String> {
         self.send_and_wait(|reply| WorkerCmd::ImportBuild { req, reply }, timeout)
+    }
+
+    pub fn inspect_pob_tree(
+        &self,
+        req: PobImportRequest,
+        timeout: Duration,
+    ) -> Result<PobInspectTreeResult, String> {
+        self.send_and_wait(|reply| WorkerCmd::InspectPobTree { req, reply }, timeout)
     }
 
     pub fn import_character_json(&self, json_str: String) -> Result<Value, String> {
@@ -1082,6 +1097,12 @@ fn run_worker_loop(
                         let _ = reply.send(Err(e));
                     }
                 }
+            }
+            WorkerCmd::InspectPobTree { req, reply } => {
+                // Pure read-only PoB2 XML / share code passive tree inspection (NEVER mutates active build!)
+                let res: Result<PobInspectTreeResult, String> =
+                    call_bridge(&pob, "inspect_pob_tree", &req);
+                let _ = reply.send(res);
             }
             WorkerCmd::ImportCharacterJson { json_str, reply } => {
                 let res: Result<Value, String> =
@@ -3518,6 +3539,119 @@ Minions have 32% increased maximum Life"#
             "Must return real refundCandidates for allocated passive branches"
         );
         assert!(np2.refund_candidates[0].points_freed >= 1);
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v707_tree_alignment_switchable_and_version_convert() {
+        let handle = PoBEngineHandle::spawn(None);
+        let st = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 worker must boot");
+        assert!(st.ready);
+
+        // 1. Exported 1_0 atlas must include class-specific switchOptions (Witch/Duelist/etc.)
+        //    AND preserve real Ascendancy free notables like Blood Mage's Sanguimancy (8415)!
+        let atlas = handle
+            .export_tree_atlas(Duration::from_secs(15))
+            .expect("export_tree_atlas must succeed");
+        assert!(atlas.ok && atlas.nodes.len() > 4500);
+        let n4739 = atlas
+            .nodes
+            .iter()
+            .find(|n| n.key == "4739")
+            .expect("node 4739 present in 1_0 atlas");
+        let sw4739 = n4739
+            .switch_options
+            .as_ref()
+            .expect("node 4739 must export switchOptions");
+        let witch_opt = sw4739.get("Witch").expect("Witch switchOption on 4739");
+        assert_eq!(witch_opt.name, "Spell and Minion Damage");
+
+        let n64046 = atlas
+            .nodes
+            .iter()
+            .find(|n| n.key == "64046")
+            .expect("node 64046 present in 1_0 atlas");
+        assert_eq!(
+            n64046
+                .switch_options
+                .as_ref()
+                .and_then(|m| m.get("Witch"))
+                .map(|o| o.name.as_str()),
+            Some("Entropy")
+        );
+        assert!(
+            atlas.nodes.iter().any(|n| n.key == "8415" && n.asc == "Blood Mage"),
+            "Blood Mage's Sanguimancy (8415) must remain visible in Ascendancy atlas"
+        );
+        assert!(
+            !atlas.nodes.iter().any(|n| n.name.contains("Tattoo of Ngamahu")),
+            "Hidden campaign quest reward nodes must remain excluded"
+        );
+
+        // 2. Pure read-only inspect_pob_tree must convert 0_5 XML -> 1_0, extract WeaponSet1/2 & AttributeOverride,
+        //    AND leave the active live build untouched!
+        let _ = handle
+            .sync_character(sample_cnvert_input(), true, Duration::from_secs(20))
+            .expect("seed live build");
+        let before_sheet = handle
+            .get_character_sheet(Duration::from_secs(10))
+            .expect("sheet before inspect");
+        assert_eq!(before_sheet.class_name, "Mercenary");
+
+        let sample_05_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="62" targetVersion="0_1" className="Witch" ascendClassName="Infernalist" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="0.5 Witch Test" treeVersion="0_5" classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Witch1" secondaryAscendClassId="0" nodes="4739,18845,44871">
+      <WeaponSet1 nodes="18845"/>
+      <WeaponSet2 nodes="44871"/>
+    </Spec>
+  </Tree>
+</PathOfBuilding2>"#;
+
+        let insp = handle
+            .inspect_pob_tree(
+                PobImportRequest {
+                    code_or_xml: sample_05_xml.to_string(),
+                    name: None,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("inspect_pob_tree must succeed");
+        assert!(insp.ok, "inspect_pob_tree error: {:?}", insp.error);
+        assert_eq!(insp.tree_version, "1_0", "0_5 target tree must auto-convert to 1_0");
+        assert_eq!(insp.converted_from_tree_version.as_deref(), Some("0_5"));
+        assert_eq!(insp.class_name, "Witch");
+        assert_eq!(insp.passive_weapon_sets.get("18845").copied(), Some(1));
+        assert_eq!(insp.passive_weapon_sets.get("44871").copied(), Some(2));
+
+        let after_sheet = handle
+            .get_character_sheet(Duration::from_secs(10))
+            .expect("sheet after inspect");
+        assert_eq!(
+            after_sheet.class_name, "Mercenary",
+            "Read-only inspect_pob_tree must NEVER mutate live build!"
+        );
+
+        // 3. Full import_build on 0_5 XML must also auto-convert to 1_0 & preserve WeaponSet1/2
+        let imp = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: sample_05_xml.to_string(),
+                    name: Some("0.5 Witch Import".to_string()),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("import_build on 0_5 XML must succeed");
+        assert!(imp.error.is_none(), "import_build err: {:?}", imp.error);
+        let imp_sheet = imp.sheet.expect("imported sheet");
+        assert_eq!(imp_sheet.tree_version, "1_0");
+        assert_eq!(imp.converted_from_tree_version.as_deref(), Some("0_5"));
+        assert_eq!(imp.passive_weapon_sets.get("18845").copied(), Some(1));
+        assert_eq!(imp.passive_weapon_sets.get("44871").copied(), Some(2));
 
         handle.shutdown();
     }

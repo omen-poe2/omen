@@ -699,16 +699,47 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
             let ch = parsed.get("character").unwrap_or(&parsed);
             let mut nodes: Vec<String> = Vec::new();
             let mut seen = HashSet::new();
-            if let Some(arr) = ch
-                .get("passives")
-                .and_then(|p| p.get("hashes"))
-                .and_then(|h| h.as_array())
-            {
-                for v in arr {
-                    if let Some(id) = v.as_u64() {
-                        let s = id.to_string();
-                        if seen.insert(s.clone()) {
-                            nodes.push(s);
+            let mut weapon_sets = Map::new();
+            let mut attr_overrides = Map::new();
+            if let Some(passives) = ch.get("passives") {
+                if let Some(arr) = passives.get("hashes").and_then(|h| h.as_array()) {
+                    for v in arr {
+                        if let Some(id) = v.as_u64() {
+                            let s = id.to_string();
+                            if seen.insert(s.clone()) {
+                                nodes.push(s);
+                            }
+                        }
+                    }
+                }
+                // Include Weapon Set I / II specialisation passives (`specialisations.set1` / `set2`)
+                if let Some(specs) = passives.get("specialisations").and_then(|s| s.as_object()) {
+                    for (set_name, arr_val) in specs {
+                        let ws_num = set_name
+                            .strip_prefix("set")
+                            .and_then(|r| r.chars().next())
+                            .and_then(|c| c.to_digit(10));
+                        if let (Some(ws), Some(arr)) = (ws_num, arr_val.as_array()) {
+                            for v in arr {
+                                if let Some(id) = v.as_u64() {
+                                    let s = id.to_string();
+                                    if seen.insert(s.clone()) {
+                                        nodes.push(s.clone());
+                                    }
+                                    if ws == 1 || ws == 2 {
+                                        weapon_sets.insert(s, json!(ws));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(ovs) = passives.get("skill_overrides").and_then(|o| o.as_object()) {
+                    for (nid, info) in ovs {
+                        if let Some(nm) = info.get("name").and_then(|n| n.as_str()) {
+                            if matches!(nm, "Strength" | "Dexterity" | "Intelligence") {
+                                attr_overrides.insert(nid.clone(), Value::String(nm.to_string()));
+                            }
                         }
                     }
                 }
@@ -735,6 +766,8 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                     "nodeCount": nodes.len(),
                     "nodes": nodes,
                     "nodeNames": Value::Object(resolved_names),
+                    "passiveWeaponSets": Value::Object(weapon_sets),
+                    "attributeOverrides": Value::Object(attr_overrides),
                 });
             }
         }
@@ -831,11 +864,18 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     })
                     .collect();
                 let item_count = imp.equipped_gear_raw.len();
-                let spec_title = if sheet.ascendancy_name.is_empty() {
+                let default_title = if sheet.ascendancy_name.is_empty() {
                     sheet.class_name.clone()
                 } else {
                     format!("{} ({})", sheet.ascendancy_name, sheet.class_name)
                 };
+                let spec_title = imp
+                    .spec_title
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("Default"))
+                    .map(String::from)
+                    .unwrap_or(default_title);
                 let mut out = json!({
                     "ok": true,
                     "engine": "pob2-luajit",
@@ -844,6 +884,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "className": sheet.class_name,
                     "ascendClassName": sheet.ascendancy_name,
                     "treeVersion": sheet.tree_version,
+                    "convertedFromTreeVersion": imp.converted_from_tree_version,
                     "specTitle": spec_title,
                     "nodeCount": nodes_str.len(),
                     "nodes": nodes_str,
@@ -862,6 +903,69 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     obj.insert("sourceUrl".to_string(), Value::String(site_url));
                 }
                 return out;
+            }
+        }
+    }
+
+    // v7.0.7: Pure read-only PoB2 tree inspection for Target Builds (auto-converts 0_4/0_5 -> 1_0,
+    // decodes <URL>, <WeaponSet1/2> & <AttributeOverride> WITHOUT mutating the user's live character!)
+    if !mutate_live_engine && rt.pob_engine.status().ready {
+        let engine = rt.pob_engine.clone();
+        let code_owned = s.clone();
+        let insp_res = tokio::task::spawn_blocking(move || {
+            engine.inspect_pob_tree(
+                PobImportRequest {
+                    code_or_xml: code_owned,
+                    name: None,
+                },
+                Duration::from_secs(12),
+            )
+        })
+        .await;
+
+        if let Ok(Ok(insp)) = insp_res {
+            if insp.ok && !insp.passive_node_ids.is_empty() {
+                let name_map = rt.get_node_names();
+                let mut resolved_names = Map::new();
+                let nodes_str: Vec<String> = insp
+                    .passive_node_ids
+                    .iter()
+                    .map(|n| {
+                        let ns = n.to_string();
+                        if let Some(nm) = name_map.get(&ns) {
+                            resolved_names.insert(ns.clone(), Value::String(nm.clone()));
+                        }
+                        ns
+                    })
+                    .collect();
+                let mut out = json!({
+                    "ok": true,
+                    "engine": "pob2-luajit-readonly",
+                    "importedAt": Utc::now().to_rfc3339(),
+                    "level": insp.level,
+                    "className": insp.class_name,
+                    "ascendClassName": insp.ascend_class_name,
+                    "treeVersion": insp.tree_version,
+                    "convertedFromTreeVersion": insp.converted_from_tree_version,
+                    "specTitle": insp.spec_title,
+                    "nodeCount": nodes_str.len(),
+                    "nodes": nodes_str,
+                    "nodeNames": Value::Object(resolved_names),
+                    "attributeOverrides": insp.attribute_overrides,
+                    "passiveWeaponSets": insp.passive_weapon_sets,
+                    "itemCount": insp.item_count,
+                    "inspectMs": insp.inspect_ms,
+                });
+                if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut())
+                {
+                    obj.insert("sourceSite".to_string(), Value::String(site_name));
+                    obj.insert("sourceUrl".to_string(), Value::String(site_url));
+                }
+                return out;
+            } else if let Some(ref err_msg) = insp.error {
+                if !err_msg.contains("Unsupported PoB2 treeVersion") {
+                    return json!({ "ok": false, "error": err_msg });
+                }
             }
         }
     }
@@ -917,14 +1021,23 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
     let mut reader = Reader::from_str(&xml_text);
     reader.config_mut().trim_text(true);
 
+    struct ParsedXmlSpec {
+        title: String,
+        tree_version: String,
+        nodes: Vec<String>,
+        weapon_sets: Map<String, Value>,
+        attr_overrides: Map<String, Value>,
+    }
+
     let mut root_seen = false;
     let mut level: i32 = 0;
     let mut class_name = String::new();
     let mut ascend_class_name = String::new();
     let mut active_spec_1based: usize = 1;
-    let mut specs: Vec<(String, Vec<String>)> = Vec::new();
+    let mut specs: Vec<ParsedXmlSpec> = Vec::new();
     let mut item_count: usize = 0;
     let mut in_tree = false;
+    let mut in_spec = false;
     let mut in_items = false;
 
     loop {
@@ -965,12 +1078,15 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     }
                     "Spec" if in_tree => {
                         let mut title = String::new();
+                        let mut tree_version = String::new();
                         let mut nodes_str = String::new();
                         for attr in e.attributes().flatten() {
                             let k = String::from_utf8_lossy(attr.key.as_ref());
                             let v = attr.unescape_value().unwrap_or_default();
                             if k == "title" {
                                 title = v.into_owned();
+                            } else if k == "treeVersion" {
+                                tree_version = v.into_owned();
                             } else if k == "nodes" {
                                 nodes_str = v.into_owned();
                             }
@@ -983,7 +1099,46 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                             .filter(|n| seen.insert(n.to_string()))
                             .map(|n| n.to_string())
                             .collect();
-                        specs.push((title, nodes));
+                        specs.push(ParsedXmlSpec {
+                            title,
+                            tree_version,
+                            nodes,
+                            weapon_sets: Map::new(),
+                            attr_overrides: Map::new(),
+                        });
+                        in_spec = true;
+                    }
+                    "WeaponSet1" | "WeaponSet2" if in_tree && in_spec => {
+                        let ws_num: u64 = if tag == "WeaponSet1" { 1 } else { 2 };
+                        if let Some(cur_spec) = specs.last_mut() {
+                            for attr in e.attributes().flatten() {
+                                if attr.key.as_ref() == b"nodes" {
+                                    let v = attr.unescape_value().unwrap_or_default();
+                                    for nid in v.split(',').map(|s| s.trim()).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())) {
+                                        cur_spec.weapon_sets.insert(nid.to_string(), json!(ws_num));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    "AttributeOverride" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            for attr in e.attributes().flatten() {
+                                let k = String::from_utf8_lossy(attr.key.as_ref());
+                                let v = attr.unescape_value().unwrap_or_default();
+                                let attr_lbl = match k.as_ref() {
+                                    "strNodes" => Some("Strength"),
+                                    "dexNodes" => Some("Dexterity"),
+                                    "intNodes" => Some("Intelligence"),
+                                    _ => None,
+                                };
+                                if let Some(lbl) = attr_lbl {
+                                    for nid in v.split(',').map(|s| s.trim()).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())) {
+                                        cur_spec.attr_overrides.insert(nid.to_string(), Value::String(lbl.to_string()));
+                                    }
+                                }
+                            }
+                        }
                     }
                     "Items" => {
                         in_items = true;
@@ -995,7 +1150,11 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                 }
             }
             Ok(Event::End(ref e)) => match e.name().as_ref() {
-                b"Tree" => in_tree = false,
+                b"Tree" => {
+                    in_tree = false;
+                    in_spec = false;
+                }
+                b"Spec" => in_spec = false,
                 b"Items" => in_items = false,
                 _ => {}
             },
@@ -1012,11 +1171,11 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
 
     let chosen = specs
         .get(active_spec_1based.saturating_sub(1))
-        .filter(|(_, ns)| !ns.is_empty())
-        .or_else(|| specs.iter().max_by_key(|(_, ns)| ns.len()));
+        .filter(|sp| !sp.nodes.is_empty())
+        .or_else(|| specs.iter().max_by_key(|sp| sp.nodes.len()));
 
-    let (spec_title, spec_nodes) = match chosen {
-        Some((t, ns)) if !ns.is_empty() => (t.clone(), ns.clone()),
+    let chosen_spec = match chosen {
+        Some(sp) if !sp.nodes.is_empty() => sp,
         _ => {
             return json!({
                 "ok": false,
@@ -1024,6 +1183,8 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
             });
         }
     };
+    let spec_title = chosen_spec.title.clone();
+    let spec_nodes = chosen_spec.nodes.clone();
 
     let name_map = rt.get_node_names();
     let mut resolved_names = Map::new();
@@ -1040,10 +1201,13 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
         "level": level,
         "className": class_name,
         "ascendClassName": ascend_class_name,
+        "treeVersion": chosen_spec.tree_version,
         "specTitle": spec_title,
         "nodeCount": spec_nodes.len(),
         "nodes": spec_nodes,
         "nodeNames": Value::Object(resolved_names),
+        "passiveWeaponSets": Value::Object(chosen_spec.weapon_sets.clone()),
+        "attributeOverrides": Value::Object(chosen_spec.attr_overrides.clone()),
         "itemCount": item_count
     });
     if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut()) {

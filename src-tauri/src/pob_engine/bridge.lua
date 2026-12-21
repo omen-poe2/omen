@@ -1463,6 +1463,41 @@ local function get_string_id_map(spec)
     return m
 end
 
+-- v7.0.7: Visible real passive nodes (keeps Ascendancy free notables like Blood Mage's Sanguimancy,
+-- Smith's Masterwork & Sacred Unity while excluding hidden campaign quest reward nodes!)
+local function is_exportable_tree_node(node)
+    if type(node) ~= "table" then return false end
+    if node.type == "OnlyImage" then return false end
+    if node.isQuestReward then return false end
+    if node.isFreeAllocate and not (node.ascendancyName and node.ascendancyName ~= "") then
+        return false
+    end
+    return true
+end
+
+-- v7.0.7: Map non-colliding isSwitchable option alt IDs (e.g. Witch 17306 -> 4739, 10941 -> 64046)
+-- back to their canonical tree slot ID so external exporters emitting option IDs still align 1-to-1!
+local function get_switchable_alt_id_map(tree)
+    if not tree or type(tree.nodes) ~= "table" then return {} end
+    if ARC_BRIDGE.state.switchAltIdMap and ARC_BRIDGE.state.switchAltIdTreeVer == tree.treeVersion then
+        return ARC_BRIDGE.state.switchAltIdMap
+    end
+    local altMap = {}
+    for nid, node in pairs(tree.nodes) do
+        if type(nid) == "number" and type(node) == "table" and node.isSwitchable and type(node.options) == "table" then
+            for _, opt in pairs(node.options) do
+                local altId = type(opt) == "table" and tonumber(opt.id) or nil
+                if altId and altId ~= nid and tree.nodes[altId] == nil then
+                    altMap[altId] = nid
+                end
+            end
+        end
+    end
+    ARC_BRIDGE.state.switchAltIdMap = altMap
+    ARC_BRIDGE.state.switchAltIdTreeVer = tree.treeVersion
+    return altMap
+end
+
 local function lookup_gem_by_game_id(b, gameId)
     if not gameId or gameId == "" or not b.data or not b.data.gemsByGameId then
         return nil
@@ -1495,11 +1530,13 @@ function ARC_BRIDGE.sync_character(req)
 
     -- 1. Class, Ascendancy, Level, and Passive Tree nodes (numeric IDs AND/OR .build stringIds!)
     local classId, ascId = resolve_class_ids(b.spec, req.className, req.ascendancyName)
+    local altIdMap = get_switchable_alt_id_map(b.spec and b.spec.tree)
     local nodeIds = {}
     local seenNode = {}
     if type(req.passiveNodeIds) == "table" then
         for _, nid in ipairs(req.passiveNodeIds) do
             local n = opt_num(nid)
+            if n and altIdMap[n] then n = altIdMap[n] end
             if n and not seenNode[n] then
                 seenNode[n] = true
                 nodeIds[#nodeIds + 1] = n
@@ -1525,6 +1562,7 @@ function ARC_BRIDGE.sync_character(req)
             local wsNum = opt_num(wsVal)
             if wsNum and (wsNum == 1 or wsNum == 2) then
                 local nid = tonumber(k)
+                if nid and altIdMap[nid] then nid = altIdMap[nid] end
                 if not nid then
                     strMap = strMap or get_string_id_map(b.spec)
                     nid = strMap[k]
@@ -2661,16 +2699,11 @@ function ARC_BRIDGE.compare_items_batch(req)
     }
 end
 
-function ARC_BRIDGE.import_pob_xml(req)
-    local t0 = GetTime()
-    req = type(req) == "table" and req or {}
-    local input = opt_str(req.codeOrXml) or ""
-    local name = opt_str(req.name) or "Imported PoB2 Build"
-    input = input:match("^%s*(.-)%s*$") or ""
+local function decode_pob_xml_input(input)
+    input = (opt_str(input) or ""):match("^%s*(.-)%s*$") or ""
     if input == "" then
-        return { error = "Empty PoB2 code or XML" }
+        return nil, nil, "Empty PoB2 code or XML"
     end
-
     local xmlText = input
     if not xmlText:match("^%s*<") then
         -- Strip all whitespace (copy-pasted codes frequently wrap across lines)
@@ -2680,41 +2713,79 @@ function ARC_BRIDGE.import_pob_xml(req)
         if pad > 0 then b64 = b64 .. string.rep("=", pad) end
         local okDec, raw = pcall(common.base64.decode, b64)
         if not okDec or type(raw) ~= "string" or #raw == 0 then
-            return { error = "Invalid base64 in PoB2 share code" }
+            return nil, nil, "Invalid base64 in PoB2 share code"
         end
         local inflated, err = Inflate(raw)
         if not inflated then
-            return { error = "Failed to inflate PoB2 share code: " .. tostring(err) }
+            return nil, nil, "Failed to inflate PoB2 share code: " .. tostring(err)
         end
         xmlText = inflated
     end
-
-    -- Pre-validate XML structure AND bundled treeVersion BEFORE mutating active build mode!
     local parsedXml, xmlErr = common.xml.ParseXML(xmlText)
     if not parsedXml or xmlErr then
-        return { error = "Invalid PoB2 XML: " .. tostring(xmlErr or "parse failed") }
+        return nil, nil, "Invalid PoB2 XML: " .. tostring(xmlErr or "parse failed")
     end
     local rootNode = parsedXml[1]
     local rootElem = rootNode and rootNode.elem
     if rootElem ~= "PathOfBuilding2" then
-        return { error = "Unsupported XML root element: " .. tostring(rootElem) .. " (expected PathOfBuilding2)" }
+        return nil, nil, "Unsupported XML root element: " .. tostring(rootElem) .. " (expected PathOfBuilding2)"
     end
+    return xmlText, rootNode, nil
+end
+
+local function is_bundled_tree_version(tv)
+    if type(tv) ~= "string" or not tv:match("^[%w_]+$") then return false end
+    local tf = io.open("TreeData/" .. tv .. "/tree.lua", "r")
+    if tf then
+        tf:close()
+        return true
+    end
+    return false
+end
+
+function ARC_BRIDGE.import_pob_xml(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local name = opt_str(req.name) or "Imported PoB2 Build"
+    local xmlText, rootNode, decErr = decode_pob_xml_input(req.codeOrXml)
+    if decErr then
+        return { error = decErr }
+    end
+
+    -- Pre-validate active spec treeVersion BEFORE mutating active build mode.
+    -- If a multi-spec build has a supported active spec (0_4/0_5/1_0) alongside an older inactive spec
+    -- (0_1..0_3), neutralize only the unbundled inactive spec treeVersion so TreeTab:Load never aborts!
+    local needsXmlRewrite = false
     for _, child in ipairs(rootNode) do
         if type(child) == "table" and child.elem == "Tree" then
+            local specs = {}
             for _, spec in ipairs(child) do
                 if type(spec) == "table" and spec.elem == "Spec" then
-                    local tv = tostring((spec.attrib and spec.attrib.treeVersion) or "0_1")
-                    if not tv:match("^[%w_]+$") then
-                        return { error = "Invalid PoB2 treeVersion '" .. tv .. "' in XML" }
-                    end
-                    local tf = io.open("TreeData/" .. tv .. "/tree.lua", "r")
-                    if tf then
-                        tf:close()
-                    else
+                    specs[#specs + 1] = spec
+                end
+            end
+            local activeIdx = math.max(1, math.min(#specs, tonumber(child.attrib and child.attrib.activeSpec) or 1))
+            for idx, spec in ipairs(specs) do
+                local tv = tostring((spec.attrib and spec.attrib.treeVersion) or "0_1")
+                if not tv:match("^[%w_]+$") then
+                    return { error = "Invalid PoB2 treeVersion '" .. tv .. "' in XML" }
+                end
+                if not is_bundled_tree_version(tv) then
+                    if idx == activeIdx then
                         return { error = "Unsupported PoB2 treeVersion '" .. tv .. "' in XML (bundled: 0_4, 0_5, 1_0)" }
+                    else
+                        spec.attrib = spec.attrib or {}
+                        spec.attrib.treeVersion = latestTreeVersion or "1_0"
+                        needsXmlRewrite = true
                     end
                 end
             end
+        end
+    end
+    if needsXmlRewrite and common.xml and common.xml.ComposeXML then
+        local okComp, composed = pcall(common.xml.ComposeXML, rootNode)
+        if okComp and type(composed) == "string" and #composed > 0 then
+            xmlText = composed
         end
     end
 
@@ -2726,7 +2797,7 @@ function ARC_BRIDGE.import_pob_xml(req)
         wipeTable(__mainObject__.main.popups)
     end
 
-    -- Pass convertBuild = true (5th arg) so older tree versions auto-convert without modal popups
+    -- Pass convertBuild = true (5th arg) so older targetVersion builds auto-convert without modal popups
     __mainObject__.main:SetMode("BUILD", false, name, xmlText, true)
     runCallback("OnFrame")
 
@@ -2750,15 +2821,34 @@ function ARC_BRIDGE.import_pob_xml(req)
 
     local b = __mainObject__.main.modes["BUILD"]
     build = b
+
+    -- v7.0.7: Auto-convert older bundled PoE 2 trees (0_4 / 0_5) to latestTreeVersion (1_0)
+    -- so imported passive node IDs align 1-to-1 with our live 1_0 passive tree atlas!
+    local convertedFrom = nil
+    if b.spec and b.spec.treeVersion and latestTreeVersion and b.spec.treeVersion ~= latestTreeVersion and b.treeTab and b.treeTab.ConvertToVersion then
+        local prevVer = tostring(b.spec.treeVersion)
+        local okConv = pcall(function()
+            b.treeTab:ConvertToVersion(latestTreeVersion, true, false)
+        end)
+        if okConv and b.spec and b.spec.treeVersion == latestTreeVersion then
+            convertedFrom = prevVer
+            runCallback("OnFrame")
+        end
+        __mainObject__.promptMsg = nil
+        if __mainObject__.main and __mainObject__.main.popups then
+            wipeTable(__mainObject__.main.popups)
+        end
+    end
+
     ARC_BRIDGE.state.clearSkillIndex = b.mainSocketGroup or 1
     ARC_BRIDGE.state.bossSkillIndex = nil
     refresh_warm_calculators()
 
-    -- Extract allocated passive nodes + Weapon Set I/II bindings (M3 fix!)
+    -- Extract allocated passive nodes + Weapon Set I/II bindings (filtering hidden quest reward nodes!)
     local nodeIds = {}
     local passiveWeaponSets = {}
     for nid, node in pairs(b.spec.allocNodes or {}) do
-        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and not node.isFreeAllocate then
+        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
             nodeIds[#nodeIds + 1] = nid
             if node.allocMode == 1 or node.allocMode == 2 then
                 passiveWeaponSets[tostring(nid)] = node.allocMode
@@ -2817,7 +2907,136 @@ function ARC_BRIDGE.import_pob_xml(req)
         attributeOverrides = attrOverrides,
         equippedGearRaw = itemsBySlot,
         skills = skillSummaries,
+        specTitle = opt_str(b.spec and b.spec.title),
+        convertedFromTreeVersion = convertedFrom,
         importMs = safe_u32(GetTime() - t0),
+    }
+end
+
+-- v7.0.7: Pure read-only PoB2 XML / share code tree inspector for Target Builds.
+-- Decodes activeSpec (including legacy <URL>, <WeaponSet1/2>, <AttributeOverride>) and auto-converts
+-- 0_4 / 0_5 trees to latestTreeVersion (1_0) using a temporary PassiveSpec WITHOUT mutating live build!
+function ARC_BRIDGE.inspect_pob_tree(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local _, rootNode, decErr = decode_pob_xml_input(req.codeOrXml)
+    if decErr then
+        return { ok = false, error = decErr }
+    end
+
+    local level = 0
+    local className = ""
+    local ascendClassName = ""
+    local specs = {}
+    local activeIdx = 1
+    local itemCount = 0
+
+    for _, child in ipairs(rootNode) do
+        if type(child) == "table" then
+            if child.elem == "Build" and type(child.attrib) == "table" then
+                level = tonumber(child.attrib.level) or 0
+                className = opt_str(child.attrib.className) or ""
+                ascendClassName = opt_str(child.attrib.ascendClassName) or ""
+            elseif child.elem == "Tree" then
+                activeIdx = tonumber(child.attrib and child.attrib.activeSpec) or 1
+                for _, sp in ipairs(child) do
+                    if type(sp) == "table" and sp.elem == "Spec" then
+                        specs[#specs + 1] = sp
+                    end
+                end
+            elseif child.elem == "Items" then
+                for _, it in ipairs(child) do
+                    if type(it) == "table" and it.elem == "Item" then
+                        itemCount = itemCount + 1
+                    end
+                end
+            end
+        end
+    end
+
+    if #specs == 0 then
+        return { ok = false, error = "PoB2 XML contains no <Tree><Spec> elements" }
+    end
+    activeIdx = math.max(1, math.min(#specs, activeIdx))
+    local chosenXml = specs[activeIdx]
+    local tv = tostring((chosenXml.attrib and chosenXml.attrib.treeVersion) or (latestTreeVersion or "1_0"))
+    if not is_bundled_tree_version(tv) then
+        return { ok = false, error = "Unsupported PoB2 treeVersion '" .. tv .. "' in Target Build (bundled: 0_4, 0_5, 1_0)" }
+    end
+
+    local liveBuild = (__mainObject__ and __mainObject__.main and __mainObject__.main.modes and __mainObject__.main.modes["BUILD"]) or build
+    local stubBuild = {
+        buildName = "TargetInspect",
+        itemsTab = { items = {} },
+        treeTab = { showConvert = false, viewer = { searchStrCached = "" } },
+        data = (liveBuild and liveBuild.data) or data,
+    }
+
+    local okLoad, specOrErr = pcall(function()
+        local sp = new("PassiveSpec"):PassiveSpec(stubBuild, tv)
+        local loadErr = sp:Load(chosenXml, "TargetInspect")
+        if loadErr then error("Spec load failed") end
+        return sp
+    end)
+    if not okLoad or type(specOrErr) ~= "table" then
+        return { ok = false, error = "Failed to load Target Build passive spec: " .. tostring(specOrErr) }
+    end
+    local spec = specOrErr
+
+    local convertedFrom = nil
+    if latestTreeVersion and spec.treeVersion ~= latestTreeVersion then
+        local prevVer = tostring(spec.treeVersion)
+        local okConv, convSpec = pcall(function()
+            local nextSp = new("PassiveSpec"):PassiveSpec(stubBuild, latestTreeVersion)
+            nextSp.title = spec.title
+            nextSp:RestoreUndoState(spec:CreateUndoState(), latestTreeVersion)
+            return nextSp
+        end)
+        if okConv and type(convSpec) == "table" then
+            spec = convSpec
+            convertedFrom = prevVer
+        end
+    end
+
+    local nodeIds = {}
+    local passiveWeaponSets = {}
+    for nid, node in pairs(spec.allocNodes or {}) do
+        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
+            nodeIds[#nodeIds + 1] = nid
+            if node.allocMode == 1 or node.allocMode == 2 then
+                passiveWeaponSets[tostring(nid)] = node.allocMode
+            end
+        end
+    end
+    table.sort(nodeIds)
+
+    local attrOverrides = {}
+    for nid, ov in pairs(spec.hashOverrides or {}) do
+        if type(ov) == "table" and ov.isAttribute and ov.dn then
+            attrOverrides[tostring(nid)] = tostring(ov.dn)
+        end
+    end
+
+    local resolvedClass = opt_str(spec.curClassName) or className
+    local resolvedAsc = opt_str(spec.curAscendClassName) or ""
+    if resolvedAsc == "None" then resolvedAsc = "" end
+    if resolvedAsc == "" then resolvedAsc = ascendClassName end
+    local specTitle = opt_str(spec.title) or (resolvedAsc ~= "" and (resolvedAsc .. " (" .. resolvedClass .. ")") or resolvedClass)
+
+    collectgarbage("step", 150)
+    return {
+        ok = true,
+        level = math.floor(level),
+        className = resolvedClass,
+        ascendClassName = resolvedAsc,
+        specTitle = specTitle,
+        treeVersion = opt_str(spec.treeVersion) or (latestTreeVersion or "1_0"),
+        convertedFromTreeVersion = convertedFrom,
+        passiveNodeIds = nodeIds,
+        passiveWeaponSets = passiveWeaponSets,
+        attributeOverrides = attrOverrides,
+        itemCount = itemCount,
+        inspectMs = safe_u32(GetTime() - t0),
     }
 end
 
@@ -4090,8 +4309,7 @@ function ARC_BRIDGE.export_tree_atlas()
 
     local sortedNodeIds = {}
     for nid, node in pairs(tree.nodes or {}) do
-        if type(nid) == "number" and type(node) == "table" and node.type ~= "OnlyImage"
-           and not node.isFreeAllocate and not node.isQuestReward
+        if type(nid) == "number" and is_exportable_tree_node(node)
            and is_finite_num(node.x) and is_finite_num(node.y) then
             sortedNodeIds[#sortedNodeIds + 1] = nid
         end
@@ -4156,6 +4374,34 @@ function ARC_BRIDGE.export_tree_atlas()
             if ascName ~= "" then groupAsc[gid] = ascName end
         end
 
+        -- v7.0.7: Export class/ascendancy switchable node variants (Witch vs Sorceress, Duelist vs Mercenary,
+        -- Huntress vs Ranger, Warrior vs Marauder, Shadow vs Monk, Druid vs Templar, Abyssal Lich vs Lich!)
+        local switchOptions = nil
+        if node.isSwitchable and type(node.options) == "table" then
+            local optsOut = {}
+            local anyOpt = false
+            for optCls, swNode in pairs(node.options) do
+                if type(optCls) == "string" and optCls ~= "" and type(swNode) == "table" then
+                    local swName = opt_str(swNode.dn or swNode.name) or ""
+                    local swStats = {}
+                    for _, sline in ipairs(swNode.sd or swNode.stats or {}) do
+                        if type(sline) == "string" and sline ~= "" then
+                            swStats[#swStats + 1] = sline
+                        end
+                    end
+                    if swName ~= "" or #swStats > 0 then
+                        optsOut[optCls] = {
+                            name = swName,
+                            stats = (#swStats > 0) and swStats or nil,
+                            glyph = classify_tree_glyph(kind, swName, swStats),
+                        }
+                        anyOpt = true
+                    end
+                end
+            end
+            if anyOpt then switchOptions = optsOut end
+        end
+
         exportedById[nid] = node
         nodes[#nodes + 1] = {
             key = tostring(nid),
@@ -4170,6 +4416,7 @@ function ARC_BRIDGE.export_tree_atlas()
             recipe = recipe,
             glyph = classify_tree_glyph(kind, node.dn or node.name, stats),
             group = gid and tostring(gid) or "",
+            switchOptions = switchOptions,
         }
     end
 
@@ -4541,6 +4788,28 @@ function ARC_BRIDGE.import_character_json(jsonStr)
         if b.importTab.controls.charImportItemsClearSkills then b.importTab.controls.charImportItemsClearSkills.state = true end
     end
 
+    -- Normalize non-colliding isSwitchable alt node IDs in character JSON hashes/specialisations
+    local latestTreeForAlt = (__mainObject__ and __mainObject__.main and __mainObject__.main.tree and latestTreeVersion and __mainObject__.main.tree[latestTreeVersion]) or (b and b.spec and b.spec.tree)
+    local altMapChar = get_switchable_alt_id_map(latestTreeForAlt)
+    if next(altMapChar) then
+        for i, h in ipairs(charData.passives.hashes) do
+            local hn = tonumber(h)
+            if hn and altMapChar[hn] then
+                charData.passives.hashes[i] = altMapChar[hn]
+            end
+        end
+        for _, setNodes in pairs(charData.passives.specialisations) do
+            if type(setNodes) == "table" then
+                for i, h in ipairs(setNodes) do
+                    local hn = tonumber(h)
+                    if hn and altMapChar[hn] then
+                        setNodes[i] = altMapChar[hn]
+                    end
+                end
+            end
+        end
+    end
+
     local okImp, errImp = pcall(function()
         b.importTab:ImportPassiveTreeAndJewels(charData)
         b.importTab:ImportItemsAndSkills(charData)
@@ -4604,7 +4873,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
     local allocatedAscIds = {}
     local passiveWeaponSets = {}
     for nid, node in pairs(b.spec.allocNodes or {}) do
-        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and not node.isFreeAllocate then
+        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
             if node.ascendancyName and node.ascendancyName ~= "" then
                 allocatedAscIds[#allocatedAscIds + 1] = nid
             else

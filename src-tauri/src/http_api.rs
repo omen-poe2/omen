@@ -1113,6 +1113,49 @@ pub async fn apply_pob_import_code(
             .map(format_pob_weakness_note)
             .unwrap_or_default();
         if let Ok(mut live) = rt.live.write() {
+            // v7.0.7: Atomically replace character passive/class/level state on PoB2 import so stale
+            // allocated_node_ids from prior sessions NEVER leak ghost nodes into the freshly imported tree!
+            let imp_nodes: Vec<String> = decoded
+                .get("nodes")
+                .and_then(|v| v.as_array())
+                .map(|arr| {
+                    arr.iter()
+                        .filter_map(|n| {
+                            n.as_str()
+                                .map(str::trim)
+                                .filter(|s| !s.is_empty())
+                                .map(String::from)
+                                .or_else(|| n.as_u64().map(|x| x.to_string()))
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            live.character.allocated_node_ids = imp_nodes;
+            if let Some(ref sheet) = imported_sheet {
+                if sheet.level > 0 {
+                    live.character.level = sheet.level.clamp(1, 100) as i32;
+                }
+                if !sheet.ascendancy_name.trim().is_empty() {
+                    live.character.class = sheet.ascendancy_name.trim().to_string();
+                } else if !sheet.class_name.trim().is_empty() {
+                    live.character.class = sheet.class_name.trim().to_string();
+                }
+                live.character.allocated_count = Some(sheet.allocated_passives as i32);
+                live.character.asc_allocated_count = sheet.allocated_ascendancy as i32;
+            } else {
+                let imp_lvl = decoded.get("level").and_then(|v| v.as_i64()).unwrap_or(0);
+                if imp_lvl > 0 {
+                    live.character.level = imp_lvl.clamp(1, 100) as i32;
+                }
+                let imp_asc = decoded.get("ascendClassName").and_then(|v| v.as_str()).unwrap_or("").trim();
+                let imp_cls = decoded.get("className").and_then(|v| v.as_str()).unwrap_or("").trim();
+                if !imp_asc.is_empty() {
+                    live.character.class = imp_asc.to_string();
+                } else if !imp_cls.is_empty() {
+                    live.character.class = imp_cls.to_string();
+                }
+                live.character.allocated_count = Some(live.character.allocated_node_ids.len() as i32);
+            }
             live.pob_import = Some(decoded.clone());
             // Clear stale manual skill overrides so the freshly imported PoB2 build's skills take effect cleanly
             live.custom_skills = None;
@@ -1814,14 +1857,47 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         if let Some(n) = body["level"].as_i64() {
             if n > 0 { live.character.level = n as i32; }
         }
-        if let Some(n) = body["allocatedCount"].as_i64() {
-            live.character.allocated_count = Some(n as i32);
-        }
-        if let Some(arr) = body["allocatedNodeIds"].as_array() {
-            live.character.allocated_node_ids = arr
-                .iter()
-                .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
-                .collect();
+        let cur_rev = rt.current_state_rev();
+        let allow_gear_overwrite = match body.get("baseStateRev").and_then(|v| v.as_u64()) {
+            Some(br) => br >= cur_rev,
+            None => cur_rev == 0,
+        };
+        if allow_gear_overwrite {
+            if let Some(n) = body["allocatedCount"].as_i64() {
+                live.character.allocated_count = Some(n as i32);
+            }
+            if let Some(arr) = body["allocatedNodeIds"].as_array() {
+                live.character.allocated_node_ids = arr
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
+                    .collect();
+            }
+            // v7.0.7: Persist manual click edits made on an imported PoB2 tree so removed nodes stay
+            // removed in PoB2 and survive restarts!
+            if let Some(pob_arr) = body.get("pobImportNodes").and_then(|v| v.as_array()) {
+                let edited_nodes: Vec<String> = pob_arr
+                    .iter()
+                    .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
+                    .collect();
+                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                    let keep_set: std::collections::HashSet<&str> =
+                        edited_nodes.iter().map(|s| s.as_str()).collect();
+                    if let Some(ws_obj) = imp_obj
+                        .get_mut("passiveWeaponSets")
+                        .and_then(|v| v.as_object_mut())
+                    {
+                        ws_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                    }
+                    if let Some(ov_obj) = imp_obj
+                        .get_mut("attributeOverrides")
+                        .and_then(|v| v.as_object_mut())
+                    {
+                        ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                    }
+                    imp_obj.insert("nodeCount".to_string(), json!(edited_nodes.len()));
+                    imp_obj.insert("nodes".to_string(), json!(edited_nodes));
+                }
+            }
         }
         if let Some(n) = body["ascAllocatedCount"].as_i64() {
             live.character.asc_allocated_count = n as i32;
@@ -1849,11 +1925,6 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
         if let Some(arr) = body["checkedBonuses"].as_array() {
             live.checked_bonuses = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
         }
-        let cur_rev = rt.current_state_rev();
-        let allow_gear_overwrite = match body.get("baseStateRev").and_then(|v| v.as_u64()) {
-            Some(br) => br >= cur_rev,
-            None => cur_rev == 0,
-        };
         if allow_gear_overwrite {
             if let Some(v) = body.get("equippedXbow") {
                 live.equipped_xbow = if v.is_null() { None } else { Some(v.clone()) };
@@ -9196,25 +9267,25 @@ mod tests {
                     key: "4739".into(), id: "witch_4739".into(), name: "Minion Dmg".into(),
                     kind: "small".into(), asc: String::new(), classes_start: vec![],
                     x: 0.0, y: 0.0, stats: vec![], recipe: vec![],
-                    glyph: String::new(), group: String::new(), build: None,
+                    glyph: String::new(), group: String::new(), switch_options: None, build: None,
                 },
                 crate::pob_engine::PobTreeNode {
                     key: "51184".into(), id: "witch_51184".into(), name: "Raw Destruction".into(),
                     kind: "notable".into(), asc: String::new(), classes_start: vec![],
                     x: 10.0, y: 0.0, stats: vec![], recipe: vec![],
-                    glyph: String::new(), group: String::new(), build: None,
+                    glyph: String::new(), group: String::new(), switch_options: None, build: None,
                 },
                 crate::pob_engine::PobTreeNode {
                     key: "7793".into(), id: "inf_7793".into(), name: "Maximum Life".into(),
                     kind: "small".into(), asc: "Infernalist".into(), classes_start: vec![],
                     x: 0.0, y: 10.0, stats: vec![], recipe: vec![],
-                    glyph: String::new(), group: String::new(), build: None,
+                    glyph: String::new(), group: String::new(), switch_options: None, build: None,
                 },
                 crate::pob_engine::PobTreeNode {
                     key: "18348".into(), id: "inf_18348".into(), name: "Altered Flesh".into(),
                     kind: "notable".into(), asc: "Infernalist".into(), classes_start: vec![],
                     x: 10.0, y: 10.0, stats: vec![], recipe: vec![],
-                    glyph: String::new(), group: String::new(), build: None,
+                    glyph: String::new(), group: String::new(), switch_options: None, build: None,
                 },
             ],
             edges: vec![],

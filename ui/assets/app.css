@@ -902,9 +902,13 @@ select option { background: #11141c; color: var(--text); }
 .dot-green { background: var(--sage); box-shadow: 0 0 7px var(--sage); }
 .dot-blue { background: var(--cyan); box-shadow: 0 0 6px rgba(91, 158, 230, 0.58); }
 .dot-pink { background: #e879c8; box-shadow: 0 0 7px rgba(232, 121, 200, 0.72); }
-.dot-red { background: var(--crimson); }
+.dot-red { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.72); }
+.dot-ws1 { background: #22d3ee; box-shadow: 0 0 7px rgba(34, 211, 238, 0.70); }
+.dot-ws2 { background: #a78bfa; box-shadow: 0 0 7px rgba(167, 139, 250, 0.70); }
 .dot-sky { background: var(--magic); }
 .dot-power { background: #8fa8ff; box-shadow: 0 0 7px rgba(143, 168, 255, 0.72); }
+.pill-ws1 { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.42); color: #a5f3fc; }
+.pill-ws2 { background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.44); color: #ddd6fe; }
 
 /* Right Floating Dark-Glass Passive Inspector */
 .tree-sidebar,

@@ -567,8 +567,43 @@ pub struct PobImportResult {
     pub equipped_gear_raw: BTreeMap<String, String>,
     #[serde(default)]
     pub skills: Vec<PobImportedSkillGroup>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spec_title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub converted_from_tree_version: Option<String>,
     #[serde(default)]
     pub import_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PobInspectTreeResult {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub level: i32,
+    #[serde(default)]
+    pub class_name: String,
+    #[serde(default)]
+    pub ascend_class_name: String,
+    #[serde(default)]
+    pub spec_title: String,
+    #[serde(default)]
+    pub tree_version: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub converted_from_tree_version: Option<String>,
+    #[serde(default)]
+    pub passive_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub passive_weapon_sets: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub attribute_overrides: BTreeMap<String, String>,
+    #[serde(default)]
+    pub item_count: usize,
+    #[serde(default)]
+    pub inspect_ms: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -901,6 +936,17 @@ pub struct PobTreeClassInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct PobTreeSwitchOption {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub stats: Vec<String>,
+    #[serde(default)]
+    pub glyph: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PobTreeNode {
     pub key: String,
     #[serde(default)]
@@ -923,6 +969,8 @@ pub struct PobTreeNode {
     pub glyph: String,
     #[serde(default)]
     pub group: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub switch_options: Option<BTreeMap<String, PobTreeSwitchOption>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<serde_json::Value>,
 }

@@ -78,31 +78,43 @@
       ringOuter: "rgba(156, 178, 255, 0.76)",
       label: "#d8e2ff"
     },
-    // PoE 2 Crimson — Weapon Set I
+    // Ice Cyan / Teal — Weapon Set I (Unmistakably distinct from Crimson Refund & Gold!)
     weapon1: {
-      core: "#d95353",
-      highlight: "#fbd5d5",
-      mid: "rgba(217, 83, 83, 0.30)",
-      outer: "rgba(176, 56, 56, 0.13)",
-      auraRgb: "217, 83, 83",
-      fillInner: "#281418",
-      fillOuter: "#110d12",
-      ringOuter: "rgba(224, 108, 108, 0.70)",
-      label: "#f4b8b8"
+      core: "#22d3ee",
+      highlight: "#cffafe",
+      mid: "rgba(34, 211, 238, 0.34)",
+      outer: "rgba(8, 145, 178, 0.14)",
+      auraRgb: "34, 211, 238",
+      fillInner: "#0d252e",
+      fillOuter: "#091117",
+      ringOuter: "rgba(56, 224, 245, 0.80)",
+      label: "#a5f3fc"
     },
-    // PoE 2 Royal Cobalt — Weapon Set II
+    // Amethyst Violet — Weapon Set II (Distinct from Cyan Set I, Sapphire Heatmap & Crimson Refund!)
     weapon2: {
-      core: "#6384e8",
-      highlight: "#dbe6fc",
-      mid: "rgba(99, 132, 232, 0.30)",
-      outer: "rgba(72, 102, 196, 0.13)",
-      auraRgb: "99, 132, 232",
-      fillInner: "#141d34",
-      fillOuter: "#0c0f19",
-      ringOuter: "rgba(126, 156, 240, 0.70)",
-      label: "#c7d6fa"
+      core: "#a78bfa",
+      highlight: "#ede9fe",
+      mid: "rgba(167, 139, 250, 0.34)",
+      outer: "rgba(124, 58, 237, 0.14)",
+      auraRgb: "167, 139, 250",
+      fillInner: "#1e1634",
+      fillOuter: "#0e0c18",
+      ringOuter: "rgba(182, 158, 252, 0.80)",
+      label: "#ddd6fe"
     },
-    // Refund / Disabled State — Deep Forged Crimson
+    // Vivid Forged Crimson — Dedicated strictly to Off-Target Refund Nodes
+    refund: {
+      core: "#ef4444",
+      highlight: "#fee2e2",
+      mid: "rgba(239, 68, 68, 0.36)",
+      outer: "rgba(200, 38, 38, 0.16)",
+      auraRgb: "239, 68, 68",
+      fillInner: "#2d1115",
+      fillOuter: "#13090c",
+      ringOuter: "rgba(248, 113, 113, 0.86)",
+      label: "#fecaca"
+    },
+    // Disabled State — Muted Forged Crimson
     disabled: {
       core: "#cf4c4c",
       highlight: "#f9cbcb",
@@ -209,13 +221,15 @@
         return THEMES.power;
       case "weapon1":
       case "ws1":
-      case "crimson":
-      case "refund":
+      case "teal":
         return THEMES.weapon1;
       case "weapon2":
       case "ws2":
       case "cobalt":
         return THEMES.weapon2;
+      case "refund":
+      case "crimson":
+        return THEMES.refund;
       case "disabled":
         return THEMES.disabled;
       default:
@@ -719,7 +733,7 @@
     const kind = String(st.kind || "small").toLowerCase();
     const pulse = finite(st.pulse, 0.5);
     const powerPct = finite(st.powerPct, 0);
-    const hasPower = state === "power" || (powerPct > 0.001 && state !== "allocated" && state !== "disabled");
+    const hasPower = state === "power" || (powerPct > 0.001 && state !== "allocated" && state !== "disabled" && state !== "refund" && state !== "weapon1" && state !== "weapon2");
 
     // Fast path for quiet forged iron-slate inactive small sockets (zero gradient allocation for 60fps!)
     if (state === "inactive" && kind === "small" && !hasPower && !st.label) {

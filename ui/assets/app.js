@@ -461,7 +461,8 @@
   let dismissedBossKey = "";
   let lastEarnedRendered = null;
   let lastAllocRendered = null;
-  let pobImportState = null; // { nodes: Set<string>, nodeNames: {}, level, className, ascendClassName, specTitle }
+  let pobImportState = null; // { nodes: Set<string>, nodeNames: {}, passiveWeaponSets: {}, attributeOverrides: {}, level, className, ascendClassName, specTitle, treeVersion, convertedFromTreeVersion }
+  let pobImportDirty = false;
   let targetBuildState = null; // v7.0.2 Universal Target Build for ANY class diff (Gold=Matched, Red=Refund, Green=Next, Pink=Target)
   let lastAppliedTargetBuildHash = "";
   let targetBuildInputOpen = false;
@@ -2117,6 +2118,75 @@
     return { matched, refunds, remaining, remainingSet, nextKeys, curAlloc, targetSet, startKeys, validKeySet };
   }
 
+  function getActiveTreeClassContext() {
+    const baseCls = String(
+      (pobImportState && pobImportState.className) ||
+      (pobSheet && pobSheet.className) ||
+      (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass) ||
+      (targetBuildState && targetBuildState.className) || ""
+    ).trim();
+    const ascCls = String(
+      (pobImportState && pobImportState.ascendClassName) ||
+      (pobSheet && pobSheet.ascendancyName) ||
+      (activeGuidePack && activeGuidePack.class && activeGuidePack.class.ascendancy) ||
+      (targetBuildState && targetBuildState.ascendClassName) ||
+      (liveServerState && liveServerState.character && liveServerState.character.class) || ""
+    ).trim();
+    return { baseCls, ascCls };
+  }
+
+  // v7.0.7: Resolve class/ascendancy switchable passive node variants (Witch vs Sorceress,
+  // Duelist vs Mercenary, Huntress vs Ranger, Warrior vs Marauder, Shadow vs Monk, Druid vs Templar,
+  // Abyssal Lich vs Lich) + imported Attribute (+5 Str/Dex/Int) overrides!
+  function getEffectiveNodeMeta(node) {
+    if (!node) return { name: "", stats: [], glyph: "" };
+    let name = node.name || "";
+    let stats = Array.isArray(node.stats) ? node.stats : [];
+    let glyph = node.glyph || "";
+    if (node.switchOptions && typeof node.switchOptions === "object") {
+      const { baseCls, ascCls } = getActiveTreeClassContext();
+      const sw = (ascCls && node.switchOptions[ascCls]) ||
+        (baseCls && node.switchOptions[baseCls]) ||
+        (ascCls && node.switchOptions[normalizeAscName(ascCls)]) || null;
+      if (sw) {
+        if (sw.name) name = sw.name;
+        if (Array.isArray(sw.stats) && sw.stats.length) stats = sw.stats;
+        if (sw.glyph) glyph = sw.glyph;
+      }
+    }
+    const nk = String(node.key || "");
+    const attrChoice = (pobImportState && pobImportState.attributeOverrides && pobImportState.attributeOverrides[nk]) ||
+      (targetBuildState && targetBuildState.attributeOverrides && targetBuildState.attributeOverrides[nk]) || "";
+    if (attrChoice && (/^attribute$/i.test(name) || stats.some(s => /\+5 to any Attribute/i.test(s)))) {
+      name = attrChoice;
+      stats = stats.length
+        ? stats.map(s => s.replace(/(\+\d+\s+to\s+)any Attribute/i, `$1${attrChoice}`))
+        : [`+5 to ${attrChoice}`];
+    }
+    return { name, stats, glyph };
+  }
+
+  function hasAnyWeaponSetPassives() {
+    if (pobImportState && pobImportState.passiveWeaponSets && Object.keys(pobImportState.passiveWeaponSets).length > 0) return true;
+    if (targetBuildState && targetBuildState.passiveWeaponSets && Object.keys(targetBuildState.passiveWeaponSets).length > 0) return true;
+    if (hasActiveTreeGuide() && treeState.mainNodes && treeState.mainNodes.some(n => n.build && (n.build.weaponSet === 1 || n.build.weaponSet === 2))) return true;
+    return false;
+  }
+
+  function syncWeaponSetsUi(autoEnableIfPresent = false) {
+    const hasWs = hasAnyWeaponSetPassives();
+    if (autoEnableIfPresent) {
+      treeState.showWeaponSets = hasWs;
+    }
+    const wsBtn = document.getElementById("toggleWsBtn");
+    if (wsBtn) {
+      wsBtn.classList.toggle("btn-blue", treeState.showWeaponSets);
+      wsBtn.classList.toggle("btn-ghost", !treeState.showWeaponSets);
+    }
+    const wsLeg = document.getElementById("wsLegendSpan");
+    if (wsLeg) wsLeg.style.display = (treeState.showWeaponSets && hasWs) ? "inline" : "none";
+  }
+
   // Gate #4 CRITICAL-2: O(1) per-node state lookup built ONCE per frame (eliminates 1.35M filter/sort/Set ops/frame!)
   function buildNodeStateFrameCtx() {
     const hasTarget = hasCustomTargetBuild();
@@ -2127,6 +2197,8 @@
         targetDiff: td,
         hasPob: !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0),
         pobNodes: (pobImportState && pobImportState.nodes) ? pobImportState.nodes : null,
+        pobWs: (pobImportState && pobImportState.passiveWeaponSets) ? pobImportState.passiveWeaponSets : null,
+        targetWs: (targetBuildState && targetBuildState.passiveWeaponSets) ? targetBuildState.passiveWeaponSets : null,
         pobMatchesGuide: false,
         guideDiff: null,
         showGuide: false,
@@ -2154,6 +2226,8 @@
       targetDiff: null,
       hasPob,
       pobNodes: hasPob ? pobImportState.nodes : null,
+      pobWs: (hasPob && pobImportState.passiveWeaponSets) ? pobImportState.passiveWeaponSets : null,
+      targetWs: null,
       pobMatchesGuide,
       guideDiff,
       showGuide,
@@ -2172,24 +2246,45 @@
       const td = ctxObj.targetDiff;
       const inCur = td.curAlloc.has(node.key);
       const inTgt = td.targetSet.has(node.key);
-      if (inCur && inTgt) return "allocated";
+      const curWs = ctxObj.pobWs ? Number(ctxObj.pobWs[node.key] || 0) : 0;
+      const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
+      if (inCur && inTgt) {
+        if (ctxObj.showWs && (curWs === 1 || (!curWs && tgtWs === 1))) return "ws1";
+        if (ctxObj.showWs && (curWs === 2 || (!curWs && tgtWs === 2))) return "ws2";
+        return "allocated";
+      }
       if (inCur && !inTgt) return "refund";
       if (td.nextKeys.has(node.key)) return "next";
-      if (inTgt) return "planned";
+      if (inTgt) {
+        if (ctxObj.showWs && tgtWs === 1) return "ws1";
+        if (ctxObj.showWs && tgtWs === 2) return "ws2";
+        return "planned";
+      }
       return "bg";
     }
     if (ctxObj.hasPob) {
       const hasInPob = ctxObj.pobNodes.has(node.key);
-      // Imported builds without a matching guide pack render allocated nodes in Gold cleanly without false crimson refunds!
-      if (!ctxObj.pobMatchesGuide) return hasInPob ? "allocated" : "bg";
+      const impWs = ctxObj.pobWs ? Number(ctxObj.pobWs[node.key] || 0) : 0;
+      // Imported builds without a matching guide pack render allocated nodes in Gold (or Cyan/Violet for Set I/II)!
+      if (!ctxObj.pobMatchesGuide) {
+        if (!hasInPob) return "bg";
+        if (ctxObj.showWs && impWs === 1) return "ws1";
+        if (ctxObj.showWs && impWs === 2) return "ws2";
+        return "allocated";
+      }
       if (!node.build) return hasInPob ? "refund" : "bg";
       if (node.build.isAsc) {
         if (hasInPob) return "allocated";
         return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
       }
-      if (node.build.weaponSet === 1) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws1" : "bg");
-      if (node.build.weaponSet === 2) return hasInPob ? "allocated" : (ctxObj.showWs ? "ws2" : "bg");
-      if (hasInPob) return "allocated";
+      if (hasInPob) {
+        const effWs = impWs || Number(node.build.weaponSet || 0);
+        if (ctxObj.showWs && effWs === 1) return "ws1";
+        if (ctxObj.showWs && effWs === 2) return "ws2";
+        return "allocated";
+      }
+      if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
+      if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
       return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
     }
     if (!ctxObj.showGuide) {
@@ -2426,17 +2521,17 @@
       }
       const sa = getNodeState(na, frameCtx), sb = getNodeState(nb, frameCtx);
       let layer = "bg";
-      if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated")) ||
-          (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated"))) {
+      if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated" || sb === "ws1" || sb === "ws2")) ||
+          (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated" || sa === "ws1" || sa === "ws2"))) {
         layer = "refund";
       } else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) {
         layer = "allocated";
       } else if ((sa === "next" || sb === "next") && sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund" &&
         (sa === "allocated" || sb === "allocated" || (sa === "next" && sb === "next") || sa === "start" || sb === "start")) {
         layer = "next";
-      } else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg") {
+      } else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg" && sa !== "ws2" && sb !== "ws2") {
         layer = "ws1";
-      } else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg") {
+      } else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg" && sa !== "ws1" && sb !== "ws1") {
         layer = "ws2";
       } else if (powerOn) {
         const npA = (sa !== "allocated" && sa !== "start") ? getNodePowerForNode(na) : null;
@@ -2471,10 +2566,10 @@
       const layerMap = [
         { key: "bg", kind: "inactive", widthScale: Math.max(0.6, zoomLineMul * 0.85), alpha: lowZoomLod ? 0.65 : 0.9 },
         { key: "planned", kind: "guide", widthScale: zoomLineMul * 0.95, dashed: [6, 5], alpha: 0.86 },
-        { key: "ws1", kind: "weapon1", widthScale: zoomLineMul * 0.95, alpha: 0.85 },
-        { key: "ws2", kind: "weapon2", widthScale: zoomLineMul * 0.95, alpha: 0.85 },
+        { key: "ws1", kind: "weapon1", widthScale: zoomLineMul * 1.04, alpha: 0.92 },
+        { key: "ws2", kind: "weapon2", widthScale: zoomLineMul * 1.04, alpha: 0.92 },
         { key: "power", kind: "power", widthScale: zoomLineMul * 1.05, alpha: 0.92 },
-        { key: "refund", kind: "weapon1", widthScale: zoomLineMul * 1.15, alpha: 0.72 + pulse * 0.28 },
+        { key: "refund", kind: "refund", widthScale: zoomLineMul * 1.18, alpha: 0.76 + pulse * 0.24 },
         { key: "next", kind: "next", widthScale: zoomLineMul * 1.15, alpha: 0.98 },
         { key: "allocated", kind: "allocated", widthScale: zoomLineMul * 1.12, alpha: 1.0 }
       ];
@@ -2542,10 +2637,10 @@
       const edgeStyles = {
         bg:        { color: "rgba(100, 116, 139, 0.24)", width: 1.1 },
         planned:   { color: "rgba(232, 121, 200, 0.68)", width: 2.3, dash: [6, 5] },
-        ws1:       { color: "rgba(244, 63, 94, 0.68)", width: 2.2 },
-        ws2:       { color: "rgba(192, 132, 252, 0.72)", width: 2.2 },
+        ws1:       { color: "rgba(34, 211, 238, 0.80)", width: 2.4 },
+        ws2:       { color: "rgba(167, 139, 250, 0.80)", width: 2.4 },
         power:     { color: "rgba(143, 168, 255, 0.80)", width: 2.6 },
-        refund:    { color: `rgba(244, 63, 94, ${0.72 + pulse * 0.25})`, width: 3.0 },
+        refund:    { color: `rgba(239, 68, 68, ${0.76 + pulse * 0.24})`, width: 3.1 },
         next:      { color: "#34d399", width: 3.0 },
         allocated: { color: "#f2cf8d", width: 3.4 }
       };
@@ -2599,15 +2694,16 @@
       else if (n.kind === "jewel") baseRad = 13;
       const rad = baseRad * scale;
 
+      const effMeta = getEffectiveNodeMeta(n);
       const showLabel = isSearchTarget ||
         (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.13) ||
         (n.kind === "classStart" || n.kind === "ascStart") ||
         (hasPower && npNorm >= 0.55 && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.12) ||
-        (n.build && st !== "bg" && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
+        ((st === "allocated" || st === "ws1" || st === "ws2" || (n.build && st !== "bg")) && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
       const lbl = showLabel
         ? (n.kind === "classStart"
-          ? ((Array.isArray(n.classesStart) && n.classesStart.length) ? `${n.classesStart.join(" / ")} Start` : (n.name || "Class Start"))
-          : (n.kind === "ascStart" ? (n.asc ? `${normalizeAscName(n.asc)} Start` : (n.name || "Ascendancy Start")) : n.name))
+          ? ((Array.isArray(n.classesStart) && n.classesStart.length) ? `${n.classesStart.join(" / ")} Start` : (effMeta.name || "Class Start"))
+          : (n.kind === "ascStart" ? (n.asc ? `${normalizeAscName(n.asc)} Start` : (effMeta.name || "Ascendancy Start")) : effMeta.name))
         : null;
 
       if (useAstNode) {
@@ -2616,7 +2712,7 @@
           : (n.kind === "keystone" || n.kind === "notable" || n.kind === "jewel" ? n.kind : "small");
         const baseAstState = (st === "allocated" || st === "start") ? "allocated"
           : (st === "next" ? "next"
-          : (st === "refund" ? "disabled"
+          : (st === "refund" ? "refund"
           : (st === "ws1" ? "weapon1"
           : (st === "ws2" ? "weapon2"
           : (st === "planned" ? "guide"
@@ -2655,7 +2751,7 @@
           baseState: baseAstState === "inactive" ? "gold" : baseAstState,
           kind: astKind,
           powerPct: hasPower ? Math.max(0.22, npNorm) : 0,
-          glyph: mapTreeGlyphToAstrolabe(n.glyph),
+          glyph: mapTreeGlyphToAstrolabe(effMeta.glyph || n.glyph),
           pulse,
           selected: isSearchTarget,
           label: lbl
@@ -3479,7 +3575,8 @@
       boltSpeed: 0, attrPoints: 0, instantReload: 0, freeAmmo: 0
     };
     for (const n of nodeList) {
-      for (const s of (n.stats || [])) {
+      const effStats = getEffectiveNodeMeta(n).stats;
+      for (const s of effStats) {
         let m;
         if ((m = s.match(/(\d+)%\s+increased Attack Speed/i))) t.attackSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Cast Speed/i))) t.castSpeed += Number(m[1]);
@@ -3690,19 +3787,41 @@
 
   function applyPobImportData(data) {
     pobImportedGear = {};
+    pobImportDirty = false;
     lastAppliedPobImportHash = computePobImportHash(data);
     lastSyncCompletedAt = Date.now();
     if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
       pobImportState = null;
     } else {
+      const cleanWs = {};
+      if (data.passiveWeaponSets && typeof data.passiveWeaponSets === "object") {
+        for (const [k, v] of Object.entries(data.passiveWeaponSets)) {
+          const vn = Number(v);
+          if (vn === 1 || vn === 2) cleanWs[String(k)] = vn;
+        }
+      }
+      const cleanAttr = {};
+      if (data.attributeOverrides && typeof data.attributeOverrides === "object") {
+        for (const [k, v] of Object.entries(data.attributeOverrides)) {
+          if (typeof v === "string" && v.trim()) cleanAttr[String(k)] = v.trim();
+        }
+      }
       pobImportState = {
         nodes: new Set(data.nodes.map(String)),
         nodeNames: data.nodeNames || {},
+        passiveWeaponSets: cleanWs,
+        attributeOverrides: cleanAttr,
         level: Number(data.level) || 0,
         className: data.className || "",
         ascendClassName: data.ascendClassName || "",
-        specTitle: data.specTitle || ""
+        specTitle: data.specTitle || "",
+        treeVersion: data.treeVersion || "",
+        convertedFromTreeVersion: data.convertedFromTreeVersion || ""
       };
+      // Clear stale freeform nodes so previous clicks never bleed into a freshly imported character
+      if (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length) {
+        state.freeformNodeIds = [];
+      }
       // H1 fix + v7.0.3 PoB2 Rarity-only format fix: hydrate ALL imported PoB2 gear & runes into Paperdoll!
       if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
         for (const [rawSlot, rawTxt] of Object.entries(data.equippedGearRaw)) {
@@ -3725,6 +3844,7 @@
     treeState.selectedAscName = "";
     lastTreeDirectiveSig = "";
     if (!data) pobSkillsAutoOpenedNonMerc = false;
+    syncWeaponSetsUi(true);
     syncTreeAscSelectUi();
     renderPobDiff();
     updateTreeDirective(true);
@@ -3753,19 +3873,37 @@
     if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
       targetBuildState = null;
     } else {
+      const cleanWs = {};
+      if (data.passiveWeaponSets && typeof data.passiveWeaponSets === "object") {
+        for (const [k, v] of Object.entries(data.passiveWeaponSets)) {
+          const vn = Number(v);
+          if (vn === 1 || vn === 2) cleanWs[String(k)] = vn;
+        }
+      }
+      const cleanAttr = {};
+      if (data.attributeOverrides && typeof data.attributeOverrides === "object") {
+        for (const [k, v] of Object.entries(data.attributeOverrides)) {
+          if (typeof v === "string" && v.trim()) cleanAttr[String(k)] = v.trim();
+        }
+      }
       targetBuildState = {
         nodes: new Set(data.nodes.map(String)),
         nodeNames: data.nodeNames || {},
+        passiveWeaponSets: cleanWs,
+        attributeOverrides: cleanAttr,
         level: Number(data.level) || 0,
         className: data.className || "",
         ascendClassName: data.ascendClassName || "",
         specTitle: data.specTitle || "",
+        treeVersion: data.treeVersion || "",
+        convertedFromTreeVersion: data.convertedFromTreeVersion || "",
         sourceSite: data.sourceSite || "",
         sourceUrl: data.sourceUrl || ""
       };
     }
     canvasDiffDismissed = false;
     lastTreeDirectiveSig = "";
+    syncWeaponSetsUi(true);
     renderPobDiff();
     updateTreeDirective(true);
     if (shouldFit && targetBuildState && liveTreeData) {
@@ -3931,7 +4069,7 @@
       if (refLeg) refLeg.style.display = td.refunds.length ? "inline" : "none";
       const refundChips = td.refunds.map(nk => {
         const nObj = treeState.nodeByKey[nk];
-        const nm = (nObj && nObj.name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
+        const nm = (nObj && getEffectiveNodeMeta(nObj).name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
         return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
       }).join("");
       if (canvasPill) {
@@ -4035,7 +4173,7 @@
 
     const refundChips = refunds.map(nk => {
       const nObj = treeState.nodeByKey[nk];
-      const nm = (nObj && nObj.name) || pobImportState.nodeNames[nk] || `Node #${nk}`;
+      const nm = (nObj && getEffectiveNodeMeta(nObj).name) || pobImportState.nodeNames[nk] || `Node #${nk}`;
       return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
     }).join("");
 
@@ -4149,12 +4287,14 @@
     const tokens = q.split(/\s+/).filter(Boolean);
     const scored = [];
     for (const n of liveTreeData.nodes) {
-      if (!n.name) continue;
-      const nameLow = n.name.toLowerCase();
-      const statsStr = (n.stats || []).join(" ").toLowerCase();
+      const eff = getEffectiveNodeMeta(n);
+      if (!eff.name) continue;
+      const nameLow = eff.name.toLowerCase();
+      const baseNameLow = (n.name || "").toLowerCase();
+      const statsStr = (eff.stats || []).join(" ").toLowerCase();
       const noteLow = (n.build && n.build.note) ? n.build.note.toLowerCase() : "";
       const ascLow = n.asc ? normalizeAscName(n.asc).toLowerCase() : "";
-      const hay = `${nameLow} ${ascLow} ${statsStr} ${noteLow}`;
+      const hay = `${nameLow} ${baseNameLow} ${ascLow} ${statsStr} ${noteLow}`;
       if (!tokens.every(t => hay.includes(t))) continue;
 
       let score = 0;
@@ -4168,7 +4308,7 @@
       if (statsStr.includes(q)) score += 25;
       scored.push({ node: n, score });
     }
-    scored.sort((a, b) => b.score - a.score || (a.node.name || "").localeCompare(b.node.name || ""));
+    scored.sort((a, b) => b.score - a.score || (getEffectiveNodeMeta(a.node).name || "").localeCompare(getEffectiveNodeMeta(b.node).name || ""));
     return scored.slice(0, 10).map(s => s.node);
   }
 
@@ -4191,20 +4331,21 @@
     }
     if (searchSelIdx < 0 || searchSelIdx >= searchMatches.length) searchSelIdx = 0;
     searchResultsEl.innerHTML = searchMatches.map((n, i) => {
+      const eff = getEffectiveNodeMeta(n);
       let badge = "";
       if (n.build) {
         if (n.build.isAsc) badge = `<span class="pill pill-green pill-xs">Asc #${n.build.order}</span>`;
-        else if (n.build.weaponSet === 1) badge = `<span class="pill pill-red pill-xs">Set I #${n.build.order}</span>`;
-        else if (n.build.weaponSet === 2) badge = `<span class="pill pill-blue pill-xs">Set II #${n.build.order}</span>`;
+        else if (n.build.weaponSet === 1) badge = `<span class="pill pill-ws1 pill-xs">Set I #${n.build.order}</span>`;
+        else if (n.build.weaponSet === 2) badge = `<span class="pill pill-ws2 pill-xs">Set II #${n.build.order}</span>`;
         else badge = `<span class="pill pill-blue pill-xs">Build #${n.build.order}</span>`;
       } else if (n.asc) badge = `<span class="pill pill-blue pill-xs">${escHtml(normalizeAscName(n.asc))}</span>`;
       else if (n.kind === "keystone") badge = `<span class="pill pill-amber pill-xs">Keystone</span>`;
       else if (n.kind === "notable") badge = `<span class="pill pill-xs">Notable</span>`;
       else if (n.kind === "jewel") badge = `<span class="pill pill-xs">Jewel</span>`;
-      const statPreview = (n.stats && n.stats.length) ? n.stats[0].replace(/\n/g, " ") : (n.build && n.build.note ? n.build.note : "Passive Node");
+      const statPreview = (eff.stats && eff.stats.length) ? eff.stats[0].replace(/\n/g, " ") : (n.build && n.build.note ? n.build.note : "Passive Node");
       return `<div class="search-item ${i === searchSelIdx ? "selected" : ""}" data-sidx="${i}" role="option">
         <div class="search-item-top">
-          <span class="search-item-name">${escHtml(n.name)}</span>
+          <span class="search-item-name">${escHtml(eff.name)}</span>
           ${badge}
         </div>
         <div class="search-item-stat">${escHtml(statPreview)}</div>
@@ -4290,13 +4431,21 @@
   function showNodeTooltip(node, clientX, clientY) {
     const tt = document.getElementById("nodeTooltip");
     if (!node) { tt.style.display = "none"; return; }
+    const eff = getEffectiveNodeMeta(node);
     const hdrTitle = node.kind === "classStart"
-      ? ((Array.isArray(node.classesStart) && node.classesStart.length) ? `${node.classesStart.join(" / ")} Start` : (node.name || "Class Start"))
-      : (node.kind === "ascStart" ? (node.asc ? `${normalizeAscName(node.asc)} Start` : (node.name || "Ascendancy Start")) : node.name);
+      ? ((Array.isArray(node.classesStart) && node.classesStart.length) ? `${node.classesStart.join(" / ")} Start` : (eff.name || "Class Start"))
+      : (node.kind === "ascStart" ? (node.asc ? `${normalizeAscName(node.asc)} Start` : (eff.name || "Ascendancy Start")) : eff.name);
     document.getElementById("ttHdr").textContent = hdrTitle;
-    const statsHtml = (node.stats || []).map(s => `<div class="tt-stat">${escHtml(s)}</div>`).join("");
+    const statsHtml = (eff.stats || []).map(s => `<div class="tt-stat">${escHtml(s)}</div>`).join("");
     let meta = "";
     const nState = getNodeState(node);
+    const impWs = (pobImportState && pobImportState.passiveWeaponSets && pobImportState.passiveWeaponSets[node.key]) || 0;
+    const tgtWs = (targetBuildState && targetBuildState.passiveWeaponSets && targetBuildState.passiveWeaponSets[node.key]) || 0;
+    if (impWs === 1 || (!impWs && tgtWs === 1)) {
+      meta += `<div class="tt-note" style="border-color:rgba(34,211,238,0.45);color:#a5f3fc;"><b>Weapon Set I</b>${impWs === 1 ? " (Allocated on Set I)" : " (Target Set I)"}</div>`;
+    } else if (impWs === 2 || (!impWs && tgtWs === 2)) {
+      meta += `<div class="tt-note" style="border-color:rgba(167,139,250,0.45);color:#ddd6fe;"><b>Weapon Set II</b>${impWs === 2 ? " (Allocated on Set II)" : " (Target Set II)"}</div>`;
+    }
     if (nState === "refund") {
       meta += `<div class="tt-refund">OFF-TARGET — Refund at The Hooded One</div>`;
     }
@@ -4427,11 +4576,23 @@
           if (removing) {
             pobImportState.nodes.delete(keyStr);
             const pruned = pruneDisconnectedUniversal(pobImportState.nodes, hitMode);
-            state.freeformNodeIds = [...pobImportState.nodes];
+            if (pobImportState.passiveWeaponSets) {
+              for (const k of Object.keys(pobImportState.passiveWeaponSets)) {
+                if (!pobImportState.nodes.has(k)) delete pobImportState.passiveWeaponSets[k];
+              }
+            }
+            if (pobImportState.attributeOverrides) {
+              for (const k of Object.keys(pobImportState.attributeOverrides)) {
+                if (!pobImportState.nodes.has(k)) delete pobImportState.attributeOverrides[k];
+              }
+            }
+            pobImportDirty = true;
             lastTreeDirectiveSig = "";
             spawnRipple(hit, "#5b9ee6");
+            syncWeaponSetsUi(false);
             saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
-            showToast(`Removed ${hit.name || `Node #${keyStr}`}${pruned > 0 ? ` (+${pruned} disconnected)` : ""} · ${pobImportState.nodes.size} pts`);
+            const effNm = getEffectiveNodeMeta(hit).name || `Node #${keyStr}`;
+            showToast(`Removed ${effNm}${pruned > 0 ? ` (+${pruned} disconnected)` : ""} · ${pobImportState.nodes.size} pts`);
           } else {
             const path = computeUniversalShortestPath(hit, pobImportState.nodes);
             let added = 0;
@@ -4440,11 +4601,12 @@
               if (!pobImportState.nodes.has(pk)) { pobImportState.nodes.add(pk); added++; }
             }
             if (!added) { pobImportState.nodes.add(keyStr); added = 1; }
-            state.freeformNodeIds = [...pobImportState.nodes];
+            pobImportDirty = true;
             lastTreeDirectiveSig = "";
             spawnRipple(hit, "#e8c57b");
             saveState(); updateTreeDirective(true); drawTree(); renderPobDiff(); renderOverview(); syncHud(); schedulePobResync(220);
-            showToast(`Allocated ${hit.name || `Node #${keyStr}`}${added > 1 ? ` (+${added - 1} path node${added - 1 > 1 ? "s" : ""})` : ""} · ${pobImportState.nodes.size} pts`);
+            const effNm = getEffectiveNodeMeta(hit).name || `Node #${keyStr}`;
+            showToast(`Allocated ${effNm}${added > 1 ? ` (+${added - 1} path node${added - 1 > 1 ? "s" : ""})` : ""} · ${pobImportState.nodes.size} pts`);
           }
         } else if (!hasActiveTreeGuide()) {
           // v7.0.6: Universal Freeform shortest-path auto-fill & disconnect auto-prune on all 5,009 PoE 2 passives!
@@ -6213,10 +6375,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.6"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.7"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.6" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.7" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6256,7 +6418,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.6";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.7";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -11985,7 +12147,8 @@
         updateBrandProfileBadge();
         renderAll();
         const gearCnt = importObj.equippedGearRaw ? Object.keys(importObj.equippedGearRaw).length : 0;
-        showToast(`Imported ${sourceLabel} (${importObj.nodeCount || (importObj.nodes && importObj.nodes.length) || 0} nodes${gearCnt ? ` · ${gearCnt} gear slots` : ""})!`);
+        const convTag = importObj.convertedFromTreeVersion ? ` · converted ${importObj.convertedFromTreeVersion}→${importObj.treeVersion || "1_0"}` : "";
+        showToast(`Imported ${sourceLabel} (${importObj.nodeCount || (importObj.nodes && importObj.nodes.length) || 0} nodes${gearCnt ? ` · ${gearCnt} gear slots` : ""}${convTag})!`);
         return true;
       }
       showToast((res && res.error) || `Could not decode ${sourceLabel}.`);
@@ -13203,6 +13366,7 @@
       stepLabel: latestStepLabel,
       allocatedCount: effectiveAllocCount,
       allocatedNodeIds,
+      pobImportNodes: (pobImportDirty && pobImportState && pobImportState.nodes) ? [...pobImportState.nodes] : undefined,
       ascAllocatedCount: state.ascAllocatedCount || 0,
       charName: state.charName || "",
       areaLevel: state.currentAreaLevel,
@@ -13216,6 +13380,7 @@
     });
     if (bodyStr === lastHudPostBody) return;
     lastHudPostBody = bodyStr;
+    pobImportDirty = false;
     apiFetch("/api/hud", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -13473,16 +13638,7 @@
       }
 
       fileOffset = info.size || 0;
-      if (state.level >= 55 && !treeState.showWeaponSets) {
-        treeState.showWeaponSets = true;
-        const wsBtn = document.getElementById("toggleWsBtn");
-        if (wsBtn) {
-          wsBtn.classList.add("btn-blue");
-          wsBtn.classList.remove("btn-ghost");
-        }
-        const wsLeg = document.getElementById("wsLegendSpan");
-        if (wsLeg) wsLeg.style.display = "inline";
-      }
+      syncWeaponSetsUi(true);
       resizeTreeCanvas();
       if (!treeState.initializedCamera) { focusNextPassiveNode(false); }
       renderAll();
@@ -14042,12 +14198,9 @@
 
   const toggleWsBtn = document.getElementById("toggleWsBtn");
   if (toggleWsBtn) {
-    toggleWsBtn.onclick = (e) => {
+    toggleWsBtn.onclick = () => {
       treeState.showWeaponSets = !treeState.showWeaponSets;
-      e.currentTarget.classList.toggle("btn-blue", treeState.showWeaponSets);
-      e.currentTarget.classList.toggle("btn-ghost", !treeState.showWeaponSets);
-      const wsLeg = document.getElementById("wsLegendSpan");
-      if (wsLeg) wsLeg.style.display = treeState.showWeaponSets ? "inline" : "none";
+      syncWeaponSetsUi(false);
       drawTree();
     };
   }
