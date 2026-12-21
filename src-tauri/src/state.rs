@@ -53,7 +53,7 @@ pub struct AppConfig {
 }
 
 fn default_hud_mode() -> String {
-    "expanded".to_string()
+    "hidden".to_string()
 }
 
 fn default_true() -> bool {
@@ -71,7 +71,7 @@ impl Default for AppConfig {
             custom_build_path: None,
             overlay_left: None,
             overlay_top: None,
-            hud_mode: "expanded".to_string(),
+            hud_mode: "hidden".to_string(),
             auto_hide: true,
             oauth: crate::oauth::OAuthConfig::default(),
             custom_pob_watch_path: None,
@@ -400,7 +400,7 @@ impl Default for HudState {
             move_mode: false,
             overlay_left: None,
             overlay_top: None,
-            hud_mode: "expanded".to_string(),
+            hud_mode: "hidden".to_string(),
             auto_hide: true,
             force_visible_until: 0,
         }

@@ -1506,22 +1506,22 @@
     const sourceCmd = document.getElementById('source-cmd');
     const copyShaBtn = document.getElementById('copy-sha-btn');
 
-    const FULL_SHA = '44cb1c83adc57fcec682aaba4cecfd465364d8a21b4f3e249afc0a8cffc26981';
-    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v7.0.4/Omen_7.0.4_x64-setup.exe';
+    const FULL_SHA = '14c2b2d56945d8ccab0dfabf6be85c2ec6afb2e4f8fe585f1b91e7a860eda810';
+    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v7.0.5/Omen_7.0.5_x64-setup.exe';
 
     if (dlBtn && dlLabel && dlFeedback) {
       dlBtn.addEventListener('click', () => {
         if (dlBtn.disabled) return;
         dlBtn.disabled = true;
-        dlLabel.textContent = 'Starting v7.0.4 download...';
+        dlLabel.textContent = 'Starting v7.0.5 download...';
 
         window.setTimeout(() => {
           dlBtn.disabled = false;
-          dlLabel.textContent = 'Download Omen_7.0.4_x64-setup.exe';
+          dlLabel.textContent = 'Download Omen_7.0.5_x64-setup.exe';
           dlFeedback.hidden = false;
           dlFeedback.innerHTML =
-            'Ed25519-signed NSIS installer (<code>Omen_7.0.4_x64-setup.exe</code> &middot; 8.1 MB). ' +
-            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v7.0.4 &#8599;</a> &middot; ' +
+            'Ed25519-signed NSIS installer (<code>Omen_7.0.5_x64-setup.exe</code> &middot; 8.1 MB). ' +
+            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v7.0.5 &#8599;</a> &middot; ' +
             '<a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer">All Assets &amp; Portable ZIP &#8599;</a>.';
           window.open(RELEASE_EXE_URL, '_blank', 'noopener,noreferrer');
         }, prefersReducedMotion ? 40 : 220);

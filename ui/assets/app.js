@@ -722,11 +722,26 @@
     return false;
   }
 
+  let hudMode = "hidden";
+  function syncHudModeUi(mode) {
+    if (typeof mode === "string" && mode) hudMode = mode.toLowerCase();
+    const isOn = hudMode !== "hidden";
+    const tBtn = document.getElementById("toggleHudBtn");
+    if (tBtn) {
+      tBtn.textContent = isOn ? (hudMode === "compact" ? "HUD: Mini" : "HUD: On") : "HUD: Off";
+      tBtn.classList.toggle("btn-brass", isOn);
+      tBtn.classList.toggle("btn-ghost", !isOn);
+    }
+    const mBtn = document.getElementById("moveHudBtn");
+    if (mBtn) {
+      mBtn.style.display = isOn ? "inline-flex" : "none";
+    }
+  }
   function syncMoveHudBtnUi(val) {
     hudMoveMode = !!val;
     const btn = document.getElementById("moveHudBtn");
     if (btn) {
-      btn.textContent = hudMoveMode ? "Lock HUD (F11)" : "HUD (F11)";
+      btn.textContent = hudMoveMode ? "Lock HUD (F11)" : "Move (F11)";
       btn.classList.toggle("btn-brass", hudMoveMode);
     }
   }
@@ -5962,10 +5977,10 @@
         if (res.available && !silent) {
           showToast(`Omen v${res.version} is ready to install!`);
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.0.4"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.0.5"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.4" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.0.5" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6005,7 +6020,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.4";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.0.5";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -13139,6 +13154,7 @@
       isLocalBridge = true;
       liveStatusInfo = info;
       if (typeof info.moveMode === "boolean") syncMoveHudBtnUi(info.moveMode);
+      if (typeof info.hudMode === "string") syncHudModeUi(info.hudMode);
       renderTopbarAutomations();
 
       // Load local instant endpoints first (<5ms!) including Active Guide Pack so the Skill Tree & Guide Diff hydrate on frame 1!
@@ -13315,6 +13331,9 @@
               setScanModeState(!!act.value);
             } else if (act.action === "set_move_mode") {
               syncMoveHudBtnUi(!!act.value);
+            } else if (act.action === "set_hud_mode") {
+              syncHudModeUi(act.value || "hidden");
+              if (typeof act.moveMode === "boolean") syncMoveHudBtnUi(act.moveMode);
             } else if (act.action === "open_craft_lab") {
               const actTs = Number(act.ts || 0);
               if (actTs > 0 && actTs <= lastCraftHandoffTs) continue;
@@ -13410,6 +13429,7 @@
               && infoFresh.reloadGen !== Number((pobEngineStatus && pobEngineStatus.reloadGen) || 0);
             liveStatusInfo = infoFresh;
             if (typeof infoFresh.moveMode === "boolean") syncMoveHudBtnUi(infoFresh.moveMode);
+            if (typeof infoFresh.hudMode === "string") syncHudModeUi(infoFresh.hudMode);
             if (typeof infoFresh.stateRev === "number" && infoFresh.stateRev >= 0) {
               if (lastServerStateRev < 0) {
                 advanceServerStateRev(infoFresh.stateRev);
@@ -13874,6 +13894,28 @@
         rescanBtn.classList.remove("spinning");
         rescanBtn.disabled = false;
       }
+    };
+  }
+
+  const toggleHudBtn = document.getElementById("toggleHudBtn");
+  if (toggleHudBtn) {
+    toggleHudBtn.onclick = async () => {
+      if (!isLocalBridge) { showToast("Waiting for local companion engine..."); return; }
+      const targetMode = hudMode === "hidden" ? "expanded" : "hidden";
+      try {
+        const r = await (await apiFetch("/api/action", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "set_hud_mode", value: targetMode })
+        })).json();
+        if (r && r.ok) {
+          syncHudModeUi(r.hudMode || targetMode);
+          if (typeof r.moveMode === "boolean") syncMoveHudBtnUi(r.moveMode);
+          showToast(targetMode === "hidden"
+            ? "In-game HUD overlay turned OFF (saved)."
+            : "In-game HUD overlay turned ON (visible in PoE 2).");
+        }
+      } catch (_) {}
     };
   }
 

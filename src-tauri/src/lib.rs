@@ -805,10 +805,10 @@ pub fn run() {
                     let has_toast = !hud.toast_text.is_empty() && hud.toast_expires_at > now_ms;
                     let in_force = hud.force_visible_until > now_ms;
 
-                    let should_show = if hud.move_mode {
-                        true
-                    } else if hud.hud_mode == "hidden" && !has_toast {
+                    let should_show = if hud.hud_mode == "hidden" {
                         false
+                    } else if hud.move_mode {
+                        true
                     } else if hud.auto_hide && !poe2_focused && !has_toast && !in_force {
                         false
                     } else {
@@ -977,11 +977,21 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            // Closing the main companion hides to System Tray so overlay + hotkeys stay alive
+            // Closing the main Omen window exits cleanly (hides all auxiliary windows & stops background process)
             if window.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    api.prevent_close();
-                    let _ = window.hide();
+                if let WindowEvent::CloseRequested { .. } = event {
+                    let app_h = window.app_handle();
+                    for lbl in ["overlay", "popup", "whisper"] {
+                        if let Some(w) = app_h.get_webview_window(lbl) {
+                            let _ = w.hide();
+                        }
+                    }
+                    if let Some(state) = app_h.try_state::<ManagedRuntime>() {
+                        state.0.pob_engine.shutdown();
+                        state.0.save_session_ledger();
+                        state.0.save_live_state(true);
+                    }
+                    app_h.exit(0);
                 }
             } else if window.label() == "popup" {
                 match event {

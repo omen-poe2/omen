@@ -403,7 +403,7 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
             json!({ "ok": true })
         }
         "cycle_hud_mode" => {
-            let next_mode = {
+            let (next_mode, move_mode) = {
                 let mut hud = rt.hud.write().unwrap();
                 let nm = match hud.hud_mode.as_str() {
                     "expanded" => "compact",
@@ -411,17 +411,69 @@ pub fn apply_action_value(rt: &AppRuntime, body: &Value) -> Value {
                     _ => "expanded",
                 };
                 hud.hud_mode = nm.to_string();
-                hud.toast_text = format!("HUD MODE: {}", nm.to_uppercase());
-                hud.toast_color = "#F5B942".to_string();
-                hud.toast_expires_at = now_ms + 2200;
-                hud.force_visible_until = now_ms + 2600;
-                nm.to_string()
+                if nm == "hidden" {
+                    hud.move_mode = false;
+                    hud.toast_text.clear();
+                    hud.toast_expires_at = 0;
+                    hud.force_visible_until = 0;
+                } else {
+                    hud.toast_text = format!("HUD MODE: {}", nm.to_uppercase());
+                    hud.toast_color = "#F5B942".to_string();
+                    hud.toast_expires_at = now_ms + 2200;
+                    hud.force_visible_until = now_ms + 2600;
+                }
+                (nm.to_string(), hud.move_mode)
             };
             if let Ok(mut cfg) = rt.config.write() {
                 cfg.hud_mode = next_mode.clone();
             }
+            if let Ok(mut q) = rt.pending_actions.lock() {
+                q.push(json!({ "action": "set_hud_mode", "value": next_mode, "moveMode": move_mode, "ts": now_ms }));
+            }
             rt.save_config();
-            json!({ "ok": true, "hudMode": next_mode })
+            json!({ "ok": true, "hudMode": next_mode, "moveMode": move_mode })
+        }
+        "set_hud_mode" => {
+            let requested = body
+                .get("value")
+                .and_then(|v| v.as_str())
+                .map(|s| s.trim().to_ascii_lowercase());
+            let (next_mode, move_mode) = {
+                let mut hud = rt.hud.write().unwrap();
+                let nm = match requested.as_deref() {
+                    Some("expanded") => "expanded",
+                    Some("compact") => "compact",
+                    Some("hidden") | Some("off") => "hidden",
+                    _ => {
+                        if hud.hud_mode == "hidden" {
+                            "expanded"
+                        } else {
+                            "hidden"
+                        }
+                    }
+                };
+                hud.hud_mode = nm.to_string();
+                if nm == "hidden" {
+                    hud.move_mode = false;
+                    hud.toast_text.clear();
+                    hud.toast_expires_at = 0;
+                    hud.force_visible_until = 0;
+                } else {
+                    hud.toast_text = format!("HUD OVERLAY: {}", nm.to_uppercase());
+                    hud.toast_color = "#F5B942".to_string();
+                    hud.toast_expires_at = now_ms + 2000;
+                    hud.force_visible_until = now_ms + 2200;
+                }
+                (nm.to_string(), hud.move_mode)
+            };
+            if let Ok(mut cfg) = rt.config.write() {
+                cfg.hud_mode = next_mode.clone();
+            }
+            if let Ok(mut q) = rt.pending_actions.lock() {
+                q.push(json!({ "action": "set_hud_mode", "value": next_mode, "moveMode": move_mode, "ts": now_ms }));
+            }
+            rt.save_config();
+            json!({ "ok": true, "hudMode": next_mode, "moveMode": move_mode })
         }
         "toggle_scan_mode" => {
             let new_val = {
@@ -570,7 +622,11 @@ async fn api_status(State(rt): State<SharedRuntime>) -> Json<Value> {
     };
     let league = rt.active_league();
     let pob_st = rt.pob_engine.status();
-    let move_mode = rt.hud.read().map(|h| h.move_mode).unwrap_or(false);
+    let (move_mode, hud_mode) = rt
+        .hud
+        .read()
+        .map(|h| (h.move_mode, h.hud_mode.clone()))
+        .unwrap_or_else(|_| (false, "hidden".to_string()));
     Json(json!({
         "ok": true,
         "nativeRust": true,
@@ -580,6 +636,7 @@ async fn api_status(State(rt): State<SharedRuntime>) -> Json<Value> {
         "reloadGen": pob_st.reload_gen,
         "usingUserOverride": pob_st.using_user_override,
         "moveMode": move_mode,
+        "hudMode": hud_mode,
         "path": path_str,
         "clientLogFound": !path_str.is_empty(),
         "size": size,
