@@ -1040,37 +1040,6 @@
         "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nCatalysis: +20% Elemental Attack Dmg + 5% Phys taken as Ele"
       },
       {
-        "id": "elemental28",
-        "weaponSet": 2,
-        "minLevel": 55,
-        "maxLevel": 100
-      },
-      {
-        "id": "lightning_penetration11",
-        "weaponSet": 2,
-        "minLevel": 55,
-        "maxLevel": 100
-      },
-      {
-        "id": "lightning_penetration9",
-        "weaponSet": 2,
-        "minLevel": 55,
-        "maxLevel": 100
-      },
-      {
-        "id": "lightning_penetration13",
-        "weaponSet": 2,
-        "minLevel": 55,
-        "maxLevel": 100
-      },
-      {
-        "id": "lightning_penetration26__",
-        "weaponSet": 2,
-        "minLevel": 55,
-        "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nSurging Currents: 15% Lightning Res Penetration + 10 Dex"
-      },
-      {
         "id": "lightning27",
         "weaponSet": 2,
         "minLevel": 55,
@@ -1081,7 +1050,38 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nFlash Storm: +15% MORE Lightning Pen (54% total on bosses!) + 30% Shock Chance"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nFlash Storm: 15% Lightning Pen (42% exact total w/ Forces of Nature — zero wasted over-penetration!) + 30% Shock Chance"
+      },
+      {
+        "id": "lightning26_",
+        "weaponSet": 2,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning25",
+        "weaponSet": 2,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration14",
+        "weaponSet": 2,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration16",
+        "weaponSet": 2,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration28",
+        "weaponSet": 2,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nLightning Rod: 30% chance for Lightning Damage with Hits to be Lucky (+5.9% solo / +10.4% co-op MORE Shockburst DPS, replacing over-capped Surging Currents!)"
       },
       {
         "id": "projectiles26",

@@ -1080,47 +1080,6 @@
       "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Catalysis: +20% Elemental Attack Dmg + 5% Phys taken as Ele}"
     },
     {
-      "id": "elemental28",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "lightning_penetration11",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "lightning_penetration9",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "lightning_penetration13",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "lightning_penetration26__",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ],
-      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Surging Currents: 15% Lightning Res Penetration + 10 Dex}"
-    },
-    {
       "id": "lightning27",
       "weapon_set": 2,
       "level_interval": [
@@ -1135,7 +1094,48 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Flash Storm: +15% MORE Lightning Pen (54% total on bosses!) + 30% Shock Chance}"
+      "additional_text": "<b>{<rgb(245, 197, 24)>{WEAPON SET II - SHOCKBURST BOSSING}} - <rgb(242, 235, 218)>{Flash Storm: 15% Lightning Pen (42% exact total w/ Forces of Nature — zero over-pen!) + 30% Shock Chance}"
+    },
+    {
+      "id": "lightning26_",
+      "weapon_set": 2,
+      "level_interval": [
+        65,
+        100
+      ]
+    },
+    {
+      "id": "lightning25",
+      "weapon_set": 2,
+      "level_interval": [
+        65,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration14",
+      "weapon_set": 2,
+      "level_interval": [
+        65,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration16",
+      "weapon_set": 2,
+      "level_interval": [
+        65,
+        100
+      ]
+    },
+    {
+      "id": "lightning_penetration28",
+      "weapon_set": 2,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{WEAPON SET II - SHOCKBURST BOSSING}} - <rgb(242, 235, 218)>{Lightning Rod: 30% chance for Lightning Damage with Hits to be Lucky! (Replaces over-capped Surging Currents — zero wasted pen!)}"
     },
     {
       "id": "projectiles26",

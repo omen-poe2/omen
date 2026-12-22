@@ -2326,6 +2326,162 @@ select option { background: #11141c; color: var(--text); }
 }
 .market-meta-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
 
+/* Smart Item Shopper v7.1.0 (Wraeclast Obsidian & Burnished Gold) */
+.shopper-prompt-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.shopper-prompt-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  background: rgba(8, 11, 18, 0.92);
+  border: 1px solid var(--border-brass);
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 1px 0 rgba(212, 168, 83, 0.08);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.shopper-prompt-bar:focus-within {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(212, 168, 83, 0.16);
+}
+.shopper-prompt-ico {
+  display: inline-flex;
+  align-items: center;
+  color: var(--gold);
+  flex-shrink: 0;
+}
+.shopper-prompt-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+.shopper-prompt-input::placeholder { color: var(--muted); }
+.shopper-clear-btn { padding: 3px 8px; font-size: 11px; }
+.shopper-gap-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.shopper-chips-lbl {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.shopper-gap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: rgba(16, 21, 33, 0.86);
+  color: var(--text-2);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease, transform 120ms ease;
+}
+.shopper-gap-chip:hover {
+  border-color: var(--border-brass);
+  background: rgba(212, 168, 83, 0.12);
+  color: var(--gold-bright);
+  transform: translateY(-1px);
+}
+.shopper-gap-chip.tone-warn {
+  border-color: rgba(217, 119, 6, 0.42);
+  color: #f6c478;
+  background: rgba(217, 119, 6, 0.1);
+}
+.shopper-gap-chip.tone-dps {
+  border-color: rgba(212, 168, 83, 0.45);
+  color: var(--gold-bright);
+  background: rgba(212, 168, 83, 0.1);
+}
+.shopper-gap-chip.tone-ally {
+  border-color: rgba(96, 165, 250, 0.36);
+  color: #b7d7f6;
+  background: rgba(59, 130, 246, 0.1);
+}
+.shopper-instant-toggle.on {
+  border-color: rgba(72, 168, 112, 0.52);
+  color: var(--sage-bright);
+  background: rgba(72, 168, 112, 0.14);
+}
+.shopper-parsed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+.shopper-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gold-bright);
+  background: rgba(212, 168, 83, 0.1);
+  border: 1px solid rgba(212, 168, 83, 0.3);
+}
+.shopper-info-banner {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  margin-bottom: 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  line-height: 1.38;
+}
+.shopper-info-banner.party {
+  background: rgba(59, 130, 246, 0.1);
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  color: #c5defa;
+}
+.shopper-info-banner.relax {
+  background: rgba(217, 119, 6, 0.1);
+  border: 1px solid rgba(217, 119, 6, 0.38);
+  color: #f6c478;
+}
+.shopper-verdict-line {
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: rgba(212, 168, 83, 0.08);
+  border-left: 2px solid var(--gold);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.35;
+}
+.market-item-card.top-pick .shopper-verdict-line {
+  background: rgba(72, 168, 112, 0.12);
+  border-left-color: var(--sage-bright);
+  color: #dff7e8;
+}
+.shopper-card-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
 /* Updater Card */
 .updater-card { border-color: var(--border-brass); }
 .updater-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }

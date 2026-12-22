@@ -6,7 +6,7 @@
   "guideVersion": "1.0.0",
   "gameVersion": "1.0",
   "sourceUrl": "",
-  "description": "**PURE LICH ESSENCE DRAIN + CONTAGION + DARK EFFIGY (Lv 1 -> Pinnacle Endgame)**\n100% PoB2 1.0 LuaJIT-verified Chaos DoT Occultist with ZERO minion clutter, 10,215+ Energy Shield (29,966 EHP), Eternal Life immortality, infinite +180 to +234 Mana/sec sustain, and 486k-558k+ realistic Pinnacle Boss DPS.\n**CORE ENGINE**\n* Clear (2-Button Chain Wipe): Cast Contagion -> Essence Drain; when the first mob dies, Contagion spreads BOTH debuffs and curses across entire screens while Rupture the Soul triggers 25% Max HP Chaos explosions (even off party kills!).\n* Bosses (486k-558k+ DPS while moving): Drop Despair (w/ Decaying Hex = 3rd Chaos DoT!) -> Contagion -> Essence Drain (184k DoT!) -> Dark Effigy totem (fires 3x Chaos volleys = 290k-362k DPS + auto-Withers!).\n* Strictly Legal 1.0 Gear: Wand (+4 Chaos + 52% MORE Spell Damage) + Focus (+1 All Spell + 20% MORE Spell Damage + 350 ES) — or 2H Chaos Staff (+6 Chaos + 92% MORE Spell) for max raw DPS.\n* Co-Op Superpower: Take Rupture the Soul for screen explosions off Kyle/Woodsee kills, OR Necromantic Conduit (Unholy Might) for +30% Extra Chaos Damage for the entire 3-man squad (or Incessant Cacophony for +1 Curse so Despair never clashes with Woodsee's curses!).",
+  "description": "**PURE LICH ESSENCE DRAIN + CONTAGION + DARK EFFIGY (Lv 1 -> Pinnacle Endgame)**\n100% PoB2 1.0 LuaJIT-verified Chaos DoT Lich (ZERO dead notables, ZERO pruned nodes!) with ZERO minion clutter, 10,746 Energy Shield (31,175 EHP), Eternal Life immortality, infinite +180 to +234 Mana/sec sustain, and 590k-678k+ realistic Pinnacle Boss DPS.\n**CORE ENGINE**\n* Clear (2-Button Chain Wipe): Cast Contagion -> Essence Drain; when the first mob dies, Contagion spreads BOTH debuffs and curses across entire screens while Rupture the Soul triggers 25% Max HP Chaos explosions (even off party kills!).\n* Bosses (590k-678k+ DPS while moving): Drop Despair (w/ Decaying Hex = 3rd Chaos DoT!) -> Contagion -> Essence Drain (223k DoT, 5.28s duration!) -> Dark Effigy totem (fires 3x Chaos volleys = 352k-440k DPS + auto-Withers!).\n* Full Chaos Tree: Includes Spiral into Insanity (+81% Chaos wheel + 20% ES), Lingering Horror (+29% Chaos + 15% Duration), Void, Event Horizon, Spaghettification, Dark Entries (+1 All Chaos Skills!), and Wither Away.\n* Strictly Legal 1.0 Gear: Wand (+4 Chaos + 52% MORE Spell Damage) + Focus (+1 All Spell + 20% MORE Spell Damage + 350 ES) — or 2H Chaos Staff (+6 Chaos + 92% MORE Spell) for max raw DPS.\n* Co-Op Superpower: Take Rupture the Soul for screen explosions off Kyle/Woodsee kills, OR Necromantic Conduit (Unholy Might) for +30% Extra Chaos Damage for the entire 3-man squad (or Incessant Cacophony for +1 Curse so Despair never clashes with Woodsee's curses!).",
   "class": {
     "baseClass": "Witch",
     "ascendancy": "Lich",
@@ -19,7 +19,7 @@
       "Energy Shield"
     ]
   },
-  "pobShareCode": "eNrtW21v4zYS_m7A_4EQ0E9hL-KbXhZJC2-SzQa32-bivS5wXwpGGjvE0lSOopL1_foDJb_ItmRn0W3dovslkMiHM5xnhjMUzZz9-Hmm0RPYUhXmPCD_CAMEJityZabnwb8_vPk-CX78YTg4u5Xu4efJ60pp30V_GA4QOqtfkYYn0OdBIgLkpJ2C-2UpLvyVBCjTsix_kjM4Dz4qlz0ESJYZmPxi3f5O-eaZVGZcZJ_AXduiejwPSICeFDy_L3I4Dy5G7y7GQa0XobMPagYayvJSOnnaTOa0nk3zfCF1Vi7aLwozUVMkM6eeoHkZg_PSl8JWjUjlrXaEzm7MY-WQqScJBmbzm_J1UZYBKp2tGbpVxshMQ3DaPSgrTK6cKsyVH_1RuQewkAfovig0SHMeOFv1Dp5V2qlHrcAuB46dzD5dFJVxATLV7B7seUDCg8rfVFq_l0a-UO_GuCsDdjofPyjQ-ZeOH8vMqonKIG9LuYMMjNPzF0qzUKrSSZPBLRip3Xxt-vdibfvZ6cqNi3ho3puXDxZgEQLjR8ja3vfvyFmAVdiSX8NF2N7U8dAOWN_CAmSKHMrzQHDOY8xjlmKSJFxgEguBOUkjgQUhCceMcopFGrEIExZHKaZUcExTEVLMIhZSTHgURTiNOMU85gkmcRozTGmUEszSkMWYkCimmCchC3FEOYswo0RgEcckxElEIsyjhKSYcMEZ5qkgFBORJAITyqLY6xEJJikhFDOeej0kjnEiohTzKGQccxLSFFMhRIwpJ5HAnNEEMx4xTCMvSaRxLDAN44RiQUlKvHrKseBJwjDjPGZYMOJNC8MUi5RFFEc0imPMIyE45jRNU8xTKjBJ4zjFEUtSgiMWxhyTkDCCGRUE8yRmEY4IDxkmnPMIiySkFNMojihmgiUh5pzFrKYlxTGnHLMoTTmmMU8JJgllWIgoSjBNKQ8xCZOEYBZxEWJCEpZgFlKBWRIzijmlaYhF7RUWpynBPGRcYBZFLMWMemNYlBCOScS9ATWvggtKMGGCxZin3Pvc24dFmJDIy4k5jihlIabMO4kxwglmTMShl5xGmCbcW5xSTrBIUubJitMYU8YEbWWgn5_AWpVDuWpC6GzknFX3lYNlL8rh809NSLZDZjtCAqSMW-CaAPmiSNjr370ubFzVdkrbBWtK68S6nOA6mtup4XSbkbNTv4IXa96v8-Zx_ElpXS7XvH_ZyvrLtp2kX3cgMPJeQ77ITUiZTFc53NQ58fJ2vGz3RWu01lGni622uhjVHSU4shxYgqOL57Zrr2G2rbp5vdbFvdSkq3EpB2W-MtSapjDzmeo9OJn7EnnjYFaeXvs_9ZyuYXZVlmAyuLRSmWBZxGkY1Gm3SZILCFpg_ltJrdy8QZVejNfRlnOr5RxsgJ6kVdK47e62pZ5oJ90Y3I3J4TOaWmkc5FeTCWSuW6rywPOgHQ5tOTXPv03YmafoOO64KEypcl_kL2TplJmOq8fHwrqVa0jbM2s0WsBb7ml7ZyFlR3qHp3pncHocRsbPauJGk4lWWb2ZaGbz4bnopqSGozUe3dzs52RLfsNILb5FSv8kjsTKf8Ao93CIjAZ1kIIG1m35jqIjGXwJVpop7F0OC8x-YxegjsjfUnEkQy8eZFG-l6UDO9-_-D0QLZAH1n1LZteS71DZrrX11L5WZaR9lZH-ySrjpbSfriYTNZ331EUPQEtEd1Vcy-iKt7WC06NVG_8RZqWDfGRBHio2KzDy6IO1ZkN2d6npVP8tp_5h7ne20BrySyidrdq1rTcGFiNQa8jBQNjV0h0N_bM5EkOjPIe8To-XciYPlJ8mIY-cqwzMwB_O7KNlW3QHI33aj0RGc_ykzPRDUWUPe6lYQVGN3c_EptwOHroV_24V6i_z7eZXjJzWC7CzQLX6u8vTCtCzHJvBRwq393Jq1ERtlIberLwC15XpYHbekN2dpPvUH3Fb6FT2xgL873AacipDDfTwxnAltWdnuKP124fgn-hD8NYWujBTyC8rK1_Cy2oAWo7oZ6ZPeDc3-6by25O1UfqvnKsvoXyUyvZ9Six7ez4jmu7Ob9Zm4LGyUmVLaM7X9uakt6CmDw6MP6jyQw5kpbXUrpy0q_NoZxKZnCszfQufD5xLNDj0Fj4fOpxYSex09o6-Y_o99z_Qmnx_MaqBqEG-wOsLmX1u31L5t88qq53xrYX6cLsnv6z342tgd6rZkbhvP74S9rd3xEVhnqQG_wtxrxO2ML1b8jWoe1veEnK0g4NC58WzuYOseFofGvbuOZZ4tBxwcDO2raF7x7FnHt-2Yy_bjv2xcaOlVe5wuDSww0HS4HpiY0fX3z5JvdbKfLqDEuyTdP3HBjWsh_ltER0ZakfLtyR1OEltRuTibX2JqbnG0LzUpi5uNPjnxYUG9AzysTDr6w01cHmt4a5eDK_Q3ejuajj4pVD5vZUmexgOlpfK0Edp8uGgHvTO0_MKJeFw0FzFK1-h8XBwVxl4ha4tSAcW3djCIN80HNzMHrXKlIeFw8EJR65oZKBigqTWqDkaHT-C1qixZTgQ9Ds0KywsmpsjzuGARt_5lWdBlouftT0A8uHghNDQS57Jz2pWzZC_yzYcnNW-37CXbts7up-XpdToo7T5cHCrqxnk6E2RVeVw8K_Gwa8QDXet3zIsTtr6m9tsqLnONhyktD3xrc4TssPJJhs07GaD9rLBxHde5kWhc3S3uh3XSQjbJmRcVBpd2OLZDAf_lDNZSoM-KGnlV-QjSfbxkYj20HdqAntMOmFh01GH0QFj-Y6xD7aock97_QE1HPyiNKC74h6-zFpRR9_4UVnlvEcjsS8axN5o2IzkTfPfKAtb5jcd7_xHtPG7-AMUiG0KrnVRzNC1VY_lcDBWFkyZSQ3oWhdP8IWLYK_ZSbjP7PTLrA5fHODRrs9lXjyjsYPaYvj0ADOJxtLkUn-ZvWzDovfFU_3bzmoV_k5sdLv6hIqXr4N4d9FradFoVmlw2297OCA-XsVG6PPNlcAO5LYTEnaZupe6E9p430u70jXnUrdMLoeDkdZFJh2UaGQzaQDdGAemVG7eyUeyUxVm4B7mpUN3ykx3Xg8xwno8QfbUr04aCOmoal9lVaR_RYt7I993eg9rrabQZzIJt21-C_Jpjl6DdpvPB6xlTYg7C2bqHvyk-VdJXi9Yws3d92Znt9i_IaecBn8COJGVdrubveV3jC6WF-Y_1ghEAqRcs1km7f3mLpKukbQH-Rb0DNwax3pwr4t8jkZ2VlR2DeY94KYGrXGiV2jhWrCoB9ZktDUu7sH5mG-zk-zDtbhJ-6YHuqWVtP8lYeHLxV6-3r_7oD3d_m-a_wMKyXze",
+  "pobShareCode": "eNrtW21v4zYS_m7A_4EQ0E9hL-KbXhZJC2-SzQa32-bivS5wXwpGGjvE0lSOopL1_foDJb_ItmRn0W3dovslkMiHM5xnhjMUzZz9-Hmm0RPYUhXmPCD_CAMEJityZabnwb8_vPk-CX78YTg4u5Xu4efJ60pp30V_GA4QOqtfkYYn0OdBIgLkpJ2C-2UpLvyVBCjTsix_kjM4Dz4qlz0ESJYZmPxi3f5O-eaZVGZcZJ_AXduiejwPSICeFDy_L3I4Dy5G7y7GQa0XobMPagYayvJSOnnaTOa0nk3zfCF1Vi7aLwozUVMkM6eeoHkZg_PSl8JWjUjlrXaEzm7MY-WQqScJBmbzm_J1UZYBKp2tGbpVxshMQ3DaPSgrTK6cKsyVH_1RuQewkAfovig0SHMeOFv1Dp5V2qlHrcAuB46dzD5dFJVxATLV7B7seUDCg8rfVFq_l0a-UO_GuCsDdjofPyjQ-ZeOH8vMqonKIG9LuYMMjNPzF0qzUKrSSZPBLRip3Xxt-vdibfvZ6cqNi3ho3puXDxZgEQLjR8ja3vfvyFmAVdiSX8NF2N7U8dAOWN_CAmSKHMrzQHDOY8xjlmKSJFxgEguBOUkjgQUhCcecJzHBLGQ8wjSNUoE5i1mEKRUc01SEFLOIhRQTHkURTiNOMY-FEFiwKI0xCznBiUiwSFgSY0G54JhHUcgxJSzBgsSYpSGLMSFR7MeS2LekSYxJkhKGCeUkxSIKI4Z5ErIQR5SzCDNKBBZxTEKcRCTCPEpIigkXnGGeCkIxEUkiMKEsiv0kRYJJSgjFjKcUJyJKMY9CxjEnIU0xFULEmHISeRtpghmPGKaRlyHSOBaYhnFCsaAkJV4x5VjwJGGYcR4zLBjxjIRhikXKIoojGsUx5pHwFtM0TTFPqcAkjeMURyxJCY5YGHPMQ5FiErKEYp54ciPCQ4YJ5zzCIgkpxTSKI4qZYEmIufdATVeKY045ZlGackxjnhJMEsqwEFGUYJpSHmISJgnBLOIixIQkLMEspAKzJGYUc0rTEIvamSxOU4J5yLjAvGZOcEEJJkywGPOU-8jwdmARJiTy-JjjiFIWYsq8GxgjnGDGRBxiFkVphGnCGcEspZxgkaTMkxKnMaaMCYp5REk9Wc8KZ4K3MtfPT2CtyqFcNSF0NnLOqvvKwbIX5fD5pyaUd4KuFVUBUsYtcHtj5YVBsd_V-7zZeK3tn7Y31qzXGXplmV8SdaS3c8zpNkVnpz4VLJKHTxjN4_iT0rpcJg__slU-lm071aPuQGDkvYZ8keSQMpmucripk-vl7XjZ7qvfaK2jzjtbbXVVqztKcGQ5sARHF89tX1_DbFt183qti3upSVfjUg7KfImpNU1h5lPee3Ay97X2xsGsPL32f-o5XcPsqizBZHBppTLBcjdAw6DO3022XUDQAvPfSmrl5g2q9GK8jracWy3nYAP0JK2Sxm13ty31RDvpxuBuTA6f0dRK4yC_mkwgc91SlQeeB7QVDm05Nc-_TdiZp-g47rgoTKlyv1u4kKVTZjquHh8L61auIW3PrNFoAW-5p-2dhZQd6R2e6p3B6XEYGT-riRtNJlpl9a6kmc2H56KbkhqO1nh0c7Ofky35DSO1-BYp_ZM4Eiv_AaPcwyEyGtRBChpYt-U7io5k8CVYaaawdzksMPuNXYA6In9LxZEMvXiQRflelg7sfP_i90C0QB5Y9y2ZXUu-Q2W71tZT-1qVkfZVRvonq4yX0n66mkzUdN5TFz0ALRHdVXEtoyve1gpOj1Zt_NeclQ7ykQV5qNiswMijD9aaDdndpaZT_bec-oe539lCa8gvoXS2ate23hhYjECtIQcDYVdLdzT0z-ZIDI3yHPI6PV7KmTxQfpqEPHKuMjADf8qzj5Zt0R2M9Gk_EhnNOZYy0w9FlT3spWIFRTV2PxObcjt46Fb8u1Wov8y3m18xclovwM4C1ervLk8rQM9ybAYfKdzey6lRE7VRGnqz8gpcV6aD2XlDdneS7lN_xG2hU9kbC_C_w2nIqQw10MMbw5XUnp3hjtZvH4J_og_BW1vowkwhv6ysfAkvqwFoOaKfmT7h3dzsm8pvT9ZG6b9yrr6E8lEq2_cpsezt-Yxouju_WZuBx8pKlS2hOV_bm5Pegpo-ODD-oMoPOZCV1lK7ctKuzqOdSWRyrsz0LXw-cC7R4NBb-HzocGIlsdPZO_qO6ffc_9Jr8v3FqAaiBvkCry9k9rl9S-XfPqusdsa3FurD7Z78st6Pr4HdqWZH4r79-ErY394RF4V5khr8T829TtjC9G7J16DubXlLyNEODgqdF8_mDrLiaX1o2LvnWOLRcsDBzdi2hu4dx555fNuOvWw79sfGjZZWucPh0sAOB0mD64mNHV1_-yT1Wivz6Q5KsE_S9R8b1LAe5rdFdGSoHS3fktThJLUZkYu39W2o5hpD81KburjR4J8XFxrQM8jHwqyvN9TA5bWGu3oxvEJ3o7ur4eCXQuX3VprsYThY3k5DH6XJh4N60DtPzyuUhMNBc6evfIXGw8FdZeAVurYgHVh0YwuDfNNwcDN71CpTHhYOByccuaKRgYoJklqj5mh0_Ahao8aW4UDQ79CssLBobo44hwMafedXngVZLn7W9gDIh4MTQkMveSY_q1k1Q_5S3HBwVvt-w166be_ofl6WUqOP0ubDwa2uZpCjN0VWlcPBvxoHv0I03LV-y7A4aetvrsWh5l7ccJDS9sS3Ok_IDiebbNCwmw3aywYT33mZF4XO0d3qml0nIWybkHFRaXRhi2czHPxTzmQpDfqgpJVfkY8k2cdHItpD36kJ7DHphIVNRx1GB4zlO8Y-2KLKPe31B9Rw8IvSgO6Ke_gya0UdfeNHZZXzHo3EvmgQe6NhM5I3zX-jLGyZ33S88x_Rxu_iD1Agtim41kUxQ9dWPZbDwVhZMGUmNaBrXTzBFy6CvWYn4T6z0y-zOnxxgEe7Ppd58YzGDmqL4dMDzCQaS5NL_WX2sg2L3hdP9W87q1X4O7HR7eoTKl6-DuLdRa-lRaNZpcFtv-3hgPh4FRuhzzdXAjuQ205I2GXqXupOaON9L-1K15xL3TK5HA5GWheZdFCikc2kAXRjHJhSuXknH8lOVZiBe5iXDt0pM915PcQI6_EE2VO_OmkgpKOqfZVVkf4VLe6NfN_pPay1mkKfySTctvktyKc5eg3abT4fsJY1Ie4smKl78JPmXyV5vWAJN5fom53dYv-GnHIa_AngRFba7W72lt8xuljevP9YIxAJkHLNZpm095u7SLpG0h7kW9AzcGsc68G9LvI5GtlZUdk1mPeAmxq0xoleoYVrwaIeWJPR1ri4B-djvs1Osg_X4ibtmx7ollbS_t-GhS8Xe_l6_-6D9nT733L-D4Wki4A",
   "tree": {
     "bisAnoint": {
       "name": "Arcane Intensity",
@@ -43,181 +43,181 @@
         "start": 1,
         "end": 5,
         "dir": "↑ Witch Start Left",
-        "title": "Raw Power",
-        "levelRange": "Lv 1-6",
+        "title": "Raw Destruction",
+        "levelRange": "Lv 1-5",
         "hasAttr": false,
-        "benefit": "+20% Spell Dmg & +10 Int right out of start",
-        "hint": "Spell Damage exit straight into Raw Power (scales Essence Drain & Contagion DoT!)."
+        "benefit": "+16% Spell Dmg & +10 Int right out of start",
+        "hint": "Spell Damage exit straight into Raw Destruction (scales ED, Contagion & Dark Effigy!)."
       },
       {
         "idx": 2,
         "start": 6,
-        "end": 9,
+        "end": 10,
         "dir": "↗ Early ES",
         "title": "Pure Energy",
-        "levelRange": "Lv 6-10",
+        "levelRange": "Lv 5-10",
         "hasAttr": false,
         "benefit": "+30% Maximum Energy Shield & +10 Int",
         "hint": "Grab Pure Energy early so ES protects your Life."
       },
       {
         "idx": 3,
-        "start": 10,
-        "end": 11,
+        "start": 11,
+        "end": 12,
         "dir": "↑ Early Cast Speed",
         "title": "Practiced Signs",
         "levelRange": "Lv 10-12",
         "hasAttr": false,
         "benefit": "+8% Cast Speed (2 pts!)",
-        "hint": "Makes the 2-button Contagion -> Essence Drain cast feel super snappy."
+        "hint": "Makes the 2-button Contagion -> Essence Drain combo super snappy."
       },
       {
         "idx": 4,
-        "start": 12,
-        "end": 13,
+        "start": 13,
+        "end": 14,
         "dir": "↗ Stun Safety",
         "title": "Dampening Shield",
         "levelRange": "Lv 12-14",
         "hasAttr": false,
-        "benefit": "+28% Max ES + 12% ES added to Stun & Ailment Threshold",
-        "hint": "Prevents interrupts while casting Contagion & Essence Drain."
+        "benefit": "+28% Max ES + 12% ES to Stun & Ailment Threshold",
+        "hint": "Prevents stun interrupts while casting Contagion & ED."
       },
       {
         "idx": 5,
-        "start": 14,
-        "end": 15,
-        "dir": "↗ ES Recharge",
-        "title": "Rapid Recharge",
-        "levelRange": "Lv 14-16",
-        "hasAttr": false,
-        "benefit": "+12% ES Recharge Rate & 12% Faster Start (2 pts!)",
-        "hint": "Huge synergy with Lich's Eternal Life and Eldritch Empowerment."
+        "start": 15,
+        "end": 22,
+        "dir": "↖ Early Chaos & ES",
+        "title": "Spiral into Insanity",
+        "levelRange": "Lv 14-22",
+        "hasAttr": true,
+        "benefit": "+81% Chaos Damage wheel + 20% Max ES! (Spiral into Insanity)",
+        "hint": "Massive early Act 2 Chaos DoT + ES power spike right beside Raw Destruction!"
       },
       {
         "idx": 6,
-        "start": 16,
-        "end": 21,
-        "dir": "→ Core ES Spike",
-        "title": "Melding",
-        "levelRange": "Lv 16-22",
-        "hasAttr": false,
-        "benefit": "+40% Maximum Energy Shield",
-        "hint": "Big ES buffer before entering Trial 2 (Eternal Life)."
+        "start": 23,
+        "end": 30,
+        "dir": "↖ Chaos & Duration",
+        "title": "Lingering Horror",
+        "levelRange": "Lv 22-30",
+        "hasAttr": true,
+        "benefit": "+29% Chaos Dmg + 15% Skill Effect Duration! (Lingering Horror)",
+        "hint": "Smooths out ED/Contagion duration to 5.28s AND boosts Chaos DoT!"
       },
       {
         "idx": 7,
-        "start": 22,
-        "end": 31,
-        "dir": "↖ First Chaos Wheel",
-        "title": "Void",
-        "levelRange": "Lv 22-32",
-        "hasAttr": true,
-        "benefit": "+29% Chaos Dmg & Cursed Enemies have -3% Chaos Res",
-        "hint": "First major Chaos DoT cluster; put early travel nodes into 4 Dex + 2 Str for support capacity."
+        "start": 31,
+        "end": 33,
+        "dir": "→ Core ES Spike",
+        "title": "Melding",
+        "levelRange": "Lv 30-33",
+        "hasAttr": false,
+        "benefit": "+40% Maximum Energy Shield",
+        "hint": "Big ES buffer heading into Trial 2 (Eternal Life)."
       },
       {
         "idx": 8,
-        "start": 32,
+        "start": 34,
         "end": 43,
-        "dir": "↖ Chaos Powerhouse",
-        "title": "Event Horizon",
-        "levelRange": "Lv 32-44",
+        "dir": "↖ Chaos & Curse Shred",
+        "title": "Void",
+        "levelRange": "Lv 33-42",
         "hasAttr": true,
-        "benefit": "+53% Chaos Damage (3% Life loss blocked by Eternal Life!)",
-        "hint": "WAIT to click Event Horizon until after Trial 2 (Eternal Life) so its 3% Life cost is completely negated!"
+        "benefit": "+29% Chaos Dmg & Cursed Enemies have -3% Chaos Res",
+        "hint": "Put early travel nodes into 5 Dex + 2 Str for gem capacity, rest Int!"
       },
       {
         "idx": 9,
         "start": 44,
-        "end": 46,
-        "dir": "↖ Chaos & Move Speed",
-        "title": "Spaghettification",
-        "levelRange": "Lv 44-47",
-        "hasAttr": false,
-        "benefit": "+3% Movement Speed, +29% Chaos Dmg & +13 All Attributes (3 pts!)",
-        "hint": "Huge 3-point pickup right beside Event Horizon."
+        "end": 54,
+        "dir": "↖ Chaos Powerhouse",
+        "title": "Event Horizon",
+        "levelRange": "Lv 42-51",
+        "hasAttr": true,
+        "benefit": "+53% Chaos Damage (3% Life loss blocked by Eternal Life!)",
+        "hint": "Allocate Event Horizon AFTER Trial 2 (Eternal Life) so its 3% Life cost is negated!"
       },
       {
         "idx": 10,
-        "start": 47,
-        "end": 56,
-        "dir": "↑ +1 Chaos Gem Level",
-        "title": "Dark Entries",
-        "levelRange": "Lv 47-54",
-        "hasAttr": true,
-        "benefit": "+1 to Level of ALL Chaos Skills (ED + Contagion + Dark Effigy + Despair!)",
-        "hint": "Single biggest Chaos DPS notable on the entire 1.0 tree (~+18.5% MORE DoT!)."
+        "start": 55,
+        "end": 57,
+        "dir": "↖ Chaos & Move Speed",
+        "title": "Spaghettification",
+        "levelRange": "Lv 51-54",
+        "hasAttr": false,
+        "benefit": "+3% Movement Speed, +29% Chaos Dmg & +13 All Attrs (3 pts!)",
+        "hint": "Huge Chaos Damage + Movement Speed + Attribute pickup right beside Event Horizon."
       },
       {
         "idx": 11,
-        "start": 57,
-        "end": 65,
-        "dir": "↑ Auto-Wither Aura",
-        "title": "Wither Away",
+        "start": 58,
+        "end": 67,
+        "dir": "↑ +1 Chaos Gem Level",
+        "title": "Dark Entries",
         "levelRange": "Lv 54-58",
         "hasAttr": true,
-        "benefit": "Unwithered enemies Withered for 8s in Presence + 20% Withered Magnitude!",
-        "hint": "Completes your Lv 58 core tree — stacks Withered automatically for massive Chaos amplification."
+        "benefit": "+1 to Level of ALL Chaos Skills (ED + Contagion + Dark Effigy + Despair!)",
+        "hint": "Biggest single Chaos DPS notable on the entire 1.0 tree (+19.3% MORE ED DoT!)."
       },
       {
         "idx": 12,
-        "start": 66,
-        "end": 69,
-        "dir": "→ Endgame ES Spike",
-        "title": "Heavy Buffer",
-        "levelRange": "Lv 59-63",
-        "hasAttr": false,
-        "benefit": "+40% Maximum Energy Shield (4 pts!)",
-        "hint": "Pushes ES past 4,000+ entering Yellow/Red Maps."
+        "start": 68,
+        "end": 76,
+        "dir": "↑ Auto-Wither Aura",
+        "title": "Wither Away",
+        "levelRange": "Lv 58-65",
+        "hasAttr": true,
+        "benefit": "Unwithered enemies Withered for 8s in Presence + 20% Withered Magnitude!",
+        "hint": "Stacks Withered automatically for massive Chaos DoT amplification."
       },
       {
         "idx": 13,
-        "start": 70,
-        "end": 70,
-        "dir": "↑ Helmet ES Amp",
-        "title": "Illuminated Crown",
-        "levelRange": "Lv 63-64",
+        "start": 77,
+        "end": 80,
+        "dir": "→ Endgame ES Spike",
+        "title": "Heavy Buffer",
+        "levelRange": "Lv 65-69",
         "hasAttr": false,
-        "benefit": "+70% Energy Shield from Equipped Helmet (1 POINT!)",
-        "hint": "Insane 1-point pickup once you equip a 250-310+ ES Tiara."
+        "benefit": "+40% Maximum Energy Shield (4 pts!)",
+        "hint": "Pushes ES past 5,000+ entering Red Maps."
       },
       {
         "idx": 14,
-        "start": 71,
-        "end": 75,
-        "dir": "↑ Focus ES & Full-ES Dmg",
-        "title": "Dreamcatcher",
-        "levelRange": "Lv 64-69",
+        "start": 81,
+        "end": 81,
+        "dir": "↑ Helmet ES Amp",
+        "title": "Illuminated Crown",
+        "levelRange": "Lv 69-70",
         "hasAttr": false,
-        "benefit": "+25% Spell Dmg on Full ES & +75% ES from Equipped Focus!",
-        "hint": "Core Wand + Focus Lich notable — drives ES past 7,500+."
+        "benefit": "+70% Energy Shield from Equipped Helmet (1 POINT!)",
+        "hint": "Insane 1-point pickup once you equip a 280-310+ ES Tiara."
       },
       {
         "idx": 15,
-        "start": 76,
-        "end": 81,
-        "dir": "↖ Curse Shred 1",
+        "start": 82,
+        "end": 86,
+        "dir": "↑ Focus ES & Full-ES Dmg",
+        "title": "Dreamcatcher",
+        "levelRange": "Lv 70-75",
+        "hasAttr": false,
+        "benefit": "+25% Spell Dmg on Full ES & +75% ES from Equipped Focus!",
+        "hint": "Core Wand + Focus Lich notable — drives ES past 8,500+."
+      },
+      {
+        "idx": 16,
+        "start": 87,
+        "end": 92,
+        "dir": "↖ Despair Curse Shred",
         "title": "Master of Hexes",
-        "levelRange": "Lv 69-75",
+        "levelRange": "Lv 75-79",
         "hasAttr": true,
         "benefit": "+18% Curse Magnitudes for Despair!",
         "hint": "Pushes Despair Chaos Resistance shred even deeper on bosses."
       },
       {
-        "idx": 16,
-        "start": 82,
-        "end": 85,
-        "dir": "↖ Curse Shred 2",
-        "title": "Lingering Whispers",
-        "levelRange": "Lv 75-79",
-        "hasAttr": false,
-        "benefit": "+40% Curse Duration & +10% Curse Magnitudes (4 pts!)",
-        "hint": "Offsets Master of Hexes duration penalty while stacking more Chaos Res shred."
-      },
-      {
         "idx": 17,
-        "start": 86,
-        "end": 90,
+        "start": 93,
+        "end": 97,
         "dir": "→ Hybrid Life-to-ES",
         "title": "Enhanced Barrier",
         "levelRange": "Lv 79-82",
@@ -227,14 +227,14 @@
       },
       {
         "idx": 18,
-        "start": 91,
-        "end": 93,
+        "start": 98,
+        "end": 100,
         "dir": "→ Pinnacle ES Capstone",
         "title": "Patient Barrier",
         "levelRange": "Lv 82-85",
         "hasAttr": false,
-        "benefit": "+50% Maximum Energy Shield (3 pts! Hits 10,215 ES / 29,966 EHP!)",
-        "hint": "Completes the 93-pt Pinnacle tree. Keep remaining travel nodes on Intelligence (210+ Int)."
+        "benefit": "+50% Maximum Energy Shield (3 pts! Hits 10,746 ES / 31,175 EHP!)",
+        "hint": "Completes the 100-pt ZERO-dead-node Pinnacle tree (remaining travel nodes on Intelligence!)."
       }
     ],
     "ascSteps": [
@@ -290,7 +290,7 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "Path node toward Raw Power"
+        "note": "Path node toward Raw Destruction"
       },
       {
         "id": "lich_n18845",
@@ -298,7 +298,7 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "Path node toward Raw Power"
+        "note": "Path node toward Raw Destruction"
       },
       {
         "id": "lich_n1755",
@@ -306,7 +306,7 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "Path node toward Raw Power"
+        "note": "Path node toward Raw Destruction"
       },
       {
         "id": "lich_n41965",
@@ -314,7 +314,7 @@
         "weaponSet": 0,
         "minLevel": 2,
         "maxLevel": 100,
-        "note": "Path node toward Raw Power"
+        "note": "Path node toward Raw Destruction"
       },
       {
         "id": "lich_n51184",
@@ -322,27 +322,35 @@
         "weaponSet": 0,
         "minLevel": 3,
         "maxLevel": 100,
-        "note": "Raw Power: +20% Spell Dmg & +10 Int right out of start"
+        "note": "Raw Destruction: +16% Spell Dmg & +10 Int right out of start"
       },
       {
-        "id": "lich_n3242",
-        "nodeId": 3242,
+        "id": "lich_n44871",
+        "nodeId": 44871,
         "weaponSet": 0,
         "minLevel": 4,
         "maxLevel": 100,
         "note": "Path node toward Pure Energy"
       },
       {
-        "id": "lich_n59636",
-        "nodeId": 59636,
+        "id": "lich_n30346",
+        "nodeId": 30346,
         "weaponSet": 0,
         "minLevel": 5,
         "maxLevel": 100,
         "note": "Path node toward Pure Energy"
       },
       {
-        "id": "lich_n13769",
-        "nodeId": 13769,
+        "id": "lich_n29695",
+        "nodeId": 29695,
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": "Path node toward Pure Energy"
+      },
+      {
+        "id": "lich_n43736",
+        "nodeId": 43736,
         "weaponSet": 0,
         "minLevel": 6,
         "maxLevel": 100,
@@ -360,7 +368,7 @@
         "id": "lich_n29502",
         "nodeId": 29502,
         "weaponSet": 0,
-        "minLevel": 7,
+        "minLevel": 8,
         "maxLevel": 100,
         "note": "Path node toward Practiced Signs"
       },
@@ -368,7 +376,7 @@
         "id": "lich_n36302",
         "nodeId": 36302,
         "weaponSet": 0,
-        "minLevel": 8,
+        "minLevel": 9,
         "maxLevel": 100,
         "note": "Practiced Signs: +8% Cast Speed (2 pts!)"
       },
@@ -376,7 +384,7 @@
         "id": "lich_n14666",
         "nodeId": 14666,
         "weaponSet": 0,
-        "minLevel": 9,
+        "minLevel": 10,
         "maxLevel": 100,
         "note": "Path node toward Dampening Shield"
       },
@@ -384,55 +392,143 @@
         "id": "lich_n9642",
         "nodeId": 9642,
         "weaponSet": 0,
-        "minLevel": 10,
-        "maxLevel": 100,
-        "note": "Dampening Shield: +28% Max ES + 12% ES added to Stun & Ailment Threshold"
-      },
-      {
-        "id": "lich_n4748",
-        "nodeId": 4748,
-        "weaponSet": 0,
         "minLevel": 11,
         "maxLevel": 100,
-        "note": "Path node toward Rapid Recharge"
+        "note": "Dampening Shield: +28% Max ES + 12% ES to Stun & Ailment Threshold"
       },
       {
-        "id": "lich_n17973",
-        "nodeId": 17973,
+        "id": "lich_n47555",
+        "nodeId": 47555,
         "weaponSet": 0,
         "minLevel": 12,
         "maxLevel": 100,
-        "note": "Rapid Recharge: +12% ES Recharge Rate & 12% Faster Start (2 pts!)"
+        "note": "Path node toward Spiral into Insanity"
       },
       {
-        "id": "lich_n22691",
-        "nodeId": 22691,
+        "id": "lich_n53697",
+        "nodeId": 53697,
         "weaponSet": 0,
         "minLevel": 13,
         "maxLevel": 100,
-        "note": "Path node toward Melding"
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n3041",
+        "nodeId": 3041,
+        "weaponSet": 0,
+        "minLevel": 13,
+        "maxLevel": 100,
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n858",
+        "nodeId": 858,
+        "weaponSet": 0,
+        "minLevel": 14,
+        "maxLevel": 100,
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n58387",
+        "nodeId": 58387,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n52454",
+        "nodeId": 52454,
+        "weaponSet": 0,
+        "minLevel": 16,
+        "maxLevel": 100,
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n46604",
+        "nodeId": 46604,
+        "weaponSet": 0,
+        "minLevel": 17,
+        "maxLevel": 100,
+        "note": "Path node toward Spiral into Insanity"
+      },
+      {
+        "id": "lich_n2138",
+        "nodeId": 2138,
+        "weaponSet": 0,
+        "minLevel": 18,
+        "maxLevel": 100,
+        "note": "Spiral into Insanity: +81% Chaos Damage wheel + 20% Max ES! (Spiral into Insanity)"
+      },
+      {
+        "id": "lich_n517",
+        "nodeId": 517,
+        "weaponSet": 0,
+        "minLevel": 19,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Horror"
       },
       {
         "id": "lich_n39037",
         "nodeId": 39037,
         "weaponSet": 0,
-        "minLevel": 14,
+        "minLevel": 20,
         "maxLevel": 100,
-        "note": "Path node toward Melding"
+        "note": "Path node toward Lingering Horror"
       },
       {
         "id": "lich_n11672",
         "nodeId": 11672,
         "weaponSet": 0,
-        "minLevel": 14,
+        "minLevel": 20,
         "maxLevel": 100,
-        "note": "Path node toward Melding"
+        "note": "Path node toward Lingering Horror"
+      },
+      {
+        "id": "lich_n47177",
+        "nodeId": 47177,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Horror"
+      },
+      {
+        "id": "lich_n39987",
+        "nodeId": 39987,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Horror"
+      },
+      {
+        "id": "lich_n18913",
+        "nodeId": 18913,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Horror"
+      },
+      {
+        "id": "lich_n12419",
+        "nodeId": 12419,
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Horror"
+      },
+      {
+        "id": "lich_n56063",
+        "nodeId": 56063,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Lingering Horror: +29% Chaos Dmg + 15% Skill Effect Duration! (Lingering Horror)"
       },
       {
         "id": "lich_n48030",
         "nodeId": 48030,
         "weaponSet": 0,
-        "minLevel": 15,
+        "minLevel": 26,
         "maxLevel": 100,
         "note": "Path node toward Melding"
       },
@@ -440,7 +536,7 @@
         "id": "lich_n62436",
         "nodeId": 62436,
         "weaponSet": 0,
-        "minLevel": 16,
+        "minLevel": 26,
         "maxLevel": 100,
         "note": "Path node toward Melding"
       },
@@ -448,7 +544,7 @@
         "id": "lich_n3215",
         "nodeId": 3215,
         "weaponSet": 0,
-        "minLevel": 17,
+        "minLevel": 27,
         "maxLevel": 100,
         "note": "Melding: +40% Maximum Energy Shield"
       },
@@ -456,7 +552,7 @@
         "id": "lich_n57710",
         "nodeId": 57710,
         "weaponSet": 0,
-        "minLevel": 18,
+        "minLevel": 28,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -464,7 +560,7 @@
         "id": "lich_n8616",
         "nodeId": 8616,
         "weaponSet": 0,
-        "minLevel": 19,
+        "minLevel": 29,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -472,7 +568,7 @@
         "id": "lich_n46819",
         "nodeId": 46819,
         "weaponSet": 0,
-        "minLevel": 20,
+        "minLevel": 30,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -480,7 +576,7 @@
         "id": "lich_n14543",
         "nodeId": 14543,
         "weaponSet": 0,
-        "minLevel": 21,
+        "minLevel": 31,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -488,7 +584,7 @@
         "id": "lich_n49512",
         "nodeId": 49512,
         "weaponSet": 0,
-        "minLevel": 22,
+        "minLevel": 32,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -496,7 +592,7 @@
         "id": "lich_n15885",
         "nodeId": 15885,
         "weaponSet": 0,
-        "minLevel": 22,
+        "minLevel": 33,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -504,7 +600,7 @@
         "id": "lich_n12367",
         "nodeId": 12367,
         "weaponSet": 0,
-        "minLevel": 23,
+        "minLevel": 33,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -512,7 +608,7 @@
         "id": "lich_n36358",
         "nodeId": 36358,
         "weaponSet": 0,
-        "minLevel": 24,
+        "minLevel": 34,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -520,7 +616,7 @@
         "id": "lich_n19112",
         "nodeId": 19112,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 35,
         "maxLevel": 100,
         "note": "Path node toward Void"
       },
@@ -528,23 +624,15 @@
         "id": "lich_n3492",
         "nodeId": 3492,
         "weaponSet": 0,
-        "minLevel": 26,
+        "minLevel": 36,
         "maxLevel": 100,
         "note": "Void: +29% Chaos Dmg & Cursed Enemies have -3% Chaos Res"
-      },
-      {
-        "id": "lich_n47177",
-        "nodeId": 47177,
-        "weaponSet": 0,
-        "minLevel": 27,
-        "maxLevel": 100,
-        "note": "Path node toward Event Horizon"
       },
       {
         "id": "lich_n8569",
         "nodeId": 8569,
         "weaponSet": 0,
-        "minLevel": 28,
+        "minLevel": 37,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -552,7 +640,7 @@
         "id": "lich_n46034",
         "nodeId": 46034,
         "weaponSet": 0,
-        "minLevel": 29,
+        "minLevel": 38,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -560,7 +648,7 @@
         "id": "lich_n41029",
         "nodeId": 41029,
         "weaponSet": 0,
-        "minLevel": 29,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -568,7 +656,7 @@
         "id": "lich_n25557",
         "nodeId": 25557,
         "weaponSet": 0,
-        "minLevel": 30,
+        "minLevel": 40,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -576,7 +664,7 @@
         "id": "lich_n24165",
         "nodeId": 24165,
         "weaponSet": 0,
-        "minLevel": 31,
+        "minLevel": 40,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -584,7 +672,7 @@
         "id": "lich_n4328",
         "nodeId": 4328,
         "weaponSet": 0,
-        "minLevel": 32,
+        "minLevel": 41,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -592,7 +680,7 @@
         "id": "lich_n3463",
         "nodeId": 3463,
         "weaponSet": 0,
-        "minLevel": 33,
+        "minLevel": 42,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -600,7 +688,7 @@
         "id": "lich_n26885",
         "nodeId": 26885,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 43,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -608,7 +696,7 @@
         "id": "lich_n59775",
         "nodeId": 59775,
         "weaponSet": 0,
-        "minLevel": 35,
+        "minLevel": 44,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -616,7 +704,7 @@
         "id": "lich_n20782",
         "nodeId": 20782,
         "weaponSet": 0,
-        "minLevel": 36,
+        "minLevel": 45,
         "maxLevel": 100,
         "note": "Path node toward Event Horizon"
       },
@@ -624,7 +712,7 @@
         "id": "lich_n52191",
         "nodeId": 52191,
         "weaponSet": 0,
-        "minLevel": 36,
+        "minLevel": 46,
         "maxLevel": 100,
         "note": "Event Horizon: +53% Chaos Damage (3% Life loss blocked by Eternal Life!)"
       },
@@ -632,7 +720,7 @@
         "id": "lich_n57724",
         "nodeId": 57724,
         "weaponSet": 0,
-        "minLevel": 37,
+        "minLevel": 46,
         "maxLevel": 100,
         "note": "Path node toward Spaghettification"
       },
@@ -640,7 +728,7 @@
         "id": "lich_n54883",
         "nodeId": 54883,
         "weaponSet": 0,
-        "minLevel": 38,
+        "minLevel": 47,
         "maxLevel": 100,
         "note": "Path node toward Spaghettification"
       },
@@ -648,15 +736,15 @@
         "id": "lich_n34473",
         "nodeId": 34473,
         "weaponSet": 0,
-        "minLevel": 39,
+        "minLevel": 48,
         "maxLevel": 100,
-        "note": "Spaghettification: +3% Movement Speed, +29% Chaos Dmg & +13 All Attributes (3 pts!)"
+        "note": "Spaghettification: +3% Movement Speed, +29% Chaos Dmg & +13 All Attrs (3 pts!)"
       },
       {
         "id": "lich_n5314",
         "nodeId": 5314,
         "weaponSet": 0,
-        "minLevel": 40,
+        "minLevel": 49,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -664,7 +752,7 @@
         "id": "lich_n29009",
         "nodeId": 29009,
         "weaponSet": 0,
-        "minLevel": 41,
+        "minLevel": 50,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -672,7 +760,7 @@
         "id": "lich_n59362",
         "nodeId": 59362,
         "weaponSet": 0,
-        "minLevel": 42,
+        "minLevel": 51,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -680,7 +768,7 @@
         "id": "lich_n62677",
         "nodeId": 62677,
         "weaponSet": 0,
-        "minLevel": 43,
+        "minLevel": 52,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -688,7 +776,7 @@
         "id": "lich_n46554",
         "nodeId": 46554,
         "weaponSet": 0,
-        "minLevel": 44,
+        "minLevel": 53,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -696,7 +784,7 @@
         "id": "lich_n42999",
         "nodeId": 42999,
         "weaponSet": 0,
-        "minLevel": 44,
+        "minLevel": 53,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -704,7 +792,7 @@
         "id": "lich_n4925",
         "nodeId": 4925,
         "weaponSet": 0,
-        "minLevel": 45,
+        "minLevel": 54,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -712,7 +800,7 @@
         "id": "lich_n19779",
         "nodeId": 19779,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 55,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -720,7 +808,7 @@
         "id": "lich_n63891",
         "nodeId": 63891,
         "weaponSet": 0,
-        "minLevel": 47,
+        "minLevel": 56,
         "maxLevel": 100,
         "note": "Path node toward Dark Entries"
       },
@@ -728,23 +816,23 @@
         "id": "lich_n63074",
         "nodeId": 63074,
         "weaponSet": 0,
-        "minLevel": 48,
+        "minLevel": 57,
         "maxLevel": 100,
         "note": "Dark Entries: +1 to Level of ALL Chaos Skills (ED + Contagion + Dark Effigy + Despair!)"
       },
       {
-        "id": "lich_n10131",
-        "nodeId": 10131,
+        "id": "lich_n4059",
+        "nodeId": 4059,
         "weaponSet": 0,
-        "minLevel": 49,
+        "minLevel": 58,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
       {
-        "id": "lich_n3251",
-        "nodeId": 3251,
+        "id": "lich_n10382",
+        "nodeId": 10382,
         "weaponSet": 0,
-        "minLevel": 50,
+        "minLevel": 59,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -752,7 +840,7 @@
         "id": "lich_n48736",
         "nodeId": 48736,
         "weaponSet": 0,
-        "minLevel": 51,
+        "minLevel": 60,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -760,7 +848,7 @@
         "id": "lich_n61403",
         "nodeId": 61403,
         "weaponSet": 0,
-        "minLevel": 51,
+        "minLevel": 61,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -768,7 +856,7 @@
         "id": "lich_n14446",
         "nodeId": 14446,
         "weaponSet": 0,
-        "minLevel": 52,
+        "minLevel": 62,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -776,7 +864,7 @@
         "id": "lich_n58022",
         "nodeId": 58022,
         "weaponSet": 0,
-        "minLevel": 53,
+        "minLevel": 62,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -784,7 +872,7 @@
         "id": "lich_n26762",
         "nodeId": 26762,
         "weaponSet": 0,
-        "minLevel": 54,
+        "minLevel": 63,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -792,7 +880,7 @@
         "id": "lich_n35380",
         "nodeId": 35380,
         "weaponSet": 0,
-        "minLevel": 55,
+        "minLevel": 64,
         "maxLevel": 100,
         "note": "Path node toward Wither Away"
       },
@@ -800,7 +888,7 @@
         "id": "lich_n44373",
         "nodeId": 44373,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 65,
         "maxLevel": 100,
         "note": "Wither Away: Unwithered enemies Withered for 8s in Presence + 20% Withered Magnitude!"
       },
@@ -808,7 +896,7 @@
         "id": "lich_n11679",
         "nodeId": 11679,
         "weaponSet": 0,
-        "minLevel": 58,
+        "minLevel": 66,
         "maxLevel": 100,
         "note": "Path node toward Heavy Buffer"
       },
@@ -816,7 +904,7 @@
         "id": "lich_n7424",
         "nodeId": 7424,
         "weaponSet": 0,
-        "minLevel": 59,
+        "minLevel": 67,
         "maxLevel": 100,
         "note": "Path node toward Heavy Buffer"
       },
@@ -824,7 +912,7 @@
         "id": "lich_n36994",
         "nodeId": 36994,
         "weaponSet": 0,
-        "minLevel": 60,
+        "minLevel": 67,
         "maxLevel": 100,
         "note": "Path node toward Heavy Buffer"
       },
@@ -832,7 +920,7 @@
         "id": "lich_n27491",
         "nodeId": 27491,
         "weaponSet": 0,
-        "minLevel": 61,
+        "minLevel": 68,
         "maxLevel": 100,
         "note": "Heavy Buffer: +40% Maximum Energy Shield (4 pts!)"
       },
@@ -840,7 +928,7 @@
         "id": "lich_n1823",
         "nodeId": 1823,
         "weaponSet": 0,
-        "minLevel": 62,
+        "minLevel": 69,
         "maxLevel": 100,
         "note": "Illuminated Crown: +70% Energy Shield from Equipped Helmet (1 POINT!)"
       },
@@ -848,7 +936,7 @@
         "id": "lich_n55668",
         "nodeId": 55668,
         "weaponSet": 0,
-        "minLevel": 63,
+        "minLevel": 70,
         "maxLevel": 100,
         "note": "Path node toward Dreamcatcher"
       },
@@ -856,7 +944,7 @@
         "id": "lich_n29240",
         "nodeId": 29240,
         "weaponSet": 0,
-        "minLevel": 64,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Path node toward Dreamcatcher"
       },
@@ -864,7 +952,7 @@
         "id": "lich_n10881",
         "nodeId": 10881,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Path node toward Dreamcatcher"
       },
@@ -872,7 +960,7 @@
         "id": "lich_n36450",
         "nodeId": 36450,
         "weaponSet": 0,
-        "minLevel": 66,
+        "minLevel": 72,
         "maxLevel": 100,
         "note": "Path node toward Dreamcatcher"
       },
@@ -880,7 +968,7 @@
         "id": "lich_n11838",
         "nodeId": 11838,
         "weaponSet": 0,
-        "minLevel": 67,
+        "minLevel": 73,
         "maxLevel": 100,
         "note": "Dreamcatcher: +25% Spell Dmg on Full ES & +75% ES from Equipped Focus!"
       },
@@ -888,7 +976,7 @@
         "id": "lich_n3025",
         "nodeId": 3025,
         "weaponSet": 0,
-        "minLevel": 68,
+        "minLevel": 74,
         "maxLevel": 100,
         "note": "Path node toward Master of Hexes"
       },
@@ -896,7 +984,7 @@
         "id": "lich_n38732",
         "nodeId": 38732,
         "weaponSet": 0,
-        "minLevel": 69,
+        "minLevel": 75,
         "maxLevel": 100,
         "note": "Path node toward Master of Hexes"
       },
@@ -904,7 +992,7 @@
         "id": "lich_n42290",
         "nodeId": 42290,
         "weaponSet": 0,
-        "minLevel": 70,
+        "minLevel": 76,
         "maxLevel": 100,
         "note": "Path node toward Master of Hexes"
       },
@@ -912,7 +1000,7 @@
         "id": "lich_n52254",
         "nodeId": 52254,
         "weaponSet": 0,
-        "minLevel": 71,
+        "minLevel": 76,
         "maxLevel": 100,
         "note": "Path node toward Master of Hexes"
       },
@@ -920,7 +1008,7 @@
         "id": "lich_n37991",
         "nodeId": 37991,
         "weaponSet": 0,
-        "minLevel": 72,
+        "minLevel": 77,
         "maxLevel": 100,
         "note": "Path node toward Master of Hexes"
       },
@@ -928,47 +1016,15 @@
         "id": "lich_n40345",
         "nodeId": 40345,
         "weaponSet": 0,
-        "minLevel": 73,
+        "minLevel": 78,
         "maxLevel": 100,
         "note": "Master of Hexes: +18% Curse Magnitudes for Despair!"
-      },
-      {
-        "id": "lich_n36639",
-        "nodeId": 36639,
-        "weaponSet": 0,
-        "minLevel": 74,
-        "maxLevel": 100,
-        "note": "Path node toward Lingering Whispers"
-      },
-      {
-        "id": "lich_n32009",
-        "nodeId": 32009,
-        "weaponSet": 0,
-        "minLevel": 75,
-        "maxLevel": 100,
-        "note": "Path node toward Lingering Whispers"
-      },
-      {
-        "id": "lich_n36814",
-        "nodeId": 36814,
-        "weaponSet": 0,
-        "minLevel": 76,
-        "maxLevel": 100,
-        "note": "Path node toward Lingering Whispers"
-      },
-      {
-        "id": "lich_n16499",
-        "nodeId": 16499,
-        "weaponSet": 0,
-        "minLevel": 77,
-        "maxLevel": 100,
-        "note": "Lingering Whispers: +40% Curse Duration & +10% Curse Magnitudes (4 pts!)"
       },
       {
         "id": "lich_n45885",
         "nodeId": 45885,
         "weaponSet": 0,
-        "minLevel": 77,
+        "minLevel": 79,
         "maxLevel": 100,
         "note": "Path node toward Enhanced Barrier"
       },
@@ -976,7 +1032,7 @@
         "id": "lich_n54521",
         "nodeId": 54521,
         "weaponSet": 0,
-        "minLevel": 78,
+        "minLevel": 80,
         "maxLevel": 100,
         "note": "Path node toward Enhanced Barrier"
       },
@@ -984,7 +1040,7 @@
         "id": "lich_n13537",
         "nodeId": 13537,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 80,
         "maxLevel": 100,
         "note": "Path node toward Enhanced Barrier"
       },
@@ -992,7 +1048,7 @@
         "id": "lich_n49455",
         "nodeId": 49455,
         "weaponSet": 0,
-        "minLevel": 80,
+        "minLevel": 81,
         "maxLevel": 100,
         "note": "Path node toward Enhanced Barrier"
       },
@@ -1000,7 +1056,7 @@
         "id": "lich_n44299",
         "nodeId": 44299,
         "weaponSet": 0,
-        "minLevel": 81,
+        "minLevel": 82,
         "maxLevel": 100,
         "note": "Enhanced Barrier: +25% Max ES & 5% Max Life converted to ES"
       },
@@ -1008,7 +1064,7 @@
         "id": "lich_n50816",
         "nodeId": 50816,
         "weaponSet": 0,
-        "minLevel": 82,
+        "minLevel": 83,
         "maxLevel": 100,
         "note": "Path node toward Patient Barrier"
       },
@@ -1016,7 +1072,7 @@
         "id": "lich_n37974",
         "nodeId": 37974,
         "weaponSet": 0,
-        "minLevel": 83,
+        "minLevel": 84,
         "maxLevel": 100,
         "note": "Path node toward Patient Barrier"
       },
@@ -1024,9 +1080,9 @@
         "id": "lich_n62230",
         "nodeId": 62230,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 85,
         "maxLevel": 100,
-        "note": "Patient Barrier: +50% Maximum Energy Shield (3 pts! Hits 10,215 ES / 29,966 EHP!)"
+        "note": "Patient Barrier: +50% Maximum Energy Shield (3 pts! Hits 10,746 ES / 31,175 EHP!)"
       },
       {
         "id": "asc_lich_life1",
@@ -1042,7 +1098,7 @@
         "weaponSet": 0,
         "minLevel": 22,
         "maxLevel": 100,
-        "note": "Trial 1 (2 pts): Soulless Form — Regenerate 6% of Max Life as Mana per second (solves ALL Mana issues forever!)"
+        "note": "Trial 1 (2 pts): Soulless Form — Regenerate 6% of Max Life as Mana/s (infinite Mana + permanent Zenith II!)"
       },
       {
         "id": "asc_lich_life2",
@@ -1058,7 +1114,7 @@
         "weaponSet": 0,
         "minLevel": 38,
         "maxLevel": 100,
-        "note": "Trial 2 (4 pts): Eternal Life — Your Life CANNOT change while you have Energy Shield! (Negates Soulless Form 10% bypass, Bleed, Poison & Event Horizon 3% Life cost!)"
+        "note": "Trial 2 (4 pts): Eternal Life — Your Life CANNOT change while you have ES! (Negates Soulless bypass, Bleed/Poison & Event Horizon!)"
       },
       {
         "id": "asc_lich_es1",
@@ -1074,7 +1130,7 @@
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100,
-        "note": "Trial 3 (6 pts): Eldritch Empowerment — Sacrifice 5% ES on cast for +30% MORE Spell Damage (does NOT interrupt ES Recharge!)"
+        "note": "Trial 3 (6 pts): Eldritch Empowerment — Sacrifice 5% ES on cast for +30% MORE Spell Damage (never stops ES Recharge!)"
       },
       {
         "id": "asc_lich_curse1",
@@ -1090,7 +1146,7 @@
         "weaponSet": 0,
         "minLevel": 78,
         "maxLevel": 100,
-        "note": "Trial 4 (8 pts): Rupture the Soul — Cursed enemies killed by YOU or ALLIES in Presence have 33% chance to explode for 25% Max Life as Chaos! (Co-op Boss Swap: Necromantic Conduit for party Unholy Might!)"
+        "note": "Trial 4 (8 pts): Rupture the Soul — Cursed enemies killed by YOU or ALLIES explode for 25% Max HP Chaos! (Co-Op Party Boss Swap: Necromantic Conduit for party Unholy Might!)"
       }
     ]
   },
@@ -1115,15 +1171,15 @@
     {
       "minLevel": 65,
       "maxLevel": 100,
-      "actLabel": "Phase 2: Lv 70-85+ Pinnacle Lich (140/205 Sp — 10.2k ES, 486k-558k Boss DPS)",
-      "loopSummary": "Withering Presence (30) + Convalescence (30) + Clarity II (20) + Blink (60) [or Blasphemy Temporal Chains w/ Incessant Cacophony] = 140/205 Spirit! 10,215 ES (29,966 EHP), +234 Mana/s regen, 184k ED DoT + 290k-362k Dark Effigy!",
+      "actLabel": "Phase 2: Lv 70-85+ Pinnacle Lich (140/205 Sp — 10.2k ES, 590k-678k Boss DPS)",
+      "loopSummary": "Withering Presence (30) + Convalescence (30) + Clarity II (20) + Blink (60) [or Blasphemy Temporal Chains w/ Incessant Cacophony] = 140/205 Spirit! 10,746 ES (31,175 EHP), +234 Mana/s regen, 223k ED DoT + 352k-440k Dark Effigy!",
       "clearingSteps": [
         "Blink ahead of packs -> cast Contagion + Essence Drain -> Rupture the Soul chains 25% Max HP Chaos explosions across screens!",
         "In 3-player co-op, Rupture the Soul triggers even when Kyle or Woodsee lands the killing blow on cursed mobs.",
         "Optional clear swap on Essence Drain: swap Derange -> Chain II so one ED projectile tags 3 mobs at once."
       ],
       "bossingSteps": [
-        "Cast Despair (Cursed Ground + Decaying Hex + Heightened Curse) -> Contagion -> Essence Drain (6L w/ Derange -> 184k DoT!) -> Dark Effigy (6L w/ Zenith II + Concentrated Area + Controlled Destruction + Chaos Attunement + Withering Touch -> 290k-362k DPS!).",
+        "Cast Despair (Cursed Ground + Decaying Hex + Heightened Curse) -> Contagion -> Essence Drain (6L w/ Derange -> 223k DoT!) -> Dark Effigy (6L w/ Zenith II + Concentrated Area + Controlled Destruction + Chaos Attunement + Withering Touch -> 352k-440k DPS!).",
         "Keep moving and Blinking out of boss slams — 100% of your damage keeps ticking while you dodge!",
         "Hit Convalescence whenever ES drops for instant uninterruptible 10.2k ES recharge."
       ],
@@ -1149,7 +1205,7 @@
     {
       "level": 70,
       "title": "Trial 3/4 + 10k ES + Wand/Focus MORE Spell Pivot",
-      "body": "Upgrade to +4 Chaos / 52% MORE Spell Wand + +1 Spell / 20% MORE Focus (or +6 Chaos / 92% MORE Staff) to surge past 486k-558k Pinnacle Boss DPS."
+      "body": "Upgrade to +4 Chaos / 52% MORE Spell Wand + +1 Spell / 20% MORE Focus (or +6 Chaos / 92% MORE Staff) to surge past 590k-678k Pinnacle Boss DPS."
     }
   ],
   "upgradeRoadmap": [
@@ -1183,7 +1239,7 @@
       "minLevel": 65,
       "maxLevel": 100,
       "label": "Phase 2 (Lv 70-85+ Pinnacle)",
-      "title": "10.2k ES Immortal Lich + 486k-558k Boss DPS",
+      "title": "10.2k ES Immortal Lich + 590k-678k Boss DPS",
       "items": [
         {
           "id": "wand_focus_85",
@@ -1201,7 +1257,7 @@
           "id": "es_cap_85",
           "kind": "gear",
           "head": "310+ ES Tiara + 680+ ES Vile Robe (+50 Sp) + +3 Spell Solar Amulet",
-          "note": "Scaled by Illuminated Crown (+70% Helm ES) & Dreamcatcher (+75% Focus ES) to hit 10,215 ES / 29,966 EHP!"
+          "note": "Scaled by Illuminated Crown (+70% Helm ES) & Dreamcatcher (+75% Focus ES) to hit 10,746 ES / 31,175 EHP!"
         }
       ]
     }
@@ -1241,7 +1297,7 @@
     "bossTip": [
       {
         "maxLevel": 100,
-        "text": "Boss Rotation: 1) Despair (w/ Decaying Hex = Chaos DoT #1) -> 2) Contagion (Chaos DoT #2) -> 3) Essence Drain (Chaos DoT #3, 184k DPS!) -> 4) Drop Dark Effigy (fires 3x Chaos volleys = 290k-362k DPS + stacks Wither!) -> Dodge freely!",
+        "text": "Boss Rotation: 1) Despair (w/ Decaying Hex = Chaos DoT #1) -> 2) Contagion (Chaos DoT #2) -> 3) Essence Drain (Chaos DoT #3, 223k DPS!) -> 4) Drop Dark Effigy (fires 3x Chaos volleys = 352k-440k DPS + stacks Wither!) -> Dodge freely!",
         "warning": "Re-cast Essence Drain every ~4 seconds to keep 100% uptime and keep Dark Effigy firing triple volleys!"
       }
     ]

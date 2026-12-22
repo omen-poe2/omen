@@ -21,12 +21,13 @@ pub use live_sync::{
 };
 pub use trade2::{
     build_equipment_filter_defaults, build_pseudo_mods_for_item, build_public_market_upgrade_query,
-    build_rare_price_check_query, build_unique_search_url, build_weighted_upgrade_query,
-    compute_slot_priority_advisor,
-    enrich_unique_recommendations, item_type_to_trade_category, match_item_mods_to_trade2,
-    EnrichedUniqueAdvisorResult, EnrichedUniqueRecommendation, SlotPriorityAdvisorResult,
-    SlotPriorityEntry, Trade2EquipmentFilterDefault, Trade2EquipmentFilters, Trade2GeneratedQuery,
-    Trade2MatchedMod, Trade2MinMax, Trade2QueryOptions, Trade2SelectedMod, Trade2StatCatalog,
+    build_rare_price_check_query, build_shopper_trade2_query, build_unique_search_url,
+    build_weighted_upgrade_query, compute_slot_priority_advisor, enrich_unique_recommendations,
+    item_type_to_trade_category, match_item_mods_to_trade2, parse_shopper_prompt,
+    slot_name_to_default_trade_category, EnrichedUniqueAdvisorResult, EnrichedUniqueRecommendation,
+    ShopperParsedIntent, ShopperWantedMod, SlotPriorityAdvisorResult, SlotPriorityEntry,
+    Trade2EquipmentFilterDefault, Trade2EquipmentFilters, Trade2GeneratedQuery, Trade2MatchedMod,
+    Trade2MinMax, Trade2QueryOptions, Trade2SelectedMod, Trade2StatCatalog,
 };
 pub use trade2_live::{
     escape_ggg_string, fetch_live_trade2_listings, fetch_upgrade_candidates_for_query,

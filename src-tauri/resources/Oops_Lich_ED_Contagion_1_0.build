@@ -1,0 +1,1310 @@
+{
+  "name": "Oops Pure Lich - Essence Drain & Contagion (1.0)",
+  "author": "Antigravity PoB2 Math Lab (1.0 Verified)",
+  "description": "<l>{<b>{<rgb(236, 72, 172)>{PURE LICH ESSENCE DRAIN + CONTAGION + DARK EFFIGY (PoE 2 1.0)}}}\n<rgb(242, 235, 218)>{100% PoB2 1.0 LuaJIT verified (ZERO dead notables, ZERO pruned nodes)! 10,746 ES (31,175 EHP), Eternal Life immortality, +234 Mana/s sustain, 223k ED DoT / 590k-678k Pinnacle Boss DPS, zero minion clutter, includes Spiral into Insanity (+81% Chaos + 20% ES) & Lingering Horror!}\n\n<b>{<rgb(69, 217, 230)>{COMBAT LOOP}}\n<rgb(242, 235, 218)>{* Clear: Cast Contagion -> Essence Drain; mobs chain-spread & pop via Rupture the Soul (even off party kills!).}\n<rgb(242, 235, 218)>{* Boss: Despair (Decaying Hex = 3rd Chaos DoT!) -> Contagion -> Essence Drain -> Dark Effigy (fires 3x Chaos volleys & caps Wither!) -> Blink & dodge!}\n\n<b>{<rgb(244, 89, 94)>{KEY 1.0 TRAPS REMOVED}}\n<rgb(242, 235, 218)>{* NO Blackflame Covenant (Fire Spells only -> 0.00% on ED/Contagion!). NO Controlled Destruction/Chaos Attunement/Decay on ED (put them on Dark Effigy!). NO Blasphemy Temp Chains without Incessant Cacophony (+1 Curse).}\n\n<b>{<rgb(245, 197, 24)>{VENDOR REGEX (Ctrl+F -> Ctrl+V)}}\n<rgb(69, 217, 230)>{\"chaos spell|all spell|more spell|cast speed|maximum energy shield|maximum life|spirit|movement speed\"}",
+  "ascendancy": "Witch3",
+  "passives": [
+    {
+      "id": "spells18",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "spells15",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "spell_criticals2__",
+      "weapon_set": 0,
+      "level_interval": [
+        1,
+        100
+      ]
+    },
+    {
+      "id": "spell_criticals1",
+      "weapon_set": 0,
+      "level_interval": [
+        2,
+        100
+      ]
+    },
+    {
+      "id": "witch_sorceress_notable1",
+      "weapon_set": 0,
+      "level_interval": [
+        3,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 1: Raw Destruction} - <rgb(242, 235, 218)>{+16% Spell Dmg & +10 Int right out of start}}"
+    },
+    {
+      "id": "energy_shield15",
+      "weapon_set": 0,
+      "level_interval": [
+        4,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield14",
+      "weapon_set": 0,
+      "level_interval": [
+        5,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield_recovery19",
+      "weapon_set": 0,
+      "level_interval": [
+        6,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield_recovery20",
+      "weapon_set": 0,
+      "level_interval": [
+        6,
+        100
+      ]
+    },
+    {
+      "id": "witch_sorceress_notable2",
+      "weapon_set": 0,
+      "level_interval": [
+        7,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 2: Pure Energy} - <rgb(242, 235, 218)>{+30% Maximum Energy Shield & +10 Int}}"
+    },
+    {
+      "id": "cast_speed10",
+      "weapon_set": 0,
+      "level_interval": [
+        8,
+        100
+      ]
+    },
+    {
+      "id": "cast_speed36_",
+      "weapon_set": 0,
+      "level_interval": [
+        9,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 3: Practiced Signs} - <rgb(242, 235, 218)>{+8% Cast Speed (2 pts!)}}"
+    },
+    {
+      "id": "energy_shield10_",
+      "weapon_set": 0,
+      "level_interval": [
+        10,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield37",
+      "weapon_set": 0,
+      "level_interval": [
+        11,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 4: Dampening Shield} - <rgb(242, 235, 218)>{+28% Max ES + 12% ES to Stun & Ailment Threshold}}"
+    },
+    {
+      "id": "intelligence13",
+      "weapon_set": 0,
+      "level_interval": [
+        12,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dex} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence26",
+      "weapon_set": 0,
+      "level_interval": [
+        13,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dex} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes2",
+      "weapon_set": 0,
+      "level_interval": [
+        13,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dex} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos13",
+      "weapon_set": 0,
+      "level_interval": [
+        14,
+        100
+      ]
+    },
+    {
+      "id": "chaos14",
+      "weapon_set": 0,
+      "level_interval": [
+        15,
+        100
+      ]
+    },
+    {
+      "id": "chaos15",
+      "weapon_set": 0,
+      "level_interval": [
+        16,
+        100
+      ]
+    },
+    {
+      "id": "chaos17",
+      "weapon_set": 0,
+      "level_interval": [
+        17,
+        100
+      ]
+    },
+    {
+      "id": "chaos34__",
+      "weapon_set": 0,
+      "level_interval": [
+        18,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 5: Spiral into Insanity} - <rgb(242, 235, 218)>{+81% Chaos Damage wheel + 20% Max ES! (Spiral into Insanity)}}"
+    },
+    {
+      "id": "energy_shield11",
+      "weapon_set": 0,
+      "level_interval": [
+        19,
+        100
+      ]
+    },
+    {
+      "id": "intelligence17",
+      "weapon_set": 0,
+      "level_interval": [
+        20,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dex} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence84",
+      "weapon_set": 0,
+      "level_interval": [
+        20,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dex} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence85",
+      "weapon_set": 0,
+      "level_interval": [
+        21,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Str} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos1",
+      "weapon_set": 0,
+      "level_interval": [
+        22,
+        100
+      ]
+    },
+    {
+      "id": "chaos2",
+      "weapon_set": 0,
+      "level_interval": [
+        23,
+        100
+      ]
+    },
+    {
+      "id": "chaos12",
+      "weapon_set": 0,
+      "level_interval": [
+        24,
+        100
+      ]
+    },
+    {
+      "id": "chaos37",
+      "weapon_set": 0,
+      "level_interval": [
+        25,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 6: Lingering Horror} - <rgb(242, 235, 218)>{+29% Chaos Dmg + 15% Skill Effect Duration! (Lingering Horror)}}"
+    },
+    {
+      "id": "energy_shield12",
+      "weapon_set": 0,
+      "level_interval": [
+        26,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield16",
+      "weapon_set": 0,
+      "level_interval": [
+        26,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield35",
+      "weapon_set": 0,
+      "level_interval": [
+        27,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 7: Melding} - <rgb(242, 235, 218)>{+40% Maximum Energy Shield}}"
+    },
+    {
+      "id": "intelligence16",
+      "weapon_set": 0,
+      "level_interval": [
+        28,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Str} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence6",
+      "weapon_set": 0,
+      "level_interval": [
+        29,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes21",
+      "weapon_set": 0,
+      "level_interval": [
+        30,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes57",
+      "weapon_set": 0,
+      "level_interval": [
+        31,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence46",
+      "weapon_set": 0,
+      "level_interval": [
+        32,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence47",
+      "weapon_set": 0,
+      "level_interval": [
+        33,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos3",
+      "weapon_set": 0,
+      "level_interval": [
+        33,
+        100
+      ]
+    },
+    {
+      "id": "chaos16",
+      "weapon_set": 0,
+      "level_interval": [
+        34,
+        100
+      ]
+    },
+    {
+      "id": "chaos18_",
+      "weapon_set": 0,
+      "level_interval": [
+        35,
+        100
+      ]
+    },
+    {
+      "id": "chaos36",
+      "weapon_set": 0,
+      "level_interval": [
+        36,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 8: Void} - <rgb(242, 235, 218)>{+29% Chaos Dmg & Cursed Enemies have -3% Chaos Res}}"
+    },
+    {
+      "id": "intelligence79",
+      "weapon_set": 0,
+      "level_interval": [
+        37,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes69",
+      "weapon_set": 0,
+      "level_interval": [
+        38,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes68",
+      "weapon_set": 0,
+      "level_interval": [
+        39,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence62",
+      "weapon_set": 0,
+      "level_interval": [
+        40,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes56",
+      "weapon_set": 0,
+      "level_interval": [
+        40,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence64",
+      "weapon_set": 0,
+      "level_interval": [
+        41,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes76",
+      "weapon_set": 0,
+      "level_interval": [
+        42,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos24",
+      "weapon_set": 0,
+      "level_interval": [
+        43,
+        100
+      ]
+    },
+    {
+      "id": "chaos23",
+      "weapon_set": 0,
+      "level_interval": [
+        44,
+        100
+      ]
+    },
+    {
+      "id": "chaos5",
+      "weapon_set": 0,
+      "level_interval": [
+        45,
+        100
+      ]
+    },
+    {
+      "id": "chaos33_",
+      "weapon_set": 0,
+      "level_interval": [
+        46,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 9: Event Horizon} - <rgb(242, 235, 218)>{+53% Chaos Damage (3% Life loss blocked by Eternal Life!)}}"
+    },
+    {
+      "id": "chaos20_",
+      "weapon_set": 0,
+      "level_interval": [
+        46,
+        100
+      ]
+    },
+    {
+      "id": "chaos21",
+      "weapon_set": 0,
+      "level_interval": [
+        47,
+        100
+      ]
+    },
+    {
+      "id": "chaos32",
+      "weapon_set": 0,
+      "level_interval": [
+        48,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 10: Spaghettification} - <rgb(242, 235, 218)>{+3% Movement Speed, +29% Chaos Dmg & +13 All Attrs (3 pts!)}}"
+    },
+    {
+      "id": "intelligence57",
+      "weapon_set": 0,
+      "level_interval": [
+        49,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence56",
+      "weapon_set": 0,
+      "level_interval": [
+        50,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence45",
+      "weapon_set": 0,
+      "level_interval": [
+        51,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence58",
+      "weapon_set": 0,
+      "level_interval": [
+        52,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence59",
+      "weapon_set": 0,
+      "level_interval": [
+        53,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos7",
+      "weapon_set": 0,
+      "level_interval": [
+        53,
+        100
+      ]
+    },
+    {
+      "id": "chaos9",
+      "weapon_set": 0,
+      "level_interval": [
+        54,
+        100
+      ]
+    },
+    {
+      "id": "chaos10",
+      "weapon_set": 0,
+      "level_interval": [
+        55,
+        100
+      ]
+    },
+    {
+      "id": "chaos11",
+      "weapon_set": 0,
+      "level_interval": [
+        56,
+        100
+      ]
+    },
+    {
+      "id": "chaos31",
+      "weapon_set": 0,
+      "level_interval": [
+        57,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 11: Dark Entries} - <rgb(242, 235, 218)>{+1 to Level of ALL Chaos Skills (ED + Contagion + Dark Effigy + Despair!)}}"
+    },
+    {
+      "id": "attributes23",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes24",
+      "weapon_set": 0,
+      "level_interval": [
+        59,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes86",
+      "weapon_set": 0,
+      "level_interval": [
+        60,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence69",
+      "weapon_set": 0,
+      "level_interval": [
+        61,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence68",
+      "weapon_set": 0,
+      "level_interval": [
+        62,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "chaos19",
+      "weapon_set": 0,
+      "level_interval": [
+        62,
+        100
+      ]
+    },
+    {
+      "id": "chaos29",
+      "weapon_set": 0,
+      "level_interval": [
+        63,
+        100
+      ]
+    },
+    {
+      "id": "chaos22",
+      "weapon_set": 0,
+      "level_interval": [
+        64,
+        100
+      ]
+    },
+    {
+      "id": "chaos38",
+      "weapon_set": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 12: Wither Away} - <rgb(242, 235, 218)>{Unwithered enemies Withered for 8s in Presence + 20% Withered Magnitude!}}"
+    },
+    {
+      "id": "attributes78",
+      "weapon_set": 0,
+      "level_interval": [
+        66,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "energy_shield29",
+      "weapon_set": 0,
+      "level_interval": [
+        67,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield41",
+      "weapon_set": 0,
+      "level_interval": [
+        67,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield38",
+      "weapon_set": 0,
+      "level_interval": [
+        68,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 13: Heavy Buffer} - <rgb(242, 235, 218)>{+40% Maximum Energy Shield (4 pts!)}}"
+    },
+    {
+      "id": "energy_shield39",
+      "weapon_set": 0,
+      "level_interval": [
+        69,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 14: Illuminated Crown} - <rgb(242, 235, 218)>{+70% Energy Shield from Equipped Helmet (1 POINT!)}}"
+    },
+    {
+      "id": "intelligence63__",
+      "weapon_set": 0,
+      "level_interval": [
+        70,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "attributes61",
+      "weapon_set": 0,
+      "level_interval": [
+        71,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "focus6",
+      "weapon_set": 0,
+      "level_interval": [
+        71,
+        100
+      ]
+    },
+    {
+      "id": "focus8",
+      "weapon_set": 0,
+      "level_interval": [
+        72,
+        100
+      ]
+    },
+    {
+      "id": "focus10",
+      "weapon_set": 0,
+      "level_interval": [
+        73,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 15: Dreamcatcher} - <rgb(242, 235, 218)>{+25% Spell Dmg on Full ES & +75% ES from Equipped Focus!}}"
+    },
+    {
+      "id": "intelligence43",
+      "weapon_set": 0,
+      "level_interval": [
+        74,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence44",
+      "weapon_set": 0,
+      "level_interval": [
+        75,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "curses19",
+      "weapon_set": 0,
+      "level_interval": [
+        76,
+        100
+      ]
+    },
+    {
+      "id": "curses20",
+      "weapon_set": 0,
+      "level_interval": [
+        76,
+        100
+      ]
+    },
+    {
+      "id": "curses21",
+      "weapon_set": 0,
+      "level_interval": [
+        77,
+        100
+      ]
+    },
+    {
+      "id": "curses10",
+      "weapon_set": 0,
+      "level_interval": [
+        78,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 16: Master of Hexes} - <rgb(242, 235, 218)>{+18% Curse Magnitudes for Despair!}}"
+    },
+    {
+      "id": "intelligence54",
+      "weapon_set": 0,
+      "level_interval": [
+        79,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "intelligence53_",
+      "weapon_set": 0,
+      "level_interval": [
+        80,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{+5 Int} <rgb(168, 162, 178)>{(Put 5x Dex & 2x Str for support capacity, rest Intelligence!)}}"
+    },
+    {
+      "id": "energy_shield24",
+      "weapon_set": 0,
+      "level_interval": [
+        80,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield23",
+      "weapon_set": 0,
+      "level_interval": [
+        81,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield36",
+      "weapon_set": 0,
+      "level_interval": [
+        82,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 17: Enhanced Barrier} - <rgb(242, 235, 218)>{+25% Max ES & 5% Max Life converted to ES}}"
+    },
+    {
+      "id": "intelligence102",
+      "weapon_set": 0,
+      "level_interval": [
+        83,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield46_",
+      "weapon_set": 0,
+      "level_interval": [
+        84,
+        100
+      ]
+    },
+    {
+      "id": "energy_shield33_",
+      "weapon_set": 0,
+      "level_interval": [
+        85,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{STEP 18: Patient Barrier} - <rgb(242, 235, 218)>{+50% Maximum Energy Shield (3 pts! Hits 10,746 ES / 31,175 EHP!)}}"
+    },
+    {
+      "id": "AscendancyWitch3Small6_",
+      "weapon_set": 0,
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Small: +3% Max Life (path to Soulless Form)}}"
+    },
+    {
+      "id": "AscendancyWitch3Notable5",
+      "weapon_set": 0,
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Trial 1 (2 pts): Soulless Form — Regenerate 6% of Max Life as Mana/s (infinite Mana + permanent Zenith II!)}}"
+    },
+    {
+      "id": "AscendancyWitch3Small5",
+      "weapon_set": 0,
+      "level_interval": [
+        38,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Small: +3% Max Life (path to Eternal Life)}}"
+    },
+    {
+      "id": "AscendancyWitch3Notable6",
+      "weapon_set": 0,
+      "level_interval": [
+        38,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Trial 2 (4 pts): Eternal Life — Your Life CANNOT change while you have ES! (Negates Soulless bypass, Bleed/Poison & Event Horizon!)}}"
+    },
+    {
+      "id": "AscendancyWitch3Small7",
+      "weapon_set": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Small: +20% Max ES (path to Eldritch Empowerment)}}"
+    },
+    {
+      "id": "AscendancyWitch3Notable8",
+      "weapon_set": 0,
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Trial 3 (6 pts): Eldritch Empowerment — Sacrifice 5% ES on cast for +30% MORE Spell Damage (never stops ES Recharge!)}}"
+    },
+    {
+      "id": "AscendancyWitch3Small2",
+      "weapon_set": 0,
+      "level_interval": [
+        78,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Small: +15% Curse AoE (path to Rupture the Soul)}}"
+    },
+    {
+      "id": "AscendancyWitch3Notable2",
+      "weapon_set": 0,
+      "level_interval": [
+        78,
+        100
+      ],
+      "additional_text": "<b>{<rgb(236, 72, 172)>{LICH ASCENDANCY} - <rgb(242, 235, 218)>{Trial 4 (8 pts): Rupture the Soul — Cursed enemies killed by YOU or ALLIES explode for 25% Max HP Chaos! (Co-Op Party Boss Swap: Necromantic Conduit for party Unholy Might!)}}"
+    }
+  ],
+  "skills": [
+    {
+      "id": "Metadata/Items/Gems/SkillGemEssenceDrain",
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{MAIN CHAOS DoT PAYLOAD (223k DoT Endgame!)}}}\n<rgb(96, 238, 142)>{Cast right after Contagion on packs; refresh every ~5s on bosses!}\n<rgb(244, 89, 94)>{TRAPS REMOVED: NEVER put Controlled Destruction, Chaos Attunement, or Decay on Essence Drain (+0% / -25% on ED DoT!). Push 20% Quality FIRST!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemConsideredCastingSupport",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +35% MORE ED DoT (#1 support!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemSwiftAfflictionSupportTwo",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} +30% MORE DoT (4.06s smooth duration)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemZenithSupportTwo",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +30% MORE DoT & -20% Mana Cost (always active w/ Soulless Form!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemChaosMasterySupport",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +1 Chaos Skill Level (+18.5% MORE DoT!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemDerangeSupport",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (6L)} +30% MORE DoT (or swap to Chain II for speed clear!)}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemContagion",
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{PLAGUE SPREAD ENGINE}}}\n<rgb(242, 235, 218)>{Cast FIRST on packs -> fire Essence Drain -> whole screen chains & pops with Rupture the Soul (even off Kyle/Woodsee kills!).}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemMagnifiedAreaSupportTwo",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Bigger spread radius}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemChaoticFreezeSupport",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Chaos DoT builds Freeze (huge safety + Woodsee synergy!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemProlongedDurationSupportTwo",
+          "level_interval": [
+            1,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED} Longer spread & boss DoT uptime}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemSwiftAfflictionSupportTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (5L)} +30% MORE Contagion DoT}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemDarkEffigy",
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS MACHINE-GUN TOTEM (352k-440k DPS!)}}}\n<rgb(96, 238, 142)>{Fires 1 volley PER Chaos DoT on boss (ED + Contagion + Despair Decaying Hex = 3x volleys!) while auto-stacking Wither!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemConcentratedAreaSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +30% MORE Vile Effusion area burst}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemControlledDestructionSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +21.4% MORE Hit DPS (belongs HERE, not on ED!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemAddedChaosDamageSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} +20% Extra Chaos Damage}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemWitheringTouchSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Instantly caps 10x Wither stacks on bosses!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemZenithSupportTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (6L)} +30% MORE Totem DPS}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemDespair",
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{CHAOS SHRED CURSE + 3RD CHAOS DoT!}}}\n<rgb(242, 235, 218)>{Decaying Hex adds Profane Decay as a 3rd Chaos DoT so Dark Effigy shoots 3x volleys! Do NOT turn on Blasphemy Temp Chains unless you take Incessant Cacophony (+1 Curse)!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemCurseEffectSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Stronger Chaos Resistance shred}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemDecayingHexSupport",
+          "level_interval": [
+            22,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Mandatory: adds 3rd Chaos DoT for Dark Effigy!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemCursedGroundSupport",
+          "level_interval": [
+            58,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE} Instant ground curse zone on bosses}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemWitheringPresence",
+      "level_interval": [
+        22,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(96, 238, 142)>{30 SPIRIT AURA (PERMANENT WITHER)}}}\n<rgb(242, 235, 218)>{Keep bare (0 extra Spirit!). Stacks Withered (+50% Chaos Damage Taken!) passively in Presence.}",
+      "support_skills": []
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemConvalescence",
+      "level_interval": [
+        30,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{30 SPIRIT + 20 SPIRIT (CLARITY II) = 50 SP}}}\n<rgb(242, 235, 218)>{Hit whenever ES dips for instant uninterruptible 10.7k ES recharge! Clarity II multiplies Soulless Form Mana Regen (+50%!).}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemCooldownRecoverySupportTwo",
+          "level_interval": [
+            30,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Faster ES panic button cooldown}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemProlongedDurationSupportTwo",
+          "level_interval": [
+            30,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED} Longer uninterruptible ES recharge}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SkillGemClaritySupportTwo",
+          "level_interval": [
+            30,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (+20 Sp)} +50% Mana Regen -> 179-234/s w/ Soulless Form!}"
+        }
+      ]
+    },
+    {
+      "id": "Metadata/Items/Gems/SkillGemBlinkReservation",
+      "level_interval": [
+        65,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{60 SPIRIT ENDGAME MOBILITY (140/205 SP TOTAL)}}}\n<rgb(242, 235, 218)>{Requires +50 Sp Chest + +55 Sp Solar Amulet (+100 Campaign). Instant teleport dodge while DoTs & Dark Effigy melt bosses!}",
+      "support_skills": [
+        {
+          "id": "Metadata/Items/Gems/SkillGemCooldownRecoverySupportTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN} Faster Blink cooldown}"
+        }
+      ]
+    }
+  ],
+  "inventory_slots": [
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        69
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN / MAPS WAND (1.0 LEGAL MODS!)}}}\n<rgb(96, 238, 142)>{1. +2 to +3 Level of all Chaos Spell Skills}\n<rgb(96, 238, 142)>{2. 35-46% MORE Spell Damage (1.0 replaced increased Spell Dmg!)}\n<rgb(69, 217, 230)>{3. Cast Speed + Mana + 1x Greater Iron Rune (+50% Spell Dmg)}"
+    },
+    {
+      "inventory_id": "Weapon1",
+      "slot_x": 0,
+      "level_interval": [
+        70,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME BIS WAND (OR 2H CHAOS STAFF)}}}\n<rgb(96, 238, 142)>{1. +4 Level of all Chaos Spell Skills + 50-57% MORE Spell Damage}\n<rgb(96, 238, 142)>{2. 25%+ Cast Speed + Flat Mana + 1x Greater Iron Rune}\n<s>{<rgb(69, 217, 230)>{Max-DPS Alt: 2H Chaos Staff (+6 Chaos + 85-99% MORE Spell Dmg) = +37% raw DPS at -1.4k ES.}}"
+    },
+    {
+      "inventory_id": "Weapon2",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{ENERGY SHIELD FOCUS (SCALED +75% BY DREAMCATCHER!)}}}\n<rgb(96, 238, 142)>{1. +1 Level of all Spell Skills (1.0 natural cap; +2 via ilvl 72+ Essence)}\n<rgb(96, 238, 142)>{2. 15-21% MORE Spell Damage + 280-350+ Energy Shield}\n<rgb(242, 235, 218)>{3. Cast Speed + Elemental Resistances}"
+    },
+    {
+      "inventory_id": "Helm1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{PURE ES TIARA (SCALED +70% BY ILLUMINATED CROWN!)}}}\n<rgb(96, 238, 142)>{1. 280-330+ Energy Shield (Flat ES + % ES)}\n<rgb(96, 238, 142)>{2. Maximum Life (fuels Soulless Form Mana Regen!) + Cold/Chaos Res}"
+    },
+    {
+      "inventory_id": "BodyArmour1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{HIGH-ES + SPIRIT VILE ROBE}}}\n<rgb(96, 238, 142)>{1. 600-700+ Energy Shield + +45-55 Spirit (unlocks Endgame Blink!)}\n<rgb(96, 238, 142)>{2. +100+ Maximum Life (fuels Soulless Form!) + Elemental Resistances}"
+    },
+    {
+      "inventory_id": "Gloves1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{PURE ES GLOVES}}}\n<rgb(96, 238, 142)>{1. 150+ Energy Shield + Maximum Life + Elemental/Chaos Resistances}"
+    },
+    {
+      "inventory_id": "Boots1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{PURE ES BOOTS}}}\n<rgb(96, 238, 142)>{1. 25-30% Movement Speed + 150+ Energy Shield + Max Life + Res}"
+    },
+    {
+      "inventory_id": "Amulet1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{SOLAR AMULET (+3 SPELL & +50 SPIRIT)}}}\n<rgb(96, 238, 142)>{1. +2->+3 Level of all Spell Skills + Spirit + Max Life + Flat ES}\n<b>{<rgb(236, 72, 172)>{BIS ANOINT: ARCANE INTENSITY (Disgust + Fear + Despair)  -  +5.8% BOTH ED & Dark Effigy!}}\n<s>{<rgb(69, 217, 230)>{Budget Anoint: Potent Incantation (Paranoia + Paranoia + Disgust).}}"
+    },
+    {
+      "inventory_id": "Ring1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{AMETHYST / ELEMENTAL RING #1}}}\n<rgb(96, 238, 142)>{1. Cast Speed + +90+ Max Life (fuels Soulless Form!) + Flat Mana + Res}\n<s>{<rgb(168, 162, 178)>{Note: Flat ES cannot roll on Rings in 1.0!}}"
+    },
+    {
+      "inventory_id": "Ring2",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{AMETHYST / ELEMENTAL RING #2}}}\n<rgb(96, 238, 142)>{1. Cast Speed + +90+ Max Life + Flat Mana + Intelligence + Res}"
+    },
+    {
+      "inventory_id": "Belt1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{HEAVY BELT (+30 STR COVERS RED SUPPORTS!)}}}\n<rgb(96, 238, 142)>{1. +120+ Maximum Life + Chaos & Elemental Resistances + 2-3 Charm Slots}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 0,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{LIFE FLASK}}\n<rgb(242, 235, 218)>{Instant Recovery on Low Life (backup if ES ever breaks).}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 1,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{MANA FLASK}}\n<rgb(242, 235, 218)>{Soulless Form keeps Mana full (179-234/s); keep a quick Mana Flask for heavy burst casting.}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 2,
+      "level_interval": [
+        1,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{CHARM 1: THAWING CHARM (FREEZE IMMUNE)}}"
+    },
+    {
+      "inventory_id": "Flask1",
+      "slot_x": 3,
+      "level_interval": [
+        30,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CHARM 2: STONE CHARM (STUN IMMUNE)}}"
+    }
+  ]
+}

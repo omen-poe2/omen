@@ -245,6 +245,16 @@ pub struct Trade2UpgradeCandidate {
     pub indexed_at: String,
     pub age_label: String,
     pub seller: String,
+    #[serde(default)]
+    pub account_name: String,
+    #[serde(default)]
+    pub instant_buyout: bool,
+    #[serde(default)]
+    pub listing_method: String,
+    #[serde(default)]
+    pub whisper: String,
+    #[serde(default)]
+    pub buyout_fee: Option<u64>,
     pub corrupted: bool,
     pub ilvl: u32,
     pub req_level: u32,
@@ -263,6 +273,8 @@ pub struct Trade2UpgradeCandidatesResult {
     pub cached: bool,
     pub rate_limited: bool,
     pub retry_after_sec: Option<u64>,
+    #[serde(default)]
+    pub relaxed_note: Option<String>,
     pub error: Option<String>,
 }
 
@@ -1241,6 +1253,7 @@ pub async fn fetch_upgrade_candidates_for_query(
             cached: false,
             rate_limited: rl,
             retry_after_sec: ra,
+            relaxed_note: None,
             error: Some(msg),
         }
     };
@@ -1278,9 +1291,11 @@ pub async fn fetch_upgrade_candidates_for_query(
         percent_encode(league)
     );
 
-    // Helper: gracefully simplify query once if GGG returns HTTP 400 "too complex" or 0 matches on count>=2
+    // Helper: gracefully simplify query once if GGG returns HTTP 400 "too complex" or 0 matches on strict mods
+    // ALWAYS preserves status ("securable"), base_type, category, level cap, and budget!
     let mut active_query = query_json.clone();
     let mut search_val_opt: Option<Value> = None;
+    let mut relaxed_note: Option<String> = None;
 
     for attempt in 0..2 {
         if attempt > 0 {
@@ -1382,22 +1397,84 @@ pub async fn fetch_upgrade_candidates_for_query(
 
         let tot = sv["total"].as_u64().unwrap_or(0);
         if attempt == 0 && tot == 0 {
-            // If count(min >= 2) returned 0 listings on a tight budget/level, relax once to min: 1!
-            let cur_min = active_query
-                .pointer("/query/stats/0/value/min")
-                .and_then(|v| v.as_u64())
-                .unwrap_or(0);
-            let is_count = active_query
+            let group_type = active_query
                 .pointer("/query/stats/0/type")
                 .and_then(|v| v.as_str())
-                == Some("count");
-            if is_count && cur_min >= 2 {
-                if let Some(vobj) = active_query
-                    .pointer_mut("/query/stats/0/value")
-                    .and_then(|v| v.as_object_mut())
+                .unwrap_or("")
+                .to_string();
+
+            if group_type == "count" {
+                let cur_min = active_query
+                    .pointer("/query/stats/0/value/min")
+                    .and_then(|v| v.as_u64())
+                    .unwrap_or(0);
+                if cur_min >= 2 {
+                    if let Some(vobj) = active_query
+                        .pointer_mut("/query/stats/0/value")
+                        .and_then(|v| v.as_object_mut())
+                    {
+                        vobj.insert("min".to_string(), serde_json::json!(1));
+                        relaxed_note = Some(
+                            "Strict 2+ mod match had 0 listings — auto-relaxed to 1+ mod (kept Instant Buyout, level & budget)."
+                                .to_string(),
+                        );
+                        continue;
+                    }
+                }
+            } else if group_type == "and" {
+                let mut relaxed_nums = false;
+                let mut filter_count = 0usize;
+                if let Some(farr) = active_query
+                    .pointer_mut("/query/stats/0/filters")
+                    .and_then(|v| v.as_array_mut())
                 {
-                    vobj.insert("min".to_string(), serde_json::json!(1));
+                    filter_count = farr.len();
+                    for f in farr.iter_mut() {
+                        if let Some(vobj) = f.get_mut("value").and_then(|v| v.as_object_mut()) {
+                            if let Some(mn) = vobj.get("min").and_then(|v| v.as_f64()) {
+                                if mn > 1.0 {
+                                    let next_mn = if mn <= 5.0 {
+                                        (mn - 1.0).max(1.0)
+                                    } else {
+                                        (mn * 0.80).floor().max(1.0)
+                                    };
+                                    if next_mn < mn {
+                                        vobj.insert("min".to_string(), serde_json::json!(next_mn));
+                                        relaxed_nums = true;
+                                    }
+                                }
+                            }
+                            if let Some(mx) = vobj.get("max").and_then(|v| v.as_f64()) {
+                                if mx < -1.0 {
+                                    let next_mx = (mx * 0.80).ceil().min(-1.0);
+                                    if next_mx > mx {
+                                        vobj.insert("max".to_string(), serde_json::json!(next_mx));
+                                        relaxed_nums = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if relaxed_nums {
+                    relaxed_note = Some(
+                        "0 exact-roll listings — auto-relaxed requested mod minimums by ~20% (kept Instant Buyout, level & budget)."
+                            .to_string(),
+                    );
                     continue;
+                } else if filter_count >= 3 {
+                    let target_min = (filter_count - 1).max(2);
+                    if let Some(sobj) = active_query
+                        .pointer_mut("/query/stats/0")
+                        .and_then(|v| v.as_object_mut())
+                    {
+                        sobj.insert("type".to_string(), serde_json::json!("count"));
+                        sobj.insert("value".to_string(), serde_json::json!({ "min": target_min }));
+                        relaxed_note = Some(format!(
+                            "0 listings matched all {filter_count} requested mods together — auto-relaxed to matching any {target_min} of {filter_count} (kept Instant Buyout, level & budget)."
+                        ));
+                        continue;
+                    }
                 }
             }
         }
@@ -1454,6 +1531,7 @@ pub async fn fetch_upgrade_candidates_for_query(
             cached: false,
             rate_limited: false,
             retry_after_sec: None,
+            relaxed_note,
             error: None,
         };
         let mut guard = LIVE_GUARD.lock().await;
@@ -1475,6 +1553,7 @@ pub async fn fetch_upgrade_candidates_for_query(
                 cached: false,
                 rate_limited: true,
                 retry_after_sec: Some(wait_sec),
+                relaxed_note,
                 error: Some(format!(
                     "Found {total} matches (fetch cooldown {wait_sec}s — click Open Trade 2 or retry shortly)"
                 )),
@@ -1577,6 +1656,27 @@ pub async fn fetch_upgrade_candidates_for_query(
                 .or_else(|| entry["listing"]["account"]["name"].as_str())
                 .unwrap_or("")
                 .to_string();
+            let account_name = entry["listing"]["account"]["name"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
+            let listing_method = entry["listing"]["method"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
+            let buyout_fee = entry["listing"]["fee"].as_u64();
+            let query_is_securable = active_query
+                .pointer("/query/status/option")
+                .and_then(|v| v.as_str())
+                == Some("securable");
+            let instant_buyout = query_is_securable
+                || listing_method.eq_ignore_ascii_case("buyout")
+                || listing_method.eq_ignore_ascii_case("securable")
+                || buyout_fee.map(|f| f > 0).unwrap_or(false);
+            let whisper = entry["listing"]["whisper"]
+                .as_str()
+                .unwrap_or("")
+                .to_string();
             let name = escape_ggg_string(item["name"].as_str().unwrap_or(""));
             let type_line = escape_ggg_string(item["typeLine"].as_str().unwrap_or(""));
             let base_type = escape_ggg_string(
@@ -1612,6 +1712,11 @@ pub async fn fetch_upgrade_candidates_for_query(
                 age_label: format_age_label(&indexed_at),
                 indexed_at,
                 seller,
+                account_name,
+                instant_buyout,
+                listing_method,
+                whisper,
+                buyout_fee,
                 corrupted: item["corrupted"].as_bool().unwrap_or(false),
                 ilvl: item["ilvl"].as_u64().unwrap_or(0) as u32,
                 req_level,
@@ -1630,6 +1735,7 @@ pub async fn fetch_upgrade_candidates_for_query(
         cached: false,
         rate_limited: false,
         retry_after_sec: None,
+        relaxed_note,
         error: None,
     };
 
