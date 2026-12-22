@@ -12,12 +12,12 @@
 <p align="center">
   <a href="https://omen-poe2.github.io/omen/"><strong>Live Site &amp; Interactive Workbench &rarr;</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/omen-poe2/omen/releases/latest"><strong>Download Latest Release (v7.1.2) &rarr;</strong></a>
+  <a href="https://github.com/omen-poe2/omen/releases/latest"><strong>Download Latest Release (v7.1.3) &rarr;</strong></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0f172a?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Version-v7.1.2-c89e4f?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v7.1.3-c89e4f?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Path%20of%20Exile%202-1.0%20Ready-991b1b?style=flat-square" alt="PoE 2 1.0" />
   <img src="https://img.shields.io/badge/Built%20With-Rust%20%2B%20Tauri%20v2%20%2B%20Embedded%20PoB2-1e293b?style=flat-square" alt="Stack" />
   <img src="https://img.shields.io/badge/GGG%20ToS-100%25%20Compliant-15803d?style=flat-square" alt="GGG ToS Compliant" />
@@ -85,18 +85,18 @@ All PoE 2–specific shortcuts (`Ctrl+D`, `F5`, and optional chat macros) are dy
 Download the latest release from **[GitHub Releases](https://github.com/omen-poe2/omen/releases/latest)**:
 
 ### Option A — Windows Installer *(Recommended — Includes 1-Click Auto-Updates)*
-1. Download **`Omen_7.1.2_x64-setup.exe`** (current-user NSIS installer, no admin UAC required) or **`Omen_7.1.2_x64_en-US.msi`**.
+1. Download **`Omen_7.1.3_x64-setup.exe`** (current-user NSIS installer, no admin UAC required) or **`Omen_7.1.3_x64_en-US.msi`**.
 2. Run the installer (Microsoft Edge WebView2 is preinstalled on Windows 11 and auto-bootstrapped on Windows 10 if needed).
 3. Launch **Omen** from the Start Menu. Future releases notify you in-app and install in 1 click via Ed25519-signed updates.
 
 ### Option B — Portable ZIP *(Zero-Install)*
-1. Download **`Omen_PoE2_v7.1.2_Portable_Windows_x64.zip`**.
+1. Download **`Omen_PoE2_v7.1.3_Portable_Windows_x64.zip`**.
 2. Extract to any folder outside `Program Files` (e.g. `C:\Games\Omen\`).
 3. Double-click **`Omen_PoE2.exe`** — the bundled offline `pob2-runtime` engine, Trade 2 schemas, and craft weights are included alongside the executable.
 
 > **Verify Downloads:** Every release ships with `SHA256SUMS.txt`. Verify any download in PowerShell with:
 > ```powershell
-> Get-FileHash .\Omen_7.1.2_x64-setup.exe -Algorithm SHA256
+> Get-FileHash .\Omen_7.1.3_x64-setup.exe -Algorithm SHA256
 > ```
 
 ---
