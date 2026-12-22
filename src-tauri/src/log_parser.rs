@@ -114,13 +114,7 @@ pub fn is_endgame_map_area(zone: &str, area_code: &str, area_level: Option<i32>)
         return true;
     }
     if area_level.unwrap_or(0) >= 65 {
-        let zl = z.to_ascii_lowercase();
-        let is_hub = zl.contains("encampment")
-            || zl.contains("caravan")
-            || zl.contains("hideout")
-            || zl.contains("refuge")
-            || zl == "kingsmarch";
-        return !is_hub;
+        return !crate::roi_tracker::is_campaign_or_non_map_zone(z, area_code);
     }
     false
 }

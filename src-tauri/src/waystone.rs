@@ -1562,7 +1562,7 @@ pub fn evaluate_waystone_or_tablet(
                     id: "tablet_deliriousness".to_string(),
                     label: "Increased Deliriousness".to_string(),
                     tier,
-                    reason: "Increases monster damage & damage reduction across Tower radius"
+                    reason: "Increases monster damage & damage reduction across affected maps"
                         .to_string(),
                     is_override: false,
                     matched_line: line.to_string(),
@@ -1610,7 +1610,7 @@ pub fn evaluate_waystone_or_tablet(
             )
         } else if !tablet_highlights.is_empty() {
             format!(
-                "High-value {} Tablet{} ({} premium mod{}) — slot into an overlapping Tower!",
+                "High-value {} Tablet{} ({} premium mod{}) — slot directly into the Map Device alongside your Waystone!",
                 t_lbl,
                 uses_txt,
                 tablet_highlights.len(),
@@ -1618,7 +1618,7 @@ pub fn evaluate_waystone_or_tablet(
             )
         } else {
             format!(
-                "Safe {} Tablet{} — ready to socket in a Completed Tower",
+                "Safe {} Tablet{} — ready to slot directly into the Map Device alongside your Waystone!",
                 t_lbl, uses_txt
             )
         }

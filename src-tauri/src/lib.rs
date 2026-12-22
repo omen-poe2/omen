@@ -498,15 +498,16 @@ pub fn run() {
                     .await
                     .unwrap_or_else(|| "Conquerors of Wraeclast".to_string());
                 if let Ok(mut g) = rt_league.active_league_cache.write() {
-                    *g = Some(league.clone());
+                    *g = Some(league);
                 }
+                let effective_league = rt_league.active_league();
                 if let Ok(mut pc) = rt_league.price_cache.write() {
                     if !pc.loaded {
-                        pc.league = league.clone();
+                        pc.league = effective_league.clone();
                     }
                 }
                 if let Ok(mut lv) = rt_league.live.write() {
-                    lv.league = league;
+                    lv.league = effective_league;
                 }
             });
 

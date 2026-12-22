@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Omen — Path of Exile 2 Companion &amp; Overlay</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/omen-mark.svg" />
   <link rel="stylesheet" href="./assets/app.css" />
 </head>
 <body>
@@ -16,7 +17,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <span class="brand-title">OMEN</span>
-            <span id="brandProfileBadge" class="brand-profile-badge" title="Active build profile — change in Sync Center">Detecting…</span>
+            <span id="brandProfileBadge" class="brand-profile-badge" title="Active character &amp; build plan — manage in Import / Sync">Detecting…</span>
           </div>
           <div class="brand-sub">
             <span id="syncDot" class="dot" title="PoE 2 Client.txt live status"></span>
@@ -28,7 +29,6 @@
             <span class="zone-sep">·</span>
             <span id="zonePill" class="zone-pill">Waiting for PoE 2…</span>
             <span id="instanceTimerPill" class="timer-pill num" style="display:none;" title="Active combat instance timer">00:00</span>
-            <span id="syncStatusText" style="display:none;">Offline</span>
           </div>
         </div>
       </div>
@@ -49,9 +49,9 @@
           <span id="coopPillText"></span>
         </span>
         <button id="leaguePill" class="meta-tag league-pill-btn hide-md num" type="button" style="display:none;" aria-haspopup="true" aria-expanded="false" title="Click for live PoE 2 Currency, Runes, Soul Cores &amp; Omens rates + 7d sparklines"></button>
-        <button id="syncCenterBtn" class="btn btn-sm sync-center-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Open Sync Center — Client.txt, PoB2, Gear/Gems, GGG OAuth &amp; Build Profiles">
+        <button id="syncCenterBtn" class="btn btn-sm sync-center-pill" type="button" aria-haspopup="true" aria-expanded="false" title="Import or update My Character, set an optional Target Build / Guide, or check live sync">
           <span id="syncCenterDot" class="sync-pill-dot"></span>
-          <span id="syncCenterLabel">Sync Center</span>
+          <span id="syncCenterLabel">Import / Sync</span>
           <span class="sync-caret" aria-hidden="true">▾</span>
         </button>
         <button id="toggleHudBtn" class="btn btn-sm btn-ghost" type="button" title="Toggle in-game PoE 2 HUD overlay On / Off (F9)">HUD: Off</button>
@@ -71,15 +71,16 @@
     <!-- Global Signed Omen App Update Banner (visible across all tabs) -->
     <div id="appUpdateBanner" class="app-update-banner" style="display:none;" role="status" aria-live="polite"></div>
 
-    <!-- Global Clipboard PoB2 Build Auto-Detect Banner -->
+    <!-- Global Clipboard / Dropped File PoB2 Build Auto-Detect Banner -->
     <div id="pobClipBanner" class="clip-pob-banner" style="display:none;" role="status" aria-live="polite">
       <div class="clip-pob-inner">
         <div class="clip-pob-text">
-          <span class="pill pill-amber pill-xs">Clipboard</span>
-          <span id="pobClipBannerMsg">PoB2 Build detected on clipboard</span>
+          <span id="pobClipBannerBadge" class="pill pill-amber pill-xs">Clipboard</span>
+          <span id="pobClipBannerMsg">PoB2 Build detected — choose how to load it</span>
         </div>
         <div class="clip-pob-actions">
-          <button id="pobClipImportBtn" class="btn btn-sm btn-brass" type="button">Import Now</button>
+          <button id="pobClipImportBtn" class="btn btn-sm btn-brass" type="button" title="Replace your live character tree, skills &amp; gear with this build">Update My Character</button>
+          <button id="pobClipTargetBtn" class="btn btn-sm btn-amethyst" type="button" title="Follow this build as your Target Plan without changing your own character">Set as Target Build</button>
           <button id="pobClipDismissBtn" class="btn btn-sm btn-ghost" type="button">Dismiss</button>
         </div>
       </div>
@@ -165,6 +166,7 @@
             <div class="canvas-pob-tr">
               <button id="toggleWsBtn" class="btn btn-sm btn-ghost" type="button" title="Show Weapon Set I / II passive branches" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Wep Sets</button>
               <button id="fitBuildBtn" class="btn btn-sm btn-ghost" type="button" title="Fit full build in view (F)" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Fit</button>
+              <button id="treeExportPobBtn" class="btn btn-sm btn-ghost" type="button" title="Copy full Path of Building 2 Share Code (Tree + Skills + Gear + Config)" style="background:rgba(10,12,16,0.82);border-color:var(--border-brass);color:var(--gold-bright);">Export PoB2</button>
               <button id="toggleNodePowerBtn" class="btn btn-sm btn-ghost omen-pob-pill" type="button" title="Toggle passive tree heatmap — highlights highest-value next nodes (DPS/pt) on the tree"><span class="omen-pill-dot" aria-hidden="true"></span><span>Tree Heatmap</span></button>
             </div>
 
@@ -197,7 +199,6 @@
               <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button" role="tab" aria-selected="true">Route</button>
               <button id="toggleNodePowerListBtn" class="insp-mode-btn" type="button" role="tab" aria-selected="false" title="Best next passive nodes (DPS per point) &amp; lowest-impact refund candidates">Optimize</button>
             </div>
-            <span id="roadmapLabel" style="display:none;">Build Route</span>
 
             <div class="inspector-scroll">
               <!-- Centered 132px Hero Ring Gauge + Single Brushed Gold Sync CTA + Subtle Micro-Controls -->
@@ -268,14 +269,12 @@
               <div class="skills-gmenu-hdr-top">
                 <div class="skills-gmenu-title-group">
                   <span class="card-title">PoE 2 Skills &amp; Gems</span>
-                  <span id="pobSkillsStatusPill" class="pill pill-green pill-xs">Synced from Build</span>
-                  <span id="skillsAutoSyncBadge" class="pill pill-green pill-xs" title="Every edit updates your live Path of Building 2 sheet automatically">Auto-synced</span>
+                  <span id="pobSkillsStatusPill" class="omen-pob-pill is-on" title="Live embedded Path of Building 2 simulation status — edits auto-sync"><span class="omen-pill-dot" aria-hidden="true"></span><span id="pobSkillsStatusText">PoB2 Live</span></span>
                   <span id="pobSkillsSummaryHint" class="dim hide-sm" style="font-size:11px;">Live equipped gems, real Mana/s sustain &amp; Spirit headroom locks</span>
                 </div>
                 <div class="skills-gmenu-hdr-right">
-                  <span id="skillsPobSimPill" class="omen-pob-pill is-on" title="Live embedded Path of Building 2 simulation status"><span class="omen-pill-dot" aria-hidden="true"></span><span id="skillsPobSimText">PoB2 Sim ON</span></span>
                   <button id="clearScanSkillsBtn" class="btn btn-sm" type="button" title="Clear all gems to rebuild from scratch using pickers or F6 Ctrl+C">Clear All</button>
-                  <button id="resetPobSkillsBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;" title="Reset skills to guide build">Reset to Guide</button>
+                  <button id="resetPobSkillsBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;" title="Reset custom skill edits">Reset Skills</button>
                 </div>
               </div>
               <div class="skills-gmenu-toolbar">
@@ -444,33 +443,41 @@
   <!-- ====================================================================== -->
   <!-- UNIFIED SYNC CENTER POPOVER                                            -->
   <!-- ====================================================================== -->
-  <div id="syncCenterPopover" class="sync-popover" style="display:none;" role="dialog" aria-label="Sync Center">
+  <div id="syncCenterPopover" class="sync-popover" style="display:none;" role="dialog" aria-label="Build &amp; Sync Center">
     <div class="sync-pop-hdr">
       <div>
-        <div class="card-title" style="font-size:13px;">Sync Center &amp; Build Profiles</div>
-        <div class="dim" style="font-size:11px;">100% GGG ToS-Safe · Local files, clipboard &amp; official APIs only</div>
+        <div class="card-title" style="font-size:13px;">Build &amp; Sync Center</div>
+        <div class="dim" style="font-size:11px;">My Character vs. Target Build Plan · 100% GGG ToS-Safe</div>
       </div>
-      <button id="closeSyncCenterBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Sync Center">×</button>
+      <button id="closeSyncCenterBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Build &amp; Sync Center">×</button>
     </div>
 
     <div class="sync-pop-scroll">
-      <!-- Build Profile Switcher -->
+      <!-- SECTION 1: MY CHARACTER (Your Live Build) -->
       <div class="sync-section">
-        <div class="sync-sec-lbl">Build Profile</div>
-        <div id="profileSwitcherGroup" class="profile-switcher" role="group" aria-label="Build Profile">
-          <button type="button" class="profile-btn" data-profile="arc_v2">
-            <b>ARC Overdrive v2.0</b>
-            <span>Gemling Guide</span>
-          </button>
-          <button type="button" class="profile-btn" data-profile="imported">
-            <b>Imported Build</b>
-            <span>PoB2 / OAuth</span>
-          </button>
-          <button type="button" class="profile-btn active" data-profile="freeform">
-            <b>Freeform</b>
-            <span>All Classes</span>
-          </button>
+        <div class="sync-sec-lbl">1. MY CHARACTER (Your Live Build)</div>
+        <div id="syncMyCharSummary" class="sync-char-card"></div>
+        <div class="dim" style="font-size:10.5px;margin:7px 0 5px;">
+          Paste any <code>pobb.in</code>, <code>maxroll.gg</code>, <code>poe.ninja</code>, <code>pob.codes</code>, <code>poe2db.tw</code>, share code, XML, or GGG JSON — then choose where to load it:
         </div>
+        <textarea id="pobCodeInput" rows="2" class="mono-textarea" placeholder="Paste PoB2 link, share code, XML, or GGG character JSON…"></textarea>
+        <div class="sync-action-pair">
+          <button id="importPobBtn" class="btn btn-brass btn-sm" type="button" title="Import into YOUR live character (updates Tree, Skills &amp; Gear)">Update My Character</button>
+          <button id="setTargetFromSyncBtn" class="btn btn-amethyst btn-sm" type="button" title="Follow this link/code as your Target Build plan WITHOUT changing your own character">Set as Target Build</button>
+        </div>
+        <div class="sync-quick-row">
+          <button id="syncToggleScanBtn" class="btn btn-sm btn-green" type="button" title="Toggle F6 In-Game Sweep (hover gear &amp; gems and press Ctrl+C)">F6 In-Game Sweep</button>
+          <button id="syncImportRecentBtn" class="btn btn-sm btn-ghost" type="button" title="Import items from recent Ctrl+C clipboard history">From Clipboard</button>
+          <button id="exportPobGearBtn" class="btn btn-sm btn-ghost" type="button" title="Copy full Path of Building 2 Share Code (Tree + Skills + Gear + Config)">Export PoB2</button>
+          <button id="clearPobDiffBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;color:var(--crimson-bright);" title="Clear your imported PoB2 character build">Clear My Build</button>
+        </div>
+        <div id="pobDiffSummary" style="margin-top:7px;"></div>
+      </div>
+
+      <!-- SECTION 2: TARGET BUILD / GUIDE (Optional Plan) -->
+      <div class="sync-section">
+        <div class="sync-sec-lbl">2. TARGET BUILD / GUIDE (Optional Plan)</div>
+        <div id="syncTargetStatusCard" class="sync-target-card"></div>
 
         <!-- Portable Community Guide Packs (*.guide.json) -->
         <div class="guide-pack-bar mt-10">
@@ -484,24 +491,24 @@
           </div>
           <input id="guidePackFileInput" type="file" accept=".json,.guide.json" style="display:none;" />
           <select id="guidePackSelect" class="pob-cfg-select" style="width:100%;" aria-label="Select Community Guide Pack">
-            <option value="">None (Freeform / Imported)</option>
+            <option value="">None (No Guide Pack)</option>
           </select>
           <div id="activeGuideMeta" class="dim" style="font-size:10.5px;margin-top:4px;">Drop any <code>*.guide.json</code> anywhere to import.</div>
         </div>
       </div>
 
-      <!-- 4 Live Sync Layers -->
+      <!-- SECTION 3: LIVE SYNC & LOCAL POB2 WATCHER -->
       <div class="sync-section">
-        <div class="sync-sec-lbl">Live Sync Layers</div>
+        <div class="sync-sec-lbl">3. Live Sync &amp; Local PoB2 Watcher</div>
         <div class="sync-layers-list">
           <!-- Layer 1: Client.txt -->
-          <div class="sync-layer-row">
+          <div class="sync-layer-row sync-layer-compact">
             <div class="sync-layer-info">
               <div class="sync-layer-head">
                 <span id="syncLayerLogDot" class="dot"></span>
-                <b>1. Client.txt Stream</b>
+                <b>Client.txt Stream</b>
               </div>
-              <div id="syncLayerLogSub" class="dim" style="font-size:11px;">Checking PoE 2 log…</div>
+              <div id="syncLayerLogSub" class="dim" style="font-size:10.5px;">Checking PoE 2 log…</div>
             </div>
             <div class="sync-layer-actions">
               <button id="rescanNowBtn" class="btn btn-sm" type="button" title="Immediately re-read Client.txt and refresh live state">
@@ -512,70 +519,36 @@
           </div>
 
           <!-- Layer 2: PoB2 Engine -->
-          <div class="sync-layer-row">
+          <div class="sync-layer-row sync-layer-compact">
             <div class="sync-layer-info">
               <div class="sync-layer-head">
                 <span id="syncLayerPobDot" class="dot"></span>
-                <b>2. Embedded PoB2 Engine</b>
+                <b>Embedded PoB2 Engine</b>
               </div>
-              <div id="syncLayerPobSub" class="dim" style="font-size:11px;">Warming up…</div>
+              <div id="syncLayerPobSub" class="dim" style="font-size:10.5px;">Warming up…</div>
             </div>
             <div class="sync-layer-actions">
               <button id="syncRefreshPobBtn" class="btn btn-sm" type="button">Refresh</button>
             </div>
           </div>
 
-          <!-- Layer 3: Gear & Gems -->
-          <div class="sync-layer-row">
-            <div class="sync-layer-info">
-              <div class="sync-layer-head">
-                <span id="syncLayerGearDot" class="dot"></span>
-                <b>3. Gear &amp; Gems (F6 Sweep)</b>
-              </div>
-              <div id="syncLayerGearSub" class="dim" style="font-size:11px;">0 gear slots · 0 skill groups</div>
+          <!-- Local PoB2 Auto-Watch -->
+          <div class="watcher-box">
+            <div class="watcher-hdr">
+              <label class="watcher-toggle-lbl">
+                <input id="pobWatcherToggle" type="checkbox" />
+                <b>Local PoB2 Auto-Watch</b>
+              </label>
+              <button id="refreshWatcherBtn" class="btn btn-sm btn-ghost" type="button" title="Re-scan local Path of Building (PoE2) Builds folder" aria-label="Re-scan local builds"><svg class="ico-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 16"/><path d="M20 20v-4h-4"/></svg></button>
             </div>
-            <div class="sync-layer-actions">
-              <button id="syncToggleScanBtn" class="btn btn-sm btn-green" type="button">F6 Sweep: OFF</button>
-              <button id="syncImportRecentBtn" class="btn btn-sm btn-ghost" type="button">From Clipboard</button>
-            </div>
+            <div id="pobWatcherStatus" class="dim" style="font-size:10.5px;">Monitors local Path of Building (PoE2)\Builds\*.xml (OneDrive-aware)</div>
+            <div id="localPobBuildsList" class="local-builds-list mt-8"></div>
           </div>
 
-          <!-- Layer 4: Official GGG OAuth -->
+          <!-- Official GGG OAuth -->
           <div class="sync-layer-row oauth-layer-row">
             <div id="oauthSyncBlock" style="width:100%;"></div>
           </div>
-        </div>
-      </div>
-
-      <!-- Universal 8-Site PoB2 Import / Export & Local PoB2 Watcher -->
-      <div class="sync-section">
-        <div class="sync-sec-hdr">
-          <span class="sync-sec-lbl" style="margin-bottom:0;">Universal PoB2 Import / Export (8 Sites + XML + GGG JSON)</span>
-          <div style="display:flex;gap:4px;">
-            <button id="exportPobGearBtn" class="btn btn-sm btn-brass" type="button" title="Copy full Path of Building 2 Share Code (Tree + Gems + Gear + Config)">Export PoB2</button>
-            <button id="clearPobDiffBtn" class="btn btn-sm btn-ghost" type="button" style="display:none;">Clear Import</button>
-          </div>
-        </div>
-        <div class="dim" style="font-size:10.5px;margin:4px 0 6px;">
-          Supports <code>pobb.in</code>, <code>maxroll.gg</code>, <code>poe.ninja</code>, <code>pob.codes</code>, <code>poe2db.tw</code>, <code>pastebin</code>, <code>rentry</code>, share codes, XML, or GGG Character JSON — or drag &amp; drop a file anywhere!
-        </div>
-        <textarea id="pobCodeInput" rows="2" class="mono-textarea" placeholder="Paste PoB2 link, share code, XML, or GGG character JSON…"></textarea>
-        <div style="display:flex;gap:6px;margin-top:6px;">
-          <button id="importPobBtn" class="btn btn-primary btn-sm" style="flex:1;" type="button">Import Build</button>
-        </div>
-        <div id="pobDiffSummary" style="margin-top:7px;"></div>
-
-        <!-- Local PoB2 Auto-Watch -->
-        <div class="watcher-box mt-10">
-          <div class="watcher-hdr">
-            <label class="watcher-toggle-lbl">
-              <input id="pobWatcherToggle" type="checkbox" />
-              <b>Local PoB2 Auto-Watch</b>
-            </label>
-            <button id="refreshWatcherBtn" class="btn btn-sm btn-ghost" type="button" title="Re-scan local Path of Building (PoE2) Builds folder" aria-label="Re-scan local builds"><svg class="ico-inline" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.6L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.6L20 16"/><path d="M20 20v-4h-4"/></svg></button>
-          </div>
-          <div id="pobWatcherStatus" class="dim" style="font-size:10.5px;">Monitors local Path of Building (PoE2)\Builds\*.xml (OneDrive-aware)</div>
-          <div id="localPobBuildsList" class="local-builds-list mt-8"></div>
         </div>
       </div>
     </div>
@@ -595,12 +568,20 @@
         <button id="closeEconomyPopoverBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Economy Rates">×</button>
       </div>
     </div>
+    <div class="econ-league-bar">
+      <label class="econ-league-lbl" for="leagueOverrideSelect">League:</label>
+      <select id="leagueOverrideSelect" class="pob-cfg-select" style="flex:1;min-width:0;" aria-label="Select PoE 2 League" title="Switch active PoE 2 league for live rates and Trade 2 searches">
+        <option value="">Auto-detect League</option>
+      </select>
+    </div>
     <div class="econ-pop-tabs">
-      <div id="econCategoryTabs" class="seg-group" role="tablist" aria-label="Economy Categories">
+      <div id="econCategoryTabs" class="seg-group" role="tablist" aria-label="Economy Categories" style="flex-wrap:wrap;justify-content:center;">
         <button type="button" class="seg-btn active" data-econ-cat="currency">Currency</button>
         <button type="button" class="seg-btn" data-econ-cat="runes">Runes</button>
         <button type="button" class="seg-btn" data-econ-cat="soul_cores">Soul Cores</button>
         <button type="button" class="seg-btn" data-econ-cat="omens">Omens</button>
+        <button type="button" class="seg-btn" data-econ-cat="essences">Essences</button>
+        <button type="button" class="seg-btn" data-econ-cat="fragments">Fragments</button>
       </div>
     </div>
     <div id="econRatesList" class="sync-pop-scroll econ-rates-list"></div>
@@ -826,8 +807,8 @@
   <!-- Global Drag-and-Drop Overlay -->
   <div id="dropOverlay" class="drop-overlay" style="display:none;" aria-hidden="true">
     <div class="drop-overlay-card">
-      <div class="drop-overlay-title">Drop Build or Guide File to Import</div>
-      <div class="drop-overlay-sub">Supports Path of Building 2 <code>.xml</code>, Community <code>*.guide.json</code>, <code>poe_api_response.json</code>, and <code>.build</code> files</div>
+      <div class="drop-overlay-title">Drop Build or Guide File</div>
+      <div class="drop-overlay-sub"><code>*.guide.json</code> loads directly as a Guide Pack · PoB2 <code>.xml</code>, <code>.build</code> &amp; GGG JSON let you choose <b>Update My Character</b> or <b>Set as Target Build</b></div>
     </div>
   </div>
 

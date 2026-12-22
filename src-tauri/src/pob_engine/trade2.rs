@@ -611,6 +611,10 @@ pub struct Trade2QueryOptions {
     #[serde(default)]
     pub base_type: Option<String>,
     #[serde(default)]
+    pub unique_name: Option<String>,
+    #[serde(default)]
+    pub min_spirit: Option<f64>,
+    #[serde(default)]
     pub sort_price_asc: bool,
 }
 
@@ -635,6 +639,10 @@ pub struct ShopperParsedIntent {
     pub item_category: Option<String>,
     pub trade_api_category: Option<String>,
     pub base_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unique_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_spirit: Option<f64>,
     pub mode: Option<String>,
     pub max_price_ex: Option<f64>,
     pub max_req_level: Option<u32>,
@@ -1322,7 +1330,8 @@ pub fn build_public_market_upgrade_query(
 
 /// Maps an equipment slot name (when no specific weapon/offhand category was parsed) to its default Trade 2 category.
 pub fn slot_name_to_default_trade_category(slot: &str) -> &'static str {
-    match slot.trim().to_ascii_lowercase().as_str() {
+    let lo = slot.trim().to_ascii_lowercase();
+    match lo.as_str() {
         "helmet" => "armour.helmet",
         "body armour" => "armour.chest",
         "gloves" => "armour.gloves",
@@ -1330,15 +1339,26 @@ pub fn slot_name_to_default_trade_category(slot: &str) -> &'static str {
         "amulet" => "accessory.amulet",
         "ring 1" | "ring 2" | "ring 3" => "accessory.ring",
         "belt" => "accessory.belt",
-        _ => "",
+        "flask 1" => "flask.life",
+        "flask 2" => "flask.mana",
+        "flask" | "charm" | "charm 1" | "charm 2" | "charm 3" | "charm 4" | "charm 5"
+        | "charm 6" => "flask",
+        "jewel" => "jewel",
+        _ => {
+            if lo.starts_with("jewel ") {
+                "jewel"
+            } else {
+                ""
+            }
+        }
     }
 }
 
 fn shopper_extract_nearby_num(text: &str, m_start: usize, m_end: usize) -> Option<f64> {
     static TRAIL_NUM_RE: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?i)^\s*(?:>=|=>|>|at\s+least|min|of|\+)?\s*(\d+(?:\.\d+)?)\s*%?(?:\b|$)").unwrap());
+        Lazy::new(|| Regex::new(r"(?i)^\s*(?:>=|=>|≥|>|at\s+least|min|of|\+)?\s*(\d+(?:\.\d+)?)\s*%?(?:\b|$)").unwrap());
     static LEAD_NUM_RE: Lazy<Regex> =
-        Lazy::new(|| Regex::new(r"(?i)(?:^|[\s,(/])(?:\+|>=|min\s*)?(\d+(?:\.\d+)?)\s*%?\s*(?:to\s+)?$").unwrap());
+        Lazy::new(|| Regex::new(r"(?i)(?:^|[\s,(/])(?:\+|>=|≥|min\s*)?(\d+(?:\.\d+)?)\s*%?\s*(?:to\s+)?$").unwrap());
     static CURRENCY_CHECK_RE: Lazy<Regex> =
         Lazy::new(|| Regex::new(r"(?i)^\s*(?:ex|exalt|exalted|div|divine|chaos|lvl|lv|level)\b").unwrap());
 
@@ -1410,7 +1430,42 @@ pub fn parse_shopper_prompt(
     equipped_wep2_cat: Option<&str>,
 ) -> ShopperParsedIntent {
     let raw = prompt.trim();
-    let lo = raw.to_ascii_lowercase();
+
+    // 0. Explicit Unique target token: unique:"Ingenuity", name:"Morior Invictus", unique:'Headhunter', or unquoted unique:Ingenuity
+    static UNIQUE_QUOTED_DQ_RE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r#"(?i)\b(?:unique|name)\s*:\s*"([^"]+)""#).unwrap());
+    static UNIQUE_QUOTED_SQ_RE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\b(?:unique|name)\s*:\s*'([^']+)'").unwrap());
+    static UNIQUE_UNQUOTED_RE: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"(?i)\b(?:unique|name)\s*:\s*([A-Za-z0-9][A-Za-z0-9'\-]{1,48})").unwrap());
+
+    let mut unique_name: Option<String> = None;
+    let mut work_raw = raw.to_string();
+    if let Some(caps) = UNIQUE_QUOTED_DQ_RE.captures(raw) {
+        let nm = caps[1].trim();
+        if !nm.is_empty() {
+            unique_name = Some(nm.to_string());
+        }
+        let m = caps.get(0).unwrap();
+        work_raw = format!("{} {}", &raw[..m.start()], &raw[m.end()..]);
+    } else if let Some(caps) = UNIQUE_QUOTED_SQ_RE.captures(raw) {
+        let nm = caps[1].trim();
+        if !nm.is_empty() {
+            unique_name = Some(nm.to_string());
+        }
+        let m = caps.get(0).unwrap();
+        work_raw = format!("{} {}", &raw[..m.start()], &raw[m.end()..]);
+    } else if let Some(caps) = UNIQUE_UNQUOTED_RE.captures(raw) {
+        let nm = caps[1]
+            .trim()
+            .trim_end_matches(|c: char| matches!(c, ',' | ';' | '.'));
+        if !nm.is_empty() {
+            unique_name = Some(nm.to_string());
+        }
+        let m = caps.get(0).unwrap();
+        work_raw = format!("{} {}", &raw[..m.start()], &raw[m.end()..]);
+    }
+    let lo = work_raw.to_ascii_lowercase();
 
     // 1. Instant Buyout ONLY by default ("securable"); whisper only when explicitly requested
     static ALLOW_WHISPER_RE: Lazy<Regex> = Lazy::new(|| {
@@ -1427,7 +1482,7 @@ pub fn parse_shopper_prompt(
     static INCLUDE_UNIQUE_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b(?:uniques?|with\s+uniques?|include\s+uniques?)\b").unwrap()
     });
-    let non_unique_only = !INCLUDE_UNIQUE_RE.is_match(&lo);
+    let non_unique_only = unique_name.is_none() && !INCLUDE_UNIQUE_RE.is_match(&lo);
 
     // 3. Budget parsing (Exalted / Divine / Chaos -> Exalted Equivalent)
     static BUDGET_RE: Lazy<Regex> = Lazy::new(|| {
@@ -1451,14 +1506,14 @@ pub fn parse_shopper_prompt(
                 } else {
                     v
                 };
-                max_price_ex = Some((ex_v.clamp(1.0, 100_000.0) * 10.0).round() / 10.0);
+                max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
             }
         }
     } else if let Some(caps) = BUDGET_SHORT_C_RE.captures(&lo) {
         if let Ok(v) = caps[1].parse::<f64>() {
             if v.is_finite() && v > 0.0 {
                 let ex_v = v * (eff_div_ex / eff_chaos_per_div);
-                max_price_ex = Some((ex_v.clamp(1.0, 100_000.0) * 10.0).round() / 10.0);
+                max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
             }
         }
     }
@@ -1661,9 +1716,9 @@ pub fn parse_shopper_prompt(
             let def = slot_name_to_default_trade_category(&slot);
             if !def.is_empty() {
                 Some(def.to_string())
-            } else if slot == "Weapon 1" {
+            } else if slot == "Weapon 1" || slot == "Weapon 1 Swap" {
                 equipped_wep1_cat.filter(|s| !s.is_empty()).map(|s| s.to_string())
-            } else if slot == "Weapon 2" {
+            } else if slot == "Weapon 2" || slot == "Weapon 2 Swap" {
                 equipped_wep2_cat.filter(|s| !s.is_empty()).map(|s| s.to_string())
             } else {
                 None
@@ -1931,14 +1986,20 @@ pub fn parse_shopper_prompt(
             push_mod!("explicit.stat_2250533757", "Move Speed", num, None, "move speed");
         }
     }
+    let mut min_spirit: Option<f64> = None;
     if let Some(m) = Regex::new(r"(?i)\bspirit\b").unwrap().find(&lo) {
         let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
-        let (sid, lbl) = if eff_cat == "weapon.sceptre" {
-            ("explicit.stat_3984865854", "% Spirit (Sceptre)")
+        let has_pct = lo[..m.start()].chars().rev().take(14).any(|c| c == '%')
+            || lo[m.end()..].chars().take(14).any(|c| c == '%');
+        if eff_cat == "weapon.sceptre" {
+            if let Some(v) = num.filter(|&n| !has_pct && n >= 100.0) {
+                min_spirit = Some(v);
+            } else {
+                push_mod!("explicit.stat_3984865854", "% Spirit (Sceptre)", num, None, "spirit");
+            }
         } else {
-            ("explicit.stat_3981240776", "+Spirit")
-        };
-        push_mod!(sid, lbl, num, None, "spirit");
+            push_mod!("explicit.stat_3981240776", "+Spirit", num, None, "spirit");
+        }
     }
     if let Some(m) = Regex::new(r"(?i)\b(?:max(?:imum)?\s+)?(?:life|hp)\b").unwrap().find(&lo) {
         let prefix = &lo[..m.start()];
@@ -2027,7 +2088,9 @@ pub fn parse_shopper_prompt(
     if party_mode {
         filter_pills.push("Ally / Custom Shop".to_string());
     }
-    if let Some(ref bt) = base_type {
+    if let Some(ref uname) = unique_name {
+        filter_pills.push(format!("Unique: {}", uname));
+    } else if let Some(ref bt) = base_type {
         filter_pills.push(bt.clone());
     } else if let Some(ref ic) = item_category {
         filter_pills.push(ic.clone());
@@ -2043,8 +2106,11 @@ pub fn parse_shopper_prompt(
     if exclude_corrupted {
         filter_pills.push("Uncorrupted".to_string());
     }
-    if !non_unique_only {
+    if unique_name.is_none() && !non_unique_only {
         filter_pills.push("+Uniques".to_string());
+    }
+    if let Some(sp) = min_spirit {
+        filter_pills.push(format!("Spirit >= {:.0}", sp));
     }
     for wm in &wanted_mods {
         if let Some(v) = wm.min {
@@ -2063,6 +2129,8 @@ pub fn parse_shopper_prompt(
         item_category,
         trade_api_category: if eff_cat.is_empty() { None } else { Some(eff_cat) },
         base_type,
+        unique_name,
+        min_spirit,
         mode,
         max_price_ex,
         max_req_level,
@@ -2089,7 +2157,14 @@ pub fn build_shopper_trade2_query(
     league: &str,
     opts: &Trade2QueryOptions,
 ) -> Trade2GeneratedQuery {
-    if wanted_mods.is_empty() {
+    let unique_name = opts
+        .unique_name
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let min_spirit = opts.min_spirit.filter(|v| v.is_finite() && *v > 0.0);
+
+    if unique_name.is_none() && min_spirit.is_none() && wanted_mods.is_empty() {
         if let Some(w) = fallback_weights {
             return build_public_market_upgrade_query(w, league, opts);
         }
@@ -2100,14 +2175,30 @@ pub fn build_shopper_trade2_query(
 
     let mut filters = Map::new();
     let mut tf = Map::new();
-    if !trade_api_category.is_empty() {
-        tf.insert("category".to_string(), json!({ "option": trade_api_category }));
-    }
-    if opts.non_unique_only {
-        tf.insert("rarity".to_string(), json!({ "option": "nonunique" }));
+    if let Some(_) = unique_name {
+        tf.insert("rarity".to_string(), json!({ "option": "unique" }));
+    } else {
+        if !trade_api_category.is_empty() {
+            tf.insert("category".to_string(), json!({ "option": trade_api_category }));
+        }
+        if opts.non_unique_only {
+            tf.insert("rarity".to_string(), json!({ "option": "nonunique" }));
+        }
     }
     if !tf.is_empty() {
         filters.insert("type_filters".to_string(), json!({ "filters": tf }));
+    }
+
+    let mut eq_filter_count = 0usize;
+    if let Some(sp) = min_spirit {
+        eq_filter_count += 1;
+        filters.insert(
+            "equipment_filters".to_string(),
+            json!({
+                "disabled": false,
+                "filters": { "spirit": { "min": sp } }
+            }),
+        );
     }
 
     if let Some(max_lvl) = opts.max_level.filter(|&l| l > 0 && l < 100) {
@@ -2144,7 +2235,8 @@ pub fn build_shopper_trade2_query(
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&wm.stat_id) {
             continue;
         }
-        if !trade_api_category.is_empty()
+        if unique_name.is_none()
+            && !trade_api_category.is_empty()
             && is_invalid_1_0_explicit_mod_for_category(trade_api_category, &wm.stat_id)
         {
             continue;
@@ -2173,12 +2265,13 @@ pub fn build_shopper_trade2_query(
     })];
 
     let cat_lo = trade_api_category.to_ascii_lowercase();
-    let is_attack_weapon = cat_lo.starts_with("weapon.")
+    let is_attack_weapon = unique_name.is_none()
+        && cat_lo.starts_with("weapon.")
         && !matches!(
             cat_lo.as_str(),
             "weapon.wand" | "weapon.sceptre" | "weapon.staff" | "weapon.rod"
         );
-    let sort_obj = if opts.sort_price_asc {
+    let sort_obj = if unique_name.is_some() || opts.sort_price_asc {
         json!({ "price": "asc" })
     } else if is_attack_weapon {
         json!({ "dps": "desc" })
@@ -2188,6 +2281,9 @@ pub fn build_shopper_trade2_query(
 
     let mut query_inner = Map::new();
     query_inner.insert("status".to_string(), json!({ "option": status_opt }));
+    if let Some(uname) = unique_name {
+        query_inner.insert("name".to_string(), json!(uname));
+    }
     if let Some(bt) = opts.base_type.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         query_inner.insert("type".to_string(), json!(bt));
     }
@@ -2209,8 +2305,8 @@ pub fn build_shopper_trade2_query(
     Trade2GeneratedQuery {
         url,
         query_json,
-        filter_count: and_filters.len(),
-        complexity_used: 8 + and_filters.len() * 4,
+        filter_count: and_filters.len() + eq_filter_count,
+        complexity_used: 8 + and_filters.len() * 4 + eq_filter_count * 3,
         trade_api_category: trade_api_category.to_string(),
     }
 }
@@ -2320,6 +2416,46 @@ pub fn build_equipment_filter_defaults(parsed: &PobParsedItemInfo) -> Vec<Trade2
                 default_checked: false,
             });
         }
+    }
+
+    static FLAT_SPIRIT_MOD_RE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\+?(\d+(?:\.\d+)?)\s+to\s+(?:maximum\s+)?spirit$").unwrap()
+    });
+    let spirit_val = if parsed.spirit_value > 0 {
+        parsed.spirit_value as f64
+    } else if parsed.item_type.eq_ignore_ascii_case("Sceptre")
+        || parsed.item_type.eq_ignore_ascii_case("Body Armour")
+        || parsed.base_name.eq_ignore_ascii_case("Solar Amulet")
+    {
+        let mut sum = 0.0_f64;
+        for ml in &parsed.mod_lines {
+            if ml.category.eq_ignore_ascii_case("rune")
+                || ml.category.eq_ignore_ascii_case("enchant")
+            {
+                continue;
+            }
+            let clean = ATTACHED_RANGE_RE.replace_all(ml.line.trim(), "$1");
+            if let Some(caps) = FLAT_SPIRIT_MOD_RE.captures(clean.trim()) {
+                if let Ok(v) = caps[1].parse::<f64>() {
+                    if v.is_finite() && v > 0.0 {
+                        sum += v;
+                    }
+                }
+            }
+        }
+        sum
+    } else {
+        0.0
+    };
+    if spirit_val > 0.0 {
+        out.push(Trade2EquipmentFilterDefault {
+            key: "spirit".to_string(),
+            label: "Spirit".to_string(),
+            value: spirit_val,
+            min_exact: spirit_val.floor(),
+            min_relaxed: relax_int(spirit_val),
+            default_checked: false,
+        });
     }
 
     if parsed.sockets >= 2 {
@@ -2846,29 +2982,66 @@ pub fn enrich_unique_recommendations(
     let recs = sim
         .recommendations
         .into_iter()
-        .map(|u| {
+        .map(|mut u| {
             let name_key = u.name.trim().to_lowercase();
             let full_key = format!("{} {}", u.name.trim(), u.base_name.trim()).to_lowercase();
             let rec_price = price_cache
                 .by_name
                 .get(&name_key)
                 .or_else(|| price_cache.by_text.get(&name_key))
+                .or_else(|| price_cache.by_name.get(&full_key))
                 .or_else(|| price_cache.by_text.get(&full_key))
                 .map(|r| r.current_price);
-            let (price_exalted, price_divine, price_display) = match rec_price {
+            let (price_exalted, price_divine, price_display, cost_ex, cost_div) = match rec_price {
                 Some(ex) if ex.is_finite() && ex >= div_rate => {
-                    let dv = (ex / div_rate * 10.0).round() / 10.0;
-                    (Some((ex * 10.0).round() / 10.0), Some(dv), format!("{dv:.1} div"))
+                    let dv_disp = (ex / div_rate * 10.0).round() / 10.0;
+                    let ex_r = (ex * 10.0).round() / 10.0;
+                    let dv_exact = (ex / div_rate * 1000.0).round() / 1000.0;
+                    (
+                        Some(ex_r),
+                        Some(dv_disp),
+                        format!("{dv_disp:.1} div"),
+                        Some(ex_r),
+                        Some(dv_exact),
+                    )
                 }
                 Some(ex) if ex.is_finite() && ex >= 1.0 => {
-                    (Some(ex.round()), None, format!("{:.0} ex", ex.round()))
+                    let ex_r = (ex * 100.0).round() / 100.0;
+                    let dv_exact = (ex / div_rate * 1000.0).round() / 1000.0;
+                    (
+                        Some(ex.round()),
+                        None,
+                        format!("{:.0} ex", ex.round()),
+                        Some(ex_r),
+                        Some(dv_exact),
+                    )
                 }
                 Some(ex) if ex.is_finite() && ex > 0.0 => {
-                    let ex_r = (ex * 10.0).round() / 10.0;
-                    (Some(ex_r), None, format!("{ex_r:.1} ex"))
+                    let ex_r = (ex * 100.0).round() / 100.0;
+                    let ex_disp = (ex * 10.0).round() / 10.0;
+                    let dv_exact = (ex / div_rate * 1000.0).round() / 1000.0;
+                    (
+                        Some(ex_disp),
+                        None,
+                        format!("{ex_disp:.1} ex"),
+                        Some(ex_r),
+                        Some(dv_exact),
+                    )
                 }
-                _ => (None, None, "Check Trade".to_string()),
+                _ => (None, None, "Check Trade".to_string(), None, None),
             };
+            let gain = if u.composite_score > 0.0 {
+                u.composite_score
+            } else {
+                u.clear_dps_pct
+            };
+            u.cost_ex = cost_ex;
+            u.cost_div = cost_div;
+            u.gain_per_exalt = cost_ex
+                .filter(|&ex| ex > 0.0 && gain > 0.0)
+                .map(|ex| ((gain / ex.max(0.5)) * 100.0).round() / 100.0);
+            // Keep base.trade_url None so EnrichedUniqueRecommendation.trade_url is the sole serialized `tradeUrl` key
+            u.trade_url = None;
             let trade_url = build_unique_search_url(&u.name, &u.base_name, league);
             EnrichedUniqueRecommendation {
                 base: u,
@@ -3978,5 +4151,186 @@ mod tests {
         assert_eq!(p_charm.slot, "Charm 1");
         let p_flask = parse_shopper_prompt("mana flask under 5ex", "Weapon 1", 60, 300.0, 20.0, None, None);
         assert_eq!(p_flask.trade_api_category.as_deref(), Some("flask.mana"));
+    }
+
+    #[test]
+    fn v740_shopper_unique_name_and_sceptre_spirit_filters() {
+        let catalog = Trade2StatCatalog::global();
+        assert!(catalog.total_entries >= 9000);
+
+        // 1. Explicit unique:"Ingenuity" -> query.name="Ingenuity", rarity="unique", omits rare-only count fallback!
+        let p_ing = parse_shopper_prompt(
+            r#"unique:"Ingenuity" under 10 div"#,
+            "Belt",
+            90,
+            300.0,
+            20.0,
+            Some("weapon.crossbow"),
+            None,
+        );
+        assert_eq!(p_ing.unique_name.as_deref(), Some("Ingenuity"));
+        assert!(!p_ing.non_unique_only);
+        assert_eq!(p_ing.max_price_ex, Some(3000.0));
+        assert!(p_ing.wanted_mods.is_empty());
+
+        let dummy_weights = PobSlotWeightsResult {
+            slot_name: "Belt".into(),
+            item_category: "Belt".into(),
+            trade_api_category: "accessory.belt".into(),
+            mode: "balanced".into(),
+            tested_mods: 2,
+            equipped_name: "Test Belt".into(),
+            blank_delta_dps_pct: 0.0,
+            blank_delta_ehp_pct: 0.0,
+            equipped_over_blank_dps_pct: 0.0,
+            equipped_over_blank_ehp_pct: 0.0,
+            equipped_over_blank_max_hit_pct: 0.0,
+            weights: vec![PobStatWeight {
+                stat_id: "explicit.stat_3299347043".into(),
+                text: "# to maximum Life".into(),
+                test_val: 100.0,
+                total_gain_pct: 12.0,
+                weight_per_point: 0.12,
+                dps_pct: 0.0,
+                ehp_pct: 12.0,
+                worst_max_hit_pct: 12.0,
+            }],
+            calc_ms: 5,
+            cached: false,
+            error: None,
+        };
+        let q_ing = build_shopper_trade2_query(
+            "accessory.belt",
+            &p_ing.wanted_mods,
+            Some(&dummy_weights),
+            "Conquerors of Wraeclast",
+            &Trade2QueryOptions {
+                unique_name: p_ing.unique_name.clone(),
+                max_price: Some(3000),
+                status: Some("securable".into()),
+                non_unique_only: p_ing.non_unique_only,
+                ..Default::default()
+            },
+        );
+        assert_eq!(q_ing.query_json["query"]["name"], json!("Ingenuity"));
+        assert_eq!(
+            q_ing.query_json["query"]["filters"]["type_filters"]["filters"]["rarity"]["option"],
+            json!("unique")
+        );
+        assert_eq!(q_ing.query_json["query"]["stats"][0]["type"], json!("and"));
+        assert_eq!(
+            q_ing.query_json["query"]["stats"][0]["filters"].as_array().map(|a| a.len()),
+            Some(0),
+            "Unique query without explicit mods must NOT inject rare-only weight/count mod filters!"
+        );
+
+        // Multi-word quoted & unquoted unique tokens
+        let p_morior = parse_shopper_prompt(
+            r#"unique:"Morior Invictus" with cold res under 500 div"#,
+            "Body Armour",
+            92,
+            300.0,
+            20.0,
+            None,
+            None,
+        );
+        assert_eq!(p_morior.unique_name.as_deref(), Some("Morior Invictus"));
+        assert_eq!(p_morior.max_price_ex, Some(150_000.0));
+        assert!(p_morior.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_4220027924"));
+
+        let p_unquoted = parse_shopper_prompt("unique:Headhunter", "Belt", 90, 300.0, 20.0, None, None);
+        assert_eq!(p_unquoted.unique_name.as_deref(), Some("Headhunter"));
+
+        // 2. Sceptre Spirit equipment filter (both shopper query & build_equipment_filter_defaults!)
+        let p_scep = parse_shopper_prompt(
+            "rattling sceptre with 160 spirit and +3 minion under 20ex",
+            "Weapon 2",
+            80,
+            300.0,
+            20.0,
+            Some("weapon.sceptre"),
+            None,
+        );
+        assert_eq!(p_scep.base_type.as_deref(), Some("Rattling Sceptre"));
+        assert_eq!(p_scep.min_spirit, Some(160.0));
+        assert!(
+            !p_scep.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3984865854"),
+            "Total Sceptre Spirit >= 100 should use equipment_filters.spirit, not impossible % Spirit >= 160!"
+        );
+
+        // Non-ASCII UTF-8 safety around spirit token (em-dash + >= sign must never panic and must extract 120!)
+        let p_utf8 = parse_shopper_prompt(
+            "sceptre — ≥120 spirit under 50ex",
+            "Weapon 2",
+            80,
+            300.0,
+            20.0,
+            Some("weapon.sceptre"),
+            None,
+        );
+        assert_eq!(p_utf8.min_spirit, Some(120.0));
+        assert_eq!(p_utf8.max_price_ex, Some(50.0));
+        let q_scep = build_shopper_trade2_query(
+            p_scep.trade_api_category.as_deref().unwrap_or(""),
+            &p_scep.wanted_mods,
+            None,
+            "Conquerors of Wraeclast",
+            &Trade2QueryOptions {
+                base_type: p_scep.base_type.clone(),
+                min_spirit: p_scep.min_spirit,
+                max_price: Some(20),
+                status: Some("securable".into()),
+                non_unique_only: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            q_scep.query_json["query"]["filters"]["equipment_filters"]["filters"]["spirit"]["min"],
+            json!(160.0)
+        );
+
+        let parsed_sceptre = PobParsedItemInfo {
+            name: "Spirit Stick".into(),
+            title: "Spirit Stick".into(),
+            base_name: "Rattling Sceptre".into(),
+            rarity: "RARE".into(),
+            item_type: "Sceptre".into(),
+            item_level: 80,
+            spirit_value: 165,
+            ..Default::default()
+        };
+        let scep_defs = build_equipment_filter_defaults(&parsed_sceptre);
+        let sp_def = scep_defs
+            .iter()
+            .find(|d| d.key == "spirit")
+            .expect("Sceptre equipment filter defaults must include spirit");
+        assert_eq!(sp_def.min_exact, 165.0);
+        assert_eq!(sp_def.min_relaxed, 140.0);
+
+        let parsed_solar = PobParsedItemInfo {
+            name: "Radiant Neck".into(),
+            title: "Radiant Neck".into(),
+            base_name: "Solar Amulet".into(),
+            rarity: "RARE".into(),
+            item_type: "Amulet".into(),
+            item_level: 80,
+            mod_lines: vec![
+                PobParsedModLine {
+                    line: "+15 to Spirit".into(),
+                    category: "implicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+45 to Spirit".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let solar_defs = build_equipment_filter_defaults(&parsed_solar);
+        assert!(solar_defs.iter().any(|d| d.key == "spirit" && d.min_exact == 60.0));
     }
 }

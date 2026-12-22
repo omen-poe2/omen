@@ -963,6 +963,14 @@ pub struct PobUniqueRecommendation {
     pub chaos_res_delta: i64,
     pub life_delta: i64,
     pub move_speed_delta_pct: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_div: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain_per_exalt: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1015,6 +1023,14 @@ pub struct PobRuneRecommendation {
     pub composite_score: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mana_warning: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_div: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain_per_exalt: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1060,6 +1076,14 @@ pub struct PobAnointRecommendation {
     pub composite_score: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mana_warning: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_div: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gain_per_exalt: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

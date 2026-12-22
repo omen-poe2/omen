@@ -1198,8 +1198,8 @@
       localStorage.setItem("omen_open_craft_lab", String(now));
     } catch (_) {}
 
-    // Also broadcast via /api/actions so external browser tabs receive the handoff cleanly
-    apiCall("/api/actions", {
+    // Also broadcast via /api/action so external browser tabs receive the handoff cleanly
+    apiCall("/api/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "open_craft_lab", rawText: raw, slotName: slotName || "", ts: now })

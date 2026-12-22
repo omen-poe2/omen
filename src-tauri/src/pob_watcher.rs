@@ -235,6 +235,14 @@ fn candidate_api_response_files(
             &mut files_out,
             &mut seen,
             roaming
+                .join("Omen")
+                .join("pob2-user")
+                .join("poe_api_response.json"),
+        );
+        dedup_push(
+            &mut files_out,
+            &mut seen,
+            roaming
                 .join("ARC Overdrive")
                 .join("pob2-user")
                 .join("poe_api_response.json"),
@@ -843,6 +851,21 @@ mod tests {
             .iter()
             .any(|v| v.as_str().unwrap_or("").eq_ignore_ascii_case(&tmp.to_string_lossy())));
         assert!(disc["xmlBuildCount"].as_u64().unwrap_or(0) >= 1);
+
+        // Omen pob2-user path must be probed BEFORE legacy ARC Overdrive fallback
+        if let Some(probed) = disc["probedApiResponseFiles"].as_array() {
+            let omen_idx = probed.iter().position(|v| {
+                let s = v.as_str().unwrap_or("").to_ascii_lowercase();
+                s.contains("omen") && s.contains("pob2-user")
+            });
+            let arc_idx = probed.iter().position(|v| {
+                let s = v.as_str().unwrap_or("").to_ascii_lowercase();
+                s.contains("arc overdrive") && s.contains("pob2-user")
+            });
+            if let (Some(oi), Some(ai)) = (omen_idx, arc_idx) {
+                assert!(oi < ai, "Omen pob2-user must precede legacy ARC Overdrive path");
+            }
+        }
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

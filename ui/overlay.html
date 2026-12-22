@@ -142,10 +142,11 @@
     right: 0;
     top: 50%;
     transform: translateY(-50%);
-    display: flex;
+    display: none;
     align-items: center;
     gap: 3px;
   }
+  .hud-card.unlocked .hdr-tools { display: flex; }
   .icon-btn {
     width: 18px;
     height: 18px;
@@ -1014,6 +1015,8 @@
       card.classList.toggle("unlocked", isUnlocked);
       card.classList.toggle("compact-mode", compact);
       card.classList.toggle("scanning", scanMode && !hidden);
+      const hdrToolsEl = document.querySelector(".hdr-tools");
+      if (hdrToolsEl) hdrToolsEl.style.display = isUnlocked ? "flex" : "none";
 
       const compactView = document.getElementById("compactView");
       const expHeader = document.getElementById("expHeader");

@@ -200,9 +200,13 @@ pub fn default_token_path() -> PathBuf {
 }
 
 /// Builds a GGG-compliant OAuth User-Agent string:
-/// `OAuth <client_id>/7.0.0 (contact: omen-poe2)`
+/// `OAuth <client_id>/<version> (contact: omen-poe2)`
 pub fn oauth_user_agent(client_id: &str) -> String {
-    format!("OAuth {}/7.0.0 (contact: omen-poe2)", client_id.trim())
+    format!(
+        "OAuth {}/{} (contact: omen-poe2)",
+        client_id.trim(),
+        env!("CARGO_PKG_VERSION")
+    )
 }
 
 /// Returns a structured UI-ready OAuth status payload without exposing raw access/refresh tokens.
@@ -1164,7 +1168,10 @@ mod tests {
     fn omen_user_agent_and_legacy_token_migration() {
         assert_eq!(
             oauth_user_agent("omen-desktop"),
-            "OAuth omen-desktop/7.0.0 (contact: omen-poe2)"
+            format!(
+                "OAuth omen-desktop/{} (contact: omen-poe2)",
+                env!("CARGO_PKG_VERSION")
+            )
         );
 
         let root = std::env::temp_dir().join(format!(

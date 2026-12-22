@@ -17,39 +17,48 @@
   const svg = (d, cls = "ico", vb = "0 0 24 24") =>
     `<svg class="${cls}" viewBox="${vb}" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-  // Omen Forged Wraeclast Astrolabe Emblem (Obsidian Steel · Burnished Gold · Sapphire · Amethyst)
+  // Official Omen Brand Mark (matches GitHub / taskbar / tray logo — burnished brass slit ring + rose-pink keystone meridian)
   function brandCrest() {
-    const gRing = nextId("omenCrestRing");
-    const gCore = nextId("omenCrestCore");
-    const gBg = nextId("omenCrestBg");
-    return `<svg class="brand-crest" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    const gBrass = nextId("omenBrassMark");
+    const gPink = nextId("omenPinkMeridian");
+    const mSlit = nextId("omenSlitMark");
+    return `<svg class="brand-crest" viewBox="0 0 64 64" fill="none" aria-hidden="true">
       <defs>
-        <radialGradient id="${gBg}" cx="50%" cy="42%" r="58%">
-          <stop offset="0%" stop-color="#1b1f2c"/>
-          <stop offset="65%" stop-color="#0f121a"/>
-          <stop offset="100%" stop-color="#06080c"/>
-        </radialGradient>
-        <linearGradient id="${gRing}" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#e8c57b"/>
-          <stop offset="56%" stop-color="#c89e4f"/>
-          <stop offset="100%" stop-color="#7f622d"/>
+        <linearGradient id="${gBrass}" x1="10" y1="10" x2="54" y2="54" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#DEC28B"/>
+          <stop offset="52%" stop-color="#C8A86B"/>
+          <stop offset="100%" stop-color="#A68851"/>
         </linearGradient>
-        <linearGradient id="${gCore}" x1="12" y1="9" x2="24" y2="27" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#e8c57b"/>
-          <stop offset="54%" stop-color="#5b9ee6"/>
-          <stop offset="100%" stop-color="#9d7ce0"/>
+        <linearGradient id="${gPink}" x1="-30" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#C8A86B"/>
+          <stop offset="28%" stop-color="#F462BC"/>
+          <stop offset="50%" stop-color="#FFA6E4"/>
+          <stop offset="72%" stop-color="#F462BC"/>
+          <stop offset="100%" stop-color="#C8A86B"/>
         </linearGradient>
+        <mask id="${mSlit}">
+          <rect width="64" height="64" fill="#FFFFFF"/>
+          <g transform="translate(32 32) rotate(-45)">
+            <rect x="-36" y="-2.75" width="72" height="5.5" fill="#000000"/>
+          </g>
+        </mask>
       </defs>
-      <circle cx="18" cy="18" r="16.2" fill="url(#${gBg})" stroke="url(#${gRing})" stroke-width="1.45"/>
-      <circle cx="18" cy="18" r="12.9" stroke="#c89e4f" stroke-opacity="0.36" stroke-width="0.85" stroke-dasharray="1.6 3.4"/>
-      <ellipse cx="18" cy="18" rx="11.6" ry="5.4" transform="rotate(-32 18 18)" stroke="#5b9ee6" stroke-opacity="0.52" stroke-width="0.9"/>
-      <ellipse cx="18" cy="18" rx="11.6" ry="5.4" transform="rotate(32 18 18)" stroke="#9d7ce0" stroke-opacity="0.44" stroke-width="0.85"/>
-      <path d="M18 2.2v2.7M18 31.1v2.7M2.2 18h2.7M31.1 18h2.7" stroke="#e8c57b" stroke-width="1.25" stroke-linecap="round"/>
-      <path d="M7.2 7.2l1.6 1.6M27.2 27.2l1.6 1.6M28.8 7.2l-1.6 1.6M8.8 27.2l-1.6 1.6" stroke="#c89e4f" stroke-opacity="0.55" stroke-width="0.95" stroke-linecap="round"/>
-      <path d="M18 8.2L24.2 18L18 27.8L11.8 18L18 8.2Z" fill="#0b0e15" stroke="url(#${gCore})" stroke-width="1.35" stroke-linejoin="round"/>
-      <path d="M12.8 18C14.7 15.3 21.3 15.3 23.2 18C21.3 20.7 14.7 20.7 12.8 18Z" fill="#5b9ee6" fill-opacity="0.16" stroke="#84bafa" stroke-width="1.0" stroke-linejoin="round"/>
-      <circle cx="18" cy="18" r="2.1" fill="#e8c57b"/>
-      <circle cx="18" cy="18" r="0.85" fill="#fff7e2"/>
+      <circle cx="32" cy="32" r="20.5" stroke="url(#${gBrass})" stroke-width="7.2" mask="url(#${mSlit})"/>
+      <g transform="translate(32 32) rotate(-45)" stroke-linecap="square">
+        <line x1="-30" y1="0" x2="30" y2="0" stroke="url(#${gPink})" stroke-width="1.6"/>
+        <g stroke="#C8A86B" stroke-width="0.95" opacity="0.92">
+          <line x1="-22" y1="0.8" x2="-22" y2="4.6"/>
+          <line x1="-17.5" y1="0.8" x2="-17.5" y2="2.9"/>
+          <line x1="-13" y1="0.8" x2="-13" y2="2.9"/>
+          <line x1="-8.5" y1="0.8" x2="-8.5" y2="4.6"/>
+          <line x1="8.5" y1="0.8" x2="8.5" y2="4.6"/>
+          <line x1="13" y1="0.8" x2="13" y2="2.9"/>
+          <line x1="17.5" y1="0.8" x2="17.5" y2="2.9"/>
+          <line x1="22" y1="0.8" x2="22" y2="4.6"/>
+        </g>
+      </g>
+      <polygon points="32,27.5 36.5,32 32,36.5 27.5,32" fill="#EC4899" stroke="#FFA6E4" stroke-width="0.8"/>
+      <polygon points="32,29.8 34.2,32 32,34.2 29.8,32" fill="#FFEBF7"/>
     </svg>`;
   }
 

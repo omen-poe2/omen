@@ -4,7 +4,7 @@
 (() => {
   "use strict";
 
-  const VENDOR_REGEX = `"movement speed|movement speed penalty|attack speed|adds.*(phys|light|fire|cold)|leeched as mana|projectile skills"`;
+  const VENDOR_REGEX = `"movement speed|attack speed|adds.*(phys|light)"`;
   const COOP_ARCHETYPES = {
     minion_witch: {
       label: "Minion Witch (Sceptres/Foci/Wands)",
@@ -213,14 +213,7 @@
     ]}
   ];
 
-  const NEUTRAL_WAYSTONE_FALLBACK_REGEX = `!"less recovery|elemental weakness|penetrates|temporal chains|less maximum resistances"`;
-  const REGEXES = [
-    { title: "1. Campaign Vendor Check (Every Level-Up)", str: `"movement speed|attack speed|cast speed|to level of|maximum life|to (fire|cold|lightning) resistance"` },
-    { title: "2. Weapon & Focus Upgrade Hunter", str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|cast speed|to level of all)"` },
-    { title: "3. Salvage Bench (Quality / Sockets)", str: `"quality:|sockets:"` },
-    { title: "4. Safe Endgame Waystones (Lvl 65+)", str: NEUTRAL_WAYSTONE_FALLBACK_REGEX },
-    { title: "5. Resistance, Spirit & Sustain Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|maximum life|maximum energy shield|mana regeneration"` }
-  ];
+  const NEUTRAL_WAYSTONE_FALLBACK_REGEX = `!"less rec|elemental weak|penetrat|temporal cha"`;
 
   const DEFAULT_MAIN_TREE_STEPS = [
     { idx: 1, start: 1, end: 5, dir: "→ Go right-down", title: "MercStart Projectile Wing & Remorseless", lvl: "Lvl 1+", hasAttr: false,
@@ -454,7 +447,7 @@
     }
     const syncBtn = document.getElementById("syncToggleScanBtn");
     if (syncBtn) {
-      syncBtn.textContent = scanMode ? "F6 Sweep: ON" : "F6 Sweep: OFF";
+      syncBtn.textContent = scanMode ? "F6 In-Game Sweep: ON" : "F6 In-Game Sweep";
       syncBtn.classList.toggle("active", scanMode);
     }
   }
@@ -485,8 +478,6 @@
   let hudMoveMode = false;
   let lastTreeDirectiveSig = "";
   let lastTelemetrySig = "";
-  let showNonMercGuideRef = false;
-  let pobSkillsAutoOpenedNonMerc = false;
   // v6.0 Sync Center, OAuth, Local PoB2 Watcher, Tools Drawer & Authoritative Gear Rev
   let syncCenterOpen = false;
   let toolsDrawerOpen = false;
@@ -515,7 +506,9 @@
   let treeTopAnointCache = null; // { sig, advisor }
   let treeTopAnointLoadingSig = "";
   let treeTopAnointFailedSig = "";
-  let overviewSlotWeightsFetchSig = "";
+  let advisorMaxBudgetKey = "all";
+  let availableLeagues = [];
+  let selectedLeagueOverride = "";
   let economyPopoverOpen = false;
   let economyActiveCat = "currency";
   let economyRatesCache = {};
@@ -547,7 +540,7 @@
   let chatMacrosLoading = false;
   let chatMacrosError = "";
   let craftLabCache = { key: "", data: null, loading: false, error: "" };
-  let craftLabUi = { pool: "all", minIlvl: 0, tag: "", sort: "impact", expanded: new Set(), preview: null, previewLoadingId: "" };
+  let craftLabUi = { pool: "all", minIlvl: 0, tag: "", sort: "impact", actionSort: "ev", expandedActionId: "", expanded: new Set(), preview: null, previewLoadingId: "" };
   let userManuallyToggledMercFilters = false;
   let omenRingUid = 0;
 
@@ -1142,12 +1135,13 @@
     if (!targetItem) return "";
     const rar = String(targetItem.rarity || "").toUpperCase();
     if (rar === "UNIQUE" || rar === "RELIC") {
-      return targetItem.title || targetItem.baseName || "";
+      const uTitle = String(targetItem.title || targetItem.baseName || "").replace(/"/g, "").trim();
+      return uTitle ? `unique:"${uTitle}"` : "";
     }
     const pobSlot = toPobSlotName(uiSlotKey || targetItem.slotName || "");
     const slotWord = (targetItem.itemType && !/^ring|amulet|belt|helmet|gloves|boots|body armour$/i.test(targetItem.itemType))
       ? targetItem.itemType.toLowerCase().replace(/s$/, "")
-      : (pobSlot === "Body Armour" ? "body armour" : (pobSlot === "Weapon 1" || pobSlot === "Weapon 2" ? (targetItem.itemType || "weapon").toLowerCase() : pobSlot.toLowerCase().replace(/\s+\d+$/, "")));
+      : (pobSlot === "Body Armour" ? "body armour" : (pobSlot === "Weapon 1" || pobSlot === "Weapon 2" || pobSlot === "Weapon 1 Swap" || pobSlot === "Weapon 2 Swap" ? (targetItem.itemType || "weapon").toLowerCase() : pobSlot.toLowerCase().replace(/\s+\d+$/, "")));
 
     const kwList = [];
     const pushKw = (k) => {
@@ -1181,14 +1175,26 @@
     return `${slotWord || targetItem.baseName || "item"} with ${topKw.join(", ")}`.trim();
   }
 
+  function normalizeMarketSlotForUi(rawSlot) {
+    const s = String(rawSlot || "").trim();
+    if (!s) return "";
+    if (/^jewel/i.test(s)) return "Jewel";
+    if (/^flask\s*1$/i.test(s)) return "Flask 1";
+    if (/^flask\s*2$/i.test(s)) return "Flask 2";
+    if (/^charm\s*([1-3])$/i.test(s)) return `Charm ${s.match(/([1-3])/)[1]}`;
+    if (/^weapon\s*1\s*swap$/i.test(s)) return "Weapon 1 Swap";
+    if (/^weapon\s*2\s*swap$/i.test(s)) return "Weapon 2 Swap";
+    return toPobSlotName(s) || s;
+  }
+
   function shopTargetItem(targetItem, uiSlotKey) {
     if (!targetItem) return;
     const query = buildShopQueryForTargetItem(targetItem, uiSlotKey);
     const rar = String(targetItem.rarity || "").toUpperCase();
     const isUniq = rar === "UNIQUE" || rar === "RELIC";
-    const pobSlot = toPobSlotName(uiSlotKey || targetItem.slotName || "");
+    const normSlot = normalizeMarketSlotForUi(uiSlotKey || targetItem.slotName || "");
     state.advisorView = "market";
-    if (pobSlot && !/^Jewel|Flask|Charm/i.test(pobSlot)) marketScanSlot = pobSlot;
+    if (normSlot) marketScanSlot = normSlot;
     if (isUniq) marketScanNonUnique = false;
     marketScanPrompt = query;
     saveState();
@@ -1678,42 +1684,42 @@
     if (arch === "minion") {
       return {
         label: "Class-Aware Vendor Regex · Minion / Sceptre",
-        str: `"movement speed|minion skills|\\+\\d+ to (maximum )?spirit|allies in your presence|maximum life|to (fire|cold|lightning) resistance"`
+        str: `"movement speed|minion skills|to.*spirit|life"`
       };
     }
     if (arch === "caster") {
       return {
         label: "Class-Aware Vendor Regex · Spellcaster",
-        str: `"movement speed|cast speed|spell skills|spell damage|gain.*as extra|mana regeneration|to (fire|cold|lightning) resistance"`
+        str: `"movement speed|cast speed|spell (skills|damage)"`
       };
     }
     if (arch === "druid") {
       return {
         label: "Class-Aware Vendor Regex · Druid / Talisman",
-        str: `"movement speed|attack speed|cast speed|% increased physical|adds.*(phys|fire|cold|light)|to level of.*skills|\\+\\d+ to (maximum )?spirit"`
+        str: `"movement speed|attack speed|cast speed|spirit"`
       };
     }
     if (arch === "shadow") {
       return {
         label: "Class-Aware Vendor Regex · Shadow / Dagger / Trap",
-        str: `"movement speed|attack speed|% increased physical|adds.*(phys|cold|light|chaos)|critical|trap|melee skills"`
+        str: `"movement speed|attack speed|critical|physical"`
       };
     }
     if (arch === "bow") {
       return {
         label: "Class-Aware Vendor Regex · Bow / Ranger",
-        str: `"movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|critical|leeched as mana"`
+        str: `"movement speed|attack speed|projectile|critical"`
       };
     }
     if (arch === "melee") {
       return {
         label: "Class-Aware Vendor Regex · Melee / Martial",
-        str: `"movement speed|attack speed|% increased physical|adds.*(phys|fire|cold|light)|melee skills|leeched as mana"`
+        str: `"movement speed|attack speed|physical|melee"`
       };
     }
     return {
       label: "Class-Aware Vendor Regex · Universal",
-      str: `"movement speed|attack speed|cast speed|to level of|maximum life|to (fire|cold|lightning) resistance"`
+      str: `"movement speed|attack speed|cast speed|to level"`
     };
   }
   function getClassAwareRegexPresets() {
@@ -1722,40 +1728,40 @@
     const weaponPresets = {
       crossbow: {
         title: "2. Crossbow Upgrade Hunter",
-        str: `crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|movement speed penalty|leeched as mana|projectile skills)"`
+        str: `crossbow "(physical|adds.*(phys|light)|attack)"`
       },
       minion: {
         title: "2. Sceptre & Minion Upgrade Hunter",
-        str: `sceptre "(minion skills|\\+\\d+ to (maximum )?spirit|allies in your presence|spirit)"`
+        str: `sceptre "(minion skills|spirit|allies in your)"`
       },
       caster: {
         title: "2. Wand, Staff & Focus Upgrade Hunter",
-        str: `"(spell skills|spell damage|cast speed|gain.*as extra|critical|mana regeneration)"`
+        str: `"(spell skills|spell damage|cast speed|extra)"`
       },
       druid: {
         title: "2. Talisman & Primal Upgrade Hunter",
-        str: `talisman "(% increased physical|adds.*(phys|fire|cold|light)|attack speed|melee skills|spell skills|spirit)"`
+        str: `talisman "(physical|attack speed|spell|spirit)"`
       },
       shadow: {
         title: "2. Dagger, Claw & Trap Upgrade Hunter",
-        str: `"(% increased physical|adds.*(phys|fire|cold|light|chaos)|critical|attack speed|trap|melee skills)"`
+        str: `"(physical|critical|attack speed|melee|trap)"`
       },
       bow: {
         title: "2. Bow & Quiver Upgrade Hunter",
-        str: `"(% increased physical|adds.*(phys|light|fire|cold)|attack speed|projectile skills|critical)"`
+        str: `"(physical|attack speed|projectile|critical)"`
       },
       melee: {
         title: "2. Melee Weapon Upgrade Hunter",
-        str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|melee skills|critical|leeched as mana)"`
+        str: `"(physical|attack speed|melee skills|critical)"`
       },
       universal: {
         title: "2. Weapon & Focus Upgrade Hunter",
-        str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|cast speed|to level of all)"`
+        str: `"(physical|attack speed|cast speed|to level)"`
       }
     };
     const resPreset = arch === "crossbow" || arch === "bow" || arch === "melee"
-      ? `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|leeched as mana|maximum life"`
-      : `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|maximum life|maximum energy shield|mana regeneration"`;
+      ? `"resistance|to.*spirit|leeched as mana|life"`
+      : `"resistance|to.*spirit|energy shield|mana reg"`;
     return [
       { title: "1. Campaign Vendor Check (Every Level-Up)", str: vendorRx.str },
       weaponPresets[arch] || weaponPresets.universal,
@@ -2230,7 +2236,9 @@
     const charAsc = normalizeAscName(
       (pobSheet && pobSheet.ascendancyName)
       || (pobImportState && pobImportState.ascendClassName)
+      || (hasCustomTargetBuild() && targetBuildState && targetBuildState.ascendClassName)
       || (activeGuidePack && activeGuidePack.class && activeGuidePack.class.ascendancy)
+      || (targetBuildState && targetBuildState.ascendClassName)
       || ""
     );
     if (charAsc && treeState.ascNodesByName[resolveAscBucketName(charAsc)]) {
@@ -2239,8 +2247,10 @@
     const baseCls = String(
       (pobSheet && pobSheet.className)
       || (pobImportState && pobImportState.className)
+      || (hasCustomTargetBuild() && targetBuildState && targetBuildState.className)
       || (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass)
       || (liveServerState && liveServerState.character && liveServerState.character.class)
+      || (targetBuildState && targetBuildState.className)
       || ""
     ).trim().toLowerCase();
     if (baseCls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
@@ -2971,7 +2981,7 @@
     }
   }
 
-  function computeUniversalTargetDiff() {
+  function computeUniversalTargetDiff(forMode = treeState.mode) {
     if (!hasCustomTargetBuild()) return null;
     const curAlloc = getCurrentAllocatedKeySet();
     const targetSet = targetBuildState.nodes;
@@ -2979,9 +2989,13 @@
     if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
     if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
 
-    // Filter strictly to real passive nodes that exist in the active tree mode (excludes hidden PoE 2 campaign
+    // Filter strictly to real passive nodes that exist in the requested tree mode (excludes hidden PoE 2 campaign
     // quest reward nodes like Tattoo of Ngamahu / Venom Draught and prevents Ascendancy nodes leaking into Main count!)
-    const activeNodes = getActiveTreeNodes();
+    const useAsc = forMode === "asc";
+    const ascBucket = useAsc ? resolveAscBucketName(getEffectiveSelectedAscName()) : "";
+    const activeNodes = !liveTreeData
+      ? []
+      : (useAsc ? (treeState.ascNodesByName[ascBucket] || treeState.ascNodes || []) : treeState.mainNodes);
     const validKeySet = new Set();
     for (const n of activeNodes) {
       if (n && n.key && n.kind !== "classStart" && n.kind !== "ascStart") validKeySet.add(n.key);
@@ -3004,7 +3018,9 @@
 
     // Immediate next clickable target nodes: target nodes directly connected (1 edge) to an allocated or start node
     const nextKeys = new Set();
-    const edgesAll = getActiveTreeEdges();
+    const edgesAll = !liveTreeData
+      ? []
+      : (useAsc ? (treeState.ascEdgesByName[ascBucket] || []) : treeState.mainEdges);
     for (const item of edgesAll) {
       const a = item.na.key;
       const b = item.nb.key;
@@ -3881,7 +3897,6 @@
     const badgeEl = document.getElementById("allocCountBadge");
     const dirEl = document.getElementById("treeNextDirective");
     const listEl = document.getElementById("roadmapList");
-    const roadLbl = document.getElementById("roadmapLabel");
     const progLbl = document.getElementById("stepProgressLabel");
     const progPct = document.getElementById("stepProgressPct");
     const progFill = document.getElementById("stepProgressFill");
@@ -4028,12 +4043,12 @@
       }
     }
 
-    const showAllocBar = isAsc ? (viewingAscGuide && !hasPobImport) : (!hasPobImport && hasGuideTree);
+    const showAllocBar = !hasCustomTargetBuild() && (isAsc ? (viewingAscGuide && !hasPobImport) : (!hasPobImport && hasGuideTree));
     if (allocBarEl) allocBarEl.style.display = showAllocBar ? "flex" : "none";
 
-    // v7.0.2 Universal Target Build Diff (works for ANY class — Witch, Ranger, Monk, Mercenary, etc.!)
-    if (!isAsc && hasCustomTargetBuild()) {
-      if (!liveTreeData || !treeState.mainNodes.length) {
+    // v7.4.0 Universal Target Build Diff (works for ANY class AND both Passive Tree & Ascendancy!)
+    if (hasCustomTargetBuild()) {
+      if (!liveTreeData || !getActiveTreeNodes().length) {
         dirEl.innerHTML = `<div class="muted">Loading PoE 2 tree...</div>`;
         return;
       }
@@ -4043,13 +4058,12 @@
       const totTarget = td.matched.length + td.remaining.length;
       const pctDone = totTarget > 0 ? Math.min(100, Math.round((td.matched.length / totTarget) * 100)) : 0;
 
-      earnedEl.textContent = `${td.matched.length} / ${totTarget} Matched`;
-      budgetEl.textContent = `Target: ${tTitle}${tLvl ? ` (Lv ${tLvl})` : ""}`;
+      earnedEl.textContent = isAsc ? `${activeAscName} · ${td.matched.length}/${totTarget}` : `${td.matched.length} / ${totTarget} Matched`;
+      budgetEl.textContent = `Target: ${tTitle}${tLvl ? ` (Lv ${tLvl})` : ""}${isAsc ? " · Ascendancy" : ""}`;
       pillEl.className = td.refunds.length ? "pill pill-red num" : "pill pill-pink num";
       pillEl.textContent = td.refunds.length ? `${td.refunds.length} to refund` : `${td.remaining.length} left`;
-      roadLbl.textContent = `Target Path (${td.remaining.length} left)`;
       if (routeTabBtnEl) routeTabBtnEl.textContent = td.refunds.length ? `Target (${td.refunds.length} ref)` : `Target (${pctDone}%)`;
-      if (progLbl) progLbl.textContent = `${td.matched.length} / ${totTarget} target nodes`;
+      if (progLbl) progLbl.textContent = `${td.matched.length} / ${totTarget} ${isAsc ? "ascendancy" : "target"} nodes`;
       if (progPct) progPct.textContent = `${pctDone}%`;
       if (progFill) progFill.style.transform = `scaleX(${(pctDone / 100).toFixed(4)})`;
       if (routeHintEl) routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Target Path.`;
@@ -4066,11 +4080,11 @@
              const nm = (nObj && nObj.name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
              return `<button type="button" class="refund-chip" data-td-key="${escHtml(nk)}" title="Click to locate on tree">${escHtml(nm)}</button>`;
            }).join("")}${td.refunds.length > 24 ? `<span class="dim" style="font-size:10px;">+${td.refunds.length - 24} more</span>` : ""}</div>`
-        : `<div style="margin-top:6px;font-size:11px;color:var(--sage-bright);">${ico("check")} Zero off-target nodes to refund!</div>`;
+        : `<div style="margin-top:6px;font-size:11px;color:var(--sage-bright);">${ico("check")} Zero off-target ${isAsc ? "ascendancy " : ""}nodes to refund!</div>`;
 
       dirEl.innerHTML = `
         <div class="step-meta-row">
-          <span class="step-kicker">Target Build Diff</span>
+          <span class="step-kicker">${isAsc ? "Ascendancy Target Diff" : "Target Build Diff"}</span>
           <span class="pill pill-pink num">${pctDone}% Match</span>
         </div>
         <div class="step-title">${escHtml(tTitle)}</div>
@@ -4152,9 +4166,11 @@
       }
       listEl.innerHTML = rows.length
         ? rows.join("")
-        : (td.remaining.length === 0
-          ? `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${ico("check")} All target nodes on this tree are matched!</div>`
-          : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${td.remaining.length} target node${td.remaining.length > 1 ? "s" : ""} remaining on the pink path.</div>`);
+        : (totTarget === 0
+          ? `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${isAsc ? "Target build has no allocated nodes in this Ascendancy." : "Target build has no allocated nodes on this tree."}</div>`
+          : (td.remaining.length === 0
+            ? `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${ico("check")} All target nodes on this tree are matched!</div>`
+            : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">${td.remaining.length} target node${td.remaining.length > 1 ? "s" : ""} remaining on the pink path.</div>`));
       listEl.querySelectorAll("[data-pob-node-key]").forEach(row => {
         const go = () => {
           const nd = treeState.nodeByKey[row.dataset.pobNodeKey];
@@ -4186,7 +4202,6 @@
         budgetEl.textContent = `${clsTitle} · Lvl ${impLvl} · Full PoE 2 Atlas`;
         pillEl.className = "pill pill-amber num";
         pillEl.textContent = `PoB2 Active`;
-        roadLbl.textContent = `${clsTitle} Notables (${majors.length})`;
         if (routeTabBtnEl) routeTabBtnEl.textContent = `Notables (${majors.length})`;
         if (progLbl) progLbl.textContent = `${clsTitle} · ${allocNodes.length} passives`;
         if (progPct) progPct.textContent = "PoB2";
@@ -4247,7 +4262,6 @@
       budgetEl.textContent = `${lvlPts} lvl + ${qPts} quest${wsPts ? ` · ${wsPts} wep set` : ""}`;
       pillEl.className = ffNodes.length > 0 ? "pill pill-green num" : "pill pill-blue num";
       pillEl.textContent = ffNodes.length > 0 ? `${ffNodes.length} allocated` : clsLbl;
-      roadLbl.textContent = ffMajors.length ? `Allocated Notables (${ffMajors.length})` : "Freeform Atlas";
       if (routeTabBtnEl) routeTabBtnEl.textContent = ffMajors.length ? `Notables (${ffMajors.length})` : "Atlas";
       if (progLbl) progLbl.textContent = `${clsLbl} · ${ffNodes.length} / ${total} passives`;
       if (progPct) progPct.textContent = total > 0 ? `${Math.min(100, Math.round((ffNodes.length / total) * 100))}%` : "Atlas";
@@ -4307,7 +4321,6 @@
       pillEl.textContent = (guideDiffNow && viewingAscGuide)
         ? (guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`)
         : (viewingAscGuide ? `${Math.max(0, 8 - alloc)} left` : `${getActiveTreeNodes().length} nodes`);
-      roadLbl.textContent = viewingAscGuide ? `Ascendancy Trials (${ASC_TREE_STEPS.length})` : `${activeAscName} Notables`;
       if (routeTabBtnEl) routeTabBtnEl.textContent = viewingAscGuide ? `Trials (${ASC_TREE_STEPS.length})` : "Notables";
       if (routeHintEl) {
         routeHintEl.innerHTML = viewingAscGuide
@@ -4324,7 +4337,6 @@
       badgeEl.textContent = `${guideDiffNow.matched.length} / ${gTot}`;
       pillEl.className = guideDiffNow.refunds.length ? "pill pill-red num" : "pill pill-pink num";
       pillEl.textContent = guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`;
-      roadLbl.textContent = MAIN_TREE_STEPS.length ? `Guide Route (${MAIN_TREE_STEPS.length} Steps)` : "Guide Passives";
       if (routeTabBtnEl) routeTabBtnEl.textContent = guideDiffNow.refunds.length ? `Guide (${guideDiffNow.refunds.length} ref)` : (MAIN_TREE_STEPS.length ? `Route (${MAIN_TREE_STEPS.length})` : "Guide");
       if (routeHintEl) {
         routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Path.`;
@@ -4335,7 +4347,6 @@
       badgeEl.textContent = `${alloc} / ${total}`;
       pillEl.className = unspent > 0 ? "pill pill-green num" : "pill num";
       pillEl.textContent = unspent > 0 ? `${unspent} ready` : "All spent";
-      roadLbl.textContent = MAIN_TREE_STEPS.length ? `Build Route (${MAIN_TREE_STEPS.length} Steps)` : "Build Passives";
       if (routeTabBtnEl) routeTabBtnEl.textContent = MAIN_TREE_STEPS.length ? `Route (${MAIN_TREE_STEPS.length})` : "Route";
       if (routeHintEl) {
         routeHintEl.innerHTML = MAIN_TREE_STEPS.length
@@ -4980,7 +4991,6 @@
     // Gate #4 M3 & Gate #5 C2: Reset manual ascendancy override, refresh tree/skills/HUD & frame imported build!
     treeState.selectedAscName = "";
     lastTreeDirectiveSig = "";
-    if (!data) pobSkillsAutoOpenedNonMerc = false;
     syncWeaponSetsUi(true);
     syncTreeAscSelectUi();
     renderPobDiff();
@@ -5047,6 +5057,8 @@
     renderSkillsAndZone();
     renderGear();
     renderOverview();
+    updateBrandProfileBadge();
+    renderSyncCenter();
     if (shouldFit && targetBuildState && liveTreeData) {
       fitBuildNodes(true);
     } else {
@@ -5156,15 +5168,17 @@
         targetBuildInputOpen = false;
         targetBuildError = "";
         applyTargetBuildData(res, true);
-        const td = computeUniversalTargetDiff();
+        const td = computeUniversalTargetDiff("main");
         const refCnt = td ? td.refunds.length : 0;
         const tSkCnt = Array.isArray(res.skills) ? res.skills.length : 0;
         showToast(`Target Build active: ${res.nodes.length} nodes${refCnt ? ` · ${refCnt} to refund (Red)` : " · 0 refunds"}${tSkCnt ? ` · ${tSkCnt} target skills` : ""}!`);
       } else {
         targetBuildError = (res && res.error) || "Could not decode Target Build — paste a valid PoB2 link or share code.";
+        showToast(targetBuildError);
       }
     } catch (e) {
       targetBuildError = String(e || "Target build request failed");
+      showToast(targetBuildError);
     } finally {
       targetBuildBusy = false;
       lastTreeDirectiveSig = "";
@@ -5186,6 +5200,28 @@
     }
     applyTargetBuildData(null, false);
     showToast("Cleared Target Build comparison");
+  }
+
+  async function clearMyPobImport() {
+    const inp = document.getElementById("pobCodeInput");
+    if (inp) inp.value = "";
+    if (isLocalBridge) {
+      const clrRes = await apiFetch("/api/pob-import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clear: true })
+      }).then(r => r.json()).catch(() => null);
+      if (clrRes && typeof clrRes.stateRev === "number") advanceServerStateRev(clrRes.stateRev);
+    }
+    if (state.buildProfile === "imported") {
+      state.buildProfile = isCustomGuidePackActive()
+        ? `guide:${activeGuidePack.id}`
+        : ((hasActiveGuidePack() && activeGuidePack.id === "arc_overdrive_v2_gemling") ? "arc_v2" : "freeform");
+      await persistActiveProfile(state.buildProfile);
+    }
+    saveState();
+    applyPobImportData(null);
+    showToast("Cleared imported character build.");
   }
 
   function renderPobDiff() {
@@ -5227,7 +5263,7 @@
         const nm = (nObj && getEffectiveNodeMeta(nObj).name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
         return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
       }).join("");
-      const hasExpandableList = td.refunds.length > 0 || attrMismatches.length > 0;
+      const jumpTargetKey = td.refunds[0] || [...td.nextKeys][0] || td.remaining[0] || "";
       if (canvasPill) {
         if (canvasDiffDismissed) {
           canvasPill.style.display = "none";
@@ -5240,19 +5276,17 @@
               <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} refund</span>
               ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
               <span class="num" style="color:#f9cef0;">${td.remaining.length} left</span>
-              ${hasExpandableList ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
-              <button type="button" id="canvasDiffClearTargetBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
-              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
+              ${jumpTargetKey ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="${td.refunds.length ? "Jump to next Refund node" : "Jump to next Target node"}">Jump</button>` : ""}
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide compact counter">×</button>
             </div>
-            ${hasExpandableList && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}${attrSwapChipsHtml}</div>` : ""}
           `;
-          wireRefundChips(canvasPill);
           const ab = document.getElementById("canvasDiffAttrSwapBtn");
           if (ab) ab.onclick = () => jumpToNextAttrSwap(attrMismatches);
-          const tb = document.getElementById("canvasDiffToggleBtn");
-          if (tb) tb.onclick = () => { canvasDiffExpanded = !canvasDiffExpanded; renderPobDiff(); };
-          const cb = document.getElementById("canvasDiffClearTargetBtn");
-          if (cb) cb.onclick = () => clearTargetBuild();
+          const jb = document.getElementById("canvasDiffJumpBtn");
+          if (jb) jb.onclick = () => {
+            const nd = treeState.nodeByKey[jumpTargetKey];
+            if (nd) flyToNode(nd);
+          };
           const db = document.getElementById("canvasDiffDismissBtn");
           if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
         }
@@ -5392,10 +5426,7 @@
         const tb = document.getElementById("canvasDiffToggleBtn");
         if (tb) tb.onclick = () => { canvasDiffExpanded = !canvasDiffExpanded; renderPobDiff(); };
         const cb = document.getElementById("canvasDiffClearBtn");
-        if (cb) cb.onclick = () => {
-          const origClr = document.getElementById("clearPobDiffBtn");
-          if (origClr) origClr.click();
-        };
+        if (cb) cb.onclick = (ev) => confirmTwice(ev.currentTarget, "Clear", () => clearMyPobImport());
         const db = document.getElementById("canvasDiffDismissBtn");
         if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
       }
@@ -6395,7 +6426,6 @@
     pobNodePowerIsMinion = false;
     if (treeState.previewPathKeys) treeState.previewPathKeys.clear();
     treeTopAnointFailedSig = "";
-    overviewSlotWeightsFetchSig = "";
     Object.keys(pobSlotWeightsCache).forEach(k => delete pobSlotWeightsCache[k]);
     if (state.activeTab === "tree" && treeState.showNodePower) drawTree();
   }
@@ -6641,7 +6671,8 @@
     if (!isLocalBridge || !pobEngineStatus || !pobEngineStatus.ready) return;
     const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
     if (effLvl < 40) return;
-    const sig = getPobSyncSig();
+    const mode = state.advisorMode || "balanced";
+    const sig = `${getPobSyncSig()}|${mode}`;
     if (!force && (
       (treeTopAnointCache && treeTopAnointCache.sig === sig) ||
       treeTopAnointLoadingSig === sig ||
@@ -6652,7 +6683,7 @@
     treeTopAnointLoadingSig = sig;
     renderTreeStats();
     try {
-      const res = await (await apiFetch("/api/calc/advisor/anoints?mode=dps&limit=3", { cache: "no-store" })).json();
+      const res = await (await apiFetch(`/api/calc/advisor/anoints?mode=${encodeURIComponent(mode)}&limit=3`, { cache: "no-store" })).json();
       if (treeTopAnointLoadingSig !== sig) return;
       if (res && res.ok && res.advisor && Array.isArray(res.advisor.recommendations)) {
         treeTopAnointCache = { sig, advisor: res.advisor };
@@ -6760,12 +6791,65 @@
     return "#f5b942";
   }
 
+  function parseBudgetSpec(budgetKey) {
+    const raw = String(budgetKey || "").trim().toLowerCase();
+    if (!raw || raw === "any") return { any: true, key: "any", amount: 0, currency: "exalted", maxPriceEx: null, label: "Any" };
+    const m = raw.match(/^(\d+(?:\.\d+)?)\s*(ex|exalt|exalted|div|divine)s?$/i);
+    if (!m) return { any: true, key: "any", amount: 0, currency: "exalted", maxPriceEx: null, label: "Any" };
+    const isDiv = m[2].startsWith("div");
+    const cap = isDiv ? 500 : 50000;
+    const amt = Math.max(1, Math.min(cap, Math.round(Number(m[1]) || 1)));
+    const divRate = (Number.isFinite(liveDivinePrice) && liveDivinePrice > 0) ? liveDivinePrice : 300;
+    const maxPriceEx = isDiv ? Math.max(50, Math.round(amt * divRate)) : amt;
+    return {
+      any: false,
+      key: `${amt}${isDiv ? "div" : "ex"}`,
+      amount: amt,
+      currency: isDiv ? "divine" : "exalted",
+      maxPriceEx,
+      label: isDiv ? `≤ ${amt} Div` : `≤ ${amt} Ex`
+    };
+  }
+
   function budgetToMaxPriceEx(budgetKey) {
-    if (budgetKey === "5ex") return 5;
-    if (budgetKey === "15ex") return 15;
-    if (budgetKey === "50ex") return 50;
-    if (budgetKey === "1div") return Math.max(50, Math.round(liveDivinePrice || 300));
+    return parseBudgetSpec(budgetKey).maxPriceEx;
+  }
+
+  function formatExDivPrice(costEx, costDiv, fallbackDisplay = "") {
+    const divRate = (Number.isFinite(liveDivinePrice) && liveDivinePrice > 0) ? liveDivinePrice : 300;
+    const exNum = (costEx != null && Number.isFinite(Number(costEx)) && Number(costEx) > 0) ? Number(costEx) : null;
+    const divNum = (costDiv != null && Number.isFinite(Number(costDiv)) && Number(costDiv) > 0)
+      ? Number(costDiv)
+      : (exNum != null && exNum >= divRate ? (exNum / divRate) : null);
+    if (divNum != null && (divNum >= 1 || (exNum != null && exNum >= divRate))) {
+      const divStr = divNum >= 10 ? divNum.toFixed(1).replace(/\.0$/, "") : divNum.toFixed(2).replace(/\.?0+$/, "");
+      return {
+        short: `${divStr} Div`,
+        full: exNum != null ? `${divStr} Div (${Math.round(exNum).toLocaleString()} Ex)` : `${divStr} Div`,
+        costEx: exNum != null ? exNum : Math.round(divNum * divRate)
+      };
+    }
+    if (exNum != null) {
+      const exStr = exNum >= 10 ? `${Math.round(exNum).toLocaleString()} Ex` : `${exNum.toFixed(1).replace(/\.0$/, "")} Ex`;
+      return { short: exStr, full: exStr, costEx: exNum };
+    }
+    return { short: fallbackDisplay || "", full: fallbackDisplay || "", costEx: null };
+  }
+
+  function getAdvisorBudgetCapEx(key) {
+    const divRate = (Number.isFinite(liveDivinePrice) && liveDivinePrice > 0) ? liveDivinePrice : 300;
+    if (key === "10ex") return 10;
+    if (key === "50ex") return 50;
+    if (key === "1div") return divRate;
+    if (key === "5div") return divRate * 5;
     return null;
+  }
+
+  function matchesAdvisorBudget(costEx) {
+    const cap = getAdvisorBudgetCapEx(advisorMaxBudgetKey);
+    if (cap == null) return true;
+    if (costEx == null || !Number.isFinite(Number(costEx))) return true;
+    return Number(costEx) <= cap;
   }
 
   function schedulePobResync(delayMs = 220) {
@@ -6956,32 +7040,6 @@
     }
   }
 
-  async function ensureOverviewSlotWeights(pobSlotName) {
-    if (!isLocalBridge || !pobEngineStatus || !pobEngineStatus.ready) return;
-    const targetSlot = pobSlotName || "Weapon 1";
-    const mode = state.advisorMode || "balanced";
-    const budgetKey = state.tradeBudget || "15ex";
-    const sig = `${getPobSyncSig()}|${targetSlot}|${mode}|${budgetKey}`;
-    const cacheKey = `${pobEngineStatus.stateHash || "init"}|${targetSlot}|${mode}|${budgetKey}`;
-    if (pobSlotWeightsCache[cacheKey] || overviewSlotWeightsFetchSig === sig) return;
-    overviewSlotWeightsFetchSig = sig;
-    pobSlotWeightsCache[cacheKey] = { loading: true };
-    try {
-      const qs = new URLSearchParams({ slot: targetSlot, mode });
-      const mp = budgetToMaxPriceEx(budgetKey);
-      if (mp != null) qs.set("maxPrice", String(mp));
-      const res = await (await apiFetch(`/api/calc/slot-weights?${qs}`, { cache: "no-store" })).json();
-      if (res && res.ok) {
-        pobSlotWeightsCache[cacheKey] = res;
-        if (state.activeTab === "overview") renderOverview();
-      } else {
-        delete pobSlotWeightsCache[cacheKey];
-      }
-    } catch (_) {
-      delete pobSlotWeightsCache[cacheKey];
-    }
-  }
-
   function itemManaLeechPct(it) {
     if (!it || !it.raw) return 0;
     const m = it.raw.match(/(?:Leeche?s?\s+([\d.]+)(?:\([^)]*\))?%\s+of Physical(?:\s+Attack)? Damage as Mana|([\d.]+)(?:\([^)]*\))?%\s+of Physical(?:\s+Attack)? Damage Leeched as Mana)/i);
@@ -7119,7 +7177,10 @@
     "5ex": { key: "5ex", label: "≤ 5 Ex" },
     "15ex": { key: "15ex", label: "≤ 15 Ex" },
     "50ex": { key: "50ex", label: "≤ 50 Ex" },
-    "1div": { key: "1div", label: "≤ 1 Div" }
+    "1div": { key: "1div", label: "≤ 1 Div" },
+    "5div": { key: "5div", label: "≤ 5 Div" },
+    "25div": { key: "25div", label: "≤ 25 Div" },
+    "100div": { key: "100div", label: "≤ 100 Div" }
   };
 
   function getAdvisorSlotEntry(uiSlotKey) {
@@ -7464,7 +7525,10 @@
           prompt: `chest with spirit and life under ${budgetLabel}`
         });
       }
-      if (Number(m.netManaPerSec || 0) < -10) {
+      const manaNetVal = m.manaSustainNet != null
+        ? Number(m.manaSustainNet)
+        : (getManaSustainInfo(pobSheet) ? getManaSustainInfo(pobSheet).net : 0);
+      if (manaNetVal < -10) {
         chips.push({
           tone: "util",
           label: `Mana Sustain Ring`,
@@ -7480,11 +7544,23 @@
       slot: topSlot,
       prompt: ""
     });
-    chips.push({
-      tone: "ally",
-      label: `Ally Sceptre (+3 Minion)`,
-      prompt: `+3 minion rattling sceptre with ally damage under 10ex for ally`
-    });
+    const secondSlot = advSlots[1] && advSlots[1].slotName !== topSlot ? advSlots[1].slotName : null;
+    if (secondSlot) {
+      chips.push({
+        tone: "util",
+        label: `Upgrade ${secondSlot}`,
+        slot: secondSlot,
+        prompt: ""
+      });
+    } else {
+      const arch = detectVendorArchetype();
+      const archChip = arch === "minion"
+        ? { label: `Minion Sceptre`, prompt: `sceptre with minion skills and spirit under ${budgetLabel}` }
+        : (arch === "caster"
+          ? { label: `+Skill Spell Weapon`, prompt: `wand with spell skills and cast speed under ${budgetLabel}` }
+          : { label: `Life + Res Amulet`, prompt: `amulet with life and elemental resistance under ${budgetLabel}` });
+      chips.push({ tone: "util", ...archChip });
+    }
 
     return chips.slice(0, 6);
   }
@@ -7547,11 +7623,15 @@
     const trimmedPrompt = (marketScanPrompt || "").trim();
     if (trimmedPrompt) payload.prompt = trimmedPrompt;
     if (maxReqLevel != null) payload.maxReqLevel = maxReqLevel;
-    if (marketScanBudget === "5ex") payload.maxPriceEx = 5;
-    else if (marketScanBudget === "15ex") payload.maxPriceEx = 15;
-    else if (marketScanBudget === "50ex") payload.maxPriceEx = 50;
-    else if (marketScanBudget === "1div") { payload.maxPrice = 1; payload.maxPriceCurrency = "divine"; }
-    else if (marketScanBudget === "2div") { payload.maxPrice = 2; payload.maxPriceCurrency = "divine"; }
+    const mktBudgetSpec = parseBudgetSpec(marketScanBudget);
+    if (!mktBudgetSpec.any) {
+      if (mktBudgetSpec.currency === "divine") {
+        payload.maxPrice = mktBudgetSpec.amount;
+        payload.maxPriceCurrency = "divine";
+      } else {
+        payload.maxPriceEx = mktBudgetSpec.amount;
+      }
+    }
 
     marketScanLoading = true;
     marketScanError = "";
@@ -7801,7 +7881,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.3.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.4.0";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -7925,10 +8005,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.3.0"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.4.0"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.3.0" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.4.0" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -7983,7 +8063,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.3.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.4.0";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -8107,9 +8187,9 @@
       const activeSlotsList = (pobSheet && Array.isArray(pobSheet.activeSlots)) ? pobSheet.activeSlots : [];
       const slotChoices = ["Weapon 1"];
       if (!(pobSheet && pobSheet.weapon2Locked)) slotChoices.push("Weapon 2");
-      slotChoices.push("Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2");
+      slotChoices.push("Weapon 1 Swap", "Weapon 2 Swap", "Helmet", "Body Armour", "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2");
       if (activeSlotsList.includes("Ring 3")) slotChoices.push("Ring 3");
-      slotChoices.push("Belt");
+      slotChoices.push("Belt", "Jewel", "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3");
       if (!marketScanSlot || !slotChoices.includes(marketScanSlot)) {
         const prioSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0])
           ? pobSlotAdvisor.slots[0].slotName : "Weapon 1";
@@ -8154,10 +8234,26 @@
               <option value="any" ${marketScanLevelMode === "any" ? "selected" : ""}>Any Level</option>
             </select>
           </label>
-          <div class="seg-group" role="group" aria-label="Shopper budget" style="margin-left:auto;">
-            ${[["5ex", "≤5 Ex"], ["15ex", "≤15 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["2div", "≤2 Div"], ["any", "Any"]].map(([bk, bl]) =>
-              `<button type="button" class="seg-btn ${marketScanBudget === bk ? "active" : ""}" data-mkt-budget="${bk}">${bl}</button>`
-            ).join("")}
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;">
+            <div class="seg-group" role="group" aria-label="Shopper budget presets">
+              ${[["5ex", "≤5 Ex"], ["15ex", "≤15 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["5div", "≤5 Div"], ["any", "Any"]].map(([bk, bl]) =>
+                `<button type="button" class="seg-btn ${marketScanBudget === bk ? "active" : ""}" data-mkt-budget="${bk}">${bl}</button>`
+              ).join("")}
+            </div>
+            ${(() => {
+              const bSpec = parseBudgetSpec(marketScanBudget);
+              const isCustomB = !bSpec.any && !["5ex", "15ex", "50ex", "1div", "5div"].includes(bSpec.key);
+              const curVal = bSpec.any ? "" : String(bSpec.amount);
+              const curUnit = bSpec.any ? "div" : (bSpec.currency === "divine" ? "div" : "ex");
+              return `<div class="budget-custom-group ${isCustomB ? "is-custom" : ""}" title="Custom max budget (up to 500 Div)">
+                <span class="dim" style="font-size:10px;">Max</span>
+                <input id="mktBudgetNum" type="number" min="1" max="${curUnit === "div" ? 500 : 50000}" step="1" class="budget-num-input" value="${escHtml(curVal)}" placeholder="10" aria-label="Custom budget amount" />
+                <select id="mktBudgetUnit" class="pob-cfg-select" style="padding:1px 4px;font-size:10.5px;" aria-label="Custom budget currency">
+                  <option value="ex" ${curUnit === "ex" ? "selected" : ""}>Ex</option>
+                  <option value="div" ${curUnit === "div" ? "selected" : ""}>Div</option>
+                </select>
+              </div>`;
+            })()}
           </div>
         </div>
         <details class="market-adv-details">
@@ -8215,15 +8311,18 @@
         const pillsHtml = pills.length
           ? `<div class="shopper-parsed-pills">${pills.map(p => `<span class="shopper-pill">${escHtml(p)}</span>`).join("")}</div>`
           : "";
+        const isDirectShopResp = Boolean(mr.partyMode || mr.directShop);
         const partyBannerHtml = mr.partyMode
           ? `<div class="shopper-info-banner party">${ico("spark")} <b>Ally / Custom Shop:</b> ${escHtml(mr.partyReason || "Ranked by requested PoE 2 1.0 mods and Instant Buyout price.")}</div>`
-          : "";
+          : (mr.directShop
+            ? `<div class="shopper-info-banner party">${ico("spark")} <b>Direct Trade 2 Shop:</b> ${escHtml(mr.partyReason || "Ranked directly by requested PoE 2 1.0 mods and Instant Buyout price.")}</div>`
+            : "");
         const relaxBannerHtml = mr.relaxedNote
           ? `<div class="shopper-info-banner relax">${ico("info")} ${escHtml(mr.relaxedNote)}</div>`
           : "";
         const summaryLine = mr.ok
           ? `<div class="dim" style="font-size:11px;margin-bottom:6px;">
-              <b>${escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : ` (${escHtml(mr.mode || advMode)})`} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> listings in <b>${escHtml(mr.league || "")}</b> · Checked <b>${mr.evaluatedCount || 0}</b>${!mr.partyMode ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (45s cache)" : ""} · <b>${items.length}</b> shown
+              <b>${escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : (mr.directShop ? " (Direct Shop)" : ` (${escHtml(mr.mode || advMode)})`)} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> listings in <b>${escHtml(mr.league || "")}</b> · Checked <b>${mr.evaluatedCount || 0}</b>${!isDirectShopResp ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (45s cache)" : ""} · <b>${items.length}</b> shown
             </div>`
           : "";
         if (mr.rateLimited) {
@@ -8232,24 +8331,25 @@
           mktContent = `${pillsHtml}${errBannerHtml}`;
         } else if (!items.length) {
           mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}<div class="subbox muted" style="text-align:center;padding:16px;">
-            No listings in the top ${mr.fetchedCount || 0} Trade 2 matches met your ${mr.instantBuyoutOnly ? "<b>Instant Buyout</b> / " : ""}level / budget${mr.partyMode ? "" : " / fit"} criteria for <b>${escHtml(mr.slot || marketScanSlot)}</b>.<br/>
+            No listings in the top ${mr.fetchedCount || 0} Trade 2 matches met your ${mr.instantBuyoutOnly ? "<b>Instant Buyout</b> / " : ""}level / budget${isDirectShopResp ? "" : " / fit"} criteria for <b>${escHtml(mr.slot || marketScanSlot)}</b>.<br/>
             Try raising <b>Budget</b>, loosening one mod roll, toggling off <b>Instant Buy Only</b>, or opening the search directly on Trade 2.
           </div>`;
         } else {
           mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}
             <div class="market-results-grid">
               ${items.map((it, idx) => {
+                const isDirectRank = Boolean(mr.partyMode || mr.directShop || (it && it.verdict === "CUSTOM"));
                 const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
                 const buyBadge = it.instantBuyout
                   ? `<span class="pill pill-green pill-xs">Instant Buy</span>`
                   : `<span class="pill pill-amber pill-xs">Whisper</span>`;
-                const lvlBadge = mr.partyMode
+                const lvlBadge = isDirectRank
                   ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
                   : (it.levelsAway > 0
                     ? `<span class="pill pill-amber pill-xs num">Req Lv ${it.reqLevel} (+${it.levelsAway} lvl${it.levelsAway === 1 ? "" : "s"})</span>`
                     : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`);
                 const chips = [];
-                if (!mr.partyMode) {
+                if (!isDirectRank) {
                   if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(it.clearDpsPct)} Clear DPS`, good: it.clearDpsPct > 0 });
                   if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(it.bossDpsPct)} Boss DPS`, good: it.bossDpsPct > 0 });
                   if (Math.abs(it.ehpPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(it.ehpPct)} eHP`, good: it.ehpPct > 0 });
@@ -8266,7 +8366,7 @@
                 }
                 const nonLvlWarns = (it.warnings || []).filter(w => !/^Requires Level /i.test(w));
                 const mktModeLbl = (mr.mode || advMode) === "dps" ? "Max DPS" : ((mr.mode || advMode) === "survival" ? "Survival" : "Balanced");
-                const heroHtml = mr.partyMode
+                const heroHtml = isDirectRank
                   ? `<div class="market-gain-hero">
                       <span class="market-gain-pct">${escHtml(it.priceDisplay || "—")}</span>
                       <span class="dim" style="font-size:9.5px;">${it.totalWantedCount > 0 ? `${it.matchedWantedCount}/${it.totalWantedCount} Mods` : "Matched"}</span>
@@ -8285,7 +8385,7 @@
                         ${buyBadge}
                         <span class="pill pill-brass pill-xs num">${escHtml(it.priceDisplay || "—")}</span>
                         ${lvlBadge}
-                        ${!mr.partyMode && it.fitOk ? `<span class="pill pill-green pill-xs">${ico("check")} Fits Build</span>` : ""}
+                        ${!isDirectRank && it.fitOk ? `<span class="pill pill-green pill-xs">${ico("check")} Fits Build</span>` : ""}
                         ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
                         ${it.ageLabel ? `<span class="dim">${escHtml(it.ageLabel)}</span>` : ""}
                         ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
@@ -8317,14 +8417,29 @@
 
       bodyHtml = `${scopeHtml}${mktContent}`;
     } else if (viewMode === "augments") {
-      // Merged Runes & Soul Cores + Amulet Anoints tab (renders amber manaWarning badges on MoM/Low-Mana anoints!)
+      // Merged Runes & Soul Cores + Amulet Anoints tab with live Ex/Div pricing, Score/Ex, Trade 2 links & Max Budget filter
+      const renderAdvBudgetBar = () => `
+        <div class="adv-budget-bar">
+          <span class="dim" style="font-size:11px;font-weight:600;">Max Budget Filter:</span>
+          <div class="seg-group" role="group" aria-label="Advisor max budget">
+            ${[["all", "All"], ["10ex", "≤10 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["5div", "≤5 Div"]].map(([bk, bl]) =>
+              `<button type="button" class="seg-btn ${advisorMaxBudgetKey === bk ? "active" : ""}" data-adv-max-budget="${bk}">${bl}</button>`
+            ).join("")}
+          </div>
+        </div>
+      `;
+
       let runesHtml = "";
       if (pobRuneAdvisorLoadingKey && !pobRuneAdvisor) {
         runesHtml = `<div class="subbox muted" style="text-align:center;">Simulating PoE 2 Runes &amp; Soul Cores across your equipped gear…</div>`;
       } else if (pobRuneAdvisor && Array.isArray(pobRuneAdvisor.recommendations) && pobRuneAdvisor.recommendations.length) {
-        runesHtml = `
+        const filteredRunes = pobRuneAdvisor.recommendations.filter(r => {
+          const px = formatExDivPrice(r.costEx, r.costDiv);
+          return matchesAdvisorBudget(px.costEx);
+        });
+        runesHtml = filteredRunes.length ? `
           <div class="advisor-list">
-            ${pobRuneAdvisor.recommendations.slice(0, 8).map((r, i) => {
+            ${filteredRunes.slice(0, 10).map((r, i) => {
               const chips = [];
               if (Math.abs(r.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(r.clearDpsPct)} Clear DPS`, good: r.clearDpsPct > 0 });
               if (r.bossDpsPct != null && Math.abs(r.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(r.bossDpsPct)} Boss DPS`, good: r.bossDpsPct > 0 });
@@ -8333,6 +8448,10 @@
               const sockBadge = r.needsArtificerOrb
                 ? `<span class="pill pill-amber pill-xs">Needs Artificer's Orb</span>`
                 : (r.isEmptySocket ? `<span class="pill pill-green pill-xs">Empty Socket</span>` : "");
+              const px = formatExDivPrice(r.costEx, r.costDiv);
+              const gpe = r.gainPerExalt != null && Number.isFinite(Number(r.gainPerExalt))
+                ? Number(r.gainPerExalt)
+                : (px.costEx && px.costEx > 0 ? Number(r.compositeScore || 0) / px.costEx : null);
               return `<div class="advisor-row">
                 <div class="adv-row-main">
                   <div class="adv-row-head">
@@ -8340,17 +8459,22 @@
                     <b style="color:var(--gold-bright);">${escHtml(r.runeName)}</b>
                     <span class="pill pill-xs">${escHtml(r.augmentType || "Rune")}</span>
                     ${sockBadge}
+                    ${px.short ? `<span class="pill pill-brass pill-xs num" title="${escHtml(px.full)}">${escHtml(px.short)}</span>` : ""}
+                    ${gpe != null ? `<span class="dim num" style="font-size:10.5px;" title="Composite score gain per Exalted Orb">+${gpe.toFixed(2)} Score/Ex</span>` : ""}
                     <span class="dim" style="font-size:11.5px;">→ <b>${escHtml(r.slotName)}</b> (${escHtml(r.equippedName)}${r.replacesRune ? `, replacing ${escHtml(r.replacesRune)}` : ""})</span>
                   </div>
                   ${r.modSummary ? `<div class="adv-row-sub">${escHtml(r.modSummary)}</div>` : ""}
                   ${r.manaWarning ? `<div class="mana-warn-badge mt-8">${ico("warn")} ${escHtml(r.manaWarning)}</div>` : ""}
                   <div class="advisor-weights" style="margin-top:4px;">${chips.map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${escHtml(c.txt)}</span>`).join("")}</div>
                 </div>
-                <span class="pill pill-green pill-xs num">+${Number(r.compositeScore || 0).toFixed(1)}</span>
+                <div class="adv-row-btns" style="align-items:center;">
+                  <span class="pill pill-green pill-xs num">+${Number(r.compositeScore || 0).toFixed(1)}</span>
+                  ${r.tradeUrl ? `<a href="${escHtml(r.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>` : ""}
+                </div>
               </div>`;
             }).join("")}
           </div>
-        `;
+        ` : `<div class="subbox muted" style="text-align:center;">No Runes / Soul Cores within your current Max Budget filter — switch budget to <b>All</b> to see all recommendations.</div>`;
       } else {
         runesHtml = `<div class="subbox muted" style="text-align:center;">Equip gear with sockets (or scan with F6 + Ctrl+C) to see PoB2 Rune &amp; Soul Core swaps.</div>`;
       }
@@ -8359,9 +8483,13 @@
       if (pobAnointAdvisorLoadingKey && !pobAnointAdvisor) {
         anointsHtml = `<div class="subbox muted" style="text-align:center;">Ranking ~960 PoE 2 Liquid Emotion Amulet Anoints in Path of Building 2…</div>`;
       } else if (pobAnointAdvisor && Array.isArray(pobAnointAdvisor.recommendations) && pobAnointAdvisor.recommendations.length) {
-        anointsHtml = `
+        const filteredAnoints = pobAnointAdvisor.recommendations.filter(a => {
+          const px = formatExDivPrice(a.costEx, a.costDiv);
+          return matchesAdvisorBudget(px.costEx);
+        });
+        anointsHtml = filteredAnoints.length ? `
           <div class="anoint-adv-grid">
-            ${pobAnointAdvisor.recommendations.slice(0, 9).map((a, i) => {
+            ${filteredAnoints.slice(0, 9).map((a, i) => {
               const chips = [];
               if (Math.abs(a.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(a.clearDpsPct)} Clear DPS`, good: a.clearDpsPct > 0 });
               if (a.bossDpsPct != null && Math.abs(a.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(a.bossDpsPct)} Boss DPS`, good: a.bossDpsPct > 0 });
@@ -8369,19 +8497,32 @@
               if (Math.abs(a.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(a.worstMaxHitDelta)} Max Hit`, good: a.worstMaxHitDelta > 0 });
               const emotionChips = (a.recipe || []).map(renderEmotionChipHtml).join("");
               const manaWarn = isAnointManaWarning(a);
+              const px = formatExDivPrice(a.costEx, a.costDiv);
+              const gpe = a.gainPerExalt != null && Number.isFinite(Number(a.gainPerExalt))
+                ? Number(a.gainPerExalt)
+                : (px.costEx && px.costEx > 0 ? Number(a.compositeScore || 0) / px.costEx : null);
               return `<div class="anoint-adv-card" ${manaWarn ? 'style="border-color:var(--border-brass);"' : ""}>
                 <div class="advisor-slot-top">
                   <span class="advisor-rank">#${i + 1} ${escHtml(a.name)}</span>
-                  <button type="button" class="btn btn-sm btn-ghost locate-anoint-btn" data-anoint-id="${escHtml(String(a.nodeId || ""))}" data-anoint-name="${escHtml(a.name)}" title="Jump to notable on Passive Tree">Tree ↗</button>
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    ${a.tradeUrl ? `<a href="${escHtml(a.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="padding:2px 7px;font-size:10.5px;">Trade 2 ↗</a>` : ""}
+                    <button type="button" class="btn btn-sm btn-ghost locate-anoint-btn" data-anoint-id="${escHtml(String(a.nodeId || ""))}" data-anoint-name="${escHtml(a.name)}" title="Jump to notable on Passive Tree">Tree ↗</button>
+                  </div>
                 </div>
-                <div class="omen-emotion-chips" style="display:flex;flex-wrap:wrap;gap:4px;">${emotionChips}</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
+                  <div class="omen-emotion-chips" style="display:flex;flex-wrap:wrap;gap:4px;">${emotionChips}</div>
+                  ${(px.short || gpe != null) ? `<div style="display:flex;gap:5px;align-items:center;" class="num">
+                    ${px.short ? `<span class="pill pill-brass pill-xs" title="${escHtml(px.full)}">${escHtml(px.short)}</span>` : ""}
+                    ${gpe != null ? `<span class="dim" style="font-size:10px;" title="Composite score gain per Exalted Orb">+${gpe.toFixed(2)} Score/Ex</span>` : ""}
+                  </div>` : ""}
+                </div>
                 ${manaWarn ? `<div class="mana-warn-badge" title="${escHtml(manaWarn)}">${ico("warn")} ${escHtml(manaWarn)}</div>` : ""}
                 <div class="advisor-weights">${chips.map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${escHtml(c.txt)}</span>`).join("")}</div>
                 ${a.stats && a.stats.length ? `<div class="dim" style="font-size:10.5px;line-height:1.35;">${a.stats.slice(0, 3).map(s => escHtml(s)).join("<br>")}</div>` : ""}
               </div>`;
             }).join("")}
           </div>
-        `;
+        ` : `<div class="subbox muted" style="text-align:center;">No Amulet Anoints within your current Max Budget filter — switch budget to <b>All</b> to see all recommendations.</div>`;
       } else {
         anointsHtml = `<div class="subbox muted" style="text-align:center;">Click <b>Refresh</b> to rank PoE 2 Amulet Anoints for your live character.</div>`;
       }
@@ -8424,6 +8565,7 @@
       }
 
       bodyHtml = `${errBannerHtml}
+        ${renderAdvBudgetBar()}
         <div class="augments-sections">
           <div>
             <div class="aug-sub-hdr">
@@ -8447,15 +8589,29 @@
         </div>
       `;
     } else if (viewMode === "uniques") {
+      const uniqBudgetBar = `
+        <div class="adv-budget-bar">
+          <span class="dim" style="font-size:11px;font-weight:600;">Max Budget Filter:</span>
+          <div class="seg-group" role="group" aria-label="Unique advisor max budget">
+            ${[["all", "All"], ["10ex", "≤10 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["5div", "≤5 Div"]].map(([bk, bl]) =>
+              `<button type="button" class="seg-btn ${advisorMaxBudgetKey === bk ? "active" : ""}" data-adv-max-budget="${bk}">${bl}</button>`
+            ).join("")}
+          </div>
+        </div>
+      `;
       if (pobUniqueAdvisorLoadingKey && !pobUniqueAdvisor) {
         bodyHtml = `<div class="subbox muted" style="text-align:center;">Simulating PoE 2 uniques inside Path of Building 2 &amp; fetching live Exalted/Divine prices…</div>`;
       } else if (pobUniqueAdvisorError && !pobUniqueAdvisor) {
         bodyHtml = `<div class="subbox muted" style="text-align:center;">${escHtml(pobUniqueAdvisorError)}</div>`;
       } else if (pobUniqueAdvisor && pobUniqueAdvisor.recommendations && pobUniqueAdvisor.recommendations.length) {
-        bodyHtml = `${errBannerHtml}
-          <div class="dim" style="font-size:11px;margin-bottom:6px;">Evaluated <b>${pobUniqueAdvisor.evaluatedCount}</b> PoE 2 uniques in <b>${pobUniqueAdvisor.calcMs}ms</b> · <b>${pobUniqueAdvisor.upgradeCount}</b> real upgrades for your live character</div>
-          <div class="advisor-unique-grid">
-            ${pobUniqueAdvisor.recommendations.slice(0, 12).map(u => {
+        const filteredUniques = pobUniqueAdvisor.recommendations.filter(u => {
+          const px = formatExDivPrice(u.costEx ?? u.priceExalted, u.costDiv ?? u.priceDivine, u.priceDisplay);
+          return matchesAdvisorBudget(px.costEx);
+        });
+        bodyHtml = `${errBannerHtml}${uniqBudgetBar}
+          <div class="dim" style="font-size:11px;margin-bottom:6px;">Evaluated <b>${pobUniqueAdvisor.evaluatedCount}</b> PoE 2 uniques in <b>${pobUniqueAdvisor.calcMs}ms</b> · <b>${filteredUniques.length}</b> shown (${pobUniqueAdvisor.upgradeCount} upgrades)</div>
+          ${filteredUniques.length ? `<div class="advisor-unique-grid">
+            ${filteredUniques.slice(0, 12).map(u => {
               const deltas = [];
               if (Math.abs(u.clearDpsPct || 0) >= 0.1) deltas.push({ txt: `${fmtPobPct(u.clearDpsPct)} Clear DPS`, good: u.clearDpsPct > 0 });
               if (u.bossDpsPct != null && Math.abs(u.bossDpsPct) >= 0.1) deltas.push({ txt: `${fmtPobPct(u.bossDpsPct)} Boss DPS`, good: u.bossDpsPct > 0 });
@@ -8466,28 +8622,32 @@
               if (u.lightResDelta) deltas.push({ txt: `${fmtPobInt(u.lightResDelta)}% Light`, good: u.lightResDelta > 0 });
               if (u.lifeDelta) deltas.push({ txt: `${fmtPobInt(u.lifeDelta)} Life`, good: u.lifeDelta > 0 });
               if (Math.abs(u.moveSpeedDeltaPct || 0) >= 1) deltas.push({ txt: `${fmtPobInt(u.moveSpeedDeltaPct)}% MS`, good: u.moveSpeedDeltaPct > 0 });
+              const px = formatExDivPrice(u.costEx ?? u.priceExalted, u.costDiv ?? u.priceDivine, u.priceDisplay || "Check Trade");
+              const gpe = u.gainPerExalt != null && Number.isFinite(Number(u.gainPerExalt))
+                ? Number(u.gainPerExalt)
+                : (px.costEx && px.costEx > 0 && u.compositeScore != null ? Number(u.compositeScore) / px.costEx : null);
               return `<div class="advisor-unique-card">
                 <div class="adv-u-top">
                   <div style="min-width:0;flex:1;">
                     <div class="adv-u-title">
                       <span class="adv-u-name">${escHtml(u.name)}</span>
-                      <span class="pill ${u.priceExalted ? "pill-green" : ""} pill-xs num">${escHtml(u.priceDisplay || "Check Trade")}</span>
+                      <span class="pill ${px.costEx ? "pill-green" : ""} pill-xs num" title="${escHtml(px.full)}">${escHtml(px.short || u.priceDisplay || "Check Trade")}</span>
                     </div>
-                    <div class="dim" style="font-size:11px;">${escHtml(u.baseName)} → <b>${escHtml(u.slotName)}</b>${u.reqLevel ? ` · Req Lv ${u.reqLevel}` : ""}</div>
+                    <div class="dim" style="font-size:11px;">${escHtml(u.baseName)} → <b>${escHtml(u.slotName)}</b>${u.reqLevel ? ` · Req Lv ${u.reqLevel}` : ""}${gpe != null ? ` · <span class="num">+${gpe.toFixed(2)} Score/Ex</span>` : ""}</div>
                   </div>
                 </div>
                 <div class="adv-u-gain" style="color:${pobVerdictColor(u.verdict)};">${escHtml(String(u.verdict || "UPGRADE").replace(/_/g, " "))}</div>
                 <div class="advisor-weights">${deltas.slice(0, 6).map(d => `<span class="adv-chip ${d.good ? "chip-good" : "chip-bad"}">${escHtml(d.txt)}</span>`).join("")}</div>
                 <div class="advisor-actions">
-                  <a href="${escHtml(u.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Buy ${escHtml(u.name)} on Trade 2 ↗</a>
+                  ${u.tradeUrl ? `<a href="${escHtml(u.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Trade 2 ↗</a>` : ""}
                 </div>
               </div>`;
             }).join("")}
-          </div>
+          </div>` : `<div class="subbox muted" style="text-align:center;">No Uniques within your current Max Budget filter — switch budget to <b>All</b> to see all recommendations.</div>`}
         `;
       } else {
         const effLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
-        bodyHtml = `${errBannerHtml}<div class="subbox muted" style="text-align:center;">No Unique upgrades beat your current gear at Level ${effLvl} — focus on Weighted Rare upgrades!</div>`;
+        bodyHtml = `${errBannerHtml}${uniqBudgetBar}<div class="subbox muted" style="text-align:center;">No Unique upgrades beat your current gear at Level ${effLvl} — focus on Weighted Rare upgrades!</div>`;
       }
     } else {
       // Slot Upgrades (Top 3 cards by default + Show All Slots toggle!)
@@ -8526,7 +8686,7 @@
                   <div class="advisor-why">${escHtml(s.reason)}</div>
                   <div class="advisor-weights">${modChips}</div>
                   <div class="advisor-actions">
-                    <a href="${escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Trade 2 (${escHtml(TRADE_BUDGETS[budgetKey]?.label || "Any")}) ↗</a>
+                    <a href="${escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Trade 2 (${escHtml(parseBudgetSpec(budgetKey).label)}) ↗</a>
                     <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${escHtml(s.slotName)}" title="Open On-Demand PoB2 Market Scan for ${escHtml(s.slotName)}">Scan Market</button>
                   </div>
                 </div>`;
@@ -8585,9 +8745,23 @@
             <option value="dps" ${advMode === "dps" ? "selected" : ""}>Mode: Max DPS</option>
             <option value="survival" ${advMode === "survival" ? "selected" : ""}>Mode: Survival</option>
           </select>` : ""}
-          ${showBudgetSel ? `<select id="advBudgetSel" class="pob-cfg-select" aria-label="Trade budget cap">
-            ${Object.values(TRADE_BUDGETS).map(b => `<option value="${b.key}" ${budgetKey === b.key ? "selected" : ""}>Budget: ${escHtml(b.label)}</option>`).join("")}
-          </select>` : ""}
+          ${showBudgetSel ? (() => {
+            const bSpec = parseBudgetSpec(budgetKey);
+            const isPreset = Object.prototype.hasOwnProperty.call(TRADE_BUDGETS, budgetKey);
+            const curVal = bSpec.any ? "" : String(bSpec.amount);
+            const curUnit = bSpec.any ? "div" : (bSpec.currency === "divine" ? "div" : "ex");
+            return `<select id="advBudgetSel" class="pob-cfg-select" aria-label="Trade budget preset">
+              ${Object.values(TRADE_BUDGETS).map(b => `<option value="${b.key}" ${budgetKey === b.key ? "selected" : ""}>Budget: ${escHtml(b.label)}</option>`).join("")}
+              ${!isPreset ? `<option value="${escHtml(bSpec.key)}" selected>Budget: ${escHtml(bSpec.label)}</option>` : ""}
+            </select>
+            <div class="budget-custom-group ${!isPreset ? "is-custom" : ""}" title="Custom endgame budget (up to 500 Div)">
+              <input id="advBudgetNum" type="number" min="1" max="${curUnit === "div" ? 500 : 50000}" step="1" class="budget-num-input" value="${escHtml(curVal)}" placeholder="10" aria-label="Custom slot upgrade budget amount" />
+              <select id="advBudgetUnit" class="pob-cfg-select" style="padding:1px 4px;font-size:10.5px;" aria-label="Custom slot upgrade budget currency">
+                <option value="ex" ${curUnit === "ex" ? "selected" : ""}>Ex</option>
+                <option value="div" ${curUnit === "div" ? "selected" : ""}>Div</option>
+              </select>
+            </div>`;
+          })() : ""}
           ${showRefreshBtn ? `<button id="refreshPobAdvisorBtn" type="button" class="btn btn-sm" ${isAdvLoading ? "disabled" : ""}>${isAdvLoading ? "Calculating…" : "Refresh"}</button>` : ""}
         </div>
       </div>
@@ -8622,6 +8796,40 @@
     card.querySelectorAll("[data-mkt-budget]").forEach(btn => {
       btn.onclick = () => {
         marketScanBudget = btn.dataset.mktBudget;
+        renderUpgradeAdvisor(computeGearSummary());
+      };
+    });
+    const applyCustomMktBudget = () => {
+      const nEl = document.getElementById("mktBudgetNum");
+      const uEl = document.getElementById("mktBudgetUnit");
+      if (!nEl || !uEl) return;
+      const rawN = parseInt(nEl.value, 10);
+      const unit = uEl.value === "div" ? "div" : "ex";
+      if (!Number.isFinite(rawN) || rawN <= 0) {
+        marketScanBudget = "any";
+      } else {
+        const clamped = Math.max(1, Math.min(unit === "div" ? 500 : 50000, rawN));
+        marketScanBudget = `${clamped}${unit}`;
+      }
+      renderUpgradeAdvisor(computeGearSummary());
+    };
+    const mktBudgetNumEl = document.getElementById("mktBudgetNum");
+    const mktBudgetUnitEl = document.getElementById("mktBudgetUnit");
+    if (mktBudgetNumEl) {
+      mktBudgetNumEl.onchange = applyCustomMktBudget;
+      mktBudgetNumEl.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); applyCustomMktBudget(); } };
+    }
+    if (mktBudgetUnitEl) {
+      mktBudgetUnitEl.onchange = () => {
+        if (mktBudgetNumEl) {
+          mktBudgetNumEl.max = mktBudgetUnitEl.value === "div" ? "500" : "50000";
+          if (parseInt(mktBudgetNumEl.value, 10) > 0) applyCustomMktBudget();
+        }
+      };
+    }
+    card.querySelectorAll("[data-adv-max-budget]").forEach(btn => {
+      btn.onclick = () => {
+        advisorMaxBudgetKey = btn.dataset.advMaxBudget || "all";
         renderUpgradeAdvisor(computeGearSummary());
       };
     });
@@ -8706,6 +8914,7 @@
       modeSel.onchange = () => {
         state.advisorMode = modeSel.value;
         saveState();
+        treeTopAnointCache = null;
         if (viewMode === "market") { renderUpgradeAdvisor(computeGearSummary()); return; }
         if (viewMode === "augments") { ensurePobRuneAdvisor(true); ensurePobAnointAdvisor(true); }
         else ensurePobSlotAdvisor(true);
@@ -8720,6 +8929,33 @@
         saveState();
         ensurePobSlotAdvisor(true);
         if (selectedPaperdollSlot) fetchSlotWeightsForInspector(selectedPaperdollSlot);
+      };
+    }
+    const applyCustomAdvBudget = () => {
+      const nEl = document.getElementById("advBudgetNum");
+      const uEl = document.getElementById("advBudgetUnit");
+      if (!nEl || !uEl) return;
+      const rawN = parseInt(nEl.value, 10);
+      const unit = uEl.value === "div" ? "div" : "ex";
+      state.tradeBudget = (!Number.isFinite(rawN) || rawN <= 0)
+        ? "any"
+        : `${Math.max(1, Math.min(unit === "div" ? 500 : 50000, rawN))}${unit}`;
+      saveState();
+      ensurePobSlotAdvisor(true);
+      if (selectedPaperdollSlot) fetchSlotWeightsForInspector(selectedPaperdollSlot);
+    };
+    const advBudgetNumEl = document.getElementById("advBudgetNum");
+    const advBudgetUnitEl = document.getElementById("advBudgetUnit");
+    if (advBudgetNumEl) {
+      advBudgetNumEl.onchange = applyCustomAdvBudget;
+      advBudgetNumEl.onkeydown = (ev) => { if (ev.key === "Enter") { ev.preventDefault(); applyCustomAdvBudget(); } };
+    }
+    if (advBudgetUnitEl) {
+      advBudgetUnitEl.onchange = () => {
+        if (advBudgetNumEl) {
+          advBudgetNumEl.max = advBudgetUnitEl.value === "div" ? "500" : "50000";
+          if (parseInt(advBudgetNumEl.value, 10) > 0) applyCustomAdvBudget();
+        }
       };
     }
     card.querySelectorAll(".locate-anoint-btn").forEach(btn => {
@@ -9144,7 +9380,7 @@
       if (cmpBtn && tgtItem.raw) {
         cmpBtn.onclick = () => {
           state.inspectorTab = "compare";
-          evaluateItemText(tgtItem.raw);
+          evaluateItemText(tgtItem.raw, tgtItem.slotName || slotKey || null);
         };
       }
       const shopBtn = document.getElementById("shopTargetSlotBtn");
@@ -9435,7 +9671,7 @@
             <span class="dim num" style="font-size:11px;">${escHtml(contribTxt)}</span>
           </div>
           ${chips ? `<div class="advisor-weights">${chips}</div>` : ""}
-          ${tradeUrl ? `<a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="btn btn-brass poe-trade-cta" style="text-decoration:none;text-align:center;">FIND WEIGHTED ${escHtml(slotLbl.toUpperCase())} UPGRADE (${escHtml(TRADE_BUDGETS[budgetKey]?.label || "Any")}) ↗</a>` : ""}
+          ${tradeUrl ? `<a href="${escHtml(tradeUrl)}" target="_blank" rel="noopener" class="btn btn-brass poe-trade-cta" style="text-decoration:none;text-align:center;">FIND WEIGHTED ${escHtml(slotLbl.toUpperCase())} UPGRADE (${escHtml(parseBudgetSpec(budgetKey).label)}) ↗</a>` : ""}
         </div>
       `;
     }
@@ -9965,45 +10201,76 @@
       }
     }
 
-    // 2. Craft Strategy Leaderboard
+    // 2. Craft Strategy Leaderboard (with EV/Ex | Raw EV | Hit% sort, Div+Ex cost, and hover/expand priceBreakdown!)
+    const actionSort = craftLabUi.actionSort || "ev";
     const actions = Array.isArray(d.actions) ? [...d.actions] : [];
-    actions.sort((a, b) => (Number(b.evScore || 0) - Number(a.evScore || 0)));
+    if (actionSort === "ev_ex") {
+      actions.sort((a, b) => Number(b.evPerExalt ?? -1e9) - Number(a.evPerExalt ?? -1e9) || Number(b.evScore || 0) - Number(a.evScore || 0));
+    } else if (actionSort === "hit") {
+      actions.sort((a, b) => Number(b.hitChancePct || 0) - Number(a.hitChancePct || 0) || Number(b.evScore || 0) - Number(a.evScore || 0));
+    } else {
+      actions.sort((a, b) => Number(b.evScore || 0) - Number(a.evScore || 0));
+    }
     const leaderboardHtml = actions.length ? `
       <div class="mt-8">
-        <div class="subbox-hdr" style="margin-bottom:5px;">
-          <b style="font-size:11.5px;color:var(--gold-bright);">PoB2 Craft Strategy Leaderboard</b>
-          <span class="dim" style="font-size:10.5px;">Sorted by Expected Value (${actions.length} strategies)</span>
+        <div class="subbox-hdr" style="margin-bottom:5px;flex-wrap:wrap;gap:6px;">
+          <b style="font-size:11.5px;color:var(--gold-bright);">PoB2 Craft Strategy Leaderboard (${actions.length})</b>
+          <div class="seg-group" role="group" aria-label="Sort Craft Strategies">
+            <button type="button" class="seg-btn ${actionSort === "ev_ex" ? "active" : ""}" data-cact-sort="ev_ex" style="padding:1px 7px;font-size:10px;">EV/Ex</button>
+            <button type="button" class="seg-btn ${actionSort === "ev" ? "active" : ""}" data-cact-sort="ev" style="padding:1px 7px;font-size:10px;">Raw EV</button>
+            <button type="button" class="seg-btn ${actionSort === "hit" ? "active" : ""}" data-cact-sort="hit" style="padding:1px 7px;font-size:10px;">Hit%</button>
+          </div>
         </div>
-        <div class="craft-leaderboard" style="max-height:230px;overflow-y:auto;">
-          <div style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 48px 56px 56px;gap:6px;padding:2px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);">
+        <div class="craft-leaderboard" style="max-height:260px;overflow-y:auto;">
+          <div style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 46px 64px 56px;gap:6px;padding:2px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);">
             <span>Action</span><span style="text-align:right;">E[ΔDPS]</span><span style="text-align:right;">E[ΔeHP]</span><span style="text-align:right;">Hit %</span><span style="text-align:right;">Cost</span><span style="text-align:right;">EV/Ex</span>
           </div>
           ${actions.map((act, idx) => {
-            const topTip = (Array.isArray(act.topHits) && act.topHits.length)
+            const actKey = String(act.id || act.name || idx);
+            const isExp = craftLabUi.expandedActionId === actKey;
+            const breakdownLines = Array.isArray(act.priceBreakdown)
+              ? act.priceBreakdown.map(String)
+              : (act.priceBreakdown && typeof act.priceBreakdown === "object"
+                ? Object.entries(act.priceBreakdown).map(([k, v]) => `${k}: ${v}`)
+                : []);
+            const hitsSummary = (Array.isArray(act.topHits) && act.topHits.length)
               ? act.topHits.slice(0, 3).map(h => `${h.text} (${fmtPobPct(h.deltaDpsPct)} DPS, ${Number(h.oddsPct || 0).toFixed(1)}%)`).join(" | ")
               : (act.warning || "");
-            const costTxt = act.costEx != null ? `${Number(act.costEx).toFixed(act.costEx >= 10 ? 0 : 1)} Ex` : "—";
+            const px = formatExDivPrice(act.costEx, act.costDiv);
+            const costTxt = px.short || "—";
+            const tipParts = [];
+            if (px.full) tipParts.push(`Cost: ${px.full}`);
+            if (breakdownLines.length) tipParts.push(`Breakdown: ${breakdownLines.join(" + ")}`);
+            if (hitsSummary) tipParts.push(`Top Hits: ${hitsSummary}`);
+            const rowTip = tipParts.join(" — ");
             const evExTxt = act.evPerExalt != null ? `${act.evPerExalt >= 0 ? "+" : ""}${Number(act.evPerExalt).toFixed(2)}` : "—";
-            return `<div class="craft-action-row ${idx === 0 ? "is-best" : (act.brickWarning ? "is-brick" : "")}" style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 48px 56px 56px;gap:6px;align-items:center;" title="${escHtml(topTip)}">
+            const hasDetail = breakdownLines.length > 0 || (Array.isArray(act.topHits) && act.topHits.length > 0);
+            return `<div class="craft-action-row ${idx === 0 ? "is-best" : (act.brickWarning ? "is-brick" : "")}" data-cact-id="${escHtml(actKey)}" style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 46px 64px 56px;gap:6px;align-items:center;cursor:${hasDetail ? "pointer" : "default"};" title="${escHtml(rowTip)}">
               <div style="min-width:0;">
-                <div style="font-weight:600;color:${idx === 0 ? "var(--gold-bright)" : "var(--text)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${idx === 0 ? `${ico("star")} ` : ""}${escHtml(act.name)}</div>
+                <div style="font-weight:600;color:${idx === 0 ? "var(--gold-bright)" : "var(--text)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${idx === 0 ? `${ico("star")} ` : ""}${escHtml(act.name)}${hasDetail ? ` <span class="dim" style="font-size:9.5px;">${isExp ? "▴" : "▾"}</span>` : ""}</div>
                 ${act.warning ? `<div class="dim" style="font-size:9.5px;color:${act.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(act.warning)}</div>` : ""}
               </div>
               <span class="num" style="text-align:right;font-weight:600;color:${act.evDpsPct > 0.05 ? "#48a870" : (act.evDpsPct < -0.05 ? "#c94a4a" : "var(--text-2)")};">${fmtPobPct(act.evDpsPct)}</span>
               <span class="num" style="text-align:right;color:${act.evEhpPct > 0.05 ? "#5b9ee6" : (act.evEhpPct < -0.05 ? "#c94a4a" : "var(--text-2)")};">${fmtPobPct(act.evEhpPct)}</span>
               <span class="num" style="text-align:right;color:var(--text-2);">${Math.round(Number(act.hitChancePct || 0))}%</span>
-              <span class="num" style="text-align:right;color:var(--gold);">${escHtml(costTxt)}</span>
+              <span class="num" style="text-align:right;color:var(--gold);" title="${escHtml(px.full || "")}">${escHtml(costTxt)}</span>
               <span class="num" style="text-align:right;font-weight:600;color:${(act.evPerExalt || 0) > 0 ? "#34d399" : "var(--muted)"};">${escHtml(evExTxt)}</span>
-            </div>`;
+            </div>
+            ${isExp && hasDetail ? `<div class="craft-action-detail">
+              ${breakdownLines.length ? `<div><b style="color:var(--gold-bright);">Cost Breakdown:</b> ${escHtml(breakdownLines.join(" · "))}${px.full ? ` <span class="dim num">(Total: ${escHtml(px.full)})</span>` : ""}</div>` : ""}
+              ${Array.isArray(act.topHits) && act.topHits.length ? `<div><b style="color:#8bbef0;">Top Hits:</b> ${act.topHits.slice(0, 3).map(h => `${escHtml(h.text)} <span class="num">(${fmtPobPct(h.deltaDpsPct)} DPS, ${Number(h.oddsPct || 0).toFixed(1)}%)</span>`).join(" · ")}</div>` : ""}
+            </div>` : ""}`;
           }).join("")}
         </div>
       </div>
     ` : "";
 
-    // 3. Interactive "What Can Still Roll?" Pool Explorer
+    // 3. Interactive "What Can Still Roll?" Pool Explorer (incl. Essences, Bloodvials & Jewel Liquid Emotions!)
     const allGroups = Array.isArray(d.groups) ? d.groups : [];
     const corruptedGroups = Array.isArray(d.corruptedPool) ? d.corruptedPool : [];
     const essences = Array.isArray(d.essences) ? d.essences : [];
+    const bloodvials = Array.isArray(d.bloodvials) ? d.bloodvials : [];
+    const emotions = Array.isArray(d.emotions) ? d.emotions : [];
     const existingTagSet = new Set((d.existingModTags || []).map(t => String(t).toLowerCase()));
 
     const pCnt = allGroups.filter(g => g.kind === "Prefix" && g.pool === "normal").length;
@@ -10029,19 +10296,62 @@
 
     let explorerBodyHtml = "";
     if (poolFilter === "essence") {
-      explorerBodyHtml = essences.length ? essences.map(es => `
-        <div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
+      explorerBodyHtml = essences.length ? essences.map(es => {
+        const px = formatExDivPrice(es.costEx, es.costDiv);
+        return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
           <div style="min-width:0;flex:1;">
             <b style="color:var(--gold-bright);">${escHtml(es.name || "Essence")}</b>
             <div class="dim" style="font-size:10.5px;">${escHtml(es.modText || es.text || "")}</div>
           </div>
           <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
             ${es.evDpsPct != null ? `<span class="pill ${es.evDpsPct >= 0 ? "pill-green" : "pill-red"} pill-xs num">${fmtPobPct(es.evDpsPct)} DPS</span>` : ""}
-            ${es.costEx != null ? `<span class="pill pill-amber pill-xs num">${Number(es.costEx).toFixed(1)} Ex</span>` : ""}
+            ${px.short ? `<span class="pill pill-amber pill-xs num" title="${escHtml(px.full)}">${escHtml(px.short)}</span>` : ""}
             <button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${escHtml(es.modId || "")}" data-mod-text="${escHtml(es.modText || es.text || "")}">Preview Slam</button>
           </div>
-        </div>
-      `).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;">No eligible Essences for this item state.</div>`;
+        </div>`;
+      }).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;">No eligible Essences for this item state.</div>`;
+    } else if (poolFilter === "emotions") {
+      explorerBodyHtml = emotions.length ? emotions.map(em => {
+        const px = formatExDivPrice(em.costEx, em.costDiv);
+        const dpsP = em.deltaDpsPct != null ? em.deltaDpsPct : em.evDpsPct;
+        const ehpP = em.deltaEhpPct != null ? em.deltaEhpPct : em.evEhpPct;
+        return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              ${renderEmotionChipHtml(em.name || "Emotion")}
+              ${em.kind ? `<span class="pill pill-xs">${escHtml(em.kind)}</span>` : ""}
+              ${em.tierLevel ? `<span class="dim num" style="font-size:10px;">ilvl ${em.tierLevel}</span>` : ""}
+            </div>
+            <div class="dim" style="font-size:10.5px;margin-top:3px;">${escHtml(em.modText || em.text || "")}</div>
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            ${dpsP != null && Math.abs(dpsP) >= 0.05 ? `<span class="pill ${dpsP >= 0 ? "pill-green" : "pill-red"} pill-xs num">${fmtPobPct(dpsP)} DPS</span>` : ""}
+            ${ehpP != null && Math.abs(ehpP) >= 0.05 ? `<span class="pill ${ehpP >= 0 ? "pill-blue" : "pill-red"} pill-xs num">${fmtPobPct(ehpP)} eHP</span>` : ""}
+            ${px.short ? `<span class="pill pill-amber pill-xs num" title="${escHtml(px.full)}">${escHtml(px.short)}</span>` : ""}
+            ${em.modId || em.modText ? `<button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${escHtml(em.modId || "")}" data-mod-text="${escHtml(em.modText || em.text || "")}">Preview Slam</button>` : ""}
+          </div>
+        </div>`;
+      }).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;">No Jewel Liquid Emotions available for this item state.</div>`;
+    } else if (poolFilter === "bloodvials") {
+      explorerBodyHtml = bloodvials.length ? bloodvials.map(bv => {
+        const px = formatExDivPrice(bv.costEx, bv.costDiv);
+        const topH = Array.isArray(bv.topHits) && bv.topHits[0] ? bv.topHits[0] : null;
+        return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
+          <div style="min-width:0;flex:1;">
+            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+              <b style="color:var(--crimson-bright);">${escHtml(bv.name || "Bloodvial")}</b>
+              ${bv.poolSize ? `<span class="dim num" style="font-size:10px;">${bv.poolSize} mods · ${Math.round(Number(bv.hitChancePct || 0))}% hit</span>` : ""}
+            </div>
+            ${topH ? `<div class="dim" style="font-size:10.5px;margin-top:2px;">Top Hit: ${escHtml(topH.text || "")} (${fmtPobPct(topH.deltaDpsPct)} DPS, ${Number(topH.oddsPct || 0).toFixed(1)}%)</div>` : ""}
+          </div>
+          <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            ${bv.evDpsPct != null && Math.abs(bv.evDpsPct) >= 0.05 ? `<span class="pill ${bv.evDpsPct >= 0 ? "pill-green" : "pill-red"} pill-xs num">E[Δ] ${fmtPobPct(bv.evDpsPct)} DPS</span>` : ""}
+            ${bv.evEhpPct != null && Math.abs(bv.evEhpPct) >= 0.05 ? `<span class="pill ${bv.evEhpPct >= 0 ? "pill-blue" : "pill-red"} pill-xs num">${fmtPobPct(bv.evEhpPct)} eHP</span>` : ""}
+            ${px.short ? `<span class="pill pill-amber pill-xs num" title="${escHtml(px.full)}">${escHtml(px.short)}</span>` : ""}
+            ${topH && (topH.modId || topH.text) ? `<button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${escHtml(topH.modId || "")}" data-mod-text="${escHtml(topH.text || "")}">Preview Top</button>` : ""}
+          </div>
+        </div>`;
+      }).join("") : `<div class="dim" style="font-size:11.5px;padding:8px;">No eligible Bloodvials for this item state.</div>`;
     } else {
       let rows = poolFilter === "corrupted" ? [...corruptedGroups] : [...allGroups];
       if (poolFilter === "prefix") rows = rows.filter(g => g.kind === "Prefix" && g.pool === "normal");
@@ -10136,6 +10446,8 @@
           <button type="button" class="seg-btn ${poolFilter === "suffix" ? "active" : ""}" data-cpool="suffix">Suffix (${sCnt})</button>
           ${desCnt ? `<button type="button" class="seg-btn ${poolFilter === "desecrated" ? "active" : ""}" data-cpool="desecrated">Desecrated (${desCnt})</button>` : ""}
           ${bmCnt ? `<button type="button" class="seg-btn ${poolFilter === "bloodmarked" ? "active" : ""}" data-cpool="bloodmarked">Bloodmarked (${bmCnt})</button>` : ""}
+          ${bloodvials.length ? `<button type="button" class="seg-btn ${poolFilter === "bloodvials" ? "active" : ""}" data-cpool="bloodvials">Bloodvials (${bloodvials.length})</button>` : ""}
+          ${emotions.length ? `<button type="button" class="seg-btn ${poolFilter === "emotions" ? "active" : ""}" data-cpool="emotions">Emotions (${emotions.length})</button>` : ""}
           ${essences.length ? `<button type="button" class="seg-btn ${poolFilter === "essence" ? "active" : ""}" data-cpool="essence">Essence (${essences.length})</button>` : ""}
           ${corruptedGroups.length ? `<button type="button" class="seg-btn ${poolFilter === "corrupted" ? "active" : ""}" data-cpool="corrupted">Corrupted (${corruptedGroups.length})</button>` : ""}
         </div>
@@ -10159,6 +10471,16 @@
     if (ilvlSel) ilvlSel.onchange = () => { craftLabUi.minIlvl = Number(ilvlSel.value) || 0; renderCraftLabPane(); };
     const sortSel = document.getElementById("craftSortSel");
     if (sortSel) sortSel.onchange = () => { craftLabUi.sort = sortSel.value || "impact"; renderCraftLabPane(); };
+    root.querySelectorAll("[data-cact-sort]").forEach(b => {
+      b.onclick = () => { craftLabUi.actionSort = b.dataset.cactSort || "ev"; renderCraftLabPane(); };
+    });
+    root.querySelectorAll("[data-cact-id]").forEach(row => {
+      row.onclick = () => {
+        const k = row.dataset.cactId || "";
+        craftLabUi.expandedActionId = craftLabUi.expandedActionId === k ? "" : k;
+        renderCraftLabPane();
+      };
+    });
     root.querySelectorAll("[data-cpool]").forEach(b => {
       b.onclick = () => { craftLabUi.pool = b.dataset.cpool; renderCraftLabPane(); };
     });
@@ -10275,13 +10597,14 @@
     } catch (_) {}
   }
 
-  async function fetchPobCompareAsync(item, notifyToast = true) {
+  async function fetchPobCompareAsync(item, notifyToast = true, slotNameOverride = null) {
     if (!isLocalBridge || !item || !item.raw) return;
+    const reqSlotName = slotNameOverride ? (toPobSlotName(slotNameOverride) || String(slotNameOverride).trim()) : null;
     try {
       const res = await (await apiFetch("/api/calc/compare", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText: item.raw })
+        body: JSON.stringify(reqSlotName ? { rawText: item.raw, slotName: reqSlotName } : { rawText: item.raw })
       })).json();
       // CRITICAL-3 fix: accept structured responses with parsedItem even when cmp.error is set (e.g. Shield vs 2H Crossbow or Jewel!)
       if (!res || res.booting) return;
@@ -10306,10 +10629,17 @@
       if (res.price) state.lastEvaluated.price = res.price;
 
       const best = cmp.best;
-      // MEDIUM-1 fix: align active slot tab to cmp.best.slotName so headline, deltas, warnings, and Fair Compare agree!
-      if (best && !item._equippedSlotKey && Array.isArray(cmp.allSlots) && cmp.allSlots.length) {
-        const bestIdx = cmp.allSlots.findIndex(s => s && s.slotName === best.slotName);
-        if (bestIdx >= 0) pobInspectorSlotIdx = bestIdx;
+      // Align active slot tab to explicit reqSlotName (e.g. Compare Target Ring 2 / Jewel) or cmp.best.slotName!
+      if (!item._equippedSlotKey && Array.isArray(cmp.allSlots) && cmp.allSlots.length) {
+        let targetIdx = -1;
+        if (reqSlotName) {
+          const wantNorm = normalizePobSlotKeyForMatch(reqSlotName);
+          targetIdx = cmp.allSlots.findIndex(s => s && normalizePobSlotKeyForMatch(s.slotName) === wantNorm);
+        }
+        if (targetIdx < 0 && best) {
+          targetIdx = cmp.allSlots.findIndex(s => s && s.slotName === best.slotName);
+        }
+        if (targetIdx >= 0) pobInspectorSlotIdx = targetIdx;
       }
       if (best && !item._equippedSlotKey) {
         const fc = (cmp.fairCompare && cmp.fairCompare.slotName === best.slotName && cmp.fairCompare.delta)
@@ -10379,16 +10709,15 @@
       }
       saveState();
       renderGear();
-      updateTreeLiveBanner();
       syncHud();
     } catch (_) {}
   }
 
-  function evaluateItemText(raw) {
-    return evaluateItem(raw, true);
+  function evaluateItemText(raw, targetSlotName = null) {
+    return evaluateItem(raw, true, targetSlotName);
   }
 
-  function evaluateItem(raw, fromClip = false) {
+  function evaluateItem(raw, fromClip = false, targetSlotName = null) {
     const item = parsePoE2Item(raw);
     if (!item) return;
     pobInspectorSlotIdx = 0;
@@ -10579,12 +10908,12 @@
     }
 
     item.headline = headline; item.detail = detail; item.verdictColor = color;
-    saveState(); renderGear(); updateTreeLiveBanner(); syncHud();
+    saveState(); renderGear(); syncHud();
     if (isNonEquippableSpecial) {
       if (fromClip) showToast(headline);
       fetchPriceAsync(item);
     } else if (isLocalBridge) {
-      fetchPobCompareAsync(item, fromClip);
+      fetchPobCompareAsync(item, fromClip, targetSlotName);
     } else if (fromClip) {
       showToast(headline);
     }
@@ -10692,7 +11021,7 @@
     item.verdictColor = "#34d399";
     state.lastEvaluated = item;
     lastItemAlertUntil = Date.now() + 7000;
-    saveState(); renderGear(); updateTreeLiveBanner(); syncHud(); schedulePobResync(250);
+    saveState(); renderGear(); syncHud(); schedulePobResync(250);
   }
 
   function importRecentLoadout(onlyMissing = false) {
@@ -11023,6 +11352,23 @@
     return lo.startsWith("spectre:") || lo === "bind spectre" || lo === "raise spectre";
   }
 
+  function isActiveMinionSkillNameGlobal(nm, meta = null) {
+    const lo = String(nm || "").trim().toLowerCase();
+    if (!lo || /^cast on\b/.test(lo)) return false;
+    if (isSpectreSkillNameGlobal(lo)) return true;
+    if (/\b(skeleton|skeletal|spectre|zombie|raging spirits?|golem|companion|unearth|wolf pack|cackling companions?|demon magus)\b/i.test(lo)) return true;
+    return Boolean(meta && /\bminion\b/i.test(meta.tags || "") && !/\bmeta\b|\btrigger\b/i.test(meta.tags || ""));
+  }
+
+  function isCountableSkillNameGlobal(nm, lead = null, meta = null) {
+    const lo = String(nm || "").trim().toLowerCase();
+    if (!lo || /^cast on\b/.test(lo)) return false;
+    if (isActiveMinionSkillNameGlobal(lo, meta)) return true;
+    if (lead && lead.skillMinion) return true;
+    if (/\b(totem|ballista|dark effigy|mortar cannon)\b/i.test(lo)) return true;
+    return Boolean(meta && /\b(minion|totem)\b/i.test(meta.tags || "") && !/\bmeta\b|\btrigger\b/i.test(meta.tags || ""));
+  }
+
   function canonicalSkillKeyGlobal(nm) {
     const lo = String(nm || "").trim().toLowerCase().replace(/\s+/g, " ");
     if (!lo) return "";
@@ -11198,31 +11544,22 @@
   function renderPobSkillsManager(forceRender = false) {
     const body = document.getElementById("pobSkillsBody");
     const pill = document.getElementById("pobSkillsStatusPill");
-    const autoBadge = document.getElementById("skillsAutoSyncBadge");
+    const pillTxt = document.getElementById("pobSkillsStatusText");
     const hint = document.getElementById("pobSkillsSummaryHint");
     if (!body) return;
 
     const groups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [];
     const syncSkillsStatusPill = () => {
       if (pill) {
-        if (pobSkillsFreshScan) {
-          pill.className = "pill pill-amber pill-xs";
-          pill.textContent = "Ready to Scan Real Gems";
-        } else if (pobSkillsCustomActive) {
-          pill.className = "pill pill-blue pill-xs";
-          pill.textContent = "Custom Real Gems Active";
-        } else {
-          pill.className = "pill pill-green pill-xs";
-          pill.textContent = "Synced from Build";
-        }
-      }
-      if (autoBadge) {
-        if (pobSkillsLoading) {
-          autoBadge.className = "pill pill-amber pill-xs";
-          autoBadge.textContent = "Syncing…";
-        } else {
-          autoBadge.className = "pill pill-green pill-xs";
-          autoBadge.textContent = "Auto-synced";
+        const ready = !!(pobEngineStatus && pobEngineStatus.ready);
+        pill.classList.toggle("is-on", ready && !pobSkillsLoading && !pobSkillsFreshScan);
+        pill.classList.toggle("is-off", !ready);
+        if (pillTxt) {
+          if (!ready) pillTxt.textContent = "PoB2 Booting";
+          else if (pobSkillsLoading) pillTxt.textContent = "Syncing…";
+          else if (pobSkillsFreshScan) pillTxt.textContent = "Ready to Scan";
+          else if (pobSkillsCustomActive) pillTxt.textContent = "Custom · PoB2 Live";
+          else pillTxt.textContent = "PoB2 Live";
         }
       }
     };
@@ -11242,9 +11579,11 @@
       return;
     }
 
-    // Sync sleek glass header Clear All / Reset to Guide buttons
+    // Sync sleek glass header Clear All / Contextual Reset button
     const hdrClearBtn = document.getElementById("clearScanSkillsBtn");
     const hdrResetBtn = document.getElementById("resetPobSkillsBtn");
+    const hasImpNow = Boolean(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const hasGuideNow = hasActiveGuidePack() || isArcMercBuild();
     if (hdrClearBtn) {
       hdrClearBtn.disabled = !!pobSkillsLoading;
       hdrClearBtn.onclick = (e) => {
@@ -11257,9 +11596,20 @@
       };
     }
     if (hdrResetBtn) {
+      const resetLbl = hasImpNow ? "Reset to Imported" : (hasGuideNow ? "Reset to Guide" : "Clear Skills");
       hdrResetBtn.style.display = (pobSkillsCustomActive || pobSkillsFreshScan) ? "inline-flex" : "none";
+      if (hdrResetBtn.dataset.confirming !== "1") hdrResetBtn.textContent = resetLbl;
+      hdrResetBtn.title = hasImpNow
+        ? "Revert custom skill edits back to your imported character build"
+        : (hasGuideNow ? "Revert custom skill edits back to the active Guide Pack" : "Clear custom skills");
       hdrResetBtn.disabled = !!pobSkillsLoading;
-      hdrResetBtn.onclick = (e) => confirmTwice(e.currentTarget, "Reset to Guide", () => postPobSkills({ reset: true }, "Reset skills to guide build"));
+      hdrResetBtn.onclick = (e) => confirmTwice(e.currentTarget, resetLbl, () => {
+        if (!hasImpNow && !hasGuideNow) {
+          postPobSkills({ clearForScan: true }, "Cleared custom skills");
+        } else {
+          postPobSkills({ reset: true }, hasImpNow ? "Reset skills to imported build" : "Reset skills to guide build");
+        }
+      });
     }
 
     if (!pobEngineStatus.ready && !groups.length) {
@@ -11591,26 +11941,21 @@
       return `<span class="poe2-sup-tier ${isLate ? "late" : ""}" title="${isLate ? `Tier ${meta.tier} Uncut Support Gem (drops late Act 4 / Endgame)` : `Uncut Support Gem Tier ${meta.tier}`}">T${meta.tier}</span>`;
     };
 
-    // Real Mana/s Header Strip HTML
+    // Real Mana/s Header Strip HTML (ONLY show Elemental Armament swap button when character actually has Elemental Armament equipped!)
     let manaHeaderHtml = "";
     if (manaInfo && (manaInfo.burn > 0 || manaInfo.rec > 0)) {
       const isOom = manaInfo.burn > 0 && manaInfo.net < 0;
       const netSigned = `${manaInfo.net >= 0 ? "+" : ""}${manaInfo.net.toFixed(1)}/s`;
       const swapTargetTier = curLvl >= 45 ? "Efficiency II" : "Efficiency I";
       const swapPctLbl = curLvl >= 45 ? "-40%" : "-30%";
-      const showSwapBtn = isOom && !hasEff2 && (!hasEff1 || curLvl >= 45);
-      const swapBtnText = hasEff1 && curLvl >= 45
+      const showEleSwapBtn = isOom && hasEleArm && !hasEff2;
+      const showEffUpgradeBtn = isOom && hasEff1 && !hasEff2 && curLvl >= 45;
+      const swapBtnText = showEffUpgradeBtn
         ? `Upgrade Efficiency I → Efficiency II (-40%)`
-        : (hasEleArm
-          ? `Swap Ele Armament → ${swapTargetTier} (${swapPctLbl})`
-          : (clearGems.length < 6 ? `Socket ${swapTargetTier} (${swapPctLbl})` : `Choose Support for ${swapTargetTier}`));
-      const swapBtnTip = hasEff1 && curLvl >= 45
+        : `Swap Ele Armament → ${swapTargetTier} (${swapPctLbl})`;
+      const swapBtnTip = showEffUpgradeBtn
         ? `Upgrades Efficiency I to Efficiency II (-40% cost) on ${clearNameForMana}`
-        : (hasEleArm
-          ? `Replaces Elemental Armament in-place on ${clearNameForMana} (never pushes an extra socket!)`
-          : (clearGems.length < 6
-            ? `Links ${swapTargetTier} (${swapPctLbl} cost) onto ${clearNameForMana}`
-            : `${clearNameForMana} already has 5 supports linked — opens the row so you can choose which support to swap`));
+        : `Replaces Elemental Armament in-place on ${clearNameForMana} (never pushes an extra socket!)`;
       manaHeaderHtml = `
         <div class="poe2-mana-header-strip ${isOom ? "mana-oom" : "mana-ok"}">
           <div>
@@ -11621,13 +11966,31 @@
             <span class="pill ${isOom ? "pill-red" : "pill-green"} pill-xs num" style="margin-left:6px;">Net ${netSigned}</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            ${showSwapBtn ? `<button id="swapEffQuickBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTargetTier)}" title="${escHtml(swapBtnTip)}">${escHtml(swapBtnText)}</button>` : ""}
-            ${isOom && curLvl >= 45 && !hasEff1 && !hasEff2 ? `<button type="button" class="btn btn-sm pg-swap-eff" data-tier="Efficiency I">Efficiency I (-30%)</button>` : ""}
+            ${(showEleSwapBtn || showEffUpgradeBtn) ? `<button id="swapEffQuickBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTargetTier)}" title="${escHtml(swapBtnTip)}">${escHtml(swapBtnText)}</button>` : ""}
             ${isOom && clarityTarget.idx >= 0 && !clarityTarget.hasClarityAnywhere && spiritFree >= 10 ? `<button type="button" class="btn btn-sm pg-mana-quick" data-gi="${clarityTarget.idx}" data-gname="Clarity I" title="Link Clarity I (+10 Spirit) to ${escHtml(clarityTarget.buffName || "Spirit buff")}">+ Clarity I (+10 Sp)</button>` : ""}
           </div>
         </div>
       `;
     }
+
+    // Inline Str/Dex/Int (have/need) Attribute Requirement Status from pobSheet.metrics
+    const pmSk = (pobSheet && pobSheet.metrics) ? pobSheet.metrics : null;
+    const attrReqHtml = pmSk ? (() => {
+      const sHave = Math.round(Number(pmSk.str || 0)), sNeed = Math.round(Number(pmSk.reqStr || 0));
+      const dHave = Math.round(Number(pmSk.dex || 0)), dNeed = Math.round(Number(pmSk.reqDex || 0));
+      const iHave = Math.round(Number(pmSk.intel || 0)), iNeed = Math.round(Number(pmSk.reqInt || 0));
+      const sBad = sNeed > 0 && sHave < sNeed;
+      const dBad = dNeed > 0 && dHave < dNeed;
+      const iBad = iNeed > 0 && iHave < iNeed;
+      const anyBad = sBad || dBad || iBad;
+      return `<div class="poe2-attr-req-strip num ${anyBad ? "has-deficit" : ""}" title="${anyBad ? "Attribute requirement deficit — check gems &amp; gear" : "Attributes vs gem &amp; gear requirements (have/need)"}">
+        <span style="color:${sBad ? "var(--crimson-bright);font-weight:700" : "#f0a0a0"};">Str ${sHave}/${sNeed}</span>
+        <span class="dim">·</span>
+        <span style="color:${dBad ? "var(--crimson-bright);font-weight:700" : "#8ee0b0"};">Dex ${dHave}/${dNeed}</span>
+        <span class="dim">·</span>
+        <span style="color:${iBad ? "var(--crimson-bright);font-weight:700" : "#93c5fd"};">Int ${iHave}/${iNeed}</span>
+      </div>`;
+    })() : "";
 
     body.innerHTML = `
       <div class="poe2-g-topbar">
@@ -11643,6 +12006,7 @@
             <div class="poe2-spirit-bar" style="margin-top:3px;"><div class="poe2-spirit-fill ${spiritOver ? "over" : ""}" style="transform:scaleX(${(spiritPct / 100).toFixed(4)});"></div></div>
           </div>
         </div>
+        ${attrReqHtml}
         <div class="poe2-color-tally" title="${arcMerc ? "Equipped active support colors — Gemling 'Gem Studded' requires Green ≥ Red &amp; Blue for 40% less firing move penalty" : "Equipped active support gem color tally"}">
           <span class="dim" style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;">Supports:</span>
           <span class="ct-item" style="color:var(--sage);"><span class="socket-orb orb-g"></span>${cntG}</span>
@@ -11684,16 +12048,19 @@
             const leadOrb = gemColorOrbClass(lead.name);
             const accentCls = leadOrb === "orb-r" ? "accent-r" : (leadOrb === "orb-b" ? "accent-b" : "accent-g");
             const leadMeta = lookupGemMeta(lead.name);
-            const isPersistentBuff = !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(lead.name) > 0;
+            const isMinionActive = isActiveMinionSkillNameGlobal(lead.name, leadMeta);
+            const isCountableSkill = isCountableSkillNameGlobal(lead.name, lead, leadMeta);
+            const isSpiritSkill = !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(lead.name) > 0;
+            const isPersistentBuff = isSpiritSkill && !isMinionActive;
             if (skillsViewFilter === "active" && isPersistentBuff) return "";
-            if (skillsViewFilter === "buffs" && !isPersistentBuff) return "";
+            if (skillsViewFilter === "buffs" && !isSpiritSkill) return "";
             if (skillsSearchQuery) {
               const sq = skillsSearchQuery.toLowerCase();
               const matchLead = (lead.name || "").toLowerCase().includes(sq);
               const matchSup = sups.some(s => (s.name || "").toLowerCase().includes(sq));
               if (!matchLead && !matchSup) return "";
             }
-            const baseBuffSp = isPersistentBuff ? getBaseSpiritCostForSkillName(lead.name) : 0;
+            const baseBuffSp = isSpiritSkill ? getBaseSpiritCostForSkillName(lead.name) : 0;
             const rowDiff = rowDiffByGi.get(gi) || null;
             const guideMatch = rowDiff ? rowDiff.guideMatch : null;
             const isOffTargetSkill = !!(rowDiff && rowDiff.status === "off-target");
@@ -11733,9 +12100,10 @@
                 : (isFamilyUpgrade
                   ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops`
                   : (isOffTargetSup
-                    ? "Not in Target Build — swap this out (click × to remove)"
+                    ? "Not in Target Build — swap this out"
                     : "Equipped support"));
-              slotsHtml.push(`<span class="poe2-sup-slot filled ${isTargetHit ? "matched" : (isOffTargetSup ? "off-target" : "")} ${gm.enabled === false ? "is-off" : ""}" title="${escHtml(supTitle)} · Click × to unsocket">
+              const isSupDisabled = gm.enabled === false;
+              slotsHtml.push(`<span class="poe2-sup-slot filled pg-sup-toggle ${isTargetHit ? "matched" : (isOffTargetSup ? "off-target" : "")} ${isSupDisabled ? "is-off" : ""}" data-gi="${gi}" data-gmi="${gmi}" role="button" tabindex="0" title="${escHtml(supTitle)} · Click to ${isSupDisabled ? "enable" : "disable"} · Click × to unsocket">
                 <span class="socket-orb ${gemColorOrbClass(gm.name)}"></span>
                 <span class="poe2-sup-name">${escHtml(gm.name)}</span>
                 ${renderTierBadge(gm.name)}
@@ -11808,7 +12176,7 @@
                   <div class="poe2-skill-sub">
                     <span>Lv <input type="number" min="0" max="40" class="poe2-mini-num pg-lvl" data-gi="${gi}" data-gmi="0" value="${Number(lead.level || 0)}" title="Gem level" /></span>
                     <span>Q <input type="number" min="0" max="30" class="poe2-mini-num pg-qual" data-gi="${gi}" data-gmi="0" value="${Number(lead.quality || 0)}" title="Gem quality %" />%</span>
-                    ${(Number(lead.count || 1) > 1 || Boolean(lead.skillMinion) || (guideMatch && Number(guideMatch.count || 1) > 1)) ? `<span title="Active minion / totem / instance count in PoB2 DPS">×<input type="number" min="1" max="30" class="poe2-mini-num pg-cnt" data-gi="${gi}" data-gmi="0" value="${Math.max(1, Number(lead.count || 1))}" aria-label="Skill instance count" /></span>` : ""}
+                    ${(isCountableSkill || Number(lead.count || 1) > 1 || (guideMatch && Number(guideMatch.count || 1) > 1)) ? `<span title="Active minion / totem / instance count in PoB2 DPS &amp; Spirit">×<input type="number" min="1" max="30" class="poe2-mini-num pg-cnt" data-gi="${gi}" data-gmi="0" value="${Math.max(1, Number(lead.count || 1))}" aria-label="Skill instance count" /></span>` : ""}
                     ${(guideMatch && Number(guideMatch.count || 1) > 1 && Math.max(1, Number(lead.count || 1)) !== Number(guideMatch.count)) ? `<span class="pill pill-amber pill-xs num" title="Target build uses ×${guideMatch.count} active instances">Target ×${guideMatch.count}</span>` : ""}
                     <span class="poe2-ws-group" title="Weapon Set binding (I / II / Both)">
                       <button type="button" class="poe2-ws-btn psg-ws-pill ${wsNum === 1 ? "active" : ""}" data-gi="${gi}" data-ws="1">I</button>
@@ -11823,6 +12191,7 @@
                       <option value="buff" ${grp.role === "buff" ? "selected" : ""}>Spirit Buff</option>
                       <option value="" ${!["clear", "boss", "buff"].includes(grp.role) ? "selected" : ""}>Utility</option>
                     </select>
+                    ${!isPersistentBuff ? `<label class="poe2-fulldps-lbl ${grp.includeInFullDPS ? "is-on" : ""}" title="Include this skill in PoB2 Full DPS calculation"><input type="checkbox" class="psg-fulldps" data-gi="${gi}" ${grp.includeInFullDPS ? "checked" : ""} />Full DPS</label>` : ""}
                     ${statChip}
                   </div>
                 </div>
@@ -12069,7 +12438,25 @@
       return (m && m.isSupport === false) ? defaultGemLvl : 1;
     };
     body.querySelectorAll(".psg-en").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].enabled = el.checked; applyDraftNow("Toggled skill group"); }; });
+    body.querySelectorAll(".psg-fulldps").forEach(el => { el.onchange = () => { const gi = Number(el.dataset.gi); if (!pobSkillsDraft[gi]) return; pobSkillsDraft[gi].includeInFullDPS = el.checked; applyDraftNow(el.checked ? "Included in Full DPS" : "Excluded from Full DPS"); }; });
     body.querySelectorAll(".psg-role").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].role = el.value; applyDraftNow("Updated skill role"); }; });
+    body.querySelectorAll(".pg-sup-toggle").forEach(chip => {
+      const toggleSup = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest(".pg-del, .pg-upgrade-sup")) return;
+        const gi = Number(chip.dataset.gi);
+        const gmi = Number(chip.dataset.gmi);
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[gmi]) return;
+        const nextEn = grp.gems[gmi].enabled === false;
+        grp.gems[gmi].enabled = nextEn;
+        applyDraftNow(`${nextEn ? "Enabled" : "Disabled"} ${grp.gems[gmi].name || "support"}`);
+      };
+      chip.onclick = toggleSup;
+      chip.onkeydown = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest(".pg-del, .pg-upgrade-sup")) return;
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggleSup(ev); }
+      };
+    });
     body.querySelectorAll(".psg-ws-pill").forEach(btn => {
       btn.onclick = () => {
         const gi = Number(btn.dataset.gi);
@@ -12170,7 +12557,8 @@
       };
     });
     body.querySelectorAll(".pg-del").forEach(b => {
-      b.onclick = () => {
+      b.onclick = (ev) => {
+        ev.stopPropagation();
         const grp = pobSkillsDraft[Number(b.dataset.gi)];
         if (!grp) return;
         const removed = grp.gems.splice(Number(b.dataset.gmi), 1)[0];
@@ -12223,6 +12611,7 @@
       if (!body.querySelector(`.poe2-skill-row[data-skill-gi="${origIdx}"]`)) {
         skillsViewFilter = "all";
         skillsSearchQuery = "";
+        skillsDiffOnlyChanges = false;
         const skInp = document.getElementById("skillsSearchInput");
         const skClr = document.getElementById("skillsSearchClear");
         const skKbd = document.getElementById("skillsSearchKbd");
@@ -12236,24 +12625,76 @@
       }
     };
 
+    const syncAllTargetLinks = () => {
+      if (!hasTargetSkills) return;
+      let changedCnt = 0;
+      for (const [gi, rDiff] of rowDiffByGi.entries()) {
+        if (!rDiff || rDiff.status !== "needs-work" || !rDiff.guideMatch) continue;
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[0]) continue;
+        const tm = rDiff.guideMatch;
+        const leadBase = grp.gems[0];
+        const leadGem = sanitizeGemForSave({
+          ...leadBase,
+          count: Math.max(1, Number(leadBase.count || 1) > 1 ? Number(leadBase.count) : Number(tm.count || 1)),
+          ...(leadBase.skillMinion || tm.skillMinion ? { skillMinion: leadBase.skillMinion || tm.skillMinion } : {}),
+          ...(leadBase.skillMinionSkill != null ? { skillMinionSkill: leadBase.skillMinionSkill } : (tm.skillMinionSkill != null ? { skillMinionSkill: tm.skillMinionSkill } : {}))
+        });
+        grp.gems = [
+          leadGem,
+          ...(tm.supports || []).map(sp => sanitizeGemForSave({
+            name: sp.name,
+            level: resolveSubGemLevel(sp.name),
+            quality: 0,
+            enabled: true,
+            count: Math.max(1, Number(sp.count || 1))
+          }))
+        ];
+        changedCnt++;
+      }
+      for (const mg of missingGuideSkills) {
+        if (pobSkillsDraft.length >= 20) break;
+        const leadObj = { name: mg.name, level: defaultGemLvl, quality: 0, enabled: true, count: Math.max(1, Number(mg.count || 1)) };
+        if (mg.skillMinion) leadObj.skillMinion = mg.skillMinion;
+        if (mg.skillMinionSkill != null) leadObj.skillMinionSkill = mg.skillMinionSkill;
+        pobSkillsDraft.push({
+          label: mg.name,
+          role: mg.role || "",
+          enabled: true,
+          includeInFullDPS: mg.role === "clear",
+          weaponSet: Number(mg.weaponSet || 0),
+          gems: [
+            leadObj,
+            ...(mg.supports || []).map(sp => sanitizeGemForSave({
+              name: sp.name,
+              level: resolveSubGemLevel(sp.name),
+              quality: 0,
+              enabled: true,
+              count: Math.max(1, Number(sp.count || 1))
+            }))
+          ]
+        });
+        changedCnt++;
+      }
+      if (changedCnt > 0) {
+        applyDraftNow(`Synced ${changedCnt} target skill group${changedCnt === 1 ? "" : "s"}`);
+      } else {
+        pollPobCharacterSheet(true);
+        showToast("All target skill links are already synced!");
+      }
+    };
+
     // Render Right Sticky Rail (Links / Spirit Sim · 132px Spirit Ring · Top 3 Fix Cards · Boss Rotation Dock)
     renderSkillsInspectorRail({
-      groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, clarityTarget,
+      groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEleArm, hasEff1, hasEff2, clarityTarget,
       missingGuideSkills, targetDiffSummary, cntG, cntR, cntB, arcMerc, applyDraftNow,
+      syncAllTargetLinks,
       onSelectSkillRow: focusSkillRowInGMenu
     });
   }
 
-  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, clarityTarget = { idx: -1, hasClarityAnywhere: false, buffName: "" }, missingGuideSkills = [], targetDiffSummary = null, cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
+  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEleArm = false, hasEff1 = false, hasEff2 = false, clarityTarget = { idx: -1, hasClarityAnywhere: false, buffName: "" }, missingGuideSkills = [], targetDiffSummary = null, cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, syncAllTargetLinks = null, onSelectSkillRow = null }) {
     const rail = document.getElementById("skillsInspectorRail");
-    const simPill = document.getElementById("skillsPobSimPill");
-    const simTxt = document.getElementById("skillsPobSimText");
-    if (simPill && simTxt) {
-      const ready = !!(pobEngineStatus && pobEngineStatus.ready);
-      simPill.classList.toggle("is-on", ready);
-      simPill.classList.toggle("is-off", !ready);
-      simTxt.textContent = ready ? "PoB2 Sim ON" : "PoB2 Booting";
-    }
     const vfGrp = document.getElementById("skillsViewFilterGroup");
     if (vfGrp) {
       vfGrp.querySelectorAll("[data-skview]").forEach(b => {
@@ -12305,14 +12746,23 @@
         action: "open_spirit_sim"
       });
     }
-    if (isOom && !hasEff2 && (!targetDiffSummary || recs.length < 1)) {
+    if (isOom && !hasEff2 && (hasEleArm || (hasEff1 && curLvl >= 45)) && (!targetDiffSummary || recs.length < 1)) {
       recs.push({
-        title: `${effTier} Swap`,
+        title: hasEff1 && curLvl >= 45 ? `Upgrade → Efficiency II` : `${effTier} Swap`,
         sub: clearNameForMana,
         pill: "Solves OOM",
         pillCls: "is-crimson",
         emblemKey: "efficiency",
         action: "mana_fix"
+      });
+    } else if (isOom && (!targetDiffSummary || recs.length < 1)) {
+      recs.push({
+        title: "Mana Sustain Deficit",
+        sub: `${clearNameForMana} (${manaInfo.net.toFixed(1)}/s)`,
+        pill: "Check Mana",
+        pillCls: "is-crimson",
+        emblemKey: clearNameForMana,
+        action: "focus_active"
       });
     }
     if (targetDiffSummary) {
@@ -12408,11 +12858,12 @@
       }
     }
 
-    // Boss Rotation 3-Slot Emblem Dock (Glowing skillEmblem tiles + clear skill names!)
+    // Boss Rotation 3-Slot Emblem Dock (includes Spirit-reserving Minions/Spectres as active combat skills!)
     const activeNonBuffs = (groups || []).map((g, gi) => ({ g, gi })).filter(({ g }) => {
       if (!g || g.enabled === false || !g.gems || !g.gems[0]) return false;
       const nm = g.gems[0].name || "";
       const meta = lookupGemMeta(nm);
+      if (isActiveMinionSkillNameGlobal(nm, meta)) return true;
       return g.role !== "buff" && !(meta && meta.isSpirit) && getBaseSpiritCostForSkillName(nm) === 0 && !/virtuous barrier|blasphemy/i.test(nm);
     });
     const pickRot = [];
@@ -12456,27 +12907,22 @@
             for (const sp of g.gems.slice(1)) {
               if (sp && sp.enabled !== false) extraSp += getSpiritSupportExtraCost(sp.name, baseSp).total;
             }
-            const totSp = Math.max(0, baseSp + extraSp);
+            const countN = Math.max(1, Number(lead.count || 1));
+            const perUnitSp = Math.max(0, baseSp + extraSp);
+            const totSp = perUnitSp * countN;
             const isOn = g.enabled !== false;
-            const supDesc = extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup Sp` : (extraSp < 0 ? `Base ${baseSp} ${extraSp} sup Sp` : `Base ${baseSp} Spirit`);
+            const unitDesc = extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup` : (extraSp < 0 ? `Base ${baseSp} ${extraSp} sup` : `Base ${baseSp}`);
+            const supDesc = countN > 1 ? `${countN}× ${perUnitSp} Sp (${unitDesc})` : `${unitDesc} Spirit`;
             return `<label class="omen-rec-card" style="padding:8px 10px;opacity:${isOn ? "1" : "0.55"};">
               <span class="omen-rec-icon ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""}">${emblemFor(lead.name)}</span>
               <div class="omen-rec-info">
-                <div class="omen-rec-title">${escHtml(lead.name)}</div>
+                <div class="omen-rec-title">${escHtml(lead.name)}${countN > 1 ? ` <span class="dim num">×${countN}</span>` : ""}</div>
                 <div class="omen-rec-sub">${supDesc}</div>
               </div>
               <span class="omen-rec-pill ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""} num">${totSp} Sp</span>
               <input type="checkbox" class="sk-rail-sp-toggle" data-gi="${gi}" ${isOn ? "checked" : ""} style="accent-color:var(--gold);cursor:pointer;margin-left:2px;" />
             </label>`;
-          }).join("") : `<div class="omen-empty-state" style="padding:12px 10px;"><span>No persistent Spirit buffs equipped yet.</span></div>`}
-          <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;padding:8px 10px;">
-            <span class="dim">Support Colors:</span>
-            <span style="display:inline-flex;align-items:center;gap:8px;" class="num">
-              <span style="color:var(--sage-bright);">G ${cntG}</span>
-              <span style="color:var(--crimson-bright);">R ${cntR}</span>
-              <span style="color:var(--cyan-bright);">B ${cntB}</span>
-            </span>
-          </div>
+          }).join("") : `<div class="omen-empty-state" style="padding:12px 10px;"><span>No persistent Spirit buffs or minions equipped yet.</span></div>`}
         </div>
       `;
     } else {
@@ -12498,6 +12944,12 @@
 
     const rotCaption = pickRot.length ? pickRot.map(s => s.shortName).join(" → ") : "Assign Clear / Boss skills";
 
+    const hasTargetDiffPending = Boolean(targetDiffSummary && (targetDiffSummary.supportChanges > 0 || targetDiffSummary.missingSkills > 0));
+    const canSwapEleToEff = Boolean(isOom && !hasEff2 && (hasEleArm || (hasEff1 && curLvl >= 45)));
+    const primaryCtaLabel = hasTargetDiffPending
+      ? "Sync All Target Links"
+      : (canSwapEleToEff ? "Apply Mana Fix" : "Refresh PoB2");
+
     rail.innerHTML = `
       <div class="omen-spirit-hero">
         ${renderRingGaugeHtml({
@@ -12510,7 +12962,7 @@
           idSuffix: "skillSp"
         })}
         <button id="skillsRailPrimaryCta" type="button" class="btn btn-gold-cta" style="width:100%;justify-content:center;">
-          ${isOom ? "Apply Mana Fix" : "Sync Gems"}
+          ${escHtml(primaryCtaLabel)}
         </button>
       </div>
 
@@ -12546,11 +12998,13 @@
     const primaryCta = document.getElementById("skillsRailPrimaryCta");
     if (primaryCta) {
       primaryCta.onclick = () => {
-        if (isOom) {
+        if (hasTargetDiffPending && typeof syncAllTargetLinks === "function") {
+          syncAllTargetLinks();
+        } else if (canSwapEleToEff) {
           swapEleArmamentToEfficiency(effTier);
         } else {
           pollPobCharacterSheet(true);
-          showToast("Synced active skill gems with embedded PoB2!");
+          showToast("Refreshed active skill gems with embedded PoB2!");
         }
       };
     }
@@ -12762,10 +13216,6 @@
     return null;
   }
 
-  function updateTreeLiveBanner() {
-    // v6.0: Zone & item alerts live in Overview and the Topbar/HUD rather than cluttering the Passive Tree sidebar.
-  }
-
   function renderBossBanner() {
     const banner = document.getElementById("bossBanner");
     if (!banner) return;
@@ -12801,7 +13251,6 @@
     if (afkEl) afkEl.style.display = (ch && ch.isAfk) ? "inline-flex" : "none";
 
     const dot = document.getElementById("syncDot");
-    const stText = document.getElementById("syncStatusText");
     const locPill = document.getElementById("locateClientLogPill");
     const logFound = Boolean(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
     if (logFound) {
@@ -12810,7 +13259,6 @@
         dot.style.background = "";
         dot.title = `Streaming Client.txt (${fmtBytes(liveStatusInfo.size)}) · Updated ${shortTime(liveStatusInfo.lastModifiedUtc)} · ${liveStatusInfo.path}`;
       }
-      if (stText) stText.textContent = `Live v${liveStatusInfo.version || "7.0"}`;
       if (locPill) locPill.style.display = "none";
     } else if (isLocalBridge) {
       if (dot) {
@@ -12818,7 +13266,6 @@
         dot.style.background = "var(--amber)";
         dot.title = "PoE 2 Client.txt not located yet — click 'Locate Client.txt…' to connect live tracking";
       }
-      if (stText) stText.textContent = "Client.txt Missing";
       if (locPill) locPill.style.display = "inline-flex";
     } else {
       if (dot) {
@@ -12826,7 +13273,6 @@
         dot.style.background = "";
         dot.title = "Restart Omen to reconnect the local PoE 2 companion engine";
       }
-      if (stText) stText.textContent = "Offline";
       if (locPill) locPill.style.display = "none";
     }
 
@@ -12994,16 +13440,16 @@
   function updateBrandProfileBadge() {
     const el = document.getElementById("brandProfileBadge");
     if (!el) return;
-    if (isCustomGuidePackActive() && activeGuidePack) {
-      el.textContent = `${activeGuidePack.name} · ${getActiveClassLabel()}`;
-    } else if (state.buildProfile === "freeform") {
-      el.textContent = `Freeform · ${getActiveClassLabel()}`;
-    } else if (state.buildProfile === "imported" || (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0)) {
-      el.textContent = `Imported · ${getActiveClassLabel()}`;
-    } else if (isArcMercBuild()) {
-      el.textContent = `ARC v2.0 · ${getActiveClassLabel()}`;
+    const cls = getActiveClassLabel();
+    if (hasCustomTargetBuild()) {
+      const tName = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+      el.textContent = `${cls} → ${tName}`;
+    } else if (activeGuidePack && activeGuidePack.name) {
+      el.textContent = `${cls} · ${activeGuidePack.name}`;
+    } else if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+      el.textContent = `${cls} · Imported`;
     } else {
-      el.textContent = `${getActiveClassLabel()}`;
+      el.textContent = cls;
     }
   }
 
@@ -13194,20 +13640,19 @@
     const spInfo = getStrictSpiritInfo(pobSheet);
     const hasPobImport = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
 
-    // 1. Clean Multi-Class Welcome Card (zero Mercenary preloading, zero developer jargon!)
+    // 1. Clean 2-Step Onboarding Card (My Character vs. Optional Target Build — zero hardcoded guide buttons!)
     if (onbEl) {
       const showOnb = !state.onboardingDismissed && sum.equippedCount === 0 && !hasPobImport;
       if (showOnb) {
         const logOk = !!(liveStatusInfo && liveStatusInfo.clientLogFound);
         const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
         const oauthConfigured = !!(oauthStatusData && oauthStatusData.configured);
-        const curProf = state.buildProfile || "freeform";
         onbEl.style.display = "block";
         onbEl.innerHTML = `
           <div style="display:flex;flex-direction:column;gap:10px;">
             <div class="onboarding-row">
               <div>
-                <div style="font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:-0.015em;color:var(--gold-bright);">Welcome to Omen — Import Your PoE 2 Character</div>
+                <div style="font-family:var(--font);font-size:14px;font-weight:700;letter-spacing:-0.015em;color:var(--gold-bright);">Welcome to Omen — Set Up Your PoE 2 Character</div>
                 <div class="onboarding-checks">
                   <span class="pill ${logOk ? "pill-green" : "pill-amber"} pill-xs">${logOk ? `${ico("check")} Client.txt Live` : `${ico("warn")} Locate Client.txt`}</span>
                   <span class="pill ${pobOk ? "pill-green" : "pill-amber"} pill-xs">${pobOk ? `${ico("check")} PoB2 Engine Ready` : `${ico("clock")} PoB2 Warming Up`}</span>
@@ -13216,38 +13661,49 @@
               </div>
               <button id="onbDismissBtn" type="button" class="btn btn-sm btn-ghost">Dismiss</button>
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">1. Your Character:</span>
-              ${oauthConfigured
-                ? `<button id="onbOauthBtn" type="button" class="btn btn-sm btn-brass">Connect Path of Exile</button>
-                   <button id="onbPastePobBtn" type="button" class="btn btn-sm">Paste PoB2 Code / URL</button>
-                   <button id="onbSweepBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>`
-                : `<button id="onbPastePobBtn" type="button" class="btn btn-sm btn-brass">Paste PoB2 Code / URL</button>
-                   <button id="onbSweepBtn" type="button" class="btn btn-sm">Start F6 Gear Sweep</button>`}
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="dim" style="font-size:11px;font-weight:600;margin-right:2px;">2. Following a Build Guide? (Optional):</span>
-              <button id="onbImportGuideBtn" type="button" class="btn btn-sm">Load .guide.json</button>
-              <button id="onbPickFreeformBtn" type="button" class="btn btn-sm ${curProf === "freeform" ? "btn-brass" : "btn-ghost"}">Freeform (Any Class)</button>
-              <button id="onbPickArcBtn" type="button" class="btn btn-sm ${curProf === "arc_v2" && !isCustomGuidePackActive() ? "btn-brass" : "btn-ghost"}">ARC v2.0 Gemling Guide</button>
+            <div class="onb-steps-grid">
+              <div class="onb-step-box is-primary">
+                <div class="onb-step-kicker">Step 1 · Load / Update Your Character</div>
+                <div class="dim" style="font-size:11px;line-height:1.4;">Import your live gear, skills &amp; passives from a PoB2 code, local PoB2 Auto-Watch, or F6 in-game sweep.</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  ${oauthConfigured ? `<button id="onbOauthBtn" type="button" class="btn btn-sm btn-brass">Connect Path of Exile</button>` : ""}
+                  <button id="onbPastePobBtn" type="button" class="btn btn-sm ${oauthConfigured ? "" : "btn-brass"}">Paste PoB2 / Link</button>
+                  <button id="onbWatcherBtn" type="button" class="btn btn-sm">Local Auto-Watch</button>
+                  <button id="onbSweepBtn" type="button" class="btn btn-sm btn-green">F6 Sweep</button>
+                </div>
+              </div>
+              <div class="onb-step-box is-optional">
+                <div class="onb-step-kicker">Step 2 · Optional — Follow a Target Build</div>
+                <div class="dim" style="font-size:11px;line-height:1.4;">Compare your character against any <code>pobb.in</code>, <code>maxroll.gg</code>, or <code>poe.ninja</code> guide link — or load a <code>.guide.json</code> pack.</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:2px;">
+                  <button id="onbPasteTargetBtn" type="button" class="btn btn-sm btn-amethyst">Paste Target Build Link</button>
+                  <button id="onbImportGuideBtn" type="button" class="btn btn-sm btn-ghost">Load .guide.json</button>
+                </div>
+              </div>
             </div>
           </div>
         `;
-        const pfBtn = document.getElementById("onbPickFreeformBtn");
-        if (pfBtn) pfBtn.onclick = () => switchBuildProfile("freeform");
-        const paBtn = document.getElementById("onbPickArcBtn");
-        if (paBtn) paBtn.onclick = () => switchBuildProfile("arc_v2");
-        const igBtn = document.getElementById("onbImportGuideBtn");
-        if (igBtn) igBtn.onclick = () => { const fi = document.getElementById("guidePackFileInput"); if (fi) fi.click(); };
         const b1 = document.getElementById("onbOauthBtn");
         if (b1) b1.onclick = () => openSyncCenter(true, false);
         const b2 = document.getElementById("onbPastePobBtn");
         if (b2) b2.onclick = () => openSyncCenter(true, true);
+        const bw = document.getElementById("onbWatcherBtn");
+        if (bw) bw.onclick = () => {
+          openSyncCenter(true, false);
+          setTimeout(() => {
+            const wEl = document.getElementById("pobWatcherToggle");
+            if (wEl) wEl.scrollIntoView({ behavior: "smooth", block: "center" });
+          }, 50);
+        };
         const b3 = document.getElementById("onbSweepBtn");
         if (b3) b3.onclick = () => {
           const tb = document.getElementById("toggleScanModeBtn");
           if (tb) tb.click();
         };
+        const bt = document.getElementById("onbPasteTargetBtn");
+        if (bt) bt.onclick = () => openSyncCenter(true, true);
+        const igBtn = document.getElementById("onbImportGuideBtn");
+        if (igBtn) igBtn.onclick = () => { const fi = document.getElementById("guidePackFileInput"); if (fi) fi.click(); };
         const b4 = document.getElementById("onbDismissBtn");
         if (b4) b4.onclick = () => { state.onboardingDismissed = true; saveState(); renderOverview(); };
       } else {
@@ -13271,27 +13727,8 @@
     const clearSubTxt = m ? `${clearSkillLabel} · ${Number(m.speed || 0).toFixed(2)}/s` : (pobEngineStatus.booting ? "PoB2 booting…" : "Scan weapon (F6)");
 
     const bossValTxt = bossInfo ? fmtPobNum(bossInfo.dps) : "—";
-    const bossSubTxt = bossInfo ? (bossInfo.sub || bossInfo.name) : "No boss skill set";
-    const bossTipTxt = bossInfo ? bossInfo.tip : "Assign a Boss skill in Tab 3 (Skills & Gems)";
-
     const ehpValTxt = m ? fmtPobNum(m.totalEhp) : "—";
     const worstHitTxt = m ? `Worst: ${m.worstMaxHitType} ${fmtPobNum(m.worstMaxHit)}` : `Life +${sum.totalGearLife || 0} (gear)`;
-
-    let manaCls = "";
-    let manaValTxt = "—";
-    let manaSubTxt = "Waiting for PoB2";
-    if (manaInfo && (manaInfo.burn > 0 || manaInfo.rec > 0)) {
-      const signed = `${manaInfo.net >= 0 ? "+" : ""}${manaInfo.net.toFixed(1)}/s`;
-      manaValTxt = manaInfo.sustainable ? signed : `OOM ${signed}`;
-      manaSubTxt = `Burn ${manaInfo.burn.toFixed(1)}/s vs Rec ${manaInfo.rec.toFixed(1)}/s`;
-      manaCls = manaInfo.sustainable ? "vital-ok" : "vital-bad";
-    }
-
-    const spCls = spInfo.overcap ? "vital-bad" : (spInfo.zeroHeadroom ? "vital-warn" : (spInfo.total > 0 ? "vital-ok" : ""));
-    const spValTxt = spInfo.total > 0 ? `${spInfo.free} / ${spInfo.total} free` : (sum.spirit ? `+${sum.spirit} gear` : "—");
-    const spSubTxt = spInfo.overcap
-      ? "OVERCAP — buff disabled!"
-      : (spInfo.zeroHeadroom ? "0 headroom — don't add mult supports!" : `Used ${spInfo.used} / ${spInfo.total}`);
 
     const strV = m ? Math.round(m.str || 0) : 0;
     const dexV = m ? Math.round(m.dex || 0) : 0;
@@ -13301,8 +13738,6 @@
     const intLow = !!(m && m.reqInt > 0 && intV < m.reqInt);
     const attrBad = strLow || dexLow || intLow;
 
-    // Build Honest PoE 2 Live Combat Telemetry Deck (Zero synthetic sine curves or arbitrary targets!)
-    const isPobBooting = Boolean(pobEngineStatus && (pobEngineStatus.booting || !pobEngineStatus.ready));
     const burnRate = manaInfo ? Math.max(0, Number(manaInfo.burn || 0)) : 0;
     const recRate = manaInfo ? Math.max(0, Number(manaInfo.rec || 0)) : 0;
     const hasManaData = Boolean(manaInfo && (burnRate > 0.01 || recRate > 0.01));
@@ -13312,314 +13747,15 @@
     const isDraining = hasManaData && burnRate > 0.05 && manaNet < -0.5;
     const oomSecRaw = isDraining ? (manaPool / (-manaNet)) : null;
     const oomSecLabel = isDraining ? (oomSecRaw > 99 ? ">99s" : `${oomSecRaw.toFixed(1)}s`) : "Sustainable";
-    const manaLegendLine = `Pool: ${Math.round(manaPool)} Mana · Burn ${burnRate.toFixed(1)}/s vs Recovery ${recRate.toFixed(1)}/s (Net ${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)`;
 
-    let manaChartBodyHtml = "";
-    if (!hasManaData) {
-      manaChartBodyHtml = isPobBooting
-        ? `<div class="omen-skeleton omen-skeleton-chart" aria-busy="true"></div>`
-        : `<div class="omen-empty-state"><b>No live mana telemetry yet</b><span>Scan skills (F6) or import PoB2 to calculate live boss mana drain vs. recovery.</span></div>`;
-    } else if (isDraining) {
-      // Honest Linear Mana Pool Drain Timeline: (0s, pool) -> (oomSec, 0) in PoE 2 Sapphire (#5b9ee6) -> Crimson (#c94a4a)
-      const chartW = 560, chartH = 176, padL = 48, padR = 18, padT = 18, padB = 28;
-      const innerW = chartW - padL - padR, innerH = chartH - padT - padB;
-      const baseLineY = padT + innerH;
-      let maxT = 10;
-      if (oomSecRaw <= 4) maxT = 5;
-      else if (oomSecRaw <= 8.5) maxT = 10;
-      else if (oomSecRaw <= 17) maxT = 20;
-      else maxT = 30;
-      const xScale = (t) => padL + (Math.max(0, Math.min(maxT, t)) / maxT) * innerW;
-      const yScale = (val) => padT + innerH * (1 - Math.max(0, Math.min(1, val / manaPool)));
-      const hitsZeroInView = oomSecRaw <= maxT;
-      const endT = hitsZeroInView ? oomSecRaw : maxT;
-      const endMana = hitsZeroInView ? 0 : Math.max(0, manaPool + manaNet * maxT);
-      const x0 = xScale(0), y0 = yScale(manaPool);
-      const xEnd = xScale(endT), yEnd = yScale(endMana);
-      const drainLineD = `M ${x0.toFixed(1)} ${y0.toFixed(1)} L ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}`;
-      const drainAreaD = `${drainLineD} L ${xEnd.toFixed(1)} ${baseLineY.toFixed(1)} L ${x0.toFixed(1)} ${baseLineY.toFixed(1)} Z`;
-      const xTicks = [0, 0.25, 0.5, 0.75, 1].map(f => Number((maxT * f).toFixed(1)));
-      const badgeW = 94;
-      const badgeX = Math.max(padL + 6, Math.min(chartW - padR - badgeW, xEnd - badgeW * 0.5));
-      const badgeY = Math.max(padT + 4, yEnd - 36);
-      manaChartBodyHtml = `
-        <svg class="omen-spline-svg" viewBox="0 0 ${chartW} ${chartH}" width="100%" height="176" fill="none" style="display:block;overflow:visible;" aria-label="Mana Pool Drain Timeline">
-          <defs>
-            <linearGradient id="omenDrainStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stop-color="#5b9ee6"/>
-              <stop offset="56%" stop-color="#c89e4f"/>
-              <stop offset="100%" stop-color="#c94a4a"/>
-            </linearGradient>
-            <linearGradient id="omenDrainFill" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.30"/>
-              <stop offset="58%" stop-color="#c89e4f" stop-opacity="0.14"/>
-              <stop offset="100%" stop-color="#c94a4a" stop-opacity="0.04"/>
-            </linearGradient>
-          </defs>
-          ${[
-            { f: 0, pctLbl: "100%", valLbl: `${Math.round(manaPool)}` },
-            { f: 0.5, pctLbl: "50%", valLbl: `${Math.round(manaPool * 0.5)}` },
-            { f: 1, pctLbl: "0", valLbl: "0" }
-          ].map(g => {
-            const gy = (padT + innerH * g.f).toFixed(1);
-            return `<line x1="${padL}" y1="${gy}" x2="${chartW - padR}" y2="${gy}" stroke="${g.f === 1 ? "rgba(201,74,74,0.28)" : "rgba(232,197,123,0.11)"}" stroke-width="1"/>
-              <text x="${padL - 8}" y="${Number(gy) + 3}" text-anchor="end" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${g.valLbl}</text>
-              <text x="${chartW - padR}" y="${Number(gy) - 4}" text-anchor="end" fill="#6e6960" font-size="8.5" font-family="var(--mono)">${g.pctLbl}</text>`;
-          }).join("")}
-          ${xTicks.map(t => {
-            const gx = xScale(t).toFixed(1);
-            return `<line x1="${gx}" y1="${padT}" x2="${gx}" y2="${baseLineY.toFixed(1)}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-              <text x="${gx}" y="${chartH - 12}" text-anchor="middle" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${t % 1 === 0 ? t : t.toFixed(1)}s</text>`;
-          }).join("")}
-          <text x="${(padL + innerW / 2).toFixed(1)}" y="${chartH - 1}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)">Boss Cast Time (s)</text>
-          <text x="11" y="${(padT + innerH / 2).toFixed(1)}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)" transform="rotate(-90 11 ${(padT + innerH / 2).toFixed(1)})">Mana Pool</text>
-          <path d="${drainAreaD}" fill="url(#omenDrainFill)"/>
-          <path d="${drainLineD}" stroke="url(#omenDrainStroke)" stroke-width="2.6" stroke-linecap="round"/>
-          <circle cx="${x0.toFixed(1)}" cy="${y0.toFixed(1)}" r="3.4" fill="#5b9ee6" stroke="#0a0c10" stroke-width="1.3"/>
-          ${hitsZeroInView && endT < maxT ? `<line x1="${xEnd.toFixed(1)}" y1="${baseLineY.toFixed(1)}" x2="${xScale(maxT).toFixed(1)}" y2="${baseLineY.toFixed(1)}" stroke="#c94a4a" stroke-opacity="0.72" stroke-dasharray="4 4" stroke-width="1.8"/>` : ""}
-          <line x1="${xEnd.toFixed(1)}" y1="${padT}" x2="${xEnd.toFixed(1)}" y2="${baseLineY.toFixed(1)}" stroke="rgba(201,74,74,0.42)" stroke-dasharray="3 3" stroke-width="1.1"/>
-          <circle cx="${xEnd.toFixed(1)}" cy="${yEnd.toFixed(1)}" r="9.5" fill="rgba(201,74,74,0.22)" stroke="rgba(232,197,123,0.72)" stroke-width="1.15"/>
-          <polygon points="${xEnd.toFixed(1)},${(yEnd - 5.5).toFixed(1)} ${(xEnd + 5.5).toFixed(1)},${yEnd.toFixed(1)} ${xEnd.toFixed(1)},${(yEnd + 5.5).toFixed(1)} ${(xEnd - 5.5).toFixed(1)},${yEnd.toFixed(1)}" fill="#e8c57b" stroke="#c94a4a" stroke-width="1.3"/>
-          <rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="22" rx="6" fill="rgba(10,12,16,0.94)" stroke="rgba(201,74,74,0.68)" stroke-width="1"/>
-          <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 14.5).toFixed(1)}" text-anchor="middle" fill="#e8c57b" font-size="10" font-weight="700" font-family="var(--mono)">OOM @ ${escHtml(oomSecLabel)}</text>
-        </svg>
-      `;
-    } else {
-      // Honest Sustainable Mana Band in PoE 2 Emerald (#48a870) with steady Recovery vs Burn lines
-      const chartW = 560, chartH = 176, padL = 48, padR = 18, padT = 18, padB = 28;
-      const innerW = chartW - padL - padR, innerH = chartH - padT - padB;
-      const baseLineY = padT + innerH;
-      const peakRate = Math.max(20, recRate * 1.35, burnRate * 1.35);
-      const yRate = (v) => padT + innerH * (1 - Math.max(0, Math.min(1, v / peakRate)));
-      const yRec = yRate(recRate);
-      const yBurn = yRate(burnRate);
-      const bandTop = Math.min(yRec, yBurn);
-      const bandH = Math.max(4, Math.abs(yBurn - yRec));
-      const sustainPillTxt = `Sustainable (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s net)`;
-      const pillW = Math.max(152, sustainPillTxt.length * 6.8 + 20);
-      const pillX = padL + (innerW - pillW) / 2;
-      const pillY = Math.max(padT + 6, Math.min(baseLineY - 28, bandTop + bandH / 2 - 11));
-      manaChartBodyHtml = `
-        <svg class="omen-spline-svg" viewBox="0 0 ${chartW} ${chartH}" width="100%" height="176" fill="none" style="display:block;overflow:visible;" aria-label="Sustainable Mana Recovery vs Burn">
-          <defs>
-            <linearGradient id="omenSustainBand" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stop-color="#48a870" stop-opacity="0.34"/>
-              <stop offset="100%" stop-color="#48a870" stop-opacity="0.08"/>
-            </linearGradient>
-          </defs>
-          ${[
-            { f: 0, pctLbl: "100%", valLbl: `${Math.round(peakRate)}` },
-            { f: 0.5, pctLbl: "50%", valLbl: `${Math.round(peakRate * 0.5)}` },
-            { f: 1, pctLbl: "0", valLbl: "0" }
-          ].map(g => {
-            const gy = (padT + innerH * g.f).toFixed(1);
-            return `<line x1="${padL}" y1="${gy}" x2="${chartW - padR}" y2="${gy}" stroke="rgba(232,197,123,0.10)" stroke-width="1"/>
-              <text x="${padL - 8}" y="${Number(gy) + 3}" text-anchor="end" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${g.valLbl}</text>`;
-          }).join("")}
-          ${[0, 2, 4, 6, 8, 10].map(t => {
-            const gx = (padL + (t / 10) * innerW).toFixed(1);
-            return `<line x1="${gx}" y1="${padT}" x2="${gx}" y2="${baseLineY.toFixed(1)}" stroke="rgba(255,255,255,0.045)" stroke-width="1"/>
-              <text x="${gx}" y="${chartH - 12}" text-anchor="middle" fill="#8b857a" font-size="9.5" font-family="var(--mono)">${t}s</text>`;
-          }).join("")}
-          <text x="${(padL + innerW / 2).toFixed(1)}" y="${chartH - 1}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)">Sustained Cast Window (s)</text>
-          <text x="11" y="${(padT + innerH / 2).toFixed(1)}" text-anchor="middle" fill="#7d786f" font-size="9" font-family="var(--font)" transform="rotate(-90 11 ${(padT + innerH / 2).toFixed(1)})">Mana / s</text>
-          <rect x="${padL}" y="${bandTop.toFixed(1)}" width="${innerW}" height="${bandH.toFixed(1)}" fill="url(#omenSustainBand)"/>
-          <line x1="${padL}" y1="${yRec.toFixed(1)}" x2="${chartW - padR}" y2="${yRec.toFixed(1)}" stroke="#48a870" stroke-width="2.4"/>
-          <line x1="${padL}" y1="${yBurn.toFixed(1)}" x2="${chartW - padR}" y2="${yBurn.toFixed(1)}" stroke="#5b9ee6" stroke-width="2" stroke-dasharray="5 4"/>
-          <text x="${chartW - padR - 4}" y="${Math.max(padT + 10, yRec - 5).toFixed(1)}" text-anchor="end" fill="#7ad49e" font-size="9.5" font-weight="600" font-family="var(--mono)">Recovery ${recRate.toFixed(1)}/s</text>
-          <text x="${chartW - padR - 4}" y="${Math.min(baseLineY - 4, yBurn + 12).toFixed(1)}" text-anchor="end" fill="#8bbef0" font-size="9.5" font-weight="600" font-family="var(--mono)">Burn ${burnRate.toFixed(1)}/s</text>
-          <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW.toFixed(1)}" height="22" rx="6" fill="rgba(10,12,16,0.90)" stroke="rgba(72,168,112,0.56)" stroke-width="1"/>
-          <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 14.5).toFixed(1)}" text-anchor="middle" fill="#7ad49e" font-size="10" font-weight="700" font-family="var(--mono)">${escHtml(sustainPillTxt)}</text>
-        </svg>
-      `;
-    }
-
-    // Damage Breakdown Donut SVG (Authentic PoE 2 Elemental Colors: Lightning #6baee8, Fire #d97542, Cold #7fb8eb, Physical #d4a857, Chaos #9d7ce0)
-    const hasPobEleShare = Boolean(m && typeof m.eleDpsShare === "number" && Number.isFinite(m.eleDpsShare) && m.eleDpsShare > 0);
-    const hasWepSplit = Boolean(sum.xbowDps > 0 && sum.xbowEleDps != null);
-    let dmgCardBodyHtml = "";
-    if (!hasPobEleShare && !hasWepSplit) {
-      dmgCardBodyHtml = isPobBooting
-        ? renderSkeletonRows(3, "omen-skeleton-bar")
-        : `<div class="omen-empty-state" style="padding:12px 10px;"><span>Scan gear (F6) or import PoB2 to calculate live damage split.</span></div>`;
-    } else {
-      const eleShare = hasPobEleShare
-        ? Math.max(0, Math.min(1, m.eleDpsShare))
-        : Math.max(0, Math.min(1, sum.xbowEleDps / sum.xbowDps));
-      const physPct = Math.max(0, Math.min(100, Math.round((1 - eleShare) * 100)));
-      const primaryElePct = Math.max(0, Math.min(100 - physPct, Math.round(eleShare * 82)));
-      const secondaryPct = Math.max(0, 100 - physPct - primaryElePct);
-      const isFireSkill = /fire|flame|ignite|incinerate|ember|magma|detonate|explosive/i.test(clearSkillLabel);
-      const isColdSkill = !isFireSkill && /cold|frost|ice|freeze|permafrost|chill|glacial/i.test(clearSkillLabel);
-      const isChaosSkill = !isFireSkill && !isColdSkill && /chaos|poison|contagion|essence drain|hex|despair|wither|blight/i.test(clearSkillLabel);
-      const primaryEle = isFireSkill
-        ? { label: "Fire", hex: "#d97542", hi: "#e69467", lo: "#b35627" }
-        : (isColdSkill
-          ? { label: "Cold", hex: "#7fb8eb", hi: "#a6d1f5", lo: "#5590c7" }
-          : (isChaosSkill
-            ? { label: "Chaos", hex: "#9d7ce0", hi: "#bca1f0", lo: "#7454ba" }
-            : { label: "Lightning", hex: "#6baee8", hi: "#95c7f2", lo: "#4584bf" }));
-      const secondaryEle = isChaosSkill
-        ? { label: "Elemental", hex: "#d97542", hi: "#e69467", lo: "#b35627" }
-        : { label: "Other Ele / Chaos", hex: "#9d7ce0", hi: "#bca1f0", lo: "#7454ba" };
-      const donutR = 40, donutCirc = 2 * Math.PI * donutR;
-      const seg1Len = (primaryElePct / 100) * donutCirc;
-      const seg2Len = (physPct / 100) * donutCirc;
-      const seg3Len = (secondaryPct / 100) * donutCirc;
-      dmgCardBodyHtml = `
-        <div class="omen-donut-body">
-          <svg viewBox="0 0 116 116" width="102" height="102" fill="none" style="flex-shrink:0;overflow:visible;" aria-hidden="true">
-            <defs>
-              <linearGradient id="omenDnPri" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="${primaryEle.hi}"/>
-                <stop offset="100%" stop-color="${primaryEle.lo}"/>
-              </linearGradient>
-              <linearGradient id="omenDnPhys" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#e8c57b"/>
-                <stop offset="100%" stop-color="#b08435"/>
-              </linearGradient>
-              <linearGradient id="omenDnSec" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="${secondaryEle.hi}"/>
-                <stop offset="100%" stop-color="${secondaryEle.lo}"/>
-              </linearGradient>
-            </defs>
-            <circle cx="58" cy="58" r="${donutR}" stroke="rgba(232,197,123,0.10)" stroke-width="15"/>
-            <g>
-              <circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnPri)" stroke-width="15" stroke-dasharray="${Math.max(0, seg1Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="0" transform="rotate(-90 58 58)"/>
-              ${physPct > 0 ? `<circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnPhys)" stroke-width="15" stroke-dasharray="${Math.max(0, seg2Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="${(-seg1Len).toFixed(1)}" transform="rotate(-90 58 58)"/>` : ""}
-              ${secondaryPct > 0 ? `<circle cx="58" cy="58" r="${donutR}" stroke="url(#omenDnSec)" stroke-width="15" stroke-dasharray="${Math.max(0, seg3Len - 1.5).toFixed(1)} ${donutCirc.toFixed(1)}" stroke-dashoffset="${(-(seg1Len + seg2Len)).toFixed(1)}" transform="rotate(-90 58 58)"/>` : ""}
-            </g>
-            <circle cx="58" cy="58" r="29" fill="rgba(10,12,16,0.78)" stroke="rgba(232,197,123,0.08)" stroke-width="1"/>
-          </svg>
-          <div class="omen-donut-legend">
-            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:${primaryEle.hex};box-shadow:0 0 6px ${primaryEle.hex}88;"></span>${escHtml(primaryEle.label)}</span><span class="omen-donut-pct">${primaryElePct}%</span></div>
-            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:#d4a857;box-shadow:0 0 6px rgba(212,168,87,0.55);"></span>Physical</span><span class="omen-donut-pct">${physPct}%</span></div>
-            <div class="omen-donut-row"><span class="omen-donut-lbl"><span class="omen-donut-dot" style="background:${secondaryEle.hex};box-shadow:0 0 6px ${secondaryEle.hex}88;"></span>${escHtml(secondaryEle.label)}</span><span class="omen-donut-pct">${secondaryPct}%</span></div>
-          </div>
-        </div>
-      `;
-    }
-
-    // Honest Upgrade Scalers Card: Real marginal PoB2 stat weights first, else honest "Top Gear Upgrade Slots"!
-    const formatPoE2StatLabel = (txt) => {
-      let s = String(txt || "").trim();
-      if (!s) return "Stat Gain";
-      s = s.replace(/^\+#\s+to\s+Level\s+of\s+all\s+/i, "+1 ");
-      s = s.replace(/^Adds\s+#\s+to\s+#\s+/i, "Flat ");
-      s = s.replace(/^\+?#%\s+increased\s+/i, "");
-      s = s.replace(/^\+?#%\s+to\s+/i, "");
-      s = s.replace(/^\+#\s+to\s+maximum\s+/i, "Maximum ");
-      s = s.replace(/^\+#\s+to\s+/i, "");
-      s = s.replace(/\s+Damage$/i, " Dmg");
-      return s.trim() || String(txt);
-    };
-    const advMode = state.advisorMode || "balanced";
-    const advBudget = state.tradeBudget || "15ex";
-    const stateHashKey = (pobEngineStatus && pobEngineStatus.stateHash) || "init";
-    const topBottleneckSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots[0])
-      ? pobSlotAdvisor.slots[0] : null;
-    const weapon1AdvSlot = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots))
-      ? pobSlotAdvisor.slots.find(s => s.slotName === "Weapon 1") : null;
-    const candidateSlots = [
-      topBottleneckSlot ? topBottleneckSlot.slotName : null,
-      "Weapon 1"
-    ].filter(Boolean);
-
-    let scalerCardTitle = "Top PoB2 Stat Scalers";
-    let scalerCardSub = "Live marginal stat gains from PoB2";
-    const scalerRows = [];
-
-    // 1. Check live cached marginal slot weights (/api/calc/slot-weights)
-    for (const sName of candidateSlots) {
-      if (scalerRows.length) break;
-      const ck = `${stateHashKey}|${sName}|${advMode}|${advBudget}`;
-      const sw = pobSlotWeightsCache[ck];
-      const wList = (sw && sw.weights && Array.isArray(sw.weights.weights)) ? sw.weights.weights : [];
-      if (wList.length) {
-        scalerCardTitle = "Top PoB2 Stat Scalers";
-        scalerCardSub = `Marginal gain on ${sName} (${advMode})`;
-        const seen = new Set();
-        for (const w of wList) {
-          const pct = Number(w.totalGainPct || w.dpsPct || 0);
-          if (!Number.isFinite(pct) || pct <= 0.15) continue;
-          const lbl = formatPoE2StatLabel(w.text);
-          if (seen.has(lbl.toLowerCase())) continue;
-          seen.add(lbl.toLowerCase());
-          scalerRows.push({ label: lbl, pct, tip: `${w.text} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)` });
-          if (scalerRows.length >= 4) break;
-        }
-      }
-    }
-    // 2. Else use marginal topMods directly from pobSlotAdvisor (prefer Weapon 1 / #1 bottleneck)
-    if (!scalerRows.length) {
-      const modSrcSlot = (topBottleneckSlot && Array.isArray(topBottleneckSlot.topMods) && topBottleneckSlot.topMods.length)
-        ? topBottleneckSlot
-        : ((weapon1AdvSlot && Array.isArray(weapon1AdvSlot.topMods) && weapon1AdvSlot.topMods.length) ? weapon1AdvSlot : null);
-      if (modSrcSlot) {
-        scalerCardTitle = "Top PoB2 Stat Scalers";
-        scalerCardSub = `Marginal gain on ${modSrcSlot.slotName} (${advMode})`;
-        const seen = new Set();
-        for (const w of modSrcSlot.topMods) {
-          const pct = Number(w.totalGainPct || w.dpsPct || 0);
-          if (!Number.isFinite(pct) || pct <= 0.15) continue;
-          const lbl = formatPoE2StatLabel(w.text);
-          if (seen.has(lbl.toLowerCase())) continue;
-          seen.add(lbl.toLowerCase());
-          scalerRows.push({ label: lbl, pct, tip: `${w.text} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)` });
-          if (scalerRows.length >= 4) break;
-        }
-      } else if (state.activeTab === "overview" && pobEngineStatus && pobEngineStatus.ready) {
-        ensureOverviewSlotWeights(topBottleneckSlot ? topBottleneckSlot.slotName : "Weapon 1");
-      }
-    }
-    // 3. Else if PoB2 Node Power is cached, show real reachable Passive Notables
-    if (!scalerRows.length && Array.isArray(pobNodePowerNodes) && pobNodePowerNodes.length) {
-      scalerCardTitle = "Top Passive Notables";
-      scalerCardSub = "Exact PoB2 reachable passive gains";
-      for (const nd of pobNodePowerNodes.slice(0, 4)) {
-        const dp = Number(nd.clearDpsPct || 0);
-        if (dp > 0.2) scalerRows.push({ label: nd.name || "Notable", pct: dp, tip: `${nd.name}: ${fmtPobPct(nd.clearDpsPct)} DPS · ${fmtPobPct(nd.ehpPct)} eHP` });
-      }
-    }
-    // 4. Honest fallback: label explicitly as "Top Gear Upgrade Slots" (never misleadingly "multiplicative DPS scalers"!)
-    if (!scalerRows.length && pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots) && pobSlotAdvisor.slots.length) {
-      scalerCardTitle = "Top Gear Upgrade Slots";
-      scalerCardSub = "Ranked by PoB2 upgrade headroom";
-      for (const sl of pobSlotAdvisor.slots.slice(0, 4)) {
-        const hd = Math.min(45, Math.max(1.0, Number(sl.headroomScore || 5)));
-        scalerRows.push({ label: `Upgrade ${sl.slotName}`, pct: hd, tip: `${sl.slotName}: ${sl.reason || ""}` });
-      }
-    }
-    const scalersLoading = isPobBooting || Boolean(pobNodePowerLoadingKey || pobSlotAdvisorLoadingKey);
-    const poe2BarPalettes = [
-      { bg: "linear-gradient(90deg, rgba(200,158,79,0.32) 0%, #c89e4f 64%, #e8c57b 100%)", glow: "rgba(232,197,123,0.45)" },
-      { bg: "linear-gradient(90deg, rgba(91,158,230,0.30) 0%, #4b8cd4 64%, #7bb4f0 100%)", glow: "rgba(91,158,230,0.45)" },
-      { bg: "linear-gradient(90deg, rgba(72,168,112,0.30) 0%, #3d9462 64%, #6bc490 100%)", glow: "rgba(72,168,112,0.45)" },
-      { bg: "linear-gradient(90deg, rgba(157,124,224,0.30) 0%, #8666c9 64%, #b59be8 100%)", glow: "rgba(157,124,224,0.45)" }
-    ];
-    let scalersBodyHtml = "";
-    if (scalerRows.length) {
-      const maxScaler = Math.max(5, ...scalerRows.map(s => s.pct));
-      scalersBodyHtml = `<div class="omen-lev-list">${scalerRows.slice(0, 4).map((sr, si) => {
-        const wPct = Math.max(12, Math.min(98, Math.round((sr.pct / maxScaler) * 100)));
-        const pal = poe2BarPalettes[si % poe2BarPalettes.length];
-        return `<div class="omen-lev-row" title="${escHtml(sr.tip || sr.label)}">
-          <div class="omen-lev-head">
-            <span style="color:var(--text);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:74%;">${escHtml(sr.label)}</span>
-            <span class="omen-lev-val">+${sr.pct.toFixed(1)}%</span>
-          </div>
-          <div class="omen-lev-track">
-            <div class="omen-lev-fill" style="width:${wPct}%;background:${pal.bg};box-shadow:0 0 8px ${pal.glow};--lev-glow:${pal.glow};"></div>
-          </div>
-        </div>`;
-      }).join("")}</div>`;
-    } else if (scalersLoading) {
-      scalersBodyHtml = renderSkeletonRows(4, "omen-skeleton-bar");
-    } else {
-      scalersBodyHtml = `<div class="omen-empty-state" style="padding:12px 10px;"><span>Scan gear (F6) or import PoB2 to calculate live stat scalers.</span></div>`;
-    }
-
-    // v7.0.3 Clean Above-the-Fold PoE 2 Command Center (replaces giant fluff Mana triangle, donut & dummy Sim button!)
+    // v7.4.0 Clean Above-the-Fold PoE 2 Command Center (honest zero-state when no character/gear loaded!)
+    const hasLoadedCharData = Boolean(
+      hasPobImport ||
+      sum.equippedCount > 0 ||
+      pobSkillsCustomActive ||
+      (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0) ||
+      (pobSheet && pobSheet.equippedSlots && Object.keys(pobSheet.equippedSlots).length > 0)
+    );
     const emptyRuneCntV = countEmptyRuneSockets();
     const chaosReq = effLvl < 65 ? 0 : 20;
     const isMinionSheet = Boolean(m && m.isMinionDps);
@@ -13627,7 +13763,7 @@
     const lifePoolStr = m ? `${fmtPobInt(m.life || 0)} Life${(m.energyShield || 0) >= 30 ? ` · ${fmtPobInt(m.energyShield)} ES` : ""}` : "Waiting for PoB2";
     const weakestEleName = fRes <= cRes && fRes <= lRes ? "Fire" : (cRes <= lRes ? "Cold" : "Lightning");
     const pobLiveReady = Boolean(pobEngineStatus && pobEngineStatus.ready);
-    const checklistItems = [
+    const checklistItems = hasLoadedCharData ? [
       {
         ok: minEleRes >= 75,
         label: minEleRes >= 75 ? "Ele Res Capped" : `${weakestEleName} Res ${minEleRes}% / 75%`,
@@ -13663,20 +13799,23 @@
         navTab: "gear",
         tone: emptyRuneCntV === 0 ? "is-ok" : "is-warn"
       }
-    ];
+    ] : [];
     const checksPassed = checklistItems.filter(c => c.ok).length;
 
     vitalsEl.innerHTML = `
       <div class="ov-cmd-header">
         <div class="ov-cmd-title-group">
           <span class="ov-cmd-title">${escHtml(getActiveClassLabel())} · Lv ${effLvl}</span>
-          <span class="dim" style="font-size:11.5px;">${escHtml(clearSkillLabel)}${state.currentZone ? ` · ${escHtml(state.currentZone)}` : ""}</span>
+          <span class="dim" style="font-size:11.5px;">${escHtml(hasLoadedCharData ? clearSkillLabel : "No character imported yet")}${state.currentZone ? ` · ${escHtml(state.currentZone)}` : ""}</span>
         </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <span class="pill ${checksPassed === 5 ? "pill-green" : (checksPassed >= 3 ? "pill-amber" : "pill-red")} pill-xs num">${checksPassed}/5 Checks Clean</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          ${hasLoadedCharData
+            ? `<span class="pill ${checksPassed === 5 ? "pill-green" : (checksPassed >= 3 ? "pill-amber" : "pill-red")} pill-xs num">${checksPassed}/5 Checks Clean</span>`
+            : `<span class="pill pill-amber pill-xs">Load Character</span>`}
           <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
             <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
           </span>
+          <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code (Tree + Skills + Gear + Config)">Export PoB2</button>
           <button id="ovRunFullPobSimBtn" type="button" class="btn btn-sm btn-ghost" title="Refresh embedded Path of Building 2 calculations" aria-label="Refresh PoB2">${ico("refresh")}</button>
         </div>
       </div>
@@ -13684,52 +13823,66 @@
       <div class="ov-vitals-grid num">
         <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="${escHtml(clearSubTxt)}">
           <div class="ov-vital-lbl">${escHtml(mainDpsLabel)}</div>
-          <div class="ov-vital-val is-gold">${escHtml(clearDpsTxt)}</div>
-          <div class="ov-vital-sub">${bossInfo && bossInfo.dps > 0 ? `Boss: ${escHtml(bossValTxt)}` : escHtml(clearSkillLabel)}</div>
+          <div class="ov-vital-val is-gold">${escHtml(hasLoadedCharData ? clearDpsTxt : "—")}</div>
+          <div class="ov-vital-sub">${hasLoadedCharData ? (bossInfo && bossInfo.dps > 0 ? `Boss: ${escHtml(bossValTxt)}` : escHtml(clearSkillLabel)) : "Import PoB2 or F6 Sweep"}</div>
         </div>
 
         <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="${escHtml(worstHitTxt)}">
           <div class="ov-vital-lbl">Effective HP</div>
-          <div class="ov-vital-val is-cyan">${escHtml(ehpValTxt)}</div>
-          <div class="ov-vital-sub">${escHtml(lifePoolStr)}</div>
+          <div class="ov-vital-val is-cyan">${escHtml(hasLoadedCharData ? ehpValTxt : "—")}</div>
+          <div class="ov-vital-sub">${escHtml(hasLoadedCharData ? lifePoolStr : "No gear scanned yet")}</div>
         </div>
 
         <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="Fire / Cold / Lightning / Chaos Resistances (Cap 75%)">
           <div class="ov-vital-lbl">Resistances</div>
           <div class="ov-vital-res">
-            <span style="color:${resCol(fRes)};">F ${fRes}%</span>
-            <span style="color:${resCol(cRes)};">C ${cRes}%</span>
-            <span style="color:${resCol(lRes)};">L ${lRes}%</span>
-            <span style="color:${resCol(chRes, true)};">Ch ${chRes}%</span>
+            ${hasLoadedCharData ? `
+              <span style="color:${resCol(fRes)};">F ${fRes}%</span>
+              <span style="color:${resCol(cRes)};">C ${cRes}%</span>
+              <span style="color:${resCol(lRes)};">L ${lRes}%</span>
+              <span style="color:${resCol(chRes, true)};">Ch ${chRes}%</span>
+            ` : `<span class="dim">—</span>`}
           </div>
-          <div class="ov-vital-sub">${minEleRes < 75 ? `${weakestEleName} needs +${75 - minEleRes}%` : "All elemental capped"}</div>
+          <div class="ov-vital-sub">${hasLoadedCharData ? (minEleRes < 75 ? `${weakestEleName} needs +${75 - minEleRes}%` : "All elemental capped") : "Waiting for character"}</div>
         </div>
 
         <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="Live Boss Mana sustain &amp; Spirit reservation">
           <div class="ov-vital-lbl">Mana &amp; Spirit</div>
-          <div class="ov-vital-val" style="font-size:15px;color:${isDraining ? "var(--crimson-bright)" : "var(--sage-bright)"};">${isDraining ? `OOM @ ${oomSecLabel}` : (burnRate > 0 ? `${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s` : `${m ? fmtPobInt(m.mana || 0) : "—"} Mana`)}</div>
-          <div class="ov-vital-sub" style="color:${spInfo.overcap ? "var(--crimson-bright)" : "var(--text-2)"};">Spirit ${spInfo.used}/${spInfo.total}${spInfo.overcap ? " (OVERCAP)" : ` (${spInfo.free} free)`}</div>
+          <div class="ov-vital-val" style="font-size:15px;color:${hasLoadedCharData ? (isDraining ? "var(--crimson-bright)" : "var(--sage-bright)") : "var(--muted)"};">${hasLoadedCharData ? (isDraining ? `OOM @ ${oomSecLabel}` : (burnRate > 0 ? `${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s` : `${m ? fmtPobInt(m.mana || 0) : "—"} Mana`)) : "—"}</div>
+          <div class="ov-vital-sub" style="color:${spInfo.overcap ? "var(--crimson-bright)" : "var(--text-2)"};">${hasLoadedCharData ? `Spirit ${spInfo.used}/${spInfo.total}${spInfo.overcap ? " (OVERCAP)" : ` (${spInfo.free} free)`}` : "Waiting for skills"}</div>
         </div>
 
-        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="tree" title="${m ? (attrBad ? `Need ${m.reqStr} Str / ${m.reqDex} Dex / ${m.reqInt} Int` : "All gem & gear attribute requirements met") : "Attributes"}">
+        <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="tree" title="${m && hasLoadedCharData ? (attrBad ? `Need ${m.reqStr} Str / ${m.reqDex} Dex / ${m.reqInt} Int` : "All gem & gear attribute requirements met") : "Attributes"}">
           <div class="ov-vital-lbl">Attributes</div>
           <div class="ov-vital-res">
-            <span style="color:${strLow ? "var(--crimson)" : "#f0a0a0"};">${m ? strV : "—"} S</span>
-            <span style="color:${dexLow ? "var(--crimson)" : "#8ee0b0"};">${m ? dexV : "—"} D</span>
-            <span style="color:${intLow ? "var(--crimson)" : "#93c5fd"};">${m ? intV : "—"} I</span>
+            ${hasLoadedCharData && m ? `
+              <span style="color:${strLow ? "var(--crimson)" : "#f0a0a0"};">${strV} S</span>
+              <span style="color:${dexLow ? "var(--crimson)" : "#8ee0b0"};">${dexV} D</span>
+              <span style="color:${intLow ? "var(--crimson)" : "#93c5fd"};">${intV} I</span>
+            ` : `<span class="dim">—</span>`}
           </div>
-          <div class="ov-vital-sub">${attrBad ? "Missing stat requirement!" : "All requirements met"}</div>
+          <div class="ov-vital-sub">${hasLoadedCharData ? (attrBad ? "Missing stat requirement!" : "All requirements met") : "Import tree or gear"}</div>
         </div>
       </div>
 
-      <div class="ov-checklist-bar">
-        ${checklistItems.map(ci => `
-          <button type="button" class="ov-check-chip ${ci.tone}" data-diag-tab="${escHtml(ci.navTab)}" title="${escHtml(ci.tip)}">
-            <span>${ci.ok ? ico("check") : ico("warn")}</span>
-            <span>${escHtml(ci.label)}</span>
-          </button>
-        `).join("")}
-      </div>
+      ${hasLoadedCharData ? `
+        <div class="ov-checklist-bar">
+          ${checklistItems.map(ci => `
+            <button type="button" class="ov-check-chip ${ci.tone}" data-diag-tab="${escHtml(ci.navTab)}" title="${escHtml(ci.tip)}">
+              <span>${ci.ok ? ico("check") : ico("warn")}</span>
+              <span>${escHtml(ci.label)}</span>
+            </button>
+          `).join("")}
+        </div>
+      ` : `
+        <div class="ov-zero-state-bar">
+          <span><b style="color:var(--gold-bright);">Step 1: Load Your Character</b> — import a PoB2 code/link or run an F6 in-game sweep to unlock live DPS, Resists, Mana &amp; Upgrade checks.</span>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button id="ovZeroImportBtn" type="button" class="btn btn-sm btn-brass">Import / Sync Character</button>
+            <button id="ovZeroSweepBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>
+          </div>
+        </div>
+      `}
     `;
     vitalsEl.classList.remove("vitals-strip");
     vitalsEl.querySelectorAll("[data-diag-tab]").forEach(card => {
@@ -13740,6 +13893,12 @@
       card.onclick = go;
       card.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
     });
+    const ovExpBtn = document.getElementById("ovExportPobBtn");
+    if (ovExpBtn) ovExpBtn.onclick = (e) => exportCurrentBuildToPob(e.currentTarget);
+    const ovZeroImp = document.getElementById("ovZeroImportBtn");
+    if (ovZeroImp) ovZeroImp.onclick = () => openSyncCenter(true, true);
+    const ovZeroSw = document.getElementById("ovZeroSweepBtn");
+    if (ovZeroSw) ovZeroSw.onclick = () => { const tb = document.getElementById("toggleScanModeBtn"); if (tb) tb.click(); };
     const runSimBtn = document.getElementById("ovRunFullPobSimBtn");
     if (runSimBtn) {
       runSimBtn.onclick = async () => {
@@ -13769,7 +13928,7 @@
         // Tree gap summary
         let treeMatched = 0, treeTotal = 0, treeRefunds = 0;
         if (hasCustomTargetBuild()) {
-          const td = computeUniversalTargetDiff();
+          const td = computeUniversalTargetDiff("main");
           treeMatched = td ? td.matched.length : 0;
           treeTotal = td ? (td.matched.length + td.remaining.length) : 0;
           treeRefunds = td ? td.refunds.length : 0;
@@ -13898,7 +14057,7 @@
     let move1Html = "";
     let activeStepForDone = null;
     if (hasCustomTargetBuild()) {
-      const td = computeUniversalTargetDiff();
+      const td = computeUniversalTargetDiff("main");
       const totT = td ? (td.matched.length + td.remaining.length) : 0;
       const pctT = totT > 0 ? Math.round((td.matched.length / totT) * 100) : 0;
       const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
@@ -14007,15 +14166,18 @@
       const ovClearIdx = findPrimaryClearSkillGroupIndex(ovGroups);
       const ovClearGrp = ovClearIdx >= 0 ? ovGroups[ovClearIdx] : ovGroups[0];
       const ovClearGems = (ovClearGrp && Array.isArray(ovClearGrp.gems)) ? ovClearGrp.gems : [];
-      const ovHasEleArm = !isSpellCaster && ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+      const ovHasEleArm = ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
+      const ovHasEff1 = ovClearGems.some((gm, idx) => idx > 0 && /^efficiency\s+i$/i.test((gm.name || "").trim()));
+      const ovHasEff2 = ovClearGems.some((gm, idx) => idx > 0 && /^efficiency\s+ii$/i.test((gm.name || "").trim()));
+      const canShowOvSwapBtn = !ovHasEff2 && (ovHasEleArm || (ovHasEff1 && effLvl >= 45));
       const ovSwapBody = ovHasEleArm
         ? `Swap Elemental Armament in-place for <b>${escHtml(swapTier)} (${swapPct} cost)</b>!`
-        : (isSpellCaster
-          ? `Consider <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>, Arcane Surge, or Mana Regen on rings/amulet if your Mana Flask can't keep up.`
-          : `Socket <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`);
-      const ovSwapBtnLabel = ovHasEleArm
-        ? `Swap Ele Armament → ${swapTier}`
-        : (ovClearGems.length < 6 ? `Socket ${swapTier} on ${clearSkillLabel}` : `Open ${clearSkillLabel} for ${swapTier}`);
+        : (ovHasEff1 && effLvl >= 45
+          ? `Upgrade Efficiency I to <b>Efficiency II (-40% cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`
+          : `Consider Mana Regen / Leech on rings &amp; amulet, Clarity on a Spirit buff, or cost-reduction supports if your Mana Flask can't keep up.`);
+      const ovSwapBtnLabel = ovHasEff1 && effLvl >= 45
+        ? `Upgrade Efficiency I → Efficiency II`
+        : `Swap Ele Armament → ${swapTier}`;
       move2Html = `
         <div class="move-card ${isSpellCaster ? "move-warn" : "move-urgent"}">
           <div class="move-top">
@@ -14027,8 +14189,8 @@
             <b>${escHtml(clearSkillLabel)}</b> burns <b>${manaInfo.burn.toFixed(1)}/s</b> vs <b>${manaInfo.rec.toFixed(1)}/s</b> passive recovery. ${ovSwapBody}
           </div>
           <div class="move-actions">
-            <button id="ovSwapEffBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTier)}">${escHtml(ovSwapBtnLabel)}</button>
-            <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+            ${canShowOvSwapBtn ? `<button id="ovSwapEffBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTier)}">${escHtml(ovSwapBtnLabel)}</button>` : ""}
+            <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm ${canShowOvSwapBtn ? "btn-ghost" : "btn-brass"}">Open Gems →</button>
           </div>
         </div>
       `;
@@ -14320,16 +14482,11 @@
         };
       }
     } else {
-      const eleOk = minEleRes >= 75;
-      const chaosOk = chRes >= 20;
       const hitTarget = effLvl >= 85 ? 5000 : 3000;
       const hitVal = m ? Math.round(m.worstMaxHit || 0) : 0;
-      const hitOk = hitVal >= hitTarget;
-      const manaOk = !manaInfo || manaInfo.sustainable;
-      const spOk = !spInfo.overcap;
+      const hitOk = hasLoadedCharData && hitVal >= hitTarget;
       const msVal = m ? Math.round(m.moveSpeedPct || 0) : (sum.moveSpeed || 0);
-      const msOk = msVal >= 20;
-      const readyScore = [eleOk, chaosOk, hitOk, manaOk, spOk, msOk].filter(Boolean).length;
+      const msOk = hasLoadedCharData && msVal >= 20;
       const wsProf = waystoneProfileData && waystoneProfileData.profile ? waystoneProfileData.profile : null;
       const wsCompiled = wsProf && wsProf.waystoneRegex ? wsProf.waystoneRegex : null;
       const waystoneRx = (wsCompiled && wsCompiled.part1)
@@ -14338,6 +14495,8 @@
       const topBricks = wsProf && Array.isArray(wsProf.mods)
         ? wsProf.mods.filter(x => x.effectiveTier === "brick").slice(0, 3)
         : [];
+      const wsOk = Boolean(wsCompiled && wsCompiled.part1);
+      const endgameChecksPassed = [hitOk, msOk, wsOk].filter(Boolean).length;
       const roi = roiSessionData;
       const divRateTxt = liveDivinePrice ? `1 Div = ${Math.round(liveDivinePrice)} Ex` : "1 Div = — Ex";
       const roiStripTxt = roi
@@ -14349,7 +14508,7 @@
           <div class="card-hdr">
             <div class="hdr-left">
               <span class="card-title">Endgame Waystone &amp; Boss Readiness</span>
-              <span class="pill ${readyScore >= 5 ? "pill-green" : "pill-amber"} pill-xs num">${readyScore} / 6 Checks Ready</span>
+              <span class="pill ${endgameChecksPassed >= 3 ? "pill-green" : "pill-amber"} pill-xs num">${endgameChecksPassed} / 3 Map Checks</span>
             </div>
             <div class="hdr-actions">
               <button id="ovCopyWaystoneRxBtn" type="button" class="btn btn-sm btn-brass" title="${escHtml(waystoneRx)}">Copy Safe Waystone Regex${wsCompiled ? ` (${wsCompiled.charCount}/${wsCompiled.budget})` : ""}</button>
@@ -14362,29 +14521,17 @@
             ${topBricks.map(bm => `<span class="pill pill-red pill-xs" title="${escHtml(bm.reason)}">${ico("x")} ${escHtml(bm.label)}</span>`).join("")}
           </div>` : ""}
           <div class="endgame-readiness-grid">
-            <div class="subbox" style="border-color:${eleOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
-              <div style="font-weight:700;color:${eleOk ? "var(--sage)" : "var(--crimson)"};">${eleOk ? ico("check") : ico("x")} Elemental Resists (75%+)</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">F ${fRes}% · C ${cRes}% · L ${lRes}%</div>
-            </div>
-            <div class="subbox" style="border-color:${chaosOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
-              <div style="font-weight:700;color:${chaosOk ? "var(--sage)" : "var(--gold-bright)"};">${chaosOk ? ico("check") : ico("warn")} Chaos Resistance</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${chRes}% (Target: 20%+ early maps, 50%+ T15)</div>
-            </div>
             <div class="subbox" style="border-color:${hitOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
               <div style="font-weight:700;color:${hitOk ? "var(--sage)" : "var(--gold-bright)"};">${hitOk ? ico("check") : ico("warn")} Worst Max Hit</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${m ? `${m.worstMaxHitType} ${fmtPobNum(hitVal)} (Target ${fmtPobNum(hitTarget)}+)` : "Waiting for PoB2"}</div>
-            </div>
-            <div class="subbox" style="border-color:${manaOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
-              <div style="font-weight:700;color:${manaOk ? "var(--sage)" : "var(--crimson)"};">${manaOk ? ico("check") : ico("x")} Boss Mana Sustain</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${manaInfo ? `Burn ${manaInfo.burn.toFixed(1)}/s vs Rec ${manaInfo.rec.toFixed(1)}/s` : "Waiting for PoB2"}</div>
-            </div>
-            <div class="subbox" style="border-color:${spOk ? "rgba(52, 211, 153, 0.36)" : "rgba(244, 63, 94, 0.45)"};">
-              <div style="font-weight:700;color:${spOk ? "var(--sage)" : "var(--crimson)"};">${spOk ? ico("check") : ico("x")} Strict Spirit Reservation</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${spInfo.used} / ${spInfo.total} (${spInfo.free} free)</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${m && hasLoadedCharData ? `${m.worstMaxHitType} ${fmtPobNum(hitVal)} (Target ${fmtPobNum(hitTarget)}+)` : "Load character to compute"}</div>
             </div>
             <div class="subbox" style="border-color:${msOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
               <div style="font-weight:700;color:${msOk ? "var(--sage)" : "var(--gold-bright)"};">${msOk ? ico("check") : ico("warn")} Movement Speed</div>
-              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${msVal >= 0 ? `+${msVal}%` : `${msVal}%`} (Target: +20–35% Boots)</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${hasLoadedCharData ? `${msVal >= 0 ? `+${msVal}%` : `${msVal}%`} (Target: +20–35% Boots)` : "Load gear to compute"}</div>
+            </div>
+            <div class="subbox" style="border-color:${wsOk ? "rgba(52, 211, 153, 0.36)" : "var(--border-brass)"};">
+              <div style="font-weight:700;color:${wsOk ? "var(--sage)" : "var(--gold-bright)"};">${wsOk ? ico("check") : ico("warn")} Waystone Danger Filter</div>
+              <div class="muted num" style="font-size:11.5px;margin-top:2px;">${topBricks.length ? `${topBricks.length} lethal mod${topBricks.length === 1 ? "" : "s"} blocked (${wsCompiled ? `${wsCompiled.charCount}/${wsCompiled.budget}c` : "50c"})` : "Safe regex compiled"}</div>
             </div>
           </div>
 
@@ -14495,42 +14642,122 @@
     const logOk = !!(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
     const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
     const gearCnt = Object.keys(getEffectiveGearMap()).length;
-    let pending = 0;
-    if (!logOk) pending++;
-    if (!pobOk) pending++;
-    if (gearCnt === 0) pending++;
+    const hasImp = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const hasChar = hasImp || gearCnt > 0 || pobSkillsCustomActive || (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0);
 
     const syncedLvl = Number((pobImportState && pobImportState.level) || (pobSheet && pobSheet.level) || 0);
     const liveLvl = Number(state.level || 0);
     const levelDiff = (syncedLvl > 0 && liveLvl > syncedLvl + 2) ? (liveLvl - syncedLvl) : 0;
 
-    if (levelDiff > 0) {
+    if (!hasChar) {
       btn.classList.remove("is-synced");
       btn.classList.add("has-actions");
-      lbl.innerHTML = `Stale +${levelDiff} Lv ${ico("refresh")}`;
-    } else if (pending > 0) {
+      lbl.textContent = "Import / Sync";
+      btn.title = "Import your live PoE 2 character or set an optional Target Build";
+    } else if (levelDiff > 0) {
       btn.classList.remove("is-synced");
       btn.classList.add("has-actions");
-      lbl.textContent = `${pending} Action${pending === 1 ? "" : "s"}`;
+      lbl.textContent = `Update Build (+${levelDiff} Lv)`;
+      btn.title = `Your live character (Lv ${liveLvl}) is +${levelDiff} levels ahead of your imported snapshot (Lv ${syncedLvl}) — click to update`;
+    } else if (!logOk || !pobOk) {
+      btn.classList.remove("is-synced");
+      btn.classList.add("has-actions");
+      lbl.textContent = "Update Build";
+      btn.title = !logOk ? "Locate PoE 2 Client.txt to enable live sync" : "Embedded PoB2 engine is warming up";
     } else {
       btn.classList.add("is-synced");
       btn.classList.remove("has-actions");
       const ageMin = Math.max(0, Math.floor((Date.now() - lastSyncCompletedAt) / 60000));
-      lbl.textContent = ageMin < 1 ? "Sync · <1m" : `Sync · ${ageMin}m`;
+      lbl.textContent = ageMin < 1 ? "Synced · <1m" : `Synced · ${ageMin}m`;
+      btn.title = "Character synced with Client.txt & embedded PoB2 — click to update character or manage Target Build";
     }
   }
 
   function renderSyncCenter() {
     updateSyncCenterPill();
 
-    // Profile Switcher active highlight (custom guide:* packs highlight via guidePackSelect, not ARC v2)
-    const pGrp = document.getElementById("profileSwitcherGroup");
-    if (pGrp) {
-      const curProf = String(state.buildProfile || "freeform");
-      const isGuidePack = curProf.startsWith("guide:") || isCustomGuidePackActive();
-      pGrp.querySelectorAll(".profile-btn").forEach(b => {
-        b.classList.toggle("active", !isGuidePack && b.dataset.profile === curProf);
-      });
+    // Section 1: My Character Live Summary Card
+    const gearCnt = Object.keys(getEffectiveGearMap()).length;
+    const skillCnt = Array.isArray(pobSkillsDraft) ? pobSkillsDraft.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0);
+    const hasImp = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
+    const passiveCnt = hasImp
+      ? pobImportState.nodes.size
+      : (hasActiveTreeGuide() ? getAllocatedCount() : (state.freeformNodeIds || []).length);
+    const effLvl = Number((pobSheet && pobSheet.level) || (pobImportState && pobImportState.level) || state.level || 1);
+    const hasChar = hasImp || gearCnt > 0 || skillCnt > 0 || passiveCnt > 0;
+    const charCard = document.getElementById("syncMyCharSummary");
+    if (charCard) {
+      charCard.classList.toggle("is-loaded", hasChar);
+      if (hasChar) {
+        const charTitle = state.charName || (pobImportState && pobImportState.specTitle) || "Your Character";
+        const clsLabel = getActiveClassLabel();
+        const syncedLvl = Number((pobImportState && pobImportState.level) || 0);
+        const liveLvl = Number(state.level || 0);
+        const behind = (syncedLvl > 0 && liveLvl > syncedLvl + 2) ? (liveLvl - syncedLvl) : 0;
+        charCard.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="font-weight:700;color:var(--gold-bright);font-size:12px;">${escHtml(charTitle)} <span class="dim" style="font-weight:500;">· ${escHtml(clsLabel)} · Lv ${effLvl}</span></div>
+            ${behind > 0
+              ? `<span class="pill pill-amber pill-xs num">Snapshot Lv ${syncedLvl} (+${behind} behind)</span>`
+              : `<span class="pill pill-green pill-xs">Loaded</span>`}
+          </div>
+          <div class="dim num" style="font-size:11px;">
+            <b>${gearCnt}</b> Gear slot${gearCnt === 1 ? "" : "s"} · <b>${passiveCnt}</b> Passive${passiveCnt === 1 ? "" : "s"} · <b>${skillCnt}</b> Skill group${skillCnt === 1 ? "" : "s"}
+          </div>
+        `;
+      } else {
+        charCard.innerHTML = `
+          <div style="font-weight:600;color:var(--text);font-size:12px;">No character imported yet</div>
+          <div class="dim" style="font-size:11px;">Paste your PoB2 code/link below and click <b>Update My Character</b>, or run an <b>F6 In-Game Sweep</b>.</div>
+        `;
+      }
+    }
+
+    // Section 2: Target Build / Guide Status Card
+    const tgtCard = document.getElementById("syncTargetStatusCard");
+    if (tgtCard) {
+      const hasTgt = hasCustomTargetBuild();
+      const hasPack = hasActiveGuidePack();
+      tgtCard.classList.toggle("is-active", hasTgt || hasPack);
+      if (hasTgt) {
+        const tTitle = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+        const tNodes = targetBuildState.nodes ? targetBuildState.nodes.size : 0;
+        const tSkills = Array.isArray(targetBuildState.skills) ? targetBuildState.skills.length : 0;
+        const tItems = Array.isArray(targetBuildState.targetItems) ? targetBuildState.targetItems.length : 0;
+        tgtCard.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span class="pill pill-pink pill-xs">Target Build</span>
+              <b style="color:var(--text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(tTitle)}</b>
+            </div>
+            <button id="syncClearTargetBtn" type="button" class="btn btn-sm btn-ghost" style="color:var(--crimson-bright);padding:1px 7px;font-size:10.5px;">Clear Target</button>
+          </div>
+          <div class="dim num" style="font-size:10.5px;">${tNodes} passives${tSkills ? ` · ${tSkills} skill groups` : ""}${tItems ? ` · ${tItems} gear blueprints` : ""} — compares without modifying your character.</div>
+        `;
+        const ctBtn = document.getElementById("syncClearTargetBtn");
+        if (ctBtn) ctBtn.onclick = () => clearTargetBuild();
+      } else if (hasPack) {
+        tgtCard.innerHTML = `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;min-width:0;">
+              <span class="pill pill-amber pill-xs">Guide Pack</span>
+              <b style="color:var(--text);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(activeGuidePack.name || "Active Guide")}</b>
+            </div>
+            <button id="syncClearGuideBtn" type="button" class="btn btn-sm btn-ghost" style="color:var(--crimson-bright);padding:1px 7px;font-size:10.5px;">Clear Target</button>
+          </div>
+          <div class="dim" style="font-size:10.5px;">v${escHtml(activeGuidePack.guideVersion || "1.0")} by ${escHtml(activeGuidePack.author || "Community")} — select another pack below or paste any build link above.</div>
+        `;
+        const cgBtn = document.getElementById("syncClearGuideBtn");
+        if (cgBtn) cgBtn.onclick = () => {
+          const gpSel = document.getElementById("guidePackSelect");
+          if (gpSel) { gpSel.value = ""; gpSel.dispatchEvent(new Event("change")); }
+        };
+      } else {
+        tgtCard.innerHTML = `
+          <div style="font-size:11.5px;color:var(--text-2);"><b>No Target Build active</b></div>
+          <div class="dim" style="font-size:10.5px;">Paste any <code>pobb.in</code> / <code>maxroll.gg</code> / <code>poe.ninja</code> guide above and click <b>Set as Target Build</b>, or choose a Community Guide Pack below.</div>
+        `;
+      }
     }
 
     // Layer 1: Client.txt
@@ -14560,19 +14787,6 @@
       l2Sub.textContent = pobOk
         ? `Ready · ${getActiveClassLabel()}${lg ? ` · ${lg}` : ""}`
         : (pobEngineStatus && pobEngineStatus.booting ? "Warming up embedded PoB2 LuaJIT engine…" : ((pobEngineStatus && pobEngineStatus.error) || "PoB2 offline"));
-    }
-
-    // Layer 3: Gear & Gems
-    const gearCnt = Object.keys(getEffectiveGearMap()).length;
-    const skillCnt = Array.isArray(pobSkillsDraft) ? pobSkillsDraft.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0);
-    const l3Dot = document.getElementById("syncLayerGearDot");
-    const l3Sub = document.getElementById("syncLayerGearSub");
-    if (l3Dot) {
-      l3Dot.classList.toggle("live", gearCnt > 0);
-      l3Dot.style.background = gearCnt > 0 ? "" : "var(--amber)";
-    }
-    if (l3Sub) {
-      l3Sub.textContent = `${gearCnt} gear slot${gearCnt === 1 ? "" : "s"} · ${skillCnt} skill group${skillCnt === 1 ? "" : "s"} synced`;
     }
 
     renderOAuthBlock();
@@ -15039,14 +15253,16 @@
     }
   }
 
-  // --- Clipboard PoB2 Build Auto-Detect Banner & /api/sync/status ---
+  // --- Clipboard & Dropped-File PoB2 Build Auto-Detect Banner & /api/sync/status ---
   function renderPobClipBanner() {
     const bar = document.getElementById("pobClipBanner");
     const msgEl = document.getElementById("pobClipBannerMsg");
+    const badgeEl = document.getElementById("pobClipBannerBadge");
     if (!bar || !msgEl) return;
     if (activeClipCandidate && activeClipCandidate.code && activeClipCandidate.code !== dismissedClipCandidate) {
       const src = activeClipCandidate.source || "PoB2 Build";
-      msgEl.textContent = `${src} detected on clipboard — import Tree, Skills & Gear with 1 click?`;
+      if (badgeEl) badgeEl.textContent = activeClipCandidate.fromDrop ? "Dropped File" : "Clipboard";
+      msgEl.textContent = `${src} detected — update Your Character or set as Target Build?`;
       bar.style.display = "block";
     } else {
       bar.style.display = "none";
@@ -15098,15 +15314,17 @@
           lastHudPostBody = "";
         }
       }
-      const cand = res.clipboardPobCandidate;
-      if (cand) {
-        const code = typeof cand === "string" ? cand : (cand.code || cand.raw || cand.url || "");
-        const source = typeof cand === "string" ? "PoB2 Build" : (cand.site || cand.source || cand.label || "PoB2 Build");
-        if (code && code !== dismissedClipCandidate) {
-          activeClipCandidate = { code, source };
+      if (!(activeClipCandidate && activeClipCandidate.fromDrop)) {
+        const cand = res.clipboardPobCandidate;
+        if (cand) {
+          const code = typeof cand === "string" ? cand : (cand.code || cand.raw || cand.url || "");
+          const source = typeof cand === "string" ? "PoB2 Build" : (cand.site || cand.source || cand.label || "PoB2 Build");
+          if (code && code !== dismissedClipCandidate) {
+            activeClipCandidate = { code, source };
+          }
+        } else {
+          activeClipCandidate = null;
         }
-      } else {
-        activeClipCandidate = null;
       }
       renderPobClipBanner();
       updateSyncCenterPill();
@@ -15306,16 +15524,17 @@
             </button>
           `).join("")}
         </div>
-        ${waystoneWantCatalog.length ? `
-          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:9px;">
-            <span class="dim" style="font-size:10.5px;font-weight:600;">Want:</span>
-            ${waystoneWantCatalog.map(w => {
-              const on = wantMods.includes(w.id);
-              return `<button type="button" class="btn btn-sm ws-want-chip ${on ? "btn-green" : "btn-ghost"}" data-wswant="${escHtml(w.id)}" style="padding:1px 6px;font-size:10px;">${on ? `${ico("check")} ` : "+ "}${escHtml(w.label)}</button>`;
-            }).join("")}
-          </div>
-        ` : ""}
       ` : `<div class="dim" style="font-size:11px;margin-bottom:8px;">${mode === "vendors" ? "Class-aware campaign &amp; endgame town vendor regex auto-compiled to your active PoB2 build." : "Stash highlight regex built from your selected Want mods &amp; PoE 2 negation rules."}</div>`}
+
+      ${(mode === "waystones" || mode === "stash") && waystoneWantCatalog.length ? `
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:9px;">
+          <span class="dim" style="font-size:10.5px;font-weight:600;">Want:</span>
+          ${waystoneWantCatalog.map(w => {
+            const on = wantMods.includes(w.id);
+            return `<button type="button" class="btn btn-sm ws-want-chip ${on ? "btn-green" : "btn-ghost"}" data-wswant="${escHtml(w.id)}" style="padding:1px 6px;font-size:10px;">${on ? `${ico("check")} ` : "+ "}${escHtml(w.label)}</button>`;
+          }).join("")}
+        </div>
+      ` : ""}
 
       <div class="subbox" style="padding:9px 11px;border-color:var(--border-brass);">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;flex-wrap:wrap;">
@@ -15329,6 +15548,27 @@
           <button id="wsPinF10Btn" type="button" class="btn btn-sm btn-ghost" ${!part1 ? "disabled" : ""} title="Pin this regex into your F10 quick-cycle ring">Pin to F10</button>
         </div>
       </div>
+
+      ${Array.isArray(waystoneF10Slots) && waystoneF10Slots.length ? `
+        <div class="ws-f10-pinned-list">
+          <div class="dim" style="font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;">Pinned F10 Regex Ring (${waystoneF10Slots.length})</div>
+          ${waystoneF10Slots.map((sl, si) => `
+            <div class="ws-f10-pill">
+              <div style="min-width:0;flex:1;">
+                <div style="display:flex;align-items:center;gap:5px;">
+                  <b style="color:var(--gold-bright);">${escHtml(sl.name || `Slot ${si + 1}`)}</b>
+                  ${sl.mode ? `<span class="pill pill-xs">${escHtml(sl.mode)}</span>` : ""}
+                </div>
+                <code class="dim" style="display:block;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${escHtml(sl.text || "")}">${escHtml(sl.text || "")}</code>
+              </div>
+              <div style="display:flex;gap:4px;align-items:center;flex-shrink:0;">
+                <button type="button" class="btn btn-sm btn-ghost ws-f10-copy-btn" data-f10-idx="${si}" style="padding:1px 6px;font-size:10px;">Copy</button>
+                <button type="button" class="btn btn-icon btn-ghost ws-f10-unpin-btn" data-f10-idx="${si}" style="width:22px;height:22px;font-size:13px;color:var(--crimson-bright);" title="Unpin from F10 ring" aria-label="Unpin ${escHtml(sl.name || `Slot ${si + 1}`)}">×</button>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
     `;
 
     root.querySelectorAll("[data-wsmode]").forEach(b => {
@@ -15376,11 +15616,122 @@
         saveWaystoneProfile({ f10RegexSlots: [...existing, { name: slotName, mode, text: part1 }] }, `Pinned "${slotName}" to F10 ring!`);
       };
     }
+    root.querySelectorAll(".ws-f10-copy-btn").forEach(btn => {
+      btn.onclick = () => {
+        const sl = waystoneF10Slots[Number(btn.dataset.f10Idx)];
+        if (sl && sl.text) copyText(sl.text, `Copied ${sl.name || "Pinned F10 Regex"}!`);
+      };
+    });
+    root.querySelectorAll(".ws-f10-unpin-btn").forEach(btn => {
+      btn.onclick = async () => {
+        const removeIndex = Number(btn.dataset.f10Idx);
+        if (!Number.isInteger(removeIndex) || removeIndex < 0 || removeIndex >= waystoneF10Slots.length) return;
+        const removed = waystoneF10Slots[removeIndex];
+        let handled = false;
+        if (isLocalBridge) {
+          try {
+            const resp = await apiFetch("/api/waystone/f10-pin", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ removeIndex })
+            });
+            if (resp.ok) {
+              const data = await resp.json().catch(() => null);
+              if (data && data.ok) {
+                waystoneF10Slots = Array.isArray(data.f10RegexSlots)
+                  ? data.f10RegexSlots
+                  : waystoneF10Slots.filter((_, idx) => idx !== removeIndex);
+                handled = true;
+                renderWaystoneRegexBuilder();
+                showToast(`Unpinned "${(removed && removed.name) || "slot"}" from F10 ring`);
+              }
+            }
+          } catch (_) {}
+        }
+        if (!handled) {
+          const next = waystoneF10Slots.filter((_, idx) => idx !== removeIndex);
+          saveWaystoneProfile({ f10RegexSlots: next }, `Unpinned "${(removed && removed.name) || "slot"}" from F10 ring`);
+        }
+      };
+    });
   }
 
   // =========================================================================
-  // OMEN v7.0 — LIVE ECONOMY POPOVER & TOOLS TICKER (FEATURE #3A)
+  // OMEN v7.0 — LIVE ECONOMY POPOVER, LEAGUE SWITCHER & TOOLS TICKER
   // =========================================================================
+  function renderLeagueOverrideSelect() {
+    const sel = document.getElementById("leagueOverrideSelect");
+    if (!sel) return;
+    const activeLg = selectedLeagueOverride || "";
+    const list = Array.isArray(availableLeagues) ? availableLeagues : [];
+    const seen = new Set();
+    const opts = [`<option value="" ${!activeLg ? "selected" : ""}>Auto-detect League</option>`];
+    for (const item of list) {
+      const id = typeof item === "string" ? item : (item && (item.id || item.name || item.league || ""));
+      const label = typeof item === "string" ? item : (item && (item.label || item.name || item.id || ""));
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      opts.push(`<option value="${escHtml(id)}" ${activeLg === id ? "selected" : ""}>${escHtml(label || id)}</option>`);
+    }
+    if (activeLg && !seen.has(activeLg)) {
+      opts.push(`<option value="${escHtml(activeLg)}" selected>${escHtml(activeLg)}</option>`);
+    }
+    sel.innerHTML = opts.join("");
+    sel.value = activeLg;
+  }
+
+  async function fetchLeaguesList() {
+    if (!isLocalBridge) return;
+    try {
+      const resp = await apiFetch("/api/leagues", { cache: "no-store" });
+      if (!resp.ok) return;
+      const res = await resp.json().catch(() => null);
+      if (res) {
+        if (Array.isArray(res.leagues)) availableLeagues = res.leagues;
+        else if (Array.isArray(res)) availableLeagues = res;
+        if (!Array.isArray(res)) {
+          selectedLeagueOverride = typeof res.leagueOverride === "string"
+            ? res.leagueOverride
+            : (typeof res.override === "string" ? res.override : "");
+        }
+        renderLeagueOverrideSelect();
+      }
+    } catch (_) {}
+  }
+
+  async function switchLeagueOverride(leagueVal) {
+    if (!isLocalBridge) return;
+    const nextLg = String(leagueVal || "").trim();
+    selectedLeagueOverride = nextLg;
+    try {
+      const res = await (await apiFetch("/api/league", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ league: nextLg })
+      })).json();
+      if (res && res.ok !== false) {
+        if (typeof res.leagueOverride === "string") selectedLeagueOverride = res.leagueOverride;
+        if (res.divinePrice > 0) liveDivinePrice = Number(res.divinePrice);
+        const lp = document.getElementById("leaguePill");
+        if (lp && (res.league || liveDivinePrice)) {
+          lp.style.display = "inline-flex";
+          lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(res.divinePrice || liveDivinePrice || 300)} Ex</span>`;
+        }
+        economyRatesCache = {};
+        invalidatePobCaches();
+        renderLeagueOverrideSelect();
+        await fetchEconomyRates(economyActiveCat, true);
+        if (state.activeTab === "gear") renderUpgradeAdvisor(computeGearSummary());
+        if (state.activeTab === "overview") renderOverview();
+        showToast(`League switched → ${res.league || nextLg || "Auto-detect"} (rates & Trade 2 links updated)`);
+      } else {
+        showToast((res && res.error) || "Could not switch league");
+      }
+    } catch (e) {
+      showToast(`League switch failed: ${e}`);
+    }
+  }
+
   function openEconomyPopover(open) {
     economyPopoverOpen = !!open;
     const pop = document.getElementById("economyPopover");
@@ -15391,6 +15742,8 @@
       if (syncCenterOpen) openSyncCenter(false);
       if (toolsDrawerOpen) openToolsDrawer(false);
       if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
+      renderLeagueOverrideSelect();
+      fetchLeaguesList();
       renderEconomyPopover();
       fetchEconomyRates(economyActiveCat, false);
     }
@@ -15416,12 +15769,19 @@
     renderEconomyPopover();
     renderDiagEconomyTicker();
     try {
-      const res = await (await apiFetch(`/api/economy/rates?category=${encodeURIComponent(cat)}`, { cache: "no-store" })).json();
+      const res = await (await apiFetch(`/api/economy/rates?category=${encodeURIComponent(cat)}${force ? "&force=1" : ""}`, { cache: "no-store" })).json();
       if (res && res.ok) {
         res._fetchedAt = Date.now();
         economyRatesCache[cat] = res;
         economyError = "";
-        if (res.divinePrice > 0) liveDivinePrice = Number(res.divinePrice);
+        if (res.divinePrice > 0) {
+          liveDivinePrice = Number(res.divinePrice);
+          const lp = document.getElementById("leaguePill");
+          if (lp) {
+            lp.style.display = "inline-flex";
+            lp.innerHTML = `${(window.ARC_ICONS && window.ARC_ICONS.coin) || ""}<span>1 Div = ${Math.round(liveDivinePrice)} Ex</span>`;
+          }
+        }
       } else {
         economyError = (res && res.error) || "Live exchange rates temporarily unavailable.";
       }
@@ -15507,11 +15867,13 @@
     const data = economyRatesCache[economyActiveCat] || null;
     root.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
-        <div class="seg-group" id="diagEconTabs">
+        <div class="seg-group" id="diagEconTabs" style="flex-wrap:wrap;">
           <button type="button" class="seg-btn ${economyActiveCat === "currency" ? "active" : ""}" data-decat="currency">Currency</button>
           <button type="button" class="seg-btn ${economyActiveCat === "runes" ? "active" : ""}" data-decat="runes">Runes</button>
           <button type="button" class="seg-btn ${economyActiveCat === "soul_cores" ? "active" : ""}" data-decat="soul_cores">Soul Cores</button>
           <button type="button" class="seg-btn ${economyActiveCat === "omens" ? "active" : ""}" data-decat="omens">Omens</button>
+          <button type="button" class="seg-btn ${economyActiveCat === "essences" ? "active" : ""}" data-decat="essences">Essences</button>
+          <button type="button" class="seg-btn ${economyActiveCat === "fragments" ? "active" : ""}" data-decat="fragments">Fragments</button>
         </div>
         <button id="diagEconRefBtn" type="button" class="btn btn-sm btn-ghost">${ico("refresh")} Refresh</button>
       </div>
@@ -15892,7 +16254,7 @@
     if (!sel) return;
     const curId = activeGuidePack ? activeGuidePack.id : "";
     const opts = [
-      `<option value="">None (Freeform / Imported)</option>`,
+      `<option value="">None (No Guide Pack)</option>`,
       ...installedGuidePacks.map(g => {
         const cls = [g.baseClass, g.ascendancy].filter(Boolean).join(" · ");
         return `<option value="${escHtml(g.id)}" ${g.id === curId ? "selected" : ""}>${escHtml(g.name)}${cls ? ` (${escHtml(cls)})` : ""}${g.bundled ? " [Bundled]" : ""}</option>`;
@@ -16149,7 +16511,10 @@
         if (isGuidePack) {
           await importGuidePackJson(text, nm);
         } else {
-          await importBuildPayload(text, nm);
+          if (dismissedClipCandidate === text) dismissedClipCandidate = "";
+          activeClipCandidate = { code: text, source: nm, fromDrop: true };
+          renderPobClipBanner();
+          showToast(`Dropped "${nm}" — choose Update My Character or Set as Target Build in the banner above.`);
         }
       } catch (e) {
         showToast(`Could not read ${nm}: ${e}`);
@@ -16518,7 +16883,7 @@
         const tcEl = document.getElementById("ovTieredCrafting");
         if (tcEl) tcEl.checked = ovRes.tieredAndCrafting !== false;
         const hrEl = document.getElementById("ovHumanRhoa");
-        if (hrEl) hrEl.checked = ovRes.humanRhoaV2 !== false;
+        if (hrEl) hrEl.checked = ovRes.humanRhoaV2 === true;
         const xbEl = document.getElementById("ovCrossbows");
         if (xbEl) xbEl.checked = !!ovRes.campaignCrossbows;
         const t4El = document.getElementById("ovEndgameT4");
@@ -16569,6 +16934,7 @@
       fetchWaystoneProfile();
       fetchRoiSession();
       fetchChatMacros();
+      fetchLeaguesList();
       if (liveServerState) maybeHydrateMirroredItem(liveServerState);
 
       // Periodic /api/sync/status poll (4s — clipboard PoB2 auto-detect & sync center health)
@@ -16881,12 +17247,6 @@
   const closeSyncCenterBtn = document.getElementById("closeSyncCenterBtn");
   if (closeSyncCenterBtn) closeSyncCenterBtn.onclick = () => openSyncCenter(false);
 
-  const profSwitcher = document.getElementById("profileSwitcherGroup");
-  if (profSwitcher) {
-    profSwitcher.querySelectorAll(".profile-btn").forEach(b => {
-      b.onclick = () => switchBuildProfile(b.dataset.profile);
-    });
-  }
   const syncPickLogBtn = document.getElementById("syncPickClientLogBtn");
   if (syncPickLogBtn) syncPickLogBtn.onclick = () => pickClientLogFlow();
   const syncRefPobBtn = document.getElementById("syncRefreshPobBtn");
@@ -16920,20 +17280,40 @@
     clipImpBtn.onclick = async () => {
       if (!activeClipCandidate || !activeClipCandidate.code) return;
       const cand = activeClipCandidate;
-      dismissedClipCandidate = cand.code;
+      if (!cand.fromDrop) {
+        dismissedClipCandidate = cand.code;
+        apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
+      }
       activeClipCandidate = null;
       renderPobClipBanner();
-      apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
       await importBuildPayload(cand.code, cand.source || "Clipboard PoB2 Build");
+    };
+  }
+  const clipTargetBtn = document.getElementById("pobClipTargetBtn");
+  if (clipTargetBtn) {
+    clipTargetBtn.onclick = async () => {
+      if (!activeClipCandidate || !activeClipCandidate.code) return;
+      const cand = activeClipCandidate;
+      if (!cand.fromDrop) {
+        dismissedClipCandidate = cand.code;
+        apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
+      }
+      activeClipCandidate = null;
+      renderPobClipBanner();
+      await submitTargetBuild(cand.code);
+      if (syncCenterOpen) renderSyncCenter();
     };
   }
   const clipDisBtn = document.getElementById("pobClipDismissBtn");
   if (clipDisBtn) {
     clipDisBtn.onclick = () => {
-      if (activeClipCandidate && activeClipCandidate.code) dismissedClipCandidate = activeClipCandidate.code;
+      const cand = activeClipCandidate;
+      if (cand && !cand.fromDrop) {
+        if (cand.code) dismissedClipCandidate = cand.code;
+        apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
+      }
       activeClipCandidate = null;
       renderPobClipBanner();
-      apiFetch("/api/clipboard-pob/dismiss", { method: "POST" }).catch(() => {});
     };
   }
 
@@ -16980,20 +17360,26 @@
 
   const vendorBtnEl = document.getElementById("vendorRefreshBtn");
   if (vendorBtnEl) {
-    vendorBtnEl.onclick = () => {
+    vendorBtnEl.onclick = async () => {
       if (liveServerState && liveServerState.character) liveServerState.character.vendorCheckPending = false;
       renderTopbarAutomations();
+      const wsVendor = waystoneProfileData && waystoneProfileData.profile && waystoneProfileData.profile.vendorRegex && waystoneProfileData.profile.vendorRegex.part1;
       const rx = getClassAwareVendorRegex();
-      if (isLocalBridge && isArcMercBuild()) {
-        apiFetch("/api/action", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "copy_vendor_regex" })
-        }).then(() => showToast("Vendor regex copied! Ctrl+F → Ctrl+V at any town vendor."))
-          .catch(() => copyText(rx.str));
-      } else {
-        copyText(rx.str, `Copied ${rx.label}!`);
+      const safe50Rx = (wsVendor && wsVendor.length <= 50) ? wsVendor : rx.str;
+      if (isLocalBridge) {
+        try {
+          const r = await apiFetch("/api/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "copy_vendor_regex" })
+          }).then(res => res.json()).catch(() => null);
+          if (r && typeof r.text === "string" && r.text.length > 0 && r.text.length <= 50) {
+            showToast(`Copied ${r.name || rx.label} (${r.text.length}/50 chars)!`);
+            return;
+          }
+        } catch (_) {}
       }
+      copyText(safe50Rx, `Copied ${rx.label} (${safe50Rx.length}/50 chars)!`);
     };
   }
 
@@ -17344,6 +17730,35 @@
     bisStripEl.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); openAnointRanker(); } };
   }
 
+  async function exportCurrentBuildToPob(btn) {
+    if (!btn) return;
+    btn.disabled = true;
+    const orig = btn.textContent;
+    btn.textContent = "Exporting…";
+    try {
+      if (isLocalBridge && pobEngineStatus.ready) {
+        try {
+          const res = await (await apiFetch("/api/calc/export-pob", { method: "POST" })).json();
+          if (res && res.ok && res.shareCode) {
+            copyText(res.shareCode, "Copied full Path of Building 2 Share Code (Tree + Skills + Gear + Config)!");
+            return;
+          }
+        } catch (_) {}
+      }
+      const eff = getEffectiveGearMap();
+      const blocks = [];
+      for (const k of Object.keys(eff)) {
+        const it = eff[k];
+        if (it && it.raw) blocks.push(it.raw.trim());
+      }
+      if (!blocks.length) { showToast("No equipped gear scanned yet — press F6 in PoE 2 first!"); return; }
+      copyText(blocks.join("\n\n"), `Copied ${blocks.length} items for Path of Building 2!`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = orig;
+    }
+  }
+
   const importPobBtn = document.getElementById("importPobBtn");
   if (importPobBtn) {
     importPobBtn.onclick = async () => {
@@ -17351,12 +17766,30 @@
       const code = (inp ? inp.value : "").trim();
       if (!code) { showToast("Paste a PoB2 link, share code, XML, or GGG character JSON first."); return; }
       importPobBtn.disabled = true;
-      importPobBtn.textContent = "Importing…";
+      importPobBtn.textContent = "Updating…";
       try {
-        await importBuildPayload(code, "PoB2 build");
+        await importBuildPayload(code, "My Character");
       } finally {
         importPobBtn.disabled = false;
-        importPobBtn.textContent = "Import Build";
+        importPobBtn.textContent = "Update My Character";
+      }
+    };
+  }
+
+  const setTargetFromSyncBtn = document.getElementById("setTargetFromSyncBtn");
+  if (setTargetFromSyncBtn) {
+    setTargetFromSyncBtn.onclick = async () => {
+      const inp = document.getElementById("pobCodeInput");
+      const code = (inp ? inp.value : "").trim();
+      if (!code) { showToast("Paste a PoB2 link, share code, or .guide.json to follow as a Target Build."); return; }
+      setTargetFromSyncBtn.disabled = true;
+      setTargetFromSyncBtn.textContent = "Setting Target…";
+      try {
+        await submitTargetBuild(code);
+        renderSyncCenter();
+      } finally {
+        setTargetFromSyncBtn.disabled = false;
+        setTargetFromSyncBtn.textContent = "Set as Target Build";
       }
     };
   }
@@ -17364,55 +17797,14 @@
   const clearPobBtn = document.getElementById("clearPobDiffBtn");
   if (clearPobBtn) {
     clearPobBtn.onclick = (e) => {
-      confirmTwice(e.currentTarget, "Clear Import", async () => {
-        const inp = document.getElementById("pobCodeInput");
-        if (inp) inp.value = "";
-        if (isLocalBridge) {
-          const clrRes = await apiFetch("/api/pob-import", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ clear: true }) }).then(r => r.json()).catch(() => null);
-          if (clrRes && typeof clrRes.stateRev === "number") advanceServerStateRev(clrRes.stateRev);
-        }
-        if (state.buildProfile === "imported") {
-          state.buildProfile = isCustomGuidePackActive() ? `guide:${activeGuidePack.id}` : "freeform";
-          await persistActiveProfile(state.buildProfile);
-        }
-        saveState();
-        applyPobImportData(null);
-        showToast("Cleared imported build.");
-      });
+      confirmTwice(e.currentTarget, "Clear My Build", () => clearMyPobImport());
     };
   }
 
   const exportPobBtn = document.getElementById("exportPobGearBtn");
-  if (exportPobBtn) {
-    exportPobBtn.onclick = async (e) => {
-      const btn = e.currentTarget;
-      btn.disabled = true;
-      const orig = btn.textContent;
-      btn.textContent = "Exporting…";
-      try {
-        if (isLocalBridge && pobEngineStatus.ready) {
-          try {
-            const res = await (await apiFetch("/api/calc/export-pob", { method: "POST" })).json();
-            if (res && res.ok && res.shareCode) {
-              copyText(res.shareCode, "Copied full Path of Building 2 Share Code (Tree + Skills + Gear + Config)!");
-              return;
-            }
-          } catch (_) {}
-        }
-        const eff = getEffectiveGearMap();
-        const blocks = [];
-        for (const k of Object.keys(eff)) {
-          const it = eff[k];
-          if (it && it.raw) blocks.push(it.raw.trim());
-        }
-        if (!blocks.length) { showToast("No equipped gear scanned yet — press F6 in PoE 2 first!"); return; }
-        copyText(blocks.join("\n\n"), `Copied ${blocks.length} items for Path of Building 2!`);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = orig;
-      }
-    };
-  }
+  if (exportPobBtn) exportPobBtn.onclick = (e) => exportCurrentBuildToPob(e.currentTarget);
+  const treeExportPobBtn = document.getElementById("treeExportPobBtn");
+  if (treeExportPobBtn) treeExportPobBtn.onclick = (e) => exportCurrentBuildToPob(e.currentTarget);
 
   const clearAllGearBtn = document.getElementById("clearAllGearBtn");
   if (clearAllGearBtn) {
@@ -17461,8 +17853,8 @@
       };
       try {
         const r = await (await apiFetch("/api/overrides", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
-        if (r && r.ok !== false) showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
-        else showToast((r && r.error) || "Could not save loot filter overrides");
+        if (r && r.ok === true) showToast("Saved (Medal-safe)! Reload filter in PoE 2.");
+        else showToast((r && r.error) || "Could not save loot filter overrides — check Documents/OneDrive write permissions.");
       } catch (err) {
         showToast(`Failed to save overrides: ${err}`);
       } finally {
@@ -17578,6 +17970,10 @@
   if (closeEconBtn) closeEconBtn.onclick = () => openEconomyPopover(false);
   const econRefBtn = document.getElementById("econRefreshBtn");
   if (econRefBtn) econRefBtn.onclick = () => fetchEconomyRates(economyActiveCat, true);
+  const leagueOverrideSel = document.getElementById("leagueOverrideSelect");
+  if (leagueOverrideSel) {
+    leagueOverrideSel.onchange = () => switchLeagueOverride(leagueOverrideSel.value);
+  }
   const econTabsEl = document.getElementById("econCategoryTabs");
   if (econTabsEl) {
     econTabsEl.querySelectorAll("[data-econ-cat]").forEach(b => {

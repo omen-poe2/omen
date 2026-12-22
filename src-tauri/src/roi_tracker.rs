@@ -64,6 +64,42 @@ fn round4(v: f64) -> f64 {
     }
 }
 
+/// Returns `true` when `(zone, area_code)` is a PoE 2 Act 1-6 / Cruel campaign zone, town hub,
+/// hideout, or Ascendancy Trial area (so high-level campaign/Trial zones at `area_level >= 65`
+/// are never billed as paid endgame Waystone maps).
+pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
+    let code_up = area_code.trim().to_ascii_uppercase();
+    if code_up.starts_with("G1_")
+        || code_up.starts_with("G2_")
+        || code_up.starts_with("G3_")
+        || code_up.starts_with("G4_")
+        || code_up.starts_with("G5_")
+        || code_up.starts_with("G6_")
+        || code_up.starts_with("C1_")
+        || code_up.starts_with("C2_")
+        || code_up.starts_with("C3_")
+        || code_up.ends_with("_TOWN")
+        || code_up.starts_with("HIDEOUT")
+        || code_up.contains("SANCTUM")
+        || code_up.contains("ULTIMATUM")
+        || code_up.contains("TRIAL")
+    {
+        return true;
+    }
+
+    let zl = zone.trim().to_ascii_lowercase();
+    zl.contains("encampment")
+        || zl.contains("caravan")
+        || zl.contains("hideout")
+        || zl.contains("refuge")
+        || zl == "kingsmarch"
+        || zl == "the hideaway"
+        || zl.contains("trial of the sekhemas")
+        || zl.contains("trial of chaos")
+        || zl.contains("temple of chaos")
+        || zl.contains("altar of ascendancy")
+}
+
 /// Future-ready stash diff snapshot source trait.
 ///
 /// # Strict GGG ToS Guarantee
@@ -424,9 +460,18 @@ impl SessionLedger {
             }
         }
 
+        let in_campaign_zone = is_campaign_or_non_map_zone(zone, area_code);
+        let code_lo = area_code.trim().to_ascii_lowercase();
+        let is_map_area_code = code_lo.starts_with("map")
+            || code_lo.starts_with("endgame")
+            || code_lo.starts_with("tower")
+            || code_lo.starts_with("citadel")
+            || code_lo.starts_with("breach")
+            || code_lo.starts_with("simulacrum");
+
         let safe_default_cost = round2(clean_nonneg(default_cost_ex));
         let derived_tier = area_level.and_then(|al| {
-            if al >= 65 {
+            if !in_campaign_zone && al >= 65 {
                 Some((al - 64).clamp(1, 16) as u8)
             } else {
                 None
@@ -442,7 +487,11 @@ impl SessionLedger {
             })
             .unwrap_or(false);
 
-        let (waystone_tier, waystone_name, mods_summary, cost_ex, used_pending) = if pending_valid {
+        let is_endgame_map = (pending_valid && !in_campaign_zone)
+            || is_map_area_code
+            || (!in_campaign_zone && area_level.unwrap_or(0) >= 65);
+
+        let (waystone_tier, waystone_name, mods_summary, cost_ex) = if pending_valid && !in_campaign_zone {
             let pw = self.pending_waystone.take().unwrap();
             let tier = if pw.tier > 0 {
                 Some(pw.tier)
@@ -454,7 +503,7 @@ impl SessionLedger {
             } else {
                 safe_default_cost
             };
-            (tier, Some(pw.name), pw.mods_summary, cost, true)
+            (tier, Some(pw.name), pw.mods_summary, cost)
         } else {
             // Drop expired pending inspection so it never attaches stale data later
             if let Some(ref pw) = self.pending_waystone {
@@ -462,12 +511,13 @@ impl SessionLedger {
                     self.pending_waystone = None;
                 }
             }
-            (derived_tier, None, String::new(), safe_default_cost, false)
+            let cost = if is_endgame_map {
+                safe_default_cost
+            } else {
+                0.0
+            };
+            (derived_tier, None, String::new(), cost)
         };
-
-        let is_endgame_map = used_pending
-            || area_level.unwrap_or(0) >= 65
-            || area_code.to_ascii_lowercase().starts_with("map");
 
         let id = self.next_run_id;
         self.next_run_id += 1;
@@ -1162,5 +1212,40 @@ mod tests {
         assert!((s.town_time_pct - 0.0).abs() < 0.01);
         assert!((s.ex_per_hour - 200.0).abs() < 0.01);
         assert!((s.div_per_hour - 0.67).abs() < 0.001, "expected 0.67 Div/hr, got {}", s.div_per_hour);
+    }
+
+    #[test]
+    fn v740_campaign_and_trial_zones_at_area_level_65_not_billed_as_maps() {
+        let t0 = 1_700_000_000_000i64;
+        let mut ledger = SessionLedger::new(t0);
+
+        // Act 6 / Cruel Act 3 campaign zone at area_level 65+ must NOT be flagged as paid endgame map!
+        let act6 = ledger.on_map_entered("The Dreadnought", "G6_14", Some(65), "hc1", 4.0, t0);
+        assert!(!act6.is_endgame_map);
+        assert!(act6.waystone_tier.is_none());
+        assert_eq!(act6.cost_ex, 0.0);
+
+        let cruel = ledger.on_map_entered("Utzaal", "C3_12", Some(66), "hc2", 4.0, t0 + 10_000);
+        assert!(!cruel.is_endgame_map);
+        assert!(cruel.waystone_tier.is_none());
+        assert_eq!(cruel.cost_ex, 0.0);
+
+        let trial = ledger.on_map_entered(
+            "Trial of the Sekhemas",
+            "Sanctum_Floor1",
+            Some(68),
+            "ht1",
+            4.0,
+            t0 + 20_000,
+        );
+        assert!(!trial.is_endgame_map);
+        assert!(trial.waystone_tier.is_none());
+        assert_eq!(trial.cost_ex, 0.0);
+
+        // Real endgame map at area_level 65+ IS flagged & billed cleanly
+        let real_map = ledger.on_map_entered("Savannah", "MapSavannah", Some(79), "hm1", 4.0, t0 + 30_000);
+        assert!(real_map.is_endgame_map);
+        assert_eq!(real_map.waystone_tier, Some(15));
+        assert_eq!(real_map.cost_ex, 4.0);
     }
 }

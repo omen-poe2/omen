@@ -4,7 +4,7 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-const USER_AGENT: &str = "Omen-PoE2-Companion/7.0";
+const USER_AGENT: &str = concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION"));
 const HISTORY_LRU_TTL_MINUTES: i64 = 30;
 const HISTORY_LRU_MAX_ENTRIES: usize = 128;
 
@@ -694,9 +694,14 @@ async fn fetch_poe_ninja_exchange(
 }
 
 pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
+    let league_override = rt.configured_league_override();
     {
         if let Ok(cache) = rt.price_cache.read() {
-            if !force && cache.loaded {
+            let override_matches = league_override
+                .as_deref()
+                .map(|ov| cache.league.eq_ignore_ascii_case(ov))
+                .unwrap_or(true);
+            if !force && cache.loaded && override_matches {
                 if let Some(loaded_at) = cache.loaded_at {
                     if (Utc::now() - loaded_at).num_minutes() < 15 {
                         return;
@@ -726,8 +731,10 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
             )
         });
 
-    // 1. Active PoE 2 realm league
-    if let Ok(resp) = rt
+    // 1. Active PoE 2 realm league (respect explicit user league_override when configured)
+    if let Some(ov) = league_override {
+        league = ov;
+    } else if let Ok(resp) = rt
         .http_client
         .get("https://api.poe2scout.com/Realms")
         .header("User-Agent", USER_AGENT)
@@ -867,6 +874,7 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
             cache.error.clear();
         }
     } else if let Ok(mut cache) = rt.price_cache.write() {
+        cache.league = league;
         cache.error = if primary_err.is_empty() {
             "Economy price sources unavailable".to_string()
         } else {
@@ -876,9 +884,92 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
     }
 }
 
+/// Extracts the canonical base Delirium emotion stem (`"ire"`, `"fear"`, `"isolation"`, etc.)
+/// from PoE 2 1.0 Liquid / EA Distilled / bare tree-recipe names.
+fn extract_emotion_base(key_lo: &str) -> Option<&'static str> {
+    let mut s = key_lo.trim();
+    for prefix in [
+        "diluted liquid ",
+        "concentrated liquid ",
+        "potent liquid ",
+        "distilled ",
+        "liquid ",
+    ] {
+        if let Some(rest) = s.strip_prefix(prefix) {
+            s = rest.trim();
+            break;
+        }
+    }
+    match s {
+        "ire" => Some("ire"),
+        "guilt" => Some("guilt"),
+        "greed" => Some("greed"),
+        "paranoia" => Some("paranoia"),
+        "envy" => Some("envy"),
+        "disgust" => Some("disgust"),
+        "despair" => Some("despair"),
+        "fear" => Some("fear"),
+        "suffering" => Some("suffering"),
+        "isolation" => Some("isolation"),
+        "melancholy" => Some("melancholy"),
+        "ferocity" => Some("ferocity"),
+        "contempt" => Some("contempt"),
+        _ => None,
+    }
+}
+
+/// Returns the canonical PoE 2 1.0 Delirium Liquid Emotion display name from any variant
+/// (bare `"Isolation"`, EA `"Distilled Isolation"`, `"Liquid Isolation"`, or `"Concentrated Liquid Isolation"`).
+pub fn canonical_emotion_display_name(raw: &str) -> String {
+    let key = raw.trim().to_ascii_lowercase();
+    match extract_emotion_base(&key) {
+        Some("ire") => "Diluted Liquid Ire".to_string(),
+        Some("guilt") => "Diluted Liquid Guilt".to_string(),
+        Some("greed") => "Diluted Liquid Greed".to_string(),
+        Some("paranoia") => "Liquid Paranoia".to_string(),
+        Some("envy") => "Liquid Envy".to_string(),
+        Some("disgust") => "Liquid Disgust".to_string(),
+        Some("despair") => "Liquid Despair".to_string(),
+        Some("fear") => "Concentrated Liquid Fear".to_string(),
+        Some("suffering") => "Concentrated Liquid Suffering".to_string(),
+        Some("isolation") => "Concentrated Liquid Isolation".to_string(),
+        Some("melancholy") => "Potent Liquid Melancholy".to_string(),
+        Some("ferocity") => "Potent Liquid Ferocity".to_string(),
+        Some("contempt") => "Potent Liquid Contempt".to_string(),
+        _ => raw.trim().to_string(),
+    }
+}
+
+fn emotion_cache_aliases(base: &str) -> Vec<String> {
+    let canonical = match base {
+        "ire" => "diluted liquid ire",
+        "guilt" => "diluted liquid guilt",
+        "greed" => "diluted liquid greed",
+        "paranoia" => "liquid paranoia",
+        "envy" => "liquid envy",
+        "disgust" => "liquid disgust",
+        "despair" => "liquid despair",
+        "fear" => "concentrated liquid fear",
+        "suffering" => "concentrated liquid suffering",
+        "isolation" => "concentrated liquid isolation",
+        "melancholy" => "potent liquid melancholy",
+        "ferocity" => "potent liquid ferocity",
+        "contempt" => "potent liquid contempt",
+        _ => return Vec::new(),
+    };
+    let mut out = vec![canonical.to_string()];
+    let liq = format!("liquid {}", base);
+    if liq != canonical {
+        out.push(liq);
+    }
+    out.push(format!("distilled {}", base));
+    out.push(base.to_string());
+    out
+}
+
 /// Synchronous currency-to-Exalted lookup against live `PriceCache`.
 /// Handles canonical core currencies (`exalted`, `divine`, `chaos`), full names,
-/// and GGG Trade 2 short currency slugs (`alchemy`, `regal`, `vaal`, `annul`, etc.).
+/// PoE 2 1.0 Delirium Liquid/Distilled Emotions, and GGG Trade 2 short currency slugs.
 pub fn lookup_currency_ex_sync(cache: &PriceCache, name: &str) -> Option<f64> {
     let key = name.trim().to_ascii_lowercase();
     if key.is_empty() {
@@ -913,6 +1004,17 @@ pub fn lookup_currency_ex_sync(cache: &PriceCache, name: &str) -> Option<f64> {
     if let Some(rec) = cache.by_name.get(&key).or_else(|| cache.by_text.get(&key)) {
         if rec.current_price.is_finite() && rec.current_price > 0.0 {
             return Some(rec.current_price);
+        }
+    }
+
+    // PoE 2 1.0 Delirium Liquid / EA Distilled / bare tree-recipe emotion alias resolution
+    if let Some(base) = extract_emotion_base(&key) {
+        for cand in emotion_cache_aliases(base) {
+            if let Some(rec) = cache.by_name.get(&cand).or_else(|| cache.by_text.get(&cand)) {
+                if rec.current_price.is_finite() && rec.current_price > 0.0 {
+                    return Some(rec.current_price);
+                }
+            }
         }
     }
 
@@ -1383,9 +1485,19 @@ fn economy_priority_rank(name_lo: &str) -> usize {
         .unwrap_or(usize::MAX)
 }
 
+#[allow(dead_code)]
 pub async fn get_economy_rates(rt: &AppRuntime, category: &str) -> Value {
-    ensure_price_cache(rt, false).await;
+    get_economy_rates_with_force(rt, category, false).await
+}
+
+pub async fn get_economy_rates_with_force(
+    rt: &AppRuntime,
+    category: &str,
+    force: bool,
+) -> Value {
+    ensure_price_cache(rt, force).await;
     let req_cat = normalize_economy_category_filter(category);
+    let active_league = rt.active_league();
 
     let (league, divine_price, chaos_divine_price, updated_at, item_count, records) = {
         let cache = match rt.price_cache.read() {
@@ -1534,7 +1646,7 @@ pub async fn get_economy_rates(rt: &AppRuntime, category: &str) -> Value {
 
     json!({
         "ok": true,
-        "league": league,
+        "league": if !league.is_empty() { league } else { active_league },
         "divinePrice": divine_price,
         "chaosPerDiv": chaos_per_div,
         "updatedAt": updated_at,
@@ -1720,5 +1832,54 @@ mod tests {
         bad_cache.divine_price = 300.0;
         bad_cache.chaos_divine_price = 0.01; // malformed tiny ratio
         assert_eq!(lookup_currency_ex_sync(&bad_cache, "chaos"), Some(15.0));
+    }
+
+    #[test]
+    fn v740_delirium_liquid_and_distilled_emotion_lookup_aliases() {
+        let mut cache = PriceCache::default();
+        cache.divine_price = 300.0;
+        let mk = |name: &str, px: f64| PriceItemRecord {
+            name: name.to_string(),
+            text: name.to_string(),
+            current_price: px,
+            category_api_id: "delirium".to_string(),
+            icon_url: String::new(),
+            item_id: None,
+            chaos_price: px / 15.0,
+            divine_price: px / 300.0,
+            sparkline_7d: Vec::new(),
+            change_7d_pct: None,
+            volume: Some(100),
+            source: "poe2scout".to_string(),
+        };
+
+        // Case A: Cache stores PoE 2 1.0 canonical Liquid names
+        cache.by_name.insert("concentrated liquid isolation".into(), mk("Concentrated Liquid Isolation", 420.0));
+        cache.by_name.insert("liquid despair".into(), mk("Liquid Despair", 18.0));
+        cache.by_name.insert("diluted liquid greed".into(), mk("Diluted Liquid Greed", 2.5));
+        // Case B: Cache stores EA Distilled name
+        cache.by_name.insert("distilled fear".into(), mk("Distilled Fear", 65.0));
+
+        assert_eq!(lookup_currency_ex_sync(&cache, "Isolation"), Some(420.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Distilled Isolation"), Some(420.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Liquid Isolation"), Some(420.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Concentrated Liquid Isolation"), Some(420.0));
+
+        assert_eq!(lookup_currency_ex_sync(&cache, "Despair"), Some(18.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Distilled Despair"), Some(18.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Liquid Despair"), Some(18.0));
+
+        assert_eq!(lookup_currency_ex_sync(&cache, "Greed"), Some(2.5));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Distilled Greed"), Some(2.5));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Liquid Greed"), Some(2.5));
+
+        assert_eq!(lookup_currency_ex_sync(&cache, "Fear"), Some(65.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Liquid Fear"), Some(65.0));
+        assert_eq!(lookup_currency_ex_sync(&cache, "Concentrated Liquid Fear"), Some(65.0));
+
+        assert_eq!(canonical_emotion_display_name("Isolation"), "Concentrated Liquid Isolation");
+        assert_eq!(canonical_emotion_display_name("Distilled Greed"), "Diluted Liquid Greed");
+        assert_eq!(canonical_emotion_display_name("Liquid Despair"), "Liquid Despair");
+        assert_eq!(canonical_emotion_display_name("Melancholy"), "Potent Liquid Melancholy");
     }
 }

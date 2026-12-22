@@ -50,6 +50,8 @@ pub struct AppConfig {
     pub default_map_cost_ex: f64,
     #[serde(default)]
     pub f10_regex_slots: Vec<F10RegexSlot>,
+    #[serde(default)]
+    pub league_override: Option<String>,
 }
 
 fn default_hud_mode() -> String {
@@ -84,6 +86,7 @@ impl Default for AppConfig {
             active_guide_id: None,
             default_map_cost_ex: default_map_cost_ex(),
             f10_regex_slots: Vec::new(),
+            league_override: None,
         }
     }
 }
@@ -292,7 +295,7 @@ impl Default for LiveState {
     fn default() -> Self {
         Self {
             updated_at: Utc::now().to_rfc3339(),
-            version: "7.0-omen-pob2".to_string(),
+            version: concat!(env!("CARGO_PKG_VERSION"), "-omen-pob2").to_string(),
             status: "live".to_string(),
             tos_compliance: "Read-only Client.txt (FILE_SHARE_READ|WRITE) + Ctrl+C Item Class clipboard only. Zero memory reading.".to_string(),
             client_log: String::new(),
@@ -748,7 +751,16 @@ impl AppRuntime {
         }
     }
 
-    pub fn active_league(&self) -> String {
+    pub fn configured_league_override(&self) -> Option<String> {
+        self.config
+            .read()
+            .ok()
+            .and_then(|c| c.league_override.clone())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("auto"))
+    }
+
+    pub fn auto_detected_league(&self) -> String {
         if let Ok(g) = self.active_league_cache.read() {
             if let Some(ref lg) = *g {
                 if !lg.trim().is_empty() {
@@ -767,6 +779,13 @@ impl AppRuntime {
             }
         }
         "Conquerors of Wraeclast".to_string()
+    }
+
+    pub fn active_league(&self) -> String {
+        if let Some(ov) = self.configured_league_override() {
+            return ov;
+        }
+        self.auto_detected_league()
     }
 
     pub fn resolve_active_profile(&self) -> String {
@@ -1361,6 +1380,7 @@ mod tests {
         assert!(cfg.active_guide_id.is_none());
         assert!((cfg.default_map_cost_ex - 2.0).abs() < 1e-6);
         assert!(cfg.f10_regex_slots.is_empty());
+        assert!(cfg.league_override.is_none());
 
         // Legacy RunRecord JSON without v7.0 ROI fields must deserialize cleanly
         let legacy_run = r#"{"zone":"Crypt","areaLevel":79,"durationSec":180,"deaths":0,"endedAt":"12:00:00"}"#;
@@ -1480,8 +1500,42 @@ mod tests {
             sweep_jewel_cursor: AtomicUsize::new(0),
         };
 
-        // 1. LiveState version is v7.0 Omen
-        assert_eq!(rt.live.read().unwrap().version, "7.0-omen-pob2");
+        // 1. LiveState version matches CARGO_PKG_VERSION
+        assert_eq!(
+            rt.live.read().unwrap().version,
+            concat!(env!("CARGO_PKG_VERSION"), "-omen-pob2")
+        );
+
+        // 1b. League override takes precedence over auto-detected league, and persists cleanly
+        {
+            if let Ok(mut lg) = rt.active_league_cache.write() {
+                *lg = Some("Conquerors of Wraeclast".to_string());
+            }
+        }
+        assert_eq!(rt.active_league(), "Conquerors of Wraeclast");
+        {
+            let mut cfg = rt.config.write().unwrap();
+            cfg.league_override = Some("Hardcore Conquerors of Wraeclast".to_string());
+        }
+        assert_eq!(rt.active_league(), "Hardcore Conquerors of Wraeclast");
+        rt.save_config();
+        let persisted_cfg: AppConfig = serde_json::from_str(
+            &std::fs::read_to_string(&rt.paths.config_path).expect("read persisted config"),
+        )
+        .expect("parse persisted config");
+        assert_eq!(
+            persisted_cfg.league_override.as_deref(),
+            Some("Hardcore Conquerors of Wraeclast")
+        );
+        {
+            let mut cfg = rt.config.write().unwrap();
+            cfg.league_override = Some("auto".to_string());
+        }
+        assert_eq!(rt.active_league(), "Conquerors of Wraeclast");
+        {
+            let mut cfg = rt.config.write().unwrap();
+            cfg.league_override = None;
+        }
 
         // 2. Waystone snapshot before PoB calc -> has_pob_data == false
         let empty_snap = rt.build_waystone_snapshot();

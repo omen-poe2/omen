@@ -20,7 +20,11 @@ use std::collections::{HashMap, VecDeque};
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-const USER_AGENT: &str = "Omen-PoE2-Companion/7.0 (contact: local-desktop-companion)";
+const USER_AGENT: &str = concat!(
+    "Omen-PoE2-Companion/",
+    env!("CARGO_PKG_VERSION"),
+    " (contact: local-desktop-companion)"
+);
 const SEARCH_MIN_SPACING: Duration = Duration::from_millis(1200);
 const FETCH_MIN_SPACING: Duration = Duration::from_millis(350);
 const CACHE_TTL: Duration = Duration::from_secs(45);

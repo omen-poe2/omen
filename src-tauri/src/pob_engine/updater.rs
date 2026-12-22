@@ -30,7 +30,7 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-const USER_AGENT: &str = "Omen-PoE2-Companion/7.0";
+const USER_AGENT: &str = concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION"));
 const POB2_GITHUB_COMMITS_API: &str =
     "https://api.github.com/repos/PathOfBuildingCommunity/PathOfBuilding-PoE2/commits/dev";
 const POB2_TRADE_STATS_URL: &str = "https://www.pathofexile.com/api/trade2/data/stats";

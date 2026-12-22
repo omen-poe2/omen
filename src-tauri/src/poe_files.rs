@@ -10,7 +10,7 @@ use std::collections::HashMap;
 pub struct FilterOverrides {
     #[serde(default = "default_true")]
     pub tiered_and_crafting: bool,
-    #[serde(default)]
+    #[serde(default, alias = "ovHumanRhoa", alias = "ov_human_rhoa")]
     pub human_rhoa_v2: bool,
     #[serde(default)]
     pub campaign_crossbows: bool,

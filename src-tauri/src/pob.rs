@@ -643,7 +643,7 @@ async fn fetch_url_text_bounded(client: &reqwest::Client, url: &str) -> Result<S
     }
     let resp = client
         .get(parsed_url)
-        .header("User-Agent", "Omen-PoE2-Companion/7.0")
+        .header("User-Agent", concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")))
         .header("Accept", "text/plain, application/xml, text/xml, */*;q=0.5")
         .send()
         .await

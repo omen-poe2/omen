@@ -12,19 +12,21 @@ use crate::pob_engine::{
     fetch_upgrade_candidates_for_query, format_pob_weakness_note, get_pob_update_status,
     item_type_to_trade_category, match_item_mods_to_trade2, parse_shopper_prompt,
     rollback_pob_runtime, run_pob_runtime_update, slot_name_to_default_trade_category,
-    sync_live_to_pob, PobAnointRankRequest, PobBatchCompareRequest, PobBatchCompareResult,
-    PobBatchItemInput, PobCombatConfig, PobCraftAnalysisRequest, PobCraftPreviewRequest,
-    PobGemInput, PobImportedSkillGroup, PobItemCompareRequest, PobNodePowerRequest,
-    PobParsedItemInfo, PobRuneAdvisorRequest, PobSkillGroupInput, PobSlotDelta,
-    PobSlotWeightsRequest, PobUniqueAdvisorRequest, ShopperWantedMod, Trade2EquipmentFilters, Trade2QueryOptions,
-    Trade2SelectedMod, Trade2StatCatalog, Trade2UpgradeCandidate,
+    sync_live_to_pob, PobAnointRankRequest, PobAnointRankResult, PobBatchCompareRequest,
+    PobBatchCompareResult, PobBatchItemInput, PobCombatConfig, PobCraftAnalysisRequest,
+    PobCraftPreviewRequest, PobGemInput, PobImportedSkillGroup, PobItemCompareRequest,
+    PobNodePowerRequest, PobParsedItemInfo, PobRuneAdvisorRequest, PobRuneAdvisorResult,
+    PobSkillGroupInput, PobSlotDelta, PobSlotWeightsRequest, PobUniqueAdvisorRequest,
+    ShopperWantedMod, Trade2EquipmentFilters, Trade2QueryOptions, Trade2SelectedMod,
+    Trade2StatCatalog, Trade2UpgradeCandidate,
 };
 use crate::poe_files::{
     backup_config_ini, get_config_health, read_overrides_state, write_overrides_file,
     FilterOverrides,
 };
 use crate::pricing::{
-    ensure_price_cache, get_economy_rates, lookup_currency_ex_sync, lookup_item_price,
+    build_trade2_url, canonical_emotion_display_name, ensure_price_cache,
+    get_economy_rates_with_force, lookup_currency_ex_sync, lookup_item_price,
     lookup_item_price_with_stack,
 };
 use crate::state::{
@@ -153,7 +155,9 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         )
         .route("/api/waystone/evaluate", post(api_waystone_evaluate))
         .route("/api/waystone/regex", post(api_waystone_regex))
-        .route("/api/league", get(api_league))
+        .route("/api/waystone/f10-pin", post(api_waystone_f10_pin))
+        .route("/api/league", get(api_league).post(api_league_post))
+        .route("/api/leagues", get(api_leagues_get))
         .route("/api/price", get(api_price))
         .route("/api/economy/rates", get(api_economy_rates))
         .route("/api/roi/session", get(api_roi_session))
@@ -671,7 +675,7 @@ async fn api_status(State(rt): State<SharedRuntime>) -> Json<Value> {
     Json(json!({
         "ok": true,
         "nativeRust": true,
-        "version": "7.0-omen-pob2",
+        "version": concat!(env!("CARGO_PKG_VERSION"), "-omen-pob2"),
         "pobReady": pob_st.ready,
         "pobBooting": pob_st.booting,
         "reloadGen": pob_st.reload_gen,
@@ -700,6 +704,7 @@ async fn api_config_get(State(rt): State<SharedRuntime>) -> Json<Value> {
         "waystoneProfile": cfg.waystone_profile,
         "defaultMapCostEx": cfg.default_map_cost_ex,
         "f10RegexSlots": cfg.f10_regex_slots,
+        "leagueOverride": cfg.league_override,
         "pobAutoWatch": cfg.pob_auto_watch,
         "pobAutoWatchExplicit": cfg.pob_auto_watch_explicit,
         "hudMode": cfg.hud_mode,
@@ -786,7 +791,7 @@ async fn api_rescan(State(rt): State<SharedRuntime>) -> Json<Value> {
         "status": {
             "ok": true,
             "nativeRust": true,
-            "version": "7.0-omen-pob2",
+            "version": concat!(env!("CARGO_PKG_VERSION"), "-omen-pob2"),
             "pobReady": pob_st.ready,
             "pobBooting": pob_st.booting,
             "reloadGen": pob_st.reload_gen,
@@ -1949,16 +1954,173 @@ async fn api_pob_target(State(rt): State<SharedRuntime>, Json(body): Json<Value>
     Json(decoded)
 }
 
+static POE2_LEAGUES_CACHE: once_cell::sync::Lazy<
+    std::sync::Mutex<Option<(std::time::Instant, Vec<String>)>>,
+> = once_cell::sync::Lazy::new(|| std::sync::Mutex::new(None));
+
+fn build_fallback_poe2_leagues(auto_league: &str) -> Vec<String> {
+    let base = auto_league.trim();
+    let base_lo = base.to_ascii_lowercase();
+    let challenge = if base.is_empty()
+        || base_lo == "standard"
+        || base_lo == "hardcore"
+        || base_lo.starts_with("hc ")
+        || base_lo.starts_with("hardcore ")
+        || base_lo.starts_with("ssf ")
+    {
+        "Conquerors of Wraeclast"
+    } else {
+        base
+    };
+    vec![
+        challenge.to_string(),
+        format!("Hardcore {}", challenge),
+        format!("SSF {}", challenge),
+        format!("HC SSF {}", challenge),
+        "Standard".to_string(),
+        "Hardcore".to_string(),
+    ]
+}
+
+async fn fetch_all_poe2_leagues_cached(
+    client: &reqwest::Client,
+    auto_league: &str,
+) -> Vec<String> {
+    if let Ok(guard) = POE2_LEAGUES_CACHE.lock() {
+        if let Some((ts, ref list)) = *guard {
+            if ts.elapsed() < Duration::from_secs(900) && !list.is_empty() {
+                return list.clone();
+            }
+        }
+    }
+
+    let mut fetched: Vec<String> = Vec::new();
+    if let Ok(resp) = client
+        .get("https://www.pathofexile.com/api/trade2/data/leagues")
+        .header(
+            "User-Agent",
+            concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")),
+        )
+        .header("Accept", "application/json")
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await
+    {
+        if resp.status().is_success() {
+            if let Ok(val) = resp.json::<Value>().await {
+                if let Some(arr) = val.get("result").and_then(|v| v.as_array()) {
+                    let mut seen = HashSet::new();
+                    for entry in arr {
+                        let realm = entry.get("realm").and_then(|v| v.as_str()).unwrap_or("poe2");
+                        if !realm.eq_ignore_ascii_case("poe2") {
+                            continue;
+                        }
+                        let id = entry.get("id").and_then(|v| v.as_str()).unwrap_or("").trim();
+                        if !id.is_empty() && seen.insert(id.to_ascii_lowercase()) {
+                            fetched.push(id.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !fetched.is_empty() {
+        if let Ok(mut guard) = POE2_LEAGUES_CACHE.lock() {
+            *guard = Some((std::time::Instant::now(), fetched.clone()));
+        }
+        return fetched;
+    }
+
+    build_fallback_poe2_leagues(auto_league)
+}
+
 async fn api_league(State(rt): State<SharedRuntime>) -> Json<Value> {
     ensure_price_cache(&rt, false).await;
+    let active_league = rt.active_league();
+    let league_override = rt.configured_league_override();
     let c = rt.price_cache.read().unwrap();
     Json(json!({
         "ok": c.loaded,
-        "league": c.league,
+        "league": active_league,
+        "leagueOverride": league_override,
         "divinePrice": c.divine_price,
         "chaosDivinePrice": c.chaos_divine_price,
         "itemCount": c.item_count,
         "error": c.error
+    }))
+}
+
+async fn api_leagues_get(State(rt): State<SharedRuntime>) -> Json<Value> {
+    let active_league = rt.active_league();
+    let league_override = rt.configured_league_override();
+    let auto_league = rt.auto_detected_league();
+    let mut leagues = fetch_all_poe2_leagues_cached(&rt.http_client, &auto_league).await;
+    if !active_league.is_empty()
+        && !leagues
+            .iter()
+            .any(|l| l.eq_ignore_ascii_case(&active_league))
+    {
+        leagues.insert(0, active_league.clone());
+    }
+    Json(json!({
+        "ok": true,
+        "activeLeague": active_league,
+        "leagueOverride": league_override,
+        "leagues": leagues
+    }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct LeaguePostBody {
+    #[serde(default)]
+    league: Option<String>,
+}
+
+async fn api_league_post(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<LeaguePostBody>,
+) -> Json<Value> {
+    let raw = body.league.unwrap_or_default();
+    let cleaned: String = raw
+        .trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(80)
+        .collect();
+    let new_override = if cleaned.is_empty() || cleaned.eq_ignore_ascii_case("auto") {
+        None
+    } else {
+        Some(cleaned)
+    };
+
+    if let Ok(mut cfg) = rt.config.write() {
+        cfg.league_override = new_override.clone();
+    }
+    rt.save_config();
+
+    let effective_league = rt.active_league();
+    if let Ok(mut pc) = rt.price_cache.write() {
+        pc.loaded = false;
+        pc.loaded_at = None;
+        pc.league = effective_league.clone();
+        pc.by_name.clear();
+        pc.by_text.clear();
+        pc.history_lru.clear();
+        pc.item_count = 0;
+        pc.error.clear();
+    }
+    if let Ok(mut lv) = rt.live.write() {
+        lv.league = effective_league.clone();
+    }
+    rt.bump_state_rev();
+    rt.save_live_state(true);
+
+    Json(json!({
+        "ok": true,
+        "league": effective_league,
+        "leagueOverride": new_override
     }))
 }
 
@@ -1991,6 +2153,8 @@ async fn api_price(State(rt): State<SharedRuntime>, Query(q): Query<PriceQuery>)
 struct EconomyRatesQuery {
     #[serde(default)]
     category: Option<String>,
+    #[serde(default)]
+    force: Option<String>,
 }
 
 async fn api_economy_rates(
@@ -1998,7 +2162,12 @@ async fn api_economy_rates(
     Query(q): Query<EconomyRatesQuery>,
 ) -> Json<Value> {
     let cat = q.category.as_deref().unwrap_or("all");
-    Json(get_economy_rates(&rt, cat).await)
+    let force = q
+        .force
+        .as_deref()
+        .map(|s| s == "1" || s.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    Json(get_economy_rates_with_force(&rt, cat, force).await)
 }
 
 #[derive(Deserialize)]
@@ -2056,8 +2225,21 @@ async fn api_post_overrides(
         }
         rt.save_config();
     }
-    let _ = write_overrides_file(&rt.paths, &cfg);
-    Json(read_overrides_state(&rt.paths))
+    if let Err(err) = write_overrides_file(&rt.paths, &cfg) {
+        return Json(json!({
+            "ok": false,
+            "error": format!(
+                "Failed to write loot filter overrides to {}: {}",
+                rt.paths.overrides_path.display(),
+                err
+            )
+        }));
+    }
+    let mut state = read_overrides_state(&rt.paths);
+    if let Some(obj) = state.as_object_mut() {
+        obj.insert("ok".to_string(), json!(true));
+    }
+    Json(state)
 }
 
 async fn api_post_action(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
@@ -3670,12 +3852,14 @@ struct MarketUpgradesBody {
     #[serde(default)]
     base_type: Option<String>,
     #[serde(default)]
+    unique_name: Option<String>,
+    #[serde(default)]
     mode: Option<String>,
     #[serde(default)]
     max_price: Option<f64>,
     #[serde(default)]
     max_price_currency: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "maxBudgetEx")]
     max_price_ex: Option<f64>,
     #[serde(default)]
     max_req_level: Option<u32>,
@@ -4089,12 +4273,18 @@ fn normalize_market_slot(raw: Option<&str>) -> Result<String, String> {
     if s.is_empty() {
         return Ok("Weapon 1".to_string());
     }
-    let normalized = match s.to_ascii_lowercase().as_str() {
+    let lo = s.to_ascii_lowercase();
+    let normalized = match lo.as_str() {
         "weapon 1" | "weapon1" | "weapon" | "mainhand" | "crossbow" | "bow" | "staff" | "wand"
         | "quarterstaff" | "warstaff" | "spear" | "mace" | "sword" | "axe" | "flail" | "dagger"
         | "claw" | "talisman" | "trap" => "Weapon 1",
         "weapon 2" | "weapon2" | "offhand" | "shield" | "quiver" | "focus" | "sceptre"
         | "buckler" => "Weapon 2",
+        "weapon 1 swap" | "weapon1swap" | "weapon swap" | "weapon swap 1" | "swap 1"
+        | "mainhand swap" => "Weapon 1 Swap",
+        "weapon 2 swap" | "weapon2swap" | "weapon swap 2" | "swap 2" | "offhand swap" => {
+            "Weapon 2 Swap"
+        }
         "helmet" | "helm" | "head" => "Helmet",
         "body armour" | "bodyarmour" | "body" | "chest" | "armour" => "Body Armour",
         "gloves" | "hands" => "Gloves",
@@ -4104,7 +4294,25 @@ fn normalize_market_slot(raw: Option<&str>) -> Result<String, String> {
         "ring 2" | "ring2" => "Ring 2",
         "ring 3" | "ring3" => "Ring 3",
         "belt" | "waist" => "Belt",
-        _ => return Err(format!("Unsupported market scan slot: '{s}'")),
+        "flask" | "flasks" | "flask 1" | "flask1" | "life flask" => "Flask 1",
+        "flask 2" | "flask2" | "mana flask" => "Flask 2",
+        "charm" | "charms" | "charm 1" | "charm1" => "Charm 1",
+        "charm 2" | "charm2" => "Charm 2",
+        "charm 3" | "charm3" => "Charm 3",
+        "jewel" | "jewels" => "Jewel",
+        _ => {
+            if let Some(rest) = lo.strip_prefix("jewel") {
+                let id = rest.trim();
+                if !id.is_empty()
+                    && id
+                        .chars()
+                        .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+                {
+                    return Ok(format!("Jewel {}", id));
+                }
+            }
+            return Err(format!("Unsupported market scan slot: '{s}'"));
+        }
     };
     Ok(normalized.to_string())
 }
@@ -4463,14 +4671,30 @@ async fn api_calc_market_upgrades(
         "available".to_string()
     };
 
+    let unique_name = parsed_intent
+        .as_ref()
+        .and_then(|p| p.unique_name.clone())
+        .or_else(|| {
+            body.unique_name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(|s| s.to_string())
+        });
+    let min_spirit = parsed_intent.as_ref().and_then(|p| p.min_spirit);
+
     let exclude_corrupted = body.exclude_corrupted.unwrap_or(false)
         || parsed_intent
             .as_ref()
             .map(|p| p.exclude_corrupted)
             .unwrap_or(false);
-    let non_unique_only = match parsed_intent.as_ref() {
-        Some(p) if !p.non_unique_only => false,
-        _ => body.non_unique_only.unwrap_or(true),
+    let non_unique_only = if unique_name.is_some() {
+        false
+    } else {
+        match parsed_intent.as_ref() {
+            Some(p) if !p.non_unique_only => false,
+            _ => body.non_unique_only.unwrap_or(true),
+        }
     };
     let party_mode = body.party_mode.unwrap_or(false)
         || parsed_intent.as_ref().map(|p| p.party_mode).unwrap_or(false);
@@ -4532,30 +4756,37 @@ async fn api_calc_market_upgrades(
                 .to_ascii_lowercase()
         });
 
-    // When the user explicitly requested specific mods (e.g. "cold and chaos res on helmet"),
+    // When the user explicitly requested specific mods or a specific Unique (e.g. "unique:\"Ingenuity\""),
     // never silently hide valid matches just because raw DPS dipped slightly!
     let raw_min_gain = body
         .min_gain_pct
         .filter(|v| v.is_finite())
         .unwrap_or(1.0)
         .clamp(-100.0, 500.0);
-    let min_gain_pct = if !wanted_mods.is_empty() {
+    let min_gain_pct = if unique_name.is_some() {
+        raw_min_gain.min(-100.0)
+    } else if !wanted_mods.is_empty() || min_spirit.is_some() {
         raw_min_gain.min(-15.0)
     } else {
         raw_min_gain
     };
 
-    let require_fit = body.require_fit.unwrap_or(true);
+    let require_fit = if unique_name.is_some() {
+        false
+    } else {
+        body.require_fit.unwrap_or(true)
+    };
     let fair_sockets = body.fair_sockets.unwrap_or(false);
     let max_candidates = body.max_candidates.unwrap_or(10).clamp(1, 10);
 
     // Budget precedence: prompt explicit budget > body.max_price_ex > body.max_price
+    // Allow endgame budgets up to 1,000,000 Ex (5-500+ Divines without silent capping!)
     let (trade_max_price, trade_price_cur, budget_ex) =
         if let Some(pex) = parsed_intent.as_ref().and_then(|p| p.max_price_ex) {
-            let ex_clamped = pex.clamp(1.0, 100_000.0);
+            let ex_clamped = pex.clamp(1.0, 1_000_000.0);
             (Some(ex_clamped.ceil() as u32), None, Some(ex_clamped))
         } else if let Some(ex) = body.max_price_ex.filter(|v| v.is_finite() && *v > 0.0) {
-            let ex_clamped = ex.clamp(1.0, 100_000.0);
+            let ex_clamped = ex.clamp(1.0, 1_000_000.0);
             (Some(ex_clamped.ceil() as u32), None, Some(ex_clamped))
         } else if let Some(mp) = body.max_price.filter(|v| v.is_finite() && *v > 0.0) {
             let cur_lo = body
@@ -4565,13 +4796,13 @@ async fn api_calc_market_upgrades(
                 .trim()
                 .to_ascii_lowercase();
             let ex_val = if cur_lo == "divine" || cur_lo == "div" {
-                mp.clamp(0.05, 500.0) * div_ex
+                mp.clamp(0.05, 5_000.0) * div_ex
             } else if cur_lo == "chaos" || cur_lo == "c" {
-                mp.clamp(0.5, 50_000.0) * (div_ex / chaos_per_div)
+                mp.clamp(0.5, 500_000.0) * (div_ex / chaos_per_div)
             } else {
-                mp.clamp(1.0, 100_000.0)
+                mp.clamp(1.0, 1_000_000.0)
             };
-            let ex_clamped = ex_val.clamp(1.0, 100_000.0);
+            let ex_clamped = ex_val.clamp(1.0, 1_000_000.0);
             (Some(ex_clamped.ceil() as u32), None, Some(ex_clamped))
         } else {
             (None, None, None)
@@ -4587,7 +4818,9 @@ async fn api_calc_market_upgrades(
     if party_mode {
         active_filter_pills.push("Ally / Custom Shop".to_string());
     }
-    if let Some(ref bt) = base_type {
+    if let Some(ref uname) = unique_name {
+        active_filter_pills.push(format!("Unique: {}", uname));
+    } else if let Some(ref bt) = base_type {
         active_filter_pills.push(bt.clone());
     } else if let Some(ref ic) = item_cat_opt {
         active_filter_pills.push(ic.clone());
@@ -4605,8 +4838,11 @@ async fn api_calc_market_upgrades(
     if exclude_corrupted {
         active_filter_pills.push("Uncorrupted".to_string());
     }
-    if !non_unique_only {
+    if unique_name.is_none() && !non_unique_only {
         active_filter_pills.push("+Uniques".to_string());
+    }
+    if let Some(sp) = min_spirit {
+        active_filter_pills.push(format!("Spirit >= {:.0}", sp));
     }
     for wm in &wanted_mods {
         if let Some(v) = wm.min {
@@ -4630,11 +4866,22 @@ async fn api_calc_market_upgrades(
         non_unique_only,
         exclude_corrupted,
         base_type: base_type.clone(),
+        unique_name: unique_name.clone(),
+        min_spirit,
         sort_price_asc,
     };
 
-    // PARTY / ALLY / CUSTOM SHOP MODE: bypass own-character PoB2 slot weights & slot lock!
-    if party_mode {
+    let is_utility_or_jewel_slot = {
+        let sl_lo = slot.to_ascii_lowercase();
+        sl_lo == "jewel"
+            || sl_lo.starts_with("jewel ")
+            || sl_lo.starts_with("flask")
+            || sl_lo.starts_with("charm")
+    };
+
+    // PARTY / ALLY / CUSTOM SHOP MODE (plus Jewel / Flask / Charm direct shop):
+    // bypass own-character PoB2 slot weights & slot lock!
+    if party_mode || is_utility_or_jewel_slot {
         let trade_cat = parsed_intent
             .as_ref()
             .and_then(|p| p.trade_api_category.clone())
@@ -4651,7 +4898,7 @@ async fn api_calc_market_upgrades(
             })
             .unwrap_or_default();
 
-        if trade_cat.is_empty() && base_type.is_none() {
+        if unique_name.is_none() && trade_cat.is_empty() && base_type.is_none() {
             return Json(json!({
                 "ok": false,
                 "ready": true,
@@ -4676,7 +4923,8 @@ async fn api_calc_market_upgrades(
                 "ready": true,
                 "slot": slot,
                 "mode": mode,
-                "partyMode": true,
+                "partyMode": party_mode,
+                "directShop": is_utility_or_jewel_slot,
                 "partyReason": party_reason,
                 "instantBuyoutOnly": instant_buyout_only,
                 "filterPills": active_filter_pills,
@@ -4715,7 +4963,8 @@ async fn api_calc_market_upgrades(
             "ready": true,
             "slot": slot,
             "mode": mode,
-            "partyMode": true,
+            "partyMode": party_mode,
+            "directShop": is_utility_or_jewel_slot,
             "partyReason": party_reason,
             "instantBuyoutOnly": instant_buyout_only,
             "filterPills": active_filter_pills,
@@ -4742,57 +4991,71 @@ async fn api_calc_market_upgrades(
         }));
     }
 
-    // SELF UPGRADE MODE: Compute PoB2 marginal stat weights & build Trade 2 query
-    let rt_w = rt.clone();
-    let slot_w = slot.clone();
-    let mode_w = mode.clone();
-    let league_w = league.clone();
-    let wanted_w = wanted_mods.clone();
-    let query_opts_w = query_opts.clone();
-    let weight_res = tokio::task::spawn_blocking(move || {
-        let weights = rt_w.pob_engine.compute_slot_weights(
-            PobSlotWeightsRequest {
-                slot_name: slot_w,
-                mode: mode_w,
-                item_category: item_cat_opt,
-                max_mods: Some(44),
-            },
-            Duration::from_secs(20),
-        )?;
-        if let Some(ref w_err) = weights.error {
-            return Err(w_err.clone());
-        }
-        let mut query = build_shopper_trade2_query(
-            &weights.trade_api_category,
-            &wanted_w,
-            Some(&weights),
-            &league_w,
-            &query_opts_w,
-        );
-        if wanted_w.is_empty() {
-            let browser_weighted = build_weighted_upgrade_query(&weights, &league_w, &query_opts_w);
-            if !browser_weighted.url.is_empty() {
-                query.url = browser_weighted.url;
+    // SELF UPGRADE MODE: If explicit Unique target (e.g. unique:"Ingenuity"), build direct Trade 2
+    // Unique query without rare-only PoB2 slot weights; otherwise compute PoB2 marginal stat weights!
+    let query = if unique_name.is_some() {
+        let trade_cat = parsed_intent
+            .as_ref()
+            .and_then(|p| p.trade_api_category.clone())
+            .or_else(|| {
+                let d = slot_name_to_default_trade_category(&slot);
+                (!d.is_empty()).then_some(d.to_string())
+            })
+            .unwrap_or_default();
+        build_shopper_trade2_query(&trade_cat, &wanted_mods, None, &league, &query_opts)
+    } else {
+        let rt_w = rt.clone();
+        let slot_w = slot.clone();
+        let mode_w = mode.clone();
+        let league_w = league.clone();
+        let wanted_w = wanted_mods.clone();
+        let query_opts_w = query_opts.clone();
+        let weight_res = tokio::task::spawn_blocking(move || {
+            let weights = rt_w.pob_engine.compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: slot_w,
+                    mode: mode_w,
+                    item_category: item_cat_opt,
+                    max_mods: Some(44),
+                },
+                Duration::from_secs(20),
+            )?;
+            if let Some(ref w_err) = weights.error {
+                return Err(w_err.clone());
             }
+            let mut query = build_shopper_trade2_query(
+                &weights.trade_api_category,
+                &wanted_w,
+                Some(&weights),
+                &league_w,
+                &query_opts_w,
+            );
+            if wanted_w.is_empty() && query_opts_w.min_spirit.is_none() {
+                let browser_weighted = build_weighted_upgrade_query(&weights, &league_w, &query_opts_w);
+                if !browser_weighted.url.is_empty() {
+                    query.url = browser_weighted.url;
+                }
+            }
+            Ok::<_, String>((weights, query))
+        })
+        .await
+        .map_err(|e| format!("spawn_blocking join error: {e}"))
+        .and_then(|r| r);
+
+        let (weights, query) = match weight_res {
+            Ok(v) => v,
+            Err(err) => return Json(json!({ "ok": false, "ready": true, "error": err })),
+        };
+
+        if weights.trade_api_category.is_empty() {
+            return Json(json!({
+                "ok": false,
+                "ready": true,
+                "error": format!("No Trade 2 equipment category mapped for slot '{slot}'")
+            }));
         }
-        Ok::<_, String>((weights, query))
-    })
-    .await
-    .map_err(|e| format!("spawn_blocking join error: {e}"))
-    .and_then(|r| r);
-
-    let (weights, query) = match weight_res {
-        Ok(v) => v,
-        Err(err) => return Json(json!({ "ok": false, "ready": true, "error": err })),
+        query
     };
-
-    if weights.trade_api_category.is_empty() {
-        return Json(json!({
-            "ok": false,
-            "ready": true,
-            "error": format!("No Trade 2 equipment category mapped for slot '{slot}'")
-        }));
-    }
 
     // Step 2: Public rate-limited Trade 2 search + single batched fetch (<= 10 listings)
     let fetched = fetch_upgrade_candidates_for_query(
@@ -4812,6 +5075,7 @@ async fn api_calc_market_upgrades(
             "slot": slot,
             "mode": mode,
             "partyMode": false,
+            "directShop": false,
             "instantBuyoutOnly": instant_buyout_only,
             "filterPills": active_filter_pills,
             "parsedIntent": parsed_intent,
@@ -4844,6 +5108,7 @@ async fn api_calc_market_upgrades(
             "slot": slot,
             "mode": mode,
             "partyMode": false,
+            "directShop": false,
             "instantBuyoutOnly": instant_buyout_only,
             "filterPills": active_filter_pills,
             "parsedIntent": parsed_intent,
@@ -4910,6 +5175,7 @@ async fn api_calc_market_upgrades(
                 "slot": slot,
                 "mode": mode,
                 "partyMode": false,
+                "directShop": false,
                 "instantBuyoutOnly": instant_buyout_only,
                 "filterPills": active_filter_pills,
                 "parsedIntent": parsed_intent,
@@ -5035,6 +5301,152 @@ struct AdvisorRunesQuery {
     limit: Option<u32>,
 }
 
+fn enrich_rune_recommendations(
+    advisor: &mut PobRuneAdvisorResult,
+    price_cache: &crate::state::PriceCache,
+    league: &str,
+) {
+    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 0.5 {
+        price_cache.divine_price
+    } else {
+        300.0
+    };
+    for rec in &mut advisor.recommendations {
+        if let Some(ex) = lookup_currency_ex_sync(price_cache, &rec.rune_name)
+            .filter(|v| v.is_finite() && *v > 0.0)
+        {
+            let ex_r = if ex < 1.0 {
+                (ex * 10000.0).round() / 10000.0
+            } else {
+                (ex * 100.0).round() / 100.0
+            };
+            let div_r = (ex / div_rate * 1000.0).round() / 1000.0;
+            rec.cost_ex = Some(ex_r);
+            rec.cost_div = Some(div_r);
+            let gain = if rec.composite_score > 0.0 {
+                rec.composite_score
+            } else {
+                rec.clear_dps_pct
+            };
+            if gain > 0.0 {
+                rec.gain_per_exalt = Some(((gain / ex.max(0.5)) * 100.0).round() / 100.0);
+            }
+        }
+        let item_cls = if rec.augment_type.trim().is_empty() {
+            "Socketable"
+        } else {
+            rec.augment_type.as_str()
+        };
+        rec.trade_url = Some(build_trade2_url(
+            league,
+            &rec.rune_name,
+            "",
+            "Currency",
+            item_cls,
+        ));
+    }
+}
+
+fn emotion_tier_rank(name: &str) -> u8 {
+    let lo = name.trim().to_ascii_lowercase();
+    if lo.contains("isolation") {
+        13
+    } else if lo.contains("suffering") {
+        12
+    } else if lo.contains("fear") {
+        11
+    } else if lo.contains("contempt") {
+        10
+    } else if lo.contains("ferocity") {
+        9
+    } else if lo.contains("melancholy") {
+        8
+    } else if lo.contains("despair") {
+        7
+    } else if lo.contains("disgust") {
+        6
+    } else if lo.contains("envy") {
+        5
+    } else if lo.contains("paranoia") {
+        4
+    } else if lo.contains("greed") {
+        3
+    } else if lo.contains("guilt") {
+        2
+    } else if lo.contains("ire") {
+        1
+    } else {
+        0
+    }
+}
+
+fn enrich_anoint_recommendations(
+    advisor: &mut PobAnointRankResult,
+    price_cache: &crate::state::PriceCache,
+    league: &str,
+) {
+    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 0.5 {
+        price_cache.divine_price
+    } else {
+        300.0
+    };
+    for rec in &mut advisor.recommendations {
+        let mut sum_ex = 0.0_f64;
+        let mut found_count = 0usize;
+        let mut priciest_em: Option<(f64, &str)> = None;
+        let mut highest_tier_em: Option<(u8, &str)> = None;
+
+        for em in &rec.recipe {
+            let tier = emotion_tier_rank(em);
+            if highest_tier_em.map(|(t, _)| tier > t).unwrap_or(true) {
+                highest_tier_em = Some((tier, em.as_str()));
+            }
+            if let Some(px) =
+                lookup_currency_ex_sync(price_cache, em).filter(|v| v.is_finite() && *v > 0.0)
+            {
+                sum_ex += px;
+                found_count += 1;
+                if priciest_em.map(|(p, _)| px > p).unwrap_or(true) {
+                    priciest_em = Some((px, em.as_str()));
+                }
+            }
+        }
+
+        if !rec.recipe.is_empty() && found_count == rec.recipe.len() && sum_ex > 0.0 {
+            let ex_r = if sum_ex < 1.0 {
+                (sum_ex * 10000.0).round() / 10000.0
+            } else {
+                (sum_ex * 100.0).round() / 100.0
+            };
+            let div_r = (sum_ex / div_rate * 1000.0).round() / 1000.0;
+            rec.cost_ex = Some(ex_r);
+            rec.cost_div = Some(div_r);
+            let gain = if rec.composite_score > 0.0 {
+                rec.composite_score
+            } else {
+                rec.clear_dps_pct
+            };
+            if gain > 0.0 {
+                rec.gain_per_exalt = Some(((gain / sum_ex.max(0.5)) * 100.0).round() / 100.0);
+            }
+        }
+
+        if let Some(target_em) = priciest_em
+            .map(|(_, s)| s)
+            .or_else(|| highest_tier_em.map(|(_, s)| s))
+        {
+            let canonical = canonical_emotion_display_name(target_em);
+            rec.trade_url = Some(build_trade2_url(
+                league,
+                &canonical,
+                "",
+                "Currency",
+                "Delirium",
+            ));
+        }
+    }
+}
+
 async fn api_calc_advisor_runes(
     State(rt): State<SharedRuntime>,
     Query(q): Query<AdvisorRunesQuery>,
@@ -5049,6 +5461,10 @@ async fn api_calc_advisor_runes(
         }));
     }
 
+    ensure_price_cache(&rt, false).await;
+    let league = current_league(&rt);
+    let price_snapshot = rt.price_cache.read().map(|c| c.clone()).unwrap_or_default();
+
     let rt_bg = rt.clone();
     let req = PobRuneAdvisorRequest {
         mode: q.mode.unwrap_or_else(|| "balanced".to_string()),
@@ -5058,7 +5474,9 @@ async fn api_calc_advisor_runes(
 
     let res = tokio::task::spawn_blocking(move || {
         let _ = sync_live_to_pob(&rt_bg, false);
-        rt_bg.pob_engine.recommend_runes(req, Duration::from_secs(25))
+        let mut advisor = rt_bg.pob_engine.recommend_runes(req, Duration::from_secs(25))?;
+        enrich_rune_recommendations(&mut advisor, &price_snapshot, &league);
+        Ok::<_, String>(advisor)
     })
     .await
     .map_err(|e| format!("spawn_blocking join error: {e}"))
@@ -5097,6 +5515,10 @@ async fn api_calc_advisor_anoints(
         }));
     }
 
+    ensure_price_cache(&rt, false).await;
+    let league = current_league(&rt);
+    let price_snapshot = rt.price_cache.read().map(|c| c.clone()).unwrap_or_default();
+
     let rt_bg = rt.clone();
     let req = PobAnointRankRequest {
         mode: q.mode.unwrap_or_else(|| "balanced".to_string()),
@@ -5105,7 +5527,9 @@ async fn api_calc_advisor_anoints(
 
     let res = tokio::task::spawn_blocking(move || {
         let _ = sync_live_to_pob(&rt_bg, false);
-        rt_bg.pob_engine.rank_anoints(req, Duration::from_secs(30))
+        let mut advisor = rt_bg.pob_engine.rank_anoints(req, Duration::from_secs(30))?;
+        enrich_anoint_recommendations(&mut advisor, &price_snapshot, &league);
+        Ok::<_, String>(advisor)
     })
     .await
     .map_err(|e| format!("spawn_blocking join error: {e}"))
@@ -6028,9 +6452,7 @@ async fn api_calc_export_pob(State(rt): State<SharedRuntime>) -> Json<Value> {
     }
     let rt_bg = rt.clone();
     let res = tokio::task::spawn_blocking(move || {
-        if rt_bg.pob_engine.cached_sheet().is_none() {
-            let _ = sync_live_to_pob(&rt_bg, false);
-        }
+        let _ = sync_live_to_pob(&rt_bg, false);
         rt_bg.pob_engine.export_build(true, Duration::from_secs(12))
     })
     .await
@@ -7637,7 +8059,7 @@ async fn api_pob_import_file(
 pub async fn fetch_active_poe2_league(client: &reqwest::Client) -> Option<String> {
     let resp = client
         .get("https://www.pathofexile.com/api/trade2/data/leagues")
-        .header("User-Agent", "Omen-PoE2-Companion/7.0")
+        .header("User-Agent", concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")))
         .header("Accept", "application/json")
         .send()
         .await
@@ -7727,6 +8149,10 @@ struct WaystoneProfilePostBody {
     regex_budget: Option<u16>,
     #[serde(default)]
     f10_regex_slots: Option<Vec<F10RegexSlot>>,
+    #[serde(default)]
+    remove_index: Option<usize>,
+    #[serde(default)]
+    clear_all: Option<bool>,
 }
 
 async fn api_waystone_profile_post(
@@ -7803,6 +8229,13 @@ async fn api_waystone_profile_post(
             }
             cfg.f10_regex_slots = clean_slots;
         }
+        if body.clear_all == Some(true) {
+            cfg.f10_regex_slots.clear();
+        } else if let Some(idx) = body.remove_index {
+            if idx < cfg.f10_regex_slots.len() {
+                cfg.f10_regex_slots.remove(idx);
+            }
+        }
 
         (cfg.waystone_profile.clone(), cfg.f10_regex_slots.clone())
     };
@@ -7826,6 +8259,119 @@ async fn api_waystone_profile_post(
         "config": updated_profile,
         "wantCatalog": want_catalog_json()
     }))
+}
+
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct WaystoneF10PinBody {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    mode: Option<String>,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    remove_index: Option<usize>,
+    #[serde(default)]
+    clear_all: Option<bool>,
+    #[serde(default)]
+    f10_regex_slots: Option<Vec<F10RegexSlot>>,
+}
+
+async fn api_waystone_f10_pin(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<WaystoneF10PinBody>,
+) -> Json<Value> {
+    let res: Result<Vec<F10RegexSlot>, (String, Vec<F10RegexSlot>)> = (|| {
+        let mut cfg = rt.config.write().unwrap();
+
+        if body.clear_all == Some(true) {
+            cfg.f10_regex_slots.clear();
+            return Ok(cfg.f10_regex_slots.clone());
+        }
+
+        if let Some(idx) = body.remove_index {
+            if idx >= cfg.f10_regex_slots.len() {
+                return Err((
+                    format!("F10 regex slot index {} out of range", idx),
+                    cfg.f10_regex_slots.clone(),
+                ));
+            }
+            cfg.f10_regex_slots.remove(idx);
+            return Ok(cfg.f10_regex_slots.clone());
+        }
+
+        if let Some(slots) = body.f10_regex_slots {
+            let mut clean_slots = Vec::new();
+            for s in slots.into_iter().take(6) {
+                let txt = s.text.trim().to_string();
+                if txt.is_empty() {
+                    continue;
+                }
+                clean_slots.push(F10RegexSlot {
+                    name: s.name.trim().chars().take(48).collect(),
+                    mode: s.mode.trim().chars().take(24).collect(),
+                    text: txt.chars().take(250).collect(),
+                });
+            }
+            cfg.f10_regex_slots = clean_slots;
+            return Ok(cfg.f10_regex_slots.clone());
+        }
+
+        if let Some(txt) = body.text.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let clean_txt: String = txt.chars().take(250).collect();
+            let clean_name: String = body
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("Pinned Regex")
+                .chars()
+                .take(48)
+                .collect();
+            let clean_mode: String = body
+                .mode
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .unwrap_or("waystones")
+                .chars()
+                .take(24)
+                .collect();
+
+            cfg.f10_regex_slots.retain(|s| s.text != clean_txt);
+            if cfg.f10_regex_slots.len() >= 6 {
+                cfg.f10_regex_slots.remove(0);
+            }
+            cfg.f10_regex_slots.push(F10RegexSlot {
+                name: clean_name,
+                mode: clean_mode,
+                text: clean_txt,
+            });
+            return Ok(cfg.f10_regex_slots.clone());
+        }
+
+        Err((
+            "Provide text, f10RegexSlots, removeIndex, or clearAll=true".to_string(),
+            cfg.f10_regex_slots.clone(),
+        ))
+    })();
+
+    match res {
+        Ok(updated_slots) => {
+            rt.save_config();
+            rt.bump_state_rev();
+            Json(json!({
+                "ok": true,
+                "f10RegexSlots": updated_slots
+            }))
+        }
+        Err((err, slots)) => Json(json!({
+            "ok": false,
+            "error": err,
+            "f10RegexSlots": slots
+        })),
+    }
 }
 
 #[derive(Deserialize)]
@@ -11187,6 +11733,287 @@ mod tests {
         assert_eq!(n_asc.build.as_ref().unwrap()["isAsc"], true);
         assert_eq!(n_asc.build.as_ref().unwrap()["order"], 2);
         assert_eq!(merged.bis_anoint.as_ref().unwrap()["name"], "Warlord Leader");
+
+        engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn v740_market_slots_advisor_pricing_f10_unpin_and_league_override() {
+        // 1. normalize_market_slot accepts Jewel, Flask, Charm & Weapon Swap cleanly
+        assert_eq!(normalize_market_slot(Some("jewel")).unwrap(), "Jewel");
+        assert_eq!(normalize_market_slot(Some("Jewels")).unwrap(), "Jewel");
+        assert_eq!(normalize_market_slot(Some("Jewel 26725")).unwrap(), "Jewel 26725");
+        assert_eq!(normalize_market_slot(Some("flask")).unwrap(), "Flask 1");
+        assert_eq!(normalize_market_slot(Some("Flask 2")).unwrap(), "Flask 2");
+        assert_eq!(normalize_market_slot(Some("charm")).unwrap(), "Charm 1");
+        assert_eq!(normalize_market_slot(Some("Charm 3")).unwrap(), "Charm 3");
+        assert_eq!(normalize_market_slot(Some("weapon swap")).unwrap(), "Weapon 1 Swap");
+        assert_eq!(normalize_market_slot(Some("Weapon 2 Swap")).unwrap(), "Weapon 2 Swap");
+
+        // 2. Live PriceCache enrichment on Runes & Anoints (with Distilled / Liquid / bare Emotions!)
+        let mut pc = crate::state::PriceCache::default();
+        pc.loaded = true;
+        pc.divine_price = 300.0;
+        let mk = |name: &str, px: f64| crate::state::PriceItemRecord {
+            name: name.to_string(),
+            text: name.to_string(),
+            current_price: px,
+            category_api_id: "currency".to_string(),
+            icon_url: String::new(),
+            item_id: None,
+            chaos_price: px / 15.0,
+            divine_price: px / 300.0,
+            sparkline_7d: Vec::new(),
+            change_7d_pct: None,
+            volume: Some(50),
+            source: "poe2scout".to_string(),
+        };
+        pc.by_name.insert("greater iron rune".into(), mk("Greater Iron Rune", 12.0));
+        pc.by_name.insert("concentrated liquid isolation".into(), mk("Concentrated Liquid Isolation", 300.0));
+        pc.by_name.insert("liquid despair".into(), mk("Liquid Despair", 20.0));
+        pc.by_name.insert("distilled fear".into(), mk("Distilled Fear", 80.0));
+
+        let mut rune_adv = PobRuneAdvisorResult {
+            error: None,
+            mode: "dps".into(),
+            evaluated_count: 1,
+            recommendations: vec![crate::pob_engine::PobRuneRecommendation {
+                slot_name: "Weapon 1".into(),
+                equipped_name: "Crossbow".into(),
+                rune_name: "Greater Iron Rune".into(),
+                augment_type: "Rune".into(),
+                level_req: 50,
+                mod_summary: "25% increased Physical Damage".into(),
+                is_empty_socket: true,
+                needs_artificer_orb: false,
+                replaces_rune: None,
+                clear_dps_pct: 6.0,
+                boss_dps_pct: None,
+                ehp_pct: 0.0,
+                worst_max_hit_delta: 0,
+                composite_score: 6.0,
+                mana_warning: None,
+                cost_ex: None,
+                cost_div: None,
+                gain_per_exalt: None,
+                trade_url: None,
+            }],
+            calc_ms: 5,
+            cached: false,
+        };
+        enrich_rune_recommendations(&mut rune_adv, &pc, "Conquerors of Wraeclast");
+        let rr = &rune_adv.recommendations[0];
+        assert_eq!(rr.cost_ex, Some(12.0));
+        assert_eq!(rr.cost_div, Some(0.04));
+        assert_eq!(rr.gain_per_exalt, Some(0.5));
+        assert!(rr.trade_url.as_deref().unwrap_or("").contains("trade2/search/poe2/Conquerors"));
+
+        let mut anoint_adv = PobAnointRankResult {
+            error: None,
+            mode: "dps".into(),
+            evaluated_count: 1,
+            recommendations: vec![crate::pob_engine::PobAnointRecommendation {
+                node_id: 55,
+                name: "Test Notable".into(),
+                stats: vec!["+15% Damage".into()],
+                recipe: vec![
+                    "Distilled Fear".into(),
+                    "Despair".into(),
+                    "Liquid Isolation".into(),
+                ],
+                clear_dps_pct: 10.0,
+                boss_dps_pct: None,
+                ehp_pct: 0.0,
+                worst_max_hit_delta: 0,
+                composite_score: 10.0,
+                mana_warning: None,
+                cost_ex: None,
+                cost_div: None,
+                gain_per_exalt: None,
+                trade_url: None,
+            }],
+            calc_ms: 5,
+            cached: false,
+        };
+        enrich_anoint_recommendations(&mut anoint_adv, &pc, "Conquerors of Wraeclast");
+        let ar = &anoint_adv.recommendations[0];
+        assert_eq!(ar.cost_ex, Some(400.0)); // 80 + 20 + 300
+        assert_eq!(ar.cost_div, Some(1.333));
+        assert_eq!(ar.gain_per_exalt, Some(0.03)); // 10.0 / 400.0 = 0.025 -> rounded 0.03
+        assert!(ar.trade_url.as_deref().unwrap_or("").contains("Concentrated"));
+
+        // 3. HTTP endpoints: POST /api/waystone/f10-pin (pin, removeIndex, clearAll) + POST /api/league override
+        let tmp = std::env::temp_dir().join(format!(
+            "omen-v740-http-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&tmp).expect("mkdir");
+        let engine = crate::pob_engine::PoBEngineHandle::spawn(Some(tmp.join("no-bundle")));
+        let rt = std::sync::Arc::new(crate::state::AppRuntime {
+            paths: crate::state::AppPaths {
+                app_data_dir: tmp.clone(),
+                resource_dir: tmp.clone(),
+                poe2_docs_dir: tmp.clone(),
+                build_planner_dir: tmp.clone(),
+                ini_path: tmp.join("ini.ini"),
+                overrides_path: tmp.join("ov.filter"),
+                config_path: tmp.join("config.json"),
+                state_path: tmp.join("state.json"),
+            },
+            client_log: std::sync::RwLock::new(None),
+            config: std::sync::RwLock::new(crate::state::AppConfig::default()),
+            live: std::sync::RwLock::new(crate::state::LiveState::default()),
+            hud: std::sync::RwLock::new(crate::state::HudState::default()),
+            price_cache: std::sync::RwLock::new(pc),
+            pending_actions: std::sync::Mutex::new(Vec::new()),
+            browser_clip_queue: std::sync::Mutex::new(Vec::new()),
+            parser_ctx: std::sync::Mutex::new(crate::state::LogParserContext::default()),
+            last_written_sig: std::sync::Mutex::new(String::new()),
+            regex_index: std::sync::atomic::AtomicUsize::new(0),
+            api_port: std::sync::atomic::AtomicU16::new(8765),
+            last_browser_hud_ms: std::sync::atomic::AtomicI64::new(0),
+            popup_item_raw: std::sync::RwLock::new(None),
+            active_whisper: std::sync::RwLock::new(None),
+            whisper_seq: std::sync::atomic::AtomicU64::new(0),
+            ctrl_d_in_flight: std::sync::atomic::AtomicBool::new(false),
+            last_ctrl_d_clip_seq: std::sync::atomic::AtomicU32::new(0),
+            node_names: once_cell::sync::OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: engine.clone(),
+            pob_config: std::sync::RwLock::new(None),
+            tree_atlas_cache: std::sync::RwLock::new(None),
+            last_scanned_skill_group: std::sync::RwLock::new(None),
+            fresh_skill_scan: std::sync::atomic::AtomicBool::new(false),
+            state_rev: std::sync::atomic::AtomicU64::new(0),
+            sweep_seq: std::sync::atomic::AtomicU64::new(0),
+            sweep_last_event: std::sync::Mutex::new(None),
+            sweep_recalc_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_last_capture_ms: std::sync::atomic::AtomicU64::new(0),
+            clipboard_pob_candidate: std::sync::Mutex::new(None),
+            whisper_queue: std::sync::Mutex::new(Vec::new()),
+            active_league_cache: std::sync::RwLock::new(Some("Conquerors of Wraeclast".into())),
+            oauth_pending_login: std::sync::Mutex::new(None),
+            pob_watcher: std::sync::Mutex::new(
+                crate::pob_watcher::PobWatcherState::new_custom_only(),
+            ),
+            clip_hash_reset_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_ring_toggle: std::sync::atomic::AtomicBool::new(false),
+            last_scanned_skill_sockets: std::sync::atomic::AtomicU32::new(0),
+            session_ledger: std::sync::RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: std::sync::RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: std::sync::Mutex::new(chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
+            sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
+            sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let router = build_router(rt.clone());
+
+        // Pin two F10 slots, unpin index 0, then clearAll
+        let pin1 = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/f10-pin",
+            Some(json!({ "name": "Map Safe", "mode": "waystones", "text": "\"!temp\"" })),
+        )
+        .await;
+        assert_eq!(pin1["ok"], true);
+        assert_eq!(pin1["f10RegexSlots"].as_array().map(|a| a.len()), Some(1));
+
+        let pin2 = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/f10-pin",
+            Some(json!({ "name": "Vendor", "mode": "vendor", "text": "\"move\"" })),
+        )
+        .await;
+        assert_eq!(pin2["f10RegexSlots"].as_array().map(|a| a.len()), Some(2));
+
+        let unpin = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/f10-pin",
+            Some(json!({ "removeIndex": 0 })),
+        )
+        .await;
+        assert_eq!(unpin["ok"], true);
+        assert_eq!(unpin["f10RegexSlots"].as_array().map(|a| a.len()), Some(1));
+        assert_eq!(unpin["f10RegexSlots"][0]["name"], "Vendor");
+
+        let cleared = call_json(
+            &router,
+            Method::POST,
+            "/api/waystone/f10-pin",
+            Some(json!({ "clearAll": true })),
+        )
+        .await;
+        assert_eq!(cleared["ok"], true);
+        assert_eq!(cleared["f10RegexSlots"].as_array().map(|a| a.len()), Some(0));
+
+        // POST /api/league sets override, persists config, invalidates price_cache, updates live.league
+        let set_lg = call_json(
+            &router,
+            Method::POST,
+            "/api/league",
+            Some(json!({ "league": "Standard" })),
+        )
+        .await;
+        assert_eq!(set_lg["ok"], true);
+        assert_eq!(set_lg["league"], "Standard");
+        assert_eq!(set_lg["leagueOverride"], "Standard");
+        assert_eq!(rt.active_league(), "Standard");
+        assert_eq!(rt.live.read().unwrap().league, "Standard");
+        assert!(!rt.price_cache.read().unwrap().loaded);
+        let cfg_disk: crate::state::AppConfig =
+            serde_json::from_str(&std::fs::read_to_string(&rt.paths.config_path).unwrap())
+                .unwrap();
+        assert_eq!(cfg_disk.league_override.as_deref(), Some("Standard"));
+
+        // POST /api/league with "auto" clears override and restores auto-detected league
+        let auto_lg = call_json(
+            &router,
+            Method::POST,
+            "/api/league",
+            Some(json!({ "league": "auto" })),
+        )
+        .await;
+        assert_eq!(auto_lg["ok"], true);
+        assert_eq!(auto_lg["league"], "Conquerors of Wraeclast");
+        assert!(auto_lg["leagueOverride"].is_null());
+
+        // Check /api/status uses CARGO_PKG_VERSION
+        let status = call_json(&router, Method::GET, "/api/status", None).await;
+        assert_eq!(
+            status["version"],
+            concat!(env!("CARGO_PKG_VERSION"), "-omen-pob2")
+        );
+
+        // Verify fallback PoE 2 league list includes SC/HC/SSF/HC SSF + Standard/Hardcore
+        let fb_leagues = build_fallback_poe2_leagues("Conquerors of Wraeclast");
+        assert_eq!(
+            fb_leagues,
+            vec![
+                "Conquerors of Wraeclast",
+                "Hardcore Conquerors of Wraeclast",
+                "SSF Conquerors of Wraeclast",
+                "HC SSF Conquerors of Wraeclast",
+                "Standard",
+                "Hardcore",
+            ]
+        );
+
+        // Verify POST /api/overrides propagates write IO errors instead of silently ignoring
+        std::fs::create_dir_all(&rt.paths.overrides_path).expect("create dir at overrides_path to trigger write error");
+        let ov_err = call_json(
+            &router,
+            Method::POST,
+            "/api/overrides",
+            Some(json!({ "tieredAndCrafting": true, "humanRhoaV2": false })),
+        )
+        .await;
+        assert_eq!(ov_err["ok"], false, "IO error on overrides write must return ok:false");
+        assert!(ov_err["error"].as_str().map(|s| !s.is_empty()).unwrap_or(false));
 
         engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);
