@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OMEN — Local PoB2 Companion for Path of Exile 2</title>
-  <meta name="description" content="Open-source Path of Exile 2 desktop companion running a headless PoB2 LuaJIT worker across all 12 classes — 5,009-node 1.0 passive tree, Smart Item Shopper, weighted Craft Lab, 50-char Waystone stash regex, and opt-in Win32 click-through HUD." />
-  <meta property="og:title" content="OMEN — Local PoB2 Companion for Path of Exile 2" />
-  <meta property="og:description" content="Headless PoB2 math, built into your overlay. Windows x64, MIT open source, zero telemetry." />
+  <title>OMEN — Real-Time Build &amp; Trade Companion for Path of Exile 2</title>
+  <meta name="description" content="Open-source Path of Exile 2 companion powered by the real Path of Building 2 engine across all 10 classes &amp; 27 ascendancies — exact in-game DPS/eHP calcs, Smart Item Shopper, multi-stage Target Builds, weighted Craft Lab, and 50-char Waystone stash regex." />
+  <meta property="og:title" content="OMEN — Real-Time Build &amp; Trade Companion for Path of Exile 2" />
+  <meta property="og:description" content="Exact in-game PoE 2 build calcs, live while you play. Windows x64, MIT open source, zero telemetry." />
   <meta property="og:image" content="assets/og-banner.jpg" />
   <meta property="og:type" content="website" />
   <meta name="theme-color" content="#0A0B0F" />
@@ -97,10 +97,10 @@
       <div class="container hero-grid">
         <!-- LEFT 5fr -->
         <div class="hero-copy">
-          <p class="eyebrow mono">PATH OF EXILE 2 1.0 &middot; ALL 12 CLASSES &middot; LOCAL POB2 ENGINE</p>
-          <h1 class="hero-title">Headless PoB2 math, built into your overlay.</h1>
+          <p class="eyebrow mono">PATH OF EXILE 2 1.0 &middot; ALL 10 CLASSES &middot; 27 ASCENDANCIES</p>
+          <h1 class="hero-title">Exact PoE 2 calcs,<br/>live while you play.</h1>
           <p class="hero-lead">
-            Local Path of Building 2 calculations in a native Rust &amp; Tauri v2 companion. Search Trade 2 in plain English, diff Target Build trees and gems, score weighted craft rolls, and evaluate upgrades without leaving the client.
+            Real DPS, eHP, resist, mana, and minion calculations powered directly by Path of Building 2 &mdash; running locally on Windows. Shop Trade 2 in plain English, track multi-stage Target Builds, and score crafts against your actual gear.
           </p>
 
           <div class="hero-cta-row">
@@ -114,7 +114,7 @@
           <div class="hero-meta mono">
             <a href="https://github.com/omen-poe2/omen/releases" target="_blank" rel="noopener noreferrer" class="meta-link">MIT Open Source &middot; GitHub Releases &#8599;</a>
             <span class="meta-sep" aria-hidden="true">&middot;</span>
-            <span>Signed x64 Installer</span>
+            <span>GGG ToS Compliant</span>
             <span class="meta-sep" aria-hidden="true">&middot;</span>
             <span>0 Telemetry</span>
           </div>
@@ -126,7 +126,7 @@
             </div>
             <div class="hero-spec-item">
               <dt class="mono spec-key">CTRL+D</dt>
-              <dd class="spec-val">Trade 2 Delta</dd>
+              <dd class="spec-val">Fair Compare</dd>
             </div>
             <div class="hero-spec-item">
               <dt class="mono spec-key">F9</dt>
@@ -185,9 +185,9 @@
             </div>
 
             <div class="app-viewport" id="hpanel" role="tabpanel" aria-labelledby="htab-0">
-              <img src="assets/screen-passive-tree.jpg" alt="OMEN v7.1.3 Passive Tree showing 5,009-node PoE 2 1.0 atlas, Target Build diff, Weapon Set I/II paths, PoB2 heatmap, and Liquid Emotion anoint" class="hero-screen is-active" data-hero-screen="0" width="1440" height="810" />
-              <img src="assets/screen-shopper.jpg" alt="OMEN v7.1.3 Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms with plain-English PoB2 verdicts" class="hero-screen" data-hero-screen="1" width="1440" height="810" loading="lazy" />
-              <img src="assets/screen-overview.jpg" alt="OMEN v7.1.3 Live Overview Command Center showing 46.4k Clear DPS, 6,275 eHP, Next 3 Moves, and Waystone readiness" class="hero-screen" data-hero-screen="2" width="1440" height="810" loading="lazy" />
+              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree showing 5,009-node PoE 2 1.0 atlas, Target Build diff, Weapon Set I/II paths, PoB2 heatmap, and Liquid Emotion anoint" class="hero-screen is-active" data-hero-screen="0" width="1440" height="810" />
+              <img src="assets/screen-shopper.jpg" alt="OMEN Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms with plain-English build verdicts" class="hero-screen" data-hero-screen="1" width="1440" height="810" loading="lazy" />
+              <img src="assets/screen-overview.jpg" alt="OMEN Live Overview Command Center showing 46.4k Clear DPS, 6,275 eHP, Next 3 Moves, and Waystone readiness" class="hero-screen" data-hero-screen="2" width="1440" height="810" loading="lazy" />
             </div>
 
             <div class="app-statusbar mono">
@@ -203,16 +203,16 @@
     <section class="section" id="architecture" aria-labelledby="arch-heading">
       <div class="container split-4-8">
         <div class="sticky-col reveal" style="--stagger: 0">
-          <p class="section-index mono">01 / ENGINE</p>
-          <h2 id="arch-heading" class="section-title">Local math.<br/>No adware.</h2>
+          <p class="section-index mono">01 / ACCURACY</p>
+          <h2 id="arch-heading" class="section-title">Exact in-game calcs.<br/>Zero bloat.</h2>
           <p class="section-lead">
-            OMEN embeds a headless Path of Building 2 LuaJIT worker inside a native Rust &amp; Tauri v2 shell. Every DPS delta, mana sustain curve, and craft probability executes locally with zero remote tracking.
+            OMEN embeds the real Path of Building 2 engine inside a lightweight native Windows app. Every DPS delta, minion count, resist check, and craft probability matches your live character &mdash; never rough tooltip estimates.
           </p>
 
           <dl class="fact-list mono">
             <div class="fact-row">
-              <dt>RUNTIME</dt>
-              <dd>Rust + Tauri v2 + LuaJIT PoB2</dd>
+              <dt>ENGINE</dt>
+              <dd>Embedded Path of Building 2</dd>
             </div>
             <div class="fact-row">
               <dt>GAME ACCESS</dt>
@@ -220,7 +220,7 @@
             </div>
             <div class="fact-row">
               <dt>FOOTPRINT</dt>
-              <dd>&lt;1% idle CPU &middot; 48 MB worker</dd>
+              <dd>&lt;1% idle CPU &middot; Rust + Tauri v2</dd>
             </div>
           </dl>
         </div>
@@ -229,33 +229,33 @@
           <li class="ledger-row reveal" style="--stagger: 1">
             <span class="mono ledger-num">01</span>
             <div class="ledger-head">
-              <h3>Headless PoB2 Worker &amp; 5,009-Node Tree</h3>
-              <span class="mono ledger-tag">ALL 12 CLASSES &middot; &lt;15MS RECALC</span>
+              <h3>Real PoB2 Engine &amp; 5,009-Node Tree</h3>
+              <span class="mono ledger-tag">10 CLASSES &middot; 27 ASCENDANCIES</span>
             </div>
             <p class="ledger-desc">
-              Runs Path of Building 2's native LuaJIT calculation graph locally across all 12 classes and 26 ascendancies. Maps the 5,009-node PoE 2 1.0 passive atlas with Weapon Set I/II paths, Target Build pink/red diffs, live DPS/eHP heatmaps, and Liquid Emotion anoints.
+              Computes exact DPS, eHP, ailments, minion/Spectre counts, and imported PoB2 config conditions locally across every class. Maps the 5,009-node PoE 2 1.0 atlas with Weapon Set I/II paths, Attribute-Travel swap diffs, live heatmaps, and Liquid Emotion anoints.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 2">
             <span class="mono ledger-num">02</span>
             <div class="ledger-head">
-              <h3>Smart Item Shopper &amp; Ctrl+D Trade 2</h3>
-              <span class="mono ledger-tag">NATURAL LANGUAGE &middot; INSTANT BUY</span>
+              <h3>Smart Item Shopper &amp; Fair Compare</h3>
+              <span class="mono ledger-tag">NATURAL LANGUAGE &middot; BLOCKED GUARDS</span>
             </div>
             <p class="ledger-desc">
-              Type plain-English Trade 2 prompts ("belt with lightning and chaos res under 15ex") or press Ctrl+D over any item. Filters to Instant Buyout and Equippable Now by default, simulates live listings on your build in under 200ms, and sends any find straight to Craft Lab.
+              Search Trade 2 in plain English ("belt with lightning and chaos res under 15ex") or press Ctrl+D over any item. Filters to Instant Buyout &amp; Equippable Now, runs Fair Compare with BLOCKED verdicts for Level/Attr/Spirit/Resist breaks, and hands finds straight to Craft Lab.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 3">
             <span class="mono ledger-num">03</span>
             <div class="ledger-head">
-              <h3>Universal Target Build &amp; Gem Diff</h3>
-              <span class="mono ledger-tag">321 GEMS &middot; 657 SUPPORTS</span>
+              <h3>Multi-Stage Target Builds &amp; Blueprints</h3>
+              <span class="mono ledger-tag">STAGES &middot; GEAR &middot; GEMS &middot; NOTES</span>
             </div>
             <p class="ledger-desc">
-              PoE 2 Glass G-Menu with Boss Mana burn vs. recovery timers, Spirit headroom locks, and universal Swap In / Swap Out gem diffs across portable .guide.json packs and pasted PoB2 Target Builds — paired with F6 10-slot clipboard sweeps.
+              Switch Act, Map, and Endgame Spec, SkillSet, and ItemSet stages from a single PoB2 import. Tracks per-slot Target Gear Blueprints with 1-click Compare &amp; Shop, auto Target Anoints &amp; Tree Jewels, Swap In / Swap Out gem diffs, and a safe Build Notes drawer.
             </p>
           </li>
 
@@ -266,18 +266,18 @@
               <span class="mono ledger-tag">ILVL WEIGHTS &middot; EV LEADERBOARD</span>
             </div>
             <p class="ledger-desc">
-              Live ModItem.lua affix filtering with Whittling Brick Warnings, item-level unlock breakpoints, and exact PoB2-scored EV leaderboards across Exalted Orbs, Omens, Essences, and Desecrated Unveils before you spend currency.
+              Live ModItem.lua affix filtering with Whittling Brick Warnings, item-level unlock breakpoints, and build-scored EV leaderboards across Exalted Orbs, Omens, Essences, and Desecrated Unveils before you spend currency.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 5">
             <span class="mono ledger-num">05</span>
             <div class="ledger-head">
-              <h3>Auto-PoB2 Waystone Regex &amp; Opt-In HUD</h3>
+              <h3>Auto Waystone Regex &amp; Opt-In HUD</h3>
               <span class="mono ledger-tag">&lt;=50 CHARS &middot; HUD: OFF DEFAULT</span>
             </div>
             <p class="ledger-desc">
-              Auto-detects build-bricking Waystone and Precursor Tablet rolls, compiles strict 50- or 250-character stash negation regex pinned to F10, adds foreground-only PoE 2 chat macros, and keeps the Win32 click-through HUD opt-in off by default.
+              Flags build-bricking Waystone and Precursor Tablet rolls automatically, compiles strict 50- or 250-character stash negation regex pinned to F10, adds foreground-only PoE 2 chat macros, and keeps the Win32 click-through HUD opt-in off by default.
             </p>
           </li>
         </ol>
@@ -628,8 +628,8 @@
                 <div class="mod-grid mod-grid-5" id="regex-include-grid" role="group" aria-label="Highlighted Waystone modifiers"></div>
 
                 <div class="regex-footer-note mono">
-                  <span>SYNTAX: &quot;!excl1|excl2&quot; &quot;incl1|incl2&quot;</span>
-                  <span>POE 2 EA 0.2.X MOD POOL &middot; 50-CHAR CLIENT CAP</span>
+                  <span>SYNTAX: !&quot;excl1|excl2&quot; &quot;incl1|incl2&quot;</span>
+                  <span>POE 2 1.0 WAYSTONE POOL &middot; 50-CHAR CLIENT CAP</span>
                 </div>
               </div>
 
@@ -742,8 +742,8 @@
               <button type="button" class="keycap-toggle is-on" data-hud="ctrld" aria-pressed="true">
                 <kbd class="keycap mono">CTRL+D</kbd>
                 <span class="hotkey-meta">
-                  <span class="hotkey-name">Trade 2 Price &amp; Delta</span>
-                  <span class="mono hotkey-sub">Live median + PoB2 DPS diff</span>
+                  <span class="hotkey-name">Fair Compare &amp; Trade 2</span>
+                  <span class="mono hotkey-sub">Live price + PoB2 DPS &amp; BLOCKED checks</span>
                 </span>
                 <span class="mono hotkey-state">ON</span>
               </button>
@@ -751,10 +751,10 @@
 
             <div class="hotkey-row">
               <button type="button" class="keycap-toggle is-on" data-hud="tab" aria-pressed="true">
-                <kbd class="keycap mono">TAB</kbd>
+                <kbd class="keycap mono">ALT+1/2</kbd>
                 <span class="hotkey-meta">
-                  <span class="hotkey-name">Whisper Trade Queue</span>
-                  <span class="mono hotkey-sub">1-click invite / 1m / trade</span>
+                  <span class="hotkey-name">Whisper Trade Bar</span>
+                  <span class="mono hotkey-sub">1-click invite / 1m / trade &middot; never hijacks Tab</span>
                 </span>
                 <span class="mono hotkey-state">ON</span>
               </button>
@@ -775,18 +775,18 @@
             <!-- HUD MODULE 1: F9 2-LINE TELEMETRY -->
             <div class="hud-module hud-f9 mono" data-hud-panel="f9">
               <div class="hud-f9-line">
-                <span>LV 57</span>
+                <span>LV 65</span>
                 <span class="hud-sep">&middot;</span>
-                <span>DPS <strong class="hud-brass">35.2K</strong></span>
+                <span>DPS <strong class="hud-brass">46.4K</strong></span>
                 <span class="hud-sep">&middot;</span>
-                <span>eHP 5.3K</span>
+                <span>eHP 6.3K</span>
                 <span class="hud-sep">&middot;</span>
-                <span>F37 C75 L43</span>
+                <span>F27 C46 L23</span>
               </div>
               <div class="hud-f9-line hud-f9-sub">
-                <span class="hud-err">MANA -63/S (OOM 4.2S)</span>
+                <span class="hud-err">MANA -28/S (OOM 16.2S)</span>
                 <span class="hud-sep">&middot;</span>
-                <span>SPIRIT 60/60</span>
+                <span>SPIRIT 93/130</span>
                 <span class="hud-sep">&middot;</span>
                 <span>CH 7%</span>
               </div>
@@ -816,22 +816,22 @@
             <div class="hud-module hud-ctrld" data-hud-panel="ctrld">
               <div class="hud-panel-head mono">
                 <span>CTRL+D &middot; TRADE 2</span>
-                <span class="hud-muted">ILVL 68</span>
+                <span class="hud-muted">ILVL 71</span>
               </div>
-              <div class="hud-item-name">Soul Core &middot; Alloy Crossbow</div>
+              <div class="hud-item-name">Vortex Fang &middot; Bombard Crossbow</div>
               <div class="hud-delta-bar mono" id="hud-delta-bar">
-                <span class="hud-pos" id="hud-delta-val">+51.4% POB2 DPS</span>
+                <span class="hud-pos" id="hud-delta-val">+18.4% POB2 DPS</span>
                 <span class="hud-muted">eHP +0.0%</span>
               </div>
               <div class="hud-tags mono">
                 <span>T1 Phys</span>
-                <span>T2 Speed</span>
-                <span>T3 +3 Proj</span>
+                <span>Fair Compare</span>
+                <span>Fits Build</span>
               </div>
               <ul class="hud-prices mono">
-                <li><span>3 Ex &middot; Buyout</span><span class="hud-muted">2m ago</span></li>
-                <li><span>5 Ex &middot; Buyout</span><span class="hud-muted">6m ago</span></li>
-                <li><span>8 Ex &middot; Buyout</span><span class="hud-muted">14m ago</span></li>
+                <li><span>5 Ex &middot; Buyout</span><span class="hud-muted">2m ago</span></li>
+                <li><span>8 Ex &middot; Buyout</span><span class="hud-muted">6m ago</span></li>
+                <li><span>12 Ex &middot; Buyout</span><span class="hud-muted">14m ago</span></li>
               </ul>
               <button type="button" class="btn-brass btn-xs full-w mono" id="hud-sim-btn">Simulate in Weapon 1</button>
             </div>
@@ -879,7 +879,7 @@
                 <span class="mono surface-num">01</span>
                 <span class="surface-name">Passive Tree, Heatmap &amp; Target Diff</span>
               </span>
-              <span class="surface-note">5,009-node PoE 2 1.0 atlas across all 12 classes with Target Build diff (pink path + red refunds), Weapon Set I/II routing, PoB2 DPS/eHP heatmaps, and 1.0 Liquid Emotion anoint rankings.</span>
+              <span class="surface-note">5,009-node PoE 2 1.0 atlas across all 10 classes &amp; 27 ascendancies with multi-stage Target diffs, Str/Dex/Int Attribute-Travel swaps, Weapon Set I/II paths, live DPS/eHP heatmaps, and Target Tree Jewels &amp; Anoints.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="1" id="stab-1" aria-controls="surface-stage">
@@ -887,7 +887,7 @@
                 <span class="mono surface-num">02</span>
                 <span class="surface-name">Live Overview Command Center</span>
               </span>
-              <span class="surface-note">Real-time Clear DPS, eHP, Boss Mana OOM timer, Spirit reservation, Next 3 Moves priority queue, live Divine-to-Exalted rates, and 1-click Safe Waystone regex.</span>
+              <span class="surface-note">Real-time Clear DPS, eHP, Boss Mana OOM timer, Spirit headroom, Target Build Progress strip, Next 3 Moves priority queue, live Divine rates, and 1-click Safe Waystone regex.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="2" id="stab-2" aria-controls="surface-stage">
@@ -895,7 +895,7 @@
                 <span class="mono surface-num">03</span>
                 <span class="surface-name">Smart Item Shopper (Trade 2)</span>
               </span>
-              <span class="surface-note">Plain-English Trade 2 search with Instant Buyout and Equippable Now defaults, sub-200ms PoB2 upgrade simulation, plain-English Shopper Verdicts, and 1-click Test in Craft Lab.</span>
+              <span class="surface-note">Plain-English Trade 2 search with Instant Buyout &amp; Equippable Now defaults, sub-200ms Fair Compare &amp; BLOCKED verdicts, plain-English Shopper Verdicts, and 1-click Test in Craft Lab.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="3" id="stab-3" aria-controls="surface-stage">
@@ -903,7 +903,7 @@
                 <span class="mono surface-num">04</span>
                 <span class="surface-name">Skills, Links &amp; Target Gem Diff</span>
               </span>
-              <span class="surface-note">PoE 2 Glass G-Menu with 321 skills and 657 supports, Boss Mana burn vs. recovery analysis, Spirit headroom locks, and universal Target Build Swap In / Swap Out gem diffs.</span>
+              <span class="surface-note">PoE 2 Glass G-Menu with Boss Mana burn vs. recovery analysis, Spirit headroom locks, minion/Spectre count fidelity, and universal Target Build Swap In / Swap Out gem diffs.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="4" id="stab-4" aria-controls="surface-stage">
@@ -911,7 +911,7 @@
                 <span class="mono surface-num">05</span>
                 <span class="surface-name">Gear Paperdoll &amp; Craft Lab</span>
               </span>
-              <span class="surface-note">Full 10-slot equipment paperdoll synced via F6 sweeps paired with live PoB2 Craft Lab odds, Whittling Brick Warnings, iLvl unlock breakpoints, and an EV Craft Strategy Leaderboard.</span>
+              <span class="surface-note">Equipment paperdoll synced via F6 sweeps with per-slot Target Gear Blueprints, live Craft Lab odds, Whittling Brick Warnings, iLvl unlock breakpoints, and an EV Craft Strategy Leaderboard.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="5" id="stab-5" aria-controls="surface-stage">
@@ -925,7 +925,7 @@
 
           <div class="surface-viewer" id="surface-stage" role="tabpanel" aria-labelledby="stab-0">
             <div class="surface-frame">
-              <img src="assets/screen-passive-tree.jpg" alt="OMEN v7.1.3 Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints" id="surface-img" width="1440" height="810" loading="lazy" />
+              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints" id="surface-img" width="1440" height="810" loading="lazy" />
             </div>
             <div class="surface-caption">
               <span class="mono" id="surface-caption-text">01 / 06 &middot; PASSIVE TREE, HEATMAP &amp; TARGET DIFF</span>
@@ -946,7 +946,7 @@
           <p class="section-index mono">05 / RELEASE</p>
           <h2 id="install-heading" class="section-title">Install OMEN for Windows.</h2>
           <p class="section-lead">
-            Signed Windows x64 installer with bundled headless PoB2 LuaJIT runtime. No account login, no launcher wrapper, no background ad services.
+            Windows x64 installer with the offline Path of Building 2 engine bundled, SHA-256 verification, and 1-click Ed25519 auto-updates. A zero-install Portable ZIP is also included &mdash; no account login required.
           </p>
 
           <div class="install-actions">
@@ -965,7 +965,7 @@
               <button type="button" class="text-btn mono" id="copy-source-btn">Copy</button>
             </div>
             <pre class="source-code mono"><code id="source-cmd">git clone https://github.com/omen-poe2/omen.git
-cd omen &amp;&amp; cargo tauri build</code></pre>
+cd omen/src-tauri &amp;&amp; cargo build --release</code></pre>
           </div>
         </div>
 
@@ -978,11 +978,11 @@ cd omen &amp;&amp; cargo tauri build</code></pre>
             </div>
             <div class="manifest-row">
               <dt>ENGINE</dt>
-              <dd>Headless PoB2 LuaJIT Worker</dd>
+              <dd>Embedded Path of Building 2</dd>
             </div>
             <div class="manifest-row">
               <dt>OVERLAY</dt>
-              <dd>Win32 Click-Through &middot; &lt;1% CPU</dd>
+              <dd>Opt-In Win32 Click-Through &middot; &lt;1% CPU</dd>
             </div>
             <div class="manifest-row">
               <dt>TELEMETRY</dt>

@@ -1122,7 +1122,7 @@
       const inclTokens = INCLUDE_MODS.filter((m) => selectedIncl.has(m.id)).map((m) => m[key]);
 
       const parts = [];
-      if (exclTokens.length) parts.push(`"!${exclTokens.join('|')}"`);
+      if (exclTokens.length) parts.push(`!"${exclTokens.join('|')}"`);
       if (inclTokens.length) parts.push(`"${inclTokens.join('|')}"`);
 
       const regex = parts.join(' ');
@@ -1362,10 +1362,10 @@
           deltaBar.classList.remove('is-loading');
           equipped = !equipped;
           if (equipped) {
-            deltaVal.textContent = '53.3K DPS (+18.1K)';
+            deltaVal.textContent = '54.9K DPS (+8.5K)';
             simBtn.textContent = 'Revert Weapon 1';
           } else {
-            deltaVal.textContent = '+51.4% POB2 DPS';
+            deltaVal.textContent = '+18.4% POB2 DPS';
             simBtn.textContent = 'Simulate in Weapon 1';
           }
           simBtn.disabled = false;
@@ -1412,32 +1412,32 @@
     const SURFACES = [
       {
         src: 'assets/screen-passive-tree.jpg',
-        alt: 'OMEN v7.1.3 Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
+        alt: 'OMEN Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
         label: '01 / 06 \u00B7 PASSIVE TREE, HEATMAP & TARGET DIFF'
       },
       {
         src: 'assets/screen-overview.jpg',
-        alt: 'OMEN v7.1.3 Live Overview Command Center with PoB2 DPS, eHP, Next 3 Moves, and Waystone readiness',
+        alt: 'OMEN Live Overview Command Center with PoB2 DPS, eHP, Next 3 Moves, and Waystone readiness',
         label: '02 / 06 \u00B7 LIVE OVERVIEW COMMAND CENTER'
       },
       {
         src: 'assets/screen-shopper.jpg',
-        alt: 'OMEN v7.1.3 Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms',
+        alt: 'OMEN Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms',
         label: '03 / 06 \u00B7 SMART ITEM SHOPPER (TRADE 2)'
       },
       {
         src: 'assets/screen-skills.jpg',
-        alt: 'OMEN v7.1.3 Skills, Links and Target Build Gem Diff Glass G-Menu surface',
+        alt: 'OMEN Skills, Links and Target Build Gem Diff Glass G-Menu surface',
         label: '04 / 06 \u00B7 SKILLS, LINKS & TARGET GEM DIFF'
       },
       {
         src: 'assets/screen-gear.jpg',
-        alt: 'OMEN v7.1.3 Equipment Paperdoll and PoB2 Craft Lab with Whittling Brick Warning and EV Leaderboard',
+        alt: 'OMEN Equipment Paperdoll and PoB2 Craft Lab with Whittling Brick Warning and EV Leaderboard',
         label: '05 / 06 \u00B7 GEAR PAPERDOLL & CRAFT LAB'
       },
       {
         src: 'assets/screen-waystones.jpg',
-        alt: 'OMEN v7.1.3 Auto-PoB2 Waystone Danger Profile, 50-char Stash Regex Builder, and Chat Macros',
+        alt: 'OMEN Auto-PoB2 Waystone Danger Profile, 50-char Stash Regex Builder, and Chat Macros',
         label: '06 / 06 \u00B7 WAYSTONE REGEX & CHAT MACROS'
       }
     ];
@@ -1520,7 +1520,7 @@
           dlLabel.textContent = 'Download Omen_7.3.0_x64-setup.exe';
           dlFeedback.hidden = false;
           dlFeedback.innerHTML =
-            'Ed25519-signed NSIS installer (<code>Omen_7.3.0_x64-setup.exe</code> &middot; 8.3 MB). ' +
+            'Windows x64 installer with Ed25519 auto-updates (<code>Omen_7.3.0_x64-setup.exe</code> &middot; 8.3 MB). ' +
             'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v7.3.0 &#8599;</a> &middot; ' +
             '<a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer">All Assets &amp; Portable ZIP &#8599;</a>.';
           window.open(RELEASE_EXE_URL, '_blank', 'noopener,noreferrer');

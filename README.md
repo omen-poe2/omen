@@ -5,8 +5,8 @@
 <h1 align="center">Omen — Path of Exile 2 Companion &amp; Overlay</h1>
 
 <p align="center">
-  <strong>Headless Path of Building 2 math, built directly into your native Windows companion.</strong><br />
-  All 12 Classes &middot; 5,009-Node 1.0 Tree &middot; Smart Item Shopper &middot; Target Build &amp; Gem Diff &middot; Weighted Craft Lab &middot; Waystone Stash Regex &middot; Signed Auto-Updates
+  <strong>Exact in-game Path of Building 2 calculations, live beside your game.</strong><br />
+  All 10 Classes &amp; 27 Ascendancies &middot; Multi-Stage Target Builds &middot; Smart Item Shopper &middot; Fair Compare &middot; Weighted Craft Lab &middot; Waystone Stash Regex &middot; Signed Auto-Updates
 </p>
 
 <p align="center">
@@ -87,10 +87,10 @@
 
 Most overlays either show generic trade prices divorced from your character or force you to alt-tab into three browser tabs. **Omen runs literal Path of Building 2 inside Rust** so every item drop, Trade 2 search, craft step, gem link, and waystone mod is evaluated against *your actual build*.
 
-| Pillar | What Omen Delivers in v7.1 |
+| Pillar | What Omen Delivers in v7.3 |
 | :--- | :--- |
-| **1. Embedded PoB2 Engine &amp; Universal Target Build Diff** | Runs headless `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) across **all 12 PoE 2 classes &amp; 26 ascendancies**. Delivers **`<15ms` live gear swap DPS &amp; eHP deltas**, **Boss Mana OOM timers**, **5,009-node PoE 2 1.0 passive tree** (auto-converting 0.4/0.5 PoB2 codes, Weapon Set I/II paths, pink Target path + red refunds, 1.0 Liquid Emotion anoints), and full **Skill &amp; Support Gem Diff** (`Drop` / `Swap Out` / `Swap In` + 1-click `Sync Links`). |
-| **2. Smart Item Shopper &amp; `Ctrl+D` Trade 2 Evaluator** | Search Trade 2 in **plain English** (`"belt with lightning and chaos res under 15ex"`) with **Instant Buyout Only** &amp; **Equippable Now** enabled by default, build-gap Quick Shop chips, and Ally/Custom Shop mode. Simulates top live listings on your build in **`<200ms`**, writes plain-English Shopper Verdicts, and hands any candidate straight into **Craft Lab** in 1 click. |
+| **1. Exact In-Game PoB2 Calcs &amp; Multi-Stage Target Builds** | Runs real `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) across **all 10 PoE 2 1.0 classes &amp; 27 ascendancies**. Preserves **minion/Spectre counts, bindings, `<Config>` conditions &amp; Custom Modifiers** across live re-syncs; unlocks **multi-stage `Spec / SkillSet / ItemSet` switching**, **per-slot Target Gear Blueprints** with 1-click Compare &amp; Shop, auto **Target Anoints &amp; Tree Jewels**, **Attribute-Travel Swap diffing**, **Overview Target Build Progress**, **safe Build Notes drawer**, and full **Skill &amp; Support Gem Diff** (`Drop` / `Swap Out` / `Swap In` + 1-click `Sync Links`). |
+| **2. Smart Item Shopper &amp; Fair Compare (`Ctrl+D`)** | Search Trade 2 in **plain English** (`"belt with lightning and chaos res under 15ex"`) with **Instant Buyout Only** &amp; **Equippable Now** defaults, build-gap Quick Shop chips, and Ally/Custom Shop mode. Runs **Fair Compare** (exact PoE 2 1.0 offhand matrix for Sceptre 1H / Bow+Quiver / Warstaff / Keystones, **`BLOCKED` verdicts** for Level/Attr/Spirit/Main-Skill blockers, Resist-cap break &amp; Boots MS guards, Flasks/Charms/Jewels/Limit-1 Uniques) in **`<200ms`**, and sends any candidate straight into **Craft Lab** in 1 click. |
 | **3. PoE 2 1.0 Weighted Craft Lab** | Live `ModItem.lua` (`weightVal > 0`) affix filtering, **Whittling Brick Warnings**, item-level unlock breakpoints, and exact PoB2-scored EV leaderboards across **Exalted Orbs**, **Omens** (Dextral/Sinistral, Homogenising, Greater 2-draw, Whittling), **1-of-3 &amp; 1-of-6 Desecrated Unveils**, **Essences**, and **Bloodvials / Liquid Emotions / Vaal** outcomes. |
 | **4. Auto-PoB2 Waystone Danger &amp; 50-Char Stash Regex** | Reads your live PoB2 defenses and damage profile to flag Waystone &amp; Precursor Tablet modifiers (`Safe`, `Caution`, `Dangerous`, `Brick`) right inside `Ctrl+D`, and compiles copy-ready PoE 2 stash search strings using strict **`!"a|b"` negation syntax** within PoE 2's **50-character** (default) or **250-character** (extended) cap without mid-token truncation. |
 | **5. Opt-In Click-Through HUD, Live Economy &amp; Map-Run ROI** | Keeps the Win32 click-through HUD **off by default** (`HUD: Off / On` topbar toggle &amp; `F9`) and exits cleanly on window close. Dual-source live pricing (**`poe2scout`** + **`poe.ninja`**) with 7-day sparklines plus `Client.txt` map-run profit &amp; **Div/hr ROI** ledger. |
