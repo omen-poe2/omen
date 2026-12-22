@@ -5,6 +5,13 @@
       <stop offset="52%" stop-color="#C8A86B"/>
       <stop offset="100%" stop-color="#A68851"/>
     </linearGradient>
+    <linearGradient id="omenPinkMeridian" x1="-30" y1="0" x2="30" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8A86B"/>
+      <stop offset="28%" stop-color="#F462BC"/>
+      <stop offset="50%" stop-color="#FFA6E4"/>
+      <stop offset="72%" stop-color="#F462BC"/>
+      <stop offset="100%" stop-color="#C8A86B"/>
+    </linearGradient>
     <mask id="omenSlitMark">
       <rect width="64" height="64" fill="#FFFFFF"/>
       <g transform="translate(32 32) rotate(-45)">
@@ -13,20 +20,20 @@
     </mask>
   </defs>
   <circle cx="32" cy="32" r="20.5" stroke="url(#omenBrassMark)" stroke-width="7.2" mask="url(#omenSlitMark)"/>
-  <g transform="translate(32 32) rotate(-45)" stroke="#C8A86B" stroke-linecap="square">
-    <line x1="-30" y1="0" x2="30" y2="0" stroke-width="1.35"/>
-    <g stroke-width="0.95" opacity="0.92">
+  <g transform="translate(32 32) rotate(-45)" stroke-linecap="square">
+    <line x1="-30" y1="0" x2="30" y2="0" stroke="url(#omenPinkMeridian)" stroke-width="1.6"/>
+    <g stroke="#C8A86B" stroke-width="0.95" opacity="0.92">
       <line x1="-22" y1="0.8" x2="-22" y2="4.6"/>
       <line x1="-17.5" y1="0.8" x2="-17.5" y2="2.9"/>
       <line x1="-13" y1="0.8" x2="-13" y2="2.9"/>
       <line x1="-8.5" y1="0.8" x2="-8.5" y2="4.6"/>
-      <line x1="-4" y1="0.8" x2="-4" y2="2.9"/>
-      <line x1="0.5" y1="0.8" x2="0.5" y2="2.9"/>
-      <line x1="5" y1="0.8" x2="5" y2="4.6"/>
-      <line x1="9.5" y1="0.8" x2="9.5" y2="2.9"/>
-      <line x1="14" y1="0.8" x2="14" y2="2.9"/>
-      <line x1="18.5" y1="0.8" x2="18.5" y2="4.6"/>
-      <line x1="23" y1="0.8" x2="23" y2="2.9"/>
+      <line x1="8.5" y1="0.8" x2="8.5" y2="4.6"/>
+      <line x1="13" y1="0.8" x2="13" y2="2.9"/>
+      <line x1="17.5" y1="0.8" x2="17.5" y2="2.9"/>
+      <line x1="22" y1="0.8" x2="22" y2="4.6"/>
     </g>
   </g>
+  <!-- Upright rose-pink keystone diamond spark at the meridian center -->
+  <polygon points="32,27.5 36.5,32 32,36.5 27.5,32" fill="#EC4899" stroke="#FFA6E4" stroke-width="0.8"/>
+  <polygon points="32,29.8 34.2,32 32,34.2 29.8,32" fill="#FFEBF7"/>
 </svg>

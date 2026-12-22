@@ -9,6 +9,18 @@
       <stop offset="48%" stop-color="#C8A86B"/>
       <stop offset="100%" stop-color="#9A7D48"/>
     </linearGradient>
+    <linearGradient id="omenPinkAppLine" x1="-116" y1="0" x2="116" y2="0" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C8A86B"/>
+      <stop offset="28%" stop-color="#F462BC"/>
+      <stop offset="50%" stop-color="#FFA6E4"/>
+      <stop offset="72%" stop-color="#F462BC"/>
+      <stop offset="100%" stop-color="#C8A86B"/>
+    </linearGradient>
+    <radialGradient id="omenPinkCoreGlow" cx="128" cy="128" r="30" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF86D4" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#EC4899" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#EC4899" stop-opacity="0"/>
+    </radialGradient>
     <mask id="omenSlitApp">
       <rect width="256" height="256" fill="#FFFFFF"/>
       <g transform="translate(128 128) rotate(-45)">
@@ -22,9 +34,11 @@
 
   <circle cx="128" cy="128" r="71" stroke="url(#omenBrassApp)" stroke-width="25" mask="url(#omenSlitApp)"/>
 
-  <g transform="translate(128 128) rotate(-45)" stroke="#C8A86B" stroke-linecap="square">
-    <line x1="-116" y1="0" x2="116" y2="0" stroke-width="2.6"/>
-    <g stroke-width="1.5" opacity="0.9">
+  <circle cx="128" cy="128" r="30" fill="url(#omenPinkCoreGlow)"/>
+
+  <g transform="translate(128 128) rotate(-45)" stroke-linecap="square">
+    <line x1="-116" y1="0" x2="116" y2="0" stroke="url(#omenPinkAppLine)" stroke-width="3.2"/>
+    <g stroke="#C8A86B" stroke-width="1.5" opacity="0.9">
       <line x1="-96" y1="1.5" x2="-96" y2="14"/>
       <line x1="-88" y1="1.5" x2="-88" y2="8"/>
       <line x1="-80" y1="1.5" x2="-80" y2="8"/>
@@ -35,11 +49,6 @@
       <line x1="-40" y1="1.5" x2="-40" y2="8"/>
       <line x1="-32" y1="1.5" x2="-32" y2="14"/>
       <line x1="-24" y1="1.5" x2="-24" y2="8"/>
-      <line x1="-16" y1="1.5" x2="-16" y2="8"/>
-      <line x1="-8" y1="1.5" x2="-8" y2="8"/>
-      <line x1="0" y1="1.5" x2="0" y2="14"/>
-      <line x1="8" y1="1.5" x2="8" y2="8"/>
-      <line x1="16" y1="1.5" x2="16" y2="8"/>
       <line x1="24" y1="1.5" x2="24" y2="8"/>
       <line x1="32" y1="1.5" x2="32" y2="14"/>
       <line x1="40" y1="1.5" x2="40" y2="8"/>
@@ -52,4 +61,7 @@
       <line x1="96" y1="1.5" x2="96" y2="14"/>
     </g>
   </g>
+  <!-- Upright rose-pink PoE keystone diamond at exact center -->
+  <polygon points="128,113 143,128 128,143 113,128" fill="#EC4899" stroke="#FFA6E4" stroke-width="1.6"/>
+  <polygon points="128,121 135,128 128,135 121,128" fill="#FFEBF7"/>
 </svg>
