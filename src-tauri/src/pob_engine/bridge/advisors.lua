@@ -1,0 +1,1919 @@
+-- Omen v7.3 - Embedded PoB2 Lua Bridge: Slot Weights, Uniques, Runes, Anoints, Tree & Gems
+local B = ... or (ARC_BRIDGE and ARC_BRIDGE._internal) or {}
+
+local opt_str = B.opt_str
+local opt_num = B.opt_num
+local safe_num = B.safe_num
+local safe_u32 = B.safe_u32
+local safe_i64 = B.safe_i64
+local round_n = B.round_n
+local get_trade_helpers = B.get_trade_helpers
+local load_query_mods = B.load_query_mods
+local normalize_slot_name = B.normalize_slot_name
+local extract_output_metrics = B.extract_output_metrics
+local eval_boss_skill = B.eval_boss_skill
+local refresh_warm_calculators = B.refresh_warm_calculators
+local get_active_skill_name = B.get_active_skill_name
+local get_string_id_map = B.get_string_id_map
+local is_exportable_tree_node = B.is_exportable_tree_node
+local compute_pct_delta = B.compute_pct_delta
+local grade_delta = B.grade_delta
+local get_valid_candidate_slots = B.get_valid_candidate_slots
+local mode_weights_lua = B.mode_weights_lua
+local resolve_boss_rep_slot = B.resolve_boss_rep_slot
+local max_natural_sockets = B.max_natural_sockets
+local item_uses_soul_core = B.item_uses_soul_core
+local rune_limit_key = B.rune_limit_key
+local collect_equipped_augment_limits = B.collect_equipped_augment_limits
+local list_applicable_runes = B.list_applicable_runes
+
+-- Verbatim PoB2 TradeQueryGenerator.lua:160-175 antonym swap for invertOnNegative mods
+local function swap_inverse(modLine)
+    if modLine:match("increased") then
+        modLine = modLine:gsub("([^ ]+) increased", "%1 reduced")
+    elseif modLine:match("reduced") then
+        modLine = modLine:gsub("([^ ]+) reduced", "%1 increased")
+    elseif modLine:match("more") then
+        modLine = modLine:gsub("([^ ]+) more", "%1 less")
+    elseif modLine:match("less") then
+        modLine = modLine:gsub("([^ ]+) less", "%1 more")
+    elseif modLine:match("expires ([^ ]+) slower") then
+        modLine = modLine:gsub("([^ ]+) slower", "%1 faster")
+    elseif modLine:match("expires ([^ ]+) faster") then
+        modLine = modLine:gsub("([^ ]+) faster", "%1 slower")
+    end
+    return modLine
+end
+
+local CATEGORY_DEFAULT_BASE = {
+    ["Helmet"] = "Hooded Mask",
+    ["Chest"] = "Waxed Jacket",
+    ["Gloves"] = "Sectioned Bracers",
+    ["Boots"] = "Embossed Boots",
+    ["Amulet"] = "Lunar Amulet",
+    ["Ring"] = "Sapphire Ring",
+    ["Belt"] = "Linen Belt",
+    ["Crossbow"] = "Intricate Crossbow",
+    ["Bow"] = "Shortbow",
+    ["Quarterstaff"] = "Wrapped Quarterstaff",
+    ["Staff"] = "Chiming Staff",
+    ["Wand"] = "Attuned Wand",
+    ["Sceptre"] = "Rattling Sceptre",
+    ["Spear"] = "Hardwood Spear",
+    ["Flail"] = "Splintered Flail",
+    ["1HMace"] = "Wooden Club",
+    ["2HMace"] = "Felled Greatclub",
+    ["1HSword"] = "Shortsword",
+    ["2HSword"] = "Corroded Longsword",
+    ["1HAxe"] = "Dull Hatchet",
+    ["2HAxe"] = "Splitting Greataxe",
+    ["Dagger"] = "Glass Shank",
+    ["Claw"] = "Forked Claw",
+    ["Talisman"] = "Changeling Talisman",
+    ["Trap"] = "Basket Trap",
+    ["Shield"] = "Splintered Tower Shield",
+    ["Focus"] = "Twig Focus",
+    ["Quiver"] = "Broadhead Quiver",
+    ["Buckler"] = "Leather Buckler",
+    ["Jewel"] = "Ruby",
+    ["Charm"] = "Thawing Charm",
+    ["LifeFlask"] = "Lesser Life Flask",
+    ["ManaFlask"] = "Lesser Mana Flask",
+    ["1HWeapon"] = "Wooden Club",
+    ["2HWeapon"] = "Intricate Crossbow",
+}
+
+local CATEGORY_BASELIST_KEY = {
+    ["Helmet"] = "Helmet: Evasion/Energy Shield",
+    ["Chest"] = "Body Armour: Evasion/Energy Shield",
+    ["Gloves"] = "Gloves: Evasion",
+    ["Boots"] = "Boots: Evasion",
+    ["Amulet"] = "Amulet",
+    ["Ring"] = "Ring",
+    ["Belt"] = "Belt",
+    ["Crossbow"] = "Crossbow",
+    ["Bow"] = "Bow",
+    ["Quarterstaff"] = "Staff: Warstaff",
+    ["Staff"] = "Staff",
+    ["Wand"] = "Wand",
+    ["Sceptre"] = "Sceptre",
+    ["Spear"] = "Spear",
+    ["Flail"] = "Flail",
+    ["1HMace"] = "One Hand Mace",
+    ["2HMace"] = "Two Hand Mace",
+    ["1HSword"] = "One Hand Sword",
+    ["2HSword"] = "Two Hand Sword",
+    ["1HAxe"] = "One Hand Axe",
+    ["2HAxe"] = "Two Hand Axe",
+    ["Dagger"] = "Dagger",
+    ["Claw"] = "Claw",
+    ["Talisman"] = "Talisman",
+    ["Trap"] = "Trap",
+    ["Shield"] = "Shield: Armour",
+    ["Focus"] = "Focus",
+    ["Quiver"] = "Quiver",
+    ["Buckler"] = "Shield: Evasion",
+    ["Jewel"] = "Jewel",
+    ["Charm"] = "Charm",
+    ["LifeFlask"] = "Flask: Life",
+    ["ManaFlask"] = "Flask: Mana",
+    ["1HWeapon"] = "One Hand Mace",
+    ["2HWeapon"] = "Crossbow",
+}
+
+local ARMOUR_DEFENCE_BASES = {
+    ["Helmet"] = {
+        ["Armour"] = "Rusted Greathelm",
+        ["Evasion"] = "Shabby Hood",
+        ["Energy Shield"] = "Twig Circlet",
+        ["Armour/Evasion"] = "Brimmed Helm",
+        ["Armour/Energy Shield"] = "Iron Crown",
+        ["Evasion/Energy Shield"] = "Hewn Mask",
+    },
+    ["Chest"] = {
+        ["Armour"] = "Rusted Cuirass",
+        ["Evasion"] = "Leather Vest",
+        ["Energy Shield"] = "Tattered Robe",
+        ["Armour/Evasion"] = "Chain Mail",
+        ["Armour/Energy Shield"] = "Pilgrim Vestments",
+        ["Evasion/Energy Shield"] = "Hermit Garb",
+    },
+    ["Gloves"] = {
+        ["Armour"] = "Stocky Mitts",
+        ["Evasion"] = "Suede Bracers",
+        ["Energy Shield"] = "Torn Gloves",
+        ["Armour/Evasion"] = "Ringmail Gauntlets",
+        ["Armour/Energy Shield"] = "Rope Cuffs",
+        ["Evasion/Energy Shield"] = "Gauze Wraps",
+    },
+    ["Boots"] = {
+        ["Armour"] = "Rough Greaves",
+        ["Evasion"] = "Rawhide Boots",
+        ["Energy Shield"] = "Straw Sandals",
+        ["Armour/Evasion"] = "Mail Sabatons",
+        ["Armour/Energy Shield"] = "Padded Leggings",
+        ["Evasion/Energy Shield"] = "Frayed Shoes",
+    },
+}
+
+local function infer_armour_defence_subtype(b)
+    local out = ARC_BRIDGE.state.calcBase or (b and b.calcsTab and b.calcsTab.mainOutput) or {}
+    local arm = math.max(0, safe_num(out.Armour, 0))
+    local ev = math.max(0, safe_num(out.Evasion, 0))
+    local es = math.max(0, safe_num(out.EnergyShield, 0))
+    local str = math.max(0, safe_num(out.Str, 0))
+    local dex = math.max(0, safe_num(out.Dex, 0))
+    local intel = math.max(0, safe_num(out.Int, 0))
+
+    local defSum = arm + ev + es
+    local attrSum = str + dex + intel
+    local sW, dW, iW = 0, 0, 0
+    if defSum > 10 then
+        sW = sW + (arm / defSum) * 0.65
+        dW = dW + (ev / defSum) * 0.65
+        iW = iW + (es / defSum) * 0.65
+        if attrSum > 0 then
+            sW = sW + (str / attrSum) * 0.35
+            dW = dW + (dex / attrSum) * 0.35
+            iW = iW + (intel / attrSum) * 0.35
+        end
+    elseif attrSum > 0 then
+        sW = str / attrSum
+        dW = dex / attrSum
+        iW = intel / attrSum
+    else
+        local cls = (b and b.spec and b.spec.curClassName) or ""
+        if cls == "Warrior" then return "Armour"
+        elseif cls == "Ranger" or cls == "Huntress" then return "Evasion"
+        elseif cls == "Witch" or cls == "Sorceress" then return "Energy Shield"
+        elseif cls == "Mercenary" or cls == "Duelist" then return "Armour/Evasion"
+        elseif cls == "Druid" then return "Armour/Energy Shield"
+        elseif cls == "Monk" or cls == "Shadow" then return "Evasion/Energy Shield"
+        end
+        return "Armour/Evasion"
+    end
+
+    local ranked = {
+        { k = "Armour", w = sW },
+        { k = "Evasion", w = dW },
+        { k = "Energy Shield", w = iW },
+    }
+    table.sort(ranked, function(a, c) return a.w > c.w end)
+    local top1, top2 = ranked[1], ranked[2]
+    if top2.w >= 0.28 and top1.w > 0 and (top2.w / top1.w) >= 0.60 then
+        local pair = { [top1.k] = true, [top2.k] = true }
+        if pair["Armour"] and pair["Evasion"] then return "Armour/Evasion" end
+        if pair["Armour"] and pair["Energy Shield"] then return "Armour/Energy Shield" end
+        if pair["Evasion"] and pair["Energy Shield"] then return "Evasion/Energy Shield" end
+    end
+    return top1.k
+end
+
+local function infer_default_weapon1_category(b)
+    -- 1. Check active clear skill's weaponTypes / gem tags first
+    local clearIdx = ARC_BRIDGE.state.clearSkillIndex or (b and b.mainSocketGroup) or 1
+    local sg = b and b.skillsTab and b.skillsTab.socketGroupList and b.skillsTab.socketGroupList[clearIdx]
+    local g1 = sg and sg.gemList and sg.gemList[1]
+    local ge = g1 and ((g1.gemData and g1.gemData.grantedEffect) or (g1.skillId and b.data and b.data.skills and b.data.skills[g1.skillId]))
+    local tags = g1 and g1.gemData and g1.gemData.tags or {}
+    if ge and type(ge.weaponTypes) == "table" then
+        local wtList = {}
+        for wt, ok in pairs(ge.weaponTypes) do
+            if ok then wtList[#wtList + 1] = wt end
+        end
+        if #wtList == 1 then
+            local only = wtList[1]
+            if only == "Crossbow" then return "Crossbow", "weapon.crossbow"
+            elseif only == "Bow" then return "Bow", "weapon.bow"
+            elseif only == "Staff" or only == "Warstaff" then return "Quarterstaff", "weapon.warstaff"
+            elseif only == "Spear" then return "Spear", "weapon.spear"
+            elseif only == "Talisman" then return "Talisman", "weapon.talisman"
+            elseif only == "Trap" then return "Trap", "weapon.trap"
+            elseif only == "Flail" then return "Flail", "weapon.flail"
+            elseif only == "Dagger" then return "Dagger", "weapon.dagger"
+            elseif only == "Claw" then return "Claw", "weapon.claw"
+            elseif only == "Two Hand Mace" then return "2HMace", "weapon.twomace"
+            elseif only == "One Hand Mace" then return "1HMace", "weapon.onemace"
+            elseif only == "Two Hand Sword" then return "2HSword", "weapon.twosword"
+            elseif only == "One Hand Sword" then return "1HSword", "weapon.onesword"
+            elseif only == "Two Hand Axe" then return "2HAxe", "weapon.twoaxe"
+            elseif only == "One Hand Axe" then return "1HAxe", "weapon.oneaxe"
+            end
+        end
+    end
+    if tags.crossbow then return "Crossbow", "weapon.crossbow"
+    elseif tags.bow then return "Bow", "weapon.bow"
+    elseif tags.spear then return "Spear", "weapon.spear"
+    elseif tags.trap then return "Trap", "weapon.trap"
+    elseif tags.shapeshift or tags.talisman then return "Talisman", "weapon.talisman"
+    end
+
+    -- 2. Infer by PoE 2 1.0 character class
+    local cls = (b and b.spec and b.spec.curClassName) or ""
+    if cls == "Ranger" then return "Bow", "weapon.bow"
+    elseif cls == "Sorceress" then return "Wand", "weapon.wand"
+    elseif cls == "Witch" then
+        if tags.minion then return "Sceptre", "weapon.sceptre" end
+        return "Wand", "weapon.wand"
+    elseif cls == "Monk" then return "Quarterstaff", "weapon.warstaff"
+    elseif cls == "Warrior" then return "2HMace", "weapon.twomace"
+    elseif cls == "Huntress" then return "Spear", "weapon.spear"
+    elseif cls == "Druid" then return "Talisman", "weapon.talisman"
+    elseif cls == "Duelist" then return "1HSword", "weapon.onesword"
+    elseif cls == "Shadow" then return "Dagger", "weapon.dagger"
+    elseif cls == "Mercenary" then return "Crossbow", "weapon.crossbow"
+    end
+    return "1HWeapon", "weapon.one"
+end
+
+local function resolve_blank_base(b, category, curItem)
+    if curItem and curItem.baseName and curItem.baseName ~= "" then
+        return curItem.baseName
+    end
+    -- For empty Armour slots, select a class/defence-appropriate blank base instead of always Evasion!
+    if ARMOUR_DEFENCE_BASES[category] then
+        local sub = infer_armour_defence_subtype(b)
+        local defBase = ARMOUR_DEFENCE_BASES[category][sub]
+        if defBase and b.data and b.data.itemBasesByName and b.data.itemBasesByName[defBase] then
+            return defBase
+        end
+    end
+    local mapped = CATEGORY_DEFAULT_BASE[category]
+    if mapped and b.data and b.data.itemBasesByName and b.data.itemBasesByName[mapped] then
+        return mapped
+    end
+    -- Dynamic fallback from PoB2's itemBaseLists so no category can ever fail
+    if b.data and b.data.itemBaseLists then
+        local listKey = CATEGORY_BASELIST_KEY[category] or category
+        local list = b.data.itemBaseLists[listKey] or b.data.itemBaseLists[category]
+        if list and list[1] and list[1].name then
+            return list[1].name
+        end
+    end
+    return nil
+end
+
+local PURE_RES_PRIORITY = {
+    ["#% to fire resistance"] = true,
+    ["#% to cold resistance"] = true,
+    ["#% to lightning resistance"] = true,
+    ["#% to chaos resistance"] = true,
+    ["#% to all elemental resistances"] = true,
+}
+
+local function mod_priority_score(text)
+    local lo = text:lower()
+    if PURE_RES_PRIORITY[lo] then return 125 end
+    if lo:find("more spell damage") or lo:find("more spell .* damage") then return 122 end
+    if lo:find("^adds # to # .* damage") then return 122 end
+    if lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then return 121 end
+    if lo == "# to maximum life" or lo:find("^# to maximum energy shield") then return 120 end
+    if lo:find("increased movement speed") or lo:find("increased attack speed") or lo:find("increased cast speed") or lo:find("increased skill speed") then return 118 end
+    if lo:find("level of all") then return 116 end
+    if lo:find("increased spell damage") or lo:find("increased elemental damage") or lo:find("increased chaos damage") or lo:find("gain #% of damage as extra") or lo:find("damage with bow skills") or lo:find("additional projectile") or lo:find("additional bolt") then return 115 end
+    if lo:find("critical hit chance") or lo:find("critical .*damage bonus") then return 114 end
+    if lo:find("allies in your presence") or lo:find("minion") then return 112 end
+    if lo:find("resistance") then return 105 end
+    if lo:find("maximum life") or lo:find("energy shield") or lo:find("runic ward") then return 98 end
+    if lo:find("physical damage") or lo:find("lightning damage") or lo:find("cold damage") or lo:find("fire damage") or lo:find("chaos damage") then return 94 end
+    if lo:find("evasion") or lo:find("armour") or lo:find("spirit") or lo:find("deflect") or lo:find("block chance") then return 90 end
+    if lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") or lo:find("all attributes") then return 84 end
+    if lo:find("mana") or lo:find("rarity") then return 60 end
+    return 10
+end
+
+local CATEGORY_TO_BASE_TYPES = {
+    ["Chest"] = { ["Body Armour"] = true },
+    ["1HAxe"] = { ["One Hand Axe"] = true },
+    ["2HAxe"] = { ["Two Hand Axe"] = true },
+    ["1HSword"] = { ["One Hand Sword"] = true },
+    ["2HSword"] = { ["Two Hand Sword"] = true },
+    ["1HMace"] = { ["One Hand Mace"] = true },
+    ["2HMace"] = { ["Two Hand Mace"] = true },
+    ["1HWeapon"] = {
+        ["Wand"] = true, ["Sceptre"] = true, ["One Hand Axe"] = true,
+        ["One Hand Sword"] = true, ["One Hand Mace"] = true,
+        ["Claw"] = true, ["Dagger"] = true, ["Spear"] = true, ["Flail"] = true,
+    },
+    ["2HWeapon"] = {
+        ["Staff"] = true, ["Bow"] = true, ["Crossbow"] = true,
+        ["Two Hand Axe"] = true, ["Two Hand Sword"] = true,
+        ["Two Hand Mace"] = true, ["Talisman"] = true, ["Trap"] = true,
+    },
+}
+
+-- PoE 2 1.0 ModItem.lua live weightVal > 0 cross-check per equipment category (v7.0.8):
+-- Prevents dead legacy weight=0 mods (e.g. % increased Spell Damage on Wand/Staff/Focus, flat ES on Ring)
+-- and non-natural Bloodmarked/Desecrated/GenesisTree mods from stealing Trade 2 query slots.
+local function get_natural_explicit_hashes(b, category)
+    ARC_BRIDGE.state.naturalModHashesCache = ARC_BRIDGE.state.naturalModHashesCache or {}
+    local cached = ARC_BRIDGE.state.naturalModHashesCache[category]
+    if cached then
+        return cached.hashes, cached.count
+    end
+
+    local hashes = {}
+    local count = 0
+    local itemBases = b and b.data and b.data.itemBases
+    local itemMods = b and b.data and b.data.itemMods and b.data.itemMods.Item
+    if type(itemBases) ~= "table" or type(itemMods) ~= "table" then
+        ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = 0 }
+        return hashes, 0
+    end
+
+    -- Collect deduplicated natural tag sets across all non-hidden bases in this category
+    local tagSets = {}
+    local seenSigs = {}
+    local multiMap = CATEGORY_TO_BASE_TYPES[category]
+    for _, base in pairs(itemBases) do
+        if type(base) == "table" and not base.hidden and type(base.tags) == "table" then
+            local matches = false
+            if category == "Quarterstaff" then
+                matches = (base.type == "Staff" and base.subType == "Warstaff")
+            elseif category == "Staff" then
+                matches = (base.type == "Staff" and base.subType ~= "Warstaff")
+            elseif category == "Buckler" then
+                matches = (base.type == "Shield" and (base.subType == "Evasion" or base.tags.buckler == true))
+            elseif multiMap then
+                matches = (multiMap[base.type] == true)
+            else
+                matches = (base.type == category)
+            end
+
+            if matches then
+                local keys = {}
+                local tset = { default = true }
+                for tag, enabled in pairs(base.tags) do
+                    if enabled and tag ~= "default" and tag ~= "demigods" and tag ~= "not_for_sale"
+                        and not tag:match("_basetype$")
+                        and not tag:match("^genesis_tree_")
+                        and not tag:match("^no_.*_spell_mods$")
+                    then
+                        tset[tag] = true
+                        keys[#keys + 1] = tag
+                    end
+                end
+                table.sort(keys)
+                local sig = table.concat(keys, ",")
+                if not seenSigs[sig] then
+                    seenSigs[sig] = true
+                    tagSets[#tagSets + 1] = tset
+                end
+            end
+        end
+    end
+
+    if #tagSets > 0 then
+        for _, mod in pairs(itemMods) do
+            if type(mod) == "table"
+                and (mod.type == "Prefix" or mod.type == "Suffix")
+                and type(mod.tradeHashes) == "table"
+                and type(mod.weightKey) == "table"
+                and type(mod.weightVal) == "table"
+            then
+                local canSpawn = false
+                for _, tset in ipairs(tagSets) do
+                    for i, wkey in ipairs(mod.weightKey) do
+                        if tset[wkey] then
+                            if (mod.weightVal[i] or 0) > 0 then
+                                canSpawn = true
+                            end
+                            break
+                        end
+                    end
+                    if canSpawn then break end
+                end
+                if canSpawn then
+                    for h, _ in pairs(mod.tradeHashes) do
+                        local hs = tostring(h)
+                        if not hashes[hs] then
+                            hashes[hs] = true
+                            count = count + 1
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = count }
+    return hashes, count
+end
+
+-- PoB2 TradeQueryGenerator-faithful marginal stat weight engine:
+-- Reuses one blank base via BuildAndParseRaw(), handles local weapon/armour mods (C1),
+-- uses TradeHelpers.getTradeCategory (C3), and ports swapInverse/overrideModLine/signed weights (C4).
+function ARC_BRIDGE.compute_slot_weights(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local b = __mainObject__.main.modes["BUILD"]
+    if not ARC_BRIDGE.state.calcFunc or not ARC_BRIDGE.state.calcBase then
+        refresh_warm_calculators()
+    end
+
+    local slotName = normalize_slot_name(req.slotName) or "Ring 1"
+    local mode = (opt_str(req.mode) or "balanced"):lower()
+    local maxMods = opt_num(req.maxMods) or 80
+    local slotObj = b.itemsTab.slots[slotName]
+    if not slotObj then
+        return { error = "Unknown slot: " .. tostring(slotName) }
+    end
+    -- Gate #3 M2: Block inactive/hidden conditional slots (e.g. Ring 3 without Unseen Hand) BEFORE hitting Trade 2!
+    if slotObj.inactive then
+        return { error = "Slot '" .. slotName .. "' is inactive for this build" }
+    end
+    if not slotObj.weaponSet and type(slotObj.shown) == "function" then
+        local okShown, shown = pcall(slotObj.shown)
+        if okShown and not shown then
+            return { error = "Slot '" .. slotName .. "' is not unlocked for this build" }
+        end
+    end
+
+    local curItem = slotObj.selItemId and b.itemsTab.items[slotObj.selItemId]
+    local tradeHelpers = get_trade_helpers()
+    local tradeApiCat, inferredCat = tradeHelpers.getTradeCategory(slotName, curItem)
+
+    -- Honor caller's explicit itemCategory override; for empty Weapon 1/2 infer class/skill/offhand archetype cleanly!
+    local category = opt_str(req.itemCategory) or inferredCat
+    local baseSlotForCat = slotName:gsub(" Swap$", ""):gsub(" Set 3$", "")
+    if baseSlotForCat == "Weapon 1" and curItem == nil and opt_str(req.itemCategory) == nil then
+        category, tradeApiCat = infer_default_weapon1_category(b)
+    elseif baseSlotForCat == "Weapon 2" and curItem == nil and opt_str(req.itemCategory) == nil then
+        local wep1SlotName = slotName:gsub("^Weapon 2", "Weapon 1")
+        local wep1Slot = b.itemsTab.slots[wep1SlotName]
+        local wep1 = wep1Slot and wep1Slot.selItemId and b.itemsTab.items[wep1Slot.selItemId]
+        local w1Type = wep1 and wep1.type or ""
+        if w1Type == "Bow" then
+            category = "Quiver"
+            tradeApiCat = "armour.quiver"
+        elseif w1Type == "Wand" or (w1Type == "Staff" and (not wep1.base or wep1.base.subType ~= "Warstaff")) then
+            category = "Focus"
+            tradeApiCat = "armour.focus"
+        elseif w1Type == "Talisman" then
+            category = "Sceptre"
+            tradeApiCat = "weapon.sceptre"
+        else
+            category = "Shield"
+            tradeApiCat = "armour.shield"
+        end
+    end
+    if not category then
+        if baseSlotForCat == "Weapon 1" then
+            category, tradeApiCat = infer_default_weapon1_category(b)
+        elseif baseSlotForCat == "Weapon 2" then
+            category = "Shield"; tradeApiCat = "armour.shield"
+        elseif slotName:find("^Charm") then
+            category = "Charm"; tradeApiCat = "flask"
+        else
+            return { error = "Unsupported slot for Trade 2 weights: " .. tostring(slotName) }
+        end
+    end
+
+    local baseName = resolve_blank_base(b, category, (opt_str(req.itemCategory) == nil) and curItem or nil)
+    if not baseName then
+        return { error = "No valid PoE 2 base item found for category '" .. tostring(category) .. "'" }
+    end
+
+    local blankRaw = "Rarity: RARE\nOmen Probe\n" .. baseName .. "\n"
+    local blankItem = new("Item"):Item(blankRaw)
+    if not blankItem or not blankItem.base then
+        return { error = "Failed to construct probe base item '" .. tostring(baseName) .. "'" }
+    end
+    -- Re-derive tradeApiCat from blankItem when caller explicitly overrode itemCategory (L2)
+    if opt_str(req.itemCategory) then
+        local overrideApiCat = tradeHelpers.getTradeCategory(slotName, blankItem)
+        if overrideApiCat then tradeApiCat = overrideApiCat end
+    end
+
+    -- Verify the probe item is actually equippable in this slot (e.g., Shield on Weapon 2 fails if 2H Crossbow is in Weapon 1!)
+    if not b.itemsTab:IsItemValidForSlot(blankItem, slotName) then
+        return { error = "Slot '" .. slotName .. "' is blocked by currently equipped Weapon 1" }
+    end
+
+    local baseOut = ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = blankItem }, false)
+    local baseM = extract_output_metrics(baseOut, false)
+    local equippedM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+
+    local wDps, wEhp, wMaxHit = 1.0, 0.85, 0.55
+    if mode == "dps" or mode == "max_dps" then
+        wDps, wEhp, wMaxHit = 1.8, 0.25, 0.15
+    elseif mode == "survival" or mode == "ehp" then
+        wDps, wEhp, wMaxHit = 0.25, 1.5, 1.2
+    end
+
+    local qMods = load_query_mods()
+    local explicitTable = qMods and qMods["Explicit"] or {}
+    -- v7.0.8: Cross-check explicit QueryMods against live Data/ModItem.lua natural weightVal > 0 rolls
+    -- so dead 1.0 mods (weight=0) and non-natural Bloodmarked/GenesisTree/Essence traps never hijack slots.
+    local activeNatural, activeNaturalCount = get_natural_explicit_hashes(b, category)
+    local useNaturalFilter = (activeNaturalCount >= 5)
+    local candidates = {}
+    for hashKey, entry in pairs(explicitTable) do
+        local range = entry[category]
+        if range and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
+            local hashStr = tostring(hashKey)
+            local allowed = (not useNaturalFilter) or (activeNatural[hashStr] == true)
+            if allowed then
+                local _, hashCount = entry.tradeMod.text:gsub("#", "")
+                if (hashCount == 1 or hashCount == 2) and range.max ~= nil and range.min ~= nil and (range.max ~= 0 or range.min ~= 0) then
+                    local effRange = range
+                    -- PoE 2 1.0: Natural Focus +Spell Skills caps at +1 (GlobalSpellGemsLevelFociPrefix1, ilvl 33); +2 is Essence-only ilvl 72+.
+                    if category == "Focus" and hashStr == "124131830" and effRange.max > 1 then
+                        effRange = { min = math.min(effRange.min, 1), max = 1 }
+                    end
+                    candidates[#candidates + 1] = { entry = entry, range = effRange }
+                end
+            end
+        end
+    end
+
+    table.sort(candidates, function(a, b2)
+        local pa, pb = mod_priority_score(a.entry.tradeMod.text), mod_priority_score(b2.entry.tradeMod.text)
+        if pa ~= pb then return pa > pb end
+        return a.entry.tradeMod.id < b2.entry.tradeMod.id
+    end)
+
+    -- Reuse a single mutable testItem (matches TradeQueryGenerator.lua:736-737, minimizing GC churn)
+    local testItem = new("Item"):Item(blankRaw)
+    local results = {}
+    local tested = 0
+
+    for _, c in ipairs(candidates) do
+        if tested >= maxMods then break end
+        local entry = c.entry
+        local range = c.range
+        local tradeModValue = math.ceil((range.max - range.min) * 0.5 + range.min)
+        if tradeModValue == 0 then
+            tradeModValue = (range.max ~= 0) and range.max or range.min
+        end
+        if tradeModValue ~= 0 then
+            local modValue = tradeModValue
+            local sc = entry.specialCaseData or {}
+            local modLine
+            if (modValue == 1 or modValue == -1) and sc.overrideModLineSingular ~= nil then
+                modLine = sc.overrideModLineSingular
+            elseif (modValue ~= 1 and modValue ~= -1) and sc.overrideModLinePlural ~= nil then
+                modLine = sc.overrideModLinePlural
+            elseif sc.overrideModLine ~= nil then
+                modLine = sc.overrideModLine
+            else
+                modLine = entry.tradeMod.text
+            end
+
+            if entry.invertOnNegative and modValue < 0 then
+                modLine = swap_inverse(modLine)
+                modValue = -1 * modValue
+            end
+
+            if modLine:find("+#", 1, true) and modValue >= 0 then
+                modLine = modLine:gsub("#", tostring(modValue))
+            elseif entry.usePositiveSign and modValue >= 0 then
+                modLine = modLine:gsub("#", "+" .. tostring(modValue))
+            else
+                modLine = modLine:gsub("%+?#", tostring(modValue))
+            end
+            modLine = modLine:gsub("%(Local%)", "")
+
+            testItem.explicitModLines = { { line = modLine, custom = true } }
+            testItem:BuildAndParseRaw()
+
+            -- Check the parsed line itself (works for BOTH global mods AND local weapon/armour mods!)
+            local parsedLine = testItem.explicitModLines and testItem.explicitModLines[1]
+            local lineParsed = parsedLine and parsedLine.modList and #parsedLine.modList > 0
+            if lineParsed then
+                tested = tested + 1
+                local okCalc, out = pcall(function()
+                    return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = testItem }, false)
+                end)
+                if okCalc and out then
+                    local m = extract_output_metrics(out, false)
+                    local dpsPct = compute_pct_delta(baseM.combinedDps, m.combinedDps)
+                    local ehpPct = compute_pct_delta(baseM.totalEhp, m.totalEhp)
+                    local maxPct = compute_pct_delta(baseM.worstMaxHit, m.worstMaxHit)
+                    local gain = (dpsPct * wDps) + (ehpPct * wEhp) + (maxPct * wMaxHit)
+                    if gain > 0.05 then
+                        -- Signed division preserves negative weights for negative-is-better Trade 2 stats!
+                        local perUnit = gain / tradeModValue
+                        results[#results + 1] = {
+                            statId = entry.tradeMod.id,
+                            text = entry.tradeMod.text,
+                            testVal = tradeModValue,
+                            totalGainPct = round_n(gain, 2),
+                            weightPerPoint = round_n(perUnit * 10.0, 4),
+                            dpsPct = dpsPct,
+                            ehpPct = ehpPct,
+                            worstMaxHitPct = maxPct,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(results, function(a, b2) return a.totalGainPct > b2.totalGainPct end)
+
+    local curDpsLoss = compute_pct_delta(equippedM.combinedDps, baseM.combinedDps)
+    local curEhpLoss = compute_pct_delta(equippedM.totalEhp, baseM.totalEhp)
+    -- Symmetric denominator (% gain of currently equipped item over blank base) for fair Slot Priority headroom (C1!)
+    local eqOverBlankDps = compute_pct_delta(baseM.combinedDps, equippedM.combinedDps)
+    local eqOverBlankEhp = compute_pct_delta(baseM.totalEhp, equippedM.totalEhp)
+    local eqOverBlankMax = compute_pct_delta(baseM.worstMaxHit, equippedM.worstMaxHit)
+
+    collectgarbage("step", 200)
+    return {
+        slotName = slotName,
+        itemCategory = category,
+        tradeApiCategory = tradeApiCat or "",
+        mode = mode,
+        testedMods = tested,
+        equippedName = curItem and (curItem.name or curItem.title or curItem.baseName) or "(Empty)",
+        blankDeltaDpsPct = curDpsLoss,
+        blankDeltaEhpPct = curEhpLoss,
+        equippedOverBlankDpsPct = eqOverBlankDps,
+        equippedOverBlankEhpPct = eqOverBlankEhp,
+        equippedOverBlankMaxHitPct = eqOverBlankMax,
+        weights = results,
+        calcMs = safe_u32(GetTime() - t0),
+    }
+end
+
+-- Simulates real PoE 2 uniques from PoB2's main.uniqueDB (507 items!) against the live character,
+-- strictly enforcing IsItemValidForSlot, Staff/Warstaff subtype matching, limit == 1 rings, and pcall isolation.
+function ARC_BRIDGE.simulate_uniques(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local b = __mainObject__.main.modes["BUILD"]
+    if not ARC_BRIDGE.state.calcFunc or not ARC_BRIDGE.state.calcBase then
+        refresh_warm_calculators()
+    end
+
+    local slotFilter = normalize_slot_name(req.slotName)
+    local maxLevel = opt_num(req.maxLevel) or (b.characterLevel or 100)
+    local limit = opt_num(req.limit) or 25
+    local udb = __mainObject__.main.uniqueDB
+    if not udb or not udb.list then
+        return { error = "PoB2 uniqueDB not loaded" }
+    end
+
+    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
+    local bossIdx = ARC_BRIDGE.state.bossSkillIndex
+    local curWep = b.itemsTab.slots["Weapon 1"] and b.itemsTab.slots["Weapon 1"].selItemId
+        and b.itemsTab.items[b.itemsTab.slots["Weapon 1"].selItemId]
+
+    -- Precompute currently equipped unique titles for limit == 1 enforcement across ring slots
+    local equippedTitlesBySlot = {}
+    local equippedTitlesAll = {}
+    for sName, slot in pairs(b.itemsTab.slots or {}) do
+        local it = slot.selItemId and b.itemsTab.items[slot.selItemId]
+        if it and it.title then
+            equippedTitlesBySlot[sName] = it.title
+            equippedTitlesAll[it.title] = (equippedTitlesAll[it.title] or 0) + 1
+        end
+    end
+
+    local uniqueList = {}
+    for name, item in pairs(udb.list) do
+        if item and item.base and not item.base.hidden then
+            -- Skip Flasks & Charms during unfiltered gear scans unless caller explicitly requests them
+            local isFlaskOrCharm = (item.type == "Flask" or item.type == "Charm")
+            if not isFlaskOrCharm or (slotFilter and (slotFilter:find("^Flask") or slotFilter:find("^Charm"))) then
+                local reqLvl = safe_u32(item.requirements and item.requirements.level)
+                if reqLvl <= maxLevel then
+                    local candSlots = get_valid_candidate_slots(b, item, slotFilter)
+                    if #candSlots > 0 then
+                        local keep = true
+                        -- For Weapon 1, match equipped weapon type & Staff/Warstaff subtype
+                        if candSlots[1] == "Weapon 1" and curWep and curWep.base then
+                            if item.type ~= curWep.type then
+                                keep = false
+                            elseif item.type == "Staff" and (item.base.subType or "") ~= (curWep.base.subType or "") then
+                                keep = false
+                            end
+                        end
+                        if keep then
+                            uniqueList[#uniqueList + 1] = { name = name, item = item, slots = candSlots, reqLvl = reqLvl }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(uniqueList, function(a, b2) return a.name < b2.name end)
+
+    local ranked = {}
+    for _, u in ipairs(uniqueList) do
+        local bestScore, bestEntry = -1e9, nil
+        for _, sName in ipairs(u.slots) do
+            local title = u.item.title or u.name
+            local alreadyInThisSlot = (equippedTitlesBySlot[sName] == title)
+            local limitBlocked = (u.item.limit == 1) and (equippedTitlesAll[title] ~= nil) and (not alreadyInThisSlot)
+            if not alreadyInThisSlot and not limitBlocked then
+                local okCalc, newOut = pcall(function()
+                    return ARC_BRIDGE.state.calcFunc({ repSlotName = sName, repItem = u.item }, false)
+                end)
+                if okCalc and newOut then
+                    local nm = extract_output_metrics(newOut, false)
+                    local dpsPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+                    local ehpPct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                    local worstPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                    local bossPct = nil
+                    if bossBaseDps and bossIdx then
+                        local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
+                        if shouldEvalBoss and bossRepSlot then
+                            local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = u.item })
+                            if bEval then
+                                bossPct = compute_pct_delta(bossBaseDps, bEval.dps)
+                            end
+                        end
+                    end
+                    local uType = u.item.type or (u.item.base and u.item.base.type) or ""
+                    local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
+                        isDefensiveOffhand = (uType == "Shield" or uType == "Buckler" or uType == "Focus" or uType == "Sceptre"),
+                        isBoots = (sName == "Boots"),
+                        moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                    })
+                    if score > bestScore then
+                        bestScore = score
+                        bestEntry = {
+                            name = title,
+                            baseName = u.item.baseName or "",
+                            slotName = sName,
+                            reqLevel = u.reqLvl,
+                            verdict = verdict,
+                            compositeScore = score,
+                            clearDpsPct = dpsPct,
+                            bossDpsPct = bossPct,
+                            ehpPct = ehpPct,
+                            worstMaxHitPct = worstPct,
+                            coldResDelta = nm.coldRes - baseM.coldRes,
+                            fireResDelta = nm.fireRes - baseM.fireRes,
+                            lightResDelta = nm.lightRes - baseM.lightRes,
+                            chaosResDelta = nm.chaosRes - baseM.chaosRes,
+                            lifeDelta = nm.life - baseM.life,
+                            moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                        }
+                    end
+                end
+            end
+        end
+
+        if bestEntry and bestEntry.compositeScore > 0.5 then
+            ranked[#ranked + 1] = bestEntry
+        end
+    end
+
+    table.sort(ranked, function(a, b2) return a.compositeScore > b2.compositeScore end)
+    local top = {}
+    for i = 1, math.min(#ranked, limit) do
+        top[i] = ranked[i]
+    end
+
+    collectgarbage("step", 200)
+    return {
+        evaluatedCount = #uniqueList,
+        upgradeCount = #ranked,
+        recommendations = top,
+        calcMs = safe_u32(GetTime() - t0),
+    }
+end
+
+-- =========================================================================
+-- v5.1: RUNE & SOUL CORE ADVISOR, AMULET ANOINT RANKER & NODE POWER
+-- =========================================================================
+
+function ARC_BRIDGE.recommend_runes(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local b = __mainObject__.main.modes["BUILD"]
+    if not ARC_BRIDGE.state.calcFunc or not ARC_BRIDGE.state.calcBase then
+        refresh_warm_calculators()
+    end
+
+    local mode = (opt_str(req.mode) or "balanced"):lower()
+    local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
+    local slotFilter = normalize_slot_name(req.slotName)
+    local limit = opt_num(req.limit) or 20
+    local charLvl = safe_u32(b.characterLevel or 1)
+
+    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
+    local bossIdx = ARC_BRIDGE.state.bossSkillIndex
+
+    local socketableSlots = slotFilter and { slotFilter } or {
+        "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots"
+    }
+
+    local allRecs = {}
+    local evaluated = 0
+
+    for _, sName in ipairs(socketableSlots) do
+        local slotObj = b.itemsTab.slots[sName]
+        local eqItem = slotObj and slotObj.selItemId and b.itemsTab.items[slotObj.selItemId]
+        if eqItem and eqItem.base and eqItem.raw then
+            local maxNat = max_natural_sockets(b, eqItem)
+            local eqSockets = safe_u32(eqItem.itemSocketCount)
+            if maxNat > 0 and not eqItem.mirrored and (eqSockets > 0 or (not eqItem.corrupted and not eqItem.sanctified)) then
+                local existingRunes = {}
+                -- C5 fix: seed character-wide limit counts across all OTHER slots + this item's existing runes!
+                local charLimitCounts = collect_equipped_augment_limits(b, sName)
+                for i = 1, eqSockets do
+                    local rn = eqItem.runes and eqItem.runes[i]
+                    if type(rn) == "string" and rn ~= "" and rn ~= "None" then
+                        existingRunes[#existingRunes + 1] = rn
+                        local lkey = rune_limit_key(b, eqItem, rn)
+                        charLimitCounts[lkey] = (charLimitCounts[lkey] or 0) + 1
+                    end
+                end
+                local filled = #existingRunes
+                -- M4 fix: never wipe uninferred existing (rune) lines when Item.lua couldn't reverse-map them!
+                local hasUninferredRunes = (filled == 0 and #(eqItem.runeModLines or {}) > 0)
+                if not hasUninferredRunes then
+                    local isEmptySocket = (filled < eqSockets)
+                    local needsArtificer = (not isEmptySocket) and (not eqItem.corrupted) and (not eqItem.sanctified) and (not eqItem.mirrored) and (eqSockets < maxNat)
+                    local replaceTargets = {}
+
+                    if isEmptySocket then
+                        replaceTargets[#replaceTargets + 1] = { targetSockets = eqSockets, targetIdx = filled + 1, replacesRune = nil }
+                    elseif needsArtificer then
+                        replaceTargets[#replaceTargets + 1] = { targetSockets = eqSockets + 1, targetIdx = eqSockets + 1, replacesRune = nil }
+                    elseif eqSockets > 0 then
+                        -- M4 + L3 fix: test each distinct non-socketBound rune currently in this item!
+                        local seenRep = {}
+                        for idx = 1, filled do
+                            local rn = existingRunes[idx]
+                            if not seenRep[rn] then
+                                seenRep[rn] = true
+                                local okBnd, isBound = pcall(function() return b.itemsTab:IsSocketBoundRune(eqItem, rn) end)
+                                if not (okBnd and isBound) then
+                                    replaceTargets[#replaceTargets + 1] = { targetSockets = eqSockets, targetIdx = idx, replacesRune = rn }
+                                end
+                            end
+                        end
+                    end
+
+                    local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
+                    local applicable = list_applicable_runes(b, eqItem, charLvl, false, eqUsesSoulCore)
+                    local okClone, simItem = pcall(function() return new("Item"):Item(eqItem.raw) end)
+                    if okClone and simItem and simItem.base and #applicable > 0 and #replaceTargets > 0 then
+                        local slotBest = {}
+                        for _, rt in ipairs(replaceTargets) do
+                            simItem.itemSocketCount = rt.targetSockets
+                            local repLimitKey = rt.replacesRune and rune_limit_key(b, eqItem, rt.replacesRune) or nil
+                            for _, r in ipairs(applicable) do
+                                local effectiveCount = (charLimitCounts[r.limitKey] or 0) - ((repLimitKey == r.limitKey) and 1 or 0)
+                                local skipSame = (rt.replacesRune == r.name)
+                                if not skipSame and (r.limit <= 0 or effectiveCount < r.limit) then
+                                    local simRunes = {}
+                                    for i = 1, rt.targetSockets do
+                                        simRunes[i] = (i <= #existingRunes) and existingRunes[i] or "None"
+                                    end
+                                    simRunes[rt.targetIdx] = r.name
+                                    simItem.runes = simRunes
+                                    local okU = pcall(function()
+                                        simItem:UpdateRunes()
+                                        simItem:BuildModList()
+                                    end)
+                                    if okU then
+                                        evaluated = evaluated + 1
+                                        local okC, out = pcall(function()
+                                            return ARC_BRIDGE.state.calcFunc({ repSlotName = sName, repItem = simItem }, false)
+                                        end)
+                                        if okC and out then
+                                            local nm = extract_output_metrics(out, false)
+                                            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+                                            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                                            local wDelta = nm.worstMaxHit - baseM.worstMaxHit
+                                            local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                                            local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
+                                            if sc > 0.25 then
+                                                slotBest[#slotBest + 1] = {
+                                                    slotName = sName,
+                                                    equippedName = eqItem.name or eqItem.title or eqItem.baseName or "",
+                                                    runeName = r.name,
+                                                    augmentType = r.augmentType,
+                                                    levelReq = r.levelReq,
+                                                    modSummary = r.modSummary,
+                                                    isEmptySocket = isEmptySocket,
+                                                    needsArtificerOrb = needsArtificer,
+                                                    replacesRune = rt.replacesRune,
+                                                    clearDpsPct = dPct,
+                                                    bossDpsPct = nil,
+                                                    ehpPct = ePct,
+                                                    worstMaxHitDelta = wDelta,
+                                                    compositeScore = round_n(sc, 2),
+                                                    _simRunes = simRunes,
+                                                    _targetSockets = rt.targetSockets,
+                                                }
+                                            end
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                        table.sort(slotBest, function(a, b2) return a.compositeScore > b2.compositeScore end)
+                        local seenBestRune = {}
+                        local taken = 0
+                        for _, rec in ipairs(slotBest) do
+                            if not seenBestRune[rec.runeName] then
+                                seenBestRune[rec.runeName] = true
+                                taken = taken + 1
+                                if bossBaseDps and bossIdx then
+                                    local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
+                                    if shouldEvalBoss and bossRepSlot then
+                                        simItem.itemSocketCount = rec._targetSockets
+                                        simItem.runes = rec._simRunes
+                                        pcall(function()
+                                            simItem:UpdateRunes()
+                                            simItem:BuildModList()
+                                            local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
+                                            if bEval then
+                                                rec.bossDpsPct = compute_pct_delta(bossBaseDps, bEval.dps)
+                                            end
+                                        end)
+                                    end
+                                end
+                                rec._simRunes = nil
+                                rec._targetSockets = nil
+                                allRecs[#allRecs + 1] = rec
+                                if taken >= 3 then break end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    table.sort(allRecs, function(a, b2) return a.compositeScore > b2.compositeScore end)
+    local top = {}
+    for i = 1, math.min(#allRecs, limit) do
+        top[i] = allRecs[i]
+    end
+    collectgarbage("step", 200)
+    return {
+        mode = mode,
+        evaluatedCount = evaluated,
+        recommendations = top,
+        calcMs = safe_u32(GetTime() - t0),
+    }
+end
+
+function ARC_BRIDGE.rank_anoints(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local b = __mainObject__.main.modes["BUILD"]
+    if not ARC_BRIDGE.state.calcFunc or not ARC_BRIDGE.state.calcBase then
+        refresh_warm_calculators()
+    end
+
+    local mode = (opt_str(req.mode) or "balanced"):lower()
+    local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
+    local limit = opt_num(req.limit) or 20
+
+    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase, ARC_BRIDGE.state.mainEnv)
+    local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
+    local bossIdx = ARC_BRIDGE.state.bossSkillIndex
+    local clearSkillName = get_active_skill_name(b, ARC_BRIDGE.state.clearSkillIndex)
+    local manaStarved = (safe_num(baseM.manaCostPerSec, 0) > 0)
+        and (safe_num(baseM.manaCostPerSec, 0) > safe_num(baseM.bossManaRecovery, 0))
+    local granted = (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.grantedPassives) or {}
+
+    -- M5 fix: Use per-build b.spec.nodes (never shared b.spec.tree.nodes!), detect any existing Amulet anoint
+    -- so we compare replacing it cleanly via removeNodes, skip empty modKey nodes, and step GC every 50 calcs!
+    local removeCurrentAnoint = nil
+    local amuSlot = b.itemsTab.slots["Amulet"]
+    local amuItem = amuSlot and amuSlot.selItemId and b.itemsTab.items[amuSlot.selItemId]
+    if amuItem and type(amuItem.enchantModLines) == "table" then
+        for _, ml in ipairs(amuItem.enchantModLines) do
+            if ml and type(ml.line) == "string" then
+                local allocName = ml.line:match("^Allocates (.+)$")
+                if allocName then
+                    for nid, node in pairs(b.spec.nodes or {}) do
+                        if type(node) == "table" and node.dn == allocName and granted[nid] and not b.spec.allocNodes[nid] then
+                            removeCurrentAnoint = removeCurrentAnoint or {}
+                            removeCurrentAnoint[nid] = true
+                            break
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local candidates = {}
+    for nid, node in pairs(b.spec.nodes or {}) do
+        if type(node) == "table"
+            and node.type == "Notable"
+            and type(node.recipe) == "table"
+            and #node.recipe > 0
+            and (node.modKey == nil or node.modKey ~= "")
+            and not node.ascendancyName
+            and not b.spec.allocNodes[nid]
+            and not granted[nid]
+        then
+            candidates[#candidates + 1] = { nid = nid, node = node }
+        end
+    end
+    table.sort(candidates, function(a, b2) return a.nid < b2.nid end)
+
+    local ranked = {}
+    for idxC, c in ipairs(candidates) do
+        local ov = { addNodes = { [c.node] = true } }
+        if removeCurrentAnoint then ov.removeNodes = removeCurrentAnoint end
+        local okC, out = pcall(function()
+            return ARC_BRIDGE.state.calcFunc(ov, false)
+        end)
+        if idxC % 50 == 0 then
+            collectgarbage("step", 50)
+        end
+        if okC and out then
+            local nm = extract_output_metrics(out, false)
+            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+            local wDelta = nm.worstMaxHit - baseM.worstMaxHit
+            local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+            local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
+
+            local stats = {}
+            local hasMoM = false
+            local hasNotLowMana = false
+            if type(c.node.sd) == "table" then
+                for _, ln in ipairs(c.node.sd) do
+                    if type(ln) == "string" and ln:match("%S") then
+                        stats[#stats + 1] = ln
+                        local lo = ln:lower()
+                        if lo:find("damage is taken from mana before life", 1, true)
+                            or lo:find("damage taken from mana before life", 1, true)
+                        then
+                            hasMoM = true
+                        end
+                        if lo:find("not on low mana", 1, true)
+                            or lo:find("while on full mana", 1, true)
+                            or lo:find("while on high mana", 1, true)
+                        then
+                            hasNotLowMana = true
+                        end
+                    end
+                end
+            end
+
+            -- v6.0 Deliverable 5: Penalize MoM / "not on Low Mana" anoint traps (e.g. Chakra of Thought)
+            -- when sustained skill mana burn exceeds boss mana recovery!
+            local manaWarning = nil
+            if manaStarved and (hasMoM or hasNotLowMana) then
+                manaWarning = string.format("Drains %s mana on hit / low uptime while attacking/casting", clearSkillName)
+                if hasMoM and hasNotLowMana then
+                    sc = sc * 0.25
+                elseif hasMoM then
+                    sc = sc * 0.35
+                else
+                    sc = sc * 0.45
+                end
+            end
+
+            if sc > 0.1 then
+                local recipe = {}
+                for _, oil in ipairs(c.node.recipe) do
+                    recipe[#recipe + 1] = tostring(oil)
+                end
+                ranked[#ranked + 1] = {
+                    nodeId = safe_u32(c.nid),
+                    name = c.node.dn or ("Node " .. tostring(c.nid)),
+                    stats = stats,
+                    recipe = recipe,
+                    clearDpsPct = dPct,
+                    bossDpsPct = nil,
+                    ehpPct = ePct,
+                    worstMaxHitDelta = wDelta,
+                    compositeScore = round_n(sc, 2),
+                    manaWarning = manaWarning,
+                    _node = c.node,
+                }
+            end
+        end
+    end
+
+    table.sort(ranked, function(a, b2) return a.compositeScore > b2.compositeScore end)
+    local top = {}
+    for i = 1, math.min(#ranked, limit) do
+        local rec = ranked[i]
+        if bossBaseDps and bossIdx and rec._node then
+            local ovB = { addNodes = { [rec._node] = true } }
+            if removeCurrentAnoint then ovB.removeNodes = removeCurrentAnoint end
+            local bEval = eval_boss_skill(b, ovB)
+            if bEval then
+                rec.bossDpsPct = compute_pct_delta(bossBaseDps, bEval.dps)
+            end
+        end
+        rec._node = nil
+        top[i] = rec
+    end
+
+    collectgarbage("step", 200)
+    return {
+        mode = mode,
+        evaluatedCount = #candidates,
+        recommendations = top,
+        calcMs = safe_u32(GetTime() - t0),
+    }
+end
+
+function ARC_BRIDGE.compute_node_power(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local b = __mainObject__.main.modes["BUILD"]
+    if not ARC_BRIDGE.state.calcFunc or not ARC_BRIDGE.state.calcBase then
+        refresh_warm_calculators()
+    end
+
+    local mode = (opt_str(req.mode) or "balanced"):lower()
+    local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
+    local limit = opt_num(req.limit) or 120
+    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local curAsc = b.spec.curAscendClassName or ""
+    local granted = (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.grantedPassives) or {}
+    local allocNodes = b.spec.allocNodes or {}
+
+    local targetMap = {}
+    local pathById = {}
+    local hasExplicit = false
+    if type(req.nodeIds) == "table" and #req.nodeIds > 0 then
+        hasExplicit = true
+        for _, nid in ipairs(req.nodeIds) do
+            local n = opt_num(nid)
+            local node = n and b.spec.nodes[n]
+            if node and not allocNodes[n] and not granted[n] then
+                targetMap[n] = node
+                pathById[n] = { n }
+            end
+        end
+    end
+    if type(req.stringIds) == "table" and #req.stringIds > 0 then
+        hasExplicit = true
+        local strMap = get_string_id_map(b.spec)
+        for _, sid in ipairs(req.stringIds) do
+            local nid = opt_str(sid) and strMap[sid]
+            local node = nid and b.spec.nodes[nid]
+            if node and not allocNodes[nid] and not granted[nid] then
+                targetMap[nid] = node
+                pathById[nid] = { nid }
+            end
+        end
+    end
+
+    -- Default: Shortest-path BFS up to 5 hops out from all currently allocated nodes!
+    -- Includes all 1-2 hop nodes (for adjacent heatmap) + all Notables/Keystones up to 5 hops (for real DPS/pt upgrades).
+    if not hasExplicit then
+        local visitedDist = {}
+        local parentOf = {}
+        local frontier = {}
+        local frontierCount = 0
+        for nid, node in pairs(allocNodes) do
+            visitedDist[nid] = 0
+            frontier[nid] = node
+            frontierCount = frontierCount + 1
+        end
+        if frontierCount == 0 then
+            -- Fallback to class start if brand-new build has 0 allocated nodes
+            for nid, node in pairs(b.spec.nodes or {}) do
+                if node.type == "ClassStart" and node.classesStart then
+                    for _, clsName in ipairs(node.classesStart) do
+                        if clsName == b.spec.curClassName then
+                            visitedDist[nid] = 0
+                            frontier[nid] = node
+                            break
+                        end
+                    end
+                end
+            end
+        end
+
+        local maxHops = 5
+        for hop = 1, maxHops do
+            local nextFrontier = {}
+            for fNid, fNode in pairs(frontier) do
+                for _, linked in ipairs(fNode.linked or {}) do
+                    local lnid = linked and linked.id
+                    local specNode = lnid and b.spec.nodes[lnid]
+                    if specNode and not allocNodes[lnid] and not granted[lnid] and visitedDist[lnid] == nil then
+                        local ascOk = (not specNode.ascendancyName) or (specNode.ascendancyName == curAsc)
+                        if ascOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" then
+                            -- v7.0.9: Traverse THROUGH pass-through Jewel Sockets (16 multi-connection sockets in 1.0)
+                            -- while keeping bare empty Sockets out of targetMap!
+                            visitedDist[lnid] = hop
+                            parentOf[lnid] = fNid
+                            nextFrontier[lnid] = specNode
+                            if specNode.type ~= "Socket" and (hop <= 2 or specNode.type == "Notable" or specNode.type == "Keystone") then
+                                targetMap[lnid] = specNode
+                            end
+                        end
+                    end
+                end
+            end
+            frontier = nextFrontier
+        end
+
+        -- Reconstruct shortest unallocated path to each candidate
+        for nid, _ in pairs(targetMap) do
+            local rev = {}
+            local cur = nid
+            local guard = 0
+            while cur and (visitedDist[cur] or 0) > 0 and guard < 12 do
+                rev[#rev + 1] = cur
+                cur = parentOf[cur]
+                guard = guard + 1
+            end
+            local fwd = {}
+            for i = #rev, 1, -1 do
+                fwd[#fwd + 1] = rev[i]
+            end
+            pathById[nid] = fwd
+        end
+    end
+
+    local targets = {}
+    for nid, node in pairs(targetMap) do
+        local p = pathById[nid] or { nid }
+        local isMajor = (node.type == "Notable" or node.type == "Keystone") and 0 or 1
+        targets[#targets + 1] = { nid = nid, node = node, path = p, hops = math.max(1, #p), majorRank = isMajor }
+    end
+    table.sort(targets, function(a, b2)
+        if a.hops ~= b2.hops then
+            if a.hops == 1 or b2.hops == 1 then return a.hops < b2.hops end
+            if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+            return a.hops < b2.hops
+        end
+        if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+        return a.nid < b2.nid
+    end)
+    if not hasExplicit and #targets > 165 then
+        local trimmed = {}
+        for i = 1, 165 do trimmed[i] = targets[i] end
+        targets = trimmed
+    end
+
+    local entries = {}
+    local maxScorePerPt = 0.001
+    for idxT, t in ipairs(targets) do
+        local addMap = {}
+        for _, pid in ipairs(t.path) do
+            local pn = b.spec.nodes[pid]
+            if pn then addMap[pn] = true end
+        end
+        local okC, out = pcall(function()
+            return ARC_BRIDGE.state.calcFunc({ addNodes = addMap }, false)
+        end)
+        if idxT % 50 == 0 then
+            collectgarbage("step", 50)
+        end
+        if okC and out then
+            local nm = extract_output_metrics(out, false)
+            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+            local wDelta = nm.worstMaxHit - baseM.worstMaxHit
+            local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+            local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
+            local hops = t.hops
+            local scPerPt = sc / hops
+            if scPerPt > maxScorePerPt then maxScorePerPt = scPerPt end
+            local pathOut = {}
+            for _, pid in ipairs(t.path) do
+                pathOut[#pathOut + 1] = safe_u32(pid)
+            end
+            entries[#entries + 1] = {
+                nodeId = safe_u32(t.nid),
+                stringId = tostring(t.node.stringId or ""),
+                name = t.node.dn or ("Node " .. tostring(t.nid)),
+                nodeType = tostring(t.node.type or "Normal"),
+                clearDpsPct = dPct,
+                ehpPct = ePct,
+                worstMaxHitDelta = wDelta,
+                compositeScore = round_n(sc, 2),
+                normalizedPower = 0,
+                hops = safe_u32(hops),
+                dpsPerPoint = round_n(dPct / hops, 2),
+                ehpPerPoint = round_n(ePct / hops, 2),
+                scorePerPoint = round_n(scPerPt, 2),
+                pathNodeIds = pathOut,
+            }
+        end
+    end
+
+    table.sort(entries, function(a, b2)
+        if a.scorePerPoint ~= b2.scorePerPoint then
+            return a.scorePerPoint > b2.scorePerPoint
+        end
+        return a.compositeScore > b2.compositeScore
+    end)
+    local outNodes = {}
+    for i = 1, math.min(#entries, limit) do
+        local e = entries[i]
+        e.normalizedPower = (e.scorePerPoint > 0 and maxScorePerPt > 0) and round_n(math.min(1.0, e.scorePerPoint / maxScorePerPt), 3) or 0
+        outNodes[i] = e
+    end
+
+    -- Refund / Respec Candidates: test removing removable allocated leaf nodes & dead-end notable branches (1-4 pts)
+    local refundCandidates = {}
+    if not hasExplicit then
+        local startIds = {}
+        local allocIds = {}
+        for nid, node in pairs(allocNodes) do
+            if not granted[nid] then
+                allocIds[#allocIds + 1] = nid
+                if node.type == "ClassStart" or node.type == "AscendClassStart" then
+                    startIds[#startIds + 1] = nid
+                end
+            end
+        end
+        if #startIds > 0 and #allocIds >= 4 then
+            local function disconnected_if_removed(skipId)
+                local seen = {}
+                local queue = {}
+                local qHead = 1
+                for _, sid in ipairs(startIds) do
+                    if sid ~= skipId then
+                        seen[sid] = true
+                        queue[#queue + 1] = sid
+                    end
+                end
+                while qHead <= #queue do
+                    local cid = queue[qHead]
+                    qHead = qHead + 1
+                    local cNode = allocNodes[cid]
+                    if cNode and cNode.linked then
+                        for _, linked in ipairs(cNode.linked) do
+                            local lnid = linked and linked.id
+                            if lnid and lnid ~= skipId and allocNodes[lnid] and not seen[lnid] then
+                                seen[lnid] = true
+                                queue[#queue + 1] = lnid
+                            end
+                        end
+                    end
+                end
+                local removed = {}
+                for _, aid in ipairs(allocIds) do
+                    local n = allocNodes[aid]
+                    if n and n.type ~= "ClassStart" and n.type ~= "AscendClassStart" and not seen[aid] then
+                        removed[#removed + 1] = aid
+                    end
+                end
+                return removed
+            end
+
+            local refWork = {}
+            local seenSig = {}
+            for _, aid in ipairs(allocIds) do
+                local n = allocNodes[aid]
+                if n and n.type ~= "ClassStart" and n.type ~= "AscendClassStart" and n.type ~= "Socket" then
+                    local removed = disconnected_if_removed(aid)
+                    if #removed >= 1 and #removed <= 4 then
+                        table.sort(removed)
+                        local sig = table.concat(removed, ",")
+                        if not seenSig[sig] then
+                            seenSig[sig] = true
+                            local isMajor = (n.type == "Notable" or n.type == "Keystone") and 0 or 1
+                            refWork[#refWork + 1] = {
+                                nid = aid,
+                                node = n,
+                                removed = removed,
+                                majorRank = isMajor,
+                            }
+                        end
+                    end
+                end
+            end
+
+            table.sort(refWork, function(a, b2)
+                if a.majorRank ~= b2.majorRank then return a.majorRank < b2.majorRank end
+                if #a.removed ~= #b2.removed then return #a.removed > #b2.removed end
+                return a.nid < b2.nid
+            end)
+
+            local maxRefEval = math.min(#refWork, 36)
+            for i = 1, maxRefEval do
+                local rw = refWork[i]
+                local remMap = {}
+                local remOut = {}
+                for _, rid in ipairs(rw.removed) do
+                    local rn = allocNodes[rid] or b.spec.nodes[rid]
+                    if rn then remMap[rn] = true end
+                    remMap[rid] = true
+                    remOut[#remOut + 1] = safe_u32(rid)
+                end
+                local okR, outR = pcall(function()
+                    return ARC_BRIDGE.state.calcFunc({ removeNodes = remMap }, false)
+                end)
+                if okR and outR then
+                    local nm = extract_output_metrics(outR, false)
+                    local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
+                    local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                    local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                    -- Loss is positive when removing hurts DPS/eHP; <= 0 means free/beneficial refund!
+                    local loss = -((dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit))
+                    local pts = math.max(1, #rw.removed)
+                    refundCandidates[#refundCandidates + 1] = {
+                        nodeId = safe_u32(rw.nid),
+                        stringId = tostring(rw.node.stringId or ""),
+                        name = rw.node.dn or ("Node " .. tostring(rw.nid)),
+                        nodeType = tostring(rw.node.type or "Normal"),
+                        pointsFreed = safe_u32(pts),
+                        clearDpsPct = dPct,
+                        ehpPct = ePct,
+                        compositeLoss = round_n(loss, 2),
+                        lossPerPoint = round_n(loss / pts, 2),
+                        removedNodeIds = remOut,
+                    }
+                end
+            end
+
+            table.sort(refundCandidates, function(a, b2)
+                if a.lossPerPoint ~= b2.lossPerPoint then
+                    return a.lossPerPoint < b2.lossPerPoint
+                end
+                return a.pointsFreed > b2.pointsFreed
+            end)
+            if #refundCandidates > 12 then
+                local topRef = {}
+                for i = 1, 12 do topRef[i] = refundCandidates[i] end
+                refundCandidates = topRef
+            end
+        end
+    end
+
+    collectgarbage("step", 200)
+    return {
+        mode = mode,
+        evaluatedCount = #targets,
+        nodes = outNodes,
+        refundCandidates = refundCandidates,
+        isMinionDps = baseM.isMinionDps and true or false,
+        calcMs = safe_u32(GetTime() - t0),
+    }
+end
+
+-- =========================================================================
+-- v5.2 PASS 1: FULL MULTI-CLASS POE 2 1.0 PASSIVE TREE ATLAS EXPORT
+-- Exports all ~4,500+ nodes, classes, ascendancies, orbital arcs & groups
+-- directly from build.spec.tree (TreeData/1_0/tree.lua).
+-- =========================================================================
+
+local function classify_tree_glyph(kind, name, stats)
+    if kind == "classStart" or kind == "ascStart" then return "crest" end
+    if kind == "jewel" then return "jewel" end
+    local blob = (tostring(name or "") .. " " .. table.concat(stats or {}, " ")):lower()
+    if blob:find("crossbow", 1, true) or blob:find("bolt", 1, true) or blob:find("reload", 1, true) then return "crossbow" end
+    if blob:find("movement speed", 1, true) or blob:find("move speed", 1, true) or (blob:find("evasion", 1, true) and blob:find("sprint", 1, true)) then return "boot" end
+    if blob:find("lightning", 1, true) or blob:find("shock", 1, true) or blob:find("electrocute", 1, true) then return "lightning" end
+    if blob:find("leech", 1, true) or blob:find("life on kill", 1, true) or blob:find("blood", 1, true) then return "leech" end
+    if blob:find("mana", 1, true) or blob:find("spirit", 1, true) or blob:find("spell", 1, true) then return "mana" end
+    if blob:find("projectile", 1, true) or blob:find("bow", 1, true) or blob:find("arrow", 1, true) or blob:find("spear", 1, true) then return "projectile" end
+    if blob:find("critical", 1, true) or blob:find("crit", 1, true) then return "crit" end
+    if blob:find("attack speed", 1, true) or blob:find("skill speed", 1, true) or blob:find("cast speed", 1, true) then return "speed" end
+    if blob:find("armour", 1, true) or blob:find("evasion", 1, true) or blob:find("energy shield", 1, true) or blob:find("block", 1, true) or blob:find("resistance", 1, true) then return "shield" end
+    if blob:find("elemental", 1, true) or blob:find("fire", 1, true) or blob:find("cold", 1, true) or blob:find("chaos", 1, true) then return "elemental" end
+    if blob:find("strength", 1, true) or blob:find("dexterity", 1, true) or blob:find("intelligence", 1, true) or blob:find("attribute", 1, true) then return "attr" end
+    return "sword"
+end
+
+local function is_finite_num(v)
+    return type(v) == "number" and v == v and math.abs(v) < math.huge
+end
+
+function ARC_BRIDGE.export_tree_atlas()
+    local t0 = GetTime()
+    local main = __mainObject__ and __mainObject__.main
+    local b = (main and main.modes and main.modes["BUILD"]) or build
+    -- Gate #1 Fix #2: Always export latestTreeVersion from main.tree so importing a 0_4/0_5 build
+    -- can NEVER poison the cached 1_0 full atlas!
+    local tree = (main and main.tree and latestTreeVersion and main.tree[latestTreeVersion])
+        or (b and b.latestTree)
+        or (b and b.spec and b.spec.tree)
+    if not tree then
+        return { ok = false, fullAtlas = false, error = "PoB2 passive tree not loaded" }
+    end
+
+    -- 1. Export all classes & ascendancies metadata
+    local classes = {}
+    local mercStartKey = ""
+    local gemlingStartKey = ""
+    local sortedClassIds = {}
+    for cid, _ in pairs(tree.classes or {}) do
+        if type(cid) == "number" then
+            sortedClassIds[#sortedClassIds + 1] = cid
+        end
+    end
+    table.sort(sortedClassIds)
+    for _, cid in ipairs(sortedClassIds) do
+        local c = tree.classes[cid]
+        if type(c) == "table" and c.name then
+            local sk = c.startNodeId and tostring(c.startNodeId) or ""
+            if c.name == "Mercenary" then mercStartKey = sk end
+            local ascs = {}
+            local ascKeys = {}
+            for aid, a in pairs(c.classes or c.ascendancies or {}) do
+                if type(aid) == "number" and aid > 0 and type(a) == "table" and a.name and a.name ~= "None" then
+                    ascKeys[#ascKeys + 1] = aid
+                end
+            end
+            table.sort(ascKeys)
+            for _, aid in ipairs(ascKeys) do
+                local a = (c.classes or c.ascendancies)[aid]
+                local aId = opt_str(a.id) or opt_str(a.name) or ""
+                local aName = opt_str(a.name) or aId
+                local aStart = a.startNodeId and tostring(a.startNodeId) or ""
+                if aName == "Gemling Legionnaire" or aId == "Gemling Legionnaire" then
+                    gemlingStartKey = aStart
+                end
+                ascs[#ascs + 1] = {
+                    id = aId,
+                    name = aName,
+                    internalId = opt_str(a.internalId) or "",
+                    replaces = opt_str(a.replace),
+                    startKey = aStart,
+                }
+            end
+            classes[#classes + 1] = {
+                name = tostring(c.name),
+                integerId = safe_u32(c.integerId or cid),
+                startKey = sk,
+                ascendancies = (#ascs > 0) and ascs or nil,
+            }
+        end
+    end
+
+    -- 2. Export all valid tree nodes (main + all ascendancies)
+    local nodes = {}
+    local exportedById = {}
+    local groupNodeCounts = {}
+    local groupAsc = {}
+    local minX, maxX, minY, maxY = math.huge, -math.huge, math.huge, -math.huge
+
+    local sortedNodeIds = {}
+    for nid, node in pairs(tree.nodes or {}) do
+        if type(nid) == "number" and is_exportable_tree_node(node)
+           and is_finite_num(node.x) and is_finite_num(node.y) then
+            sortedNodeIds[#sortedNodeIds + 1] = nid
+        end
+    end
+    table.sort(sortedNodeIds)
+
+    for _, nid in ipairs(sortedNodeIds) do
+        local node = tree.nodes[nid]
+        local nx = round_n(node.x, 1)
+        local ny = round_n(node.y, 1)
+        if not node.ascendancyName then
+            if nx < minX then minX = nx end
+            if nx > maxX then maxX = nx end
+            if ny < minY then minY = ny end
+            if ny > maxY then maxY = ny end
+        end
+
+        local kind = "small"
+        if node.type == "ClassStart" then kind = "classStart"
+        elseif node.type == "AscendClassStart" then kind = "ascStart"
+        elseif node.type == "Keystone" then kind = "keystone"
+        elseif node.type == "Notable" then kind = "notable"
+        elseif node.type == "Socket" or node.isJewelSocket then kind = "jewel"
+        end
+
+        local stats = {}
+        for _, line in ipairs(node.sd or node.stats or {}) do
+            if type(line) == "string" and line ~= "" then
+                stats[#stats + 1] = line
+            end
+        end
+
+        local recipe = nil
+        if type(node.recipe) == "table" and #node.recipe > 0 then
+            recipe = {}
+            for _, em in ipairs(node.recipe) do
+                if type(em) == "string" and em ~= "" then
+                    recipe[#recipe + 1] = em
+                end
+            end
+            if #recipe == 0 then recipe = nil end
+        end
+
+        local classesStart = nil
+        if type(node.classesStart) == "table" and #node.classesStart > 0 then
+            classesStart = {}
+            for _, cn in ipairs(node.classesStart) do
+                if type(cn) == "string" and cn ~= "" then
+                    classesStart[#classesStart + 1] = cn
+                end
+            end
+            if #classesStart == 0 then classesStart = nil end
+        end
+
+        local ascName = opt_str(node.ascendancyName) or ""
+        if ascName == "Gemling Legionnaire" and kind == "ascStart" and gemlingStartKey == "" then
+            gemlingStartKey = tostring(nid)
+        end
+        local gid = node.g
+        if gid then
+            groupNodeCounts[gid] = (groupNodeCounts[gid] or 0) + 1
+            if ascName ~= "" then groupAsc[gid] = ascName end
+        end
+
+        -- v7.0.7: Export class/ascendancy switchable node variants (Witch vs Sorceress, Duelist vs Mercenary,
+        -- Huntress vs Ranger, Warrior vs Marauder, Shadow vs Monk, Druid vs Templar, Abyssal Lich vs Lich!)
+        local switchOptions = nil
+        if node.isSwitchable and type(node.options) == "table" then
+            local optsOut = {}
+            local anyOpt = false
+            for optCls, swNode in pairs(node.options) do
+                if type(optCls) == "string" and optCls ~= "" and type(swNode) == "table" then
+                    local swName = opt_str(swNode.dn or swNode.name) or ""
+                    local swStats = {}
+                    for _, sline in ipairs(swNode.sd or swNode.stats or {}) do
+                        if type(sline) == "string" and sline ~= "" then
+                            swStats[#swStats + 1] = sline
+                        end
+                    end
+                    if swName ~= "" or #swStats > 0 then
+                        optsOut[optCls] = {
+                            name = swName,
+                            stats = (#swStats > 0) and swStats or nil,
+                            glyph = classify_tree_glyph(kind, swName, swStats),
+                        }
+                        anyOpt = true
+                    end
+                end
+            end
+            if anyOpt then switchOptions = optsOut end
+        end
+
+        exportedById[nid] = node
+        nodes[#nodes + 1] = {
+            key = tostring(nid),
+            id = opt_str(node.iname or node.stringId) or "",
+            name = opt_str(node.dn or node.name) or "",
+            kind = kind,
+            x = nx,
+            y = ny,
+            asc = ascName,
+            classesStart = classesStart,
+            stats = (#stats > 0) and stats or nil,
+            recipe = recipe,
+            glyph = classify_tree_glyph(kind, node.dn or node.name, stats),
+            group = gid and tostring(gid) or "",
+            switchOptions = switchOptions,
+        }
+    end
+
+    -- 3. Export deduplicated edges with exact PoE 2 orbital arc centers (PassiveTree.lua math)
+    local edges = {}
+    local seenEdge = {}
+    local orbitRadii = tree.orbitRadii or {}
+    local scaleImg = safe_num(tree.scaleImage, 1)
+
+    for _, nid in ipairs(sortedNodeIds) do
+        local node = exportedById[nid]
+        for _, conn in ipairs(node.connections or {}) do
+            local oid = conn.id
+            local other = exportedById[oid]
+            if other and oid ~= nid and (opt_str(node.ascendancyName) or "") == (opt_str(other.ascendancyName) or "") then
+                local lo = nid < oid and nid or oid
+                local hi = nid < oid and oid or nid
+                local ek = tostring(lo) .. ":" .. tostring(hi)
+                if not seenEdge[ek] then
+                    seenEdge[ek] = true
+                    local cx, cy = nil, nil
+                    local cOrbit = safe_num(conn.orbit, 0)
+                    if cOrbit ~= 0 and orbitRadii[math.abs(cOrbit) + 1] then
+                        local r = orbitRadii[math.abs(cOrbit) + 1] * scaleImg
+                        local dx, dy = other.x - node.x, other.y - node.y
+                        local dist = math.sqrt(dx * dx + dy * dy)
+                        if dist > 0.1 and dist < r * 2 then
+                            local perp = math.sqrt(r * r - (dist * dist) / 4) * (cOrbit > 0 and 1 or -1)
+                            cx = round_n(node.x + dx / 2 + perp * (dy / dist), 1)
+                            cy = round_n(node.y + dy / 2 - perp * (dx / dist), 1)
+                        end
+                    elseif node.g and node.g == other.g and node.o and node.o == other.o and node.o > 0 and cOrbit == 0 and node.group then
+                        cx = round_n(node.group.x * scaleImg, 1)
+                        cy = round_n(node.group.y * scaleImg, 1)
+                    end
+                    edges[#edges + 1] = {
+                        a = tostring(nid),
+                        b = tostring(oid),
+                        cx = cx,
+                        cy = cy,
+                    }
+                end
+            end
+        end
+    end
+
+    -- 4. Export non-proxy constellation groups + orbit radii
+    local groups = {}
+    local sortedGids = {}
+    for gid, cnt in pairs(groupNodeCounts) do
+        if cnt > 0 then sortedGids[#sortedGids + 1] = gid end
+    end
+    table.sort(sortedGids, function(a, b2) return tostring(a) < tostring(b2) end)
+
+    for _, gid in ipairs(sortedGids) do
+        local g = tree.groups and tree.groups[gid]
+        if type(g) == "table" and not g.isProxy and is_finite_num(g.x) and is_finite_num(g.y) then
+            local radii = {}
+            local seenR = {}
+            for _, orb in ipairs(g.orbits or {}) do
+                local rad = orbitRadii[orb + 1]
+                if is_finite_num(rad) and rad > 0 and not seenR[rad] then
+                    seenR[rad] = true
+                    radii[#radii + 1] = round_n(rad * scaleImg, 1)
+                end
+            end
+            -- Gate #1 Fix #5: skip empty-orbit groups (draw nothing, saves >60% JSON payload & redraw loop cost)
+            if #radii > 0 then
+                table.sort(radii)
+                local gAsc = groupAsc[gid] or opt_str(g.ascendancyName) or ""
+                groups[#groups + 1] = {
+                    id = tostring(gid),
+                    x = round_n(g.x * scaleImg, 1),
+                    y = round_n(g.y * scaleImg, 1),
+                    isAsc = gAsc ~= "",
+                    asc = gAsc,
+                    radii = radii,
+                    count = safe_u32(groupNodeCounts[gid]),
+                }
+            end
+        end
+    end
+
+    if minX == math.huge then minX, maxX, minY, maxY = -12000, 12000, -12000, 12000 end
+    collectgarbage("step", 200)
+    return {
+        ok = true,
+        fullAtlas = true,
+        treeVersion = opt_str(tree.treeVersion) or "1_0",
+        minX = minX,
+        maxX = maxX,
+        minY = minY,
+        maxY = maxY,
+        mercStartKey = mercStartKey,
+        gemlingStartKey = gemlingStartKey,
+        classes = (#classes > 0) and classes or nil,
+        nodes = (#nodes > 0) and nodes or nil,
+        edges = (#edges > 0) and edges or nil,
+        groups = (#groups > 0) and groups or nil,
+        exportMs = safe_u32(GetTime() - t0),
+    }
+end
+
+-- v5.2.2 / v7.0.9 / v7.2.0: Export complete deduplicated PoE 2 Skill, Spirit & Support Gem catalog from live PoB2 data
+-- Filters out item/tree/unique-triggered skills (e.g. Staff-only Unleash, UniqueEarthboundTriggeredSpark),
+-- keys by `name|isSup` so Active & Support gems sharing a name never overwrite each other, and exports
+-- PoE 2 1.0 Lineage, Spirit cost, support flat Spirit, and strict reservationMultiplier metadata.
+function ARC_BRIDGE.list_gems()
+    local b = __mainObject__.main.modes["BUILD"]
+    local rawGems = (b and b.data and b.data.gems) or {}
+    local skillsTable = (b and b.data and b.data.skills) or {}
+    local byKey = {}
+    for _, g in pairs(rawGems) do
+        local ge = (type(g) == "table") and (g.grantedEffect or (g.grantedEffectId and skillsTable[g.grantedEffectId])) or nil
+        local isItemOrTree = (type(g) == "table")
+            and ((g.uniqueTriggered == true) or (ge and (ge.fromItem == true or ge.fromTree == true)))
+        if type(g) == "table" and not isItemOrTree and type(g.name) == "string" and g.name ~= "" then
+            local nm = g.name
+            local lo = string.lower(nm)
+            local tags = type(g.tags) == "table" and g.tags or {}
+            local gType = opt_str(g.gemType) or ""
+            local isSup = (tags.support == true) or (gType == "Support")
+            local isLineage = (tags.lineage == true)
+
+            local lvl1 = ge and ge.levels and ge.levels[1] or nil
+            if not lvl1 and ge and type(ge.levels) == "table" then
+                local minLv = nil
+                for k, v in pairs(ge.levels) do
+                    if type(k) == "number" and type(v) == "table" and (not minLv or k < minLv) then
+                        minLv = k
+                        lvl1 = v
+                    end
+                end
+            end
+
+            local spiritCost = 0
+            local supportSpiritFlat = 0
+            local reservationMult = 1.0
+            -- STRICT: ONLY read reservationMultiplier; NEVER fall back to manaMultiplier!
+            if lvl1 and lvl1.reservationMultiplier ~= nil then
+                reservationMult = round_n(1.0 + (safe_num(lvl1.reservationMultiplier, 0) / 100.0), 2)
+            end
+
+            if isSup then
+                supportSpiritFlat = safe_i64(lvl1 and lvl1.spiritReservationFlat or 0)
+            else
+                local rawSp = lvl1 and lvl1.spiritReservationFlat or nil
+                if rawSp == nil and lvl1 and type(lvl1.cost) == "table" then
+                    rawSp = lvl1.cost.Spirit
+                end
+                if rawSp == nil and ge and type(ge.statSets) == "table" then
+                    for _, ss in ipairs(ge.statSets) do
+                        if type(ss) == "table" and type(ss.constantStats) == "table" then
+                            for _, cs in ipairs(ss.constantStats) do
+                                if type(cs) == "table" and (
+                                    cs[1] == "blasphemy_base_spirit_reservation_per_socketed_curse"
+                                    or cs[1] == "enduring_legacy_base_spirit_reservation_per_socketed_banner"
+                                ) then
+                                    rawSp = cs[2]
+                                    break
+                                end
+                            end
+                        end
+                        if rawSp ~= nil then break end
+                    end
+                end
+                spiritCost = safe_i64(rawSp or 0)
+            end
+
+            local isSp = (not isSup) and (
+                (tags.persistent == true)
+                or (tags.buff == true)
+                or (gType == "Buff")
+                or (spiritCost > 0)
+            )
+            local rS = opt_num(g.reqStr) or 0
+            local rD = opt_num(g.reqDex) or 0
+            local rI = opt_num(g.reqInt) or 0
+            local col = "w"
+            if rS > 0 or rD > 0 or rI > 0 then
+                if rD >= rS and rD >= rI then col = "g"
+                elseif rS >= rD and rS >= rI then col = "r"
+                else col = "b" end
+            end
+            local tier = safe_u32(g.Tier or 0)
+            local dedupKey = lo .. "|" .. (isSup and "sup" or "act")
+            local existing = byKey[dedupKey]
+            if not existing or (tier > 0 and existing.tier == 0) then
+                byKey[dedupKey] = {
+                    name = nm,
+                    isSupport = isSup,
+                    isSpirit = isSp,
+                    isLineage = isLineage,
+                    spiritCost = spiritCost,
+                    supportSpiritFlat = supportSpiritFlat,
+                    reservationMult = reservationMult,
+                    color = col,
+                    tier = tier,
+                    tags = opt_str(g.tagString) or "",
+                    gemType = gType,
+                }
+            end
+        end
+    end
+    local out = {}
+    for _, v in pairs(byKey) do
+        out[#out + 1] = v
+    end
+    table.sort(out, function(a, c)
+        if a.name ~= c.name then return a.name < c.name end
+        return (a.isSupport and 1 or 0) < (c.isSupport and 1 or 0)
+    end)
+    return {
+        ok = true,
+        gems = out,
+        total = #out,
+    }
+end

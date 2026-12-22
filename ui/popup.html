@@ -1338,6 +1338,200 @@
   .pop-skel-kpi { height: 24px; width: 100%; }
   .pop-skel-row { height: 22px; width: 100%; }
 
+  /* Compact Obsidian & Burnished Brass Buy vs. Craft Card & Mini-Strip (strict 388px budget) */
+  .bvc-card {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 6px 7px;
+    background: var(--obsidian-solid);
+    border: 1px solid var(--border);
+    border-left: 2px solid var(--brass);
+    border-radius: 5px;
+    min-width: 0;
+  }
+  .bvc-card.is-craft { border-left-color: var(--emerald); }
+  .bvc-card.is-buy { border-left-color: var(--brass); }
+  .bvc-card.is-sell { border-left-color: var(--amber); }
+  .bvc-card.is-locked { border-left-color: var(--crimson); }
+  .bvc-card.is-hold { border-left-color: var(--magic); }
+  .bvc-hdr {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .bvc-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 5px;
+    border-radius: 3px;
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 8.2px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    background: var(--cell);
+    color: var(--brass-soft);
+    white-space: nowrap;
+  }
+  .bvc-badge.is-craft {
+    border-color: rgba(72, 168, 112, 0.45);
+    background: rgba(72, 168, 112, 0.12);
+    color: var(--emerald-text);
+  }
+  .bvc-badge.is-buy {
+    border-color: rgba(200, 168, 107, 0.48);
+    background: rgba(200, 168, 107, 0.12);
+    color: var(--brass-soft);
+  }
+  .bvc-badge.is-sell {
+    border-color: rgba(212, 152, 66, 0.48);
+    background: rgba(212, 152, 66, 0.12);
+    color: var(--amber-text);
+  }
+  .bvc-badge.is-locked {
+    border-color: rgba(201, 74, 74, 0.46);
+    background: rgba(201, 74, 74, 0.12);
+    color: var(--crimson-text);
+  }
+  .bvc-badge.is-hold {
+    border-color: rgba(110, 154, 212, 0.44);
+    background: rgba(110, 154, 212, 0.11);
+    color: var(--magic-text);
+  }
+  .bvc-headline {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 9.6px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bvc-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .bvc-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 3px 5px;
+    background: var(--cell);
+    border: 1px solid var(--border-soft);
+    border-radius: 4px;
+    min-width: 0;
+  }
+  .bvc-metric-lbl {
+    font-size: 8px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bvc-metric-val {
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 9.4px;
+    font-weight: 700;
+    color: var(--brass-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .bvc-metric-val.is-muted {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .bvc-rationale {
+    font-size: 9.1px;
+    line-height: 1.32;
+    color: var(--text-2);
+  }
+  .bvc-err {
+    font-size: 8.9px;
+    line-height: 1.3;
+    color: var(--crimson-text);
+    padding: 2px 5px;
+    border-left: 2px solid var(--crimson);
+    background: rgba(201, 74, 74, 0.08);
+    border-radius: 3px;
+  }
+  .bvc-actions {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    padding-top: 1px;
+  }
+  .bvc-btn {
+    border: 1px solid var(--border);
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--text);
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 8.8px;
+    font-weight: 600;
+    padding: 3px 7px;
+    border-radius: 4px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+  }
+  .bvc-btn.is-primary {
+    border-color: rgba(200, 168, 107, 0.52);
+    background: rgba(200, 168, 107, 0.11);
+    color: var(--brass-soft);
+  }
+  .bvc-btn:hover:not(:disabled) {
+    border-color: var(--brass);
+    background: rgba(200, 168, 107, 0.16);
+    color: var(--brass-soft);
+  }
+  .bvc-btn:disabled { opacity: 0.45; cursor: wait; }
+  .bvc-mini-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding-top: 4px;
+    margin-top: 1px;
+    border-top: 1px solid var(--border-soft);
+    min-width: 0;
+  }
+  .bvc-mini-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .bvc-mini-lbl {
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-2);
+    white-space: nowrap;
+  }
+  .bvc-mini-link {
+    border: none;
+    background: none;
+    color: var(--rose-soft);
+    font-family: "JetBrains Mono", Consolas, monospace;
+    font-size: 8.8px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 1px 2px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .bvc-mini-link:hover { color: var(--brass-soft); text-decoration: underline; }
+
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
       animation-duration: 0.01ms !important;
@@ -1455,6 +1649,7 @@
   </div>
 </div>
 
+<script src="./assets/modules/buy_vs_craft.js"></script>
 <script>
 (async () => {
   const tauri = window.__TAURI__;
@@ -1660,6 +1855,9 @@
   // Valuation & Quick-List state
   let quickListMode = "~b/o";     // "~b/o" | "~price"
   let lastLiveCheckResult = null;
+  let currentDivRate = 300;
+  let bvcFetchLoading = false;
+  let bvcFetchError = "";
   let qlFeedbackTimer = null;
   let sessionHistory = [];        // local fallback session history
 
@@ -2290,15 +2488,118 @@
     return { matchedAction, topRows, totalPool: rows.length, isWhittleView, wt };
   }
 
+  function updateDivineRateFromObj(obj) {
+    if (!obj || typeof obj !== "object") return;
+    const direct = Number(obj.divinePrice ?? obj.divineRate ?? obj.divRate ?? (obj.buyVsCraft && (obj.buyVsCraft.divRate ?? obj.buyVsCraft.divineRate)));
+    if (Number.isFinite(direct) && direct > 1) {
+      currentDivRate = direct;
+      return;
+    }
+    if (obj.price && typeof obj.price === "object") {
+      const pDiv = Number(obj.price.divinePrice ?? obj.price.divineRate);
+      if (Number.isFinite(pDiv) && pDiv > 1) {
+        currentDivRate = pDiv;
+        return;
+      }
+      const uEx = Number(obj.price.unitEx ?? obj.price.exalted);
+      const uDiv = Number(obj.price.unitDiv ?? obj.price.divine);
+      if (Number.isFinite(uEx) && Number.isFinite(uDiv) && uEx > 0 && uDiv > 0.01) {
+        const inferred = uEx / uDiv;
+        if (inferred >= 10 && inferred <= 5000) currentDivRate = inferred;
+      }
+    }
+    if (Array.isArray(obj.actions)) {
+      for (const act of obj.actions) {
+        const cEx = Number(act && act.costEx);
+        const cDiv = Number(act && act.costDiv);
+        if (Number.isFinite(cEx) && Number.isFinite(cDiv) && cEx > 0 && cDiv > 0.002) {
+          const inferred = cEx / cDiv;
+          if (inferred >= 10 && inferred <= 5000) {
+            currentDivRate = inferred;
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  async function fetchBuyVsCraftCompForDrawer(data) {
+    if (bvcFetchLoading) return;
+    const mySeq = lastSeq;
+    bvcFetchLoading = true;
+    bvcFetchError = "";
+    renderCraftDrawerContent(data);
+    try {
+      if (currentData && currentData.compare && currentData.compare.parsedItem) {
+        await runLivePriceCheck();
+        if (mySeq !== lastSeq) return;
+        if (!lastLiveCheckResult || lastLiveCheckResult.ok === false) {
+          const vTxt = valCardEl.textContent ? valCardEl.textContent.trim() : "";
+          if (vTxt && /unavailable|failed|retry|0 matches/i.test(vTxt)) {
+            bvcFetchError = vTxt;
+          }
+        }
+      } else if (currentRaw) {
+        const r = await apiCall("/api/calc/buy-vs-craft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            rawText: currentRaw,
+            slotName: (data && data.slotName) || activeEquipSlot || null,
+            mode: "quick",
+            includeUpgradeComp: false
+          })
+        });
+        if (mySeq !== lastSeq) return;
+        if (r && r.ok) {
+          updateDivineRateFromObj(r);
+          if (r.buyVsCraft && data) data.buyVsCraft = r.buyVsCraft;
+          if (r.currentMarket) lastLiveCheckResult = r.currentMarket;
+          else if (r.marketError || r.rateLimited) {
+            const rateTxt = (r.rateLimited && r.retryAfterSec) ? ` (retry in ${r.retryAfterSec}s)` : "";
+            bvcFetchError = `${r.marketError || "Live market comp unavailable"}${rateTxt}`;
+          }
+        } else {
+          const rateTxt = (r && r.rateLimited && r.retryAfterSec) ? ` (retry in ${r.retryAfterSec}s)` : "";
+          bvcFetchError = `${(r && r.error) || "Live market comp unavailable"}${rateTxt}`;
+        }
+      }
+    } catch (err) {
+      if (mySeq === lastSeq) {
+        bvcFetchError = String((err && err.message) || err || "Market comp failed");
+      }
+    } finally {
+      if (mySeq === lastSeq) {
+        bvcFetchLoading = false;
+        renderCraftDrawerContent(activeCraftData || data);
+      }
+    }
+  }
+
   function renderCraftDrawerContent(data) {
     activeCraftData = data;
+    updateDivineRateFromObj(data);
+    const bvcMod = window.OmenModules && window.OmenModules.buyVsCraft;
     if (!data || !data.ok) {
       craftDrawerEl.innerHTML = `<div style="font-size:9.8px;color:var(--crimson-text);text-align:center;">${SVG_WARN} ${esc((data && data.error) || "Craft analysis unavailable")}</div>`;
       syncHeight();
       return;
     }
     if (!data.craftable) {
-      craftDrawerEl.innerHTML = `<div style="font-size:9.8px;color:var(--text-2);text-align:center;">${esc(data.lockReason || "Item cannot be crafted further.")}</div>`;
+      const lockedVerdict = bvcMod ? bvcMod.computeVerdict(data, lastLiveCheckResult, currentDivRate) : null;
+      const lockedBvcHtml = lockedVerdict
+        ? bvcMod.renderCardHtml(lockedVerdict, {
+          compact: true,
+          divineRate: currentDivRate,
+          showFetchComp: !lockedVerdict.hasMarketComp && !!actionState.showLiveCheck,
+          fetchLabel: "Fetch Market Comp",
+          loading: bvcFetchLoading,
+          errorMsg: bvcFetchError
+        })
+        : `<div style="font-size:9.8px;color:var(--text-2);text-align:center;">${esc(data.lockReason || "Item cannot be crafted further.")}</div>`;
+      craftDrawerEl.innerHTML = lockedBvcHtml;
+      const lockedFetchBtn = craftDrawerEl.querySelector('[data-action="fetch-comp"]');
+      if (lockedFetchBtn) lockedFetchBtn.onclick = () => fetchBuyVsCraftCompForDrawer(data);
       syncHeight();
       return;
     }
@@ -2331,6 +2632,18 @@
     const weightBadge = isWeighted
       ? `<span class="weight-pill" title="Community PoE 2 spawn weights active">Weighted</span>`
       : `<span class="weight-pill est" title="Exact eligibility pool — uniform tier weights (est.)">Est. Pool</span>`;
+
+    const bvcVerdict = bvcMod ? bvcMod.computeVerdict(data, lastLiveCheckResult, currentDivRate) : null;
+    const bvcHtml = bvcVerdict
+      ? bvcMod.renderCardHtml(bvcVerdict, {
+        compact: true,
+        divineRate: currentDivRate,
+        showFetchComp: !bvcVerdict.hasMarketComp && !!actionState.showLiveCheck,
+        fetchLabel: "Fetch Market Comp",
+        loading: bvcFetchLoading,
+        errorMsg: bvcFetchError
+      })
+      : "";
 
     let whittleHtml = "";
     const wt = view.wt;
@@ -2391,6 +2704,7 @@
         </div>
         ${weightBadge}
       </div>
+      ${bvcHtml}
       ${whittleHtml}
       ${bpHtml}
       <div class="craft-chips">
@@ -2403,6 +2717,8 @@
       </div>
     `;
 
+    const bvcFetchBtn = craftDrawerEl.querySelector('[data-action="fetch-comp"]');
+    if (bvcFetchBtn) bvcFetchBtn.onclick = () => fetchBuyVsCraftCompForDrawer(data);
     craftDrawerEl.querySelectorAll("[data-cf]").forEach(btn => {
       btn.onclick = () => {
         const nextF = btn.dataset.cf;
@@ -2418,8 +2734,12 @@
   async function ensureCraftAnalysisLoaded(seq, slotName) {
     const key = `${seq}|${slotName || ""}`;
     if (craftCache.has(key)) {
-      renderCraftDrawerContent(craftCache.get(key));
-      return craftCache.get(key);
+      const cached = craftCache.get(key);
+      renderCraftDrawerContent(cached);
+      if (lastLiveCheckResult && lastLiveCheckResult.ok !== false) {
+        renderLiveValuationAndListings(lastLiveCheckResult, false, false);
+      }
+      return cached;
     }
     craftDrawerEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:4px;padding:2px 0;" aria-busy="true">
       <div style="font-size:9.4px;color:var(--rose-soft);text-align:center;">Simulating rollable affix pool in PoB2…</div>
@@ -2441,6 +2761,9 @@
         if (firstKey !== undefined) craftCache.delete(firstKey);
       }
       renderCraftDrawerContent(res);
+      if (lastLiveCheckResult && lastLiveCheckResult.ok !== false) {
+        renderLiveValuationAndListings(lastLiveCheckResult, false, false);
+      }
       return res;
     } catch (e) {
       if (seq !== lastSeq) return null;
@@ -2614,18 +2937,24 @@
   function clearLivePriceResults() {
     listingsSeq++;
     lastLiveCheckResult = null;
+    bvcFetchError = "";
     valCardEl.classList.remove("show");
     valCardEl.innerHTML = "";
     listingsEl.classList.remove("show");
     listingsEl.innerHTML = "";
     listingsBtn.disabled = false;
     listingsBtn.textContent = "LIVE PRICE CHECK";
-    syncHeight();
+    if (activeCraftData) {
+      renderCraftDrawerContent(activeCraftData);
+    } else {
+      syncHeight();
+    }
   }
 
   // ---- Render Fast / Fair / High Valuation Band + Quick-List + 10 Live Listings ----
-  function renderLiveValuationAndListings(r) {
+  function renderLiveValuationAndListings(r, recordHistory = true, syncCraftDrawer = true) {
     lastLiveCheckResult = r;
+    updateDivineRateFromObj(r);
     const listings = Array.isArray(r && r.listings) ? r.listings : [];
     const fastDisp = (r && r.fastDisplay) || (r && r.minPriceDisplay) || (listings[0] && listings[0].display) || "—";
     const fairDisp = (r && r.fairDisplay) || (r && r.medianPriceDisplay) || (listings[Math.floor(listings.length / 2)] && listings[Math.floor(listings.length / 2)].display) || fastDisp;
@@ -2657,6 +2986,20 @@
       ? `<div class="fixer-warn">${SVG_WARN} ${esc(fixerMsg)}</div>`
       : "";
 
+    const bvcMod = window.OmenModules && window.OmenModules.buyVsCraft;
+    const parsedForMini = currentData && currentData.compare && currentData.compare.parsedItem;
+    const isCraftableMini = Boolean(
+      activeCraftData ||
+      (craftTabEl.style.display !== "none" && parsedForMini && /^(rare|magic|normal)$/i.test(String(parsedForMini.rarity || "")))
+    );
+    let bvcMiniHtml = "";
+    if (bvcMod && isCraftableMini) {
+      const miniVerdict = activeCraftData
+        ? bvcMod.computeVerdict(activeCraftData, r, currentDivRate)
+        : { verdict: "HOLD_OR_CRAFT", badgeLabel: "CRAFT / COMPARE", badgeClass: "is-hold" };
+      bvcMiniHtml = bvcMod.renderMiniStripHtml(miniVerdict, { linkLabel: "Craft Odds" });
+    }
+
     valCardEl.innerHTML = `
       <div class="val-band">
         <div class="val-tier">
@@ -2686,6 +3029,7 @@
         <button type="button" class="ql-copy-btn fair" data-qltag="${esc(fairTag)}" ${fairTag ? "" : "disabled"} title="${esc(fairTag)}">Copy Fair</button>
         <button type="button" class="ql-copy-btn" data-qltag="${esc(highTag)}" ${highTag ? "" : "disabled"} title="${esc(highTag)}">Copy High</button>
       </div>
+      ${bvcMiniHtml}
       <div id="qlFeedback" class="ql-feedback"></div>
     `;
     valCardEl.classList.add("show");
@@ -2701,7 +3045,15 @@
     if (modeBtn) {
       modeBtn.onclick = () => {
         quickListMode = quickListMode === "~b/o" ? "~price" : "~b/o";
-        renderLiveValuationAndListings(r);
+        renderLiveValuationAndListings(r, false, false);
+      };
+    }
+
+    const miniCraftBtn = valCardEl.querySelector('[data-action="open-craft-odds"]');
+    if (miniCraftBtn) {
+      miniCraftBtn.onclick = async () => {
+        if (openDrawer !== "craft") setOpenDrawer("craft");
+        await ensureCraftAnalysisLoaded(lastSeq, activeEquipSlot || (activeCraftData && activeCraftData.slotName) || "");
       };
     }
 
@@ -2776,19 +3128,26 @@
     }
 
     // Record in local session history cache
-    const parsed = currentData && currentData.compare && currentData.compare.parsedItem;
-    const histName = (parsed && (parsed.title || parsed.name || parsed.baseName)) || document.getElementById("popName").textContent || "Item";
-    const histVerdict = document.getElementById("popVerdict").textContent || "";
-    sessionHistory.unshift({
-      itemName: histName,
-      verdict: histVerdict,
-      fairDisplay: fairDisp,
-      fairTag,
-      tradeUrl: (r && r.tradeUrl) || "",
-      timestamp: Date.now()
-    });
-    if (sessionHistory.length > 20) sessionHistory.length = 20;
-    syncHeight();
+    if (recordHistory) {
+      const parsed = currentData && currentData.compare && currentData.compare.parsedItem;
+      const histName = (parsed && (parsed.title || parsed.name || parsed.baseName)) || document.getElementById("popName").textContent || "Item";
+      const histVerdict = document.getElementById("popVerdict").textContent || "";
+      sessionHistory.unshift({
+        itemName: histName,
+        verdict: histVerdict,
+        fairDisplay: fairDisp,
+        fairTag,
+        tradeUrl: (r && r.tradeUrl) || "",
+        timestamp: Date.now()
+      });
+      if (sessionHistory.length > 20) sessionHistory.length = 20;
+    }
+
+    if (syncCraftDrawer && activeCraftData) {
+      renderCraftDrawerContent(activeCraftData);
+    } else {
+      syncHeight();
+    }
   }
 
   // ---- Slot Delta Renderer (2-Column Tabular KPI Grid + Confirmed Bug Fixes!) ----
@@ -3895,6 +4254,8 @@
     openDrawer = "";
     activeCraftData = null;
     activeCraftFilter = "best";
+    bvcFetchLoading = false;
+    bvcFetchError = "";
     filterCountLabel = 0;
     modsCountLabel = 0;
     modCustomBounds.clear();
@@ -4483,6 +4844,7 @@
     bootRetries = 0;
 
     currentData = res;
+    updateDivineRateFromObj(res);
     const cmp = res.compare || {};
     const p = cmp.parsedItem;
     if (!p) {

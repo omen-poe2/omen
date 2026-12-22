@@ -1,0 +1,3192 @@
+-- Omen v7.3 - Embedded PoB2 Lua Bridge: Craft & Currency EV Simulator
+local B = ... or (ARC_BRIDGE and ARC_BRIDGE._internal) or {}
+
+local opt_str = B.opt_str
+local opt_num = B.opt_num
+local safe_num = B.safe_num
+local safe_u32 = B.safe_u32
+local safe_max_hit = B.safe_max_hit
+local round_n = B.round_n
+local normalize_slot_name = B.normalize_slot_name
+local extract_output_metrics = B.extract_output_metrics
+local eval_boss_skill = B.eval_boss_skill
+local refresh_warm_calculators = B.refresh_warm_calculators
+local compute_pct_delta = B.compute_pct_delta
+local get_valid_candidate_slots = B.get_valid_candidate_slots
+local resolve_boss_rep_slot = B.resolve_boss_rep_slot
+local run_calc_with_env = B.run_calc_with_env
+
+-- ============================================================================
+-- Omen v7.0 — PoB2-Weighted Craft & Currency Simulator
+-- Exact 4-table affix resolution, caster element lockout, Two-Layer Weight
+-- Provider, group-collapsed direct PoB2 eval (<65ms quick / <150ms full),
+-- closed-form Exalt/Omen/Whittling/1-of-k Desecration/Essence/Bloodvial EV.
+-- ============================================================================
+
+local CRAFT_NON_HOMOG_TAGS = {
+    unveiled_mod = true,
+    amanamu_mod = true,
+    ulaman_mod = true,
+    kurgal_mod = true,
+    conquerors_karui_mod = true,
+    conquerors_ezomyte_mod = true,
+    conquerors_maraketh_mod = true,
+    conquerors_vampire_mod = true,
+    historic_abyss_jewel_1 = true,
+    historic_abyss_jewel_2 = true,
+    heart_unique_jewel_prefix = true,
+    heart_unique_jewel_suffix = true,
+}
+
+local CRAFT_BLOODVIAL_BY_TAG = {
+    conquerors_ezomyte_mod = "Bloodvial of Eldra",
+    conquerors_karui_mod = "Bloodvial of Komaki",
+    conquerors_maraketh_mod = "Bloodvial of Rithva",
+    conquerors_vampire_mod = "Bloodvial of Sevira",
+}
+
+local CRAFT_LORD_BY_TAG = {
+    amanamu_mod = "Amanamu",
+    ulaman_mod = "Ulaman",
+    kurgal_mod = "Kurgal",
+}
+
+local function craft_trim(s)
+    if type(s) ~= "string" then return "" end
+    return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+local function load_craft_weights_overlay(forceReload)
+    if not forceReload and ARC_BRIDGE.state.craftWeightsCache then
+        return ARC_BRIDGE.state.craftWeightsCache
+    end
+    local res = {
+        loaded = true,
+        source = "pob2-eligibility-pool",
+        updatedAt = "",
+        weights = {},
+        count = 0,
+    }
+    local okReq, dkjson = pcall(require, "dkjson")
+    if not okReq or not dkjson or type(dkjson.decode) ~= "function" then
+        ARC_BRIDGE.state.craftWeightsCache = res
+        return res
+    end
+
+    local rtPath = (type(GetRuntimePath) == "function" and GetRuntimePath()) or ""
+    local usrPath = (type(GetUserPath) == "function" and GetUserPath()) or ""
+    local candidates = {}
+    if rtPath ~= "" then
+        candidates[#candidates + 1] = rtPath .. "/craft_weights.json"
+        candidates[#candidates + 1] = rtPath .. "/../craft_weights.json"
+    end
+    if usrPath ~= "" then
+        candidates[#candidates + 1] = usrPath .. "/craft_weights.json"
+        candidates[#candidates + 1] = usrPath .. "/../pob2-runtime-user/craft_weights.json"
+    end
+
+    local bestEmpty = nil
+    for _, path in ipairs(candidates) do
+        local f = io.open(path, "r")
+        if f then
+            local raw = f:read("*a")
+            f:close()
+            if type(raw) == "string" and #raw > 2 then
+                local obj = dkjson.decode(raw)
+                if type(obj) == "table" and obj.schemaVersion == 1 and type(obj.weights) == "table" then
+                    local clean = {}
+                    local cnt = 0
+                    for k, v in pairs(obj.weights) do
+                        local n = opt_num(v)
+                        if type(k) == "string" and k ~= "" and n and n > 0 then
+                            clean[k] = n
+                            cnt = cnt + 1
+                        end
+                    end
+                    local parsed = {
+                        loaded = true,
+                        source = opt_str(obj.source) or "craft_weights.json",
+                        updatedAt = opt_str(obj.updatedAt) or "",
+                        weights = clean,
+                        count = cnt,
+                    }
+                    if cnt > 0 then
+                        ARC_BRIDGE.state.craftWeightsCache = parsed
+                        return parsed
+                    elseif not bestEmpty then
+                        bestEmpty = parsed
+                    end
+                end
+            end
+        end
+    end
+
+    ARC_BRIDGE.state.craftWeightsCache = bestEmpty or res
+    return ARC_BRIDGE.state.craftWeightsCache
+end
+
+function ARC_BRIDGE.reload_craft_weights()
+    local w = load_craft_weights_overlay(true)
+    return { ok = true, count = w.count, source = w.source }
+end
+
+local function normalize_mod_pattern(line)
+    if type(line) ~= "string" then return "" end
+    local s = line:gsub("{[^}]*}", "")
+    s = s:gsub("%s*%([%a%s]+%)%s*$", "")
+    -- Strip Ctrl+Alt+C inline roll ranges attached to numbers: "142(135-154)" -> "142"
+    s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+    -- Replace template ranges "(10-20)" or "(-50-30)" -> "#"
+    s = s:gsub("%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "#")
+    -- Replace numbers -> "#"
+    s = s:gsub("%d+%.?%d*", "#")
+    s = s:lower():gsub("%s+", " ")
+    return craft_trim(s)
+end
+
+local function extract_line_numbers(line)
+    local nums = {}
+    if type(line) ~= "string" then return nums end
+    local s = line:gsub("{[^}]*}", "")
+    s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+    for nStr in s:gmatch("(%-?%d+%.?%d*)") do
+        local n = tonumber(nStr)
+        if n then nums[#nums + 1] = math.abs(n) end
+    end
+    return nums
+end
+
+local function extract_mod_ranges(mod)
+    local ranges = {}
+    if type(mod) ~= "table" then return ranges end
+    for i = 1, #mod do
+        local l = mod[i]
+        if type(l) == "string" then
+            local pos = 1
+            while pos <= #l do
+                local s1, e1, loS, hiS = l:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)", pos)
+                local s2, e2, numS = l:find("(%-?%d+%.?%d*)", pos)
+                if s1 and (not s2 or s1 <= s2) then
+                    local a, b = math.abs(tonumber(loS) or 0), math.abs(tonumber(hiS) or 0)
+                    if a > b then a, b = b, a end
+                    ranges[#ranges + 1] = { lo = a, hi = b, mid = (a + b) * 0.5 }
+                    pos = e1 + 1
+                elseif s2 then
+                    local v = math.abs(tonumber(numS) or 0)
+                    ranges[#ranges + 1] = { lo = v, hi = v, mid = v }
+                    pos = e2 + 1
+                else
+                    break
+                end
+            end
+        end
+    end
+    return ranges
+end
+
+local function mod_lines_pattern(mod)
+    if type(mod) ~= "table" then return "", 0 end
+    local parts = {}
+    for i = 1, #mod do
+        if type(mod[i]) == "string" and mod[i] ~= "" then
+            parts[#parts + 1] = normalize_mod_pattern(mod[i])
+        end
+    end
+    return table.concat(parts, "\n"), #parts
+end
+
+local function mod_text_display(mod)
+    if type(mod) ~= "table" then return "" end
+    local parts = {}
+    for i = 1, #mod do
+        if type(mod[i]) == "string" and mod[i] ~= "" then
+            parts[#parts + 1] = mod[i]
+        end
+    end
+    return table.concat(parts, " / ")
+end
+
+local function get_craft_mod_indices(b)
+    if ARC_BRIDGE.state.craftModIndices then
+        return ARC_BRIDGE.state.craftModIndices
+    end
+    local idx = {
+        byAffix = {},
+        byPattern = {},
+    }
+    local tablesToIndex = {
+        { name = "Item", tbl = b.data and b.data.itemMods and b.data.itemMods.Item },
+        { name = "Jewel", tbl = b.data and b.data.itemMods and b.data.itemMods.Jewel },
+        { name = "Flask", tbl = b.data and b.data.itemMods and b.data.itemMods.Flask },
+        { name = "Charm", tbl = b.data and b.data.itemMods and b.data.itemMods.Charm },
+        { name = "Desecrated", tbl = b.data and b.data.itemMods and b.data.itemMods.Desecrated },
+        { name = "Bloodmarked", tbl = b.data and b.data.itemMods and b.data.itemMods.Bloodmarked },
+        { name = "Exclusive", tbl = b.data and b.data.itemMods and b.data.itemMods.Exclusive },
+    }
+    for _, spec in ipairs(tablesToIndex) do
+        local byA = {}
+        local byP = {}
+        idx.byAffix[spec.name] = byA
+        idx.byPattern[spec.name] = byP
+        if type(spec.tbl) == "table" then
+            for modId, mod in pairs(spec.tbl) do
+                if type(mod) == "table" and type(mod[1]) == "string" and mod[1] ~= "" then
+                    local patKey, lCnt = mod_lines_pattern(mod)
+                    if patKey ~= "" then
+                        local entry = {
+                            modId = modId,
+                            mod = mod,
+                            sourceTable = spec.name,
+                            patKey = patKey,
+                            lineCount = lCnt,
+                        }
+                        local plist = byP[patKey]
+                        if not plist then
+                            plist = {}
+                            byP[patKey] = plist
+                        end
+                        plist[#plist + 1] = entry
+
+                        if type(mod.affix) == "string" and mod.affix ~= "" then
+                            local al = mod.affix:lower()
+                            local alist = byA[al]
+                            if not alist then
+                                alist = {}
+                                byA[al] = alist
+                            end
+                            alist[#alist + 1] = entry
+                        end
+                    end
+                end
+            end
+        end
+    end
+    ARC_BRIDGE.state.craftModIndices = idx
+    return idx
+end
+
+local function primary_affix_table_name(item)
+    local t = (item and item.base and item.base.type) or (item and item.type) or ""
+    if t == "Jewel" then return "Jewel" end
+    if t == "Flask" then return "Flask" end
+    if t == "Charm" then return "Charm" end
+    return "Item"
+end
+
+local function score_candidate_mod(item, cand, kindHint, patKey, rolledNums, effectiveIlvl, preferredTable)
+    local mod = cand.mod
+    local score = 0
+    if cand.patKey == patKey then
+        score = score + 100
+    end
+    if kindHint and kindHint ~= "" then
+        if mod.type == kindHint then
+            score = score + 50
+        elseif mod.type == nil and cand.sourceTable == "Exclusive" then
+            score = score + 25
+        else
+            score = score - 40
+        end
+    end
+    if cand.sourceTable == preferredTable then
+        score = score + 15
+    elseif cand.sourceTable == "Exclusive" then
+        score = score - 5
+    end
+    -- Check spawn weight against base tags only (never post-lockout!)
+    if mod.weightKey and #mod.weightKey > 0 then
+        local okW, w = pcall(function() return item:GetModSpawnWeight(mod) end)
+        if okW and w and w > 0 then
+            score = score + 40
+        end
+    end
+    local lvl = safe_u32(mod.level)
+    if effectiveIlvl > 0 and lvl <= effectiveIlvl then
+        score = score + 20
+    elseif effectiveIlvl > 0 and lvl > effectiveIlvl then
+        score = score - 15
+    end
+    if #rolledNums > 0 then
+        local ranges = extract_mod_ranges(mod)
+        if #ranges == #rolledNums then
+            local allIn = true
+            local diffSum = 0
+            for i = 1, #ranges do
+                local v = rolledNums[i]
+                local r = ranges[i]
+                if v < (r.lo - 0.01) or v > (r.hi + 0.01) then
+                    allIn = false
+                end
+                diffSum = diffSum + math.abs(v - r.mid)
+            end
+            if allIn then
+                score = score + 35
+            end
+            score = score - math.min(10, diffSum * 0.01)
+        end
+    end
+    return score
+end
+
+local function pick_best_mod_match(item, indices, tableOrder, affixName, kindHint, rawModLines, effectiveIlvl)
+    local patParts = {}
+    local rolledNums = {}
+    for _, l in ipairs(rawModLines) do
+        patParts[#patParts + 1] = normalize_mod_pattern(l)
+        for _, n in ipairs(extract_line_numbers(l)) do
+            rolledNums[#rolledNums + 1] = n
+        end
+    end
+    local patKey = table.concat(patParts, "\n")
+    local preferred = tableOrder[1]
+    local bestCand = nil
+    local bestScore = -1e9
+
+    local function consider(list)
+        if not list then return end
+        for _, cand in ipairs(list) do
+            -- Skip HandWraps false positives on non-Fists of Stone gloves (matching Item.lua:785)
+            if not (cand.modId:match("^HandWraps") and not (item.name and item.name:match("Fists of Stone"))) then
+                local sc = score_candidate_mod(item, cand, kindHint, patKey, rolledNums, effectiveIlvl, preferred)
+                if sc > bestScore then
+                    bestScore = sc
+                    bestCand = cand
+                end
+            end
+        end
+    end
+
+    local affixLo = (type(affixName) == "string" and affixName ~= "") and affixName:lower() or nil
+    if affixLo then
+        for _, tblName in ipairs(tableOrder) do
+            local byA = indices.byAffix[tblName]
+            if byA and byA[affixLo] then
+                consider(byA[affixLo])
+            end
+        end
+    end
+    if not bestCand or bestScore < 100 then
+        for _, tblName in ipairs(tableOrder) do
+            local byP = indices.byPattern[tblName]
+            if byP and byP[patKey] then
+                consider(byP[patKey])
+            end
+        end
+    end
+    return bestCand
+end
+
+local function collect_mod_tags_list(mod, fallbackTags)
+    local out = {}
+    local seen = {}
+    local src = (mod and type(mod.modTags) == "table" and #mod.modTags > 0) and mod.modTags or fallbackTags
+    if type(src) == "table" then
+        for _, t in ipairs(src) do
+            if type(t) == "string" and t ~= "" and not seen[t] then
+                seen[t] = true
+                out[#out + 1] = t
+            end
+        end
+    end
+    return out
+end
+
+local function collect_granted_tags_list(mod)
+    local out = {}
+    local seen = {}
+    if mod and type(mod.tags) == "table" then
+        for k, v in pairs(mod.tags) do
+            local t = (type(k) == "number" and type(v) == "string") and v or (v == true and type(k) == "string" and k) or nil
+            if t and t ~= "" and not seen[t] then
+                seen[t] = true
+                out[#out + 1] = t
+            end
+        end
+    end
+    table.sort(out)
+    return out
+end
+
+local function resolve_existing_affixes(b, item, rawText, effectiveIlvl)
+    local indices = get_craft_mod_indices(b)
+    local primaryTbl = primary_affix_table_name(item)
+    local rawLines = {}
+    for line in (rawText:gsub("\r\n", "\n"):gsub("\r", "\n") .. "\n"):gmatch("(.-)\n") do
+        rawLines[#rawLines + 1] = craft_trim(line)
+    end
+
+    local unrevealedPrefixes = 0
+    local unrevealedSuffixes = 0
+    local hasAdvancedExplicitHeaders = false
+    for _, l in ipairs(rawLines) do
+        if l == "Desecrated Prefix" then
+            unrevealedPrefixes = unrevealedPrefixes + 1
+        elseif l == "Desecrated Suffix" then
+            unrevealedSuffixes = unrevealedSuffixes + 1
+        elseif l:match("^{%s*.-Modifier") and (l:find("Prefix", 1, true) or l:find("Suffix", 1, true)) then
+            hasAdvancedExplicitHeaders = true
+        end
+    end
+
+    local existing = {}
+    local inferredAffixes = false
+
+    -- Map normalized simItem.explicitModLines for Whittling / Essence removal tracking
+    local simPats = {}
+    local simUsed = {}
+    for idx, ml in ipairs(item.explicitModLines or {}) do
+        local lineTxt = ml.line or ""
+        if ml.range and itemLib and itemLib.applyRange and lineTxt:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)") then
+            local okR, rLine = pcall(itemLib.applyRange, lineTxt:gsub("\n", " "), ml.range, ml.valueScalar, ml.corruptedRange)
+            if okR and type(rLine) == "string" then lineTxt = rLine end
+        end
+        simPats[idx] = normalize_mod_pattern(lineTxt)
+    end
+    local function claim_sim_indices(modTextLines)
+        local claimed = {}
+        for _, rawL in ipairs(modTextLines) do
+            local p = normalize_mod_pattern(rawL)
+            for idx = 1, #simPats do
+                if not simUsed[idx] and simPats[idx] == p then
+                    simUsed[idx] = true
+                    claimed[#claimed + 1] = idx
+                    break
+                end
+            end
+        end
+        return claimed
+    end
+
+    if hasAdvancedExplicitHeaders then
+        local i = 1
+        while i <= #rawLines do
+            local l = rawLines[i]
+            if l:match("^{%s*") and l:match("}$") then
+                local inner = craft_trim(l:sub(2, -2))
+                local isImplicit = inner:find("Implicit", 1, true) ~= nil
+                local isEnchant = inner:find("Enchant", 1, true) ~= nil or inner:find("Enhancement", 1, true) ~= nil
+                local isRune = inner:find("Rune", 1, true) ~= nil or inner:find("Soul Core", 1, true) ~= nil
+                local isPrefix = inner:find("Prefix", 1, true) ~= nil
+                local isSuffix = inner:find("Suffix", 1, true) ~= nil
+                if not isImplicit and not isEnchant and not isRune and (isPrefix or isSuffix) then
+                    local kind = isPrefix and "Prefix" or "Suffix"
+                    local isFractured = inner:find("Fractured", 1, true) ~= nil
+                    local isDesecrated = inner:find("Desecrated", 1, true) ~= nil
+                    local affixName = inner:match('Modifier%s+"(.-)"') or ""
+                    local tierNum = tonumber(inner:match("%(Tier:%s*(%d+)%)"))
+
+                    -- Parse trailing tags after em-dash, en-dash, or " - "
+                    local fallbackTags = {}
+                    local tagPart = inner:match("\226\128\148%s*(.+)$")
+                        or inner:match("\226\128\147%s*(.+)$")
+                        or inner:match("%s%-%s+(.+)$")
+                    if tagPart then
+                        tagPart = tagPart:gsub("%s+%-%s+%d+%%?.*$", "")
+                        for rawTag in tagPart:gmatch("[^,]+") do
+                            local nt = craft_trim(rawTag):lower():gsub("%s+", "_")
+                            if nt ~= "" then fallbackTags[#fallbackTags + 1] = nt end
+                        end
+                    end
+
+                    -- Gather mod lines belonging to this header
+                    local modLines = {}
+                    local j = i + 1
+                    while j <= #rawLines do
+                        local nl = rawLines[j]
+                        if nl == "" or nl == "--------" or nl:match("^{%s*") or nl == "Desecrated Prefix" or nl == "Desecrated Suffix"
+                            or nl == "Corrupted" or nl == "Twice Corrupted" or nl == "Sanctified" or nl == "Mirrored"
+                        then
+                            break
+                        end
+                        if not nl:match("^%(") then
+                            modLines[#modLines + 1] = nl
+                        end
+                        j = j + 1
+                    end
+                    i = j
+
+                    if #modLines > 0 then
+                        local tblOrder = { primaryTbl, "Desecrated", "Bloodmarked", "Exclusive" }
+                        if isDesecrated then
+                            tblOrder = { "Desecrated", primaryTbl, "Bloodmarked", "Exclusive" }
+                        elseif affixName:lower() == "of blood" then
+                            tblOrder = { "Bloodmarked", primaryTbl, "Desecrated", "Exclusive" }
+                        end
+                        local matched = pick_best_mod_match(item, indices, tblOrder, affixName, kind, modLines, effectiveIlvl)
+                        local isBloodmarked = (matched and matched.sourceTable == "Bloodmarked") or (affixName:lower() == "of blood")
+                        if isBloodmarked then isFractured = true end
+                        if matched and matched.sourceTable == "Desecrated" then isDesecrated = true end
+                        local cleanTextLines = {}
+                        for _, mlTxt in ipairs(modLines) do
+                            cleanTextLines[#cleanTextLines + 1] = mlTxt:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+                        end
+                        existing[#existing + 1] = {
+                            kind = kind,
+                            modId = matched and matched.modId or "",
+                            affix = (matched and matched.mod.affix ~= "" and matched.mod.affix) or affixName,
+                            text = table.concat(cleanTextLines, " / "),
+                            group = (matched and matched.mod.group) or "",
+                            level = matched and safe_u32(matched.mod.level) or 1,
+                            tier = tierNum,
+                            sourceTable = matched and matched.sourceTable or "Custom",
+                            fractured = isFractured,
+                            desecrated = isDesecrated,
+                            bloodmarked = isBloodmarked,
+                            inferred = false,
+                            modTags = collect_mod_tags_list(matched and matched.mod, fallbackTags),
+                            grantedTags = collect_granted_tags_list(matched and matched.mod),
+                            modData = matched and matched.mod or nil,
+                            simLineIndices = claim_sim_indices(modLines),
+                        }
+                    end
+                else
+                    i = i + 1
+                end
+            else
+                i = i + 1
+            end
+        end
+    else
+        -- Plain Ctrl+C / OAuth / PoB2 XML fallback via normalized #-pattern reverse-matcher
+        local expLines = item.explicitModLines or {}
+        if #expLines > 0 then
+            inferredAffixes = true
+        end
+        local tblOrder = { primaryTbl, "Desecrated", "Bloodmarked", "Exclusive" }
+        local i = 1
+        while i <= #expLines do
+            local ml = expLines[i]
+            local l1 = craft_trim((ml and ml.line) or "")
+            if l1 == "" or l1 == "Desecrated Prefix" or l1 == "Desecrated Suffix" then
+                i = i + 1
+            else
+                if ml.range and itemLib and itemLib.applyRange and l1:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)") then
+                    local okR, rLine = pcall(itemLib.applyRange, l1:gsub("\n", " "), ml.range, ml.valueScalar, ml.corruptedRange)
+                    if okR and type(rLine) == "string" then l1 = rLine end
+                end
+                local matched = nil
+                local consumed = 1
+                local usedLines = { l1 }
+                local simIdxs = { i }
+
+                -- Try 2-line hybrid match first
+                if i + 1 <= #expLines then
+                    local ml2 = expLines[i + 1]
+                    local l2 = craft_trim((ml2 and ml2.line) or "")
+                    if l2 ~= "" and l2 ~= "Desecrated Prefix" and l2 ~= "Desecrated Suffix" then
+                        if ml2.range and itemLib and itemLib.applyRange and l2:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)") then
+                            local okR2, rLine2 = pcall(itemLib.applyRange, l2:gsub("\n", " "), ml2.range, ml2.valueScalar, ml2.corruptedRange)
+                            if okR2 and type(rLine2) == "string" then l2 = rLine2 end
+                        end
+                        local pairCand = pick_best_mod_match(item, indices, tblOrder, nil, nil, { l1, l2 }, effectiveIlvl)
+                        if pairCand and pairCand.lineCount == 2 then
+                            matched = pairCand
+                            consumed = 2
+                            usedLines = { l1, l2 }
+                            simIdxs = { i, i + 1 }
+                        end
+                    end
+                end
+                if not matched then
+                    matched = pick_best_mod_match(item, indices, tblOrder, nil, nil, { l1 }, effectiveIlvl)
+                end
+
+                local isBloodmarked = (matched and matched.sourceTable == "Bloodmarked") or false
+                local isFractured = (ml.fractured == true) or isBloodmarked
+                local isDesecrated = (ml.desecrated == true) or (matched and matched.sourceTable == "Desecrated") or false
+                local kind = (matched and matched.mod.type) or (ml.prefix and "Prefix") or (ml.suffix and "Suffix") or "Unknown"
+
+                existing[#existing + 1] = {
+                    kind = kind,
+                    modId = matched and matched.modId or "",
+                    affix = (matched and matched.mod.affix) or "",
+                    text = table.concat(usedLines, " / "),
+                    group = (matched and matched.mod.group) or "",
+                    level = matched and safe_u32(matched.mod.level) or 1,
+                    tier = nil,
+                    sourceTable = matched and matched.sourceTable or "Custom",
+                    fractured = isFractured,
+                    desecrated = isDesecrated,
+                    bloodmarked = isBloodmarked,
+                    inferred = true,
+                    modTags = collect_mod_tags_list(matched and matched.mod, ml.modTags),
+                    grantedTags = collect_granted_tags_list(matched and matched.mod),
+                    modData = matched and matched.mod or nil,
+                    simLineIndices = simIdxs,
+                }
+                i = i + consumed
+            end
+        end
+    end
+
+    return existing, unrevealedPrefixes, unrevealedSuffixes, inferredAffixes
+end
+
+local function fast_spawn_weight(effectiveTags, mod)
+    if not effectiveTags or not mod then return 0 end
+    local wk = mod.weightKey
+    if not wk then return 0 end
+    local wv = mod.weightVal
+    local weight = 0
+    for i = 1, #wk do
+        if effectiveTags[wk[i]] then
+            weight = (wv and wv[i]) or 0
+            break
+        end
+    end
+    if weight > 0 and mod.weightMultiplierKey then
+        local mk = mod.weightMultiplierKey
+        local mv = mod.weightMultiplierVal
+        for i = 1, #mk do
+            if effectiveTags[mk[i]] then
+                weight = weight * ((mv and mv[i]) or 100) / 100
+                break
+            end
+        end
+    end
+    return weight
+end
+
+local function fast_mod_mid_magnitude(mod)
+    if type(mod) ~= "table" then return 1.0 end
+    local total = 0
+    local count = 0
+    for i = 1, #mod do
+        local l = mod[i]
+        if type(l) == "string" then
+            local pos = 1
+            while pos <= #l do
+                local s1, e1, loS, hiS = l:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)", pos)
+                local s2, e2, numS = l:find("(%-?%d+%.?%d*)", pos)
+                if s1 and (not s2 or s1 <= s2) then
+                    total = total + (math.abs(tonumber(loS) or 0) + math.abs(tonumber(hiS) or 0)) * 0.5
+                    count = count + 1
+                    pos = e1 + 1
+                elseif s2 then
+                    total = total + math.abs(tonumber(numS) or 0)
+                    count = count + 1
+                    pos = e2 + 1
+                else
+                    break
+                end
+            end
+        end
+    end
+    if count == 0 then return 1.0 end
+    return total
+end
+
+local function compute_ilvl_breakpoints(item, effectiveTags, occupiedGroups, ilvl)
+    if ilvl <= 0 or not item or not item.affixes then return {} end
+    local bestByKey = {}
+    local maxLvlByGroup = {}
+    local candidates = {}
+
+    for modId, mod in pairs(item.affixes) do
+        if type(mod) == "table" and (mod.type == "Prefix" or mod.type == "Suffix") and mod.group then
+            if fast_spawn_weight(effectiveTags, mod) > 0 then
+                local ml = safe_u32(mod.level)
+                if ml > (maxLvlByGroup[mod.group] or 0) then
+                    maxLvlByGroup[mod.group] = ml
+                end
+                if not occupiedGroups[mod.group] and ml > ilvl and ml <= (ilvl + 4) then
+                    candidates[#candidates + 1] = { modId = modId, mod = mod, ml = ml }
+                end
+            end
+        end
+    end
+
+    for _, c in ipairs(candidates) do
+        local modId, mod, ml = c.modId, c.mod, c.ml
+        local txt = mod_text_display(mod)
+        local score = 10
+        if txt:find("to Level of", 1, true) then score = score + 60 end
+        if txt:find("Movement Speed", 1, true) then score = score + 45 end
+        if txt:find("Physical Damage", 1, true) or txt:find("Spell Damage", 1, true) then score = score + 35 end
+        if txt:find("Attack Speed", 1, true) or txt:find("Cast Speed", 1, true) or txt:find("Critical", 1, true) then score = score + 30 end
+        if txt:find("maximum Life", 1, true) or txt:find("Energy Shield", 1, true) or txt:find("Spirit", 1, true) then score = score + 25 end
+        if txt:find("Resistance", 1, true) then score = score + 18 end
+        if ml == maxLvlByGroup[mod.group] then score = score + 20 end
+
+        local key = mod.group .. ":" .. tostring(ml)
+        local prev = bestByKey[key]
+        if not prev or score > prev._score then
+            bestByKey[key] = {
+                level = ml,
+                kind = mod.type,
+                group = mod.group,
+                modId = modId,
+                affix = mod.affix or "",
+                text = txt,
+                summary = string.format("ilvl %d unlocks %s (%s)", ml, txt, mod.type),
+                _score = score,
+            }
+        end
+    end
+
+    local list = {}
+    for _, v in pairs(bestByKey) do
+        list[#list + 1] = v
+    end
+    table.sort(list, function(a, c)
+        if a._score ~= c._score then return a._score > c._score end
+        if a.level ~= c.level then return a.level < c.level end
+        return a.modId < c.modId
+    end)
+    local out = {}
+    for k = 1, math.min(5, #list) do
+        local e = list[k]
+        out[#out + 1] = {
+            level = e.level,
+            kind = e.kind,
+            group = e.group,
+            modId = e.modId,
+            affix = e.affix,
+            text = e.text,
+            summary = e.summary,
+        }
+    end
+    return out
+end
+
+local function compute_mid_magnitude(resolvedLines)
+    local total = 0
+    local count = 0
+    for _, l in ipairs(resolvedLines) do
+        if type(l) == "string" then
+            for nStr in l:gmatch("(%-?%d+%.?%d*)") do
+                local n = tonumber(nStr)
+                if n then
+                    total = total + math.abs(n)
+                    count = count + 1
+                end
+            end
+        end
+    end
+    if count == 0 then return 1.0 end
+    return total
+end
+
+local function get_parsed_craft_mod(cacheKey, modData, overrideLines)
+    ARC_BRIDGE.state.craftModParseCache = ARC_BRIDGE.state.craftModParseCache or {}
+    local cache = ARC_BRIDGE.state.craftModParseCache
+    if cacheKey and cache[cacheKey] then
+        return cache[cacheKey]
+    end
+    local srcLines = overrideLines or modData
+    local parsedLines = {}
+    local resolvedTexts = {}
+    if type(srcLines) == "table" then
+        for i = 1, #srcLines do
+            local rawL = srcLines[i]
+            if type(rawL) == "string" and rawL ~= "" and not rawL:find("{0:", 1, true) then
+                local resolved = rawL
+                if itemLib and itemLib.applyRange and rawL:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)") then
+                    local okR, rLine = pcall(itemLib.applyRange, rawL, 0.5)
+                    if okR and type(rLine) == "string" and rLine ~= "" then
+                        resolved = rLine
+                    end
+                end
+                resolvedTexts[#resolvedTexts + 1] = resolved
+                local okP, mList, extra = pcall(modLib.parseMod, resolved)
+                if okP and type(mList) == "table" and #mList > 0 and not extra then
+                    parsedLines[#parsedLines + 1] = {
+                        line = resolved,
+                        modList = mList,
+                        modTags = (modData and modData.modTags) or {},
+                        custom = true,
+                    }
+                end
+            end
+        end
+    end
+    local entry = {
+        lines = parsedLines,
+        resolvedText = table.concat(resolvedTexts, " / "),
+        midMagnitude = compute_mid_magnitude(resolvedTexts),
+        parseable = (#parsedLines > 0),
+    }
+    if cacheKey then
+        cache[cacheKey] = entry
+    end
+    return entry
+end
+
+local function resolve_craft_slot(b, item, explicitSlot)
+    local normExplicit = normalize_slot_name(explicitSlot)
+    local baseType = (item and item.base and item.base.type) or (item and item.type) or ""
+
+    if baseType == "Jewel" then
+        if normExplicit and b.itemsTab.slots[normExplicit] and not b.itemsTab.slots[normExplicit].inactive then
+            return normExplicit, false
+        end
+        local jNames = {}
+        for sName, slot in pairs(b.itemsTab.slots or {}) do
+            if type(sName) == "string" and sName:find("^Jewel ") and not slot.inactive then
+                jNames[#jNames + 1] = sName
+            end
+        end
+        table.sort(jNames)
+        if #jNames > 0 then
+            return jNames[1], false
+        end
+        return nil, true -- synthetic jewel node eval!
+    end
+
+    local validSlots = get_valid_candidate_slots(b, item, normExplicit)
+    if #validSlots > 0 then
+        if normExplicit then
+            return validSlots[1], false
+        end
+        -- Prefer slot holding an item with the same name or empty slot, else first valid slot
+        for _, sName in ipairs(validSlots) do
+            local sl = b.itemsTab.slots[sName]
+            local eq = sl and sl.selItemId and b.itemsTab.items[sl.selItemId]
+            if eq and item.name and eq.name == item.name then
+                return sName, false
+            end
+        end
+        return validSlots[1], false
+    end
+
+    -- Fallback: allow off-archetype crafting inspection (e.g. hovering a Wand while wearing a Crossbow)
+    if normExplicit and b.itemsTab.slots[normExplicit] then
+        return normExplicit, false
+    end
+    local primary = item:GetPrimarySlot()
+    if primary == "Focus" then primary = "Weapon 2" end
+    if primary and b.itemsTab.slots[primary] then
+        return primary, false
+    end
+    if baseType == "Shield" or baseType == "Focus" or baseType == "Quiver" or baseType == "Buckler" then
+        if b.itemsTab.slots["Weapon 2"] then return "Weapon 2", false end
+    end
+    if item.base and (item.base.weapon or baseType == "Wand" or baseType == "Staff" or baseType == "Sceptre") then
+        if b.itemsTab.slots["Weapon 1"] then return "Weapon 1", false end
+    end
+    return nil, false
+end
+
+local function median_number(nums)
+    if not nums or #nums == 0 then return nil end
+    table.sort(nums)
+    local n = #nums
+    local mid = math.floor((n + 1) / 2)
+    if n % 2 == 1 then
+        return nums[mid]
+    end
+    return (nums[mid] + nums[mid + 1]) * 0.5
+end
+
+local function apply_pool_weights(groupsList, weightsOverlay)
+    local wMap = (weightsOverlay and weightsOverlay.weights) or {}
+    local anyMatched = false
+    local globalMapped = {}
+
+    if weightsOverlay and weightsOverlay.count > 0 then
+        for _, g in ipairs(groupsList) do
+            for _, t in ipairs(g.tiers) do
+                local w = wMap[t.modId]
+                if w and w > 0 then
+                    anyMatched = true
+                    globalMapped[#globalMapped + 1] = w
+                end
+            end
+        end
+    end
+
+    if not anyMatched then
+        for _, g in ipairs(groupsList) do
+            local gw = 0
+            for _, t in ipairs(g.tiers) do
+                t.weight = 1.0
+                t.weightEstimated = true
+                gw = gw + 1.0
+            end
+            g.groupWeight = gw
+        end
+        return "estimated_pool"
+    end
+
+    local globalMed = median_number(globalMapped) or 1000.0
+    for _, g in ipairs(groupsList) do
+        local gMapped = {}
+        for _, t in ipairs(g.tiers) do
+            local w = wMap[t.modId]
+            if w and w > 0 then
+                gMapped[#gMapped + 1] = w
+            end
+        end
+        local gMed = median_number(gMapped) or globalMed
+        local gw = 0
+        for _, t in ipairs(g.tiers) do
+            local w = wMap[t.modId]
+            if w and w > 0 then
+                t.weight = w
+                t.weightEstimated = false
+            else
+                t.weight = gMed
+                t.weightEstimated = true
+            end
+            gw = gw + t.weight
+        end
+        g.groupWeight = gw
+    end
+    return "weighted"
+end
+
+local function build_top_hits(tiers, totalW)
+    if not tiers or #tiers == 0 or totalW <= 0 then return {} end
+    local byGroup = {}
+    for _, t in ipairs(tiers) do
+        local gk = (t.kind or "") .. "|" .. (t.group or t.modId)
+        local rec = byGroup[gk]
+        if not rec then
+            byGroup[gk] = {
+                group = t.group or t.modId,
+                modId = t.modId,
+                kind = t.kind,
+                text = t.text,
+                level = t.level,
+                deltaDpsPct = t.deltaDpsPct,
+                deltaEhpPct = t.deltaEhpPct,
+                deltaScore = t.deltaScore,
+                weight = t.weight,
+            }
+        else
+            rec.weight = rec.weight + t.weight
+            if t.deltaScore > rec.deltaScore then
+                rec.modId = t.modId
+                rec.text = t.text
+                rec.level = t.level
+                rec.deltaDpsPct = t.deltaDpsPct
+                rec.deltaEhpPct = t.deltaEhpPct
+                rec.deltaScore = t.deltaScore
+            end
+        end
+    end
+    local arr = {}
+    for _, rec in pairs(byGroup) do
+        if rec.deltaScore > 0.01 then
+            rec.oddsPct = round_n((rec.weight / totalW) * 100.0, 2)
+            arr[#arr + 1] = rec
+        end
+    end
+    table.sort(arr, function(a, c)
+        if a.deltaScore ~= c.deltaScore then return a.deltaScore > c.deltaScore end
+        return a.oddsPct > c.oddsPct
+    end)
+    local out = {}
+    for k = 1, math.min(3, #arr) do
+        local r = arr[k]
+        out[#out + 1] = {
+            group = r.group,
+            modId = r.modId,
+            kind = r.kind,
+            text = r.text,
+            level = r.level,
+            deltaDpsPct = round_n(r.deltaDpsPct, 2),
+            deltaEhpPct = round_n(r.deltaEhpPct, 2),
+            deltaScore = round_n(r.deltaScore, 2),
+            oddsPct = r.oddsPct,
+        }
+    end
+    return out
+end
+
+local function eval_single_draw_ev(id, name, category, currencyItems, minLevel, tiers, offsetDps, offsetEhp, offsetScore, brickWarning, warningText)
+    local filtered = {}
+    local totalW = 0
+    for _, t in ipairs(tiers) do
+        if t.level >= minLevel and t.weight > 0 then
+            filtered[#filtered + 1] = t
+            totalW = totalW + t.weight
+        end
+    end
+    if #filtered == 0 or totalW <= 0 then
+        return nil
+    end
+    local offD = offsetDps or 0
+    local offE = offsetEhp or 0
+    local offS = offsetScore or 0
+    local sumD, sumE, sumS = 0, 0, 0
+    local hitW, bigW = 0, 0
+    for _, t in ipairs(filtered) do
+        local w = t.weight
+        local d = t.deltaDpsPct + offD
+        local e = t.deltaEhpPct + offE
+        local s = t.deltaScore + offS
+        sumD = sumD + w * d
+        sumE = sumE + w * e
+        sumS = sumS + w * s
+        if s >= 1.0 then hitW = hitW + w end
+        if s >= 3.0 then bigW = bigW + w end
+    end
+    return {
+        id = id,
+        name = name,
+        category = category,
+        currencyItems = currencyItems,
+        minLevel = minLevel,
+        poolSize = #filtered,
+        evDpsPct = round_n(sumD / totalW, 2),
+        evEhpPct = round_n(sumE / totalW, 2),
+        evScore = round_n(sumS / totalW, 2),
+        hitChancePct = round_n((hitW / totalW) * 100.0, 1),
+        bigHitChancePct = round_n((bigW / totalW) * 100.0, 1),
+        brickWarning = brickWarning == true,
+        warning = warningText,
+        topHits = build_top_hits(filtered, totalW),
+    }
+end
+
+-- Exact analytical 2-draw without-group-replacement EV respecting openPrefixes & openSuffixes caps
+-- Uses exact O(n1+n2) two-pointer sweep over sorted group tiers for hitProb / bigProb (no Jensen distortion!).
+local function eval_two_draw_ev(id, name, category, currencyItems, minLevel, tiers, openP, openS)
+    if (openP + openS) < 2 then return nil end
+    local byGroup = {}
+    local gList = {}
+    local totalPoolSize = 0
+    for _, t in ipairs(tiers) do
+        if t.level >= minLevel and t.weight > 0 then
+            totalPoolSize = totalPoolSize + 1
+            local gk = (t.kind or "") .. "|" .. (t.group or t.modId)
+            local rec = byGroup[gk]
+            if not rec then
+                rec = { kind = t.kind, w = 0, wd = 0, we = 0, ws = 0, tiers = {} }
+                byGroup[gk] = rec
+                gList[#gList + 1] = rec
+            end
+            rec.w = rec.w + t.weight
+            rec.wd = rec.wd + t.weight * t.deltaDpsPct
+            rec.we = rec.we + t.weight * t.deltaEhpPct
+            rec.ws = rec.ws + t.weight * t.deltaScore
+            rec.tiers[#rec.tiers + 1] = { w = t.weight, s = t.deltaScore }
+        end
+    end
+    if #gList < 2 then return nil end
+
+    local wP, wdP, weP, wsP = 0, 0, 0, 0
+    local wS, wdS, weS, wsS = 0, 0, 0, 0
+    for _, g in ipairs(gList) do
+        table.sort(g.tiers, function(a, b) return a.s < b.s end)
+        local nT = #g.tiers
+        local sufW = {}
+        sufW[nT + 1] = 0.0
+        for idx = nT, 1, -1 do
+            sufW[idx] = sufW[idx + 1] + g.tiers[idx].w
+        end
+        g.sufW = sufW
+        if g.kind == "Prefix" then
+            wP = wP + g.w; wdP = wdP + g.wd; weP = weP + g.we; wsP = wsP + g.ws
+        elseif g.kind == "Suffix" then
+            wS = wS + g.w; wdS = wdS + g.wd; weS = weS + g.we; wsS = wsS + g.ws
+        end
+    end
+    local wAll = wP + wS
+    if wAll <= 0 then return nil end
+    local wdAll, weAll, wsAll = wdP + wdS, weP + weS, wsP + wsS
+
+    local function pair_threshold_weight(g1, g2, thresh)
+        local t1 = g1.tiers
+        local t2 = g2.tiers
+        local sufW2 = g2.sufW
+        local n1, n2 = #t1, #t2
+        local ptr = n2
+        local acc = 0.0
+        for a = 1, n1 do
+            local s1 = t1[a].s
+            while ptr >= 1 and (s1 + t2[ptr].s) >= thresh do
+                ptr = ptr - 1
+            end
+            local w2Match = sufW2[ptr + 1]
+            if w2Match > 0 then
+                acc = acc + t1[a].w * w2Match
+            end
+        end
+        return acc
+    end
+
+    local evD, evE, evS = 0, 0, 0
+    local hitProb, bigProb = 0, 0
+    for i = 1, #gList do
+        local g1 = gList[i]
+        local p1 = g1.w / wAll
+        local muD1, muE1, muS1 = g1.wd / g1.w, g1.we / g1.w, g1.ws / g1.w
+
+        local wRem, wdRem, weRem, wsRem
+        local onlyOtherKind = nil
+        if g1.kind == "Prefix" and openP == 1 then
+            wRem, wdRem, weRem, wsRem = wS, wdS, weS, wsS
+            onlyOtherKind = "Suffix"
+        elseif g1.kind == "Suffix" and openS == 1 then
+            wRem, wdRem, weRem, wsRem = wP, wdP, weP, wsP
+            onlyOtherKind = "Prefix"
+        else
+            wRem = wAll - g1.w
+            wdRem = wdAll - g1.wd
+            weRem = weAll - g1.we
+            wsRem = wsAll - g1.ws
+        end
+
+        if wRem > 0 then
+            evD = evD + p1 * (muD1 + wdRem / wRem)
+            evE = evE + p1 * (muE1 + weRem / wRem)
+            evS = evS + p1 * (muS1 + wsRem / wRem)
+            local invDenom = 1.0 / (g1.w * wRem)
+            for j = 1, #gList do
+                if j ~= i then
+                    local g2 = gList[j]
+                    if not onlyOtherKind or g2.kind == onlyOtherKind then
+                        local wHitPair = pair_threshold_weight(g1, g2, 1.0)
+                        if wHitPair > 0 then
+                            hitProb = hitProb + p1 * (wHitPair * invDenom)
+                        end
+                        local wBigPair = pair_threshold_weight(g1, g2, 3.0)
+                        if wBigPair > 0 then
+                            bigProb = bigProb + p1 * (wBigPair * invDenom)
+                        end
+                    end
+                end
+            end
+        else
+            evD = evD + p1 * muD1
+            evE = evE + p1 * muE1
+            evS = evS + p1 * muS1
+            for _, t1 in ipairs(g1.tiers) do
+                local pt1 = t1.w / wAll
+                if t1.s >= 1.0 then hitProb = hitProb + pt1 end
+                if t1.s >= 3.0 then bigProb = bigProb + pt1 end
+            end
+        end
+    end
+
+    if hitProb < 0.0 then hitProb = 0.0 elseif hitProb > 1.0 then hitProb = 1.0 end
+    if bigProb < 0.0 then bigProb = 0.0 elseif bigProb > 1.0 then bigProb = 1.0 end
+
+    local filtered = {}
+    for _, t in ipairs(tiers) do
+        if t.level >= minLevel and t.weight > 0 then filtered[#filtered + 1] = t end
+    end
+    return {
+        id = id,
+        name = name,
+        category = category,
+        currencyItems = currencyItems,
+        minLevel = minLevel,
+        poolSize = totalPoolSize,
+        evDpsPct = round_n(evD, 2),
+        evEhpPct = round_n(evE, 2),
+        evScore = round_n(evS, 2),
+        hitChancePct = round_n(hitProb * 100.0, 1),
+        bigHitChancePct = round_n(bigProb * 100.0, 1),
+        brickWarning = false,
+        warning = nil,
+        topHits = build_top_hits(filtered, wAll),
+    }
+end
+
+-- Exact 1-of-k order-statistic EV: E[max of k] = sum_b E[X | b] * (F_end^k - F_{start-1}^k)
+-- Collapses contiguous equal-deltaScore blocks via weight-averaging to eliminate alphabetical tie bias.
+local function eval_order_stat_ev(id, name, category, currencyItems, minLevel, tiers, kChoices)
+    local filtered = {}
+    local totalW = 0
+    for _, t in ipairs(tiers) do
+        if t.level >= minLevel and t.weight > 0 then
+            filtered[#filtered + 1] = t
+            totalW = totalW + t.weight
+        end
+    end
+    if #filtered == 0 or totalW <= 0 then
+        return nil
+    end
+    table.sort(filtered, function(a, c)
+        if a.deltaScore ~= c.deltaScore then return a.deltaScore < c.deltaScore end
+        return a.modId < c.modId
+    end)
+
+    local k = math.max(1, kChoices or 3)
+    local fPrev = 0.0
+    local cumW = 0.0
+    local evD, evE, evS = 0.0, 0.0, 0.0
+    local missW, missBigW = 0.0, 0.0
+
+    local i = 1
+    while i <= #filtered do
+        local blkScore = filtered[i].deltaScore
+        local blkW, blkWD, blkWE, blkWS = 0.0, 0.0, 0.0, 0.0
+        local j = i
+        while j <= #filtered and filtered[j].deltaScore == blkScore do
+            local t = filtered[j]
+            blkW = blkW + t.weight
+            blkWD = blkWD + t.weight * t.deltaDpsPct
+            blkWE = blkWE + t.weight * t.deltaEhpPct
+            blkWS = blkWS + t.weight * t.deltaScore
+            if t.deltaScore < 1.0 then missW = missW + t.weight end
+            if t.deltaScore < 3.0 then missBigW = missBigW + t.weight end
+            j = j + 1
+        end
+        cumW = cumW + blkW
+        local fEnd = (j > #filtered) and 1.0 or (cumW / totalW)
+        local pBlock = (fEnd ^ k) - (fPrev ^ k)
+        if blkW > 0 then
+            evD = evD + (blkWD / blkW) * pBlock
+            evE = evE + (blkWE / blkW) * pBlock
+            evS = evS + (blkWS / blkW) * pBlock
+        end
+        fPrev = fEnd
+        i = j
+    end
+
+    local hitProb = 1.0 - ((missW / totalW) ^ k)
+    local bigProb = 1.0 - ((missBigW / totalW) ^ k)
+
+    return {
+        id = id,
+        name = name,
+        category = category,
+        currencyItems = currencyItems,
+        minLevel = minLevel,
+        poolSize = #filtered,
+        evDpsPct = round_n(evD, 2),
+        evEhpPct = round_n(evE, 2),
+        evScore = round_n(evS, 2),
+        hitChancePct = round_n(math.max(0.0, math.min(100.0, hitProb * 100.0)), 1),
+        bigHitChancePct = round_n(math.max(0.0, math.min(100.0, bigProb * 100.0)), 1),
+        brickWarning = false,
+        warning = nil,
+        topHits = build_top_hits(filtered, totalW),
+    }
+end
+
+local function resolve_essence_item_key(item)
+    if not item or not item.base then return nil end
+    local t = item.type or item.base.type or ""
+    if t == "Staff" and item.base.subType == "Warstaff" then
+        return "Warstaff"
+    end
+    if t == "Shield" then
+        local tags = item.base.tags or {}
+        if tags.dex_shield then return "Buckler" end
+        if tags.str_dex_shield then return "Targe" end
+        if tags.str_int_shield then return "CrestShield" end
+        return "TowerShield"
+    end
+    if t == "Trap" then
+        return "TrapTool"
+    end
+    return t
+end
+
+local function expand_essence_placeholder(modId, modData, item)
+    if type(modId) ~= "string" then return nil end
+    local tags = (item and item.base and item.base.tags) or {}
+    local rawLine = (modData and modData[1]) or ""
+
+    -- Expand EssenceDisplayDefences1-4 based on item's actual defence tags
+    if modId:match("^EssenceDisplayDefences") then
+        local rangeTok = rawLine:match("(%([%d%.]+%-[%d%.]+%)%%)") or "(50-60)%"
+        local defStr = "Armour, Evasion and Energy Shield"
+        if tags.str_dex_int_armour then
+            defStr = "Armour, Evasion and Energy Shield"
+        elseif tags.str_dex_armour then
+            defStr = "Armour and Evasion"
+        elseif tags.str_int_armour then
+            defStr = "Armour and Energy Shield"
+        elseif tags.dex_int_armour then
+            defStr = "Evasion and Energy Shield"
+        elseif tags.str_armour then
+            defStr = "Armour"
+        elseif tags.dex_armour then
+            defStr = "Evasion Rating"
+        elseif tags.int_armour then
+            defStr = "Energy Shield"
+        end
+        return { { rangeTok .. " increased " .. defStr } }
+    end
+
+    -- Expand EssenceDisplayAttributes1/2/3/4/5 -> evaluate Str, Dex, Int and average
+    if modId:match("^EssenceDisplayAttributes") then
+        if modId == "EssenceDisplayAttributes5" then
+            local rangeTok = rawLine:match("(%([%d%.]+%-[%d%.]+%)%%)") or "(7-10)%"
+            return {
+                { rangeTok .. " increased Strength" },
+                { rangeTok .. " increased Dexterity" },
+                { rangeTok .. " increased Intelligence" },
+            }
+        else
+            local rangeTok = rawLine:match("(%+%([%d%.]+%-[%d%.]+%))") or "+(17-20)"
+            return {
+                { rangeTok .. " to Strength" },
+                { rangeTok .. " to Dexterity" },
+                { rangeTok .. " to Intelligence" },
+            }
+        end
+    end
+    return nil
+end
+
+local function select_bone_names(item)
+    local t = (item and item.base and item.base.type) or (item and item.type) or ""
+    if t == "Jewel" then
+        return "Preserved Cranium", nil, nil
+    end
+    if t == "Ring" or t == "Amulet" or t == "Belt" then
+        return "Preserved Collarbone", "Ancient Collarbone", "Gnawed Collarbone"
+    end
+    if (item and item.base and item.base.weapon) or t == "Wand" or t == "Staff" or t == "Sceptre" or t == "Quiver" then
+        return "Preserved Jawbone", "Ancient Jawbone", "Gnawed Jawbone"
+    end
+    return "Preserved Rib", "Ancient Rib", "Gnawed Rib"
+end
+
+local function is_res_near_cap_group(groupName, modTags, baseM)
+    local g = (groupName or ""):lower()
+    if g:find("fireresist", 1, true) then
+        return (baseM.fireRes >= (baseM.fireResMax - 35))
+    elseif g:find("coldresist", 1, true) then
+        return (baseM.coldRes >= (baseM.coldResMax - 35))
+    elseif g:find("lightningresist", 1, true) then
+        return (baseM.lightRes >= (baseM.lightResMax - 35))
+    elseif g:find("chaosresist", 1, true) then
+        return (baseM.chaosRes >= (baseM.chaosResMax - 35))
+    elseif g:find("allresist", 1, true) then
+        return (baseM.fireRes >= (baseM.fireResMax - 35))
+            or (baseM.coldRes >= (baseM.coldResMax - 35))
+            or (baseM.lightRes >= (baseM.lightResMax - 35))
+    end
+    if type(modTags) == "table" then
+        for _, mt in ipairs(modTags) do
+            if mt == "resistance" then
+                return (baseM.fireRes >= (baseM.fireResMax - 35))
+                    or (baseM.coldRes >= (baseM.coldResMax - 35))
+                    or (baseM.lightRes >= (baseM.lightResMax - 35))
+            end
+        end
+    end
+    return false
+end
+
+local function is_crit_near_cap_group(groupName, baseM)
+    if baseM.critChance < 65.0 then return false end
+    local g = (groupName or ""):lower()
+    return g:find("crit", 1, true) ~= nil and g:find("chance", 1, true) ~= nil
+end
+
+local CRAFT_DEFENSIVE_TAGS = {
+    defences = true,
+    life = true,
+    armour = true,
+    evasion = true,
+    energy_shield = true,
+    resistance = true,
+    elemental_resistance = true,
+    fire_resistance = true,
+    cold_resistance = true,
+    lightning_resistance = true,
+    chaos_resistance = true,
+    attribute = true,
+    block = true,
+    mana = true,
+    resource = true,
+    aura = true,
+    curse = true,
+}
+
+local function classify_mod_eval_flags(modTags, modText)
+    local needsEhp = false
+    local needsSkills = false
+    if type(modTags) ~= "table" or #modTags == 0 then
+        needsEhp = true
+    else
+        for _, mt in ipairs(modTags) do
+            if CRAFT_DEFENSIVE_TAGS[mt] then needsEhp = true end
+            if mt == "gem" or mt == "aura" or mt == "curse" or mt == "minion" then needsSkills = true end
+        end
+    end
+    if type(modText) == "string" then
+        if modText:find("Level of", 1, true) or modText:find("Grants Skill", 1, true) or modText:find("Socketed", 1, true) then
+            needsSkills = true
+        end
+        if not needsEhp and (
+            modText:find("Life", 1, true) or modText:find("Energy Shield", 1, true)
+            or modText:find("Armour", 1, true) or modText:find("Evasion", 1, true)
+            or modText:find("Resistance", 1, true) or modText:find("Deflect", 1, true)
+            or modText:find("Block", 1, true) or modText:find("Spirit", 1, true)
+            or modText:find("Damage taken", 1, true) or modText:find("Recoup", 1, true)
+            or modText:find("Strength", 1, true) or modText:find("Dexterity", 1, true)
+            or modText:find("Intelligence", 1, true) or modText:find("Attributes", 1, true)
+        ) then
+            needsEhp = true
+        end
+    end
+    return needsEhp, needsSkills
+end
+
+local function make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState)
+    local cFunc = ARC_BRIDGE.state.calcFunc
+    local canEval = (cFunc ~= nil) and (slotName ~= nil or useSyntheticJewel)
+    local origLen = #(simItem.explicitModLines or {})
+
+    -- Keep `requirementsItems = false` and `skills = false` ALWAYS when swapping `repItem`!
+    -- `nodeAlloc = true` + `requirementsGems = true` + selective `skipEHP` safely accelerates item crafting without skipping item mods.
+    local fastOff = { nodeAlloc = true, requirementsItems = false, requirementsGems = true, skills = false, skipEHP = true }
+    local fastDef = { nodeAlloc = true, requirementsItems = false, requirementsGems = true, skills = false, skipEHP = false }
+
+    local function reset_sim_scalars()
+        simItem.spiritValue = origItemState.spiritValue
+        simItem.charmLimit = origItemState.charmLimit
+        simItem.quality = origItemState.quality
+        simItem.craftedQuality = origItemState.craftedQuality
+        simItem.activeBondedState = nil
+    end
+
+    local function run_calc_sim(needsEhp)
+        if not canEval then return nil end
+        if useSyntheticJewel then
+            local node = { id = 9999999, type = "Normal", allocMode = 0, modList = simItem.modList or {} }
+            local okC, out = pcall(cFunc, { addNodes = { [node] = true } }, false, nil, not needsEhp)
+            return okC and out or nil
+        else
+            local fastOpts = needsEhp and fastDef or fastOff
+            local okC, out = pcall(cFunc, { repSlotName = slotName, repItem = simItem }, false, fastOpts)
+            return okC and out or nil
+        end
+    end
+
+    local function score_output(out, skipEhpUsed)
+        if not out then return 0, 0, 0 end
+        local newDps = safe_num(out.CombinedDPS, safe_num(out.TotalDPS, 0))
+        if newDps <= 0 then newDps = safe_num(out.TotalDPS, 0) end
+        local dDps = (baseDps > 0.001) and compute_pct_delta(baseDps, newDps) or 0
+        local dEhp = 0
+        if not skipEhpUsed then
+            local newEhp = safe_max_hit(out.TotalEHP)
+            dEhp = (baseEhp > 0.001) and compute_pct_delta(baseEhp, newEhp) or 0
+        end
+        local dScore = (baseDps > 0.001) and (dDps + 0.35 * dEhp) or dEhp
+        return safe_num(dDps, 0), safe_num(dEhp, 0), safe_num(dScore, 0)
+    end
+
+    local function eval_parsed(parsedEntry, targetListField, modTags, modText)
+        if not canEval or not parsedEntry or not parsedEntry.parseable then
+            return 0, 0, 0
+        end
+        local needsEhp = classify_mod_eval_flags(modTags, modText or parsedEntry.resolvedText)
+        if baseDps <= 0.001 then needsEhp = true end
+        local list = (targetListField and simItem[targetListField]) or simItem.explicitModLines
+        local prevLen = #list
+        for _, ml in ipairs(parsedEntry.lines) do
+            list[#list + 1] = ml
+        end
+        reset_sim_scalars()
+        local okB = pcall(function() simItem:BuildModList() end)
+        local out = okB and run_calc_sim(needsEhp) or nil
+        for k = #list, prevLen + 1, -1 do
+            list[k] = nil
+        end
+        reset_sim_scalars()
+        return score_output(out, not needsEhp)
+    end
+
+    local function eval_disabled_indices(indices)
+        if not canEval or not indices or #indices == 0 then
+            return 0, 0, 0
+        end
+        local saved = {}
+        for _, idx in ipairs(indices) do
+            local ml = simItem.explicitModLines[idx]
+            if ml then
+                saved[idx] = ml.disabled
+                ml.disabled = true
+            end
+        end
+        reset_sim_scalars()
+        local okB = pcall(function() simItem:BuildModList() end)
+        local out = okB and run_calc_sim(true) or nil
+        for idx, origDis in pairs(saved) do
+            if simItem.explicitModLines[idx] then
+                simItem.explicitModLines[idx].disabled = origDis
+            end
+        end
+        reset_sim_scalars()
+        pcall(function() simItem:BuildModList() end)
+        return score_output(out, false)
+    end
+
+    local function eval_boss_parsed(parsedEntry, bossRepSlot, baseBossDps)
+        if not canEval or useSyntheticJewel or not ARC_BRIDGE.state.bossProfile or not baseBossDps or baseBossDps <= 0.001 then
+            return nil
+        end
+        if not parsedEntry or not parsedEntry.parseable then return nil end
+        local list = simItem.explicitModLines
+        for _, ml in ipairs(parsedEntry.lines) do
+            list[#list + 1] = ml
+        end
+        reset_sim_scalars()
+        local okB = pcall(function() simItem:BuildModList() end)
+        local bEval = okB and eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem }) or nil
+        for k = #list, origLen + 1, -1 do
+            list[k] = nil
+        end
+        reset_sim_scalars()
+        if bEval and bEval.dps then
+            return compute_pct_delta(baseBossDps, bEval.dps)
+        end
+        return nil
+    end
+
+    return {
+        canEval = canEval,
+        evalParsed = eval_parsed,
+        evalDisabled = eval_disabled_indices,
+        evalBoss = eval_boss_parsed,
+        resetSim = function()
+            reset_sim_scalars()
+            pcall(function() simItem:BuildModList() end)
+        end,
+    }
+end
+
+local function evaluate_group_tiers(grp, evaluator, baseM, tClockStart, budgetSec)
+    local tiers = grp.tiers
+    if #tiers == 0 then return false end
+    local topTier = tiers[#tiers]
+    local parsedTop = get_parsed_craft_mod(topTier.modId, topTier._modData)
+    local topD, topE, topS = evaluator.evalParsed(
+        parsedTop,
+        grp.pool == "corrupted" and "enchantModLines" or nil,
+        grp.modTags,
+        topTier.text
+    )
+    topTier.deltaDpsPct = round_n(topD, 2)
+    topTier.deltaEhpPct = round_n(topE, 2)
+    topTier.deltaScore = round_n(topS, 2)
+
+    local topMag = (topTier._mag and topTier._mag > 0) and topTier._mag or (parsedTop.midMagnitude or 1.0)
+    local doTwoPoint = (#tiers >= 2)
+        and (is_res_near_cap_group(grp.group, grp.modTags, baseM) or is_crit_near_cap_group(grp.group, baseM))
+        and ((os.clock() - tClockStart) < budgetSec)
+
+    if doTwoPoint then
+        local botTier = tiers[1]
+        local parsedBot = get_parsed_craft_mod(botTier.modId, botTier._modData)
+        local botD, botE, botS = evaluator.evalParsed(
+            parsedBot,
+            grp.pool == "corrupted" and "enchantModLines" or nil,
+            grp.modTags,
+            botTier.text
+        )
+        botTier.deltaDpsPct = round_n(botD, 2)
+        botTier.deltaEhpPct = round_n(botE, 2)
+        botTier.deltaScore = round_n(botS, 2)
+        local botMag = (botTier._mag and botTier._mag > 0) and botTier._mag or (parsedBot.midMagnitude or 0)
+        local span = topMag - botMag
+        for i = 2, #tiers - 1 do
+            local t = tiers[i]
+            local tMag = t._mag or 0
+            local alpha = (span > 0.0001) and ((tMag - botMag) / span) or 0.5
+            if alpha < 0 then alpha = 0 elseif alpha > 1 then alpha = 1 end
+            t.deltaDpsPct = round_n(botD + alpha * (topD - botD), 2)
+            t.deltaEhpPct = round_n(botE + alpha * (topE - botE), 2)
+            t.deltaScore = round_n(botS + alpha * (topS - botS), 2)
+        end
+    else
+        for i = 1, #tiers - 1 do
+            local t = tiers[i]
+            local tMag = t._mag or 0
+            local ratio = (topMag > 0.0001) and (tMag / topMag) or 1.0
+            if ratio < 0 then ratio = 0 elseif ratio > 1.5 then ratio = 1.5 end
+            t.deltaDpsPct = round_n(topD * ratio, 2)
+            t.deltaEhpPct = round_n(topE * ratio, 2)
+            t.deltaScore = round_n(topS * ratio, 2)
+        end
+    end
+
+    grp.maxDeltaDpsPct = topTier.deltaDpsPct
+    grp.maxDeltaEhpPct = topTier.deltaEhpPct
+    grp.maxDeltaScore = topTier.deltaScore
+    grp._evaluated = true
+    return true
+end
+
+local function collect_pool_groups(item, modTable, poolName, effectiveTags, occupiedGroups, effectiveIlvl, whittleGroup, existingModTagsSet, extraFilter)
+    local byGroup = {}
+    local totalBaseTiersByGroup = {}
+
+    for modId, mod in pairs(modTable or {}) do
+        if type(mod) == "table" and type(mod[1]) == "string" and mod[1] ~= "" then
+            local kind = mod.type
+            if poolName == "corrupted" then
+                kind = "Corrupted"
+            end
+            if (kind == "Prefix" or kind == "Suffix" or kind == "Corrupted") and (not extraFilter or extraFilter(modId, mod)) then
+                if fast_spawn_weight(effectiveTags, mod) > 0 then
+                    local gName = opt_str(mod.group) or modId
+                    local gKey = kind .. "|" .. gName
+                    totalBaseTiersByGroup[gKey] = (totalBaseTiersByGroup[gKey] or 0) + 1
+                    local ml = safe_u32(mod.level)
+                    local isOcc = (occupiedGroups[gName] == true)
+                    local isWhittleOnly = false
+                    if isOcc and whittleGroup ~= nil then
+                        if type(whittleGroup) == "table" then
+                            isWhittleOnly = (whittleGroup[gName] == true)
+                        else
+                            isWhittleOnly = (gName == whittleGroup)
+                        end
+                    end
+                    if ml <= effectiveIlvl and (not isOcc or isWhittleOnly) then
+                        local rec = byGroup[gKey]
+                        if not rec then
+                            local tagsList = collect_mod_tags_list(mod, nil)
+                            local homog = false
+                            local lordTag = nil
+                            local bvName = nil
+                            for _, mt in ipairs(tagsList) do
+                                if not CRAFT_NON_HOMOG_TAGS[mt] and existingModTagsSet[mt] then
+                                    homog = true
+                                end
+                                if CRAFT_LORD_BY_TAG[mt] then lordTag = CRAFT_LORD_BY_TAG[mt] end
+                                if CRAFT_BLOODVIAL_BY_TAG[mt] then bvName = CRAFT_BLOODVIAL_BY_TAG[mt] end
+                            end
+                            rec = {
+                                group = gName,
+                                kind = kind,
+                                pool = poolName,
+                                label = gName,
+                                modTags = tagsList,
+                                homogenisingMatch = homog,
+                                lordTag = lordTag,
+                                bloodvial = bvName,
+                                whittleOnly = isWhittleOnly,
+                                tiers = {},
+                            }
+                            byGroup[gKey] = rec
+                        end
+                        rec.tiers[#rec.tiers + 1] = {
+                            modId = modId,
+                            affix = mod.affix or "",
+                            text = mod_text_display(mod),
+                            level = ml,
+                            kind = kind,
+                            group = gName,
+                            modTags = collect_mod_tags_list(mod, nil),
+                            deltaDpsPct = 0,
+                            deltaEhpPct = 0,
+                            deltaScore = 0,
+                            weight = 1.0,
+                            weightEstimated = true,
+                            _mag = fast_mod_mid_magnitude(mod),
+                            _modData = mod,
+                        }
+                    end
+                end
+            end
+        end
+    end
+
+    local out = {}
+    for gKey, rec in pairs(byGroup) do
+        table.sort(rec.tiers, function(a, c)
+            if a.level ~= c.level then return a.level < c.level end
+            if a._mag ~= c._mag then return a._mag < c._mag end
+            return a.modId < c.modId
+        end)
+        local totBase = math.max(#rec.tiers, totalBaseTiersByGroup[gKey] or #rec.tiers)
+        local nT = #rec.tiers
+        for i, t in ipairs(rec.tiers) do
+            -- Rank T1 = best possible tier on base; if ilvl cuts off top tiers, offset accurately
+            t.tierRank = math.max(1, totBase - i + 1)
+            t.totalTiers = totBase
+        end
+        local top = rec.tiers[nT]
+        rec.topModId = top.modId
+        rec.topText = top.text
+        rec.topLevel = top.level
+        rec.topTierRank = top.tierRank
+        rec.totalBaseTiers = totBase
+        rec.eligibleTierCount = nT
+        rec.label = top.text:gsub("%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "#"):gsub("%d+%.?%d*", "#")
+        out[#out + 1] = rec
+    end
+    return out
+end
+
+local function group_priority_score(grp)
+    local sc = 0
+    for _, mt in ipairs(grp.modTags or {}) do
+        if mt == "damage" or mt == "physical_damage" or mt == "elemental_damage" or mt == "caster_damage" or mt == "gem" then
+            sc = sc + 30
+        elseif mt == "speed" or mt == "critical" or mt == "life" or mt == "energy_shield" or mt == "defences" then
+            sc = sc + 20
+        elseif mt == "resistance" or mt == "attribute" or mt == "mana" then
+            sc = sc + 10
+        end
+    end
+    if grp.homogenisingMatch then sc = sc + 5 end
+    return sc
+end
+
+local function compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, budgetSec)
+    local out = {}
+    local bestActions = {}
+    if not b.data or not b.data.essences then return out, bestActions end
+    if rarity ~= "MAGIC" and rarity ~= "RARE" then return out, bestActions end
+    local itemKey = resolve_essence_item_key(item)
+    if not itemKey then return out, bestActions end
+
+    -- For Rare items, compute average removal loss across removable (non-fractured, non-bloodmarked) mods (<=6 probes)
+    local avgRemD, avgRemE, avgRemS = 0, 0, 0
+    local fracturedGroups = {}
+    local removableCount = 0
+    if rarity == "RARE" then
+        local remD, remE, remS = 0, 0, 0
+        for _, em in ipairs(existingMods) do
+            if em.fractured or em.bloodmarked then
+                if em.group ~= "" then fracturedGroups[em.group] = true end
+            elseif em.simLineIndices and #em.simLineIndices > 0 and removableCount < 6 then
+                if (os.clock() - tClockStart) >= budgetSec then break end
+                local d, e, s
+                local cachedRem = whittlingTarget and whittlingTarget._remByMod and whittlingTarget._remByMod[em]
+                if cachedRem then
+                    d, e, s = cachedRem.d, cachedRem.e, cachedRem.s
+                else
+                    d, e, s = evaluator.evalDisabled(em.simLineIndices)
+                end
+                remD = remD + d
+                remE = remE + e
+                remS = remS + s
+                removableCount = removableCount + 1
+            end
+        end
+        if removableCount > 0 then
+            avgRemD = remD / removableCount
+            avgRemE = remE / removableCount
+            avgRemS = remS / removableCount
+        end
+    end
+
+    local candidates = {}
+    for _, ess in pairs(b.data.essences) do
+        if type(ess) == "table" and type(ess.mods) == "table" then
+            local modId = ess.mods[itemKey]
+            if modId then
+                local eName = ess.name or ""
+                local isPerfectOrCorrupt = eName:find("^Perfect Essence") ~= nil
+                    or (ess.tierLevel == 1 and not eName:find("^Lesser"))
+                local useThis = (rarity == "MAGIC" and not isPerfectOrCorrupt)
+                    or (rarity == "RARE" and isPerfectOrCorrupt)
+                if useThis then
+                    local modData = (item.affixes and item.affixes[modId])
+                        or (b.data.itemMods and b.data.itemMods.Exclusive and b.data.itemMods.Exclusive[modId])
+                    if modData and type(modData[1]) == "string" and modData[1] ~= "" then
+                        local blocked = (rarity == "MAGIC" and modData.group and occupiedGroups[modData.group])
+                            or (rarity == "RARE" and modData.group and fracturedGroups[modData.group])
+                        if not blocked then
+                            candidates[#candidates + 1] = { ess = ess, modId = modId, modData = modData }
+                        end
+                    end
+                end
+            end
+        end
+    end
+    table.sort(candidates, function(a, c)
+        if (a.ess.tierLevel or 0) ~= (c.ess.tierLevel or 0) then
+            return (a.ess.tierLevel or 0) > (c.ess.tierLevel or 0)
+        end
+        return (a.ess.name or "") < (c.ess.name or "")
+    end)
+
+    for _, cand in ipairs(candidates) do
+        if (os.clock() - tClockStart) >= budgetSec then break end
+        local expanded = expand_essence_placeholder(cand.modId, cand.modData, item)
+        local addD, addE, addS = 0, 0, 0
+        local dispText = mod_text_display(cand.modData)
+        if expanded then
+            local sumD, sumE, sumS = 0, 0, 0
+            local nExp = 0
+            for _, linesArr in ipairs(expanded) do
+                local pe = get_parsed_craft_mod(cand.modId .. "#" .. table.concat(linesArr, "|"), cand.modData, linesArr)
+                local d, e, s = evaluator.evalParsed(pe)
+                sumD = sumD + d; sumE = sumE + e; sumS = sumS + s
+                nExp = nExp + 1
+            end
+            if nExp > 0 then
+                addD, addE, addS = sumD / nExp, sumE / nExp, sumS / nExp
+                if #expanded == 1 then dispText = expanded[1][1] end
+            end
+        else
+            local pe = get_parsed_craft_mod(cand.modId, cand.modData)
+            addD, addE, addS = evaluator.evalParsed(pe)
+        end
+
+        local netD = addD + ((rarity == "RARE") and avgRemD or 0)
+        local netE = addE + ((rarity == "RARE") and avgRemE or 0)
+        local netS = addS + ((rarity == "RARE") and avgRemS or 0)
+        out[#out + 1] = {
+            name = cand.ess.name,
+            essenceType = cand.ess.type or "",
+            tierLevel = safe_u32(cand.ess.tierLevel),
+            modId = cand.modId,
+            modText = dispText,
+            kind = cand.modData.type or "Explicit",
+            addDpsPct = round_n(addD, 2),
+            addEhpPct = round_n(addE, 2),
+            evDpsPct = round_n(netD, 2),
+            evEhpPct = round_n(netE, 2),
+            evScore = round_n(netS, 2),
+            deterministic = (rarity == "MAGIC"),
+        }
+    end
+
+    table.sort(out, function(a, c)
+        if a.evScore ~= c.evScore then return a.evScore > c.evScore end
+        return a.name < c.name
+    end)
+
+    for k = 1, math.min(2, #out) do
+        local e = out[k]
+        if e.evScore > 0.05 then
+            bestActions[#bestActions + 1] = {
+                id = "essence_" .. e.name:lower():gsub("[^a-z0-9]+", "_"),
+                name = e.name,
+                category = "essence",
+                currencyItems = { e.name },
+                minLevel = e.tierLevel,
+                poolSize = 1,
+                evDpsPct = e.evDpsPct,
+                evEhpPct = e.evEhpPct,
+                evScore = e.evScore,
+                hitChancePct = (e.evScore >= 1.0) and 100.0 or 0.0,
+                bigHitChancePct = (e.evScore >= 3.0) and 100.0 or 0.0,
+                brickWarning = (rarity == "RARE" and (avgRemD < -3.0 or avgRemE < -3.0)),
+                warning = (rarity == "RARE") and "Removes 1 random non-fractured modifier" or nil,
+                topHits = {
+                    {
+                        group = e.essenceType,
+                        modId = e.modId,
+                        kind = e.kind,
+                        text = e.modText,
+                        level = e.tierLevel,
+                        deltaDpsPct = e.addDpsPct,
+                        deltaEhpPct = e.addEhpPct,
+                        deltaScore = e.evScore,
+                        oddsPct = 100.0,
+                    },
+                },
+            }
+        end
+    end
+    return out, bestActions
+end
+
+local function compute_emotions_full(b, item, occupiedGroups, evaluator, tClockStart, budgetSec, openPrefixes, openSuffixes, effectiveIlvl)
+    local out = {}
+    local bestActions = {}
+    if not b.data or not b.data.emotions or not b.data.itemMods or not b.data.itemMods.Jewel then
+        return out, bestActions
+    end
+    local availP = openPrefixes or 0
+    local availS = openSuffixes or 0
+    if (availP + availS) <= 0 then return out, bestActions end
+    local ilvlCap = effectiveIlvl or 100
+    local radiusJewel = not not (item.base.subType and item.base.subType:match("Radius"))
+    local baseColour = nil
+    for _, col in ipairs({ "Ruby", "Emerald", "Sapphire", "Diamond" }) do
+        if item.baseName and item.baseName:match(col) then
+            baseColour = col
+            break
+        end
+    end
+    if not baseColour then return out, bestActions end
+
+    local list = {}
+    for _, emo in pairs(b.data.emotions) do
+        if type(emo) == "table" and emo.radiusJewel == radiusJewel and safe_u32(emo.tierLevel) <= ilvlCap then
+            for kind, modId in pairs((emo.mods and emo.mods[baseColour]) or {}) do
+                local slotOpen = (kind == "Prefix" and availP > 0) or (kind == "Suffix" and availS > 0)
+                local modData = slotOpen and b.data.itemMods.Jewel[modId] or nil
+                if modData and safe_u32(modData.level) <= ilvlCap and (not modData.group or not occupiedGroups[modData.group]) then
+                    list[#list + 1] = { emo = emo, kind = kind, modId = modId, modData = modData }
+                end
+            end
+        end
+    end
+    table.sort(list, function(a, c) return (a.emo.name or "") < (c.emo.name or "") end)
+
+    for _, itemE in ipairs(list) do
+        if (os.clock() - tClockStart) >= budgetSec then break end
+        local pe = get_parsed_craft_mod(itemE.modId, itemE.modData)
+        local d, e, s = evaluator.evalParsed(pe)
+        out[#out + 1] = {
+            name = itemE.emo.name,
+            kind = itemE.kind,
+            tierLevel = safe_u32(itemE.emo.tierLevel),
+            modId = itemE.modId,
+            modText = mod_text_display(itemE.modData),
+            deltaDpsPct = round_n(d, 2),
+            deltaEhpPct = round_n(e, 2),
+            deltaScore = round_n(s, 2),
+        }
+    end
+    table.sort(out, function(a, c)
+        if a.deltaScore ~= c.deltaScore then return a.deltaScore > c.deltaScore end
+        return a.name < c.name
+    end)
+    if out[1] and out[1].deltaScore > 0.05 then
+        local top = out[1]
+        bestActions[#bestActions + 1] = {
+            id = "emotion_" .. top.name:lower():gsub("[^a-z0-9]+", "_"),
+            name = top.name,
+            category = "emotion",
+            currencyItems = { top.name },
+            minLevel = top.tierLevel,
+            poolSize = 1,
+            evDpsPct = top.deltaDpsPct,
+            evEhpPct = top.deltaEhpPct,
+            evScore = top.deltaScore,
+            hitChancePct = (top.deltaScore >= 1.0) and 100.0 or 0.0,
+            bigHitChancePct = (top.deltaScore >= 3.0) and 100.0 or 0.0,
+            brickWarning = false,
+            warning = nil,
+            topHits = {
+                {
+                    group = "Emotion",
+                    modId = top.modId,
+                    kind = top.kind,
+                    text = top.modText,
+                    level = top.tierLevel,
+                    deltaDpsPct = top.deltaDpsPct,
+                    deltaEhpPct = top.deltaEhpPct,
+                    deltaScore = top.deltaScore,
+                    oddsPct = 100.0,
+                },
+            },
+        }
+    end
+    return out, bestActions
+end
+
+local function serialize_craft_group(grp, totalPoolWeight)
+    local tiersOut = {}
+    for _, t in ipairs(grp.tiers) do
+        local odds = (totalPoolWeight > 0) and round_n((t.weight / totalPoolWeight) * 100.0, 2) or 0
+        tiersOut[#tiersOut + 1] = {
+            modId = t.modId,
+            affix = t.affix,
+            text = t.text,
+            level = t.level,
+            tierRank = t.tierRank,
+            totalTiers = t.totalTiers,
+            weight = round_n(t.weight, 2),
+            weightEstimated = t.weightEstimated == true,
+            oddsPct = odds,
+            deltaDpsPct = t.deltaDpsPct,
+            deltaEhpPct = t.deltaEhpPct,
+            deltaBossDpsPct = t.deltaBossDpsPct,
+            deltaScore = t.deltaScore,
+            modTags = t.modTags,
+        }
+    end
+    return {
+        group = grp.group,
+        kind = grp.kind,
+        pool = grp.pool,
+        label = grp.label,
+        topModId = grp.topModId,
+        topText = grp.topText,
+        topLevel = grp.topLevel,
+        topTierRank = grp.topTierRank,
+        totalBaseTiers = grp.totalBaseTiers,
+        eligibleTierCount = grp.eligibleTierCount,
+        groupWeight = round_n(grp.groupWeight or 0, 2),
+        oddsPct = (totalPoolWeight > 0) and round_n(((grp.groupWeight or 0) / totalPoolWeight) * 100.0, 2) or 0,
+        maxDeltaDpsPct = round_n(grp.maxDeltaDpsPct or 0, 2),
+        maxDeltaEhpPct = round_n(grp.maxDeltaEhpPct or 0, 2),
+        maxDeltaBossDpsPct = grp.maxDeltaBossDpsPct,
+        maxDeltaScore = round_n(grp.maxDeltaScore or 0, 2),
+        homogenisingMatch = grp.homogenisingMatch == true,
+        canExalt = grp.canExalt == true,
+        modTags = grp.modTags,
+        lordTag = grp.lordTag,
+        bloodvial = grp.bloodvial,
+        tiers = tiersOut,
+    }
+end
+
+function ARC_BRIDGE.analyze_craft(req)
+    local t0 = GetTime()
+    local tClockStart = os.clock()
+    req = type(req) == "table" and req or {}
+    local rawText = opt_str(req.rawText)
+    if not rawText then
+        return { ok = false, craftable = false, error = "Empty item text" }
+    end
+    local mode = (opt_str(req.mode) or "quick"):lower()
+    if mode ~= "full" then mode = "quick" end
+    local budgetSec = (mode == "full") and 0.150 or 0.065
+
+    local b = __mainObject__.main.modes["BUILD"]
+    if not b then
+        return { ok = false, craftable = false, error = "PoB2 build state not initialized" }
+    end
+    if not ARC_BRIDGE.state.calcFunc then
+        refresh_warm_calculators()
+    end
+
+    local okParse, item = pcall(function() return new("Item"):Item(rawText) end)
+    if not okParse or not item or not item.base then
+        return { ok = false, craftable = false, error = "Unable to parse PoE 2 item text" }
+    end
+
+    local rarity = (item.rarity or "NORMAL"):upper()
+    local baseName = item.baseName or ""
+    local baseType = (item.base and item.base.type) or item.type or ""
+    local subType = (item.base and item.base.subType) or ""
+    local itemLevel = safe_u32(item.itemLevel)
+    local effectiveIlvl = (itemLevel > 0) and itemLevel or 1
+    local corrupted = (item.corrupted == true)
+    local doubleCorrupted = (item.doubleCorrupted == true)
+    local sanctified = (item.sanctified == true)
+    local mirrored = (item.mirrored == true)
+    local desecrated = (item.desecrated == true)
+
+    local slotName, useSyntheticJewel = resolve_craft_slot(b, item, req.slotName)
+    local weightsOverlay = load_craft_weights_overlay(false)
+
+    -- Stage 0: Resolve existing explicit affixes across all 4 tables
+    local existingMods, unrevP, unrevS, inferredAffixes = resolve_existing_affixes(b, item, rawText, effectiveIlvl)
+    local hasUnrevealedDesecrated = (unrevP + unrevS) > 0
+    if hasUnrevealedDesecrated then desecrated = true end
+
+    local hasFractured = false
+    local hasBloodmarked = false
+    local prefixCount = unrevP
+    local suffixCount = unrevS
+    local occupiedGroups = {}
+    local existingModTagsSet = {}
+    local existingModTagsList = {}
+    local effectiveTags = {}
+    local lockoutTagsSet = {}
+    local lockoutTagsList = {}
+
+    for k, v in pairs(item.base.tags or {}) do
+        -- v7.0.9: Strip Breach Genesis Tree tags (`genesis_tree_*`) from normal orb crafting pools
+        -- so normal Rings/Belts never report Genesis Tree caster/minion mods (+1 Spell on Ring, flat ES on Belt)!
+        if v and not (type(k) == "string" and k:match("^genesis_tree_")) then
+            effectiveTags[k] = true
+            if type(k) == "string" and k:match("^no_") then
+                lockoutTagsSet[k] = true
+            end
+        end
+    end
+
+    for _, em in ipairs(existingMods) do
+        if em.fractured then hasFractured = true end
+        if em.bloodmarked then hasBloodmarked = true; hasFractured = true end
+        if em.desecrated then desecrated = true end
+        if em.kind == "Prefix" then prefixCount = prefixCount + 1
+        elseif em.kind == "Suffix" then suffixCount = suffixCount + 1 end
+        if em.group ~= "" then occupiedGroups[em.group] = true end
+        for _, mt in ipairs(em.modTags or {}) do
+            if not CRAFT_NON_HOMOG_TAGS[mt] and not existingModTagsSet[mt] then
+                existingModTagsSet[mt] = true
+                existingModTagsList[#existingModTagsList + 1] = mt
+            end
+        end
+        -- CRITICAL CASTER LOCKOUT: merge mod.tags (e.g. no_fire_spell_mods) into effectiveTags!
+        for _, gt in ipairs(em.grantedTags or {}) do
+            effectiveTags[gt] = true
+            if gt:match("^no_") then
+                lockoutTagsSet[gt] = true
+            end
+        end
+    end
+    table.sort(existingModTagsList)
+    for lt in pairs(lockoutTagsSet) do lockoutTagsList[#lockoutTagsList + 1] = lt end
+    table.sort(lockoutTagsList)
+
+    -- Determine max Prefixes / Suffixes
+    local isFlaskOrCharm = (baseType == "Flask" or baseType == "Charm")
+    local isJewel = (baseType == "Jewel")
+    local maxPrefixes, maxSuffixes = 3, 3
+    if isFlaskOrCharm or rarity == "MAGIC" then
+        maxPrefixes, maxSuffixes = 1, 1
+    elseif isJewel then
+        maxPrefixes, maxSuffixes = 2, 2
+    end
+
+    local openPrefixes = math.max(0, maxPrefixes - prefixCount)
+    local openSuffixes = math.max(0, maxSuffixes - suffixCount)
+    if rarity == "UNIQUE" or rarity == "RELIC" then
+        openPrefixes, openSuffixes = 0, 0
+    end
+
+    -- Edge-case lock checks
+    local craftable = true
+    local lockReason = nil
+    if mirrored then
+        craftable = false
+        lockReason = "Mirrored — item cannot be modified"
+    elseif sanctified then
+        craftable = false
+        lockReason = "Sanctified — all crafting and corruption locked"
+    elseif corrupted or doubleCorrupted then
+        craftable = false
+        lockReason = doubleCorrupted
+            and "Twice Corrupted — standard crafting locked (corrupted socketed runes only)"
+            or "Corrupted — standard crafting locked (corrupted socketed runes only)"
+    elseif rarity == "UNIQUE" or rarity == "RELIC" then
+        craftable = false
+        lockReason = "Unique item — standard affix crafting locked (Vaal Corruption outcomes available)"
+    end
+
+    -- Clone hovered item ONCE for in-place BuildModList() simulation
+    local simItem = item
+    local origItemState = {
+        spiritValue = simItem.spiritValue,
+        charmLimit = simItem.charmLimit,
+        quality = simItem.quality,
+        craftedQuality = simItem.craftedQuality,
+    }
+
+    local baseOut = nil
+    if ARC_BRIDGE.state.calcFunc then
+        if useSyntheticJewel then
+            local node = { id = 9999999, type = "Normal", allocMode = 0, modList = simItem.modList or {} }
+            local okB, bo = pcall(ARC_BRIDGE.state.calcFunc, { addNodes = { [node] = true } }, false)
+            if okB then baseOut = bo end
+        elseif slotName then
+            -- Seed calcFunc's reusable fastEnv for this (slotName, simItem) with full items+skills+EHP once!
+            -- Keep nodeAlloc = false on seed so fastEnv.grantedPassives wipes cleanly (prevents anointed Amulet leaks!).
+            local seedOpts = { nodeAlloc = false, requirementsItems = false, requirementsGems = true, skills = false, skipEHP = false }
+            local okB, bo = pcall(ARC_BRIDGE.state.calcFunc, { repSlotName = slotName, repItem = simItem }, false, seedOpts)
+            if okB then baseOut = bo end
+        end
+    end
+    baseOut = baseOut or ARC_BRIDGE.state.calcBase or {}
+    local baseM = extract_output_metrics(baseOut, false)
+    -- Keep unrounded baseDps & baseEhp matching score_output(out) so unchanged stats yield exact 0.00% (zero rounding jitter!)
+    local baseDps = safe_num(baseOut.CombinedDPS, safe_num(baseOut.TotalDPS, 0))
+    if baseDps <= 0 then baseDps = safe_num(baseOut.TotalDPS, 0) end
+    local baseEhp = safe_max_hit(baseOut.TotalEHP)
+
+    local bossRepSlot, shouldEvalBoss = nil, false
+    if slotName then
+        bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex)
+    end
+    local evaluator = make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState)
+
+    -- Serialize clean existingMods output
+    local existingModsOut = {}
+    for _, em in ipairs(existingMods) do
+        existingModsOut[#existingModsOut + 1] = {
+            kind = em.kind,
+            modId = em.modId,
+            affix = em.affix,
+            text = em.text,
+            group = em.group,
+            level = em.level,
+            tier = em.tier,
+            sourceTable = em.sourceTable,
+            fractured = em.fractured,
+            desecrated = em.desecrated,
+            bloodmarked = em.bloodmarked,
+            inferred = em.inferred,
+            modTags = em.modTags,
+            grantedTags = em.grantedTags,
+        }
+    end
+
+    -- Helper for Vaal Corrupted implicit outcomes (used by Uniques AND full mode)
+    local corruptedPoolOut = {}
+    local budgetCapped = false
+    local evaluatedGroupsCount = 0
+
+    local function build_corrupted_outcomes(evalImpact)
+        if corrupted or sanctified or mirrored or isFlaskOrCharm then return {} end
+        local cGroups = collect_pool_groups(item, b.data.itemMods.Corruption, "corrupted", effectiveTags, {}, 999, nil, existingModTagsSet, nil)
+        apply_pool_weights(cGroups, weightsOverlay)
+        local cTotalW = 0
+        for _, g in ipairs(cGroups) do cTotalW = cTotalW + (g.groupWeight or 0) end
+        if evalImpact then
+            local tCorrStart = os.clock()
+            local corrBudgetSec = 0.035
+            local minCorrGuaranteed = math.min(4, #cGroups)
+            local corrEvalCount = 0
+            for _, g in ipairs(cGroups) do
+                if corrEvalCount >= minCorrGuaranteed and (os.clock() - tCorrStart) >= corrBudgetSec then
+                    budgetCapped = true
+                    break
+                end
+                evaluate_group_tiers(g, evaluator, baseM, tCorrStart, corrBudgetSec)
+                evaluatedGroupsCount = evaluatedGroupsCount + 1
+                corrEvalCount = corrEvalCount + 1
+            end
+        end
+        table.sort(cGroups, function(a, c)
+            if (a.maxDeltaScore or 0) ~= (c.maxDeltaScore or 0) then
+                return (a.maxDeltaScore or 0) > (c.maxDeltaScore or 0)
+            end
+            return a.topText < c.topText
+        end)
+        local res = {}
+        for _, g in ipairs(cGroups) do
+            res[#res + 1] = serialize_craft_group(g, cTotalW)
+        end
+        return res
+    end
+
+    -- Early return for locked / Unique items (zero wasted work, clean metadata!)
+    if not craftable then
+        if (rarity == "UNIQUE" or rarity == "RELIC") and not corrupted and not sanctified and not mirrored then
+            corruptedPoolOut = build_corrupted_outcomes(mode == "full")
+        end
+        return {
+            ok = true,
+            mode = mode,
+            craftable = false,
+            lockReason = lockReason,
+            slotName = slotName,
+            baseName = baseName,
+            baseType = baseType,
+            subType = subType,
+            rarity = rarity,
+            itemLevel = itemLevel,
+            corrupted = corrupted,
+            doubleCorrupted = doubleCorrupted,
+            sanctified = sanctified,
+            mirrored = mirrored,
+            desecrated = desecrated,
+            hasUnrevealedDesecrated = hasUnrevealedDesecrated,
+            hasFractured = hasFractured,
+            hasBloodmarked = hasBloodmarked,
+            inferredAffixes = inferredAffixes,
+            maxPrefixes = maxPrefixes,
+            maxSuffixes = maxSuffixes,
+            prefixCount = prefixCount,
+            suffixCount = suffixCount,
+            openPrefixes = openPrefixes,
+            openSuffixes = openSuffixes,
+            existingModTags = existingModTagsList,
+            lockoutTags = lockoutTagsList,
+            existingMods = existingModsOut,
+            whittlingTarget = nil,
+            ilvlBreakpoints = {},
+            weightMode = (weightsOverlay.count > 0) and "weighted" or "estimated_pool",
+            weightSource = weightsOverlay.source,
+            budgetCapped = budgetCapped,
+            evaluatedGroups = evaluatedGroupsCount,
+            baseDps = round_n(baseDps, 1),
+            baseEhp = round_n(baseEhp, 1),
+            actions = {},
+            groups = {},
+            essences = {},
+            bloodvials = {},
+            emotions = {},
+            corruptedPool = corruptedPoolOut,
+            elapsedMs = safe_u32(GetTime() - t0),
+            cached = false,
+        }
+    end
+
+    -- Compute ilvl breakpoints (top 5 unlocks in (ilvl, ilvl+4])
+    local ilvlBreakpoints = compute_ilvl_breakpoints(item, effectiveTags, occupiedGroups, itemLevel)
+
+    -- Determine Omen of Whittling target (lowest-level non-fractured, non-bloodmarked explicit mod on Rare)
+    local whittlingTarget = nil
+    local whittlingTargetOut = nil
+    if rarity == "RARE" then
+        local minLvl = 1e9
+        local tied = {}
+        for _, em in ipairs(existingMods) do
+            if not em.fractured and not em.bloodmarked then
+                local ml = safe_u32(em.level)
+                if ml < minLvl then
+                    minLvl = ml
+                    tied = { em }
+                elseif ml == minLvl then
+                    tied[#tied + 1] = em
+                end
+            end
+        end
+        if #tied > 0 then
+            local remDSum, remESum, remSSum = 0, 0, 0
+            local evalCnt = 0
+            local whittleGroupsSet = {}
+            local whittleKindsSet = {}
+            local tiedCandidates = {}
+            local remByMod = {}
+            for _, tm in ipairs(tied) do
+                local d, e, s = evaluator.evalDisabled(tm.simLineIndices)
+                remDSum = remDSum + d
+                remESum = remESum + e
+                remSSum = remSSum + s
+                evalCnt = evalCnt + 1
+                if tm.group and tm.group ~= "" then whittleGroupsSet[tm.group] = true end
+                if tm.kind and tm.kind ~= "" then whittleKindsSet[tm.kind] = true end
+                remByMod[tm] = { d = d, e = e, s = s }
+                tiedCandidates[#tiedCandidates + 1] = {
+                    mod = tm,
+                    kind = tm.kind,
+                    group = tm.group,
+                    remD = d,
+                    remE = e,
+                    remS = s,
+                }
+            end
+            local avgRemD = (evalCnt > 0) and (remDSum / evalCnt) or 0
+            local avgRemE = (evalCnt > 0) and (remESum / evalCnt) or 0
+            local avgRemS = (evalCnt > 0) and (remSSum / evalCnt) or 0
+            local dpsLoss = math.max(0, -avgRemD)
+            local ehpLoss = math.max(0, -avgRemE)
+            local scoreLoss = math.max(0, -avgRemS)
+            local brick = (dpsLoss > 3.0) or (ehpLoss > 3.0)
+            local primaryT = tied[1]
+            local brickReason = nil
+            if brick then
+                if #tied > 1 then
+                    brickReason = string.format("Erasing '%s' loses %.1f%% DPS / %.1f%% eHP (tied across %d lowest-level mods)", primaryT.text, dpsLoss, ehpLoss, #tied)
+                else
+                    brickReason = string.format("Erasing '%s' loses %.1f%% DPS / %.1f%% eHP", primaryT.text, dpsLoss, ehpLoss)
+                end
+            elseif #tied > 1 then
+                brickReason = string.format("Randomly targets '%s' (tied across %d lowest-level mods)", primaryT.text, #tied)
+            end
+            whittlingTarget = {
+                _refMod = primaryT,
+                _remD = avgRemD,
+                _remE = avgRemE,
+                _remS = avgRemS,
+                _remByMod = remByMod,
+                kind = primaryT.kind,
+                group = primaryT.group,
+                groupsSet = whittleGroupsSet,
+                kindsSet = whittleKindsSet,
+                tiedCandidates = tiedCandidates,
+                brickWarning = brick,
+                brickReason = brickReason,
+            }
+            whittlingTargetOut = {
+                modId = primaryT.modId,
+                name = (primaryT.affix ~= "" and primaryT.affix) or primaryT.text,
+                text = primaryT.text,
+                kind = primaryT.kind,
+                level = primaryT.level,
+                group = primaryT.group,
+                dpsLossPct = round_n(dpsLoss, 2),
+                ehpLossPct = round_n(ehpLoss, 2),
+                scoreLoss = round_n(scoreLoss, 2),
+                brickWarning = brick,
+                brickReason = brickReason,
+                tiedCount = #tied,
+            }
+        end
+    end
+
+    -- Stage 1: Build normal rollable groups (Respecting open P/S, Regal expansion, & Whittling replacement including mixed-kind ties!)
+    local postWhittleOpenP = openPrefixes + ((whittlingTarget and whittlingTarget.kindsSet and whittlingTarget.kindsSet["Prefix"]) and 1 or 0)
+    local postWhittleOpenS = openSuffixes + ((whittlingTarget and whittlingTarget.kindsSet and whittlingTarget.kindsSet["Suffix"]) and 1 or 0)
+    local canRegal = (rarity == "MAGIC" and not isFlaskOrCharm)
+
+    local rawNormalGroups = collect_pool_groups(
+        item,
+        item.affixes,
+        "normal",
+        effectiveTags,
+        occupiedGroups,
+        effectiveIlvl,
+        whittlingTarget and whittlingTarget.groupsSet or nil,
+        existingModTagsSet,
+        nil
+    )
+
+    local normalGroups = {}
+    for _, grp in ipairs(rawNormalGroups) do
+        local canExalt = (not grp.whittleOnly) and (
+            (grp.kind == "Prefix" and openPrefixes > 0)
+            or (grp.kind == "Suffix" and openSuffixes > 0)
+        )
+        local canWhittle = (whittlingTarget ~= nil) and (
+            (grp.kind == "Prefix" and postWhittleOpenP > 0)
+            or (grp.kind == "Suffix" and postWhittleOpenS > 0)
+        )
+        local canUseRegal = canRegal and (not grp.whittleOnly)
+        if canExalt or canWhittle or canUseRegal then
+            grp.canExalt = canExalt
+            grp.canWhittle = canWhittle
+            grp.canRegal = canUseRegal
+            grp._prio = group_priority_score(grp)
+            normalGroups[#normalGroups + 1] = grp
+        end
+    end
+
+    table.sort(normalGroups, function(a, c)
+        if a._prio ~= c._prio then return a._prio > c._prio end
+        return a.group < c.group
+    end)
+
+    local weightMode = apply_pool_weights(normalGroups, weightsOverlay)
+
+    -- Evaluate normal groups with direct PoB2 calcFunc + wall-clock budget slices
+    -- Measure eval budget from Stage 1 start (never starve normalGroups if Stage 0 warmed caches!)
+    -- and always guarantee at least min(16, #normalGroups) groups evaluated so slow CPUs never emit 0% EV.
+    local tEvalStart = os.clock()
+    local normalBudgetSec = (mode == "full") and 0.140 or 0.085
+    local minGuaranteedGroups = math.min(#normalGroups, 16)
+    local normalBudgetCapped = false
+    for _, grp in ipairs(normalGroups) do
+        if evaluatedGroupsCount >= minGuaranteedGroups and (os.clock() - tEvalStart) >= normalBudgetSec then
+            budgetCapped = true
+            normalBudgetCapped = true
+            break
+        end
+        evaluate_group_tiers(grp, evaluator, baseM, tEvalStart, normalBudgetSec)
+        evaluatedGroupsCount = evaluatedGroupsCount + 1
+    end
+
+    -- Collect Desecrated-exclusive pool (ModVeiled.lua) when eligible
+    local canDesecrate = (not isFlaskOrCharm)
+        and (rarity == "RARE")
+        and (not desecrated or hasUnrevealedDesecrated)
+        and (hasUnrevealedDesecrated or (openPrefixes + openSuffixes) >= 1)
+    local desecratedGroups = {}
+    if canDesecrate and b.data.itemMods and b.data.itemMods.Desecrated then
+        local allowP = (hasUnrevealedDesecrated and unrevP > 0) or (not hasUnrevealedDesecrated and openPrefixes > 0)
+        local allowS = (hasUnrevealedDesecrated and unrevS > 0) or (not hasUnrevealedDesecrated and openSuffixes > 0)
+        local rawDes = collect_pool_groups(
+            item,
+            b.data.itemMods.Desecrated,
+            "desecrated",
+            effectiveTags,
+            occupiedGroups,
+            effectiveIlvl,
+            nil,
+            existingModTagsSet,
+            function(_, mod)
+                if mod.type == "Prefix" then return allowP end
+                if mod.type == "Suffix" then return allowS end
+                return false
+            end
+        )
+        local dm = apply_pool_weights(rawDes, weightsOverlay)
+        if dm == "weighted" then weightMode = "weighted" end
+        table.sort(rawDes, function(a, c)
+            local pa, pc = group_priority_score(a), group_priority_score(c)
+            if pa ~= pc then return pa > pc end
+            return a.group < c.group
+        end)
+        -- Promote top group for each present Lord tag so Lord Omens (Liege/Sovereign/Blackblooded) always get evaluated!
+        local desEvalOrder = {}
+        local pickedDes = {}
+        for _, lordName in ipairs({ "Amanamu", "Ulaman", "Kurgal" }) do
+            for idxR, grp in ipairs(rawDes) do
+                if not pickedDes[idxR] and grp.lordTag == lordName then
+                    desEvalOrder[#desEvalOrder + 1] = grp
+                    pickedDes[idxR] = true
+                    break
+                end
+            end
+        end
+        for idxR, grp in ipairs(rawDes) do
+            if not pickedDes[idxR] then
+                desEvalOrder[#desEvalOrder + 1] = grp
+            end
+        end
+        local tDesStart = os.clock()
+        local desBudgetSec = (mode == "full") and 0.075 or 0.045
+        local maxDesEval = (mode == "full") and math.min(12, #desEvalOrder) or math.min(6, #desEvalOrder)
+        local minDesGuaranteed = math.min(4, #desEvalOrder)
+        for idxD, grp in ipairs(desEvalOrder) do
+            grp.canExalt = false
+            if idxD <= minDesGuaranteed or (idxD <= maxDesEval and (os.clock() - tDesStart) < desBudgetSec) then
+                evaluate_group_tiers(grp, evaluator, baseM, tDesStart, desBudgetSec)
+                evaluatedGroupsCount = evaluatedGroupsCount + 1
+            else
+                budgetCapped = true
+            end
+            desecratedGroups[#desecratedGroups + 1] = grp
+        end
+    end
+
+    -- Boss DPS delta on Top 5 winning normal groups (computed lazily ONLY when budget permits!)
+    if ARC_BRIDGE.state.bossProfile and shouldEvalBoss and bossRepSlot and slotName and not useSyntheticJewel and (os.clock() - tClockStart) < (budgetSec - 0.018) then
+        local bBase = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
+        local baseBossDps = bBase and bBase.dps or nil
+        if baseBossDps and baseBossDps > 0.001 then
+            local ranked = {}
+            for _, g in ipairs(normalGroups) do
+                if g._evaluated then ranked[#ranked + 1] = g end
+            end
+            table.sort(ranked, function(a, c) return (a.maxDeltaScore or 0) > (c.maxDeltaScore or 0) end)
+            local bossLimit = (mode == "full") and 5 or 3
+            for k = 1, math.min(bossLimit, #ranked) do
+                if (os.clock() - tClockStart) >= budgetSec then break end
+                local g = ranked[k]
+                local topTier = g.tiers[#g.tiers]
+                local pt = get_parsed_craft_mod(topTier.modId, topTier._modData)
+                local bPct = evaluator.evalBoss(pt, bossRepSlot, baseBossDps)
+                if bPct ~= nil then
+                    g.maxDeltaBossDpsPct = round_n(bPct, 2)
+                    topTier.deltaBossDpsPct = g.maxDeltaBossDpsPct
+                end
+            end
+        end
+    end
+
+    -- Stage 2: Closed-form Craft Action EV (<2ms!)
+    local actions = {}
+    local exaltTiers = {}
+    local prefixExaltTiers = {}
+    local suffixExaltTiers = {}
+    local homogTiers = {}
+    local whittleTiers = {}
+    local regalTiers = {}
+    local totalNormalExaltWeight = 0
+    local totalRegalWeight = 0
+    local totalWhittleWeight = 0
+
+    for _, grp in ipairs(normalGroups) do
+        if grp.canExalt then
+            totalNormalExaltWeight = totalNormalExaltWeight + (grp.groupWeight or 0)
+        end
+        if grp.canRegal then
+            totalRegalWeight = totalRegalWeight + (grp.groupWeight or 0)
+        end
+        if grp.canWhittle then
+            totalWhittleWeight = totalWhittleWeight + (grp.groupWeight or 0)
+        end
+        -- When budgetCapped on normalGroups, exclude unevaluated 0-delta groups from EV pools
+        -- so they never artificially dilute expected value!
+        if (not normalBudgetCapped) or grp._evaluated then
+            for _, t in ipairs(grp.tiers) do
+                if grp.canExalt then
+                    exaltTiers[#exaltTiers + 1] = t
+                    if grp.kind == "Prefix" then prefixExaltTiers[#prefixExaltTiers + 1] = t
+                    elseif grp.kind == "Suffix" then suffixExaltTiers[#suffixExaltTiers + 1] = t end
+                    if grp.homogenisingMatch then homogTiers[#homogTiers + 1] = t end
+                end
+                if grp.canWhittle then
+                    whittleTiers[#whittleTiers + 1] = t
+                end
+                if grp.canRegal then
+                    regalTiers[#regalTiers + 1] = t
+                end
+            end
+        end
+    end
+
+    local function push_action(act)
+        if act then actions[#actions + 1] = act end
+    end
+
+    -- Exact Whittling replacement EV averaging uniformly (1 / #tied) across every tied lowest-level candidate
+    local function eval_whittling_ev(id, name, currencyItems, minLevel)
+        if not whittlingTarget or not whittlingTarget.tiedCandidates or #whittlingTarget.tiedCandidates == 0 then
+            return nil
+        end
+        local cands = whittlingTarget.tiedCandidates
+        local nValid = 0
+        local sumEvD, sumEvE, sumEvS = 0.0, 0.0, 0.0
+        local sumHitP, sumBigP = 0.0, 0.0
+        local unionTiers = {}
+        local unionWeight = 0.0
+        local poolMax = 0
+
+        for _, cand in ipairs(cands) do
+            local cOpenP = openPrefixes + ((cand.kind == "Prefix") and 1 or 0)
+            local cOpenS = openSuffixes + ((cand.kind == "Suffix") and 1 or 0)
+            local bTiers = {}
+            local bTotW = 0.0
+            for _, grp in ipairs(normalGroups) do
+                if ((not normalBudgetCapped) or grp._evaluated) and grp.canWhittle then
+                    local kindOk = (grp.kind == "Prefix" and cOpenP > 0) or (grp.kind == "Suffix" and cOpenS > 0)
+                    local grpOk = (not grp.whittleOnly) or (grp.group == cand.group)
+                    if kindOk and grpOk then
+                        for _, t in ipairs(grp.tiers) do
+                            if t.level >= minLevel and t.weight > 0 then
+                                bTiers[#bTiers + 1] = t
+                                bTotW = bTotW + t.weight
+                            end
+                        end
+                    end
+                end
+            end
+            if #bTiers > 0 and bTotW > 0 then
+                local bD, bE, bS, bHitW, bBigW = 0.0, 0.0, 0.0, 0.0, 0.0
+                for _, t in ipairs(bTiers) do
+                    local w = t.weight
+                    local d = t.deltaDpsPct + cand.remD
+                    local e = t.deltaEhpPct + cand.remE
+                    local s = t.deltaScore + cand.remS
+                    bD = bD + w * d
+                    bE = bE + w * e
+                    bS = bS + w * s
+                    if s >= 1.0 then bHitW = bHitW + w end
+                    if s >= 3.0 then bBigW = bBigW + w end
+                    -- Store scaled tier contribution for aggregate topHits
+                    unionTiers[#unionTiers + 1] = {
+                        group = t.group,
+                        modId = t.modId,
+                        kind = t.kind,
+                        text = t.text,
+                        level = t.level,
+                        deltaDpsPct = d,
+                        deltaEhpPct = e,
+                        deltaScore = s,
+                        weight = w / bTotW,
+                    }
+                end
+                sumEvD = sumEvD + (bD / bTotW)
+                sumEvE = sumEvE + (bE / bTotW)
+                sumEvS = sumEvS + (bS / bTotW)
+                sumHitP = sumHitP + (bHitW / bTotW)
+                sumBigP = sumBigP + (bBigW / bTotW)
+                unionWeight = unionWeight + 1.0
+                if #bTiers > poolMax then poolMax = #bTiers end
+                nValid = nValid + 1
+            end
+        end
+
+        if nValid == 0 then return nil end
+        return {
+            id = id,
+            name = name,
+            category = "chaos",
+            currencyItems = currencyItems,
+            minLevel = minLevel,
+            poolSize = poolMax,
+            evDpsPct = round_n(sumEvD / nValid, 2),
+            evEhpPct = round_n(sumEvE / nValid, 2),
+            evScore = round_n(sumEvS / nValid, 2),
+            hitChancePct = round_n(math.max(0.0, math.min(100.0, (sumHitP / nValid) * 100.0)), 1),
+            bigHitChancePct = round_n(math.max(0.0, math.min(100.0, (sumBigP / nValid) * 100.0)), 1),
+            brickWarning = whittlingTarget.brickWarning == true,
+            warning = whittlingTarget.brickReason,
+            topHits = build_top_hits(unionTiers, unionWeight),
+        }
+    end
+
+    if rarity == "NORMAL" then
+        push_action(eval_single_draw_ev("transmute", "Orb of Transmutation", "magic", { "Orb of Transmutation" }, 1, exaltTiers))
+        if not isFlaskOrCharm then
+            local alch2 = eval_two_draw_ev("alchemy", "Orb of Alchemy (4 mods)", "magic", { "Orb of Alchemy" }, 1, exaltTiers, openPrefixes, openSuffixes)
+            if alch2 then
+                -- Alchemy rolls 4 mods (~2x 2-draw without-replacement baseline)
+                alch2.evDpsPct = round_n(alch2.evDpsPct * 1.85, 2)
+                alch2.evEhpPct = round_n(alch2.evEhpPct * 1.85, 2)
+                alch2.evScore = round_n(alch2.evScore * 1.85, 2)
+                -- Exact 4-mod hit odds analytically from single-draw probabilities: 1 - (1 - p1)^4
+                local hit1W, big1W, tot1W = 0.0, 0.0, 0.0
+                for _, t in ipairs(exaltTiers) do
+                    if t.level >= 1 and t.weight > 0 then
+                        tot1W = tot1W + t.weight
+                        if t.deltaScore >= 1.0 then hit1W = hit1W + t.weight end
+                        if t.deltaScore >= 3.0 then big1W = big1W + t.weight end
+                    end
+                end
+                if tot1W > 0 then
+                    local pHit1 = hit1W / tot1W
+                    local pBig1 = big1W / tot1W
+                    local pHit4 = 1.0 - ((1.0 - pHit1) ^ 4)
+                    local pBig4 = 1.0 - ((1.0 - pBig1) ^ 4)
+                    alch2.hitChancePct = round_n(math.max(alch2.hitChancePct, math.min(100.0, pHit4 * 100.0)), 1)
+                    alch2.bigHitChancePct = round_n(math.max(alch2.bigHitChancePct, math.min(100.0, pBig4 * 100.0)), 1)
+                end
+                push_action(alch2)
+            end
+        end
+    elseif rarity == "MAGIC" then
+        if (openPrefixes + openSuffixes) >= 1 then
+            push_action(eval_single_draw_ev("augment", "Orb of Augmentation", "magic", { "Orb of Augmentation" }, 1, exaltTiers))
+        end
+        if canRegal then
+            push_action(eval_single_draw_ev("regal", "Regal Orb", "magic", { "Regal Orb" }, 1, regalTiers))
+            push_action(eval_single_draw_ev("greater_regal", "Greater Regal Orb (ilvl 35+)", "magic", { "Greater Regal Orb" }, 35, regalTiers))
+            push_action(eval_single_draw_ev("perfect_regal", "Perfect Regal Orb (ilvl 50+)", "magic", { "Perfect Regal Orb" }, 50, regalTiers))
+        end
+    elseif rarity == "RARE" then
+        -- 1. Exalted / Greater Exalted / Perfect Exalted
+        if (openPrefixes + openSuffixes) >= 1 and not isFlaskOrCharm then
+            push_action(eval_single_draw_ev("exalt", "Exalted Orb", "exalt", { "Exalted Orb" }, 1, exaltTiers))
+            push_action(eval_single_draw_ev("greater_exalt", "Greater Exalted Orb (35+)", "exalt", { "Greater Exalted Orb" }, 35, exaltTiers))
+            push_action(eval_single_draw_ev("perfect_exalt", "Perfect Exalted Orb (50+)", "exalt", { "Perfect Exalted Orb" }, 50, exaltTiers))
+
+            -- 2. Omen + Exalt combos
+            if openPrefixes >= 1 then
+                push_action(eval_single_draw_ev("sinistral_exalt", "Sinistral Exaltation (Prefix)", "omen_exalt", { "Omen of Sinistral Exaltation", "Exalted Orb" }, 1, prefixExaltTiers))
+            end
+            if openSuffixes >= 1 then
+                push_action(eval_single_draw_ev("dextral_exalt", "Dextral Exaltation (Suffix)", "omen_exalt", { "Omen of Dextral Exaltation", "Exalted Orb" }, 1, suffixExaltTiers))
+            end
+            if #homogTiers > 0 then
+                push_action(eval_single_draw_ev("homogenising_exalt", "Homogenising Exaltation", "omen_exalt", { "Omen of Homogenising Exaltation", "Exalted Orb" }, 1, homogTiers))
+                push_action(eval_single_draw_ev("homog_greater_exalt", "Homogenising + Greater Exalt (35+)", "omen_exalt", { "Omen of Homogenising Exaltation", "Greater Exalted Orb" }, 35, homogTiers))
+            end
+            if (openPrefixes + openSuffixes) >= 2 then
+                push_action(eval_two_draw_ev("greater_exaltation_omen", "Omen of Greater Exaltation (2x)", "omen_exalt", { "Omen of Greater Exaltation", "Exalted Orb" }, 1, exaltTiers, openPrefixes, openSuffixes))
+            end
+        end
+
+        -- 3. Omen of Whittling + Chaos / Greater Chaos / Perfect Chaos (exact tie-averaged EV!)
+        if whittlingTarget and #whittleTiers > 0 then
+            push_action(eval_whittling_ev("whittling_chaos", "Omen of Whittling + Chaos Orb", { "Omen of Whittling", "Chaos Orb" }, 1))
+            push_action(eval_whittling_ev("whittling_greater_chaos", "Whittling + Greater Chaos (35+)", { "Omen of Whittling", "Greater Chaos Orb" }, 35))
+            push_action(eval_whittling_ev("whittling_perfect_chaos", "Whittling + Perfect Chaos (50+)", { "Omen of Whittling", "Perfect Chaos Orb" }, 50))
+        end
+
+        -- 4. Abyssal Bone Desecration (Exact 1-of-3 & 1-of-6 Order-Statistic EV!)
+        if canDesecrate then
+            local preservedBone, ancientBone, gnawedBone = select_bone_names(item)
+            local bonePool = {}
+            local allowP = (hasUnrevealedDesecrated and unrevP > 0) or (not hasUnrevealedDesecrated and openPrefixes > 0)
+            local allowS = (hasUnrevealedDesecrated and unrevS > 0) or (not hasUnrevealedDesecrated and openSuffixes > 0)
+            for _, grp in ipairs(normalGroups) do
+                if ((not normalBudgetCapped) or grp._evaluated) and not grp.whittleOnly and ((grp.kind == "Prefix" and allowP) or (grp.kind == "Suffix" and allowS)) then
+                    for _, t in ipairs(grp.tiers) do bonePool[#bonePool + 1] = t end
+                end
+            end
+            local amanamuPool, ulamanPool, kurgalPool = {}, {}, {}
+            for _, grp in ipairs(desecratedGroups) do
+                if grp._evaluated then
+                    for _, t in ipairs(grp.tiers) do
+                        bonePool[#bonePool + 1] = t
+                        if grp.lordTag == "Amanamu" then amanamuPool[#amanamuPool + 1] = t
+                        elseif grp.lordTag == "Ulaman" then ulamanPool[#ulamanPool + 1] = t
+                        elseif grp.lordTag == "Kurgal" then kurgalPool[#kurgalPool + 1] = t end
+                    end
+                end
+            end
+            local boneLabel = (gnawedBone and itemLevel > 0 and itemLevel <= 64) and gnawedBone or preservedBone
+            push_action(eval_order_stat_ev("preserved_bone", boneLabel .. " (1-of-3 Unveil)", "desecrate", { boneLabel }, 1, bonePool, 3))
+            if ancientBone then
+                push_action(eval_order_stat_ev("ancient_bone", ancientBone .. " (1-of-3, 40+)", "desecrate", { ancientBone }, 40, bonePool, 3))
+            end
+            push_action(eval_order_stat_ev("abyssal_echoes", "Abyssal Echoes + " .. boneLabel .. " (1-of-6)", "desecrate", { "Omen of Abyssal Echoes", boneLabel }, 1, bonePool, 6))
+            if #amanamuPool > 0 then
+                push_action(eval_order_stat_ev("omen_liege", "Omen of the Liege (Amanamu)", "desecrate", { "Omen of the Liege", boneLabel }, 1, amanamuPool, 3))
+            end
+            if #ulamanPool > 0 then
+                push_action(eval_order_stat_ev("omen_sovereign", "Omen of the Sovereign (Ulaman)", "desecrate", { "Omen of the Sovereign", boneLabel }, 1, ulamanPool, 3))
+            end
+            if #kurgalPool > 0 then
+                push_action(eval_order_stat_ev("omen_blackblooded", "Omen of the Blackblooded (Kurgal)", "desecrate", { "Omen of the Blackblooded", boneLabel }, 1, kurgalPool, 3))
+            end
+        end
+    end
+
+    -- Full mode additions: Essences, Bloodvials, Liquid Emotions, Vaal Corruption
+    local essencesOut = {}
+    local bloodvialsOut = {}
+    local emotionsOut = {}
+    local bloodmarkedGroups = {}
+
+    if mode == "full" then
+        -- Essences (dedicated slice up to 132ms so Essences are never starved by normal groups)
+        local essBudget = math.max(budgetSec - 0.018, (os.clock() - tClockStart) + 0.032)
+        if not isJewel and not isFlaskOrCharm then
+            local essList, essActs = compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, essBudget)
+            essencesOut = essList
+            for _, act in ipairs(essActs) do push_action(act) end
+        end
+
+        -- Bloodvials (ModBloodmarked.lua — only 3-9 suffixes per base, always evaluate cleanly!)
+        if rarity == "RARE" and openSuffixes >= 1 and not hasBloodmarked and not isJewel and not isFlaskOrCharm and b.data.itemMods and b.data.itemMods.Bloodmarked then
+            bloodmarkedGroups = collect_pool_groups(item, b.data.itemMods.Bloodmarked, "bloodmarked", effectiveTags, occupiedGroups, effectiveIlvl, nil, existingModTagsSet, nil)
+            apply_pool_weights(bloodmarkedGroups, weightsOverlay)
+            local bvBudget = math.max(budgetSec, (os.clock() - tClockStart) + 0.028)
+            local byVial = {}
+            for _, grp in ipairs(bloodmarkedGroups) do
+                if (os.clock() - tClockStart) < bvBudget then
+                    evaluate_group_tiers(grp, evaluator, baseM, tClockStart, bvBudget)
+                    evaluatedGroupsCount = evaluatedGroupsCount + 1
+                else
+                    budgetCapped = true
+                end
+                for _, mt in ipairs(grp.modTags or {}) do
+                    local vName = CRAFT_BLOODVIAL_BY_TAG[mt]
+                    if vName then
+                        byVial[vName] = byVial[vName] or {}
+                        for _, t in ipairs(grp.tiers) do
+                            byVial[vName][#byVial[vName] + 1] = t
+                        end
+                    end
+                end
+            end
+            local bestVialAct = nil
+            for vName, vTiers in pairs(byVial) do
+                local vAct = eval_single_draw_ev(
+                    "bloodvial_" .. vName:lower():gsub("[^a-z0-9]+", "_"),
+                    vName,
+                    "bloodvial",
+                    { vName },
+                    1,
+                    vTiers
+                )
+                if vAct then
+                    bloodvialsOut[#bloodvialsOut + 1] = {
+                        name = vName,
+                        poolSize = vAct.poolSize,
+                        evDpsPct = vAct.evDpsPct,
+                        evEhpPct = vAct.evEhpPct,
+                        evScore = vAct.evScore,
+                        hitChancePct = vAct.hitChancePct,
+                        topHits = vAct.topHits,
+                    }
+                    if not bestVialAct or vAct.evScore > bestVialAct.evScore then
+                        bestVialAct = vAct
+                    end
+                end
+            end
+            table.sort(bloodvialsOut, function(a, c)
+                if a.evScore ~= c.evScore then return a.evScore > c.evScore end
+                return a.name < c.name
+            end)
+            if bestVialAct then push_action(bestVialAct) end
+        end
+
+        -- Liquid Emotions for Jewels (dedicated slice so Jewel emotions always evaluate cleanly)
+        if isJewel then
+            local emoBudget = math.max(budgetSec, (os.clock() - tClockStart) + 0.035)
+            local emoList, emoActs = compute_emotions_full(b, item, occupiedGroups, evaluator, tClockStart, emoBudget, openPrefixes, openSuffixes, effectiveIlvl)
+            emotionsOut = emoList
+            for _, act in ipairs(emoActs) do push_action(act) end
+        end
+
+        -- Vaal Corruption outcomes
+        corruptedPoolOut = build_corrupted_outcomes(true)
+    end
+
+    -- Sort actions by evScore descending
+    table.sort(actions, function(a, c)
+        if a.evScore ~= c.evScore then return a.evScore > c.evScore end
+        return a.name < c.name
+    end)
+
+    -- Serialize combined groups (normal + desecrated + bloodmarked)
+    local groupsOut = {}
+    local totalDesWeight = 0
+    for _, g in ipairs(desecratedGroups) do totalDesWeight = totalDesWeight + (g.groupWeight or 0) end
+    local totalBmWeight = 0
+    for _, g in ipairs(bloodmarkedGroups) do totalBmWeight = totalBmWeight + (g.groupWeight or 0) end
+
+    local isFullRareWhittle = (rarity == "RARE" and (openPrefixes + openSuffixes) == 0 and whittlingTarget ~= nil)
+    for _, g in ipairs(normalGroups) do
+        if isFullRareWhittle then
+            if g.canWhittle then
+                groupsOut[#groupsOut + 1] = serialize_craft_group(g, totalWhittleWeight)
+            end
+        elseif not g.whittleOnly then
+            local denom = totalNormalExaltWeight
+            if rarity == "MAGIC" then
+                if (openPrefixes + openSuffixes) == 0 then
+                    denom = totalRegalWeight
+                elseif g.canExalt then
+                    denom = totalNormalExaltWeight
+                elseif g.canRegal then
+                    denom = totalRegalWeight
+                end
+            elseif not g.canExalt then
+                if g.canRegal and totalRegalWeight > 0 then
+                    denom = totalRegalWeight
+                elseif g.canWhittle and totalWhittleWeight > 0 then
+                    denom = totalWhittleWeight
+                end
+            end
+            groupsOut[#groupsOut + 1] = serialize_craft_group(g, denom)
+        end
+    end
+    for _, g in ipairs(desecratedGroups) do
+        groupsOut[#groupsOut + 1] = serialize_craft_group(g, totalDesWeight)
+    end
+    for _, g in ipairs(bloodmarkedGroups) do
+        groupsOut[#groupsOut + 1] = serialize_craft_group(g, totalBmWeight)
+    end
+    table.sort(groupsOut, function(a, c)
+        if a.maxDeltaScore ~= c.maxDeltaScore then return a.maxDeltaScore > c.maxDeltaScore end
+        if a.pool ~= c.pool then return a.pool < c.pool end
+        return a.group < c.group
+    end)
+
+    collectgarbage("step", 50)
+    ARC_BRIDGE.state.totalCalcs = ARC_BRIDGE.state.totalCalcs + 1
+
+    return {
+        ok = true,
+        mode = mode,
+        craftable = true,
+        lockReason = nil,
+        slotName = slotName,
+        baseName = baseName,
+        baseType = baseType,
+        subType = subType,
+        rarity = rarity,
+        itemLevel = itemLevel,
+        corrupted = corrupted,
+        doubleCorrupted = doubleCorrupted,
+        sanctified = sanctified,
+        mirrored = mirrored,
+        desecrated = desecrated,
+        hasUnrevealedDesecrated = hasUnrevealedDesecrated,
+        hasFractured = hasFractured,
+        hasBloodmarked = hasBloodmarked,
+        inferredAffixes = inferredAffixes,
+        maxPrefixes = maxPrefixes,
+        maxSuffixes = maxSuffixes,
+        prefixCount = prefixCount,
+        suffixCount = suffixCount,
+        openPrefixes = openPrefixes,
+        openSuffixes = openSuffixes,
+        existingModTags = existingModTagsList,
+        lockoutTags = lockoutTagsList,
+        existingMods = existingModsOut,
+        whittlingTarget = whittlingTargetOut,
+        ilvlBreakpoints = ilvlBreakpoints,
+        weightMode = weightMode,
+        weightSource = weightsOverlay.source,
+        budgetCapped = budgetCapped,
+        evaluatedGroups = evaluatedGroupsCount,
+        baseDps = round_n(baseDps, 1),
+        baseEhp = round_n(baseEhp, 1),
+        actions = actions,
+        groups = groupsOut,
+        essences = essencesOut,
+        bloodvials = bloodvialsOut,
+        emotions = emotionsOut,
+        corruptedPool = corruptedPoolOut,
+        elapsedMs = safe_u32(GetTime() - t0),
+        cached = false,
+    }
+end
+
+-- Exact PoB2 "Preview Slam" simulator for Tab 4 Crafting Explorer
+function ARC_BRIDGE.preview_craft_mod(req)
+    local t0 = GetTime()
+    req = type(req) == "table" and req or {}
+    local rawText = opt_str(req.rawText)
+    if not rawText then
+        return { ok = false, error = "Empty item text" }
+    end
+    local modId = opt_str(req.modId) or ""
+    local modText = opt_str(req.modText) or ""
+    if modId == "" and modText == "" then
+        return { ok = false, error = "Missing modId or modText to preview" }
+    end
+
+    local b = __mainObject__.main.modes["BUILD"]
+    if not b then
+        return { ok = false, error = "PoB2 build state not initialized" }
+    end
+    if not ARC_BRIDGE.state.calcFunc then
+        refresh_warm_calculators()
+    end
+
+    local okParse, simItem = pcall(function() return new("Item"):Item(rawText) end)
+    if not okParse or not simItem or not simItem.base then
+        return { ok = false, error = "Unable to parse PoE 2 item text" }
+    end
+
+    local origItemState = {
+        spiritValue = simItem.spiritValue,
+        charmLimit = simItem.charmLimit,
+        quality = simItem.quality,
+        craftedQuality = simItem.craftedQuality,
+    }
+    local function reset_sim_scalars()
+        simItem.spiritValue = origItemState.spiritValue
+        simItem.charmLimit = origItemState.charmLimit
+        simItem.quality = origItemState.quality
+        simItem.craftedQuality = origItemState.craftedQuality
+        simItem.activeBondedState = nil
+    end
+
+    local slotName, useSyntheticJewel = resolve_craft_slot(b, simItem, req.slotName)
+    if not slotName and not useSyntheticJewel then
+        return { ok = false, error = "No valid equipment slot found for preview" }
+    end
+
+    -- Resolve mod lines by modId across all PoB2 tables, or fallback to modText
+    local modData = nil
+    if modId ~= "" and b.data and b.data.itemMods then
+        modData = (simItem.affixes and simItem.affixes[modId])
+            or b.data.itemMods.Item[modId]
+            or b.data.itemMods.Desecrated[modId]
+            or b.data.itemMods.Bloodmarked[modId]
+            or b.data.itemMods.Exclusive[modId]
+            or b.data.itemMods.Corruption[modId]
+            or b.data.itemMods.Jewel[modId]
+            or b.data.itemMods.Flask[modId]
+            or b.data.itemMods.Charm[modId]
+    end
+
+    local expandedCandidates = nil
+    local parsedEntry = nil
+    if modData then
+        local expanded = expand_essence_placeholder(modId, modData, simItem)
+        if expanded and #expanded == 1 then
+            parsedEntry = get_parsed_craft_mod(modId .. "#" .. table.concat(expanded[1], "|"), modData, expanded[1])
+        elseif expanded and #expanded > 1 then
+            local mtLo = modText:lower()
+            local matchedLines = nil
+            for _, linesArr in ipairs(expanded) do
+                local joinedLo = table.concat(linesArr, " "):lower()
+                if (mtLo:find("strength", 1, true) and joinedLo:find("strength", 1, true))
+                    or (mtLo:find("dexterity", 1, true) and joinedLo:find("dexterity", 1, true))
+                    or (mtLo:find("intelligence", 1, true) and joinedLo:find("intelligence", 1, true)) then
+                    matchedLines = linesArr
+                    break
+                end
+            end
+            if matchedLines then
+                parsedEntry = get_parsed_craft_mod(modId .. "#" .. table.concat(matchedLines, "|"), modData, matchedLines)
+            else
+                expandedCandidates = {}
+                for _, linesArr in ipairs(expanded) do
+                    local pe = get_parsed_craft_mod(modId .. "#" .. table.concat(linesArr, "|"), modData, linesArr)
+                    if pe and pe.parseable then
+                        expandedCandidates[#expandedCandidates + 1] = pe
+                    end
+                end
+                parsedEntry = expandedCandidates[1]
+            end
+        else
+            parsedEntry = get_parsed_craft_mod(modId, modData)
+        end
+    else
+        local rawLines = {}
+        for line in (modText:gsub(" / ", "\n") .. "\n"):gmatch("(.-)\n") do
+            local cl = craft_trim(line)
+            if cl ~= "" then rawLines[#rawLines + 1] = cl end
+        end
+        parsedEntry = get_parsed_craft_mod(nil, nil, rawLines)
+    end
+
+    if not parsedEntry or not parsedEntry.parseable then
+        return {
+            ok = true,
+            slotName = slotName or "Jewel",
+            modId = modId,
+            modText = (parsedEntry and parsedEntry.resolvedText) or modText,
+            deltaDpsPct = 0,
+            deltaEhpPct = 0,
+            deltaBossDpsPct = nil,
+            newDps = 0,
+            newEhp = 0,
+            newManaNet = 0,
+            summary = "Modifier has no direct PoB2 stat delta (utility/conditional)",
+            elapsedMs = safe_u32(GetTime() - t0),
+        }
+    end
+
+    -- Baseline
+    local baseOut, baseEnv
+    if useSyntheticJewel then
+        local node = { id = 9999999, type = "Normal", allocMode = 0, modList = simItem.modList or {} }
+        baseOut, baseEnv = run_calc_with_env(b, { addNodes = { [node] = true } }, false, false)
+    else
+        baseOut, baseEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
+    end
+    local baseM = extract_output_metrics(baseOut or {}, baseEnv)
+    local baseDps = safe_num((baseOut and baseOut.CombinedDPS) or baseM.combinedDps, safe_num((baseOut and baseOut.TotalDPS) or baseM.totalDps, 0))
+    if baseDps <= 0 then baseDps = safe_num((baseOut and baseOut.TotalDPS) or baseM.totalDps, 0) end
+    local baseEhp = safe_max_hit((baseOut and baseOut.TotalEHP) or baseM.totalEhp)
+
+    local bossRepSlot, shouldEvalBoss = nil, false
+    if slotName then
+        bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex)
+    end
+    local baseBossDps = nil
+    if ARC_BRIDGE.state.bossProfile and shouldEvalBoss and bossRepSlot and slotName and not useSyntheticJewel then
+        local bBase = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
+        if bBase and bBase.dps then baseBossDps = bBase.dps end
+    end
+
+    -- For multi-variant Essence placeholders (e.g. EssenceDisplayAttributes* without explicit attribute),
+    -- evaluate each variant cleanly and pick the highest-impact attribute for this character!
+    local targetList = (modData and modData.type == "Corrupted") and simItem.enchantModLines or simItem.explicitModLines
+    local origTargetLen = #targetList
+    if expandedCandidates and #expandedCandidates > 1 then
+        local bestPe = expandedCandidates[1]
+        local bestScore = -1e18
+        for _, candPe in ipairs(expandedCandidates) do
+            for _, ml in ipairs(candPe.lines) do
+                targetList[#targetList + 1] = ml
+            end
+            reset_sim_scalars()
+            pcall(function() simItem:BuildModList() end)
+            local cOut, cEnv
+            if useSyntheticJewel then
+                local node = { id = 9999999, type = "Normal", allocMode = 0, modList = simItem.modList or {} }
+                cOut, cEnv = run_calc_with_env(b, { addNodes = { [node] = true } }, false, false)
+            else
+                cOut, cEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
+            end
+            local cM = extract_output_metrics(cOut or {}, cEnv)
+            local cDps = safe_num((cOut and cOut.CombinedDPS) or cM.combinedDps, safe_num((cOut and cOut.TotalDPS) or cM.totalDps, 0))
+            if cDps <= 0 then cDps = safe_num((cOut and cOut.TotalDPS) or cM.totalDps, 0) end
+            local cEhp = safe_max_hit((cOut and cOut.TotalEHP) or cM.totalEhp)
+            local dD = (baseDps > 0.001) and compute_pct_delta(baseDps, cDps) or 0
+            local dE = (baseEhp > 0.001) and compute_pct_delta(baseEhp, cEhp) or 0
+            local sc = (baseDps > 0.001) and (dD + 0.35 * dE) or dE
+            if sc > bestScore then
+                bestScore = sc
+                bestPe = candPe
+            end
+            for k = #targetList, origTargetLen + 1, -1 do
+                targetList[k] = nil
+            end
+            reset_sim_scalars()
+        end
+        parsedEntry = bestPe
+    end
+
+    -- Apply slammed mod & calculate exact PoB2 post-slam metrics
+    for _, ml in ipairs(parsedEntry.lines) do
+        targetList[#targetList + 1] = ml
+    end
+    reset_sim_scalars()
+    pcall(function() simItem:BuildModList() end)
+
+    local newOut, newEnv
+    if useSyntheticJewel then
+        local node = { id = 9999999, type = "Normal", allocMode = 0, modList = simItem.modList or {} }
+        newOut, newEnv = run_calc_with_env(b, { addNodes = { [node] = true } }, false, false)
+    else
+        newOut, newEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
+    end
+    local newM = extract_output_metrics(newOut or {}, newEnv)
+    local newDps = safe_num((newOut and newOut.CombinedDPS) or newM.combinedDps, safe_num((newOut and newOut.TotalDPS) or newM.totalDps, 0))
+    if newDps <= 0 then newDps = safe_num((newOut and newOut.TotalDPS) or newM.totalDps, 0) end
+    local newEhp = safe_max_hit((newOut and newOut.TotalEHP) or newM.totalEhp)
+    local deltaDpsPct = (baseDps > 0.001) and compute_pct_delta(baseDps, newDps) or 0
+    local deltaEhpPct = (baseEhp > 0.001) and compute_pct_delta(baseEhp, newEhp) or 0
+
+    local deltaBossDpsPct = nil
+    if baseBossDps and baseBossDps > 0.001 and not useSyntheticJewel then
+        local bNew = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
+        if bNew and bNew.dps then
+            deltaBossDpsPct = compute_pct_delta(baseBossDps, bNew.dps)
+        end
+    end
+
+    local summary = string.format("%+.1f%% DPS · %+.1f%% eHP", deltaDpsPct, deltaEhpPct)
+    if deltaBossDpsPct ~= nil then
+        summary = string.format("%+.1f%% Clear · %+.1f%% Boss · %+.1f%% eHP", deltaDpsPct, deltaBossDpsPct, deltaEhpPct)
+    end
+
+    ARC_BRIDGE.state.totalCalcs = ARC_BRIDGE.state.totalCalcs + 1
+    return {
+        ok = true,
+        slotName = slotName or "Jewel",
+        modId = modId,
+        modText = parsedEntry.resolvedText,
+        deltaDpsPct = round_n(deltaDpsPct, 2),
+        deltaEhpPct = round_n(deltaEhpPct, 2),
+        deltaBossDpsPct = deltaBossDpsPct and round_n(deltaBossDpsPct, 2) or nil,
+        newDps = round_n(newDps, 1),
+        newEhp = round_n(newEhp, 1),
+        newManaNet = safe_num(newM.manaSustainNet, 0),
+        summary = summary,
+        elapsedMs = safe_u32(GetTime() - t0),
+    }
+end

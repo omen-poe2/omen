@@ -7,6 +7,8 @@ use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
 use base64::Engine;
 use chrono::Utc;
 use flate2::read::{DeflateDecoder, ZlibDecoder};
+use flate2::write::ZlibEncoder;
+use flate2::Compression;
 use once_cell::sync::Lazy;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
@@ -14,12 +16,13 @@ use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::time::Duration;
 
 const MAX_DECOMPRESS_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FETCH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_CLIPBOARD_CANDIDATE_BYTES: usize = 512 * 1024;
+const MAX_STORED_SOURCE_CODE_BYTES: usize = 262_144;
 const MAX_NOTES_BYTES: usize = 32 * 1024;
 const CLIPBOARD_PEEK_BYTES: usize = 4096;
 const MIN_SHARE_CODE_LEN: usize = 80;
@@ -911,10 +914,37 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "pobCalc": sheet,
                     "importMs": imp.import_ms,
                 });
-                if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut())
-                {
-                    obj.insert("sourceSite".to_string(), Value::String(site_name));
-                    obj.insert("sourceUrl".to_string(), Value::String(site_url));
+                let stage_bundle = extract_target_bundle_from_share_code_sync(&s);
+                if let Some(obj) = out.as_object_mut() {
+                    if let Some(b_obj) = stage_bundle.as_object() {
+                        for key in [
+                            "activeSpecIndex",
+                            "specs",
+                            "activeSkillSetId",
+                            "skillSets",
+                            "activeItemSetId",
+                            "itemSets",
+                        ] {
+                            if let Some(val) = b_obj.get(key) {
+                                obj.insert(key.to_string(), val.clone());
+                            }
+                        }
+                        if let Some(notes_str) = b_obj
+                            .get("notes")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|n| !n.is_empty())
+                        {
+                            obj.insert("notes".to_string(), Value::String(notes_str.to_string()));
+                        }
+                    }
+                    if s.len() <= MAX_STORED_SOURCE_CODE_BYTES {
+                        obj.insert("sourceCode".to_string(), Value::String(s.clone()));
+                    }
+                    if let Some((site_name, site_url)) = fetched_site {
+                        obj.insert("sourceSite".to_string(), Value::String(site_name));
+                        obj.insert("sourceUrl".to_string(), Value::String(site_url));
+                    }
                 }
                 return out;
             }
@@ -1028,6 +1058,11 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
     }
 
     // Bounded quick-xml fallback (for engine still warming up OR legacy PoB2 treeVersion 0_1..0_3)
+    let fallback_source_code = if mutate_live_engine && s.len() <= MAX_STORED_SOURCE_CODE_BYTES {
+        Some(s.clone())
+    } else {
+        None
+    };
     let xml_text = if s.starts_with('<') {
         if s.len() > MAX_DECOMPRESS_BYTES {
             return json!({ "ok": false, "error": "XML input exceeds 64 MiB limit." });
@@ -1131,9 +1166,14 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
             );
         }
     }
-    if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut()) {
-        obj.insert("sourceSite".to_string(), Value::String(site_name));
-        obj.insert("sourceUrl".to_string(), Value::String(site_url));
+    if let Some(obj) = out.as_object_mut() {
+        if let Some(src_code) = fallback_source_code {
+            obj.insert("sourceCode".to_string(), Value::String(src_code));
+        }
+        if let Some((site_name, site_url)) = fetched_site {
+            obj.insert("sourceSite".to_string(), Value::String(site_name));
+            obj.insert("sourceUrl".to_string(), Value::String(site_url));
+        }
     }
     out
 }
@@ -2763,12 +2803,345 @@ pub fn extract_skills_from_share_code_sync(
     extract_skills_from_pob_xml(&xml_text)
 }
 
+fn escape_xml_attr(val: &str) -> String {
+    let mut out = String::with_capacity(val.len());
+    for ch in val.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '"' => out.push_str("&quot;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            _ => out.push(ch),
+        }
+    }
+    out
+}
+
+fn rewrite_xml_open_tag_attr(
+    tag_slice: &str,
+    tag_name_len: usize,
+    attr_name: &str,
+    new_val: &str,
+) -> String {
+    let escaped = escape_xml_attr(new_val);
+    let bytes = tag_slice.as_bytes();
+    let len = bytes.len();
+    if len < 2 + tag_name_len {
+        return tag_slice.to_string();
+    }
+
+    // Locate closing '>' and determine whether tag is self-closing ('/>')
+    let gt_pos = len - 1;
+    let mut slash_pos: Option<usize> = None;
+    let mut k = gt_pos;
+    while k > 1 + tag_name_len {
+        k -= 1;
+        if bytes[k].is_ascii_whitespace() {
+            continue;
+        }
+        if bytes[k] == b'/' {
+            slash_pos = Some(k);
+        }
+        break;
+    }
+    let content_end = slash_pos.unwrap_or(gt_pos);
+
+    // Scan existing attributes inside `<TagName ... >`
+    let mut i = 1 + tag_name_len;
+    while i < content_end {
+        while i < content_end && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i >= content_end {
+            break;
+        }
+        let name_start = i;
+        while i < content_end
+            && !bytes[i].is_ascii_whitespace()
+            && bytes[i] != b'='
+            && bytes[i] != b'/'
+            && bytes[i] != b'>'
+        {
+            i += 1;
+        }
+        let name_end = i;
+        while i < content_end && bytes[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        if i < content_end && bytes[i] == b'=' {
+            i += 1;
+            while i < content_end && bytes[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i < content_end && (bytes[i] == b'"' || bytes[i] == b'\'') {
+                let quote = bytes[i];
+                let val_quote_start = i;
+                i += 1;
+                while i < content_end && bytes[i] != quote {
+                    i += 1;
+                }
+                let val_quote_end = if i < content_end { i + 1 } else { content_end };
+                i = val_quote_end;
+                if &tag_slice[name_start..name_end] == attr_name {
+                    let mut out = String::with_capacity(tag_slice.len() + escaped.len() + 2);
+                    out.push_str(&tag_slice[..val_quote_start]);
+                    out.push('"');
+                    out.push_str(&escaped);
+                    out.push('"');
+                    out.push_str(&tag_slice[val_quote_end..]);
+                    return out;
+                }
+            } else {
+                let val_start = i;
+                while i < content_end && !bytes[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                if &tag_slice[name_start..name_end] == attr_name {
+                    let mut out = String::with_capacity(tag_slice.len() + escaped.len() + 2);
+                    out.push_str(&tag_slice[..val_start]);
+                    out.push('"');
+                    out.push_str(&escaped);
+                    out.push('"');
+                    out.push_str(&tag_slice[i..]);
+                    return out;
+                }
+            }
+        }
+    }
+
+    // Attribute not present: insert cleanly right before '>' or '/>'
+    let prefix_trimmed = tag_slice[..content_end].trim_end();
+    let suffix = &tag_slice[prefix_trimmed.len()..];
+    format!("{prefix_trimmed} {attr_name}=\"{escaped}\"{suffix}")
+}
+
+/// Losslessly rewrites top-level `<Tree activeSpec="N">`, `<Skills activeSkillSet="ID">`, and
+/// `<Items activeItemSet="ID">` attributes in PoB2 XML (inserting any missing attribute cleanly)
+/// without modifying comments, CDATA, `<Notes>`, or nested tags.
+pub fn rewrite_pob_xml_active_sets(
+    xml: &str,
+    spec_idx: Option<u32>,
+    skill_set_id: Option<&str>,
+    item_set_id: Option<&str>,
+) -> String {
+    let spec_val = spec_idx.filter(|&n| n >= 1).map(|n| n.to_string());
+    let skill_val = skill_set_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+    let item_val = item_set_id
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(String::from);
+
+    if spec_val.is_none() && skill_val.is_none() && item_val.is_none() {
+        return xml.to_string();
+    }
+
+    let bytes = xml.as_bytes();
+    let len = bytes.len();
+    let mut out = String::with_capacity(len + 64);
+    let mut pos = 0usize;
+    let mut depth = 0usize;
+
+    while pos < len {
+        let Some(rel_lt) = xml[pos..].find('<') else {
+            out.push_str(&xml[pos..]);
+            break;
+        };
+        let lt = pos + rel_lt;
+        if lt > pos {
+            out.push_str(&xml[pos..lt]);
+        }
+
+        if xml[lt..].starts_with("<!--") {
+            let end = xml[lt + 4..]
+                .find("-->")
+                .map(|idx| lt + 4 + idx + 3)
+                .unwrap_or(len);
+            out.push_str(&xml[lt..end]);
+            pos = end;
+            continue;
+        }
+        if xml[lt..].starts_with("<![CDATA[") {
+            let end = xml[lt + 9..]
+                .find("]]>")
+                .map(|idx| lt + 9 + idx + 3)
+                .unwrap_or(len);
+            out.push_str(&xml[lt..end]);
+            pos = end;
+            continue;
+        }
+        if xml[lt..].starts_with("<?") {
+            let end = xml[lt + 2..]
+                .find("?>")
+                .map(|idx| lt + 2 + idx + 2)
+                .unwrap_or(len);
+            out.push_str(&xml[lt..end]);
+            pos = end;
+            continue;
+        }
+        if xml[lt..].starts_with("<!") {
+            let end = xml[lt + 2..]
+                .find('>')
+                .map(|idx| lt + 2 + idx + 1)
+                .unwrap_or(len);
+            out.push_str(&xml[lt..end]);
+            pos = end;
+            continue;
+        }
+        if xml[lt..].starts_with("</") {
+            let end = xml[lt + 2..]
+                .find('>')
+                .map(|idx| lt + 2 + idx + 1)
+                .unwrap_or(len);
+            out.push_str(&xml[lt..end]);
+            depth = depth.saturating_sub(1);
+            pos = end;
+            continue;
+        }
+
+        let mut i = lt + 1;
+        while i < len
+            && !bytes[i].is_ascii_whitespace()
+            && bytes[i] != b'/'
+            && bytes[i] != b'>'
+        {
+            i += 1;
+        }
+        let tag_name = &xml[lt + 1..i];
+        let valid_tag_start = tag_name
+            .as_bytes()
+            .first()
+            .map(|&b| b.is_ascii_alphabetic() || b == b'_')
+            .unwrap_or(false);
+        if !valid_tag_start {
+            out.push('<');
+            pos = lt + 1;
+            continue;
+        }
+
+        let mut in_quote: Option<u8> = None;
+        while i < len {
+            let b = bytes[i];
+            if let Some(q) = in_quote {
+                if b == q {
+                    in_quote = None;
+                }
+            } else if b == b'"' || b == b'\'' {
+                in_quote = Some(b);
+            } else if b == b'>' {
+                break;
+            }
+            i += 1;
+        }
+        if i >= len {
+            out.push_str(&xml[lt..]);
+            break;
+        }
+        let tag_end = i + 1;
+        let tag_slice = &xml[lt..tag_end];
+
+        let mut is_self_closing = false;
+        let mut k = i;
+        while k > lt + 1 + tag_name.len() {
+            k -= 1;
+            if bytes[k].is_ascii_whitespace() {
+                continue;
+            }
+            if bytes[k] == b'/' {
+                is_self_closing = true;
+            }
+            break;
+        }
+
+        let is_target_depth = depth == 1 || depth == 0;
+        if is_target_depth {
+            match tag_name {
+                "Tree" if spec_val.is_some() => {
+                    let rewritten = rewrite_xml_open_tag_attr(
+                        tag_slice,
+                        tag_name.len(),
+                        "activeSpec",
+                        spec_val.as_deref().unwrap(),
+                    );
+                    out.push_str(&rewritten);
+                }
+                "Skills" if skill_val.is_some() => {
+                    let rewritten = rewrite_xml_open_tag_attr(
+                        tag_slice,
+                        tag_name.len(),
+                        "activeSkillSet",
+                        skill_val.as_deref().unwrap(),
+                    );
+                    out.push_str(&rewritten);
+                }
+                "Items" if item_val.is_some() => {
+                    let rewritten = rewrite_xml_open_tag_attr(
+                        tag_slice,
+                        tag_name.len(),
+                        "activeItemSet",
+                        item_val.as_deref().unwrap(),
+                    );
+                    out.push_str(&rewritten);
+                }
+                _ => out.push_str(tag_slice),
+            }
+        } else {
+            out.push_str(tag_slice);
+        }
+
+        if !is_self_closing {
+            depth += 1;
+        }
+        pos = tag_end;
+    }
+
+    out
+}
+
+/// Inflates a PoB2 share code (or accepts raw XML directly), rewrites active Spec / SkillSet /
+/// ItemSet attributes cleanly, and re-deflates back to a compact base64url PoB2 share code
+/// (or returns rewritten XML directly when the input was XML).
+pub fn rewrite_pob_code_active_sets(
+    code_or_xml: &str,
+    spec_idx: Option<u32>,
+    skill_set_id: Option<&str>,
+    item_set_id: Option<&str>,
+) -> Result<String, String> {
+    let trimmed = clean_input(code_or_xml);
+    if trimmed.is_empty() {
+        return Err("Empty PoB2 share code or XML".to_string());
+    }
+    let is_raw_xml = trimmed.starts_with('<');
+    let xml = if is_raw_xml {
+        if trimmed.len() > MAX_DECOMPRESS_BYTES {
+            return Err("PoB2 XML exceeds 64 MiB safety limit".to_string());
+        }
+        trimmed.to_string()
+    } else {
+        decompress_share_code_to_xml(trimmed)
+            .ok_or_else(|| "Failed to decode or inflate PoB2 share code".to_string())?
+    };
+
+    let rewritten_xml = rewrite_pob_xml_active_sets(&xml, spec_idx, skill_set_id, item_set_id);
+
+    if is_raw_xml {
+        return Ok(rewritten_xml);
+    }
+
+    let mut enc = ZlibEncoder::new(Vec::new(), Compression::default());
+    enc.write_all(rewritten_xml.as_bytes())
+        .map_err(|e| format!("Failed to compress rewritten PoB2 XML: {e}"))?;
+    let compressed = enc
+        .finish()
+        .map_err(|e| format!("Failed to finalize compressed PoB2 XML: {e}"))?;
+    Ok(URL_SAFE_NO_PAD.encode(compressed))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flate2::write::ZlibEncoder;
-    use flate2::Compression;
-    use std::io::Write;
 
     fn make_share_code(xml: &str, level: Compression) -> String {
         let mut enc = ZlibEncoder::new(Vec::new(), level);
@@ -3325,5 +3698,106 @@ Implicits: 0
         let giant_note = format!("^x123456{}", "A".repeat(40_000));
         let cleaned_giant = clean_pob_notes(&giant_note);
         assert_eq!(cleaned_giant.len(), MAX_NOTES_BYTES);
+    }
+
+    #[test]
+    fn rewrites_pob_xml_and_share_code_active_sets_cleanly() {
+        let multi_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="92" className="Duelist" ascendClassName="Knight" mainSocketGroup="1" />
+    <Tree activeSpec="3">
+        <Spec title="Leveling" treeVersion="1_0" nodes="101,102,103" />
+        <Spec title="Maps" treeVersion="1_0" nodes="201,202,203,204" />
+        <Spec title="Endgame" treeVersion="1_0" nodes="301,302,303,304,305" />
+    </Tree>
+    <Skills sortGemsByDPS="true" activeSkillSet="3">
+        <SkillSet id="1" title="Leveling">
+            <Skill enabled="true" label="Early">
+                <Gem nameSpec="Bloodied Blade" level="10" quality="0" enabled="true" />
+            </Skill>
+        </SkillSet>
+        <SkillSet id="2" title="Maps">
+            <Skill enabled="true" label="Mid">
+                <Gem nameSpec="Charged Slash" level="16" quality="10" enabled="true" />
+            </Skill>
+        </SkillSet>
+        <SkillSet id="3" title="Endgame">
+            <Skill enabled="true" label="Late">
+                <Gem nameSpec="Eviscerate" level="20" quality="20" enabled="true" />
+            </Skill>
+        </SkillSet>
+    </Skills>
+    <Items useSecondWeaponSet="false">
+        <Item id="1">
+Rarity: RARE
+Starter Sword
+Temporal Blade
+Implicits: 0
++20 to Strength
+        </Item>
+        <Item id="2">
+Rarity: RARE
+Endgame Sword
+Temporal Blade
+Implicits: 0
++60 to Strength
+        </Item>
+        <ItemSet id="1" title="Budget">
+            <Slot name="Weapon 1" itemId="1" />
+        </ItemSet>
+        <ItemSet id="2" title="Endgame">
+            <Slot name="Weapon 1" itemId="2" />
+        </ItemSet>
+    </Items>
+    <Notes>Keep &lt;Tree activeSpec="99"&gt; text untouched.</Notes>
+</PathOfBuilding2>"#;
+
+        // 1. Direct XML rewrite: update activeSpec & activeSkillSet, insert missing activeItemSet
+        let rewritten_xml =
+            rewrite_pob_xml_active_sets(multi_xml, Some(1), Some("2"), Some("2"));
+        assert!(rewritten_xml.contains(r#"<Tree activeSpec="1">"#));
+        assert!(rewritten_xml.contains(r#"<Skills sortGemsByDPS="true" activeSkillSet="2">"#));
+        assert!(rewritten_xml.contains(r#"<Items useSecondWeaponSet="false" activeItemSet="2">"#));
+        assert!(
+            rewritten_xml.contains(r#"&lt;Tree activeSpec="99"&gt;"#),
+            "Notes text must never be mutated"
+        );
+
+        let bundle_xml = extract_target_bundle_from_share_code_sync(&rewritten_xml);
+        assert_eq!(bundle_xml["ok"], true);
+        assert_eq!(bundle_xml["activeSpecIndex"], 1);
+        assert_eq!(bundle_xml["specTitle"], "Leveling");
+        assert_eq!(bundle_xml["nodes"], json!(["101", "102", "103"]));
+        assert_eq!(bundle_xml["activeSkillSetId"], "2");
+        assert_eq!(bundle_xml["skills"][0]["gems"][0]["name"], "Charged Slash");
+        assert_eq!(bundle_xml["activeItemSetId"], "2");
+        assert_eq!(bundle_xml["targetItems"][0]["title"], "Endgame Sword");
+
+        // 2. Compressed share code roundtrip: inflate -> rewrite -> re-deflate
+        let orig_code = make_share_code(multi_xml, Compression::default());
+        let switched_code =
+            rewrite_pob_code_active_sets(&orig_code, Some(2), Some("1"), Some("2"))
+                .expect("rewrite_pob_code_active_sets should succeed");
+        assert!(
+            !switched_code.starts_with('<'),
+            "Share code input must return a compressed base64url share code"
+        );
+
+        let bundle_code = extract_target_bundle_from_share_code_sync(&switched_code);
+        assert_eq!(bundle_code["ok"], true);
+        assert_eq!(bundle_code["activeSpecIndex"], 2);
+        assert_eq!(bundle_code["specTitle"], "Maps");
+        assert_eq!(bundle_code["nodes"], json!(["201", "202", "203", "204"]));
+        assert_eq!(bundle_code["activeSkillSetId"], "1");
+        assert_eq!(bundle_code["skills"][0]["gems"][0]["name"], "Bloodied Blade");
+        assert_eq!(bundle_code["activeItemSetId"], "2");
+        assert_eq!(bundle_code["targetItems"][0]["title"], "Endgame Sword");
+
+        // 3. Raw XML input returns raw XML directly
+        let raw_out = rewrite_pob_code_active_sets(multi_xml, Some(2), None, None)
+            .expect("raw XML rewrite");
+        assert!(raw_out.trim_start().starts_with("<?xml"));
+        assert!(raw_out.contains(r#"<Tree activeSpec="2">"#));
+        assert!(raw_out.contains(r#"activeSkillSet="3""#));
     }
 }

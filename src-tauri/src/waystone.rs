@@ -1283,6 +1283,8 @@ pub struct WaystoneEvalResult {
     pub revives_available: Option<u8>,
     pub prefix_count: Option<u8>,
     pub suffix_count: Option<u8>,
+    #[serde(default)]
+    pub total_mod_count: u8,
     pub corrupted: bool,
     pub unidentified: bool,
     pub tablet_type: Option<String>,
@@ -1396,6 +1398,83 @@ fn extract_tablet_highlights(lines: &[&str]) -> Vec<String> {
     out
 }
 
+fn count_explicit_mod_lines(raw_text: &str, is_tablet: bool) -> u8 {
+    let mut count: usize = 0;
+    for (sec_idx, section) in raw_text.split("--------").enumerate() {
+        if sec_idx == 0 {
+            continue;
+        }
+        let sec_lines: Vec<&str> = section
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+        if sec_lines.is_empty() {
+            continue;
+        }
+        let first_lo = sec_lines[0].to_ascii_lowercase();
+        if first_lo.starts_with("waystone tier:")
+            || first_lo.starts_with("revives available:")
+            || first_lo.starts_with("monster revives:")
+            || first_lo.starts_with("portals:")
+            || first_lo.starts_with("uses remaining:")
+            || first_lo.starts_with("item level:")
+            || first_lo.starts_with("requires")
+            || first_lo.starts_with("quality:")
+            || first_lo.starts_with("area level:")
+            || first_lo.starts_with("note:")
+            || first_lo.starts_with("can be used in")
+            || first_lo.starts_with("place into")
+            || first_lo.starts_with("right click")
+            || first_lo.starts_with("shift click")
+            || first_lo == "corrupted"
+            || first_lo == "unidentified"
+            || first_lo == "mirrored"
+            || first_lo == "sanctified"
+            || first_lo == "twice corrupted"
+        {
+            continue;
+        }
+        for line in sec_lines {
+            let lo = line.to_ascii_lowercase();
+            if line.starts_with('{')
+                || lo.starts_with("waystone tier:")
+                || lo.starts_with("revives available:")
+                || lo.starts_with("monster revives:")
+                || lo.starts_with("portals:")
+                || lo.starts_with("monster pack size:")
+                || lo.starts_with("pack size:")
+                || lo.starts_with("item rarity:")
+                || lo.starts_with("item quantity:")
+                || lo.starts_with("waystone drop chance:")
+                || lo.starts_with("uses remaining:")
+                || lo.starts_with("item level:")
+                || lo.starts_with("requires")
+                || lo.starts_with("quality:")
+                || lo.starts_with("note:")
+                || lo.starts_with("can be used in")
+                || lo.starts_with("place into")
+                || lo.starts_with("right click")
+                || lo.starts_with("shift click")
+                || lo == "corrupted"
+                || lo == "unidentified"
+                || lo == "mirrored"
+                || lo == "sanctified"
+                || lo == "twice corrupted"
+                || lo.ends_with("(implicit)")
+                || lo.ends_with("(enchant)")
+            {
+                continue;
+            }
+            if is_tablet && lo.contains("maps in range") {
+                continue;
+            }
+            count += 1;
+        }
+    }
+    count.min(255) as u8
+}
+
 /// Evaluate a raw PoE 2 clipboard item as a Waystone or Precursor Tablet using live PoB2 metrics.
 pub fn evaluate_waystone_or_tablet(
     raw_text: &str,
@@ -1466,6 +1545,11 @@ pub fn evaluate_waystone_or_tablet(
     let s_cnt = RE_SUFFIX_ADV.find_iter(raw_text).count();
     let prefix_count = (p_cnt > 0 || s_cnt > 0).then_some(p_cnt.min(255) as u8);
     let suffix_count = (p_cnt > 0 || s_cnt > 0).then_some(s_cnt.min(255) as u8);
+    let total_mod_count = if p_cnt > 0 || s_cnt > 0 {
+        (p_cnt + s_cnt).min(255) as u8
+    } else {
+        count_explicit_mod_lines(raw_text, is_tablet)
+    };
 
     let corrupted = lines
         .iter()
@@ -1681,6 +1765,7 @@ pub fn evaluate_waystone_or_tablet(
         revives_available,
         prefix_count,
         suffix_count,
+        total_mod_count,
         corrupted,
         unidentified,
         tablet_type,
@@ -2760,6 +2845,524 @@ pub fn compile_stash_regex(
     }
 }
 
+// ---------------------------------------------------------------------------
+// OMEN v8.1.0 — Batch Waystone & Precursor Tablet Scanner + Craft Advice
+// ---------------------------------------------------------------------------
+
+pub const MAX_BATCH_ITEMS: usize = 60;
+
+/// Deterministic crafting/running recommendation for a single evaluated Waystone or Precursor Tablet.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaystoneCraftAdvice {
+    pub action: String,
+    pub tag: String,
+    pub orb_suggestion: Option<String>,
+    pub reason: String,
+}
+
+/// Evaluation + craft recommendation for one item inside a scanned batch.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaystoneBatchItemResult {
+    pub index: usize,
+    pub status: String,
+    pub eval: WaystoneEvalResult,
+    pub craft_advice: WaystoneCraftAdvice,
+}
+
+/// Aggregated hit frequency for a brick modifier encountered across a batch scan.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaystoneBatchModHit {
+    pub id: String,
+    pub label: String,
+    pub count: usize,
+}
+
+/// Summary statistics for a batch of scanned Waystones and Precursor Tablets.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaystoneBatchSummary {
+    pub total: usize,
+    pub waystones: usize,
+    pub tablets: usize,
+    pub other: usize,
+    pub safe: usize,
+    pub risky: usize,
+    pub brick: usize,
+    pub needs_craft: usize,
+    pub avg_waystone_drop_pct: u32,
+    pub avg_pack_size_pct: u32,
+    pub top_brick_mods: Vec<WaystoneBatchModHit>,
+}
+
+/// Full batch scanner response including full-profile and batch-only 50/250 PoE 2 stash regexes.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WaystoneBatchResult {
+    pub ok: bool,
+    pub summary: WaystoneBatchSummary,
+    pub items: Vec<WaystoneBatchItemResult>,
+    pub regex50: CompiledRegexResult,
+    pub regex250: CompiledRegexResult,
+    pub batch_only_regex50: CompiledRegexResult,
+    pub batch_only_regex250: CompiledRegexResult,
+}
+
+/// Derives deterministic PoE 2 crafting or running advice for an evaluated Waystone or Tablet.
+pub fn derive_waystone_craft_advice(eval: &WaystoneEvalResult) -> WaystoneCraftAdvice {
+    if !eval.is_waystone && !eval.is_tablet {
+        return WaystoneCraftAdvice {
+            action: "SKIP".to_string(),
+            tag: "Not a Waystone or Tablet".to_string(),
+            orb_suggestion: None,
+            reason: "Item is not a Waystone or Precursor Tablet.".to_string(),
+        };
+    }
+
+    if eval.unidentified {
+        return WaystoneCraftAdvice {
+            action: "IDENTIFY".to_string(),
+            tag: "Identify".to_string(),
+            orb_suggestion: Some("Scroll of Wisdom".to_string()),
+            reason: "Unidentified item — use a Scroll of Wisdom before crafting or running to inspect modifiers.".to_string(),
+        };
+    }
+
+    if !eval.brick_mods.is_empty() {
+        let brick_labels = eval
+            .brick_mods
+            .iter()
+            .map(|m| m.label.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        if eval.corrupted {
+            return WaystoneCraftAdvice {
+                action: "VENDOR_OR_STASH".to_string(),
+                tag: "Bricked (Corrupted)".to_string(),
+                orb_suggestion: None,
+                reason: format!(
+                    "Corrupted with {} build-breaking mod(s) ({}) — cannot reroll; vendor or stash for another character.",
+                    eval.brick_mods.len(),
+                    brick_labels
+                ),
+            };
+        }
+        return WaystoneCraftAdvice {
+            action: "DISCARD_OR_REFORGE".to_string(),
+            tag: "Bricked — Exclude/Reforge".to_string(),
+            orb_suggestion: Some("Reforge / Chaos Orb".to_string()),
+            reason: format!(
+                "Contains {} build-breaking mod(s) ({}) — exclude from pool, 3-to-1 Reforge Bench, or roll with Chaos.",
+                eval.brick_mods.len(),
+                brick_labels
+            ),
+        };
+    }
+
+    let rarity_lo = eval.rarity.trim().to_ascii_lowercase();
+    let affix_count: u8 = match (eval.prefix_count, eval.suffix_count) {
+        (Some(p), Some(s)) => p.saturating_add(s),
+        (Some(p), None) => p,
+        (None, Some(s)) => s,
+        (None, None) => eval.total_mod_count,
+    };
+
+    if eval.is_tablet {
+        if rarity_lo == "normal" && !eval.corrupted {
+            return WaystoneCraftAdvice {
+                action: "TRANSMUTE_AUGMENT".to_string(),
+                tag: "Transmute + Augment".to_string(),
+                orb_suggestion: Some("Orb of Transmutation".to_string()),
+                reason: "Normal Precursor Tablet — roll two Atlas bonuses with Orb of Transmutation and Orb of Augmentation before slotting.".to_string(),
+            };
+        }
+        if rarity_lo == "magic" && !eval.corrupted && affix_count < 2 {
+            return WaystoneCraftAdvice {
+                action: "AUGMENT".to_string(),
+                tag: "Augment".to_string(),
+                orb_suggestion: Some("Orb of Augmentation".to_string()),
+                reason: "Magic Precursor Tablet has an open affix — use an Orb of Augmentation to add a second bonus before slotting.".to_string(),
+            };
+        }
+        let reason = if !eval.warn_mods.is_empty() {
+            format!(
+                "Zero brick mods ({} caution mod(s)) — ready to slot into the Map Device with care.",
+                eval.warn_mods.len()
+            )
+        } else if !eval.tablet_highlights.is_empty() {
+            format!(
+                "Safe Tablet with {} premium bonus(es) — ready to slot directly into the Map Device.",
+                eval.tablet_highlights.len()
+            )
+        } else {
+            "Safe Precursor Tablet with zero brick mods — ready to slot into the Map Device."
+                .to_string()
+        };
+        return WaystoneCraftAdvice {
+            action: "SLOT_NOW".to_string(),
+            tag: "Ready to Slot".to_string(),
+            orb_suggestion: None,
+            reason,
+        };
+    }
+
+    // Waystone with 0 brick mods
+    if rarity_lo == "normal" && !eval.corrupted {
+        return WaystoneCraftAdvice {
+            action: "ALCHEMY_OR_REGAL".to_string(),
+            tag: "Alchemy (or Transmute -> Regal)".to_string(),
+            orb_suggestion: Some("Orb of Alchemy".to_string()),
+            reason: "Normal Waystone — upgrade to Rare with an Orb of Alchemy (or Transmute -> Augment -> Regal) for Waystone sustain.".to_string(),
+        };
+    }
+    if rarity_lo == "magic" && !eval.corrupted {
+        return WaystoneCraftAdvice {
+            action: "REGAL_EXALT".to_string(),
+            tag: "Regal + Exalt".to_string(),
+            orb_suggestion: Some("Regal Orb".to_string()),
+            reason: "Clean Magic Waystone — upgrade to Rare with a Regal Orb (and optional Exalted Orbs) before running.".to_string(),
+        };
+    }
+    if rarity_lo == "rare" && !eval.corrupted && affix_count < 6 {
+        return WaystoneCraftAdvice {
+            action: "EXALT_OR_RUN".to_string(),
+            tag: "Exalt Open Mods or Run".to_string(),
+            orb_suggestion: Some("Exalted Orb".to_string()),
+            reason: format!(
+                "Safe Rare Waystone with {}/6 mods — can Exalt open affix slots for extra Drop/Pack Size, or run as-is.",
+                affix_count
+            ),
+        };
+    }
+    if !eval.warn_mods.is_empty() {
+        return WaystoneCraftAdvice {
+            action: "RUN_CAREFULLY".to_string(),
+            tag: "Run Carefully".to_string(),
+            orb_suggestion: None,
+            reason: format!(
+                "Zero brick mods, but {} warning mod(s) active — respect spacing, curses, and flasks.",
+                eval.warn_mods.len()
+            ),
+        };
+    }
+    WaystoneCraftAdvice {
+        action: "RUN_NOW".to_string(),
+        tag: "Safe to Run".to_string(),
+        orb_suggestion: None,
+        reason: "Zero build-breaking or warning mods detected — safe to run immediately."
+            .to_string(),
+    }
+}
+
+/// Compiles a strict PoE 2 `!"a|b"` avoid regex containing ONLY the unique brick mod IDs
+/// encountered in a scanned batch, sorted by `(tier severity desc, batch hit count desc)`.
+pub fn compile_batch_avoid_regex(
+    hit_mod_ids: &[(String, usize)],
+    profile: &WaystoneProfileConfig,
+    snap: &WaystoneBuildSnapshot,
+    budget: u16,
+) -> CompiledRegexResult {
+    let eff_budget = if budget == 0 {
+        profile.normalized_budget()
+    } else {
+        budget.max(16)
+    };
+    let max_chars = eff_budget as usize;
+    let compact_50 = eff_budget <= 60;
+
+    // Aggregate hit counts per unique mod ID
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for (id, cnt) in hit_mod_ids {
+        let clean = id.trim().to_ascii_lowercase();
+        if clean.is_empty() || *cnt == 0 {
+            continue;
+        }
+        *counts.entry(clean).or_insert(0) += *cnt;
+    }
+
+    if counts.is_empty() {
+        return CompiledRegexResult {
+            mode: "waystones_batch".to_string(),
+            part1: String::new(),
+            part2: None,
+            overflow_count: 0,
+            char_count: 0,
+            part2_char_count: 0,
+            budget: eff_budget,
+            included_ids: Vec::new(),
+            part2_ids: Vec::new(),
+            overflow_ids: Vec::new(),
+            valid: true,
+        };
+    }
+
+    let resolved = resolve_waystone_mods(snap, profile);
+    let resolved_map: HashMap<&str, &ResolvedWaystoneMod> =
+        resolved.iter().map(|m| (m.id.as_str(), m)).collect();
+
+    // Tuple: (tier_severity, batch_hit_count, CandidateToken)
+    let mut scored: Vec<(u8, usize, CandidateToken)> = Vec::new();
+    for (mod_id, hit_count) in counts {
+        if let Some(rm) = resolved_map.get(mod_id.as_str()) {
+            let raw_tok = if compact_50 {
+                rm.token_50.as_str()
+            } else {
+                rm.token_250.as_str()
+            };
+            if let Some(tok) = sanitize_catalog_token(raw_tok) {
+                let tier_sev = rm.effective_tier as u8;
+                scored.push((
+                    tier_sev,
+                    hit_count,
+                    CandidateToken {
+                        id: rm.id.clone(),
+                        is_literal: !has_regex_metachars(&tok),
+                        token: tok,
+                        priority: tier_sev,
+                        severity: rm.base_severity,
+                    },
+                ));
+            }
+        } else if mod_id == "tablet_deliriousness" {
+            let raw_tok = if compact_50 { "deliri" } else { "deliriousness" };
+            if let Some(tok) = sanitize_catalog_token(raw_tok) {
+                let tier_sev = if profile.normalized_preset() == "strict_hc" {
+                    DangerTier::Brick as u8
+                } else {
+                    DangerTier::Dangerous as u8
+                };
+                scored.push((
+                    tier_sev,
+                    hit_count,
+                    CandidateToken {
+                        id: mod_id,
+                        is_literal: !has_regex_metachars(&tok),
+                        token: tok,
+                        priority: tier_sev,
+                        severity: 85,
+                    },
+                ));
+            }
+        } else if mod_id == "tablet_boss_mod" {
+            let raw_tok = if compact_50 {
+                "onal mod"
+            } else {
+                "additional modifier"
+            };
+            if let Some(tok) = sanitize_catalog_token(raw_tok) {
+                let tier_sev = DangerTier::Dangerous as u8;
+                scored.push((
+                    tier_sev,
+                    hit_count,
+                    CandidateToken {
+                        id: mod_id,
+                        is_literal: !has_regex_metachars(&tok),
+                        token: tok,
+                        priority: tier_sev,
+                        severity: 70,
+                    },
+                ));
+            }
+        }
+    }
+
+    // Sort by (tier severity desc, batch hit count desc, base severity desc, shorter token asc, id asc)
+    scored.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| b.1.cmp(&a.1))
+            .then_with(|| b.2.severity.cmp(&a.2.severity))
+            .then_with(|| a.2.token.chars().count().cmp(&b.2.token.chars().count()))
+            .then_with(|| a.2.id.cmp(&b.2.id))
+    });
+
+    let raw_cands: Vec<CandidateToken> = scored.into_iter().map(|(_, _, c)| c).collect();
+    let avoid_cands = dedup_and_prune_subsumed(raw_cands);
+
+    let (p1_items, rem1) = pack_block_greedy(&avoid_cands, true, max_chars);
+    let p1_toks: Vec<&str> = p1_items.iter().map(|c| c.token.as_str()).collect();
+    let part1 = format_avoid_block(&p1_toks);
+
+    let (p2_items, _rem2) = if rem1.is_empty() {
+        (Vec::new(), Vec::new())
+    } else {
+        pack_block_greedy(&rem1, true, max_chars)
+    };
+    let part2 = if p2_items.is_empty() {
+        None
+    } else {
+        let toks: Vec<&str> = p2_items.iter().map(|c| c.token.as_str()).collect();
+        Some(format_avoid_block(&toks))
+    };
+
+    let char_count = part1.chars().count();
+    let part2_char_count = part2.as_ref().map(|s| s.chars().count()).unwrap_or(0);
+    let valid = validate_emitted_poe2_expr(&part1)
+        && char_count <= max_chars
+        && part2
+            .as_ref()
+            .map(|s| validate_emitted_poe2_expr(s) && s.chars().count() <= max_chars)
+            .unwrap_or(true);
+
+    CompiledRegexResult {
+        mode: "waystones_batch".to_string(),
+        part1,
+        part2,
+        overflow_count: rem1.len(),
+        char_count,
+        part2_char_count,
+        budget: eff_budget,
+        included_ids: p1_items.into_iter().map(|c| c.id).collect(),
+        part2_ids: p2_items.into_iter().map(|c| c.id).collect(),
+        overflow_ids: rem1.into_iter().map(|c| c.id).collect(),
+        valid,
+    }
+}
+
+/// Evaluates up to `MAX_BATCH_ITEMS` (60) Waystones and Precursor Tablets in one pass,
+/// returning per-item craft advice, batch summary tallies, full-profile 50/250 regexes,
+/// and minimal batch-only 50/250 brick-avoidance regexes.
+pub fn evaluate_waystone_batch(
+    items: &[String],
+    snap: &WaystoneBuildSnapshot,
+    profile: &WaystoneProfileConfig,
+    class_name: &str,
+    weapon_type: Option<&str>,
+    dedupe: bool,
+) -> WaystoneBatchResult {
+    let mut seen: HashSet<String> = HashSet::new();
+    let mut evaluated: Vec<WaystoneBatchItemResult> = Vec::new();
+    let mut waystones = 0usize;
+    let mut tablets = 0usize;
+    let mut other = 0usize;
+    let mut safe = 0usize;
+    let mut risky = 0usize;
+    let mut brick = 0usize;
+    let mut needs_craft = 0usize;
+    let mut drop_sum: u64 = 0;
+    let mut pack_sum: u64 = 0;
+    let mut brick_mod_counts: HashMap<String, (String, usize)> = HashMap::new();
+
+    for raw in items {
+        if evaluated.len() >= MAX_BATCH_ITEMS {
+            break;
+        }
+        let normalized = raw.replace("\r\n", "\n");
+        let trimmed = normalized.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if dedupe && !seen.insert(trimmed.to_string()) {
+            continue;
+        }
+
+        let eval = evaluate_waystone_or_tablet(trimmed, snap, profile);
+        let status = match eval.verdict.as_str() {
+            "BRICK" => "BRICK",
+            "CAUTION" => "RISKY",
+            _ => "SAFE",
+        }
+        .to_string();
+        let craft_advice = derive_waystone_craft_advice(&eval);
+
+        if eval.is_waystone {
+            waystones += 1;
+            drop_sum += eval.waystone_drop_pct.max(0) as u64;
+            pack_sum += eval.pack_size_pct.max(0) as u64;
+        } else if eval.is_tablet {
+            tablets += 1;
+        } else {
+            other += 1;
+        }
+
+        match status.as_str() {
+            "BRICK" => brick += 1,
+            "RISKY" => risky += 1,
+            _ => safe += 1,
+        }
+
+        if matches!(
+            craft_advice.action.as_str(),
+            "IDENTIFY"
+                | "TRANSMUTE_AUGMENT"
+                | "AUGMENT"
+                | "ALCHEMY_OR_REGAL"
+                | "REGAL_EXALT"
+                | "EXALT_OR_RUN"
+        ) {
+            needs_craft += 1;
+        }
+
+        let mut item_brick_seen: HashSet<&str> = HashSet::new();
+        for bm in &eval.brick_mods {
+            if item_brick_seen.insert(bm.id.as_str()) {
+                let entry = brick_mod_counts
+                    .entry(bm.id.clone())
+                    .or_insert_with(|| (bm.label.clone(), 0));
+                entry.1 += 1;
+            }
+        }
+
+        let idx = evaluated.len();
+        evaluated.push(WaystoneBatchItemResult {
+            index: idx,
+            status,
+            eval,
+            craft_advice,
+        });
+    }
+
+    let avg_waystone_drop_pct = if waystones > 0 {
+        ((drop_sum as f64) / (waystones as f64)).round() as u32
+    } else {
+        0
+    };
+    let avg_pack_size_pct = if waystones > 0 {
+        ((pack_sum as f64) / (waystones as f64)).round() as u32
+    } else {
+        0
+    };
+
+    let mut top_brick_mods: Vec<WaystoneBatchModHit> = brick_mod_counts
+        .into_iter()
+        .map(|(id, (label, count))| WaystoneBatchModHit { id, label, count })
+        .collect();
+    top_brick_mods.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.id.cmp(&b.id)));
+
+    let hit_pairs: Vec<(String, usize)> = top_brick_mods
+        .iter()
+        .map(|h| (h.id.clone(), h.count))
+        .collect();
+
+    let regex50 = compile_stash_regex("waystones", profile, snap, class_name, weapon_type, 50);
+    let regex250 = compile_stash_regex("waystones", profile, snap, class_name, weapon_type, 250);
+    let batch_only_regex50 = compile_batch_avoid_regex(&hit_pairs, profile, snap, 50);
+    let batch_only_regex250 = compile_batch_avoid_regex(&hit_pairs, profile, snap, 250);
+
+    WaystoneBatchResult {
+        ok: true,
+        summary: WaystoneBatchSummary {
+            total: evaluated.len(),
+            waystones,
+            tablets,
+            other,
+            safe,
+            risky,
+            brick,
+            needs_craft,
+            avg_waystone_drop_pct,
+            avg_pack_size_pct,
+            top_brick_mods,
+        },
+        items: evaluated,
+        regex50,
+        regex250,
+        batch_only_regex50,
+        batch_only_regex250,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -3378,5 +3981,194 @@ Monsters have 40% increased Accuracy Rating"#;
             "part2_ids must be populated when part2 comes from want_p2 overflow"
         );
         assert!(res.part2_ids.iter().all(|id| id.starts_with("want:")));
+    }
+
+    #[test]
+    fn v810_batch_waystone_craft_advice_and_brick_only_regex() {
+        let gemling = high_evasion_gemling_snapshot();
+        let profile = WaystoneProfileConfig::default();
+
+        // 1. Normal Waystone -> SAFE, ALCHEMY_OR_REGAL
+        let ws_normal = r#"Item Class: Waystones
+Rarity: Normal
+Waystone (Tier 15)
+--------
+Waystone Tier: 15
+--------
+Item Level: 79"#;
+
+        // 2. Magic Waystone (1 warning mod: Accuracy alone -> CAUTION/RISKY, REGAL_EXALT)
+        let ws_magic = r#"Item Class: Waystones
+Rarity: Magic
+Waystone (Tier 14)
+--------
+Waystone Tier: 14
+Waystone Drop Chance: +90% (augmented)
+Monster Pack Size: +10% (augmented)
+--------
+Monsters have 40% increased Accuracy Rating"#;
+
+        // 3. Rare Waystone with 4 mods (open affixes, 0 bricks/warns -> SAFE, EXALT_OR_RUN)
+        let ws_rare_open = r#"Item Class: Waystones
+Rarity: Rare
+Dread Spire
+Waystone (Tier 15)
+--------
+Waystone Tier: 15
+Waystone Drop Chance: +180% (augmented)
+Monster Pack Size: +20% (augmented)
+--------
+Item Level: 79
+--------
+{ Prefix Modifier "Fecund" (Tier: 1) }
+20% increased Monster Life
+{ Prefix Modifier "Armoured" (Tier: 1) }
+25% increased Monster Armour
+{ Suffix Modifier "of Frenzy" (Tier: 1) }
+Monsters gain Frenzy Charges on Death
+{ Suffix Modifier "of Area" (Tier: 1) }
+Monsters have 20% increased Area of Effect"#;
+
+        // 4. Corrupted Bricked Waystone (Extra Chaos + Cannot Leech -> BRICK, VENDOR_OR_STASH)
+        let ws_corrupted_brick = r#"Item Class: Waystones
+Rarity: Rare
+Blight Spire
+Waystone (Tier 15)
+--------
+Waystone Tier: 15
+Waystone Drop Chance: +250% (augmented)
+Monster Pack Size: +30% (augmented)
+--------
+Item Level: 79
+--------
+Monsters deal 28% of Damage as Extra Chaos
+Monsters cannot be Leeched from
+--------
+Corrupted"#;
+
+        // 5. Magic Precursor Tablet with only 1 mod -> SAFE, AUGMENT
+        let tablet_one_mod = r#"Item Class: Tablet
+Rarity: Magic
+Bountiful Breach Precursor Tablet
+--------
+Uses Remaining: 10
+--------
+Item Level: 80
+--------
+9 Maps in Range are Irradiated
+8% increased Quantity of Items found in your Maps
+--------
+Can be used in a Completed Tower on your Atlas."#;
+
+        let batch = evaluate_waystone_batch(
+            &[
+                ws_normal.to_string(),
+                ws_magic.to_string(),
+                ws_rare_open.to_string(),
+                ws_corrupted_brick.to_string(),
+                tablet_one_mod.to_string(),
+            ],
+            &gemling,
+            &profile,
+            "Mercenary",
+            Some("Crossbow"),
+            true,
+        );
+
+        assert!(batch.ok);
+        assert_eq!(batch.summary.total, 5);
+        assert_eq!(batch.summary.waystones, 4);
+        assert_eq!(batch.summary.tablets, 1);
+        assert_eq!(batch.summary.other, 0);
+        assert_eq!(batch.summary.safe, 3);
+        assert_eq!(batch.summary.risky, 1);
+        assert_eq!(batch.summary.brick, 1);
+        assert_eq!(batch.summary.needs_craft, 4); // Normal + Magic + Rare(4/6) + Magic Tablet(1/2)
+        // Average drop across 4 waystones: (0 + 90 + 180 + 250) / 4 = 130
+        assert_eq!(batch.summary.avg_waystone_drop_pct, 130);
+        // Average pack across 4 waystones: (0 + 10 + 20 + 30) / 4 = 15
+        assert_eq!(batch.summary.avg_pack_size_pct, 15);
+
+        assert_eq!(batch.items[0].status, "SAFE");
+        assert_eq!(batch.items[0].craft_advice.action, "ALCHEMY_OR_REGAL");
+        assert_eq!(batch.items[0].craft_advice.orb_suggestion.as_deref(), Some("Orb of Alchemy"));
+
+        assert_eq!(batch.items[1].status, "RISKY");
+        assert_eq!(batch.items[1].craft_advice.action, "REGAL_EXALT");
+
+        assert_eq!(batch.items[2].status, "SAFE");
+        assert_eq!(batch.items[2].craft_advice.action, "EXALT_OR_RUN");
+
+        assert_eq!(batch.items[3].status, "BRICK");
+        assert_eq!(batch.items[3].craft_advice.action, "VENDOR_OR_STASH");
+        assert!(batch.items[3].craft_advice.orb_suggestion.is_none());
+
+        assert_eq!(batch.items[4].status, "SAFE");
+        assert_eq!(batch.items[4].craft_advice.action, "AUGMENT");
+        assert_eq!(batch.items[4].craft_advice.orb_suggestion.as_deref(), Some("Orb of Augmentation"));
+
+        // Batch-only regex must validate, fit <= 50 chars, use PoE 2 !"..." syntax,
+        // and include ONLY the 2 batch brick mods (extra_chaos, cannot_leech), NOT unrelated bricks like steal_charges!
+        assert!(batch.batch_only_regex50.valid);
+        assert!(batch.batch_only_regex50.part1.chars().count() <= 50);
+        assert!(batch.batch_only_regex50.part1.starts_with("!\""));
+        assert!(!batch.batch_only_regex50.part1.contains("\"!"));
+        assert_eq!(batch.batch_only_regex50.included_ids.len(), 2);
+        assert!(batch.batch_only_regex50.included_ids.contains(&"extra_chaos".to_string()));
+        assert!(batch.batch_only_regex50.included_ids.contains(&"cannot_leech".to_string()));
+        assert!(!batch.batch_only_regex50.included_ids.contains(&"steal_charges".to_string()));
+        assert!(!batch.batch_only_regex50.included_ids.contains(&"less_evasion_acc".to_string()));
+
+        assert!(batch.batch_only_regex250.valid);
+        assert!(batch.batch_only_regex250.part1.chars().count() <= 250);
+        assert!(batch.batch_only_regex250.part1.contains("extra chaos"));
+        assert!(batch.batch_only_regex250.part1.contains("cannot be leeched"));
+    }
+
+    #[test]
+    fn v810_batch_waystone_dedupe_and_cap_60() {
+        let gemling = high_evasion_gemling_snapshot();
+        let profile = WaystoneProfileConfig::default();
+
+        let dup_ws = "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 15)\n--------\nWaystone Tier: 15";
+        let dup_ws_crlf = "Item Class: Waystones\r\nRarity: Normal\r\nWaystone (Tier 15)\r\n--------\r\nWaystone Tier: 15";
+        let other_ws = "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 14)\n--------\nWaystone Tier: 14";
+
+        let deduped = evaluate_waystone_batch(
+            &[dup_ws.to_string(), dup_ws_crlf.to_string(), other_ws.to_string()],
+            &gemling,
+            &profile,
+            "Mercenary",
+            Some("Crossbow"),
+            true,
+        );
+        assert_eq!(deduped.summary.total, 2);
+        assert_eq!(deduped.items.len(), 2);
+
+        let not_deduped = evaluate_waystone_batch(
+            &[dup_ws.to_string(), dup_ws_crlf.to_string(), other_ws.to_string()],
+            &gemling,
+            &profile,
+            "Mercenary",
+            Some("Crossbow"),
+            false,
+        );
+        assert_eq!(not_deduped.summary.total, 3);
+        assert_eq!(not_deduped.items.len(), 3);
+
+        // 75 distinct items must hard-cap at MAX_BATCH_ITEMS (60)
+        let many: Vec<String> = (1..=75)
+            .map(|i| {
+                format!(
+                    "Item Class: Waystones\nRarity: Rare\nMap {}\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nWaystone Drop Chance: +{}%",
+                    i,
+                    100 + i
+                )
+            })
+            .collect();
+        let capped = evaluate_waystone_batch(&many, &gemling, &profile, "Mercenary", Some("Crossbow"), true);
+        assert_eq!(capped.summary.total, MAX_BATCH_ITEMS);
+        assert_eq!(capped.items.len(), MAX_BATCH_ITEMS);
+        assert_eq!(capped.items.last().unwrap().index, MAX_BATCH_ITEMS - 1);
     }
 }

@@ -11,6 +11,7 @@ pub mod pob_watcher;
 mod poe_files;
 mod pricing;
 pub mod roi_tracker;
+pub mod starter_catalog;
 mod state;
 pub mod waystone;
 mod win32_bridge;

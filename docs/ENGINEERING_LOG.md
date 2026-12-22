@@ -10,8 +10,9 @@
 
 ### 1.1 Runtime Stack & Process Topology
 - **Desktop Shell:** Native Windows **Rust + Tauri v2** (`src-tauri/src/lib.rs`, `src-tauri/src/main.rs`) with `tauri-plugin-updater` (Ed25519 signed) and `tauri-plugin-process`.
-- **Local HTTP & IPC API:** Embedded Axum HTTP server on `http://127.0.0.1:8765` (`src-tauri/src/http_api.rs`) plus zero-CORS in-memory Tauri `local_api` IPC. CORS strictly allowlists `tauri://localhost`, `https://tauri.localhost`, `http://tauri.localhost`, `http://127.0.0.1[:port]`, and `http://localhost[:port]`.
-- **Embedded Headless PoB2 Engine:** Dedicated Rust worker thread (`src-tauri/src/pob_engine/worker.rs`) hosting a sandboxed offline LuaJIT VM booting `pob2-runtime/bundle/src/` via `src-tauri/src/pob_engine/bridge.lua` (`ARC_BRIDGE.*`).
+- **Local HTTP & IPC API:** Modular Axum HTTP server on `http://127.0.0.1:8765` split into 8 domain submodules under `src-tauri/src/http_api/` (`mod.rs`, `state_hud.rs`, `gear_skills.rs`, `imports.rs`, `calc.rs`, `trade.rs`, `tools.rs`, `tests.rs`) + `src-tauri/src/starter_catalog.rs` (curated offline 10-class starter catalog), plus zero-CORS in-memory Tauri `local_api` IPC. CORS strictly allowlists `tauri://localhost`, `https://tauri.localhost`, `http://tauri.localhost`, `http://127.0.0.1[:port]`, and `http://localhost[:port]`.
+- **Embedded Headless PoB2 Engine:** Dedicated Rust worker thread (`src-tauri/src/pob_engine/worker.rs`) hosting a sandboxed offline LuaJIT VM booting `pob2-runtime/bundle/src/` via 6 acyclic bridge modules under `src-tauri/src/pob_engine/bridge/` (`core.lua`, `sync.lua`, `compare.lua`, `import.lua`, `advisors.lua`, `craft.lua`; max `59/200` locals per chunk via shared `local B = ...` table; `ARC_BRIDGE.*`).
+- **Modular Static Frontend (`ui/assets/modules/`):** Classic deferred modules (`seed_data`, `art_engine`, `item_parser`, `updaters`, `buy_vs_craft`, `craft_lab`, `tools_waystone`, `tools_economy`, `tools_roi`, `tools_macros`, `stage_switcher`, `onboarding_wizard`, `starter_browser`) loaded before `ui/assets/app.js` via `window.OmenModules` and live `Object.defineProperties` getter/setter `omenCtx` (zero ES-module `file://` CORS issues under `tauri://localhost`).
   - Sandbox strips `os.execute`, `io.popen`, `ffi`, and `lcurl` before any PoB2 Lua script executes.
   - State-hash memoized `sync_live_to_pob` (`<1ms` no-op when unchanged); `<15ms` item swap deltas; `<92ms` Craft & Currency Simulator.
 - **Single Source of Version Truth (`CARGO_PKG_VERSION`):**
@@ -157,7 +158,7 @@ Never emit these dead `explicit.*` IDs in upgrade/shopper queries (`is_invalid_1
 
 ---
 
-## Section 3: Chronological Release & Regression History (`v7.0.0` -> `v8.0.0`)
+## Section 3: Chronological Release & Regression History (`v7.0.0` -> `v8.1.0`)
 
 | Release | Key Changes & Bugs Fixed | Primary Files | Regression Guard / Test |
 |---|---|---|---|
@@ -170,6 +171,7 @@ Never emit these dead `explicit.*` IDs in upgrade/shopper queries (`is_invalid_1
 | **v7.3.0** | Full PoB2 import intelligence: minion/skill `count` (`7x Vaal Guard`, `12x Raging Spirits`), `b.spectreList`/`b.beastList` bindings + `skillMinionSkill`, imported `<Config>` + `customModsList` preservation, multi-stage Spec/SkillSet/ItemSet switching, per-slot Target Gear Blueprints, auto Target Anoints & Jewels, Str/Dex/Int Attribute-Travel Swap diffing, Build Notes drawer. | `src-tauri/src/pob.rs`, `src-tauri/src/pob_engine/bridge.lua`, `src-tauri/src/http_api.rs` | `pob.rs` Spectre/count/config unit tests |
 | **v7.4.0** | Official rose-pink Keystone Omen icon across taskbar/tray/installer/header; clear 2-step `Update My Character` vs `Set as Target Build` UX; live Ex/Div priced Runes/Anoints/Uniques advisors; Unique-name & Jewel/Flask/Charm/Spirit Trade 2 Shopper up to 500 Div; League Switcher (SC/HC/SSF/Standard); 50-char Waystone/Vendor regexes; Craft Lab EV/Ex + Emotions/Bloodvials. | `src-tauri/src/*`, `ui/assets/*` | Full release test suite |
 | **v8.0.0** *(verified: 33/33 corpus + 108/108 release tests)* | Custom frameless Obsidian & Gold titlebar (`decorations: false`, `data-tauri-drag-region="deep"`); real PoE 2 `1.0` gear/support art (`item_art_map.json`, 2,655 items + 629 supports) & 760 offline active skill gem icons (`skill_atlas.png`) + SSRF-allowlisted cached `/api/art/proxy`; 3-tier Passive Tree zoom-out LOD & single pulsing Guided Next-Node + fly-to camera; restrained 6-primitive astrolabe backdrop & un-vibed compact `388px` `Ctrl+D` popup + `352px` HUD overlay; exact-stat Trade 2 Price Check (`securable`, pure+hybrid summation, discrete integer min-roll breakpoints, seller-deduplicated IQR Fast/Fair/High band + confidence + 1-click Quick-List `~b/o` tags + 40-entry Price History); Fair Compare & Verdict guards (Boots MS, Worst-Max-Hit collapse, `UNIDENTIFIED`, Amulet Anoint + Catalyst + Caster Quality + re-socketable Rune parity, Weapon Set II probing, Unparsed-Mod guard, `Requirements:` multi-line normalizer); fixed `ImportTab.lua:383` empty `itemSetOrderList`, `ImportTab.lua:1702` GGG JSON `nil == nil` overwrite, `worker.rs` Lua `{}`->`[]` deserialization, `app.js`/`http_api.rs` stale-level clobber race, and `app.js` RAF loop guard. | `src-tauri/src/*`, `ui/*`, `tools/verify_corpus.mjs`, `tools/corpus/*`, `docs/ENGINEERING_LOG.md` | `node tools/verify_corpus.mjs --include-mutating` (**33/33 PASS** across 8 classes / 13 ascendancies) + `cargo test --release --lib` (**108/108 PASS**) |
+| **v8.1.0** *(verified: 40/40 corpus across all 10 classes + 114/114 release tests)* | **Pillar 1 (Monolith Modularization):** Split `bridge.lua` (12.2kL -> 6 acyclic chunks in `bridge/*.lua`, max 59/200 locals), `http_api.rs` (12.8kL -> 8 modules in `http_api/*.rs`), and `app.js` (extracted 13 deferred modules in `ui/assets/modules/*.js` wired via 82 live `omenCtx` getters/setters). **Pillar 2 (30-Second Onboarding, 10-Class Starter Browser & Multi-Stage Switching):** Class-neutral 3-step First-Run Onboarding Wizard (`onboarding_wizard.js`, re-openable via Sync Center -> Quick Setup), offline 14-build PoE 2 `1.0` Starter Catalog (`src-tauri/resources/starter_builds_1_0.json`, `starter_catalog.rs`, `GET /api/starter-builds`, `POST /api/starter-builds/apply`) covering **all 10 classes** including real multi-stage 3-spec **Duelist Knight** (`Temporal Blade` + `Vaal Tower Shield`) & **Shadow Assassin** (`Midnight Dirk` + `Ridged Buckler`) builds with 1-click `Set as Target Build` vs `Load as My Character`, plus synchronized `Leveling / Maps / Endgame` Stage Switcher (`stage_switcher.js`, `rewrite_pob_code_active_sets` in `pob.rs`) across Overview, Passive Tree, Skills & Gear for both Target Build and My Character. **Pillar 3 (Smart Buy vs. Craft Advisor & Batch Waystone Scanner):** Deterministic 5-branch `Buy vs. Craft` verdict card (`compute_buy_vs_craft_verdict`, `POST /api/calc/buy-vs-craft`, `buy_vs_craft.js`) uniting Craft EV Simulator + Trade 2 market comps in both `Ctrl+D` popup and Gear Tab Craft Lab (strictly manual click for live Trade 2, 100% GGG ToS compliant); Batch Waystone & Precursor Tablet Scanner (`POST /api/waystone/batch`, `waystone.rs`, `tools_waystone.js`) scoring up to 60 maps/tablets with `SAFE / RISKY / BRICK` filter pills, per-item Craft/Regal advice, and 1-click `<=50 char` bricked-only stash regex + F10 pin. | `src-tauri/src/pob_engine/bridge/*`, `src-tauri/src/http_api/*`, `src-tauri/src/starter_catalog.rs`, `src-tauri/src/waystone.rs`, `src-tauri/src/pob.rs`, `ui/assets/modules/*`, `ui/popup.html` | `node tools/verify_corpus.mjs --include-mutating` (**40/40 PASS** across all 10/10 classes / 15 builds + Suite B/C/D) + `cargo test --release --lib` (**114/114 PASS**) |
 
 ---
 
@@ -186,8 +188,9 @@ node tools\build_item_art_map.mjs
 
 ### 4.2 Syntax & Rust Release Test Gates (NEVER Run Debug `cargo test`!)
 ```powershell
-# 1. JavaScript syntax checks (zero errors)
+# 1. JavaScript syntax checks (app.js + all 13 ui/assets/modules/*.js + harness)
 node --check ui\assets\app.js
+Get-ChildItem ui\assets\modules\*.js | ForEach-Object { node --check $_.FullName }
 node --check tools\verify_corpus.mjs
 
 # 2. Rust unit & integration tests strictly in --release mode (preserves disk space!)
@@ -201,8 +204,9 @@ Ensure Omen is running locally (`http://127.0.0.1:8765`, `pobReady: true`):
 # Safe non-destructive verification (target inspection + live compare + offline price-check queries)
 node tools\verify_corpus.mjs
 
-# Full release-gate verification (all 13 builds across 8 classes w/ real DPS & Minions + GGG Character JSON
-# + calibrated Lv 78 Suite B baseline for all 12 adversarial compare traps + all 8 Suite C price-check cases;
+# Full release-gate verification (all 15 builds across ALL 10 PoE 2 1.0 classes w/ real DPS & Minions + GGG Character JSON
+# + calibrated Lv 78 Suite B baseline for all 12 adversarial compare traps + all 8 Suite C price-check cases
+# + all 5 Suite D v8.1.0 starter/multi-stage/batch-waystone/buy-vs-craft checks = 40 cases total;
 # automatically snapshots and restores live user state cleanly in `finally`!)
 node tools\verify_corpus.mjs --include-mutating
 

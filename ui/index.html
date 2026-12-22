@@ -232,6 +232,9 @@
 
               <!-- TAB A: Route (12) Drawer -->
               <div id="routeListDrawer">
+                <!-- My Character Multi-Stage Switcher (shown only when imported character has >1 stage) -->
+                <div id="treeCharStageSlot" class="tree-char-stage-slot" style="display:none;"></div>
+
                 <!-- Active Step / Next Allocation Brass Card -->
                 <div id="treeNextDirective" class="active-step-card">Loading build route…</div>
 
@@ -471,7 +474,10 @@
         <div class="card-title" style="font-size:13px;">Build &amp; Sync Center</div>
         <div class="dim" style="font-size:11px;">My Character vs. Target Build Plan · 100% GGG ToS-Safe</div>
       </div>
-      <button id="closeSyncCenterBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Build &amp; Sync Center">×</button>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <button id="syncQuickSetupBtn" class="btn btn-sm btn-ghost" type="button" title="Re-open the 30-Second Quick Setup Wizard">Quick Setup</button>
+        <button id="closeSyncCenterBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Build &amp; Sync Center">×</button>
+      </div>
     </div>
 
     <div class="sync-pop-scroll">
@@ -498,7 +504,10 @@
 
       <!-- SECTION 2: TARGET BUILD / GUIDE (Optional Plan) -->
       <div class="sync-section">
-        <div class="sync-sec-lbl">2. TARGET BUILD / GUIDE (Optional Plan)</div>
+        <div class="sync-sec-hdr" style="margin-bottom:6px;">
+          <div class="sync-sec-lbl" style="margin-bottom:0;">2. TARGET BUILD / GUIDE (Optional Plan)</div>
+          <button id="syncBrowseStartersBtn" class="btn btn-sm btn-brass" type="button" title="Browse curated PoE 2 1.0 starter builds across all 10 classes">Browse Starters</button>
+        </div>
         <div id="syncTargetStatusCard" class="sync-target-card"></div>
 
         <!-- Portable Community Guide Packs (*.guide.json) -->
@@ -850,6 +859,34 @@
     <div id="buildNotesModalBody" class="omen-notes-modal-body"></div>
   </div>
 
+  <!-- Curated 10-Class PoE 2 1.0 Starter Build Browser Modal -->
+  <div id="starterBrowserBackdrop" class="omen-modal-backdrop" style="display:none;"></div>
+  <div id="starterBrowserModal" class="omen-notes-modal starter-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="starterBrowserTitle">
+    <div class="omen-notes-modal-hdr starter-hdr">
+      <div>
+        <div id="starterBrowserTitle" class="card-title" style="font-size:14px;">PoE 2 1.0 Starter Build Browser</div>
+        <div id="starterBrowserSub" class="dim" style="font-size:11px;">14 PoB2-verified builds across all 10 classes</div>
+      </div>
+      <div class="starter-hdr-right">
+        <div class="search-input-wrap starter-search-wrap">
+          <svg class="search-icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="7" cy="7" r="4.8" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M10.7 10.7L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <input id="starterSearchInput" type="text" placeholder="Search build, skill, ascendancy…" aria-label="Search starter builds" autocomplete="off" spellcheck="false" />
+          <button id="starterSearchClear" class="search-clear" type="button" style="display:none;" aria-label="Clear starter build search">×</button>
+        </div>
+        <span id="starterBrowserMatchCount" class="pill pill-xs num hide-sm">14 builds</span>
+        <button id="closeStarterBrowserBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Starter Build Browser">×</button>
+      </div>
+    </div>
+    <div id="starterBrowserFilters" class="starter-filters"></div>
+    <div class="starter-layout">
+      <div id="starterBrowserList" class="starter-list" role="listbox" aria-label="Starter Builds"></div>
+      <div id="starterBrowserPreview" class="starter-preview"></div>
+    </div>
+  </div>
+
   <!-- Passive Node Tooltip -->
   <div id="nodeTooltip" class="node-tooltip" style="display:none;">
     <div id="ttHdr" class="tt-hdr"></div>
@@ -860,6 +897,19 @@
 
   <script src="./assets/icons.js" defer></script>
   <script src="./assets/astrolabe_canvas.js" defer></script>
+  <script src="./assets/modules/seed_data.js" defer></script>
+  <script src="./assets/modules/art_engine.js" defer></script>
+  <script src="./assets/modules/item_parser.js" defer></script>
+  <script src="./assets/modules/updaters.js" defer></script>
+  <script src="./assets/modules/buy_vs_craft.js" defer></script>
+  <script src="./assets/modules/craft_lab.js" defer></script>
+  <script src="./assets/modules/tools_waystone.js" defer></script>
+  <script src="./assets/modules/tools_economy.js" defer></script>
+  <script src="./assets/modules/tools_roi.js" defer></script>
+  <script src="./assets/modules/tools_macros.js" defer></script>
+  <script src="./assets/modules/stage_switcher.js" defer></script>
+  <script src="./assets/modules/onboarding_wizard.js" defer></script>
+  <script src="./assets/modules/starter_browser.js" defer></script>
   <script src="./assets/app.js" defer></script>
 </body>
 </html>

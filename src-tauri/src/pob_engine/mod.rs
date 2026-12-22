@@ -58,6 +58,16 @@ use std::time::{Instant, UNIX_EPOCH};
 const MAX_INFLATE_BYTES: usize = 64 * 1024 * 1024;
 const CON_LOG_CAPACITY: usize = 200;
 
+/// Ordered LuaJIT bridge chunks loaded sequentially with a shared internal helper table (`...`).
+pub(crate) const BRIDGE_MODULES: &[(&str, &str)] = &[
+    ("@bridge/core.lua", include_str!("bridge/core.lua")),
+    ("@bridge/sync.lua", include_str!("bridge/sync.lua")),
+    ("@bridge/compare.lua", include_str!("bridge/compare.lua")),
+    ("@bridge/import.lua", include_str!("bridge/import.lua")),
+    ("@bridge/advisors.lua", include_str!("bridge/advisors.lua")),
+    ("@bridge/craft.lua", include_str!("bridge/craft.lua")),
+];
+
 struct FileSearchEntry {
     name: String,
     size: u64,
@@ -789,9 +799,24 @@ impl EmbeddedPoB2 {
             .map_err(|e| format!("Lua exec error ({name}): {e}"))
     }
 
-    /// Loads the embedded `ARC_BRIDGE` Lua module (`bridge.lua`) into this PoB2 VM.
+    /// Loads the embedded `ARC_BRIDGE` Lua modules (`bridge/*.lua`) sequentially into this PoB2 VM.
     pub fn load_bridge(&self) -> Result<(), String> {
-        self.exec("arc_pob_bridge.lua", include_str!("bridge.lua"))
+        let internal = self
+            .lua
+            .create_table()
+            .map_err(|e| format!("Lua create_table error (bridge internal): {e}"))?;
+        for &(name, src) in BRIDGE_MODULES {
+            let chunk_fn = self
+                .lua
+                .load(src)
+                .set_name(name)
+                .into_function()
+                .map_err(|e| format!("Lua compile error ({name}): {e}"))?;
+            chunk_fn
+                .call::<()>(internal.clone())
+                .map_err(|e| format!("Lua exec error ({name}): {e}"))?;
+        }
+        Ok(())
     }
 
     pub fn with_lua<F, T>(&self, f: F) -> Result<T, String>
@@ -849,8 +874,14 @@ mod tests {
             &mut checked,
             &mut errors,
         );
+        for &(name, src) in BRIDGE_MODULES {
+            checked += 1;
+            if let Err(e) = lua.load(src).set_name(name).into_function() {
+                errors.push(format!("{name}: {e}"));
+            }
+        }
         println!(
-            "Checked {checked} Lua files across bundle/src + bundle/runtime/lua; syntax errors: {}",
+            "Checked {checked} Lua files across bundle/src + bundle/runtime/lua + bridge/*; syntax errors: {}",
             errors.len()
         );
         for err in errors.iter().take(40) {
@@ -1260,13 +1291,9 @@ You count as on Full Mana while at 90% of maximum Mana or above
         let bundle = resolve_pob2_bundle_dir().expect("pob2-runtime/bundle must exist");
         let pob = EmbeddedPoB2::boot(bundle).expect("PoB2 headless must boot cleanly");
 
-        // 1. Load bridge.lua cleanly into LuaJIT (verifies zero syntax errors and <200 locals!)
-        let bridge_src = include_str!("bridge.lua");
-        pob.lua()
-            .load(bridge_src)
-            .set_name("bridge.lua")
-            .exec()
-            .expect("bridge.lua must compile and load cleanly into LuaJIT");
+        // 1. Load all bridge/* modules cleanly into LuaJIT (verifies zero syntax errors and <200 locals per chunk!)
+        pob.load_bridge()
+            .expect("bridge/* modules must compile and load cleanly into LuaJIT");
 
         // 2. Initialize a live Mercenary Rapid Shot build and run craft & metrics assertions
         let res = pob

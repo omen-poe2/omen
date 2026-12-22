@@ -4,9 +4,10 @@
 //   Suite A (builds.json):      Multi-class PoE 2 1.0 build imports (PoB2 codes, XML, GGG Character JSON)
 //   Suite B (compare_cases.json): Adversarial item-compare & verdict trap guards + Fair Compare parity
 //   Suite C (price_check_cases.json): Offline exact-stat Trade 2 query builder (zero GGG rate-limit calls)
+//   Suite D (v810):             Starter Catalog (10 classes), Multi-Stage Switch, Batch Waystone, Buy-vs-Craft
 //
 // Usage:
-//   node tools/verify_corpus.mjs [--url http://127.0.0.1:8765] [--suite all|builds|compare|price-check] [--include-mutating] [--verbose] [--json]
+//   node tools/verify_corpus.mjs [--url http://127.0.0.1:8765] [--suite all|builds|compare|price-check|v810] [--include-mutating] [--verbose] [--json]
 //
 // Safety:
 //   - Default mode runs non-destructive target inspection (/api/pob-target), /api/calc/compare, and offline price-check query building,
@@ -824,6 +825,183 @@ async function runPriceCheckSuite(baseUrl, opts) {
   return { results, endpointMode };
 }
 
+// --- Suite D: v8.1.0 Curated Starters, Multi-Stage Switching, Batch Waystone, Buy vs. Craft ---
+async function runV810Suite(baseUrl, opts, snap) {
+  const results = [];
+
+  // D1: Curated Starter Builds Catalog (all 10 PoE 2 1.0 classes)
+  {
+    const t0 = Date.now();
+    const failures = [];
+    const res = await apiFetch(baseUrl, "/api/starter-builds");
+    const builds = res.json?.builds || [];
+    const classes = new Set(builds.map(b => b.className));
+    const duelist = builds.find(b => b.id === "duelist_knight_eviscerate");
+    const shadow = builds.find(b => b.id === "shadow_assassin_eclipse_blade");
+    if (!res.ok || !res.json?.ok) failures.push(`GET /api/starter-builds failed: ${res.status}`);
+    if (builds.length < 14) failures.push(`expected >=14 starters, got ${builds.length}`);
+    if (classes.size < 10) failures.push(`expected 10 classes, got ${classes.size}`);
+    if (!duelist || (duelist.stages?.specs || []).length < 3) failures.push("duelist starter missing >=3 stages");
+    if (!shadow || (shadow.stages?.specs || []).length < 3) failures.push("shadow starter missing >=3 stages");
+    results.push({
+      suite: "v810",
+      id: "v810_starter_catalog_10_classes",
+      name: "Starter Catalog covers all 10 PoE 2 1.0 classes & multi-stage builds",
+      status: failures.length === 0 ? "PASS" : "FAIL",
+      ms: Date.now() - t0,
+      summary: failures.length === 0
+        ? `${builds.length} starters | ${classes.size}/10 classes | Duelist=${duelist.stages.specs.length} stages, Shadow=${shadow.stages.specs.length} stages`
+        : failures.join("; "),
+      failures,
+    });
+  }
+
+  // D2: Non-destructive Starter Target Apply + Stage Switch (1 -> 3)
+  {
+    const t0 = Date.now();
+    const failures = [];
+    snap.mutatedTarget = true;
+    const r1 = await apiFetch(baseUrl, "/api/starter-builds/apply", {
+      method: "POST",
+      body: { id: "duelist_knight_eviscerate", mode: "target", selectSpecIndex: 1, selectSkillSetId: "1" },
+    });
+    if (!r1.ok || !r1.json?.ok) {
+      failures.push(`starter target apply failed: ${r1.json?.error || r1.status}`);
+    } else {
+      const idx1 = Number(r1.json?.target?.activeSpecIndex || 0);
+      const nodes1 = (r1.json?.target?.nodes || []).length;
+      if (idx1 !== 1) failures.push(`expected activeSpecIndex=1, got ${idx1}`);
+      if (nodes1 < 50) failures.push(`expected >=50 nodes on stage 1, got ${nodes1}`);
+      const r3 = await apiFetch(baseUrl, "/api/pob-target", {
+        method: "POST",
+        body: { selectSpecIndex: 3, selectSkillSetId: "3" },
+      });
+      if (!r3.ok || !r3.json?.ok) {
+        failures.push(`target stage switch failed: ${r3.json?.error || r3.status}`);
+      } else {
+        const idx3 = Number(r3.json?.targetPobImport?.activeSpecIndex || r3.json?.activeSpecIndex || 0);
+        if (idx3 !== 3) failures.push(`expected activeSpecIndex=3 after switch, got ${idx3}`);
+      }
+    }
+    results.push({
+      suite: "v810",
+      id: "v810_target_starter_and_stage_switch",
+      name: "Apply starter as Target Build and switch Leveling -> Endgame stage",
+      status: failures.length === 0 ? "PASS" : "FAIL",
+      ms: Date.now() - t0,
+      summary: failures.length === 0 ? "Target applied stage 1 -> switched stage 3 cleanly" : failures.join("; "),
+      failures,
+    });
+  }
+
+  // D3: Batch Waystone & Precursor Tablet Scanner + Bricked-Only <=50c Regex
+  {
+    const t0 = Date.now();
+    const failures = [];
+    const normalWs = "Item Class: Waystones\nRarity: Normal\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\n--------\nItem Level: 80";
+    const magicWs = "Item Class: Waystones\nRarity: Magic\nBountiful Waystone (Tier 15)\n--------\nWaystone Tier: 15\nWaystone Drop Chance: +115% (augmented)\n--------\nItem Level: 80\n--------\n18% increased Pack Size";
+    const brickWs = "Item Class: Waystones\nRarity: Rare\nDoomed Passage\nWaystone (Tier 15)\n--------\nWaystone Tier: 15\nWaystone Drop Chance: +220% (augmented)\n--------\nItem Level: 81\n--------\n-14% maximum Player Resistances\nMonsters deal 28% of Damage as Extra Chaos\nPlayers are Cursed with Elemental Weakness";
+    const tablet = "Item Class: Tablet\nRarity: Magic\nBreach Precursor Tablet\n--------\n5 uses remaining\n--------\nItem Level: 80\n--------\nAreas contain an additional Breach";
+    const res = await apiFetch(baseUrl, "/api/waystone/batch", {
+      method: "POST",
+      body: { items: [normalWs, magicWs, brickWs, tablet], preset: "strict_hc", dedupe: true, logInspect: false },
+    });
+    const b = res.json || {};
+    const regex1 = String(b.batchOnlyRegex50?.part1 || "");
+    if (!res.ok || !b.ok) failures.push(`POST /api/waystone/batch failed: ${b.error || res.status}`);
+    if (b.summary?.total !== 4) failures.push(`expected total=4, got ${b.summary?.total}`);
+    if (!(b.summary?.brick >= 1)) failures.push(`expected brick>=1, got ${b.summary?.brick}`);
+    if (b.items?.[0]?.craftAdvice?.action !== "ALCHEMY_OR_REGAL") {
+      failures.push(`normal map craftAdvice=${b.items?.[0]?.craftAdvice?.action} (expected ALCHEMY_OR_REGAL)`);
+    }
+    if (b.items?.[1]?.craftAdvice?.action !== "REGAL_EXALT") {
+      failures.push(`magic map craftAdvice=${b.items?.[1]?.craftAdvice?.action} (expected REGAL_EXALT)`);
+    }
+    if (!regex1.startsWith('!"') || regex1.length > 50) {
+      failures.push(`invalid batchOnlyRegex50: "${regex1}" (len=${regex1.length})`);
+    }
+    results.push({
+      suite: "v810",
+      id: "v810_waystone_batch_scanner",
+      name: "Batch Waystone & Tablet scanner + craft advice + <=50c bricked regex",
+      status: failures.length === 0 ? "PASS" : "FAIL",
+      ms: Date.now() - t0,
+      summary: failures.length === 0
+        ? `total=${b.summary.total} (safe=${b.summary.safe} risky=${b.summary.risky} brick=${b.summary.brick}) | regex=${regex1.length}c`
+        : failures.join("; "),
+      failures,
+    });
+  }
+
+  // D4: Offline Buy-vs-Craft Verdict inside /api/calc/craft-analysis
+  {
+    const t0 = Date.now();
+    const failures = [];
+    const rareGloves = "Item Class: Gloves\nRarity: Rare\nStorm Grips\nBolstered Mitts\n--------\nItem Level: 80\n--------\n+75 to maximum Life\n12% increased Attack Speed\n+32% to Cold Resistance";
+    const res = await apiFetch(baseUrl, "/api/calc/craft-analysis", {
+      method: "POST",
+      body: {
+        rawText: rareGloves,
+        mode: "quick",
+        marketFairEx: 25.0,
+        marketUpgradeEx: 12.0,
+        marketUpgradeDpsPct: 8.0,
+      },
+    });
+    const bvc = res.json?.buyVsCraft;
+    if (!res.ok || !res.json?.ok) failures.push(`craft-analysis failed: ${res.json?.error || res.status}`);
+    if (!bvc || !bvc.verdict) failures.push("missing buyVsCraft.verdict");
+    if (!bvc?.headline || !bvc?.rationale) failures.push("incomplete buyVsCraft text fields");
+    results.push({
+      suite: "v810",
+      id: "v810_buy_vs_craft_verdict",
+      name: "Offline Buy-vs-Craft verdict synthesis inside Craft Lab",
+      status: failures.length === 0 ? "PASS" : "FAIL",
+      ms: Date.now() - t0,
+      summary: failures.length === 0
+        ? `verdict=${bvc.verdict} | craftExp=${bvc.expectedHitCostEx ?? "-"}ex vs mkt=${bvc.currentItemMarket?.fairEx ?? bvc.buyUpgradeComp?.costEx ?? "-"}ex`
+        : failures.join("; "),
+      failures,
+    });
+  }
+
+  // D5: Character Stage Switch (mutating only — restores in finally!)
+  if (opts.includeMutating) {
+    const t0 = Date.now();
+    const failures = [];
+    snap.mutatedActive = true;
+    const rChar = await apiFetch(baseUrl, "/api/starter-builds/apply", {
+      method: "POST",
+      body: { id: "shadow_assassin_eclipse_blade", mode: "character", selectSpecIndex: 2, selectSkillSetId: "2" },
+    });
+    if (!rChar.ok || !rChar.json?.ok) {
+      failures.push(`character starter apply failed: ${rChar.json?.error || rChar.status}`);
+    } else {
+      const rSw = await apiFetch(baseUrl, "/api/pob-import", {
+        method: "POST",
+        body: { selectSpecIndex: 3, selectSkillSetId: "3" },
+      });
+      if (!rSw.ok || !rSw.json?.ok) {
+        failures.push(`character stage switch failed: ${rSw.json?.error || rSw.status}`);
+      } else {
+        const idx3 = Number(rSw.json?.activeSpecIndex || rSw.json?.imported?.activeSpecIndex || 0);
+        if (idx3 !== 3) failures.push(`expected activeSpecIndex=3, got ${idx3}`);
+      }
+    }
+    results.push({
+      suite: "v810",
+      id: "v810_character_stage_switch",
+      name: "Load Shadow starter as Character (stage 2) -> switch to Endgame (stage 3)",
+      status: failures.length === 0 ? "PASS" : "FAIL",
+      ms: Date.now() - t0,
+      summary: failures.length === 0 ? "Character stage 2 -> stage 3 switched cleanly without re-pasting code" : failures.join("; "),
+      failures,
+    });
+  }
+
+  return results;
+}
+
 // --- Table Printer ---
 function printSection(title, rows, verbose) {
   console.log(`\n${C.gold}${C.bold}=== ${title} ===${C.reset}`);
@@ -902,6 +1080,18 @@ async function main() {
         printSection(
           `Suite C: Exact-Stat Market Price-Check Suite (${pcOut.results.length} cases via ${priceEndpointMode})`,
           pcOut.results,
+          opts.verbose
+        );
+      }
+    }
+
+    if (opts.suite === "all" || opts.suite === "v810") {
+      const rV810 = await runV810Suite(opts.url, opts, snap);
+      allResults.push(...rV810);
+      if (!opts.json) {
+        printSection(
+          `Suite D: v8.1.0 Starters, Multi-Stage, Batch Waystone & Buy-vs-Craft (${rV810.length} cases)`,
+          rV810,
           opts.verbose
         );
       }
