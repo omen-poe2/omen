@@ -1,18 +1,16 @@
 /* ==========================================================================
-   OMEN — 3D Path of Exile 2 Mock Build Import & Passive Skill Tree Galaxy
+   OMEN — 3D Path of Exile 2 Single-Starter Build Import & Passive Tree Galaxy
    HiDPI 60fps Canvas2D 3D perspective engine featuring:
-   - Authentic PoE 2 6-sector Passive Tree topology (301 nodes, 18 circular
-     notable wheels, 6 diamond jewel sockets, 6 ornate outer rim Keystones)
-   - Multi-color class-sector jewel variety (Pink Target, Emerald Chaser,
-     Solar Gold, Glacial Cyan, Amethyst Violet, Ember Crimson, Molten Amber)
-   - Full 5-phase cinematic Mock Build Import choreography:
-       1. BLACKHOLE : Gravitational singularity vortex + accretion disk + pull
-       2. PINK FILL : Shockwave launches a new Target Build flooding pink
-       3. GREEN CHASE: Emerald level-up wave chases node-by-node along pink
-       4. COMPLETE  : Multi-color completed build pulse + keystone beacons
-       5. COLLAPSE  : Energy streams siphon back into the center blackhole
+   - Real Path of Exile 2 1.0 passive icons (64-icon local WebP sprite atlas:
+     6 Keystones, 6 Class Starts, 18 Mastery Wheel Medallions replacing all '+',
+     24 Sector Notables, Jewel Sockets, +Str/+Dex/+Int & core passive icons)
+   - Authentic PoE 2 single-starter build routing: every mock build branches
+     exclusively from ONE Class-Start Medallion (never crossing other starts!)
+   - Dynamic cinematic camera zoom-out: zooms IN tight on the active Starter
+     Node for the Blackhole Import & Lv 1 opening, then smoothly zooms OUT
+     as the Pink Target Build and Emerald Level-Up Chaser climb to Keystones
    - Volumetric 3D Celestial Light Beams erupting from Keystones & Notables
-   - Zero scroll coupling, pre-baked offscreen sprites, Motion toggle support
+   - Zero scroll coupling, pre-baked sprites, Motion: On/Paused support
    ========================================================================== */
 
 (() => {
@@ -39,6 +37,47 @@
     };
   }
   const rng = createRng(20260209);
+
+  /* ------------------------------------------------------------------------
+     REAL POE 2 1.0 ICON SPRITE ATLAS (8x8 grid of 64x64 icons = 512x512 WebP)
+     Indices:
+       0..5   : 6 Outer Rim Keystones (Monk, Ranger, Merc, Warrior, Druid, Witch)
+       6..11  : 6 Class-Start Medallions
+       12..29 : 18 Real Mastery Wheel Center Medallions (zero '+' placeholders!)
+       30..53 : 24 Sector-Matched Main-Tree Notable Icons (4 per sector)
+       54     : Abyss Jewel Socket
+       55..58 : +Str, +Dex, +Int, +All Attributes
+       59..63 : Life, Mana, Energy Shield, Elemental Damage, Attack Damage
+     ------------------------------------------------------------------------ */
+  const iconAtlas = new Image();
+  let iconAtlasReady = false;
+  iconAtlas.onload = () => {
+    iconAtlasReady = true;
+    if (typeof renderFrame === 'function' && (isPaused || rafId === null)) {
+      renderFrame(0);
+    }
+  };
+  iconAtlas.src = 'assets/poe2-tree-icons.webp';
+
+  function drawAtlasIcon(iconIdx, cx, cy, drawSize, alpha) {
+    if (!iconAtlasReady || iconIdx < 0 || iconIdx > 63 || drawSize < 3) return;
+    const col = iconIdx % 8;
+    const row = Math.floor(iconIdx / 8);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(
+      iconAtlas,
+      col * 64,
+      row * 64,
+      64,
+      64,
+      cx - drawSize * 0.5,
+      cy - drawSize * 0.5,
+      drawSize,
+      drawSize
+    );
+    ctx.restore();
+  }
 
   /* ------------------------------------------------------------------------
      RICH POE 2 MULTI-COLOR PALETTES
@@ -104,7 +143,6 @@
 
   /* ------------------------------------------------------------------------
      PRE-BAKED OFFSCREEN SPRITES (Radial glows, nebulas, volumetric light beams)
-     Zero per-frame gradient churn -> silky 60fps on HiDPI!
      ------------------------------------------------------------------------ */
   function makeRadialSprite(size, stops) {
     const off = document.createElement('canvas');
@@ -119,7 +157,6 @@
     return off;
   }
 
-  // Pre-baked upward volumetric beam sprite (crisp multi-layer celestial light spire!)
   function makeBeamSprite(rgb, coreRgb = '255, 255, 255') {
     const w = 128;
     const h = 420;
@@ -129,7 +166,6 @@
     const octx = off.getContext('2d');
     const cx = w / 2;
 
-    // 1. Wide atmospheric light cone (horizontal radial falloff x vertical fade)
     const outerSteps = [
       { halfW: 48, topW: 60, aBot: 0.24, aMid: 0.11 },
       { halfW: 24, topW: 32, aBot: 0.42, aMid: 0.22 },
@@ -155,7 +191,6 @@
       octx.fill();
     });
 
-    // 2. Razor-bright incandescent white core laser spire
     const coreV = octx.createLinearGradient(cx, h, cx, h * 0.06);
     coreV.addColorStop(0.0, `rgba(${coreRgb}, 0.0)`);
     coreV.addColorStop(0.04, `rgba(${coreRgb}, 1.0)`);
@@ -165,7 +200,6 @@
     octx.fillStyle = coreV;
     octx.fillRect(cx - 2.2, h * 0.06, 4.4, h * 0.94);
 
-    // 3. Blazing socket base crown glow
     const baseG = octx.createRadialGradient(cx, h - 14, 0, cx, h - 14, 46);
     baseG.addColorStop(0.0, `rgba(${coreRgb}, 1.0)`);
     baseG.addColorStop(0.28, `rgba(${rgb}, 0.72)`);
@@ -268,7 +302,9 @@
   };
 
   /* ------------------------------------------------------------------------
-     AUTHENTIC POE 2 6-SECTOR PASSIVE SKILL TREE TOPOLOGY (~301 NODES IN 3D)
+     AUTHENTIC POE 2 6-SECTOR PASSIVE SKILL TREE TOPOLOGY (~301 NODES)
+     Every Keystone, Class Start, Mastery Wheel, Notable, Jewel & Small Node
+     carries its real PoE 2 1.0 icon index from poe2-tree-icons.webp!
      ------------------------------------------------------------------------ */
   const MAX_TREE_R = 640;
   const SPIRAL_TWIST = 0.27;
@@ -285,23 +321,54 @@
     return { x, y, z: dish + wave + zBump, theta };
   }
 
+  // Real sector-matched small travel & attribute icons per class sector
+  const SECTOR_SMALL_ICONS = [
+    [56, 57, 61, 62], // 0: Monk (Dex, Int, ES, Ele)
+    [56, 63, 59, 62], // 1: Ranger (Dex, Damage, Life, Ele)
+    [55, 56, 63, 59], // 2: Mercenary (Str, Dex, Damage, Life)
+    [55, 59, 63, 55], // 3: Warrior (Str, Life, Damage, Str)
+    [55, 57, 59, 60], // 4: Druid/Templar (Str, Int, Life, Mana)
+    [57, 60, 61, 62]  // 5: Witch/Sorceress (Int, Mana, ES, Ele)
+  ];
+
+  // Real Mastery Wheel icons mapped to each of the 18 circular Notable Wheels (6 inner, 6 mid, 6 outer)
+  const WHEEL_MASTERY_ICONS = [
+    // Inner 6 wheels (sectors 0..5)
+    12, 13, 14, 15, 16, 17,
+    // Mid 6 wheels (sectors 0..5)
+    18, 19, 20, 21, 22, 23,
+    // Outer 6 wheels (sectors 0..5)
+    24, 25, 26, 27, 28, 29
+  ];
+
   function buildPassiveGalaxy() {
     const nodes = [];
     const edges = [];
     const wheels = [];
     const adj = new Map();
 
-    // Authentic 6 PoE 2 class-attribute sectors with rich color variety!
-    // 0: Monk/Shadow (Cyan), 1: Ranger (Green/Cyan), 2: Mercenary (Gold),
-    // 3: Warrior (Crimson), 4: Druid/Templar (Amber/Violet), 5: Witch/Sorc (Violet/Pink)
+    // 0: Monk (Cyan), 1: Ranger (Green), 2: Mercenary (Gold),
+    // 3: Warrior (Crimson), 4: Druid/Templar (Amber), 5: Witch/Sorceress (Violet)
     const ARM_PALETTE = ['cyan', 'green', 'gold', 'crimson', 'amber', 'violet'];
     const ARM_NOTABLE_ACCENT = ['pink', 'cyan', 'amber', 'gold', 'pink', 'pink'];
     const ARM_KEYSTONE_PALETTE = ['pink', 'cyan', 'gold', 'crimson', 'violet', 'pink'];
     const ARM_BASE_ANGLES = Array.from({ length: 6 }, (_, i) => i * (Math.PI / 3) - Math.PI / 6);
 
-    function addNode(x, y, z, type, arm, palette, wheelId = -1) {
+    let smallCounter = 0;
+
+    function addNode(x, y, z, type, arm, palette, wheelId = -1, iconIdx = -1) {
       const id = nodes.length;
       const r = Math.hypot(x, y);
+      let resolvedIcon = iconIdx;
+      if (resolvedIcon < 0) {
+        if (type === 'core') resolvedIcon = 58; // +All Attribute Origin Crest
+        else if (type === 'socket') resolvedIcon = 54; // Abyss Jewel Socket
+        else {
+          const pool = SECTOR_SMALL_ICONS[Math.max(0, arm % 6)];
+          resolvedIcon = pool[smallCounter++ % pool.length];
+        }
+      }
+
       nodes.push({
         id,
         x,
@@ -311,19 +378,19 @@
         rNorm: Math.min(1.25, r / MAX_TREE_R),
         type, // 'core' | 'start' | 'highway' | 'small' | 'notable' | 'socket' | 'keystone'
         arm,
-        palette,         // natural sector jewel palette
+        palette,
         wheelId,
-        // Mock Build Import & Level-Up Chaser state
+        iconIdx: resolvedIcon,
         inPlan: false,
         planOrder: -1,
-        pinkLevel: 0.0,  // 0..1 target build pink blueprint illumination
-        allocLevel: 0.0, // 0..1 chased/allocated level-up state
-        allocColor: 'green', // 'green' | 'gold' | 'cyan' | 'violet' | 'crimson' | 'pink'
+        pinkLevel: 0.0,
+        allocLevel: 0.0,
+        allocColor: 'green',
         hitFlash: 0.0,
         hitPalette: 'pink',
-        beamEnergy: 0.0, // >0 emits upward 3D volumetric light beam spire!
+        beamEnergy: 0.0,
         beamPalette: 'pink',
-        beamPersistent: 0.0, // resting beacon level for allocated Keystones / major Notables
+        beamPersistent: 0.0,
         hover: 0,
         phase: rng() * Math.PI * 2,
         sx: 0,
@@ -344,7 +411,7 @@
         id: idx,
         a,
         b,
-        kind, // 'core' | 'highway' | 'ring' | 'wheel' | 'socket' | 'keystone' | 'frontier'
+        kind,
         palette,
         inPlan: false,
         pinkLevel: 0.0,
@@ -358,23 +425,31 @@
       return idx;
     }
 
-    // 1. CENTRAL ORIGIN MEDALLION (1 core + 6 class-start hexagon)
-    const coreId = addNode(0, 0, 14, 'core', -1, 'gold');
+    // 1. CENTRAL ASCENDANCY HUB + 6 REAL CLASS-START MEDALLIONS (icons 6..11)
+    const coreId = addNode(0, 0, 14, 'core', -1, 'gold', -1, 58);
     const startIds = [];
     for (let arm = 0; arm < 6; arm++) {
-      const p = spiralCoord(92, ARM_BASE_ANGLES[arm], 0, 8);
+      const p = spiralCoord(96, ARM_BASE_ANGLES[arm], 0, 10);
       const pal = ARM_PALETTE[arm];
-      const sid = addNode(p.x, p.y, p.z, 'start', arm, pal);
+      const sid = addNode(p.x, p.y, p.z, 'start', arm, pal, -1, 6 + arm);
       startIds.push(sid);
+      // Decorative hub spoke (never traversed by single-starter builds!)
       addEdge(coreId, sid, 'core', pal);
     }
+
+    // Inner starter-ring bridge nodes between adjacent class starts (authentic PoE 2 travel highway!)
     for (let arm = 0; arm < 6; arm++) {
       const next = (arm + 1) % 6;
-      addEdge(startIds[arm], startIds[next], 'ring', ARM_PALETTE[arm]);
+      const a0 = ARM_BASE_ANGLES[arm];
+      const a1 = a0 + Math.PI / 3;
+      const pMid = spiralCoord(112, (a0 + a1) * 0.5, 0, 4);
+      const midId = addNode(pMid.x, pMid.y, pMid.z, 'small', arm, ARM_PALETTE[arm]);
+      addEdge(startIds[arm], midId, 'ring', ARM_PALETTE[arm]);
+      addEdge(midId, startIds[next], 'ring', ARM_PALETTE[next]);
     }
 
     // 2. SIX RADIATING SPIRAL HIGHWAY SPINES (6 x 7 = 42 nodes)
-    const spineRadii = [152, 214, 276, 342, 412, 484, 554];
+    const spineRadii = [156, 218, 280, 346, 414, 486, 556];
     const spines = [];
 
     for (let arm = 0; arm < 6; arm++) {
@@ -395,7 +470,7 @@
       spines.push(armList);
     }
 
-    // 3. TWO CONCENTRIC INTER-ARM TRAVEL RINGS (r = 214 & r = 412 => 36 nodes)
+    // 3. TWO CONCENTRIC INTER-ARM TRAVEL RINGS (r = 218 & r = 414)
     const innerRingMidIds = [];
     const outerRingMidIds = [];
 
@@ -422,11 +497,18 @@
 
     for (let arm = 0; arm < 6; arm++) {
       const next = (arm + 1) % 6;
-      innerRingMidIds.push(buildInterArmArc(arm, next, spines[arm][1], spines[next][1], 214, false));
-      outerRingMidIds.push(buildInterArmArc(arm, next, spines[arm][4], spines[next][4], 412, true));
+      innerRingMidIds.push(buildInterArmArc(arm, next, spines[arm][1], spines[next][1], 218, false));
+      outerRingMidIds.push(buildInterArmArc(arm, next, spines[arm][4], spines[next][4], 414, true));
     }
 
-    // 4. AUTHENTIC POE 2 CIRCULAR NOTABLE WHEELS (18 Full Wheels + 6 Side Arcs)
+    // 4. 18 CIRCULAR NOTABLE WHEELS WITH REAL POE 2 1.0 MASTERY EMBLEMS & NOTABLE ICONS
+    const sectorNotableCursor = [0, 0, 0, 0, 0, 0];
+    function nextSectorNotableIcon(arm) {
+      const idx = 30 + arm * 4 + (sectorNotableCursor[arm] % 4);
+      sectorNotableCursor[arm] += 1;
+      return idx;
+    }
+
     function addNotableWheel(opts) {
       const {
         anchorId,
@@ -450,8 +532,9 @@
         x: centerP.x,
         y: centerP.y,
         z: centerP.z,
-        radius: wheelR * 0.54,
+        radius: wheelR * 0.56,
         palette: notablePalette,
+        masteryIconIdx: WHEEL_MASTERY_ICONS[wheelId % WHEEL_MASTERY_ICONS.length],
         anchorId,
         notableId: -1
       });
@@ -464,7 +547,8 @@
 
       const nx = centerP.x + Math.cos(apexAngle) * (wheelR * 1.08);
       const ny = centerP.y + Math.sin(apexAngle) * (wheelR * 1.08);
-      const notableId = addNode(nx, ny, centerP.z + 8, 'notable', arm, notablePalette, wheelId);
+      const notableIcon = nextSectorNotableIcon(arm);
+      const notableId = addNode(nx, ny, centerP.z + 8, 'notable', arm, notablePalette, wheelId, notableIcon);
       wheelRecord.notableId = notableId;
 
       for (const side of [-1, 1]) {
@@ -490,9 +574,9 @@
     for (let arm = 0; arm < 6; arm++) {
       addNotableWheel({
         anchorId: innerRingMidIds[arm],
-        centerR: 162,
+        centerR: 164,
         centerAngle: ARM_BASE_ANGLES[arm] + Math.PI / 6,
-        wheelR: 26,
+        wheelR: 28,
         perSide: 2,
         outwardDir: -1,
         arm,
@@ -505,9 +589,9 @@
     for (let arm = 0; arm < 6; arm++) {
       addNotableWheel({
         anchorId: innerRingMidIds[arm],
-        centerR: 312,
+        centerR: 314,
         centerAngle: ARM_BASE_ANGLES[arm] + Math.PI / 6,
-        wheelR: 40,
+        wheelR: 42,
         perSide: 3,
         outwardDir: 1,
         arm,
@@ -520,9 +604,9 @@
     for (let arm = 0; arm < 6; arm++) {
       addNotableWheel({
         anchorId: outerRingMidIds[arm],
-        centerR: 496,
+        centerR: 498,
         centerAngle: ARM_BASE_ANGLES[arm] + Math.PI / 6,
-        wheelR: 46,
+        wheelR: 48,
         perSide: 3,
         outwardDir: 1,
         arm,
@@ -531,30 +615,31 @@
       });
     }
 
-    // 4d. 6 Mid-Outer Highway Crescent Side Clusters
+    // 4d. 6 Mid-Outer Highway Side Notable Arcs
     for (let arm = 0; arm < 6; arm++) {
       const pal = ARM_PALETTE[arm];
       const sideSign = arm % 2 === 0 ? 1 : -1;
       let prev = spines[arm][3];
       for (let s = 1; s <= 4; s++) {
-        const r = 344 + s * 22;
+        const r = 346 + s * 22;
         const aOff = sideSign * (0.08 + s * 0.048);
         const p = spiralCoord(r, ARM_BASE_ANGLES[arm], aOff, s === 4 ? 6 : 1);
         const isEnd = s === 4;
         const nPal = isEnd ? ARM_NOTABLE_ACCENT[arm] : pal;
-        const nid = addNode(p.x, p.y, p.z, isEnd ? 'notable' : 'small', arm, nPal);
+        const icon = isEnd ? nextSectorNotableIcon(arm) : -1;
+        const nid = addNode(p.x, p.y, p.z, isEnd ? 'notable' : 'small', arm, nPal, -1, icon);
         addEdge(prev, nid, 'wheel', nPal);
         prev = nid;
       }
     }
 
-    // 5. SIX DIAMOND JEWEL SOCKETS
+    // 5. SIX DIAMOND JEWEL SOCKETS (real AbyssJewelNode icon #54!)
     for (let arm = 0; arm < 6; arm++) {
       const pal = arm % 2 === 0 ? 'pink' : 'cyan';
       const useOuter = arm % 2 === 1;
       const anchor = spines[arm][useOuter ? 4 : 2];
-      const rStub = useOuter ? 444 : 292;
-      const rSock = useOuter ? 474 : 316;
+      const rStub = useOuter ? 446 : 294;
+      const rSock = useOuter ? 476 : 318;
       const sideOff = useOuter ? -0.105 : 0.115;
 
       const pStub = spiralCoord(rStub, ARM_BASE_ANGLES[arm], sideOff * 0.55, 3);
@@ -562,23 +647,23 @@
       addEdge(anchor, stubId, 'socket', ARM_PALETTE[arm]);
 
       const pSock = spiralCoord(rSock, ARM_BASE_ANGLES[arm], sideOff, 9);
-      const sockId = addNode(pSock.x, pSock.y, pSock.z, 'socket', arm, pal);
+      const sockId = addNode(pSock.x, pSock.y, pSock.z, 'socket', arm, pal, -1, 54);
       addEdge(stubId, sockId, 'socket', pal);
     }
 
-    // 6. SIX ORNATE OUTER RIM KEYSTONES
+    // 6. SIX ORNATE OUTER RIM KEYSTONES (real PoE 2 1.0 Keystone icons 0..5!)
     const keystoneIds = [];
     for (let arm = 0; arm < 6; arm++) {
       const pal = ARM_KEYSTONE_PALETTE[arm];
       const anchor = spines[arm][6];
       const flare = (arm % 2 === 0 ? 1 : -1) * 0.065;
 
-      const pBridge = spiralCoord(590, ARM_BASE_ANGLES[arm], flare * 0.5, 6);
+      const pBridge = spiralCoord(592, ARM_BASE_ANGLES[arm], flare * 0.5, 6);
       const bridgeId = addNode(pBridge.x, pBridge.y, pBridge.z, 'small', arm, pal);
       addEdge(anchor, bridgeId, 'keystone', pal);
 
-      const pKey = spiralCoord(622, ARM_BASE_ANGLES[arm], flare, 14);
-      const keyId = addNode(pKey.x, pKey.y, pKey.z, 'keystone', arm, pal);
+      const pKey = spiralCoord(624, ARM_BASE_ANGLES[arm], flare, 14);
+      const keyId = addNode(pKey.x, pKey.y, pKey.z, 'keystone', arm, pal, -1, arm);
       addEdge(bridgeId, keyId, 'keystone', pal);
       keystoneIds.push(keyId);
     }
@@ -589,7 +674,7 @@
       let prev = spines[arm][5];
       const tailSign = arm % 2 === 0 ? -1 : 1;
       for (let s = 1; s <= 6; s++) {
-        const r = 532 + s * 42;
+        const r = 534 + s * 42;
         const aOff = tailSign * (0.11 + s * 0.058);
         const p = spiralCoord(r, ARM_BASE_ANGLES[arm], aOff, -s * 5);
         const nid = addNode(p.x, p.y, p.z, 'small', arm, pal);
@@ -604,7 +689,7 @@
   const TREE = buildPassiveGalaxy();
 
   /* ------------------------------------------------------------------------
-     340 3D STARS + 260 MULTI-COLOR GALAXY DUST + 78 BLACKHOLE ACCRETION STREAMS
+     340 3D STARS + 260 MULTI-COLOR GALAXY DUST + 82 BLACKHOLE ACCRETION STREAMS
      ------------------------------------------------------------------------ */
   const STAR_COUNT = 340;
   const stars = Array.from({ length: STAR_COUNT }, () => {
@@ -616,12 +701,12 @@
       tintRoll < 0.34
         ? '246, 240, 232'
         : tintRoll < 0.56
-          ? '246, 118, 198' // rose-pink starlight
+          ? '246, 118, 198'
           : tintRoll < 0.74
-            ? '242, 206, 138' // gold
+            ? '242, 206, 138'
             : tintRoll < 0.88
-              ? '122, 224, 255' // cyan
-              : '92, 236, 174'; // emerald sparkle
+              ? '122, 224, 255'
+              : '92, 236, 174';
     return {
       angle,
       radius,
@@ -638,12 +723,12 @@
 
   const DUST_COUNT = 260;
   const ARM_DUST_COLORS = [
-    '108, 222, 252', // Arm 0 Cyan
-    '72, 232, 166',  // Arm 1 Emerald
-    '244, 208, 134', // Arm 2 Gold
-    '248, 118, 112', // Arm 3 Crimson
-    '248, 108, 194', // Arm 4 Pink
-    '204, 130, 252'  // Arm 5 Violet
+    '108, 222, 252',
+    '72, 232, 166',
+    '244, 208, 134',
+    '248, 118, 112',
+    '248, 108, 194',
+    '204, 130, 252'
   ];
   const spiralDust = Array.from({ length: DUST_COUNT }, (_, idx) => {
     const arm = idx % 6;
@@ -665,60 +750,61 @@
     };
   });
 
-  // Blackhole spiraling accretion filaments & infall streaks
   const ACCRETION_COUNT = 82;
   const ACCRETION_COLORS = [
-    '255, 104, 198', // Hot Magenta-Pink
-    '255, 162, 224', // Bright Rose
-    '246, 208, 134', // Solar Gold
-    '118, 226, 255', // Electric Cyan
-    '204, 128, 252', // Amethyst Violet
-    '76, 238, 172'   // Emerald Spark
+    '255, 104, 198',
+    '255, 162, 224',
+    '246, 208, 134',
+    '118, 226, 255',
+    '204, 128, 252',
+    '76, 238, 172'
   ];
   const accretionStreams = Array.from({ length: ACCRETION_COUNT }, (_, i) => ({
     angle: (i / ACCRETION_COUNT) * Math.PI * 2 + rng() * 0.4,
-    radius: 38 + rng() * 340,
-    zOff: (rng() - 0.5) * 32,
-    speed: 1.9 + rng() * 2.8,
-    infall: 115 + rng() * 180,
-    arcLen: 0.16 + rng() * 0.36,
-    width: 0.85 + rng() * 1.8,
+    radius: 32 + rng() * 260,
+    zOff: (rng() - 0.5) * 28,
+    speed: 2.1 + rng() * 2.8,
+    infall: 110 + rng() * 175,
+    arcLen: 0.18 + rng() * 0.36,
+    width: 0.9 + rng() * 1.8,
     color: ACCRETION_COLORS[i % ACCRETION_COLORS.length],
     phase: rng() * Math.PI * 2
   }));
 
-  // Rising celestial spark motes inside active Keystone / Notable light beams
   const beamSparks = [];
-  // Siphon energy wisps drawn back into center blackhole during collapse
   const collapseWisps = [];
 
   /* ------------------------------------------------------------------------
-     MOCK BUILD IMPORT GENERATOR (6 Distinct PoE 2 Class Build Archetypes!)
-     Each build forms a connected ~120-140 node tree from Origin -> Arms ->
-     Notable Wheels -> Jewel Sockets -> Outer Rim Keystones!
+     AUTHENTIC SINGLE-STARTER POE 2 BUILD ARCHETYPES (6 Classes!)
+     Every build branches strictly from ONE single Starter Medallion and
+     expands naturally across its home sector + 1-2 adjacent wings!
      ------------------------------------------------------------------------ */
   const BUILD_ARCHETYPES = [
-    { name: 'Gemling Overdrive', primaryArms: [5, 2, 3, 0], wepSet1Arm: 0, wepSet2Arm: 5 },
-    { name: 'Stormweaver Archmage', primaryArms: [4, 5, 0, 2], wepSet1Arm: 0, wepSet2Arm: 5 },
-    { name: 'Deadeye Tailwind', primaryArms: [3, 4, 5, 1], wepSet1Arm: 1, wepSet2Arm: 5 },
-    { name: 'Titan Earthquake', primaryArms: [2, 3, 4, 5], wepSet1Arm: 2, wepSet2Arm: 4 },
-    { name: 'Infernalist Minion', primaryArms: [4, 5, 3, 0], wepSet1Arm: 4, wepSet2Arm: 5 },
-    { name: 'Invoker Tempest', primaryArms: [5, 0, 2, 3], wepSet1Arm: 0, wepSet2Arm: 5 }
+    { name: 'Stormweaver Archmage', startArm: 5, favoredArms: [5, 4, 0], wepSet1Arm: 0, wepSet2Arm: 4 },
+    { name: 'Gemling Overdrive', startArm: 2, favoredArms: [2, 3, 1], wepSet1Arm: 1, wepSet2Arm: 3 },
+    { name: 'Invoker Tempest', startArm: 0, favoredArms: [0, 5, 1], wepSet1Arm: 1, wepSet2Arm: 5 },
+    { name: 'Titan Earthquake', startArm: 3, favoredArms: [3, 2, 4], wepSet1Arm: 2, wepSet2Arm: 4 },
+    { name: 'Shaman Primalist', startArm: 4, favoredArms: [4, 5, 3], wepSet1Arm: 5, wepSet2Arm: 3 },
+    { name: 'Deadeye Tailwind', startArm: 1, favoredArms: [1, 0, 2], wepSet1Arm: 0, wepSet2Arm: 2 }
   ];
 
   let buildCycle = 0;
   let currentArchetype = BUILD_ARCHETYPES[0];
-  let planEdges = [];        // Ordered list of { from, to, edgeIdx, branchColor }
-  let planNodeIds = [];      // Ordered list of planned node IDs
+  let activeStartId = TREE.startIds[currentArchetype.startArm];
+  let planEdges = [];
+  let planNodeIds = [];
+  let planCentroid = { x: 0, y: 0 };
   let pinkCompletedCount = 0;
   let greenCompletedCount = 0;
 
-  function generateMockBuildBlueprint(cycleIdx) {
+  function generateSingleStarterBlueprint(cycleIdx) {
     currentArchetype = BUILD_ARCHETYPES[cycleIdx % BUILD_ARCHETYPES.length];
-    const favoredArms = new Set(currentArchetype.primaryArms);
-    const TARGET_NODES = 128;
+    activeStartId = TREE.startIds[currentArchetype.startArm];
+    const startNode = TREE.nodes[activeStartId];
+    const favoredArms = new Set(currentArchetype.favoredArms);
+    const TARGET_NODES = 104;
 
-    // Reset previous plan flags
+    // Reset tree illumination state
     for (let i = 0; i < TREE.nodes.length; i++) {
       const n = TREE.nodes[i];
       n.inPlan = false;
@@ -739,56 +825,69 @@
       e.hitFlash = 0;
     }
 
-    const visited = new Set([TREE.coreId]);
+    // Authentic PoE 2 graph rule: NEVER traverse through the central hub OR any other class's Starter Node!
+    const blockedNodes = new Set([TREE.coreId]);
+    for (let i = 0; i < TREE.startIds.length; i++) {
+      if (TREE.startIds[i] !== activeStartId) {
+        blockedNodes.add(TREE.startIds[i]);
+      }
+    }
+
+    const visited = new Set([activeStartId]);
     const plannedEdges = [];
-    const plannedNodes = [TREE.coreId];
-    TREE.nodes[TREE.coreId].inPlan = true;
-    TREE.nodes[TREE.coreId].planOrder = 0;
+    const plannedNodes = [activeStartId];
+    startNode.inPlan = true;
+    startNode.planOrder = 0;
+    startNode.allocColor = 'green';
 
-    // Deterministic seeded variation per cycle so every import looks fresh & purposeful
-    const bRng = createRng(910421 + cycleIdx * 7919);
-
-    // Priority frontier expansion from Origin Medallion across the archetype's favored arms!
+    const bRng = createRng(742913 + cycleIdx * 9137);
     const pool = [];
+
     function enqueueNeighbors(fromId) {
+      const fromNode = TREE.nodes[fromId];
       const links = TREE.adj.get(fromId) || [];
       for (let i = 0; i < links.length; i++) {
         const lk = links[i];
         const dest = TREE.nodes[lk.to];
         const edge = TREE.edges[lk.edgeIdx];
-        if (visited.has(dest.id)) continue;
+        if (visited.has(dest.id) || blockedNodes.has(dest.id) || edge.kind === 'core') continue;
 
-        let score = bRng() * 3.0;
-        const isFavored = dest.arm < 0 || favoredArms.has(dest.arm);
-        if (isFavored) score += 14.0;
-        else score -= 6.0;
+        let score = bRng() * 2.8;
+        const isHomeArm = dest.arm === currentArchetype.startArm;
+        const isFavored = favoredArms.has(dest.arm);
 
-        if (dest.type === 'start') score += isFavored ? 18.0 : -8.0;
-        if (dest.type === 'keystone') score += isFavored ? 16.0 : 2.0;
-        else if (dest.type === 'notable') score += isFavored ? 13.5 : 1.0;
-        else if (dest.type === 'socket') score += isFavored ? 12.0 : 0.0;
-        else if (dest.type === 'highway') score += isFavored ? 10.0 : -2.0;
+        if (isHomeArm) score += 18.0;
+        else if (isFavored) score += 11.5;
+        else score -= 12.0;
 
-        if (edge.kind === 'core' || edge.kind === 'highway') score += 7.0;
-        if (edge.kind === 'wheel') score += 6.5;
-        if (edge.kind === 'keystone') score += 8.0;
-        if (edge.kind === 'ring') score += 3.5;
-        if (edge.kind === 'frontier') score -= 2.5;
+        if (dest.type === 'keystone') score += isFavored ? 19.0 : -4.0;
+        else if (dest.type === 'notable') score += isFavored ? 14.5 : -2.0;
+        else if (dest.type === 'socket') score += isFavored ? 13.0 : -2.0;
+        else if (dest.type === 'highway') score += isFavored ? 10.5 : -4.0;
 
-        // Slight inward-first wave bias so the build expands cleanly from center -> rim
-        score -= dest.rNorm * 3.2;
+        if (edge.kind === 'highway') score += 8.0;
+        if (edge.kind === 'wheel') score += fromNode.wheelId >= 0 ? 11.0 : 7.5;
+        if (edge.kind === 'keystone') score += 9.5;
+        if (edge.kind === 'ring') score += 5.0;
+        if (edge.kind === 'frontier') score -= 3.5;
+
+        // Grow smoothly outward from the single Starter Node!
+        const distFromStart = Math.hypot(dest.x - startNode.x, dest.y - startNode.y);
+        score -= (distFromStart / 640) * 5.2;
 
         pool.push({ from: fromId, to: dest.id, edgeIdx: lk.edgeIdx, score });
       }
     }
 
-    enqueueNeighbors(TREE.coreId);
+    enqueueNeighbors(activeStartId);
+
+    let sumX = startNode.x;
+    let sumY = startNode.y;
 
     while (plannedNodes.length < TARGET_NODES && pool.length > 0) {
       pool.sort((a, b) => b.score - a.score);
-      // Slight controlled randomness among top 3 candidates for organic tree paths
       const pickMax = Math.min(3, pool.length);
-      const pickIdx = bRng() < 0.72 ? 0 : Math.floor(bRng() * pickMax);
+      const pickIdx = bRng() < 0.74 ? 0 : Math.floor(bRng() * pickMax);
       const cand = pool.splice(pickIdx, 1)[0];
       if (visited.has(cand.to)) continue;
 
@@ -799,20 +898,20 @@
       destNode.planOrder = plannedNodes.length;
       edge.inPlan = true;
 
-      // Determine final leveled-up color once the emerald green chaser allocates this node!
-      // Main trunk/primary path stays vibrant Emerald Green; outer Weapon Set I/II accents
-      // and Keystones/Notables add authentic PoE 2 Cyan / Violet / Gold / Crimson variety!
+      // Rich multi-color PoE 2 allocation roles:
+      // Core path = vibrant Emerald Green; Weapon Set I wing = Ice Cyan;
+      // Weapon Set II wing = Amethyst Violet; Keystones = sector/gold/crimson!
       let branchColor = 'green';
       if (destNode.type === 'keystone') {
         branchColor = destNode.palette === 'pink' ? 'gold' : destNode.palette;
       } else if (destNode.type === 'socket') {
         branchColor = 'cyan';
-      } else if (destNode.arm === currentArchetype.wepSet1Arm && destNode.rNorm > 0.56) {
+      } else if (destNode.arm === currentArchetype.wepSet1Arm && destNode.rNorm > 0.44) {
         branchColor = 'cyan';
-      } else if (destNode.arm === currentArchetype.wepSet2Arm && destNode.rNorm > 0.52) {
+      } else if (destNode.arm === currentArchetype.wepSet2Arm && destNode.rNorm > 0.44) {
         branchColor = 'violet';
-      } else if (destNode.type === 'notable' && destNode.rNorm > 0.45) {
-        branchColor = destNode.palette === 'crimson' ? 'amber' : 'green';
+      } else if (destNode.type === 'notable' && destNode.palette === 'crimson') {
+        branchColor = 'amber';
       }
 
       destNode.allocColor = branchColor;
@@ -826,10 +925,12 @@
         branchColor
       });
 
+      sumX += destNode.x;
+      sumY += destNode.y;
       enqueueNeighbors(cand.to);
     }
 
-    // Also close any circular notable wheel edges where both ends are in the plan for authentic PoE loops!
+    // Close circular notable wheel arcs where both ends belong to the single-starter build
     for (let i = 0; i < TREE.edges.length; i++) {
       const e = TREE.edges[i];
       if (!e.inPlan && e.kind === 'wheel' && visited.has(e.a) && visited.has(e.b)) {
@@ -846,31 +947,44 @@
 
     planEdges = plannedEdges;
     planNodeIds = plannedNodes;
+    planCentroid = {
+      x: sumX / Math.max(1, plannedNodes.length),
+      y: sumY / Math.max(1, plannedNodes.length)
+    };
     pinkCompletedCount = 0;
     greenCompletedCount = 0;
   }
 
   /* ------------------------------------------------------------------------
-     5-PHASE MOCK BUILD IMPORT CHOREOGRAPHY STATE MACHINE
-     Phases: 'blackhole' -> 'pink_import' -> 'green_chase' -> 'complete_hold' -> 'collapse'
+     5-PHASE MOCK BUILD IMPORT CHOREOGRAPHY
+     blackhole (zoomed IN on single starter) -> pink_import (zooms out as pink
+     fills from starter) -> green_chase (starts closer, zooms OUT as character
+     levels from Lv 1 -> Keystones!) -> complete_hold -> collapse -> next class!
      ------------------------------------------------------------------------ */
   let phase = 'blackhole';
   let phaseTimer = 0;
-  let blackholeIntensity = 0; // 0..1 gravitational vortex strength
+  let blackholeIntensity = 0;
   let blackholeDetonated = false;
 
-  const pinkRunners = [];  // High-speed pink target-build flood filaments
-  const greenRunners = []; // Steady emerald level-up chaser filaments
-  const hitRings = [];     // 3D expanding impact rings
-  const shockwaves = [];   // Large radial shockwaves (import blast + click void)
+  // Dynamic smooth camera focus (world space) & zoom multiplier!
+  let camFocusX = 0;
+  let camFocusY = 0;
+  let camZoomMult = 1.48;
+  let targetFocusX = 0;
+  let targetFocusY = 0;
+  let targetZoomMult = 1.48;
 
-  // Queue tracking for step-by-step pink fill and green chase along the planned tree
+  const pinkRunners = [];
+  const greenRunners = [];
+  const hitRings = [];
+  const shockwaves = [];
+
   const pinkQueued = new Set();
   const greenQueued = new Set();
   const pinkDone = new Set();
   const greenDone = new Set();
+  const greenReadyQueue = [];
 
-  // Adjacency restricted strictly to current planned build edges (parent -> children)
   let planChildren = new Map();
 
   function buildPlanChildrenMap() {
@@ -884,9 +998,9 @@
 
   function spawnHitRing(node, paletteKey, scaleMult = 1.0) {
     const isKeystone = node.type === 'keystone';
-    const isNotable = node.type === 'notable' || node.type === 'socket' || node.type === 'core';
-    const isMajor = node.type === 'start' || node.type === 'highway';
-    const maxR = (isKeystone ? 72 : isNotable ? 46 : isMajor ? 28 : 18) * scaleMult;
+    const isNotable = node.type === 'notable' || node.type === 'socket' || node.type === 'start';
+    const isMajor = node.type === 'highway';
+    const maxR = (isKeystone ? 76 : isNotable ? 50 : isMajor ? 28 : 18) * scaleMult;
     const duration = isKeystone ? 1.05 : isNotable ? 0.78 : isMajor ? 0.56 : 0.44;
 
     hitRings.push({
@@ -906,17 +1020,17 @@
     const pal = PALETTES[paletteKey] || PALETTES.gold;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
-      const spread = (Math.random() * 0.9 + 0.1) * (node.type === 'keystone' ? 14 : 9);
+      const spread = (Math.random() * 0.9 + 0.1) * (node.type === 'keystone' ? 15 : 10);
       beamSparks.push({
         wx: node.x + Math.cos(angle) * spread,
         wy: node.y + Math.sin(angle) * spread,
-        wz: node.z + 4,
-        vz: 48 + Math.random() * 96, // climbs along +Z (upward spire normal)
+        wz: node.z + 5,
+        vz: 50 + Math.random() * 98,
         driftX: (Math.random() - 0.5) * 14,
         driftY: (Math.random() - 0.5) * 14,
         life: 0,
         maxLife: 0.75 + Math.random() * 0.95,
-        size: 1.2 + Math.random() * 2.0,
+        size: 1.3 + Math.random() * 2.1,
         rgb: pal.rgb
       });
     }
@@ -931,38 +1045,40 @@
     if (!isKeystone && !isNotable && !isSocket && !isStart) return;
 
     const power = isKeystone
-      ? (isAllocation ? 1.85 : 1.30)
+      ? (isAllocation ? 1.90 : 1.35)
       : isNotable
-        ? (isAllocation ? 1.45 : 1.00)
+        ? (isAllocation ? 1.48 : 1.02)
         : isSocket
-          ? (isAllocation ? 1.25 : 0.85)
-          : (isAllocation ? 1.05 : 0.70);
+          ? (isAllocation ? 1.28 : 0.88)
+          : (isAllocation ? 1.15 : 0.80);
 
     node.beamEnergy = Math.max(node.beamEnergy, power);
     node.beamPalette = paletteKey;
 
     if (isAllocation) {
       if (isKeystone) {
-        node.beamPersistent = 1.05; // Towering cathedral beacon stays lit on allocated Keystones!
+        node.beamPersistent = 1.08;
         spawnBeamSparks(node, paletteKey, 16);
       } else if (isNotable) {
-        node.beamPersistent = 0.68; // Crisp luminous spire lingers on allocated Notables!
+        node.beamPersistent = 0.70;
         spawnBeamSparks(node, paletteKey, 9);
       } else if (isSocket) {
-        node.beamPersistent = 0.56;
+        node.beamPersistent = 0.58;
         spawnBeamSparks(node, paletteKey, 7);
       } else if (isStart) {
-        node.beamPersistent = 0.42;
-        spawnBeamSparks(node, paletteKey, 5);
+        node.beamPersistent = 0.50;
+        spawnBeamSparks(node, paletteKey, 6);
       }
-    } else if (isKeystone || isNotable || isSocket) {
-      // Vivid Pink target preview spire when build blueprint floods in!
-      node.beamPersistent = Math.max(node.beamPersistent, isKeystone ? 0.68 : isNotable ? 0.42 : 0.34);
+    } else if (isKeystone || isNotable || isSocket || isStart) {
+      node.beamPersistent = Math.max(
+        node.beamPersistent,
+        isKeystone ? 0.70 : isNotable ? 0.44 : isStart ? 0.38 : 0.34
+      );
       spawnBeamSparks(node, 'pink', isKeystone ? 8 : 4);
     }
   }
 
-  function startBlackholeImport() {
+  function startBlackholeImport(snapCamera = false) {
     phase = 'blackhole';
     phaseTimer = 0;
     blackholeDetonated = false;
@@ -972,14 +1088,24 @@
     greenQueued.clear();
     pinkDone.clear();
     greenDone.clear();
+    greenReadyQueue.length = 0;
 
-    generateMockBuildBlueprint(buildCycle);
+    generateSingleStarterBlueprint(buildCycle);
     buildPlanChildrenMap();
     buildCycle += 1;
 
-    // Reset accretion streams to outer spiral positions ready to plunge inward!
+    const sn = TREE.nodes[activeStartId];
+    targetFocusX = sn.x;
+    targetFocusY = sn.y;
+    targetZoomMult = 1.50;
+    if (snapCamera) {
+      camFocusX = sn.x;
+      camFocusY = sn.y;
+      camZoomMult = 1.50;
+    }
+
     for (let i = 0; i < accretionStreams.length; i++) {
-      accretionStreams[i].radius = 65 + Math.random() * 340;
+      accretionStreams[i].radius = 52 + Math.random() * 270;
     }
   }
 
@@ -996,7 +1122,7 @@
         edgeIdx: pe.edgeIdx,
         t: 0,
         wait: delayBase + i * 0.025,
-        speed: 7.4 + Math.random() * 2.0 // High-energy electric pink blueprint flood!
+        speed: 7.4 + Math.random() * 2.0
       });
     }
   }
@@ -1004,28 +1130,25 @@
   function beginPinkImportFlood() {
     phase = 'pink_import';
     phaseTimer = 0;
-    const core = TREE.nodes[TREE.coreId];
-    core.pinkLevel = 1.0;
-    core.hitFlash = 1.3;
-    core.hitPalette = 'pink';
-    pinkDone.add(TREE.coreId);
+    const starter = TREE.nodes[activeStartId];
+    starter.pinkLevel = 1.0;
+    starter.hitFlash = 1.4;
+    starter.hitPalette = 'pink';
+    pinkDone.add(activeStartId);
     pinkCompletedCount = 1;
 
-    // Dramatic Dual-Ring Event Horizon Detonation Shockwave!
+    // Dual-ring event horizon blast centered right on the single Starter Node!
     shockwaves.push({
-      wx: 0, wy: 0, wz: 14, radius: 14, speed: 520, life: 0, maxLife: 1.35, palette: 'pink'
+      wx: starter.x, wy: starter.y, wz: starter.z, radius: 14, speed: 500, life: 0, maxLife: 1.35, palette: 'pink'
     });
     shockwaves.push({
-      wx: 0, wy: 0, wz: 14, radius: 6, speed: 390, life: 0, maxLife: 1.45, palette: 'gold'
+      wx: starter.x, wy: starter.y, wz: starter.z, radius: 6, speed: 370, life: 0, maxLife: 1.45, palette: 'gold'
     });
-    spawnHitRing(core, 'pink', 1.7);
-    triggerNodeLightBeam(core, 'pink', false);
+    spawnHitRing(starter, 'pink', 1.75);
+    triggerNodeLightBeam(starter, 'pink', false);
 
-    launchPinkFrom(TREE.coreId, 0.05);
+    launchPinkFrom(activeStartId, 0.05);
   }
-
-  // Ordered BFS queue of edges ready for the Emerald Level-Up Chaser (keeps 2-3 lively fronts!)
-  const greenReadyQueue = [];
 
   function enqueueGreenChildren(nodeId) {
     const children = planChildren.get(nodeId);
@@ -1039,17 +1162,16 @@
   }
 
   function pumpGreenRunners() {
-    const MAX_GREEN_FRONTS = 3;
+    const MAX_GREEN_FRONTS = 2; // Crisp readable single-build leveling progression!
     while (greenRunners.length < MAX_GREEN_FRONTS && greenReadyQueue.length > 0) {
-      // Favor progressing nearest-to-frontier / wheels / keystones organically
       const pe = greenReadyQueue.shift();
       const dest = TREE.nodes[pe.to];
       const baseSpeed =
         dest.type === 'keystone'
-          ? 2.2
+          ? 2.15
           : dest.type === 'notable' || dest.type === 'socket'
-            ? 2.65
-            : 3.1;
+            ? 2.60
+            : 3.15;
       greenRunners.push({
         from: pe.from,
         to: pe.to,
@@ -1067,16 +1189,17 @@
     phaseTimer = 0;
     greenReadyQueue.length = 0;
 
-    const core = TREE.nodes[TREE.coreId];
-    core.allocLevel = 1.0;
-    core.allocColor = 'green';
-    core.hitFlash = 1.2;
-    core.hitPalette = 'green';
-    greenDone.add(TREE.coreId);
+    const starter = TREE.nodes[activeStartId];
+    starter.allocLevel = 1.0;
+    starter.allocColor = 'green';
+    starter.hitFlash = 1.3;
+    starter.hitPalette = 'green';
+    greenDone.add(activeStartId);
     greenCompletedCount = 1;
 
-    spawnHitRing(core, 'green', 1.45);
-    enqueueGreenChildren(TREE.coreId);
+    spawnHitRing(starter, 'green', 1.5);
+    triggerNodeLightBeam(starter, 'green', true);
+    enqueueGreenChildren(activeStartId);
     pumpGreenRunners();
   }
 
@@ -1085,21 +1208,29 @@
     phaseTimer = 0;
     collapseWisps.length = 0;
 
-    // Spawn luminous energy wisps ripping off allocated nodes & spiraling into the center blackhole!
+    // Pull all lit nodes straight into the NEXT build's Class-Start Node!
+    const nextArch = BUILD_ARCHETYPES[buildCycle % BUILD_ARCHETYPES.length];
+    const nextStarter = TREE.nodes[TREE.startIds[nextArch.startArm]];
+
     for (let i = 0; i < planNodeIds.length; i++) {
       const n = TREE.nodes[planNodeIds[i]];
-      if (n.id === TREE.coreId) continue;
-      if (n.type === 'small' && i % 2 !== 0) continue; // ~75 crisp wisps
+      if (n.type === 'small' && i % 2 !== 0) continue;
+      const dx = n.x - nextStarter.x;
+      const dy = n.y - nextStarter.y;
+      const dist = Math.max(12, Math.hypot(dx, dy));
       const pal = PALETTES[n.allocColor] || PALETTES.green;
       collapseWisps.push({
-        angle: Math.atan2(n.y, n.x),
-        radius: Math.max(12, n.r),
-        startRadius: Math.max(12, n.r),
+        targetX: nextStarter.x,
+        targetY: nextStarter.y,
+        targetZ: nextStarter.z,
+        angle: Math.atan2(dy, dx),
+        radius: dist,
+        startRadius: dist,
         wz: n.z,
-        delay: (1 - n.rNorm) * 0.35 + Math.random() * 0.25,
+        delay: (1 - Math.min(1, dist / 900)) * 0.28 + Math.random() * 0.22,
         life: 0,
-        maxLife: 1.05 + Math.random() * 0.45,
-        spin: 3.4 + Math.random() * 2.4,
+        maxLife: 1.0 + Math.random() * 0.42,
+        spin: 3.4 + Math.random() * 2.2,
         size: n.type === 'keystone' ? 3.2 : n.type === 'notable' ? 2.4 : 1.6,
         rgb: i % 3 === 0 ? PALETTES.pink.rgb : pal.rgb
       });
@@ -1132,6 +1263,8 @@
   const cam = {
     cx: 0,
     cy: 0,
+    fx: 0,
+    fy: 0,
     fov: 1080,
     dist: 1120,
     cosY: 1,
@@ -1161,25 +1294,27 @@
       cam.cy = centerOffsetY + viewH * 0.36;
     } else if (isTablet) {
       cam.cx = width * 0.46;
-      cam.cy = centerOffsetY + viewH * 0.40;
+      cam.cy = centerOffsetY + viewH * 0.38;
     } else {
-      // Desktop: Blackhole & Origin framed 100% unobstructed in the open space between Hero copy & App Window!
-      cam.cx = width * 0.398;
-      cam.cy = centerOffsetY + viewH * 0.295;
+      // Desktop: Focal point sits unobstructed right in the Hero sweet spot!
+      cam.cx = width * 0.395;
+      cam.cy = centerOffsetY + viewH * 0.32;
     }
+
+    cam.fx = camFocusX;
+    cam.fy = camFocusY;
 
     const refSpan = isMobile ? Math.min(width, viewH) * 1.12 : Math.min(width * 0.90, viewH * 1.22);
     const baseZoom = Math.max(0.50, Math.min(0.95, refSpan / 1110));
-    // Subtle gravitational zoom breathe during blackhole charge-up!
-    const bhZoom = 1.0 + blackholeIntensity * 0.032;
-    const breathScale = (1.0 + Math.sin(simTime * 0.34) * 0.015) * bhZoom;
+    const breathScale = 1.0 + Math.sin(simTime * 0.34) * 0.014;
+    const effectiveZoom = baseZoom * camZoomMult * breathScale;
 
     cam.fov = 1080;
-    cam.dist = 1140 / (baseZoom * breathScale);
+    cam.dist = 1140 / effectiveZoom;
 
-    const yaw = -0.22 + simTime * 0.022 + yawOffset + smoothMouseX * 0.085;
-    const pitch = (isMobile ? 0.38 : 0.47) + smoothMouseY * 0.07;
-    const roll = -0.13 + Math.sin(simTime * 0.13) * 0.028 - smoothMouseX * 0.04;
+    const yaw = -0.18 + simTime * 0.014 + yawOffset + smoothMouseX * 0.075;
+    const pitch = (isMobile ? 0.34 : 0.42) + smoothMouseY * 0.065;
+    const roll = -0.10 + Math.sin(simTime * 0.12) * 0.022 - smoothMouseX * 0.035;
 
     cam.cosY = Math.cos(yaw);
     cam.sinY = Math.sin(yaw);
@@ -1190,8 +1325,12 @@
   }
 
   function project3D(wx, wy, wz, out) {
-    const x1 = wx * cam.cosY - wy * cam.sinY;
-    const y1 = wx * cam.sinY + wy * cam.cosY;
+    // Translate relative to smoothly animated camera focus so zoom-in stays locked on the Starter Node!
+    const lx = wx - cam.fx;
+    const ly = wy - cam.fy;
+
+    const x1 = lx * cam.cosY - ly * cam.sinY;
+    const y1 = lx * cam.sinY + ly * cam.cosY;
     const z1 = wz;
 
     const x2 = x1;
@@ -1213,7 +1352,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     SIMULATION STEP (5-Phase Build Import, Chaser, Blackhole, Beams, Sparks)
+     SIMULATION STEP (Single-Starter Progression + Dynamic Zoom-Out!)
      ------------------------------------------------------------------------ */
   function stepSimulation(dt) {
     simTime += dt;
@@ -1222,17 +1361,56 @@
     smoothMouseX += (targetMouseX - smoothMouseX) * Math.min(1, dt * 4.5);
     smoothMouseY += (targetMouseY - smoothMouseY) * Math.min(1, dt * 4.5);
 
+    const starter = TREE.nodes[activeStartId];
+
+    // Compute dynamic cinematic camera focus & zoom-out target for the current phase!
+    if (phase === 'blackhole') {
+      targetFocusX = starter.x;
+      targetFocusY = starter.y;
+      targetZoomMult = 1.54 + blackholeIntensity * 0.06; // Dramatic close-up on single Starter Node!
+    } else if (phase === 'pink_import') {
+      const pinkFrac = Math.min(1, pinkCompletedCount / Math.max(1, planNodeIds.length));
+      // Smoothly pull out as the pink target build fans out from the Starter Node!
+      const pull = Math.pow(pinkFrac, 0.72);
+      targetFocusX = starter.x + (planCentroid.x - starter.x) * pull * 0.72;
+      targetFocusY = starter.y + (planCentroid.y - starter.y) * pull * 0.72;
+      targetZoomMult = 1.50 - pull * 0.54; // 1.50x -> 0.96x
+    } else if (phase === 'green_chase') {
+      const chaseFrac = Math.min(1, greenCompletedCount / Math.max(1, planNodeIds.length));
+      // Ease into the starter region at Lv 1, then steadily zoom OUT all the way to Keystones!
+      const easeOut = Math.pow(chaseFrac, 0.78);
+      targetFocusX = starter.x + (planCentroid.x - starter.x) * (0.20 + easeOut * 0.75);
+      targetFocusY = starter.y + (planCentroid.y - starter.y) * (0.20 + easeOut * 0.75);
+      targetZoomMult = 1.32 - easeOut * 0.54; // 1.32x (close Lv 1 icons) -> 0.78x (full zoomed-out build!)
+    } else if (phase === 'complete_hold') {
+      targetFocusX = planCentroid.x * 0.85;
+      targetFocusY = planCentroid.y * 0.85;
+      targetZoomMult = 0.76; // Full majestic wide view of completed single-starter build!
+    } else if (phase === 'collapse') {
+      const nextArch = BUILD_ARCHETYPES[buildCycle % BUILD_ARCHETYPES.length];
+      const nextStarter = TREE.nodes[TREE.startIds[nextArch.startArm]];
+      targetFocusX = nextStarter.x;
+      targetFocusY = nextStarter.y;
+      targetZoomMult = 1.48; // Smoothly glide & zoom into the next class Starter Node!
+    }
+
+    // Silky damped spring interpolation for camera pan + zoom-out
+    const camLerp = 1 - Math.exp(-dt * (phase === 'collapse' ? 2.4 : 1.75));
+    camFocusX += (targetFocusX - camFocusX) * camLerp;
+    camFocusY += (targetFocusY - camFocusY) * camLerp;
+    camZoomMult += (targetZoomMult - camZoomMult) * camLerp;
+
     // Expanding ambient pulse rings
     for (let i = 0; i < pulseRings.length; i++) {
       pulseRings[i] = (pulseRings[i] + dt * 0.068) % 1;
     }
 
-    // Starfield & spiral dust drift (gently pulled inward during blackhole phase!)
-    const pullFactor = blackholeIntensity > 0.05 ? -blackholeIntensity * 140 : 0;
+    // Starfield & spiral dust drift
+    const pullFactor = blackholeIntensity > 0.05 ? -blackholeIntensity * 130 : 0;
     for (let i = 0; i < stars.length; i++) {
       const s = stars[i];
       s.radius += (s.speed + pullFactor * 0.35) * dt;
-      s.angle += (0.011 + blackholeIntensity * 0.09) * dt;
+      s.angle += (0.010 + blackholeIntensity * 0.08) * dt;
       if (s.radius > 1280) {
         s.radius = 55 + rng() * 140;
         s.angle = rng() * Math.PI * 2;
@@ -1244,20 +1422,19 @@
 
     for (let i = 0; i < spiralDust.length; i++) {
       const d = spiralDust[i];
-      d.radius += (d.speed + pullFactor * 0.55) * dt;
+      d.radius += (d.speed + pullFactor * 0.5) * dt;
       if (d.radius > 760) d.radius = 70 + rng() * 95;
       else if (d.radius < 40) d.radius = 580 + rng() * 160;
     }
 
-    // Blackhole accretion disk particles spin & plunge inward
     if (blackholeIntensity > 0.01) {
       for (let i = 0; i < accretionStreams.length; i++) {
         const a = accretionStreams[i];
-        const invR = Math.max(0.25, 160 / Math.max(32, a.radius));
+        const invR = Math.max(0.28, 150 / Math.max(28, a.radius));
         a.angle += a.speed * invR * (0.65 + blackholeIntensity * 1.45) * dt;
         a.radius -= a.infall * (0.45 + blackholeIntensity * 1.35) * dt;
-        if (a.radius < 18) {
-          a.radius = 220 + Math.random() * 210;
+        if (a.radius < 16) {
+          a.radius = 190 + Math.random() * 180;
           a.angle = Math.random() * Math.PI * 2;
         }
       }
@@ -1276,7 +1453,6 @@
       } else if (n.beamEnergy < n.beamPersistent) {
         n.beamEnergy += (n.beamPersistent - n.beamEnergy) * Math.min(1, dt * 3.0);
       }
-      // Subtle ambient sparkles rising from allocated Keystone beacons!
       if (n.type === 'keystone' && n.beamEnergy > 0.45 && Math.random() < dt * 3.4) {
         spawnBeamSparks(n, n.beamPalette, 1);
       }
@@ -1285,15 +1461,13 @@
       TREE.edges[i].hitFlash *= flashDecay;
     }
 
-    // ---- PHASE 1: BLACKHOLE SINGULARITY IMPORT VORTEX (~2.25s) ----
+    // ---- PHASE 1: BLACKHOLE SINGULARITY ON SINGLE STARTER NODE (~2.15s) ----
     if (phase === 'blackhole') {
-      const dur = 2.25;
+      const dur = 2.15;
       const p = Math.min(1, phaseTimer / dur);
       if (p < 0.78) {
-        // Rapid gravitational ramp-up
         blackholeIntensity = Math.pow(p / 0.78, 0.7);
       } else {
-        // Snap-compression before detonation!
         const snap = (p - 0.78) / 0.22;
         blackholeIntensity = Math.max(0, 1.0 - snap * snap * 1.15);
       }
@@ -1304,7 +1478,7 @@
       }
     }
 
-    // ---- PHASE 2: PINK TARGET BUILD FLOOD ----
+    // ---- PHASE 2: ALL-PINK SINGLE-STARTER TARGET BUILD FLOOD ----
     else if (phase === 'pink_import') {
       blackholeIntensity *= Math.exp(-dt * 6.0);
       for (let i = pinkRunners.length - 1; i >= 0; i--) {
@@ -1329,27 +1503,21 @@
             dest.hitPalette = 'pink';
             spawnHitRing(dest, 'pink', dest.type === 'keystone' ? 1.25 : 0.92);
             triggerNodeLightBeam(dest, 'pink', false);
-            launchPinkFrom(dest.id, 0.015);
+            launchPinkFrom(dest.id, 0.012);
           }
         }
       }
 
-      // Once all pink blueprint runners finish (or safety timeout), pause ~0.55s then unleash Emerald Chaser!
-      if ((pinkRunners.length === 0 && phaseTimer > 1.2) || phaseTimer > 4.2) {
-        // Ensure any remaining planned edges/nodes are cleanly illuminated pink
-        for (let i = 0; i < planEdges.length; i++) {
-          TREE.edges[planEdges[i].edgeIdx].pinkLevel = 1.0;
-        }
-        for (let i = 0; i < planNodeIds.length; i++) {
-          TREE.nodes[planNodeIds[i]].pinkLevel = 1.0;
-        }
-        if (phaseTimer > 3.1 || (pinkRunners.length === 0 && phaseTimer > 1.85)) {
+      if ((pinkRunners.length === 0 && phaseTimer > 1.2) || phaseTimer > 4.0) {
+        for (let i = 0; i < planEdges.length; i++) TREE.edges[planEdges[i].edgeIdx].pinkLevel = 1.0;
+        for (let i = 0; i < planNodeIds.length; i++) TREE.nodes[planNodeIds[i]].pinkLevel = 1.0;
+        if (phaseTimer > 3.0 || (pinkRunners.length === 0 && phaseTimer > 2.0)) {
           beginGreenLevelChase();
         }
       }
     }
 
-    // ---- PHASE 3: EMERALD GREEN LEVEL-UP CHASER ----
+    // ---- PHASE 3: EMERALD GREEN LEVEL-UP CHASER (ZOOMING OUT AS YOU LEVEL!) ----
     else if (phase === 'green_chase') {
       for (let i = greenRunners.length - 1; i >= 0; i--) {
         const r = greenRunners[i];
@@ -1372,13 +1540,12 @@
             greenDone.add(dest.id);
             greenCompletedCount += 1;
             dest.allocLevel = 1.0;
-            dest.hitFlash = dest.type === 'keystone' ? 1.6 : 1.15;
+            dest.hitFlash = dest.type === 'keystone' ? 1.65 : 1.15;
             dest.hitPalette = beamColor;
 
-            spawnHitRing(dest, beamColor, dest.type === 'keystone' ? 1.45 : 1.05);
+            spawnHitRing(dest, beamColor, dest.type === 'keystone' ? 1.48 : 1.05);
             triggerNodeLightBeam(dest, beamColor, true);
 
-            // Keystone allocation triggers a dramatic mini-shockwave on the tree!
             if (dest.type === 'keystone') {
               shockwaves.push({
                 wx: dest.x, wy: dest.y, wz: dest.z,
@@ -1396,38 +1563,35 @@
       if (greenRunners.length === 0 && greenReadyQueue.length === 0) {
         phase = 'complete_hold';
         phaseTimer = 0;
-        // Celebratory completion wave & flare all allocated Keystones + Notables!
         shockwaves.push({
-          wx: 0, wy: 0, wz: 14, radius: 14, speed: 440, life: 0, maxLife: 1.35, palette: 'green'
+          wx: starter.x, wy: starter.y, wz: starter.z, radius: 14, speed: 460, life: 0, maxLife: 1.35, palette: 'green'
         });
         for (let i = 0; i < planNodeIds.length; i++) {
           const n = TREE.nodes[planNodeIds[i]];
           if (n.type === 'keystone' || n.type === 'notable') {
-            n.beamEnergy = Math.max(n.beamEnergy, n.type === 'keystone' ? 1.45 : 0.85);
+            n.beamEnergy = Math.max(n.beamEnergy, n.type === 'keystone' ? 1.55 : 0.95);
             n.hitFlash = 0.85;
           }
         }
       }
     }
 
-    // ---- PHASE 4: COMPLETED BUILD SHOWCASE HOLD (~2.7s) ----
+    // ---- PHASE 4: COMPLETED BUILD SHOWCASE HOLD (~2.8s) ----
     else if (phase === 'complete_hold') {
-      if (phaseTimer >= 2.7) {
+      if (phaseTimer >= 2.8) {
         beginCollapseToBlackhole();
       }
     }
 
-    // ---- PHASE 5: SINGULARITY COLLAPSE (Pulls energy back into center blackhole) ----
+    // ---- PHASE 5: SINGULARITY COLLAPSE INTO NEXT CLASS STARTER ----
     else if (phase === 'collapse') {
-      const dur = 1.75;
+      const dur = 1.65;
       const p = Math.min(1, phaseTimer / dur);
-      blackholeIntensity = Math.min(1, p * 1.18);
+      blackholeIntensity = Math.min(1, p * 1.15);
 
-      // Outer nodes dim first as their light streams into the blackhole!
       for (let i = 0; i < TREE.nodes.length; i++) {
-        if (i === TREE.coreId) continue;
         const n = TREE.nodes[i];
-        const drain = dt * (1.25 + n.rNorm * 1.45);
+        const drain = dt * (1.3 + n.rNorm * 1.4);
         n.allocLevel = Math.max(0, n.allocLevel - drain);
         n.pinkLevel = Math.max(0, n.pinkLevel - drain);
         n.beamPersistent = Math.max(0, n.beamPersistent - drain * 1.5);
@@ -1435,13 +1599,11 @@
       }
       for (let i = 0; i < TREE.edges.length; i++) {
         const e = TREE.edges[i];
-        const avgR = (TREE.nodes[e.a].rNorm + TREE.nodes[e.b].rNorm) * 0.5;
-        const drain = dt * (1.35 + avgR * 1.5);
+        const drain = dt * 1.9;
         e.allocLevel = Math.max(0, e.allocLevel - drain);
         e.pinkLevel = Math.max(0, e.pinkLevel - drain);
       }
 
-      // Advance inward spiraling energy wisps
       for (let i = collapseWisps.length - 1; i >= 0; i--) {
         const w = collapseWisps[i];
         if (w.delay > 0) {
@@ -1450,7 +1612,6 @@
         }
         w.life += dt;
         const wp = Math.min(1, w.life / w.maxLife);
-        // Accelerating gravitational plunge inward!
         const easeIn = wp * wp * wp;
         w.radius = w.startRadius * (1 - easeIn);
         w.angle += w.spin * (1 + wp * 3.0) * dt;
@@ -1458,11 +1619,10 @@
       }
 
       if (phaseTimer >= dur) {
-        startBlackholeImport();
+        startBlackholeImport(false);
       }
     }
 
-    // Advance expanding hit rings
     for (let i = hitRings.length - 1; i >= 0; i--) {
       const hr = hitRings[i];
       hr.life += dt;
@@ -1472,7 +1632,6 @@
       if (hr.life >= hr.maxLife) hitRings.splice(i, 1);
     }
 
-    // Advance shockwaves
     for (let i = shockwaves.length - 1; i >= 0; i--) {
       const sw = shockwaves[i];
       sw.life += dt;
@@ -1480,7 +1639,6 @@
       if (sw.life >= sw.maxLife) shockwaves.splice(i, 1);
     }
 
-    // Advance rising light-beam sparks
     for (let i = beamSparks.length - 1; i >= 0; i--) {
       const sp = beamSparks[i];
       sp.life += dt;
@@ -1501,13 +1659,13 @@
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
 
-    project3D(0, 0, -24, tmpPt);
-    const coreRad = 490 * tmpPt.persp;
-    // Center aura shifts smoothly from Pink/Gold during import -> Emerald/Gold during chase!
-    const pinkGlow = phase === 'pink_import' || phase === 'blackhole' ? 0.92 : 0.42;
+    const starter = TREE.nodes[activeStartId];
+    project3D(starter.x, starter.y, -24, tmpPt);
+    const coreRad = 460 * tmpPt.persp;
+    const pinkGlow = phase === 'pink_import' || phase === 'blackhole' ? 0.90 : 0.44;
     const greenGlow = phase === 'green_chase' || phase === 'complete_hold' ? 0.68 : 0.16;
 
-    ctx.globalAlpha = 0.72;
+    ctx.globalAlpha = 0.68;
     ctx.drawImage(SPRITES.nebulaGold, tmpPt.sx - coreRad, tmpPt.sy - coreRad, coreRad * 2, coreRad * 2);
 
     ctx.globalAlpha = pinkGlow;
@@ -1521,12 +1679,12 @@
     }
 
     const lobes = [
-      { r: 300, a: -0.45, z: -26, sprite: SPRITES.nebulaCyan, size: 370, alpha: 0.72 },
-      { r: 340, a: 0.62, z: -30, sprite: SPRITES.nebulaGreen, size: 350, alpha: 0.64 },
-      { r: 320, a: 1.75, z: -26, sprite: SPRITES.nebulaGold, size: 380, alpha: 0.74 },
-      { r: 350, a: 2.85, z: -28, sprite: SPRITES.nebulaPink, size: 380, alpha: 0.76 },
-      { r: 360, a: 3.95, z: -24, sprite: SPRITES.nebulaViolet, size: 340, alpha: 0.68 },
-      { r: 410, a: -1.15, z: -24, sprite: SPRITES.nebulaPink, size: 350, alpha: 0.68 }
+      { r: 300, a: -0.45, z: -26, sprite: SPRITES.nebulaCyan, size: 370, alpha: 0.70 },
+      { r: 340, a: 0.62, z: -30, sprite: SPRITES.nebulaGreen, size: 350, alpha: 0.62 },
+      { r: 320, a: 1.75, z: -26, sprite: SPRITES.nebulaGold, size: 380, alpha: 0.72 },
+      { r: 350, a: 2.85, z: -28, sprite: SPRITES.nebulaPink, size: 380, alpha: 0.74 },
+      { r: 360, a: 3.95, z: -24, sprite: SPRITES.nebulaViolet, size: 340, alpha: 0.66 },
+      { r: 410, a: -1.15, z: -24, sprite: SPRITES.nebulaPink, size: 350, alpha: 0.66 }
     ];
 
     for (let i = 0; i < lobes.length; i++) {
@@ -1563,8 +1721,8 @@
       ctx.fill();
 
       if (s.heroGlint && rad > 1.0) {
-        const armLen = rad * 4.5;
-        ctx.strokeStyle = `rgba(${s.color}, ${(alpha * 0.52).toFixed(3)})`;
+        const armLen = rad * 4.4;
+        ctx.strokeStyle = `rgba(${s.color}, ${(alpha * 0.50).toFixed(3)})`;
         ctx.lineWidth = 0.8;
         ctx.beginPath();
         ctx.moveTo(tmpPt.sx - armLen, tmpPt.sy);
@@ -1598,28 +1756,23 @@
   function drawAstrolabeRings() {
     ctx.save();
     const rings = [
-      { r: 92, alpha: 0.25, width: 1.0, ticks: 24, tickLen: 6 },
-      { r: 214, alpha: 0.21, width: 1.0, ticks: 60, tickLen: 7 },
-      { r: 412, alpha: 0.19, width: 1.05, ticks: 96, tickLen: 9 },
-      { r: 586, alpha: 0.22, width: 1.15, ticks: 120, tickLen: 12 }
+      { r: 96, alpha: 0.25, width: 1.0, ticks: 24, tickLen: 6 },
+      { r: 218, alpha: 0.20, width: 1.0, ticks: 60, tickLen: 7 },
+      { r: 414, alpha: 0.19, width: 1.05, ticks: 96, tickLen: 9 },
+      { r: 588, alpha: 0.22, width: 1.15, ticks: 120, tickLen: 12 }
     ];
 
     const segs = 96;
     for (let ri = 0; ri < rings.length; ri++) {
       const ring = rings[ri];
-      // Subtle inward gravitational compression on inner rings during blackhole!
-      const warpR = ring.r * (1 - blackholeIntensity * (ri === 0 ? 0.12 : ri === 1 ? 0.05 : 0.015));
-      const dish = -Math.pow(warpR / MAX_TREE_R, 1.85) * 56;
+      const dish = -Math.pow(ring.r / MAX_TREE_R, 1.85) * 56;
 
-      ctx.strokeStyle =
-        blackholeIntensity > 0.2 && ri === 0
-          ? `rgba(246, 108, 194, ${(ring.alpha + blackholeIntensity * 0.28).toFixed(3)})`
-          : `rgba(208, 176, 114, ${ring.alpha})`;
+      ctx.strokeStyle = `rgba(208, 176, 114, ${ring.alpha})`;
       ctx.lineWidth = ring.width;
       ctx.beginPath();
       for (let s = 0; s <= segs; s++) {
         const a = (s / segs) * Math.PI * 2;
-        project3D(Math.cos(a) * warpR, Math.sin(a) * warpR, dish, tmpPt);
+        project3D(Math.cos(a) * ring.r, Math.sin(a) * ring.r, dish, tmpPt);
         if (s === 0) ctx.moveTo(tmpPt.sx, tmpPt.sy);
         else ctx.lineTo(tmpPt.sx, tmpPt.sy);
       }
@@ -1630,8 +1783,8 @@
         const a = (t / ring.ticks) * Math.PI * 2;
         const isMajor = t % 6 === 0;
         const len = isMajor ? ring.tickLen : ring.tickLen * 0.45;
-        project3D(Math.cos(a) * warpR, Math.sin(a) * warpR, dish, tmpPt);
-        project3D(Math.cos(a) * (warpR - len), Math.sin(a) * (warpR - len), dish, tmpPt2);
+        project3D(Math.cos(a) * ring.r, Math.sin(a) * ring.r, dish, tmpPt);
+        project3D(Math.cos(a) * (ring.r - len), Math.sin(a) * (ring.r - len), dish, tmpPt2);
         ctx.moveTo(tmpPt.sx, tmpPt.sy);
         ctx.lineTo(tmpPt2.sx, tmpPt2.sy);
       }
@@ -1646,21 +1799,21 @@
     ctx.beginPath();
     for (let k = 0; k < 6; k++) {
       const a = k * (Math.PI / 3) - Math.PI / 6;
-      project3D(Math.cos(a) * 92, Math.sin(a) * 92, 0, tmpPt);
+      project3D(Math.cos(a) * 96, Math.sin(a) * 96, 0, tmpPt);
       project3D(Math.cos(a) * 760, Math.sin(a) * 760, -72, tmpPt2);
       ctx.moveTo(tmpPt.sx, tmpPt.sy);
       ctx.lineTo(tmpPt2.sx, tmpPt2.sy);
     }
     ctx.stroke();
 
-    // Soft expanding cosmic pulse rings (Pink + Emerald / Cyan)
+    // Expanding pulse rings radiating from the active Class Starter!
+    const starter = TREE.nodes[activeStartId];
     ctx.globalCompositeOperation = 'lighter';
     for (let p = 0; p < pulseRings.length; p++) {
       const prog = pulseRings[p];
-      const r = 70 + prog * 680;
-      const fade = Math.sin(prog * Math.PI) * 0.20;
+      const r = 45 + prog * 620;
+      const fade = Math.sin(prog * Math.PI) * 0.18;
       if (fade < 0.01) continue;
-      const dish = -Math.pow(Math.min(1.15, r / MAX_TREE_R), 1.85) * 56;
 
       ctx.strokeStyle =
         p === 0
@@ -1670,7 +1823,7 @@
       ctx.beginPath();
       for (let s = 0; s <= 72; s++) {
         const a = (s / 72) * Math.PI * 2;
-        project3D(Math.cos(a) * r, Math.sin(a) * r, dish, tmpPt);
+        project3D(starter.x + Math.cos(a) * r, starter.y + Math.sin(a) * r, starter.z - 16, tmpPt);
         if (s === 0) ctx.moveTo(tmpPt.sx, tmpPt.sy);
         else ctx.lineTo(tmpPt.sx, tmpPt.sy);
       }
@@ -1679,6 +1832,10 @@
     ctx.restore();
   }
 
+  /* ------------------------------------------------------------------------
+     18 CIRCULAR NOTABLE WHEEL CENTERS WITH REAL POE 2 1.0 MASTERY MEDALLIONS!
+     (Replaces every generic '+' crosshair with real PoE 2 1.0 Mastery art!)
+     ------------------------------------------------------------------------ */
   function drawMasteryWheelRings() {
     ctx.save();
     for (let i = 0; i < TREE.wheels.length; i++) {
@@ -1694,6 +1851,7 @@
             ? PALETTES.pink
             : (PALETTES[w.palette] || PALETTES.gold);
 
+      // Subtle projected circular mastery wheel bezel
       ctx.beginPath();
       for (let s = 0; s <= 24; s++) {
         const a = (s / 24) * Math.PI * 2;
@@ -1703,41 +1861,51 @@
       }
       ctx.strokeStyle =
         energy > 0.25
-          ? `rgba(${pal.rgb}, ${(0.24 + energy * 0.32).toFixed(3)})`
+          ? `rgba(${pal.rgb}, ${(0.28 + energy * 0.36).toFixed(3)})`
           : `rgba(${(PALETTES[w.palette] || PALETTES.gold).rgb}, 0.16)`;
-      ctx.lineWidth = energy > 0.25 ? 1.15 : 0.85;
+      ctx.lineWidth = energy > 0.25 ? 1.2 : 0.85;
       ctx.stroke();
 
+      // Real PoE 2 1.0 Mastery Medallion icon dead-center inside the wheel!
       project3D(w.x, w.y, w.z, tmpPt);
-      const rCross = Math.max(2.5, w.radius * 0.26 * tmpPt.persp);
-      ctx.strokeStyle =
-        energy > 0.25
-          ? `rgba(${pal.rgb}, ${(0.30 + energy * 0.34).toFixed(3)})`
-          : 'rgba(200, 168, 107, 0.16)';
-      ctx.beginPath();
-      ctx.moveTo(tmpPt.sx - rCross, tmpPt.sy);
-      ctx.lineTo(tmpPt.sx + rCross, tmpPt.sy);
-      ctx.moveTo(tmpPt.sx, tmpPt.sy - rCross);
-      ctx.lineTo(tmpPt.sx, tmpPt.sy + rCross);
-      ctx.stroke();
+      if (tmpPt.sx < -60 || tmpPt.sx > width + 60 || tmpPt.sy < -60 || tmpPt.sy > height + 60) continue;
+
+      const iconSize = Math.max(22, w.radius * 1.46 * tmpPt.persp);
+
+      // Soft colored energy halo behind illuminated Mastery Medallions
+      if (energy > 0.22) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = Math.min(0.84, energy * 0.65);
+        const hr = iconSize * 1.05;
+        ctx.drawImage(SPRITES[pal.glowKey], tmpPt.sx - hr, tmpPt.sy - hr, hr * 2, hr * 2);
+        ctx.restore();
+      }
+
+      // Draw crisp real PoE 2 1.0 Mastery emblem (transparent circular medallion!)
+      const iconAlpha = energy > 0.22 ? 1.0 : 0.64;
+      drawAtlasIcon(w.masteryIconIdx, tmpPt.sx, tmpPt.sy, iconSize, iconAlpha);
     }
     ctx.restore();
   }
 
   /* ------------------------------------------------------------------------
-     BLACKHOLE SINGULARITY VFX (Event Horizon + Tilted 3D Accretion Vortex!)
+     BLACKHOLE SINGULARITY VFX (Opens directly on the active Class Starter!)
      ------------------------------------------------------------------------ */
   function drawBlackholeVFX() {
     if (blackholeIntensity <= 0.02 && collapseWisps.length === 0) return;
 
-    const core = TREE.nodes[TREE.coreId];
-    project3D(0, 0, 14, tmpPt);
+    const bhNode =
+      phase === 'collapse'
+        ? TREE.nodes[TREE.startIds[BUILD_ARCHETYPES[buildCycle % BUILD_ARCHETYPES.length].startArm]]
+        : TREE.nodes[activeStartId];
+
+    project3D(bhNode.x, bhNode.y, bhNode.z, tmpPt);
     const p = tmpPt.persp;
     const bh = blackholeIntensity;
 
     ctx.save();
 
-    // 1. Siphon energy wisps spiraling inward from outer nodes during collapse
     if (collapseWisps.length > 0) {
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
@@ -1746,12 +1914,13 @@
         if (w.delay > 0) continue;
         const wp = Math.min(1, w.life / w.maxLife);
         const alpha = Math.sin(wp * Math.PI) * 0.92;
-        const wx = Math.cos(w.angle) * w.radius;
-        const wy = Math.sin(w.angle) * w.radius;
+        const wx = w.targetX + Math.cos(w.angle) * w.radius;
+        const wy = w.targetY + Math.sin(w.angle) * w.radius;
         const tailR = Math.min(w.startRadius, w.radius + 36 * (0.4 + wp));
         const tailA = w.angle - 0.18 * (1 + wp);
-        project3D(wx, wy, w.wz * (1 - wp) + 14 * wp, tmpPt);
-        project3D(Math.cos(tailA) * tailR, Math.sin(tailA) * tailR, w.wz * (1 - wp) + 14 * wp, tmpPt2);
+        const wz = w.wz * (1 - wp) + w.targetZ * wp;
+        project3D(wx, wy, wz, tmpPt);
+        project3D(w.targetX + Math.cos(tailA) * tailR, w.targetY + Math.sin(tailA) * tailR, wz, tmpPt2);
 
         ctx.strokeStyle = `rgba(${w.rgb}, ${alpha.toFixed(3)})`;
         ctx.lineWidth = Math.max(1.2, w.size * tmpPt.persp);
@@ -1763,13 +1932,13 @@
     }
 
     if (bh > 0.02) {
-      // 2. Swirling 3D Accretion Disk Filaments (Pink, Gold, Cyan, Violet)
+      // Swirling 3D Accretion Disk centered directly on the active Starter Node!
       ctx.globalCompositeOperation = 'lighter';
       ctx.lineCap = 'round';
       for (let i = 0; i < accretionStreams.length; i++) {
         const s = accretionStreams[i];
-        const rFade = Math.min(1, (s.radius - 18) / 38) * Math.min(1, (380 - s.radius) / 140);
-        const alpha = Math.max(0, rFade * bh * 0.84);
+        const rFade = Math.min(1, (s.radius - 16) / 34) * Math.min(1, (340 - s.radius) / 120);
+        const alpha = Math.max(0, rFade * bh * 0.86);
         if (alpha < 0.03) continue;
 
         const segs = 6;
@@ -1777,47 +1946,44 @@
         for (let k = 0; k <= segs; k++) {
           const frac = k / segs;
           const a = s.angle - frac * s.arcLen;
-          const r = s.radius + frac * 24;
-          const z = 14 + s.zOff * (1 - frac * 0.3) - Math.pow(r / 420, 1.5) * 24;
-          project3D(Math.cos(a) * r, Math.sin(a) * r, z, tmpPt2);
+          const r = s.radius + frac * 22;
+          const z = bhNode.z + s.zOff * (1 - frac * 0.3) - Math.pow(r / 380, 1.5) * 20;
+          project3D(bhNode.x + Math.cos(a) * r, bhNode.y + Math.sin(a) * r, z, tmpPt2);
           if (k === 0) ctx.moveTo(tmpPt2.sx, tmpPt2.sy);
           else ctx.lineTo(tmpPt2.sx, tmpPt2.sy);
         }
         ctx.strokeStyle = `rgba(${s.color}, ${alpha.toFixed(3)})`;
-        ctx.lineWidth = Math.max(0.9, s.width * p * (0.7 + bh * 0.5));
+        ctx.lineWidth = Math.max(0.95, s.width * p * (0.72 + bh * 0.45));
         ctx.stroke();
       }
 
-      // 3. Swirling Gravitational Lensing Halo Rings
-      const haloR = (42 + bh * 38) * p;
-      ctx.globalAlpha = Math.min(0.95, bh * 0.92);
-      ctx.drawImage(SPRITES.pink, core.sx - haloR * 2.1, core.sy - haloR * 2.1, haloR * 4.2, haloR * 4.2);
+      const haloR = (38 + bh * 32) * p;
+      ctx.globalAlpha = Math.min(0.95, bh * 0.90);
+      ctx.drawImage(SPRITES.pink, bhNode.sx - haloR * 2.1, bhNode.sy - haloR * 2.1, haloR * 4.2, haloR * 4.2);
       ctx.globalAlpha = Math.min(0.75, bh * 0.65);
-      ctx.drawImage(SPRITES.violet, core.sx - haloR * 1.5, core.sy - haloR * 1.5, haloR * 3.0, haloR * 3.0);
+      ctx.drawImage(SPRITES.violet, bhNode.sx - haloR * 1.5, bhNode.sy - haloR * 1.5, haloR * 3.0, haloR * 3.0);
 
-      // 4. Pitch-Black Event Horizon Void Core (normal composite so it genuinely eclipses!)
+      // Pitch-black Event Horizon eclipsing the Starter Medallion until detonation
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-      const voidR = Math.max(10, (16 + bh * 26) * p);
-      const voidG = ctx.createRadialGradient(core.sx, core.sy, voidR * 0.55, core.sx, core.sy, voidR * 1.35);
+      const voidR = Math.max(12, (16 + bh * 22) * p);
+      const voidG = ctx.createRadialGradient(bhNode.sx, bhNode.sy, voidR * 0.55, bhNode.sx, bhNode.sy, voidR * 1.35);
       voidG.addColorStop(0.0, 'rgba(2, 2, 5, 0.99)');
       voidG.addColorStop(0.68, 'rgba(4, 3, 9, 0.96)');
-      voidG.addColorStop(0.86, `rgba(246, 98, 188, ${(bh * 0.85).toFixed(3)})`);
+      voidG.addColorStop(0.86, `rgba(246, 98, 188, ${(bh * 0.88).toFixed(3)})`);
       voidG.addColorStop(1.0, 'rgba(246, 98, 188, 0.0)');
       ctx.fillStyle = voidG;
       ctx.beginPath();
-      ctx.arc(core.sx, core.sy, voidR * 1.35, 0, Math.PI * 2);
+      ctx.arc(bhNode.sx, bhNode.sy, voidR * 1.35, 0, Math.PI * 2);
       ctx.fill();
 
-      // 5. Razor-bright Hot Photon Ring + Spinning Plasma Arcs around Event Horizon
       ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = `rgba(255, 232, 248, ${(bh * 0.95).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(255, 234, 248, ${(bh * 0.96).toFixed(3)})`;
       ctx.lineWidth = Math.max(1.5, 2.4 * p);
       ctx.beginPath();
-      ctx.arc(core.sx, core.sy, voidR * 1.03, 0, Math.PI * 2);
+      ctx.arc(bhNode.sx, bhNode.sy, voidR * 1.03, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Outer golden-pink relativistic warp arcs
       for (let arc = 0; arc < 3; arc++) {
         const startA = simTime * (2.6 + arc * 0.7) + arc * ((Math.PI * 2) / 3);
         ctx.strokeStyle =
@@ -1828,7 +1994,7 @@
               : `rgba(112, 224, 255, ${(bh * 0.76).toFixed(3)})`;
         ctx.lineWidth = Math.max(1.2, 2.0 * p);
         ctx.beginPath();
-        ctx.arc(core.sx, core.sy, voidR * (1.24 + arc * 0.22), startA, startA + 1.55);
+        ctx.arc(bhNode.sx, bhNode.sy, voidR * (1.24 + arc * 0.22), startA, startA + 1.55);
         ctx.stroke();
       }
     }
@@ -1837,7 +2003,6 @@
   }
 
   function drawEdges() {
-    // Pass 1: Dormant PoE 2 brass/sector skeleton
     ctx.save();
     ctx.lineCap = 'round';
     for (let i = 0; i < TREE.edges.length; i++) {
@@ -1845,11 +2010,12 @@
       const na = TREE.nodes[e.a];
       const nb = TREE.nodes[e.b];
       const avgPersp = (na.persp + nb.persp) * 0.5;
-      const depthAlpha = Math.max(0.52, Math.min(1.15, avgPersp));
+      const depthAlpha = Math.max(0.50, Math.min(1.15, avgPersp));
 
-      const isHighway = e.kind === 'highway' || e.kind === 'core' || e.kind === 'keystone';
+      const isHighway = e.kind === 'highway' || e.kind === 'keystone';
+      const isCore = e.kind === 'core';
       const isFrontier = e.kind === 'frontier';
-      const baseAlpha = isFrontier ? 0.14 : isHighway ? 0.28 : 0.22;
+      const baseAlpha = isCore ? 0.14 : isFrontier ? 0.14 : isHighway ? 0.28 : 0.22;
       const widthScale = isHighway ? 1.45 : isFrontier ? 0.90 : 1.10;
 
       ctx.strokeStyle = `rgba(198, 168, 112, ${(baseAlpha * depthAlpha).toFixed(3)})`;
@@ -1861,7 +2027,6 @@
     }
     ctx.restore();
 
-    // Pass 2: Active Pink Target Build Blueprint & Emerald/Multi-Color Chased Pathways!
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
@@ -1877,7 +2042,7 @@
       if (!hasAlloc && !hasPink && e.hitFlash < 0.06 && hoverBoost < 0.06) continue;
 
       const avgPersp = (na.persp + nb.persp) * 0.5;
-      const isMajor = e.kind === 'highway' || e.kind === 'core' || e.kind === 'keystone';
+      const isMajor = e.kind === 'highway' || e.kind === 'keystone';
       const shimmer = 0.90 + 0.10 * Math.sin(simTime * 2.2 - (na.rNorm + nb.rNorm) * 2.8);
 
       let pal;
@@ -1887,13 +2052,12 @@
         energy = Math.min(1.55, e.allocLevel * shimmer + e.hitFlash * 0.9 + hoverBoost * 0.8);
       } else if (hasPink) {
         pal = PALETTES.pink;
-        energy = Math.min(1.40, e.pinkLevel * shimmer * 0.92 + e.hitFlash * 0.9 + hoverBoost * 0.8);
+        energy = Math.min(1.42, e.pinkLevel * shimmer * 0.94 + e.hitFlash * 0.9 + hoverBoost * 0.8);
       } else {
         pal = PALETTES[e.hitPalette] || PALETTES[e.palette] || PALETTES.gold;
         energy = Math.min(1.2, e.hitFlash * 0.9 + hoverBoost * 0.85);
       }
 
-      // Soft outer neon bloom
       ctx.strokeStyle = `rgba(${pal.rgb}, ${(Math.min(0.42, energy * 0.26)).toFixed(3)})`;
       ctx.lineWidth = Math.max(2.8, (isMajor ? 7.6 : 5.6) * avgPersp);
       ctx.beginPath();
@@ -1901,7 +2065,6 @@
       ctx.lineTo(nb.sx, nb.sy);
       ctx.stroke();
 
-      // Crisp hot inner filament
       ctx.strokeStyle = `rgba(${pal.rgb}, ${(Math.min(0.98, 0.42 + energy * 0.56)).toFixed(3)})`;
       ctx.lineWidth = Math.max(1.2, (isMajor ? 2.35 : 1.75) * avgPersp);
       ctx.beginPath();
@@ -1932,7 +2095,6 @@
         const hy = na.sy + (nb.sy - na.sy) * eased;
         const pScale = na.persp + (nb.persp - na.persp) * eased;
 
-        // Growing luminous beam along edge
         ctx.strokeStyle = `rgba(${pal.rgb}, 0.46)`;
         ctx.lineWidth = Math.max(4.4, 9.2 * pScale);
         ctx.beginPath();
@@ -1947,7 +2109,6 @@
         ctx.lineTo(hx, hy);
         ctx.stroke();
 
-        // Blazing plasma head orb
         const glowR = 23 * pScale;
         ctx.drawImage(SPRITES[pal.glowKey], hx - glowR, hy - glowR, glowR * 2, glowR * 2);
 
@@ -1961,7 +2122,6 @@
     drawRunnerList(pinkRunners, 'pink');
     drawRunnerList(greenRunners, null);
 
-    // Expanding 3D impact rings
     for (let i = 0; i < hitRings.length; i++) {
       const hr = hitRings[i];
       const prog = hr.life / hr.maxLife;
@@ -1994,7 +2154,6 @@
       }
     }
 
-    // Large Radial Shockwaves (Import Explosion / Keystone Lock / Click)
     for (let i = 0; i < shockwaves.length; i++) {
       const sw = shockwaves[i];
       const prog = sw.life / sw.maxLife;
@@ -2016,9 +2175,6 @@
     ctx.restore();
   }
 
-  /* ------------------------------------------------------------------------
-     VOLUMETRIC 3D CELESTIAL LIGHT BEAMS ON KEYSTONES & BIG SKILL NODES!
-     ------------------------------------------------------------------------ */
   function drawSkillNodeLightBeams() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -2035,23 +2191,20 @@
 
       const isKeystone = n.type === 'keystone';
       const isNotable = n.type === 'notable';
-      const isCore = n.type === 'core';
+      const isStart = n.type === 'start';
 
-      // Beam height & width scale dramatically with 3D depth and node tier!
-      const beamH = (isKeystone ? 390 : isCore ? 340 : isNotable ? 265 : 210) * n.persp * (0.76 + e * 0.34);
-      const beamW = (isKeystone ? 92 : isCore ? 82 : isNotable ? 64 : 50) * n.persp * (0.78 + e * 0.26);
+      const beamH = (isKeystone ? 390 : isStart ? 310 : isNotable ? 265 : 210) * n.persp * (0.76 + e * 0.34);
+      const beamW = (isKeystone ? 92 : isStart ? 78 : isNotable ? 64 : 50) * n.persp * (0.78 + e * 0.26);
 
-      // Project the 3D upward normal (+Z axis) so the light beam naturally follows the 3D tilt!
       project3D(n.x, n.y, n.z + 120, tmpPt2);
       const dx = tmpPt2.sx - n.sx;
       const dy = tmpPt2.sy - n.sy;
-      // Blend 3D normal with straight screen-up (-PI/2) so spires soar dramatically skyward!
       const normalAngle = Math.atan2(dy, dx);
       const skyAngle = -Math.PI / 2;
       let diff = normalAngle - skyAngle;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
-      const finalAngle = skyAngle + diff * 0.24; // Subtle authentic 3D cant!
+      const finalAngle = skyAngle + diff * 0.24;
 
       ctx.save();
       ctx.translate(n.sx, n.sy);
@@ -2060,7 +2213,6 @@
       ctx.drawImage(sprite, -beamW * 0.5, -beamH + 16 * n.persp, beamW, beamH);
       ctx.restore();
 
-      // Crisp anamorphic horizontal lens-glint flare + vertical star needle right across the Big Skill Node!
       const flareW = (isKeystone ? 72 : isNotable ? 48 : 34) * n.persp * (0.70 + e * 0.42);
       ctx.strokeStyle = `rgba(${pal.rgb}, ${(Math.min(0.95, e * 0.74)).toFixed(3)})`;
       ctx.lineWidth = Math.max(1.4, (isKeystone ? 2.6 : 1.9) * n.persp);
@@ -2077,7 +2229,6 @@
       ctx.stroke();
     }
 
-    // Rising celestial spark motes drifting up inside active light beams!
     for (let i = 0; i < beamSparks.length; i++) {
       const sp = beamSparks[i];
       const prog = sp.life / sp.maxLife;
@@ -2131,6 +2282,9 @@
     return { pal, energy, isLit: energy > 0.20 };
   }
 
+  /* ------------------------------------------------------------------------
+     RENDER ALL PASSIVE NODES WITH REAL POE 2 1.0 ICON ART CLIPPED IN BEZELS!
+     ------------------------------------------------------------------------ */
   function drawNodes() {
     const ordered = TREE.nodes.slice().sort((a, b) => b.sz - a.sz);
 
@@ -2143,175 +2297,242 @@
       if (energy < 0.12) continue;
 
       const baseHalo =
-        n.type === 'core'
-          ? 74
-          : n.type === 'keystone'
-            ? 56
-            : n.type === 'notable' || n.type === 'start'
-              ? 38
+        n.type === 'keystone'
+          ? 60
+          : n.type === 'start'
+            ? 54
+            : n.type === 'notable'
+              ? 42
               : n.type === 'socket'
-                ? 32
-                : 18;
+                ? 36
+                : 19;
       const haloR = baseHalo * n.persp * (0.85 + energy * 0.36);
       ctx.globalAlpha = Math.min(0.96, energy * (n.type === 'small' ? 0.42 : 0.72));
       ctx.drawImage(SPRITES[pal.glowKey], n.sx - haloR, n.sy - haloR, haloR * 2, haloR * 2);
     }
     ctx.restore();
 
-    // Main pass: ultra-crisp PoE 2 architectural sockets, notables, jewels & keystones
+    // Main pass: real PoE 2 1.0 icons clipped cleanly inside ornate bezels!
     ctx.save();
     for (let i = 0; i < ordered.length; i++) {
       const n = ordered[i];
-      if (n.sx < -44 || n.sx > width + 44 || n.sy < -44 || n.sy > height + 44) continue;
-      // Hide static medallion while blackhole event horizon eclipses the center
-      if (n.type === 'core' && blackholeIntensity > 0.45) continue;
+      if (n.sx < -60 || n.sx > width + 60 || n.sy < -60 || n.sy > height + 60) continue;
+      // Hide active starter crest only while blackhole event horizon fully eclipses it
+      if (n.id === activeStartId && blackholeIntensity > 0.45 && phase === 'blackhole') continue;
 
       const { pal, energy, isLit } = getActiveNodePaletteAndEnergy(n);
       const sectorPal = PALETTES[n.palette] || PALETTES.gold;
       const p = n.persp;
-      const hitPop = 1 + n.hitFlash * 0.26;
+      const hitPop = 1 + n.hitFlash * 0.24;
 
       if (n.type === 'core') {
-        const r = Math.max(9.5, 15.5 * p * hitPop);
-        ctx.fillStyle = '#0A0C12';
+        // Subtle central PoE 2 Origin Astrolabe hub (decorative center compass)
+        const r = Math.max(9.0, 15.0 * p);
+        ctx.fillStyle = '#090B11';
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.strokeStyle = isLit ? pal.bright : '#F3D28B';
-        ctx.lineWidth = Math.max(1.6, 2.3 * p);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 0.86, 0, Math.PI * 2);
+        ctx.clip();
+        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.9, 0.42);
+        ctx.restore();
+        ctx.strokeStyle = 'rgba(218, 186, 122, 0.46)';
+        ctx.lineWidth = Math.max(1.2, 1.8 * p);
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
         ctx.stroke();
-
-        ctx.strokeStyle = isLit ? `rgba(${pal.rgb}, 0.70)` : 'rgba(229, 198, 135, 0.62)';
-        ctx.lineWidth = Math.max(0.9, 1.2 * p);
+        ctx.strokeStyle = 'rgba(218, 186, 122, 0.24)';
+        ctx.lineWidth = Math.max(0.8, 1.0 * p);
         ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 1.54, 0, Math.PI * 2);
-        ctx.stroke();
-
-        ctx.fillStyle = isLit ? pal.core : '#FFF7DE';
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 0.50, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.strokeStyle = 'rgba(255, 245, 226, 0.86)';
-        ctx.lineWidth = 1.1;
-        const cl = r * 2.1;
-        ctx.beginPath();
-        ctx.moveTo(n.sx - cl, n.sy);
-        ctx.lineTo(n.sx + cl, n.sy);
-        ctx.moveTo(n.sx, n.sy - cl);
-        ctx.lineTo(n.sx, n.sy + cl);
+        ctx.arc(n.sx, n.sy, r * 1.48, 0, Math.PI * 2);
         ctx.stroke();
       } else if (n.type === 'keystone') {
-        const r = Math.max(8.0, 12.6 * p * hitPop);
-        const rot = Math.PI / 8 + simTime * 0.08;
+        // Ornate Octagonal PoE 2 1.0 Keystone Frame + Real Keystone Artwork!
+        const r = Math.max(13.0, 21.0 * p * hitPop);
+        const rot = Math.PI / 8;
 
-        drawOctagonPath(n.sx, n.sy, r * 1.42, rot);
+        drawOctagonPath(n.sx, n.sy, r * 1.30, rot);
         ctx.strokeStyle = isLit
-          ? `rgba(${pal.rgb}, ${(0.55 + Math.min(0.42, energy * 0.35)).toFixed(3)})`
-          : `rgba(${sectorPal.rgb}, 0.36)`;
-        ctx.lineWidth = Math.max(0.95, 1.25 * p);
+          ? `rgba(${pal.rgb}, ${(0.58 + Math.min(0.40, energy * 0.34)).toFixed(3)})`
+          : `rgba(${sectorPal.rgb}, 0.42)`;
+        ctx.lineWidth = Math.max(1.0, 1.45 * p);
         ctx.stroke();
 
         drawOctagonPath(n.sx, n.sy, r, rot);
-        ctx.fillStyle = '#0B0D14';
+        ctx.fillStyle = '#090B12';
         ctx.fill();
+
+        ctx.save();
+        drawOctagonPath(n.sx, n.sy, r * 0.92, rot);
+        ctx.clip();
+        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.04, isLit ? 1.0 : 0.58);
+        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
+          ctx.fillStyle = 'rgba(246, 98, 188, 0.16)';
+          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
+        } else if (!isLit) {
+          ctx.fillStyle = 'rgba(8, 10, 16, 0.28)';
+          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
+        }
+        ctx.restore();
+
+        drawOctagonPath(n.sx, n.sy, r, rot);
         ctx.strokeStyle = isLit
           ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.62)`;
+          : `rgba(${sectorPal.rgb}, 0.72)`;
+        ctx.lineWidth = Math.max(1.7, 2.5 * p);
+        ctx.stroke();
+      } else if (n.type === 'start') {
+        // Grand Circular Class-Start Medallion + Real Class Crest Artwork!
+        const isActiveStart = n.id === activeStartId;
+        const r = Math.max(11.5, (isActiveStart ? 20.5 : 16.0) * p * hitPop);
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 1.32, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? `rgba(${pal.rgb}, ${(0.58 + Math.min(0.40, energy * 0.35)).toFixed(3)})`
+          : `rgba(${sectorPal.rgb}, 0.38)`;
+        ctx.lineWidth = Math.max(1.0, (isActiveStart ? 1.55 : 1.15) * p);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#090B12';
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 0.92, 0, Math.PI * 2);
+        ctx.clip();
+        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.02, isLit ? 1.0 : 0.56);
+        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
+          ctx.fillStyle = 'rgba(246, 98, 188, 0.15)';
+          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
+        }
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.68)`;
+        ctx.lineWidth = Math.max(1.6, (isActiveStart ? 2.6 : 1.8) * p);
+        ctx.stroke();
+      } else if (n.type === 'notable') {
+        // Ornate Circular Notable Bezel + Real PoE 2 1.0 Notable Icon!
+        const r = Math.max(9.2, 15.0 * p * hitPop);
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 1.28, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? `rgba(${pal.rgb}, ${(0.50 + Math.min(0.45, energy * 0.38)).toFixed(3)})`
+          : `rgba(${sectorPal.rgb}, 0.36)`;
+        ctx.lineWidth = Math.max(0.9, 1.2 * p);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#090B12';
+        ctx.fill();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 0.90, 0, Math.PI * 2);
+        ctx.clip();
+        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.0, isLit ? 0.98 : 0.56);
+        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
+          ctx.fillStyle = 'rgba(246, 98, 188, 0.16)';
+          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
+        }
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.66)`;
+        ctx.lineWidth = Math.max(1.4, 2.1 * p);
+        ctx.stroke();
+      } else if (n.type === 'socket') {
+        // Diamond Jewel Socket + Real PoE 2 1.0 Jewel Socket Icon!
+        const r = Math.max(8.5, 13.8 * p * hitPop);
+        drawDiamondPath(n.sx, n.sy, r);
+        ctx.fillStyle = '#090C14';
+        ctx.fill();
+
+        ctx.save();
+        drawDiamondPath(n.sx, n.sy, r * 0.88);
+        ctx.clip();
+        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.92, isLit ? 0.98 : 0.56);
+        ctx.restore();
+
+        drawDiamondPath(n.sx, n.sy, r);
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.68)`;
         ctx.lineWidth = Math.max(1.4, 2.0 * p);
         ctx.stroke();
-
-        drawDiamondPath(n.sx, n.sy, r * 0.58);
-        ctx.fillStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.core)
-          : `rgba(${sectorPal.rgb}, 0.30)`;
-        ctx.fill();
-      } else if (n.type === 'socket') {
-        const r = Math.max(5.8, 9.2 * p * hitPop);
-        drawDiamondPath(n.sx, n.sy, r);
-        ctx.fillStyle = '#0B0E16';
-        ctx.fill();
-        ctx.strokeStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.58)`;
-        ctx.lineWidth = Math.max(1.25, 1.8 * p);
-        ctx.stroke();
-
-        drawDiamondPath(n.sx, n.sy, r * 0.54);
-        if (isLit) {
-          ctx.fillStyle = n.hitFlash > 0.35 ? '#FFFFFF' : pal.core;
-          ctx.fill();
-        } else {
-          ctx.strokeStyle = `rgba(${sectorPal.rgb}, 0.38)`;
-          ctx.lineWidth = 0.85;
-          ctx.stroke();
-        }
-      } else if (n.type === 'notable' || n.type === 'start') {
-        const r = Math.max(5.2, (n.type === 'start' ? 8.6 : 8.2) * p * hitPop);
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 1.38, 0, Math.PI * 2);
-        ctx.strokeStyle = isLit
-          ? `rgba(${pal.rgb}, ${(0.44 + Math.min(0.46, energy * 0.38)).toFixed(3)})`
-          : `rgba(${sectorPal.rgb}, 0.30)`;
-        ctx.lineWidth = Math.max(0.8, 1.05 * p);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#0B0D14';
-        ctx.fill();
-        ctx.strokeStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.58)`;
-        ctx.lineWidth = Math.max(1.2, 1.7 * p);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * (isLit ? 0.56 : 0.28), 0, Math.PI * 2);
-        ctx.fillStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.core)
-          : `rgba(${sectorPal.rgb}, 0.32)`;
-        ctx.fill();
       } else {
+        // Small & Highway Travel Nodes — render real +Str/+Dex/+Int/Passive icons!
         const isJunction = n.type === 'highway';
-        const r = Math.max(2.3, (isJunction ? 4.6 : 3.3) * p * hitPop);
+        const r = Math.max(4.0, (isJunction ? 8.8 : 6.5) * p * hitPop);
 
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#0B0D14';
+        ctx.fillStyle = '#0A0C13';
         ctx.fill();
-        ctx.strokeStyle = isLit
-          ? n.hitFlash > 0.4
-            ? '#FFFFFF'
-            : `rgba(${pal.rgb}, ${(0.76 + Math.min(0.24, energy * 0.22)).toFixed(3)})`
-          : 'rgba(204, 174, 118, 0.44)';
-        ctx.lineWidth = Math.max(0.85, (isJunction ? 1.45 : 1.08) * p);
-        ctx.stroke();
 
-        if (isLit) {
+        if (r >= 4.2 && iconAtlasReady) {
+          ctx.save();
           ctx.beginPath();
-          ctx.arc(n.sx, n.sy, r * 0.58, 0, Math.PI * 2);
+          ctx.arc(n.sx, n.sy, r * 0.88, 0, Math.PI * 2);
+          ctx.clip();
+          drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.98, isLit ? 0.95 : 0.48);
+          if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
+            ctx.fillStyle = 'rgba(246, 98, 188, 0.20)';
+            ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
+          }
+          ctx.restore();
+        } else if (isLit) {
+          ctx.beginPath();
+          ctx.arc(n.sx, n.sy, r * 0.56, 0, Math.PI * 2);
           ctx.fillStyle = n.hitFlash > 0.4 ? '#FFFFFF' : pal.core;
           ctx.fill();
         }
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? n.hitFlash > 0.4
+            ? '#FFFFFF'
+            : `rgba(${pal.rgb}, ${(0.82 + Math.min(0.18, energy * 0.18)).toFixed(3)})`
+          : 'rgba(204, 174, 118, 0.52)';
+        ctx.lineWidth = Math.max(1.0, (isJunction ? 1.65 : 1.25) * p);
+        ctx.stroke();
       }
     }
     ctx.restore();
   }
 
   function renderProjectedScene(dt) {
-    // Project nodes with subtle gravitational inward pull during blackhole singularity!
+    const starter = TREE.nodes[activeStartId];
     for (let i = 0; i < TREE.nodes.length; i++) {
       const n = TREE.nodes[i];
-      const waveExpand = 1 + Math.sin(simTime * 0.56 - n.rNorm * 3.0) * 0.009;
-      const bhPull = n.id === TREE.coreId ? 1 : 1 - blackholeIntensity * 0.095 * Math.pow(1 - Math.min(1, n.rNorm * 0.72), 1.6);
-      const scale = waveExpand * bhPull;
-      project3D(n.x * scale, n.y * scale, n.z, n);
+      const waveExpand = 1 + Math.sin(simTime * 0.54 - n.rNorm * 3.0) * 0.007;
+      let wx = n.x * waveExpand;
+      let wy = n.y * waveExpand;
+      if (blackholeIntensity > 0.02 && n.id !== activeStartId) {
+        const dx = wx - starter.x;
+        const dy = wy - starter.y;
+        const dist = Math.hypot(dx, dy);
+        const pull = blackholeIntensity * 0.11 * Math.exp(-dist / 360);
+        wx -= dx * pull;
+        wy -= dy * pull;
+      }
+      project3D(wx, wy, n.z, n);
     }
 
-    // Mouse hover glow on nearest node & adjacent connections
     if (pointerActive && dt > 0) {
       let bestDistSq = 120 * 120;
       let nearest = null;
@@ -2341,8 +2562,8 @@
     drawEdges();
     drawActiveRunnersAndImpacts();
     drawNodes();
-    drawSkillNodeLightBeams(); // Volumetric celestial light spires soar over big nodes!
-    drawBlackholeVFX();        // Event Horizon & accretion disk command the center!
+    drawSkillNodeLightBeams();
+    drawBlackholeVFX();
   }
 
   function renderFrame(dt) {
@@ -2402,10 +2623,10 @@
   }
 
   function triggerAllocationShockwave(clientX, clientY) {
-    const core = TREE.nodes[TREE.coreId];
-    // Clicking directly on the Central Origin Medallion triggers a brand-new Blackhole Mock Build Import!
-    if (Math.hypot(core.sx - clientX, core.sy - clientY) < 42) {
-      startBlackholeImport();
+    const starter = TREE.nodes[activeStartId];
+    // Clicking on the active Starter Node triggers a brand-new class Blackhole Mock Build Import!
+    if (Math.hypot(starter.sx - clientX, starter.sy - clientY) < 46) {
+      startBlackholeImport(false);
       if (isPaused) renderFrame(0);
       return;
     }
@@ -2446,9 +2667,6 @@
     if (isPaused) renderFrame(0);
   }
 
-  /* ------------------------------------------------------------------------
-     EVENT BINDINGS (Zero scroll listeners!)
-     ------------------------------------------------------------------------ */
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -2516,7 +2734,6 @@
     });
   }
 
-  // Deterministic phase advance helper (for reduced-motion & visual QA snapshots)
   function advanceToTargetSeconds(sec) {
     const step = 0.04;
     const count = Math.floor(sec / step);
@@ -2538,11 +2755,11 @@
       triggerAllocationShockwave(x, y);
     },
     triggerImport() {
-      startBlackholeImport();
+      startBlackholeImport(false);
       if (isPaused) renderFrame(0);
     },
     restartWave() {
-      startBlackholeImport();
+      startBlackholeImport(false);
       if (isPaused) renderFrame(0);
     },
     fastForward(seconds) {
@@ -2553,13 +2770,15 @@
       return {
         phase,
         archetype: currentArchetype.name,
+        starterArm: currentArchetype.startArm,
+        camZoomMult: Number(camZoomMult.toFixed(2)),
+        iconAtlasReady,
         blackholeIntensity: Number(blackholeIntensity.toFixed(2)),
         planNodes: planNodeIds.length,
         pinkCompletedCount,
         greenCompletedCount,
         activePinkRunners: pinkRunners.length,
-        activeGreenRunners: greenRunners.length,
-        activeBeamSparks: beamSparks.length
+        activeGreenRunners: greenRunners.length
       };
     },
     nodeCount: TREE.nodes.length,
@@ -2572,27 +2791,25 @@
      ------------------------------------------------------------------------ */
   resize();
   syncMotionButton();
-  startBlackholeImport();
+  startBlackholeImport(true);
 
   const phaseParam = params.get('phase');
   if (phaseParam === 'blackhole') {
-    advanceToTargetSeconds(1.45);
+    advanceToTargetSeconds(1.35);
     renderFrame(0);
   } else if (phaseParam === 'pink') {
     advanceToTargetSeconds(4.35);
     renderFrame(0);
   } else if (phaseParam === 'chase') {
-    advanceToTargetSeconds(10.6);
+    advanceToTargetSeconds(9.2);
     renderFrame(0);
   } else if (phaseParam === 'complete') {
-    advanceToTargetSeconds(18.5);
+    advanceToTargetSeconds(17.5);
     renderFrame(0);
   } else if (prefersReducedMotion || params.get('static_bg') === '1') {
-    // Show vivid mid-chase frame (Emerald chasing Pink + active Keystone Light Beams!)
-    advanceToTargetSeconds(10.6);
+    advanceToTargetSeconds(9.2);
     renderFrame(0);
   } else {
-    // Start live right as the opening Blackhole Singularity charges up into the first Build Import!
     advanceToTargetSeconds(0.45);
     renderFrame(0.016);
     startLoop();
