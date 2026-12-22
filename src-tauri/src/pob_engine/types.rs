@@ -313,6 +313,8 @@ pub struct PobEquippedSlotSummary {
     #[serde(rename = "type")]
     pub item_type: String,
     #[serde(default)]
+    pub sub_type: String,
+    #[serde(default)]
     pub sockets: u32,
     #[serde(default)]
     pub runes: Vec<String>,
@@ -366,7 +368,7 @@ pub struct PobItemCompareRequest {
     pub simulate_fair_sockets: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PobParsedModLine {
     pub line: String,
@@ -377,6 +379,8 @@ pub struct PobParsedModLine {
     pub crafted: bool,
     #[serde(default)]
     pub desecrated: bool,
+    #[serde(default)]
+    pub mutated: bool,
     #[serde(default)]
     pub parsed: bool,
 }
@@ -405,16 +409,18 @@ pub struct PobParsedWeaponInfo {
     pub crit_chance: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PobParsedArmourInfo {
     pub armour: i64,
     pub evasion: i64,
     pub energy_shield: i64,
+    #[serde(default)]
+    pub ward: i64,
     pub block_chance: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PobParsedItemInfo {
     pub name: String,
@@ -431,6 +437,20 @@ pub struct PobParsedItemInfo {
     #[serde(default)]
     pub corrupted: bool,
     #[serde(default)]
+    pub sanctified: bool,
+    #[serde(default)]
+    pub double_corrupted: bool,
+    #[serde(default)]
+    pub mirrored: bool,
+    #[serde(default)]
+    pub mutated: bool,
+    #[serde(default)]
+    pub spirit_value: i64,
+    #[serde(default)]
+    pub charm_limit: u32,
+    #[serde(default)]
+    pub unparsed_mod_count: u32,
+    #[serde(default)]
     pub sockets: u32,
     #[serde(default)]
     pub runes: Vec<String>,
@@ -444,7 +464,7 @@ pub struct PobParsedItemInfo {
     pub mod_lines: Vec<PobParsedModLine>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PobSlotDelta {
     pub slot_name: String,
@@ -464,21 +484,45 @@ pub struct PobSlotDelta {
     pub new_worst_max_hit_type: String,
     pub life_delta: i64,
     pub es_delta: i64,
+    #[serde(default)]
+    pub mana_delta: i64,
     pub armour_delta: i64,
     pub evasion_delta: i64,
     pub evade_chance_delta: f64,
     pub deflect_chance_delta: f64,
+    #[serde(default)]
+    pub block_chance_delta: f64,
     pub fire_res_delta: i64,
     pub cold_res_delta: i64,
     pub light_res_delta: i64,
     pub chaos_res_delta: i64,
     pub spirit_delta: i64,
+    #[serde(default)]
+    pub spirit_unreserved_delta: i64,
+    #[serde(default)]
+    pub mana_sustain_net_delta: f64,
     pub move_speed_delta_pct: f64,
     pub life_leech_delta: f64,
     pub mana_leech_delta: f64,
     pub str_delta: i64,
     pub dex_delta: i64,
     pub int_delta: i64,
+    #[serde(default)]
+    pub has_level_blocker: bool,
+    #[serde(default)]
+    pub has_attr_blocker: bool,
+    #[serde(default)]
+    pub has_spirit_blocker: bool,
+    #[serde(default)]
+    pub breaks_resist_cap: bool,
+    #[serde(default)]
+    pub unequips_offhand: bool,
+    #[serde(default)]
+    pub disables_main_skill: bool,
+    #[serde(default)]
+    pub unparsed_mod_count: u32,
+    #[serde(default)]
+    pub is_buff_item: bool,
     /// Real PoB2 swap breakpoint warnings (Attribute shortfalls, Spirit unreserved < 0, Level req, 2H offhand unequip).
     #[serde(default)]
     pub warnings: Vec<String>,
@@ -1138,6 +1182,10 @@ pub struct PobBatchCompareResult {
     pub error: Option<String>,
 }
 
+fn default_one_f64() -> f64 {
+    1.0
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PobGemCatalogEntry {
@@ -1146,6 +1194,14 @@ pub struct PobGemCatalogEntry {
     pub is_support: bool,
     #[serde(default)]
     pub is_spirit: bool,
+    #[serde(default)]
+    pub is_lineage: bool,
+    #[serde(default)]
+    pub spirit_cost: i32,
+    #[serde(default)]
+    pub support_spirit_flat: i32,
+    #[serde(default = "default_one_f64")]
+    pub reservation_mult: f64,
     #[serde(default)]
     pub color: String,
     #[serde(default)]

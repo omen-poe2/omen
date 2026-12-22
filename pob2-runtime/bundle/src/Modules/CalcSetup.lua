@@ -1261,15 +1261,37 @@ function calcs.initEnv(build, mode, override, specEnv)
 					goto continue
 				end
 			end
-			-- if we are replacing the main hand weapon, we should unequip the off hand weapon if it's not allowed
-			local overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand
-			if overrideTwoHand and override.repSlotName and override.repSlotName:match("^Weapon 1") and slotName:match("^Weapon 2") then
-				local allowLordOfTheWilds = lordOfTheWilds and override.repItem.base.type == "Talisman" and item and item.base.type == "Sceptre" and item.rarity ~= "UNIQUE" and item.rarity ~= "RELIC"
-				local allowInstrumentsOfPower = instrumentsOfPower and override.repItem.base.type == "Staff" and item and item.base.type == "Focus"
-				local allowGiantsBlood = giantsBlood and item and item.type ~= "Quiver" and (override.repItem.base.type == "Two Hand Sword" or override.repItem.base.type == "Two Hand Axe" or override.repItem.base.type == "Two Hand Mace")
-				local allowArcaneArchery = weaponFlagState.arcaneArchery and override.repItem.base.type == "Bow" and item and item.base.type == "Wand"
-				local allowQuiver = (override.repItem.base.type == "Bow" and item and item.base.type == "Quiver")
-				local allowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery
+			-- if we are replacing the main hand weapon, unequip the matching off hand weapon if it's not allowed
+			if override.repItem and override.repItem.base and override.repSlotName and override.repSlotName:match("^Weapon 1") and slotName == override.repSlotName:gsub("^Weapon 1", "Weapon 2") and item and item.base then
+				local repBase = override.repItem.base
+				local repType = repBase.type
+				local offBase = item.base
+				local offType = offBase.type or item.type
+				local isTwoHand = (repType ~= "Sceptre") and (
+					(repBase.tags and repBase.tags.twohand == true)
+					or repType == "Staff"
+					or repType == "Talisman"
+					or repType == "Trap"
+					or repType == "Crossbow"
+					or repType == "Bow"
+					or (env.data.weaponTypeInfo[repType] ~= nil and not env.data.weaponTypeInfo[repType].oneHand)
+				)
+				local allowOffHand = false
+				if isTwoHand then
+					local allowLordOfTheWilds = lordOfTheWilds and repType == "Talisman" and offType == "Sceptre" and item.rarity ~= "UNIQUE" and item.rarity ~= "RELIC"
+					local allowInstrumentsOfPower = instrumentsOfPower and repType == "Staff" and repBase.subType ~= "Warstaff" and offType == "Focus"
+					local allowGiantsBlood = giantsBlood and offType ~= "Quiver" and (repType == "Two Hand Sword" or repType == "Two Hand Axe" or repType == "Two Hand Mace")
+						and (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre"
+							or (offBase.tags and offBase.tags.one_hand_weapon and offType ~= "Spear")
+							or (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))
+					local allowArcaneArchery = weaponFlagState.arcaneArchery and repType == "Bow" and offType == "Wand"
+					local allowQuiver = (repType == "Bow" and offType == "Quiver")
+					allowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery
+				else
+					allowOffHand = (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre")
+						or (offBase.tags and offBase.tags.one_hand_weapon and repType ~= "Wand" and repType ~= "Sceptre" and offType ~= "Spear")
+						or (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= "Wand" and repType ~= "Sceptre")
+				end
 				if not allowOffHand then
 					goto continue
 				end

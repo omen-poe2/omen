@@ -160,7 +160,7 @@
 
             <!-- Top-Right Tree Heatmap Toggle & Quick Controls -->
             <div class="canvas-pob-tr">
-              <button id="toggleWsBtn" class="btn btn-sm btn-ghost" type="button" title="Show Level 55+ Weapon Set branches" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Wep Sets</button>
+              <button id="toggleWsBtn" class="btn btn-sm btn-ghost" type="button" title="Show Weapon Set I / II passive branches" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Wep Sets</button>
               <button id="fitBuildBtn" class="btn btn-sm btn-ghost" type="button" title="Fit full build in view (F)" style="background:rgba(10,12,16,0.82);border-color:var(--border);">Fit</button>
               <button id="toggleNodePowerBtn" class="btn btn-sm btn-ghost omen-pob-pill" type="button" title="Toggle passive tree heatmap — highlights highest-value next nodes (DPS/pt) on the tree"><span class="omen-pill-dot" aria-hidden="true"></span><span>Tree Heatmap</span></button>
             </div>
@@ -190,7 +190,7 @@
           <aside class="tree-sidebar tree-inspector">
             <!-- Top 2-Tab Bar -->
             <div class="insp-mode-tabs tree-rail-top-tabs" role="tablist" aria-label="Passive Inspector Mode">
-              <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button" role="tab" aria-selected="true">Route (12)</button>
+              <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button" role="tab" aria-selected="true">Route</button>
               <button id="toggleNodePowerListBtn" class="insp-mode-btn" type="button" role="tab" aria-selected="false" title="Best next passive nodes (DPS per point) &amp; lowest-impact refund candidates">Optimize</button>
             </div>
             <span id="roadmapLabel" style="display:none;">Build Route</span>
@@ -221,7 +221,7 @@
 
                 <div class="step-progress-wrap">
                   <div class="step-progress-meta">
-                    <span id="stepProgressLabel" class="num">Step 1 of 12</span>
+                    <span id="stepProgressLabel" class="num">Step —</span>
                     <span id="stepProgressPct" class="num" style="color:var(--gold);">0%</span>
                   </div>
                   <div id="ptBudgetLine" class="dim num" style="font-size:10px;margin:2px 0 4px;"></div>
@@ -231,7 +231,7 @@
                 </div>
 
                 <div id="divRouteSlot"></div>
-                <div id="routeListHint" class="dim" style="font-size:10.5px;margin:2px 0 6px;">Click a step badge (<b>1–12</b>) to check/uncheck it, or click any node on the tree.</div>
+                <div id="routeListHint" class="dim" style="font-size:10.5px;margin:2px 0 6px;">Click a step badge to check/uncheck it, or click any node on the tree.</div>
                 <div id="roadmapList" class="sb-list"></div>
               </div>
 
@@ -449,7 +449,7 @@
       <div class="sync-section">
         <div class="sync-sec-lbl">Build Profile</div>
         <div id="profileSwitcherGroup" class="profile-switcher" role="group" aria-label="Build Profile">
-          <button type="button" class="profile-btn active" data-profile="arc_v2">
+          <button type="button" class="profile-btn" data-profile="arc_v2">
             <b>ARC Overdrive v2.0</b>
             <span>Gemling Guide</span>
           </button>
@@ -457,7 +457,7 @@
             <b>Imported Build</b>
             <span>PoB2 / OAuth</span>
           </button>
-          <button type="button" class="profile-btn" data-profile="freeform">
+          <button type="button" class="profile-btn active" data-profile="freeform">
             <b>Freeform</b>
             <span>All Classes</span>
           </button>
@@ -631,8 +631,8 @@
           <div id="overridesNotice" class="muted mb-12" style="font-size:11.5px;"></div>
           <div class="grid-2">
             <label class="subbox check-card"><input id="ovTieredCrafting" type="checkbox" checked /><div><b>Tiered Items (T2–T5 All Acts) &amp; 6-Tier Crafting</b><div class="muted sub-desc">Fixes missing T2–T5 Unidentified Rare/Magic gear + clean S/A/B/C/D/E Currency, Essences &amp; Runes</div></div></label>
-            <label class="subbox check-card merc-only-filter"><input id="ovHumanRhoa" type="checkbox" checked /><div><b>ARC v2.0 Human Rhoa BIS Loot</b><div class="muted sub-desc">Alloy/Intricate/Engraved/Extravagant Xbows, Corsair Coat, Belmund's/Constricting Uniques &amp; BIS Idols/Runes</div></div></label>
-            <label class="subbox check-card merc-only-filter"><input id="ovCrossbows" type="checkbox" checked /><div><b>Campaign Rare Crossbows</b><div class="muted sub-desc">Acts 1–6 crossbow highlight + beam (Mercenary profile)</div></div></label>
+            <label class="subbox check-card merc-only-filter"><input id="ovHumanRhoa" type="checkbox" /><div><b>ARC v2.0 Human Rhoa BIS Loot</b><div class="muted sub-desc">Alloy/Intricate/Engraved/Extravagant Xbows, Corsair Coat, Belmund's/Constricting Uniques &amp; BIS Idols/Runes</div></div></label>
+            <label class="subbox check-card merc-only-filter"><input id="ovCrossbows" type="checkbox" /><div><b>Campaign Rare Crossbows</b><div class="muted sub-desc">Acts 1–6 crossbow highlight + beam (Mercenary profile)</div></div></label>
             <label class="subbox check-card"><input id="ovEndgameT4" type="checkbox" checked /><div><b>Endgame Tier 4–5 Gear</b><div class="muted sub-desc">High-tier unidentified map gear</div></div></label>
             <label class="subbox check-card"><input id="ovBossRings" type="checkbox" /><div><b>Boss Resistance Rings</b><div class="muted sub-desc">Sapphire, Topaz, Ruby, Amethyst, Prismatic</div></div></label>
             <label class="subbox check-card"><input id="ovSpiritGear" type="checkbox" /><div><b>Spirit Solar Amulets</b><div class="muted sub-desc">Implicit +Spirit bases for higher Spirit caps</div></div></label>

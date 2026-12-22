@@ -1053,6 +1053,7 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
     let mut spirit = None;
     let mut charm_slots = None;
     let mut quality = None;
+    let mut catalyst_quality: Option<(String, String)> = None;
     let mut radius = None;
     let mut limit = None;
     let mut phys_dmg = None;
@@ -1086,6 +1087,12 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
                 }
                 "Radius" => radius = Some(val),
                 "Limited to" => limit = Some(val),
+                _ if pname.starts_with("Quality (") && pname.ends_with("Modifiers)") => {
+                    let q_num = val.trim_start_matches('+').trim_end_matches('%').trim();
+                    if !q_num.is_empty() && q_num.chars().all(|c| c.is_ascii_digit()) {
+                        catalyst_quality = Some((pname, format!("+{q_num}%")));
+                    }
+                }
                 _ => {}
             }
         }
@@ -1123,6 +1130,9 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
     }
     if let Some(q) = quality {
         lines.push(format!("Quality: {q}"));
+    }
+    if let Some((cat_name, cat_val)) = catalyst_quality {
+        lines.push(format!("{cat_name}: {cat_val}"));
     }
     if let Some(sockets) = item["sockets"].as_array() {
         if !sockets.is_empty() {
@@ -1902,7 +1912,8 @@ mod tests {
             "typeLine": "Prismatic Ring",
             "sockets": [{ "group": 0, "type": "rune" }, { "group": 1, "type": "jewel" }],
             "properties": [
-                { "name": "[Ward|Runic Ward]", "values": [["140", 0]] }
+                { "name": "[Ward|Runic Ward]", "values": [["140", 0]] },
+                { "name": "Quality (Attack Modifiers)", "values": [["+20%", 1]] }
             ],
             "grantedSkills": [
                 { "name": "Grants Skill", "values": [["Level 14 Purity of Fire", 0]] }
@@ -1915,6 +1926,7 @@ mod tests {
         let ring_raw = reconstruct_poe2_item_text_from_trade_json(&ring_json).unwrap();
         assert!(ring_raw.contains("Rarity: Rare"));
         assert!(ring_raw.contains("Runic Ward: 140"));
+        assert!(ring_raw.contains("Quality (Attack Modifiers): +20%"));
         assert!(ring_raw.contains("Sockets: S J"));
         assert!(ring_raw.contains("{implicit}Grants Skill: Level 14 Purity of Fire"));
         assert!(ring_raw.contains("{implicit}+10% to Fire Resistance\n{implicit}+10% to Cold Resistance\n+65 to maximum Life"));

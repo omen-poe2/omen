@@ -2475,7 +2475,9 @@ Item Level: 30"#;
 
         // Build a Lv 82 Endgame Gemling with Lv 18 Rapid Shot (+ Close Combat II for distance check),
         // Lv 18 Q20 Shockburst Shards (+ Close Combat II) as Boss,
-        // and 4x 30-Spirit buffs including Surprise Attack (1.10x) & Charge Profusion II (1.20x) against 120 Spirit!
+        // and 4x 30-Spirit buffs exercising real PoE 2 1.0 reservationMultiplier supports:
+        // Find Weakness (120% = +6 on Herald of Thunder AND +6 via Wind Dancer's sibling Gale Force),
+        // Dialla's Desire (90% = -3 on Charge Regulation), and Charge Profusion II (manaMultiplier only, +0)!
         let mut gear = BTreeMap::new();
         gear.insert(
             "Weapon 1".to_string(),
@@ -2541,7 +2543,10 @@ Item Level: 30"#;
                     enabled: true,
                     include_in_full_dps: false,
                     weapon_set: 0,
-                    gems: vec![make_gem("Herald of Thunder", 18, 0)],
+                    gems: vec![
+                        make_gem("Herald of Thunder", 18, 0),
+                        make_gem("Find Weakness", 1, 0),
+                    ],
                 },
                 PobSkillGroupInput {
                     label: "Wind Dancer".to_string(),
@@ -2551,7 +2556,7 @@ Item Level: 30"#;
                     weapon_set: 0,
                     gems: vec![
                         make_gem("Wind Dancer", 18, 0),
-                        make_gem("Surprise Attack", 1, 0),
+                        make_gem("Find Weakness", 1, 0),
                     ],
                 },
                 PobSkillGroupInput {
@@ -2571,7 +2576,10 @@ Item Level: 30"#;
                     enabled: true,
                     include_in_full_dps: false,
                     weapon_set: 0,
-                    gems: vec![make_gem("Charge Regulation", 18, 0)],
+                    gems: vec![
+                        make_gem("Charge Regulation", 18, 0),
+                        make_gem("Dialla's Desire", 1, 0),
+                    ],
                 },
             ],
             config: PobCombatConfig {
@@ -2650,16 +2658,19 @@ Item Level: 30"#;
             eff_sheet.metrics.mana_cost_per_sec
         );
 
-        // (b) Strict Spirit reservation catches Surprise Attack (110% = +3) & Charge Profusion II (120% = +6)!
-        // 30 (Herald) + 33 (Wind Dancer * 1.10) + 36 (Combat Frenzy * 1.20) + 30 (Charge Regulation) = 129 / 120!
+        // (b) Strict PoE 2 1.0 Spirit reservation honors ONLY real `reservationMultiplier` supports:
+        // 36 (Herald + Find Weakness 120% = +6) + 36 (Wind Dancer + Find Weakness 120% via sibling Gale Force = +6)
+        // + 30 (Combat Frenzy + Charge Profusion II manaMultiplier-only = +0) + 27 (Charge Regulation + Dialla's Desire 90% = -3)
+        // = 129 / 120 -> -9 overcap!
         assert_eq!(sheet.metrics.spirit, 120);
         assert_eq!(
             sheet.metrics.spirit_reserved_strict, 129,
-            "Strict Spirit must catch Surprise Attack 1.10x (+3) and Charge Profusion II 1.20x (+6) -> 129"
+            "Strict Spirit must honor Find Weakness 1.20x (+6 x2) & Dialla's Desire 0.90x (-3), while NOT inflating Charge Profusion II -> 129"
         );
         assert_eq!(
             sheet.metrics.spirit_unreserved_strict, -9,
-            "Strict unreserved Spirit must report -9 overcap (while upstream PoB2 reports 0)"
+            "Strict unreserved Spirit must report -9 overcap (got {})",
+            sheet.metrics.spirit_unreserved_strict
         );
         assert!(
             sheet
@@ -2671,6 +2682,43 @@ Item Level: 30"#;
             "Strict Spirit headroom warning must flag overcap, got: {:?}",
             sheet.metrics.spirit_headroom_warning
         );
+
+        // Verify manaMultiplier-only supports (Charge Profusion II & Surprise Attack) NEVER falsely inflate Spirit in PoE 2 1.0,
+        // and verify Dialla's Desire (90% = -3 Sp) reduces reservation cleanly in isolation (120 -> 117 / +3 free)!
+        let mut no_res_mult_input = base_input.clone();
+        no_res_mult_input.skills[2].gems = vec![make_gem("Herald of Thunder", 18, 0)];
+        no_res_mult_input.skills[3].gems = vec![
+            make_gem("Wind Dancer", 18, 0),
+            make_gem("Surprise Attack", 1, 0),
+        ];
+        no_res_mult_input.skills[4].gems = vec![
+            make_gem("Combat Frenzy", 18, 0),
+            make_gem("Charge Profusion II", 1, 0),
+        ];
+        no_res_mult_input.skills[5].gems = vec![make_gem("Charge Regulation", 18, 0)];
+        let clean_sp_sheet = handle
+            .sync_character(no_res_mult_input.clone(), true, Duration::from_secs(15))
+            .expect("manaMultiplier-only Spirit check sync must succeed");
+        assert_eq!(
+            clean_sp_sheet.metrics.spirit_reserved_strict, 120,
+            "Charge Profusion II & Surprise Attack (manaMultiplier only, NO reservationMultiplier) must NOT inflate Spirit (expected 120, got {})",
+            clean_sp_sheet.metrics.spirit_reserved_strict
+        );
+        assert_eq!(clean_sp_sheet.metrics.spirit_unreserved_strict, 0);
+
+        let mut dialla_only_input = no_res_mult_input;
+        dialla_only_input.skills[5]
+            .gems
+            .push(make_gem("Dialla's Desire", 1, 0));
+        let dialla_sheet = handle
+            .sync_character(dialla_only_input, true, Duration::from_secs(15))
+            .expect("Dialla's Desire 90% Spirit check sync must succeed");
+        assert_eq!(
+            dialla_sheet.metrics.spirit_reserved_strict, 117,
+            "Dialla's Desire (90% reservationMultiplier) must reduce 30 Sp -> 27 Sp (total 117/120), got {}",
+            dialla_sheet.metrics.spirit_reserved_strict
+        );
+        assert_eq!(dialla_sheet.metrics.spirit_unreserved_strict, 3);
 
         // (c) True Shockburst Shards Point-Blank Boss DPS: bossDpsMerged > bossDpsSingleFrag * 5
         let single_frag = sheet
@@ -3660,6 +3708,409 @@ Minions have 32% increased maximum Life"#
         assert_eq!(imp.converted_from_tree_version.as_deref(), Some("0_5"));
         assert_eq!(imp.passive_weapon_sets.get("18845").copied(), Some(1));
         assert_eq!(imp.passive_weapon_sets.get("44871").copied(), Some(2));
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v720_inspect_compare_accuracy_and_multiclass_matrix() {
+        let handle = PoBEngineHandle::spawn(None);
+        let st = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 worker must boot");
+        assert!(st.ready);
+
+        let make_gem = |name: &str, level: u32, count: u32| PobGemInput {
+            name: name.to_string(),
+            game_id: None,
+            level,
+            quality: 0,
+            enabled: true,
+            count,
+        };
+
+        // ------------------------------------------------------------------
+        // (a) Sceptre + Focus (Infernalist/Witch):
+        //     Comparing a rare Sceptre in Weapon 1 while wearing a Focus in Weapon 2
+        //     keeps unequips_offhand == false and preserves Focus ES!
+        // ------------------------------------------------------------------
+        let mut witch_gear = BTreeMap::new();
+        witch_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Sceptres\nRarity: Rare\nAsh Rod\nRattling Sceptre\n--------\nItem Level: 60\n--------\n25% increased Spirit\n+1 to Level of all Minion Skills".to_string(),
+        );
+        witch_gear.insert(
+            "Weapon 2".to_string(),
+            "Item Class: Foci\nRarity: Rare\nAegis Focus\nTwig Focus\n--------\nItem Level: 60\n--------\n+95 to maximum Energy Shield\n+30% to Fire Resistance\n+30% to Cold Resistance".to_string(),
+        );
+        witch_gear.insert(
+            "Body Armour".to_string(),
+            "Item Class: Body Armours\nRarity: Rare\nOccult Mantle\nTattered Robe\n--------\nItem Level: 60\n--------\n+75 to maximum Life\n+35% to Fire Resistance\n+35% to Cold Resistance\n+35% to Lightning Resistance".to_string(),
+        );
+        let witch_input = PobCharacterInput {
+            class_name: "Witch".to_string(),
+            ascendancy_name: "Infernalist".to_string(),
+            level: 60,
+            passive_node_ids: Vec::new(),
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
+            equipped_gear: witch_gear,
+            skills: vec![PobSkillGroupInput {
+                label: "Skeletal Arsonist".to_string(),
+                role: "clear".to_string(),
+                enabled: true,
+                include_in_full_dps: true,
+                weapon_set: 0,
+                gems: vec![make_gem("Skeletal Arsonist", 14, 4)],
+            }],
+            config: PobCombatConfig {
+                resistance_penalty: 0,
+                auto_resistance_penalty: false,
+                ..Default::default()
+            },
+        };
+        let witch_sheet = handle
+            .sync_character(witch_input, true, Duration::from_secs(15))
+            .expect("Witch Infernalist Sceptre+Focus sync must succeed");
+        assert!(
+            witch_sheet.metrics.energy_shield >= 100,
+            "Witch Focus must contribute significant Energy Shield (got {})",
+            witch_sheet.metrics.energy_shield
+        );
+        let cand_sceptre = "Item Class: Sceptres\nRarity: Rare\nLord's Baton\nRattling Sceptre\n--------\nItem Level: 62\n--------\n35% increased Spirit\n+2 to Level of all Minion Skills\nAllies in your Presence deal 40% increased Damage";
+        let cmp_sceptre = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_sceptre.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Sceptre compare must succeed");
+        let best_sceptre = cmp_sceptre
+            .best
+            .as_ref()
+            .expect("Sceptre compare must return best slot delta");
+        assert_eq!(best_sceptre.slot_name, "Weapon 1");
+        assert!(
+            !best_sceptre.unequips_offhand,
+            "Comparing Sceptre in Weapon 1 while wearing Focus must keep unequips_offhand == false (warnings={:?})",
+            best_sceptre.warnings
+        );
+        assert!(
+            best_sceptre.es_delta >= 0,
+            "Comparing Sceptre while wearing Focus must preserve Focus ES (es_delta={}, base_es={}, after_es={})",
+            best_sceptre.es_delta,
+            witch_sheet.metrics.energy_shield,
+            best_sceptre.after_metrics.energy_shield
+        );
+
+        // ------------------------------------------------------------------
+        // (b) 1H Wand vs Bow + Quiver, (c) Level Blocker + Resist Cap Break,
+        // (d) Jewel compare (Emerald), (e) Fair Compare (0-socket -> 0-socket),
+        // (f) Flask & Charm active-buff compare!
+        // ------------------------------------------------------------------
+        // Find shortest passive tree path from Ranger start to an allocated Jewel socket!
+        let atlas = handle
+            .export_tree_atlas(Duration::from_secs(15))
+            .expect("export_tree_atlas must succeed");
+        let ranger_start_key = atlas
+            .nodes
+            .iter()
+            .find(|n| n.classes_start.iter().any(|c| c.eq_ignore_ascii_case("Ranger")))
+            .map(|n| n.key.clone())
+            .expect("Ranger start node must exist in 1_0 atlas");
+        let mut adj: std::collections::HashMap<&str, Vec<&str>> = std::collections::HashMap::new();
+        for e in &atlas.edges {
+            adj.entry(e.a.as_str()).or_default().push(e.b.as_str());
+            adj.entry(e.b.as_str()).or_default().push(e.a.as_str());
+        }
+        let kind_by_key: std::collections::HashMap<&str, &str> = atlas
+            .nodes
+            .iter()
+            .map(|n| (n.key.as_str(), n.kind.as_str()))
+            .collect();
+        let asc_by_key: std::collections::HashMap<&str, &str> = atlas
+            .nodes
+            .iter()
+            .map(|n| (n.key.as_str(), n.asc.as_str()))
+            .collect();
+        let mut prev_map: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();
+        let mut q = std::collections::VecDeque::new();
+        let mut seen = std::collections::HashSet::new();
+        seen.insert(ranger_start_key.as_str());
+        q.push_back(ranger_start_key.as_str());
+        let mut jewel_key: Option<&str> = None;
+        while let Some(cur) = q.pop_front() {
+            if kind_by_key.get(cur).copied() == Some("jewel")
+                && asc_by_key.get(cur).copied().unwrap_or("").is_empty()
+            {
+                jewel_key = Some(cur);
+                break;
+            }
+            if let Some(nbrs) = adj.get(cur) {
+                for &nx in nbrs {
+                    if !seen.contains(nx)
+                        && asc_by_key.get(nx).copied().unwrap_or("").is_empty()
+                    {
+                        seen.insert(nx);
+                        prev_map.insert(nx, cur);
+                        q.push_back(nx);
+                    }
+                }
+            }
+        }
+        let jk = jewel_key.expect("1_0 passive tree must contain a reachable Jewel socket from Ranger start");
+        let mut jewel_path_ids: Vec<u32> = Vec::new();
+        let mut trace = jk;
+        while trace != ranger_start_key.as_str() {
+            if let Ok(nid) = trace.parse::<u32>() {
+                jewel_path_ids.push(nid);
+            }
+            trace = *prev_map.get(trace).expect("BFS parent must exist");
+        }
+        jewel_path_ids.reverse();
+        assert!(!jewel_path_ids.is_empty());
+
+        let base_body_0sock = "Item Class: Body Armours\nRarity: Rare\nFireguard Vest\nLeather Vest\n--------\nItem Level: 60\n--------\n+90 to maximum Life\n+40% to Fire Resistance\n+40% to Cold Resistance\n+40% to Lightning Resistance";
+        let mut ranger_gear = BTreeMap::new();
+        ranger_gear.insert(
+            "Weapon 1".to_string(),
+            "Item Class: Bows\nRarity: Rare\nStorm Arc\nDualstring Bow\n--------\nItem Level: 60\n--------\n100% increased Physical Damage\nAdds 15 to 30 Physical Damage".to_string(),
+        );
+        ranger_gear.insert(
+            "Weapon 2".to_string(),
+            "Item Class: Quivers\nRarity: Rare\nKeen Quiver\nBroadhead Quiver\n--------\nItem Level: 60\n--------\nAdds 8 to 16 Physical Damage to Attacks\n+45 to Dexterity".to_string(),
+        );
+        ranger_gear.insert("Body Armour".to_string(), base_body_0sock.to_string());
+        ranger_gear.insert(
+            "Ring 1".to_string(),
+            "Item Class: Rings\nRarity: Rare\nFlame Band\nRuby Ring\n--------\n+25% to Fire Resistance\n--------\nItem Level: 60\n--------\n+15% to Fire Resistance\n+35% to Cold Resistance\n+35% to Lightning Resistance".to_string(),
+        );
+        let ranger_input = PobCharacterInput {
+            class_name: "Ranger".to_string(),
+            ascendancy_name: "Deadeye".to_string(),
+            level: 60,
+            passive_node_ids: jewel_path_ids,
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
+            equipped_gear: ranger_gear,
+            skills: vec![PobSkillGroupInput {
+                label: "Lightning Arrow".to_string(),
+                role: "clear".to_string(),
+                enabled: true,
+                include_in_full_dps: true,
+                weapon_set: 0,
+                gems: vec![make_gem("Lightning Arrow", 14, 1)],
+            }],
+            config: PobCombatConfig {
+                resistance_penalty: 0,
+                auto_resistance_penalty: false,
+                ..Default::default()
+            },
+        };
+        let ranger_sheet = handle
+            .sync_character(ranger_input, true, Duration::from_secs(15))
+            .expect("Ranger Bow+Quiver+Jewel sync must succeed");
+        assert_eq!(ranger_sheet.metrics.fire_res, 75, "Ranger must be Fire-Res capped at 75%");
+        assert!(
+            ranger_sheet.active_slots.iter().any(|s| s.starts_with("Jewel ")),
+            "Allocated tree Jewel socket must appear in active_slots: {:?}",
+            ranger_sheet.active_slots
+        );
+
+        // (b) 1H Wand vs Bow + Quiver -> unequips_offhand == true!
+        let cand_wand = "Item Class: Wands\nRarity: Rare\nSpark Twig\nAttuned Wand\n--------\nItem Level: 60\n--------\n40% increased Spell Damage\n+2 to Level of all Lightning Spell Skills";
+        let cmp_wand = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_wand.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Wand vs Bow+Quiver compare must succeed");
+        let best_wand = cmp_wand.best.as_ref().expect("Wand compare must return best");
+        assert!(
+            best_wand.unequips_offhand,
+            "Comparing 1H Wand while wearing Bow + Quiver must set unequips_offhand == true (slot={}, warnings={:?})",
+            best_wand.slot_name,
+            best_wand.warnings
+        );
+
+        // (c1) Level Blocker: Requires Level 95 on Lv 60 char -> verdict == BLOCKED & has_level_blocker == true!
+        let cand_lvl95 = "Item Class: Body Armours\nRarity: Rare\nEndgame Shroud\nLeather Vest\n--------\nRequires: Level 95\n--------\nItem Level: 95\n--------\n+200 to maximum Life\n+45% to Fire Resistance\n+45% to Cold Resistance\n+45% to Lightning Resistance";
+        let cmp_lvl95 = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_lvl95.to_string(),
+                    slot_name: Some("Body Armour".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Lv 95 item compare must succeed");
+        let best_lvl95 = cmp_lvl95.best.as_ref().expect("Lv 95 compare must return best");
+        assert_eq!(best_lvl95.verdict, "BLOCKED");
+        assert!(best_lvl95.has_level_blocker);
+
+        // (c2) Resist Cap Break: Dropping Fire Res 75% -> 40% sets breaks_resist_cap == true and NOT UPGRADE!
+        let cand_drop_fire = "Item Class: Body Armours\nRarity: Rare\nGlass Tunic\nLeather Vest\n--------\nItem Level: 60\n--------\n+180 to maximum Life\n+40% to Cold Resistance\n+40% to Lightning Resistance\n+120 to Evasion Rating";
+        let cmp_drop_fire = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_drop_fire.to_string(),
+                    slot_name: Some("Body Armour".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Resist drop compare must succeed");
+        let best_drop_fire = cmp_drop_fire.best.as_ref().expect("Resist drop compare must return best");
+        assert!(
+            best_drop_fire.breaks_resist_cap,
+            "Dropping Fire Res from 75% to {}% must set breaks_resist_cap == true (warnings={:?})",
+            best_drop_fire.after_metrics.fire_res,
+            best_drop_fire.warnings
+        );
+        assert_ne!(
+            best_drop_fire.verdict, "UPGRADE",
+            "Breaking Fire Resistance cap must NEVER return UPGRADE (got {}, warnings={:?})",
+            best_drop_fire.verdict,
+            best_drop_fire.warnings
+        );
+
+        // (d) Jewel compare (Emerald) on allocated passive-tree Jewel socket!
+        let cand_emerald = "Item Class: Jewels\nRarity: Rare\nViridian Eye\nEmerald\n--------\nItem Level: 60\n--------\n12% increased Bow Damage\n8% increased Attack Speed with Bows";
+        let cmp_jewel = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_emerald.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Emerald jewel compare must succeed");
+        assert!(cmp_jewel.error.is_none(), "Emerald compare error: {:?}", cmp_jewel.error);
+        let best_jewel = cmp_jewel.best.as_ref().expect("Emerald jewel compare must return best");
+        assert!(
+            best_jewel.slot_name.starts_with("Jewel "),
+            "Emerald must target an allocated Jewel slot (got {})",
+            best_jewel.slot_name
+        );
+
+        // (e) Fair Compare (simulate_fair_sockets): 0-socket equipped vs 0-socket identical candidate
+        //     must NOT invent a free socket and must NOT promote identical item to UPGRADE!
+        let cmp_fair = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: base_body_0sock.to_string(),
+                    slot_name: Some("Body Armour".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Fair socket compare must succeed");
+        let best_fair = cmp_fair.best.as_ref().expect("Fair compare must return best");
+        assert_ne!(best_fair.verdict, "UPGRADE");
+        if let Some(ref fc) = cmp_fair.fair_compare {
+            assert_eq!(
+                fc.simulated_sockets, 0,
+                "0-socket equipped vs 0-socket identical candidate must NOT invent a free socket"
+            );
+            assert!(fc.added_runes.is_empty());
+            assert_ne!(fc.delta.verdict, "UPGRADE");
+        }
+
+        // (f) Flask & Charm compare -> is_buff_item == true!
+        let cand_charm = "Item Class: Charms\nRarity: Magic\nStaunching Thawing Charm\n--------\nLasts 3.00 Seconds\nConsumes 40 of 40 Charges on use\nCurrently has 40 Charges\n--------\nRequirements:\nLevel: 12\n--------\nItem Level: 40\n--------\nUsed when you become Frozen (implicit)\n--------\n20% increased Duration";
+        let cmp_charm = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_charm.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Charm compare must succeed");
+        let best_charm = cmp_charm.best.as_ref().expect("Charm compare must return best");
+        assert!(best_charm.is_buff_item, "Charm compare must set is_buff_item == true");
+
+        let cand_flask = "Item Class: Life Flasks\nRarity: Magic\nBubbling Colossal Life Flask\n--------\nRecovers 450 Life over 4 Seconds\nConsumes 10 of 75 Charges on use\nCurrently has 75 Charges\n--------\nRequirements:\nLevel: 30\n--------\nItem Level: 45\n--------\n25% increased Amount Recovered";
+        let cmp_flask = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_flask.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Life Flask compare must succeed");
+        let best_flask = cmp_flask.best.as_ref().expect("Life Flask compare must return best");
+        assert!(best_flask.is_buff_item, "Life Flask compare must set is_buff_item == true");
+
+        // (g) list_gems metadata: Lineage, reservationMultiplier, flat Spirit support, and manaMultiplier-only support!
+        let catalog = handle
+            .list_gems(Duration::from_secs(10))
+            .expect("list_gems must succeed");
+        assert!(catalog.ok && catalog.total > 100);
+        let find_gem = |nm: &str| {
+            catalog
+                .gems
+                .iter()
+                .find(|g| g.name == nm)
+                .unwrap_or_else(|| panic!("Expected gem '{nm}' in PoB2 1.0 gem catalog"))
+        };
+        let dialla = find_gem("Dialla's Desire");
+        assert!(dialla.is_lineage, "Dialla's Desire must have is_lineage == true");
+        assert!(
+            (dialla.reservation_mult - 0.9).abs() < 0.01,
+            "Dialla's Desire reservation_mult expected ~0.9, got {}",
+            dialla.reservation_mult
+        );
+        let hulking = find_gem("Hulking Minions");
+        assert!(
+            (hulking.reservation_mult - 1.3).abs() < 0.01,
+            "Hulking Minions reservation_mult expected ~1.3, got {}",
+            hulking.reservation_mult
+        );
+        let clarity = find_gem("Clarity I");
+        assert_eq!(
+            clarity.support_spirit_flat, 10,
+            "Clarity I support_spirit_flat expected 10, got {}",
+            clarity.support_spirit_flat
+        );
+        let charge_prof = find_gem("Charge Profusion II");
+        assert!(
+            (charge_prof.reservation_mult - 1.0).abs() < 0.01,
+            "Charge Profusion II (manaMultiplier only) must have reservation_mult == 1.0, got {}",
+            charge_prof.reservation_mult
+        );
+        let durability = find_gem("Durability I");
+        assert!(
+            (durability.reservation_mult - 1.1).abs() < 0.01,
+            "Durability I reservation_mult expected ~1.1, got {}",
+            durability.reservation_mult
+        );
+        let find_weakness = find_gem("Find Weakness");
+        assert!(
+            (find_weakness.reservation_mult - 1.2).abs() < 0.01,
+            "Find Weakness reservation_mult expected ~1.2, got {}",
+            find_weakness.reservation_mult
+        );
 
         handle.shutdown();
     }

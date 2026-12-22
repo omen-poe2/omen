@@ -1430,6 +1430,9 @@ select option { background: #11141c; color: var(--text); }
   gap: 6px;
   min-width: 0;
 }
+.pd-utility-row.has-extra-charms {
+  grid-template-columns: repeat(auto-fit, minmax(72px, 1fr));
+}
 .pd-utility-row .pd-slot { min-height: 62px; padding: 5px 4px; }
 .pd-utility-row .slot-art { width: 22px; height: 22px; margin-bottom: 2px; }
 .pd-jewels-row {
@@ -1786,6 +1789,19 @@ select option { background: #11141c; color: var(--text); }
 }
 .pob-delta-chip.pos { border-color: rgba(72, 168, 112, 0.42); color: var(--sage-bright); background: var(--sage-bg); }
 .pob-delta-chip.neg { border-color: rgba(201, 74, 74, 0.44); color: var(--crimson-bright); background: var(--crimson-bg); }
+.pob-delta-chip.cyan { border-color: rgba(91, 158, 230, 0.44); color: #9bc5f4; background: rgba(91, 158, 230, 0.14); }
+.pob-delta-chip.warn { border-color: rgba(217, 155, 67, 0.48); color: #f4d8a3; background: rgba(217, 155, 67, 0.14); }
+.pob-caution-box {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(217, 155, 67, 0.12);
+  border: 1px solid rgba(217, 155, 67, 0.42);
+  border-radius: var(--radius-xs);
+  font-size: 11px;
+  color: #f4d8a3;
+}
 .pob-mod-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
 .pob-slot-switch { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; }
 .pob-cfg-extended {

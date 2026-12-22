@@ -790,18 +790,18 @@ impl GuideRegistry {
     /// Build a valid, shareable `schemaVersion: 1` starter `GuidePack` from the user's current
     /// live character, active skills, passives, and notes.
     pub fn export_starter_guide(input: StarterGuideExportInput) -> Result<GuidePack, String> {
-        let base_class = if input.base_class.trim().is_empty() {
-            "Mercenary".to_string()
-        } else {
-            input.base_class.trim().to_string()
-        };
+        let base_class = input.base_class.trim().to_string();
         let ascendancy = input.ascendancy.trim().to_string();
 
         let name = if input.name.trim().is_empty() {
-            if ascendancy.is_empty() {
+            if !ascendancy.is_empty() && !base_class.is_empty() {
+                format!("Custom {} ({}) Guide", ascendancy, base_class)
+            } else if !ascendancy.is_empty() {
+                format!("Custom {} Guide", ascendancy)
+            } else if !base_class.is_empty() {
                 format!("Custom {} Starter Guide", base_class)
             } else {
-                format!("Custom {} ({}) Guide", ascendancy, base_class)
+                "Custom Starter Guide".to_string()
             }
         } else {
             input.name.trim().chars().take(120).collect()

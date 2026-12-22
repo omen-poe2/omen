@@ -4,19 +4,38 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 
 pub fn load_active_build(rt: &AppRuntime) -> Value {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(cfg) = rt.config.read() {
-        if let Some(ref custom) = cfg.custom_build_path {
-            candidates.push(PathBuf::from(custom));
-        }
+    let custom_path: Option<String> = rt
+        .config
+        .read()
+        .ok()
+        .and_then(|cfg| cfg.custom_build_path.clone())
+        .filter(|s| !s.trim().is_empty());
+
+    let is_arc = rt.is_arc_merc_profile();
+    if !is_arc && custom_path.is_none() {
+        return json!({
+            "ok": false,
+            "active": false,
+            "error": "No .build plan active (select a Community Guide Pack or ARC Overdrive profile)"
+        });
     }
-    candidates.push(
-        rt.paths
-            .build_planner_dir
-            .join("ARC_Overdrive_Unified_AutoLevel.build"),
-    );
-    if let Some(bundled) = rt.paths.resolve_resource("ARC_Overdrive_Unified_AutoLevel.build") {
-        candidates.push(bundled);
+
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(ref custom) = custom_path {
+        candidates.push(PathBuf::from(custom));
+    }
+    if is_arc {
+        candidates.push(
+            rt.paths
+                .build_planner_dir
+                .join("ARC_Overdrive_Unified_AutoLevel.build"),
+        );
+        if let Some(bundled) = rt
+            .paths
+            .resolve_resource("ARC_Overdrive_Unified_AutoLevel.build")
+        {
+            candidates.push(bundled);
+        }
     }
 
     let (target_label, raw_txt) = match candidates.into_iter().find(|p| p.is_file()) {
@@ -24,10 +43,19 @@ pub fn load_active_build(rt: &AppRuntime) -> Value {
             Ok(t) => (p.to_string_lossy().into_owned(), t),
             Err(e) => return json!({ "ok": false, "error": e.to_string() }),
         },
-        None => (
-            "embedded://ARC_Overdrive_Unified_AutoLevel.build".to_string(),
-            include_str!("../resources/ARC_Overdrive_Unified_AutoLevel.build").to_string(),
-        ),
+        None => {
+            if is_arc {
+                (
+                    "embedded://ARC_Overdrive_Unified_AutoLevel.build".to_string(),
+                    include_str!("../resources/ARC_Overdrive_Unified_AutoLevel.build").to_string(),
+                )
+            } else {
+                return json!({
+                    "ok": false,
+                    "error": "Configured custom build file not found"
+                });
+            }
+        }
     };
 
     let raw: Value = match serde_json::from_str(&raw_txt) {
@@ -122,7 +150,7 @@ pub fn load_active_build(rt: &AppRuntime) -> Value {
     json!({
         "ok": true,
         "path": target_label,
-        "name": raw["name"].as_str().unwrap_or("ARC Overdrive"),
+        "name": raw["name"].as_str().unwrap_or("Build Plan"),
         "author": raw["author"].as_str().unwrap_or(""),
         "ascendancy": raw["ascendancy"].as_str().unwrap_or(""),
         "description": raw["description"].as_str().unwrap_or(""),

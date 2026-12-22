@@ -269,6 +269,14 @@
     font-weight: 800;
     letter-spacing: 0.02em;
   }
+  .verdict-badge.is-blocked {
+    padding: 1px 8px;
+    border-radius: 5px;
+    background: rgba(201, 74, 74, 0.22);
+    border: 1px solid rgba(201, 74, 74, 0.58);
+    color: #f4b4b4 !important;
+    letter-spacing: 0.05em;
+  }
   .verdict-slot { font-size: 10px; color: var(--text-2); }
   .slot-switch { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
   .slot-pill {
@@ -745,6 +753,8 @@
   .mcat.imp { border-color: rgba(91, 158, 230, 0.44); color: #8bbef0; }
   .mcat.frac { border-color: rgba(232, 197, 123, 0.45); color: #f6e7c5; }
   .mcat.rune { border-color: rgba(91, 158, 230, 0.44); color: #a3cbf5; }
+  .mcat.des { border-color: rgba(157, 124, 224, 0.52); background: rgba(157, 124, 224, 0.14); color: #d4c2f6; }
+  .mcat.mut { border-color: rgba(217, 117, 66, 0.52); background: rgba(201, 74, 74, 0.14); color: #f2b494; }
   .mcat.pse { border-color: rgba(157, 124, 224, 0.45); color: var(--violet-soft); }
   .mbound { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.8px; color: var(--gold); flex-shrink: 0; }
 
@@ -899,6 +909,13 @@
     background: linear-gradient(180deg, rgba(42, 122, 78, 0.95) 0%, rgba(26, 82, 52, 0.95) 100%);
     border-color: #7ad49e;
     color: #ffffff;
+  }
+  .trade-btn.equip.blocked {
+    background: linear-gradient(180deg, rgba(118, 34, 34, 0.88) 0%, rgba(76, 20, 20, 0.92) 100%);
+    border-color: rgba(201, 74, 74, 0.62);
+    color: #f5c6c6;
+    box-shadow: none;
+    opacity: 0.82;
   }
   .trade-btn.undo {
     flex: 0 0 auto;
@@ -1122,7 +1139,7 @@
     equipUndoState = null;
   }
 
-  function resetEquipControls(slotName = "") {
+  function resetEquipControls(slotName = "", isBlocked = false, blockReason = "") {
     clearEquipUndoTimers();
     activeEquipSlot = slotName || "";
     const row = document.getElementById("equipRow");
@@ -1131,13 +1148,22 @@
     undoBtn.style.display = "none";
     undoBtn.disabled = false;
     undoBtn.textContent = "Undo";
-    btn.classList.remove("equipped");
-    btn.disabled = false;
+    btn.classList.remove("equipped", "blocked");
+    btn.title = "";
     if (activeEquipSlot) {
       row.style.display = "flex";
-      btn.textContent = `EQUIP → ${activeEquipSlot}`;
+      if (isBlocked) {
+        btn.classList.add("blocked");
+        btn.disabled = true;
+        btn.textContent = `BLOCKED — ${activeEquipSlot}`;
+        btn.title = blockReason || "Equip blocked — check requirements or build warnings above";
+      } else {
+        btn.disabled = false;
+        btn.textContent = `EQUIP → ${activeEquipSlot}`;
+      }
     } else {
       row.style.display = "none";
+      btn.disabled = false;
       btn.textContent = "EQUIP";
     }
   }
@@ -1272,8 +1298,9 @@
   }
   function verdictStyle(v) {
     const up = String(v || "").toUpperCase();
-    if (up === "UPGRADE" || up === "DPS_UPGRADE" || up === "SURVIVAL_UPGRADE" || up === "SAFE") return "#7ad49e";
-    if (up === "DOWNGRADE" || up === "BRICK") return "#e38686";
+    if (up === "UPGRADE" || up === "POTENTIAL_UPGRADE" || up === "DPS_UPGRADE" || up === "SURVIVAL_UPGRADE" || up === "SAFE") return "#7ad49e";
+    if (up === "DOWNGRADE" || up === "BRICK" || up === "BLOCKED") return "#e38686";
+    if (up === "ACTIVE_BUFF" || up === "UTILITY") return "#8bbef0";
     if (up === "CAUTION") return "#d99b43";
     return "#e8c57b";
   }
@@ -1290,6 +1317,7 @@
     let topTierCount = 0;
     const rawLines = text.split(/\r?\n/);
     let hasUnrevealedDesecrated = false;
+    let hasMutatedHeader = false;
     for (let i = 0; i < rawLines.length; i++) {
       const ln = rawLines[i].trim();
       if (/^Desecrated\s+(Prefix|Suffix)$/i.test(ln)) {
@@ -1298,11 +1326,12 @@
         else suffixCount++;
         continue;
       }
-      const hdrM = ln.match(/^\{\s*(?:(?:Desecrated|Fractured|Crafted|Bloodmarked)\s+)?(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
+      const hdrM = ln.match(/^\{\s*(?:(Desecrated|Fractured|Crafted|Bloodmarked|Mutated|Vaal\s+Unique)\s+)?(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
       if (!hdrM) continue;
-      const kind = hdrM[1].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
-      const modName = hdrM[2];
-      const tier = hdrM[3] ? Number(hdrM[3]) : 0;
+      if (hdrM[1] && /mutated|vaal\s+unique/i.test(hdrM[1])) hasMutatedHeader = true;
+      const kind = hdrM[2].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
+      const modName = hdrM[3];
+      const tier = hdrM[4] ? Number(hdrM[4]) : 0;
       if (kind === "Prefix") prefixCount++;
       else suffixCount++;
       if (tier > 0 && tier <= 2) topTierCount++;
@@ -1317,10 +1346,12 @@
     else if (rarLow === "rare") maxAffix = isJewel ? 2 : 3;
 
     const hasAdvancedTiers = parsedMods.length > 0 || hasUnrevealedDesecrated;
-    const corrupted = /^Corrupted$/im.test(text);
+    const doubleCorrupted = /^Twice Corrupted$/im.test(text);
+    const corrupted = doubleCorrupted || /^Corrupted$/im.test(text);
     const sanctified = /^Sanctified$/im.test(text);
     const mirrored = /^Mirrored$/im.test(text);
     const unidentified = /^Unidentified$/im.test(text);
+    const mutated = hasMutatedHeader || /^Mutated$/im.test(text) || /^Vaal Unique$/im.test(text);
 
     let openPrefixes = 0;
     let openSuffixes = 0;
@@ -1334,12 +1365,12 @@
     return {
       parsedMods, hasAdvancedTiers, prefixCount, suffixCount,
       openPrefixes, openSuffixes, topTierCount, maxAffix,
-      hasUnrevealedDesecrated, corrupted, sanctified, mirrored, unidentified,
+      hasUnrevealedDesecrated, corrupted, doubleCorrupted, sanctified, mirrored, unidentified, mutated,
       isJewel, isFlaskCharm
     };
   }
 
-  function renderAffixStrip(raw, rarity, itemClass = "", craftOverride = null) {
+  function renderAffixStrip(raw, rarity, itemClass = "", craftOverride = null, parsedOverride = null) {
     const stripEl = document.getElementById("popAffixStrip");
     const info = parseAffixTiers(raw, rarity, itemClass);
 
@@ -1349,30 +1380,42 @@
     const oS = craftOverride ? fin(craftOverride.openSuffixes, info.openSuffixes) : info.openSuffixes;
     const maxA = craftOverride ? Math.max(fin(craftOverride.maxPrefixes, 0), fin(craftOverride.maxSuffixes, 0)) : info.maxAffix;
 
+    const isSanctified = info.sanctified || Boolean(parsedOverride && parsedOverride.sanctified);
+    const isMirrored = info.mirrored || Boolean(parsedOverride && parsedOverride.mirrored);
+    const isDoubleCorrupted = info.doubleCorrupted || Boolean(parsedOverride && parsedOverride.doubleCorrupted);
+    const isCorrupted = info.corrupted || isDoubleCorrupted || Boolean(parsedOverride && parsedOverride.corrupted);
+    const isMutated = info.mutated || Boolean(parsedOverride && parsedOverride.mutated);
+
     const rarLow = String(rarity || "").toLowerCase();
     const showForNormal = rarLow === "normal" && maxA > 0;
-    if (!info.hasAdvancedTiers && !craftOverride && !showForNormal) {
+    const hasSpecialFlags = isSanctified || isMirrored || isCorrupted || isMutated;
+    if (!info.hasAdvancedTiers && !craftOverride && !showForNormal && !hasSpecialFlags) {
       stripEl.className = "affix-strip";
       stripEl.innerHTML = "";
       stripEl.title = "";
       return info;
     }
 
-    const badges = [`<span class="af-badge">${pCnt}P / ${sCnt}S</span>`];
-    const openParts = [];
-    if (oP > 0) openParts.push(`${oP} Open P`);
-    if (oS > 0) openParts.push(`${oS} Open S`);
-    if (openParts.length) {
-      badges.push(`<span class="af-badge af-open">${esc(openParts.join(" · "))}</span>`);
-    } else if (maxA > 0) {
-      badges.push(`<span class="af-badge af-full">Full Affixes</span>`);
+    const badges = [];
+    if (info.hasAdvancedTiers || craftOverride || showForNormal) {
+      badges.push(`<span class="af-badge">${pCnt}P / ${sCnt}S</span>`);
+      const openParts = [];
+      if (oP > 0) openParts.push(`${oP} Open P`);
+      if (oS > 0) openParts.push(`${oS} Open S`);
+      if (openParts.length) {
+        badges.push(`<span class="af-badge af-open">${esc(openParts.join(" · "))}</span>`);
+      } else if (maxA > 0) {
+        badges.push(`<span class="af-badge af-full">Full Affixes</span>`);
+      }
+      if (info.topTierCount > 0) {
+        badges.push(`<span class="af-badge af-top">${SVG_STAR} ${info.topTierCount}× T1–T2</span>`);
+      }
     }
-    if (info.topTierCount > 0) {
-      badges.push(`<span class="af-badge af-top">${SVG_STAR} ${info.topTierCount}× T1–T2</span>`);
-    }
-    if (info.sanctified) badges.push(`<span class="af-badge af-warn">Sanctified</span>`);
-    else if (info.mirrored) badges.push(`<span class="af-badge af-warn">Mirrored</span>`);
-    else if (info.corrupted) badges.push(`<span class="af-badge af-warn">Corrupted</span>`);
+    if (isMutated) badges.push(`<span class="af-badge af-top">Mutated</span>`);
+    if (isSanctified) badges.push(`<span class="af-badge af-warn">Sanctified</span>`);
+    else if (isMirrored) badges.push(`<span class="af-badge af-warn">Mirrored</span>`);
+    else if (isDoubleCorrupted) badges.push(`<span class="af-badge af-warn">Twice Corrupted</span>`);
+    else if (isCorrupted) badges.push(`<span class="af-badge af-warn">Corrupted</span>`);
 
     stripEl.innerHTML = badges.join("");
     stripEl.title = info.parsedMods.map(pm => `${pm.kind[0]}${pm.tier ? ` T${pm.tier}` : ""} "${pm.name}"`).join(" · ");
@@ -1384,7 +1427,7 @@
     if (!parsedItem) return false;
     const rar = String(parsedItem.rarity || "").toLowerCase();
     if (rar !== "normal" && rar !== "magic" && rar !== "rare") return false;
-    if (parsedItem.corrupted || affixInfo.corrupted || affixInfo.sanctified || affixInfo.mirrored || affixInfo.unidentified) {
+    if (parsedItem.corrupted || parsedItem.doubleCorrupted || parsedItem.sanctified || parsedItem.mirrored || affixInfo.corrupted || affixInfo.doubleCorrupted || affixInfo.sanctified || affixInfo.mirrored || affixInfo.unidentified) {
       return false;
     }
     if (rar === "normal" || rar === "magic") return true;
@@ -1733,9 +1776,8 @@
       return;
     }
 
-    resetEquipControls(rawDelta.slotName || "");
-
     const cmp = currentData && currentData.compare;
+    const parsedItem = cmp && cmp.parsedItem;
     const fc = (cmp && cmp.fairCompare && cmp.fairCompare.slotName === rawDelta.slotName && cmp.fairCompare.delta)
       ? cmp.fairCompare : null;
     const isFairUpgrade = Boolean(fc && /UPGRADE/i.test(fc.delta.verdict || "") && (
@@ -1744,24 +1786,58 @@
       (fc.delta.ehpPct - (rawDelta.ehpPct || 0)) >= 5
     ));
     const delta = (fc && useFairView) ? fc.delta : rawDelta;
+    const verdictUp = String(delta.verdict || "").toUpperCase();
+    const isBlocked = verdictUp === "BLOCKED";
+    const isDowngrade = verdictUp === "DOWNGRADE";
+    const isBuffItem = Boolean(delta.isBuffItem) || verdictUp === "ACTIVE_BUFF" || verdictUp === "UTILITY";
 
-    const headlineText = (fc && useFairView && isFairUpgrade && !/UPGRADE/i.test(rawDelta.verdict || ""))
-      ? "POTENTIAL UPGRADE"
-      : prettyVerdict(delta.verdict);
+    // Build complete warnings list (excluding unparsed-mod lines so they render ONCE in the dedicated caution banner)
+    const warningsList = Array.isArray(delta.warnings)
+      ? delta.warnings.filter(w => !/not simulated by pob2|unparsed mod/i.test(String(w || "")))
+      : [];
+    const hasWarnLike = (re) => warningsList.some(w => re.test(String(w || "")));
+    if (delta.hasLevelBlocker && !hasWarnLike(/level|lvl/i)) warningsList.push("Character level is too low to equip this item");
+    if (delta.hasAttrBlocker && !hasWarnLike(/str|dex|int|attribute|requirement/i)) warningsList.push("Insufficient Attributes (STR/DEX/INT) to equip");
+    if (delta.hasSpiritBlocker && !hasWarnLike(/spirit/i)) warningsList.push("Spirit overcap — persistent buff would be disabled");
+    if (delta.disablesMainSkill && !hasWarnLike(/main skill|disable/i)) warningsList.push("Weapon type incompatible with your active main skill");
+    if (delta.unequipsOffhand && !hasWarnLike(/offhand|weapon 2|2h/i)) warningsList.push("Two-handed weapon unequips your current Offhand");
+    if (delta.breaksResistCap && !hasWarnLike(/resist|cap/i)) warningsList.push("Swap drops an elemental resistance below cap");
+
+    const unparsedCnt = Math.max(
+      fin(delta.unparsedModCount, 0),
+      fin(parsedItem && parsedItem.unparsedModCount, 0)
+    );
+
+    resetEquipControls(rawDelta.slotName || "", isBlocked, warningsList.join(" · "));
+
+    const headlineText = isBlocked
+      ? "BLOCKED"
+      : (isDowngrade
+        ? "DOWNGRADE"
+        : (isBuffItem && verdictUp !== "ACTIVE_BUFF" && verdictUp !== "UTILITY"
+          ? "ACTIVE BUFF"
+          : ((fc && useFairView && isFairUpgrade && !/UPGRADE/i.test(rawDelta.verdict || ""))
+            ? "POTENTIAL UPGRADE"
+            : prettyVerdict(delta.verdict))));
     vEl.textContent = headlineText;
-    vEl.style.color = verdictStyle(delta.verdict);
+    vEl.classList.toggle("is-blocked", isBlocked);
+    vEl.style.color = isBlocked ? "#e38686" : verdictStyle(!isDowngrade && isBuffItem && verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : delta.verdict);
     sEl.textContent = `→ ${delta.slotName}${delta.equippedName && delta.equippedName !== "(Empty)" ? ` (vs ${delta.equippedName})` : " (Empty Slot)"}`;
 
-    if (Array.isArray(delta.warnings) && delta.warnings.length) {
-      wEl.className = "warn-banner";
+    const allBannerLines = warningsList.slice(0, 4).map(w => `<div>${SVG_WARN} ${esc(w)}</div>`);
+    if (unparsedCnt > 0) {
+      allBannerLines.push(`<div>${SVG_WARN} ${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually</div>`);
+    }
+    if (allBannerLines.length) {
+      wEl.className = (warningsList.length > 0 || isBlocked) ? "warn-banner" : "warn-banner caution";
       wEl.style.display = "block";
-      wEl.innerHTML = delta.warnings.slice(0, 3).map(w => `<div>${SVG_WARN} ${esc(w)}</div>`).join("");
+      wEl.innerHTML = allBannerLines.join("");
     } else {
       wEl.style.display = "none";
       wEl.innerHTML = "";
     }
 
-    if (fc) {
+    if (fc && !isBuffItem) {
       const potParts = [];
       if (fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}%Q`);
       if (Array.isArray(fc.addedRunes) && fc.addedRunes.length) potParts.push(`${fc.simulatedSockets}× Runes`);
@@ -1781,7 +1857,13 @@
       fEl.innerHTML = "";
     }
 
+    // Prioritized critical deltas (no silent 6-chip truncation of Res / Spirit / MS / Mana / Block!)
     const chips = [];
+    const baseMetrics = (cmp && cmp.baseMetrics) || null;
+    const isHighManaBuild = Boolean(baseMetrics && (fin(baseMetrics.mana, 0) >= 600 || (fin(baseMetrics.mana, 0) > fin(baseMetrics.life, 0) * 0.6)));
+    const isShieldSlot = /shield|buckler|targe/i.test((parsedItem && parsedItem.itemType) || "") || /Weapon 2/i.test(delta.slotName || "");
+    const isBootsSlot = /boots/i.test(delta.slotName || "");
+
     if (Math.abs(delta.clearDpsPct || 0) >= 0.05) {
       chips.push({ txt: `${fmtPct(delta.clearDpsPct)} Clear DPS`, cls: delta.clearDpsPct > 0 ? "pos" : "neg" });
     }
@@ -1794,23 +1876,49 @@
     if (Math.abs(delta.worstMaxHitDelta || 0) >= 1) {
       chips.push({ txt: `${fmtInt(delta.worstMaxHitDelta)} ${delta.newWorstMaxHitType || "Worst"} Hit`, cls: delta.worstMaxHitDelta > 0 ? "pos" : "neg" });
     }
-    if (delta.lifeDelta) chips.push({ txt: `${fmtInt(delta.lifeDelta)} Life`, cls: delta.lifeDelta > 0 ? "pos" : "neg" });
-    if (delta.esDelta) chips.push({ txt: `${fmtInt(delta.esDelta)} ES`, cls: delta.esDelta > 0 ? "pos" : "neg" });
     if (delta.fireResDelta) chips.push({ txt: `${fmtInt(delta.fireResDelta)}% Fire`, cls: delta.fireResDelta > 0 ? "pos" : "neg" });
     if (delta.coldResDelta) chips.push({ txt: `${fmtInt(delta.coldResDelta)}% Cold`, cls: delta.coldResDelta > 0 ? "pos" : "neg" });
     if (delta.lightResDelta) chips.push({ txt: `${fmtInt(delta.lightResDelta)}% Light`, cls: delta.lightResDelta > 0 ? "pos" : "neg" });
     if (delta.chaosResDelta) chips.push({ txt: `${fmtInt(delta.chaosResDelta)}% Chaos`, cls: delta.chaosResDelta > 0 ? "pos" : "neg" });
     if (delta.spiritDelta) chips.push({ txt: `${fmtInt(delta.spiritDelta)} Spirit`, cls: delta.spiritDelta > 0 ? "pos" : "neg" });
-    if (Math.abs(delta.moveSpeedDeltaPct || 0) >= 0.5) {
+    if (delta.spiritUnreservedDelta && delta.spiritUnreservedDelta !== delta.spiritDelta) {
+      chips.push({ txt: `${fmtInt(delta.spiritUnreservedDelta)} Free Sp`, cls: delta.spiritUnreservedDelta > 0 ? "pos" : "neg" });
+    }
+    if (delta.blockChanceDelta && Math.abs(delta.blockChanceDelta) >= 0.5 && (isShieldSlot || Math.abs(delta.blockChanceDelta) >= 1)) {
+      chips.push({ txt: `${fmtInt(delta.blockChanceDelta)}% Block`, cls: delta.blockChanceDelta > 0 ? "pos" : "neg" });
+    }
+    if (Math.abs(delta.moveSpeedDeltaPct || 0) >= 0.5 || (isBootsSlot && Math.abs(delta.moveSpeedDeltaPct || 0) >= 0.1)) {
       chips.push({ txt: `${fmtInt(delta.moveSpeedDeltaPct)}% MS`, cls: delta.moveSpeedDeltaPct > 0 ? "pos" : "neg" });
     }
-    if (delta.evasionDelta && Math.abs(delta.evasionDelta) >= 10) {
+    if (delta.manaDelta && Math.abs(delta.manaDelta) >= (isHighManaBuild ? 10 : 25)) {
+      chips.push({ txt: `${fmtInt(delta.manaDelta)} Mana`, cls: delta.manaDelta > 0 ? "pos" : "neg" });
+    }
+    if (delta.manaSustainNetDelta && Math.abs(delta.manaSustainNetDelta) >= 1.5) {
+      chips.push({ txt: `${delta.manaSustainNetDelta >= 0 ? "+" : ""}${Number(delta.manaSustainNetDelta).toFixed(1)}/s Mana`, cls: delta.manaSustainNetDelta > 0 ? "pos" : "neg" });
+    }
+    if (delta.lifeDelta) chips.push({ txt: `${fmtInt(delta.lifeDelta)} Life`, cls: delta.lifeDelta > 0 ? "pos" : "neg" });
+    if (delta.esDelta) chips.push({ txt: `${fmtInt(delta.esDelta)} ES`, cls: delta.esDelta > 0 ? "pos" : "neg" });
+    if (delta.armourDelta && Math.abs(delta.armourDelta) >= 25) {
+      chips.push({ txt: `${fmtInt(delta.armourDelta)} AR`, cls: delta.armourDelta > 0 ? "pos" : "neg" });
+    }
+    if (delta.evasionDelta && Math.abs(delta.evasionDelta) >= 25) {
       chips.push({ txt: `${fmtInt(delta.evasionDelta)} EV`, cls: delta.evasionDelta > 0 ? "pos" : "neg" });
     }
-    if (!chips.length) chips.push({ txt: "0.0% Exact Delta", cls: "neu" });
+    if (delta.deflectChanceDelta && Math.abs(delta.deflectChanceDelta) >= 0.5) {
+      chips.push({ txt: `${fmtInt(delta.deflectChanceDelta)}% Deflect`, cls: delta.deflectChanceDelta > 0 ? "pos" : "neg" });
+    }
+    if (delta.hasAttrBlocker) {
+      if (delta.strDelta) chips.push({ txt: `${fmtInt(delta.strDelta)} STR`, cls: delta.strDelta > 0 ? "pos" : "neg" });
+      if (delta.dexDelta) chips.push({ txt: `${fmtInt(delta.dexDelta)} DEX`, cls: delta.dexDelta > 0 ? "pos" : "neg" });
+      if (delta.intDelta) chips.push({ txt: `${fmtInt(delta.intDelta)} INT`, cls: delta.intDelta > 0 ? "pos" : "neg" });
+    }
+    if (!chips.length) {
+      chips.push(isBuffItem
+        ? { txt: "Active on Use (Flask / Charm)", cls: "cyan" }
+        : { txt: "0.0% Exact Delta", cls: "neu" });
+    }
 
-    // Anti-Bloat Constitution: <= 6 crisp signal chips in default view!
-    dEl.innerHTML = chips.slice(0, 6).map(c => `<span class="d-chip ${c.cls}">${esc(c.txt)}</span>`).join("");
+    dEl.innerHTML = chips.slice(0, 12).map(c => `<span class="d-chip ${c.cls}">${esc(c.txt)}</span>`).join("");
 
     // If Craft drawer is already open and user switched slots (Ring 1 -> Ring 2), refresh craft view for new slot!
     if (openDrawer === "craft") {
@@ -1908,8 +2016,10 @@
 
     const modsHtml = mods.map((m, idx) => {
       const cat = String(m.category || "explicit").toLowerCase();
-      const catCls = cat === "implicit" ? "imp" : (cat === "fractured" ? "frac" : (cat === "rune" ? "rune" : ""));
-      const catLbl = cat === "implicit" ? "IMP" : (cat === "fractured" ? "FRAC" : (cat === "rune" ? "RUNE" : (cat === "enchant" ? "ENC" : "EXP")));
+      const isMut = cat === "mutated" || Boolean(m.mutated);
+      const isDes = cat === "desecrated" || Boolean(m.desecrated);
+      const catCls = isMut ? "mut" : (isDes ? "des" : (cat === "implicit" ? "imp" : (cat === "fractured" ? "frac" : (cat === "rune" ? "rune" : ""))));
+      const catLbl = isMut ? "MUT" : (isDes ? "DES" : (cat === "implicit" ? "IMP" : (cat === "fractured" ? "FRAC" : (cat === "rune" ? "RUNE" : (cat === "enchant" ? "ENC" : "EXP")))));
       const b = boundForMod(m);
       const checked = (preserveChecks && prevChecked.has(idx)) ? prevChecked.get(idx) : (isUnique ? false : !!m.defaultChecked);
       if (checked) checkedTotal++;
@@ -2127,7 +2237,7 @@
     skillsArr.forEach((g, idx) => {
       if (!g || g.enabled === false) return;
       const gName = (g.label || (Array.isArray(g.gems) && g.gems[0] && g.gems[0].name) || "").trim();
-      if (!gName || /^(Crossbow Shot|Default Attack)$/i.test(gName)) return;
+      if (!gName || /^(Crossbow Shot|Basic Bolt|Bow Shot|Mace Strike|Quarterstaff Strike|Spear Stab|Dagger Stab|Sword Slash|Axe Slash|Axe Strike|Claw Slash|Claw Strike|Flail Strike|Staff Strike|Unarmed Strike|Default Attack)$/i.test(gName)) return;
       groups.push({ index: idx, name: gName });
     });
 
@@ -2284,7 +2394,10 @@
   }
 
   function parseRawHeader(raw) {
-    const lines = String(raw || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    const lines = String(raw || "")
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(l => l && !/^You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?$/i.test(l));
     const ic = (lines.find(l => /^Item Class:/i.test(l)) || "").replace(/^Item Class:/i, "").trim();
     const rarLine = lines.find(l => /^Rarity:/i.test(l)) || "";
     const rarity = rarLine.replace(/^Rarity:/i, "").trim();
@@ -2367,22 +2480,22 @@
     const hdr = parseRawHeader(raw);
     if (!hdr.name) return null;
     const isCurrRar = /^currency$/i.test(hdr.rarity);
-    const isBulkClass = /\b(stackable currency|currency|augments?|socketables?|runes?|soul cores?|omens?|distilled|emotions?|essences?|catalysts?|fragments?|map fragments?|ultimatum|inscribed|barya|djinn|expedition|logbooks?|relics?|splinters?|breach|delirium|ritual)\b/i.test(hdr.itemClass);
+    const isBulkClass = /\b(stackable currency|currency|augments?|socketables?|runes?|soul cores?|idols?|incubators?|wombgifts?|omens?|distilled|emotions?|essences?|catalysts?|fragments?|map fragments?|pinnacle|abyssal|ultimatum|inscribed|barya|djinn|expedition|logbooks?|relics?|splinters?|breach|delirium|ritual)\b/i.test(hdr.itemClass);
     if (!isCurrRar && !isBulkClass) return null;
     return hdr;
   }
 
-  // Archetype 2: Craftable White / Magic Base (Normal or Magic non-Flask/non-Charm/non-Unique equippable item)
+  // Archetype 2: Craftable White Base (Normal non-Flask/non-Charm equippable item — Magic items now compare in PoB2 AND show Craft Odds!)
   function detectCraftableBase(raw) {
     const hdr = parseRawHeader(raw);
     const rarLow = String(hdr.rarity || "").toLowerCase();
-    if (rarLow !== "normal" && rarLow !== "magic") return null;
+    if (rarLow !== "normal") return null;
     const text = String(raw || "");
-    if (/^(Corrupted|Sanctified|Mirrored|Unidentified)$/im.test(text)) return null;
+    if (/^(Corrupted|Twice Corrupted|Sanctified|Mirrored|Unidentified)$/im.test(text)) return null;
     if (/\b(flasks?|charms?|quest|gems?|waystones?|tablets?|currency|fragments?|logbooks?|barya|ultimatum|relics?|maps?)\b/i.test(hdr.itemClass)) {
       return null;
     }
-    const isEquippableClass = /\b(bows?|crossbows?|wands?|staff|staves|quarterstaff|quarterstaves|warstaff|warstaves|sceptres?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|shields?|bucklers?|focus|foci|quivers?|helmets?|body armours?|gloves?|boots?|amulets?|rings?|belts?|jewels?)\b/i.test(hdr.itemClass);
+    const isEquippableClass = /\b(bows?|crossbows?|wands?|staff|staves|quarterstaff|quarterstaves|warstaff|warstaves|sceptres?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|talismans?|traps?|shields?|bucklers?|targes?|focus|foci|quivers?|helmets?|body armours?|gloves?|boots?|amulets?|rings?|belts?|jewels?)\b/i.test(hdr.itemClass);
     if (!isEquippableClass) return null;
     return hdr;
   }
@@ -2517,8 +2630,10 @@
   }
 
   // ---- Gem Advice Helpers ----
-  async function fetchGemAdviceCached(kind, tier, lvl) {
-    const key = `${kind}|${tier}|${lvl}`;
+  async function fetchGemAdviceCached(kind, tier, lvl, activeProfile = "", activeGuideId = "") {
+    const profKey = String(activeProfile || "").trim().toLowerCase();
+    const guideKey = String(activeGuideId || "").trim().toLowerCase();
+    const key = `${kind}|${tier}|${lvl}|${profKey}|${guideKey}`;
     const now = Date.now();
     const hit = gemAdviceCache.get(key);
     if (hit && (now - hit.ts) < 15000) return hit.data;
@@ -2527,6 +2642,10 @@
       const data = await apiCall(`/api/gem-advice?${qs}`);
       if (data && data.ok) {
         gemAdviceCache.set(key, { ts: now, data });
+        if (gemAdviceCache.size > 32) {
+          const firstKey = gemAdviceCache.keys().next().value;
+          if (firstKey !== undefined) gemAdviceCache.delete(firstKey);
+        }
         return data;
       }
     } catch (_) {}
@@ -2628,6 +2747,7 @@
     document.getElementById("listingsBtn").disabled = false;
     document.getElementById("listingsBtn").textContent = "LIVE LISTINGS";
     document.getElementById("popVerdict").textContent = "Calculating in PoB2…";
+    document.getElementById("popVerdict").classList.remove("is-blocked");
     document.getElementById("popVerdict").style.color = "#e8c57b";
     document.getElementById("popSlotLbl").textContent = "";
     document.getElementById("popDeltas").innerHTML = POP_SKEL_CHIPS;
@@ -2682,11 +2802,15 @@
       if (seq !== lastSeq) return;
 
       const lvl = (st && st.character && st.character.level) || 1;
-      const cls = String((st && st.character && st.character.class) || "");
+      const cls = String((st && st.character && st.character.class) || "").trim();
       const activeProf = String((st && (st.activeProfile || st.profile)) || "").toLowerCase();
-      const isArcMerc = (!st || !st.pobImport) && activeProf !== "freeform" && activeProf !== "imported" && /mercenary|gemling|witchhunter|tactician|^$/i.test(cls);
+      const activeGuideId = String((st && st.activeGuideId) || "");
+      const isArcMerc = (!st || !st.pobImport)
+        && (activeProf === "arc_v2" || activeProf === "arc_v2_merc")
+        && !activeProf.startsWith("guide:")
+        && (!cls || /mercenary|gemling/i.test(cls));
 
-      const apiAdvice = await fetchGemAdviceCached(uncutInfo.kind, uncutInfo.tier, lvl);
+      const apiAdvice = await fetchGemAdviceCached(uncutInfo.kind, uncutInfo.tier, lvl, activeProf, activeGuideId);
       if (seq !== lastSeq) return;
 
       let advice = "";
@@ -2721,18 +2845,22 @@
         }
       }
 
-      // Live Spirit Free badge when inspecting Uncut Spirit Gems
+      // Live Spirit Free badge + Universal 0-Headroom Spirit Warning for ALL classes!
       const metrics = st && st.pobCalc && st.pobCalc.metrics;
       if (uncutInfo.kind === "spirit" && metrics && metrics.spirit != null) {
         const spTotal = Math.round(fin(metrics.spirit, 0));
-        const spFree = Math.round(Math.min(
-          fin(metrics.spiritUnreservedStrict, metrics.spiritUnreserved ?? 0),
-          fin(metrics.spiritUnreserved, metrics.spiritUnreservedStrict ?? 0)
-        ));
+        const hasStrictSp = (metrics.spiritReservedStrict != null && Number(metrics.spiritReservedStrict) > 0)
+          || (metrics.spiritUnreservedStrict != null && Number(metrics.spiritUnreservedStrict) !== 0);
+        const spFree = Math.round(hasStrictSp
+          ? fin(metrics.spiritUnreservedStrict, metrics.spiritUnreserved ?? 0)
+          : fin(metrics.spiritUnreserved, 0));
         uTags.push(`Spirit Free: ${spFree}/${spTotal}`);
         document.getElementById("popTags").innerHTML = uTags.map((t, idx) =>
           `<span class="tag ${idx === uTags.length - 1 && spFree < 30 ? "warn" : ""}">${esc(t)}</span>`
         ).join("");
+        if (!warnTxt && spFree < 30) {
+          warnTxt = `0-Headroom Spirit Warning (${spFree}/${spTotal} Spirit free) — do NOT enable another 30-Spirit buff, multiplier support, or flat-Spirit support until you gain +Spirit!`;
+        }
       }
 
       if (warnTxt) {
@@ -3144,7 +3272,7 @@
     document.getElementById("popBase").textContent = p.baseName || p.itemType;
 
     // Prefix/Suffix Tier & Open Affix Strip in popup header
-    const affixInfo = renderAffixStrip(raw, p.rarity, p.itemType || "");
+    const affixInfo = renderAffixStrip(raw, p.rarity, p.itemType || "", null, p);
 
     // Craft Odds Pill visibility gate (0ms overhead until user clicks!)
     const showCraft = isCraftPillEligible(raw, p, affixInfo);
@@ -3154,19 +3282,24 @@
     // Passive neutral item info tags
     const tags = [];
     if (p.weapon && p.weapon.totalDps > 0) {
-      tags.push(`${p.weapon.totalDps.toFixed(1)} DPS`, `${p.weapon.attackRate.toFixed(2)} APS`);
-      if (p.weapon.critChance > 0) tags.push(`${p.weapon.critChance.toFixed(1)}% Crit`);
+      tags.push({ txt: `${p.weapon.totalDps.toFixed(1)} DPS` }, { txt: `${p.weapon.attackRate.toFixed(2)} APS` });
+      if (p.weapon.critChance > 0) tags.push({ txt: `${p.weapon.critChance.toFixed(1)}% Crit` });
     }
     if (p.armour) {
-      if (p.armour.armour > 0) tags.push(`${p.armour.armour} AR`);
-      if (p.armour.evasion > 0) tags.push(`${p.armour.evasion} EV`);
-      if (p.armour.energyShield > 0) tags.push(`${p.armour.energyShield} ES`);
-      if (p.armour.blockChance > 0) tags.push(`${p.armour.blockChance}% Block`);
+      if (p.armour.armour > 0) tags.push({ txt: `${p.armour.armour} AR` });
+      if (p.armour.evasion > 0) tags.push({ txt: `${p.armour.evasion} EV` });
+      if (p.armour.energyShield > 0) tags.push({ txt: `${p.armour.energyShield} ES` });
+      if (p.armour.ward > 0) tags.push({ txt: `${p.armour.ward} Ward` });
+      if (p.armour.blockChance > 0) tags.push({ txt: `${p.armour.blockChance}% Block` });
     }
-    if (p.sockets > 0) tags.push(`${p.sockets}S`);
-    if (p.itemLevel > 0) tags.push(`ilvl ${p.itemLevel}`);
-    if (p.corrupted) tags.push("Corrupted");
-    document.getElementById("popTags").innerHTML = tags.slice(0, 6).map(t => `<span class="tag">${esc(t)}</span>`).join("");
+    if (p.spiritValue > 0) tags.push({ txt: `${p.spiritValue} Spirit` });
+    if (p.charmLimit > 0) tags.push({ txt: `${p.charmLimit} Charm Slot${p.charmLimit > 1 ? "s" : ""}` });
+    if (p.sockets > 0) tags.push({ txt: `${p.sockets}S` });
+    if (p.itemLevel > 0) tags.push({ txt: `ilvl ${p.itemLevel}` });
+    if (p.unparsedModCount > 0) {
+      tags.push({ txt: `${p.unparsedModCount} unparsed mod${p.unparsedModCount === 1 ? "" : "s"} — verify manually`, warn: true });
+    }
+    document.getElementById("popTags").innerHTML = tags.slice(0, 8).map(t => `<span class="tag${t.warn ? " warn" : ""}">${esc(t.txt)}</span>`).join("");
 
     // Multi-slot switcher (e.g. Ring 1 vs Ring 2 vs Ring 3, or Weapon 1 vs Weapon 2)
     const slots = Array.isArray(cmp.allSlots) ? cmp.allSlots : [];

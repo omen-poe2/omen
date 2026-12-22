@@ -971,6 +971,20 @@ pub fn build_trade2_url(
             "tablet",
             "waystone",
             "fragment",
+            "socketable",
+            "augment",
+            "idol",
+            "distilled",
+            "liquid",
+            "essence",
+            "catalyst",
+            "incubator",
+            "wombgift",
+            "relic",
+            "logbook",
+            "inscribed",
+            "barya",
+            "pinnacle",
         ]
         .iter()
         .any(|k| cls_low.contains(k));

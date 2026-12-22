@@ -219,7 +219,8 @@ pub fn estimate_available_spirit(live: &LiveState, gear_raw: &BTreeMap<String, S
 pub fn normalize_gear_slot_key(k: &str) -> String {
     let trimmed = k.trim();
     match trimmed.to_ascii_lowercase().as_str() {
-        "weapon" | "weapon1" | "weapon 1" | "mainhand" | "crossbow" => "Weapon 1".to_string(),
+        "weapon" | "weapon1" | "weapon 1" | "mainhand" | "crossbow" | "trap" | "traps"
+        | "warstaff" | "warstaves" => "Weapon 1".to_string(),
         "weapon2" | "weapon 2" | "offhand" | "shield" | "quiver" | "focus" | "buckler" => {
             "Weapon 2".to_string()
         }
@@ -237,6 +238,18 @@ pub fn normalize_gear_slot_key(k: &str) -> String {
         "charm" | "charms" | "charm1" | "charm 1" => "Charm 1".to_string(),
         "charm2" | "charm 2" => "Charm 2".to_string(),
         "charm3" | "charm 3" => "Charm 3".to_string(),
+        "charm4" | "charm 4" => "Charm 4".to_string(),
+        "charm5" | "charm 5" => "Charm 5".to_string(),
+        "charm6" | "charm 6" => "Charm 6".to_string(),
+        "arm" | "arm1" | "arm 1" | "transcendent arm" => "Arm 1".to_string(),
+        "arm2" | "arm 2" => "Arm 2".to_string(),
+        "leg" | "leg1" | "leg 1" | "transcendent leg" => "Leg 1".to_string(),
+        "leg2" | "leg 2" => "Leg 2".to_string(),
+        "prospero's coin" | "prospero's coin 1" | "prosperos coin 1" | "prosperoscoin1"
+        | "coin1" | "coin 1" => "Prospero's Coin 1".to_string(),
+        "prospero's coin 2" | "prosperos coin 2" | "prosperoscoin2" | "coin2" | "coin 2" => {
+            "Prospero's Coin 2".to_string()
+        }
         _ => trimmed.to_string(),
     }
 }
@@ -248,19 +261,93 @@ fn normalize_gem_key(s: &str) -> String {
         .collect()
 }
 
-pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
-    let norm = normalize_gem_key(game_id);
-
-    // 165-Spirit & 120-Spirit & 90-Spirit Skeletal Minions (verified against PoE 2 1.0 Data/Skills/act_int.lua)
-    if norm.contains("skeletalbrute") || norm.contains("summonskeletalbrutes") {
-        return Some(165);
+/// Maps character level to the corresponding PoE 2 1.0 active skill gem level (1..20)
+/// matching `Data/Skills/act_int.lua` `levelRequirement` breakpoints.
+fn approx_gem_level_for_char_level(char_level: u32) -> u32 {
+    const REQ_LEVELS: [u32; 20] = [
+        0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90,
+    ];
+    let mut gem_lvl = 1u32;
+    for (idx, &req) in REQ_LEVELS.iter().enumerate() {
+        if char_level >= req {
+            gem_lvl = (idx as u32) + 1;
+        }
     }
-    if norm.contains("skeletalfrostmage")
-        || norm.contains("summonskeletalfrostmages")
-        || norm.contains("skeletalstormmage")
-        || norm.contains("summonskeletalstormmages")
+    gem_lvl
+}
+
+fn lookup_minion_curve(curve: &[i32; 21], gem_level: u32) -> i32 {
+    let idx = gem_level.clamp(1, 21) as usize - 1;
+    curve[idx]
+}
+
+pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
+    spirit_cost_for_skill_id_at_level(game_id, 1)
+}
+
+/// Level-aware Spirit reservation lookup verified against PoE 2 `1.0` `Data/Skills/*.lua`.
+/// Scales Skeletal Minion Spirit costs down cleanly with gem level (Lv 1..21+) instead of hardcoding Lv 1.
+pub fn spirit_cost_for_skill_id_at_level(game_id: &str, gem_level: u32) -> Option<i32> {
+    let raw_lo = game_id.trim().to_ascii_lowercase();
+    let norm = normalize_gem_key(game_id);
+    let lvl = if gem_level == 0 { 1 } else { gem_level };
+
+    // Skeletal Minion Spirit curves verified verbatim against PoE 2 1.0 Data/Skills/act_int.lua (Lv 1..21+)
+    const BRUTE_CURVE: [i32; 21] = [
+        165, 119, 91, 74, 63, 63, 58, 58, 58, 54, 54, 54, 51, 51, 51, 51, 48, 48, 48, 48, 46,
+    ];
+    const FROST_MAGE_CURVE: [i32; 21] = [
+        120, 87, 66, 54, 49, 49, 46, 46, 46, 43, 43, 43, 41, 41, 41, 41, 39, 39, 39, 39, 38,
+    ];
+    const STORM_MAGE_CURVE: [i32; 21] = [
+        120, 87, 66, 54, 49, 49, 45, 45, 45, 42, 42, 42, 40, 40, 40, 40, 39, 39, 39, 39, 38,
+    ];
+    const ARSONIST_CURVE: [i32; 21] = [
+        90, 65, 50, 47, 47, 47, 44, 44, 44, 42, 42, 42, 40, 40, 40, 40, 39, 39, 39, 39, 38,
+    ];
+    const REAVER_SNIPER_CURVE: [i32; 21] = [
+        90, 65, 50, 41, 37, 37, 35, 35, 35, 33, 33, 33, 31, 31, 31, 31, 30, 30, 30, 30, 29,
+    ];
+    const WARRIOR_CLERIC_CURVE: [i32; 21] = [
+        60, 44, 33, 27, 25, 25, 23, 23, 23, 22, 22, 22, 21, 21, 21, 21, 20, 20, 20, 20, 19,
+    ];
+
+    if norm.contains("skeletalbrute") || norm.contains("summonskeletalbrutes") {
+        return Some(lookup_minion_curve(&BRUTE_CURVE, lvl));
+    }
+    if norm.contains("skeletalfrostmage") || norm.contains("summonskeletalfrostmages") {
+        return Some(lookup_minion_curve(&FROST_MAGE_CURVE, lvl));
+    }
+    if norm.contains("skeletalstormmage") || norm.contains("summonskeletalstormmages") {
+        return Some(lookup_minion_curve(&STORM_MAGE_CURVE, lvl));
+    }
+    if norm.contains("skeletalarsonist") || norm.contains("summonskeletalarsonists") {
+        return Some(lookup_minion_curve(&ARSONIST_CURVE, lvl));
+    }
+    if norm.contains("skeletalreaver")
+        || norm.contains("summonskeletalreavers")
+        || norm.contains("skeletalsniper")
+        || norm.contains("summonskeletalsnipers")
     {
-        return Some(120);
+        return Some(lookup_minion_curve(&REAVER_SNIPER_CURVE, lvl));
+    }
+    if norm.contains("skeletalcleric")
+        || norm.contains("summonskeletalclerics")
+        || norm.contains("skeletalwarrior")
+        || norm.contains("summonskeletalwarriors")
+    {
+        return Some(lookup_minion_curve(&WARRIOR_CLERIC_CURVE, lvl));
+    }
+
+    // 50-Spirit Bind Spectre ("Spectre: {0}" / SummonSpectrePlayer — verified against Data/Skills/act_int.lua)
+    if norm.contains("summonspectre")
+        || norm.contains("skillgemspectre")
+        || norm.contains("skillgemsummonspectre")
+        || norm.contains("bindspectre")
+        || norm == "spectre"
+        || raw_lo.starts_with("spectre:")
+    {
+        return Some(50);
     }
 
     // 100-Spirit persistent buffs & Meta triggers (verified against PoE 2 1.0 Data/Skills/*.lua)
@@ -274,16 +361,6 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         || norm.contains("deadringer")
     {
         return Some(100);
-    }
-
-    if norm.contains("skeletalarsonist")
-        || norm.contains("summonskeletalarsonists")
-        || norm.contains("skeletalreaver")
-        || norm.contains("summonskeletalreavers")
-        || norm.contains("skeletalsniper")
-        || norm.contains("summonskeletalsnipers")
-    {
-        return Some(90);
     }
 
     // 30-Spirit persistent buffs & Meta triggers (check Cast on Minion Death before generic Cast on!)
@@ -335,11 +412,12 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         return Some(30);
     }
 
-    // 60-Spirit persistent buffs, Minions & Meta triggers (verified against PoE 2 1.0 Data/Skills/*.lua)
+    // 60-Spirit persistent buffs, Meta triggers & Banner Aura (Enduring Legacy — verified against Data/Skills/*.lua)
     let is_plain_sacrifice = norm == "sacrifice"
         || norm == "sacrificeplayer"
         || norm.ends_with("skillgemsacrifice");
-    if norm.contains("elementalconflux")
+    if norm.contains("enduringlegacy")
+        || norm.contains("elementalconflux")
         || is_plain_sacrifice
         || norm.contains("elementalinvocation")
         || norm.contains("feralinvocation")
@@ -347,10 +425,6 @@ pub fn spirit_cost_for_skill_id(game_id: &str) -> Option<i32> {
         || norm.contains("projectedmirage")
         || norm.contains("miragearcher")
         || norm.contains("blasphemy")
-        || norm.contains("skeletalcleric")
-        || norm.contains("summonskeletalclerics")
-        || norm.contains("skeletalwarrior")
-        || norm.contains("summonskeletalwarriors")
         || norm.contains("cloakofdarkness")
         || norm.contains("grimbargain")
         || (norm.contains("blink") && !norm.contains("sand"))
@@ -525,33 +599,18 @@ pub fn build_character_input_from_live(
             }
         }
     }
-    if !equipped_gear.contains_key("Weapon 1")
-        && (active_build.is_some() || crate::state::is_merc_family_class(&live.character.class))
-    {
-        if let Some(raw) = live
-            .equipped_xbow
-            .as_ref()
-            .and_then(|v| v.get("raw"))
-            .and_then(|v| v.as_str())
-        {
-            if !raw.trim().is_empty() {
-                equipped_gear.insert("Weapon 1".to_string(), raw.to_string());
-            }
-        }
-    }
-
-    // 2. Class & Ascendancy (with .build internalId fallback when asc_allocated_count > 0; M5)
+    // 2. Resolve Class & Ascendancy BEFORE deciding whether legacy equipped_xbow fallback applies!
     let mut class_name = live.character.class.trim().to_string();
     let mut ascendancy_name = String::new();
     if let Some(imp) = live.pob_import.as_ref() {
         if let Some(c) = imp.get("className").and_then(|v| v.as_str()) {
-            if !c.is_empty() {
-                class_name = c.to_string();
+            if !c.trim().is_empty() {
+                class_name = c.trim().to_string();
             }
         }
         if let Some(a) = imp.get("ascendClassName").and_then(|v| v.as_str()) {
-            if !a.is_empty() {
-                ascendancy_name = a.to_string();
+            if !a.trim().is_empty() {
+                ascendancy_name = a.trim().to_string();
             }
         }
     }
@@ -565,6 +624,25 @@ pub fn build_character_input_from_live(
             }
         }
     }
+
+    // Never leak stale `equipped_xbow` when class is empty or non-Mercenary!
+    let is_merc_effective = (!class_name.is_empty()
+        && crate::state::is_merc_family_class(&class_name))
+        || (!ascendancy_name.is_empty() && crate::state::is_merc_family_class(&ascendancy_name));
+    if !equipped_gear.contains_key("Weapon 1") && (active_build.is_some() || is_merc_effective) {
+        if let Some(raw) = live
+            .equipped_xbow
+            .as_ref()
+            .and_then(|v| v.get("raw"))
+            .and_then(|v| v.as_str())
+        {
+            if !raw.trim().is_empty() {
+                equipped_gear.insert("Weapon 1".to_string(), raw.to_string());
+            }
+        }
+    }
+
+    // PoB2 Lua requires a non-empty class name to instantiate a tree; pass placeholder ONLY to PoB2 without touching live.character.class
     if class_name.is_empty() {
         class_name = "Mercenary".to_string();
     }
@@ -741,8 +819,7 @@ pub fn build_character_input_from_live(
             .iter()
             .filter(|g| {
                 !(g.gems.len() == 1
-                    && (g.gems[0].name.eq_ignore_ascii_case("Crossbow Shot")
-                        || g.gems[0].name.eq_ignore_ascii_case("Default Attack")))
+                    && crate::pob::is_trivial_default_attack_name(&g.gems[0].name))
             })
             .cloned()
             .collect();
@@ -837,7 +914,10 @@ pub fn build_character_input_from_live(
                     let lo = sk_id.to_ascii_lowercase();
 
                     let mut enabled = true;
-                    let base_spirit_cost = spirit_cost_for_skill_id(sk_id);
+                    let base_spirit_cost = spirit_cost_for_skill_id_at_level(
+                        sk_id,
+                        approx_gem_level_for_char_level(level),
+                    );
                     if let Some(cost) = base_spirit_cost {
                         if used_spirit + cost <= avail_spirit {
                             used_spirit += cost;
@@ -1112,7 +1192,7 @@ pub fn format_pob_weakness_note(sheet: &PobCharacterSheet) -> String {
 
     if m.mana_cost_per_sec > 0.0 && m.boss_mana_recovery < m.mana_cost_per_sec * 0.85 {
         issues.push(format!(
-            "Boss Mana Starvation: {:.0}/s burn vs {:.0}/s recovery (slot Efficiency I/II or Mana Leech)",
+            "Boss Mana Starvation: {:.0}/s burn vs {:.0}/s recovery (slot Efficiency / Mana Regen / Mana Leech)",
             m.mana_cost_per_sec, m.boss_mana_recovery
         ));
     }
@@ -1468,7 +1548,7 @@ mod tests {
         );
         eg_live.equipped_gear.insert(
             "Ring1".into(),
-            json!({ "raw": "Item Class: Rings\nRarity: Rare\nVoltaic Band\nSapphire Ring\n--------\nItem Level: 78\n--------\n+28% to Cold Resistance\n--------\nAdds 12 to 24 Physical Damage to Attacks\n+75 to maximum Life\n+38% to Fire Resistance\n+38% to Lightning Resistance" }),
+            json!({ "raw": "Item Class: Rings\nRarity: Rare\nVoltaic Band\nSapphire Ring\n--------\nItem Level: 78\n--------\n+28% to Cold Resistance\n--------\nAdds 12 to 24 Physical Damage to Attacks\n+75 to maximum Life\n+38% to Fire Resistance\n+38% to Lightning Resistance\n+20 to Intelligence" }),
         );
         eg_live.equipped_gear.insert(
             "Ring2".into(),
@@ -1837,6 +1917,24 @@ mod tests {
         assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SkillGemAmbushSupport"), (0, 1.20));
         assert_eq!(support_spirit_cost_for_id("Khatal's Rejuvenation"), (0, 1.20));
         assert_eq!(support_spirit_cost_for_id("Dialla's Desire"), (0, 0.90));
+
+        // v7.2.0: Spectre (50), Enduring Legacy (60), and level-scaled Skeletal Minion Spirit costs
+        assert_eq!(spirit_cost_for_skill_id("Spectre: {0}"), Some(50));
+        assert_eq!(spirit_cost_for_skill_id("SummonSpectrePlayer"), Some(50));
+        assert_eq!(spirit_cost_for_skill_id("Enduring Legacy"), Some(60));
+        assert_eq!(spirit_cost_for_skill_id("EnduringLegacyReservationPlayer"), Some(60));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Brute", 1), Some(165));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Brute", 20), Some(48));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Frost Mage", 10), Some(43));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Storm Mage", 10), Some(42));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Sniper", 20), Some(30));
+        assert_eq!(spirit_cost_for_skill_id_at_level("Skeletal Warrior", 20), Some(20));
+
+        // Empty class must NEVER leak stale equipped_xbow
+        let mut blank_live = LiveState::default();
+        blank_live.equipped_xbow = Some(json!({ "raw": "Item Class: Crossbows\nRarity: Rare\nGhost\nDyad Crossbow\n" }));
+        let blank_inp = build_character_input_from_live(&blank_live, None, None);
+        assert!(!blank_inp.equipped_gear.contains_key("Weapon 1"));
     }
 
     #[test]

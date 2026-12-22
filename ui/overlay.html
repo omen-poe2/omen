@@ -790,34 +790,46 @@
   }
 
   function isWeapon1TwoHandNoOffhand(sw, stateObj, sheetObj) {
+    // Respect PoB2 engine's authoritative weapon2Locked flag when available (handles Giant's Blood, Bow+Quiver, 1H+Offhand!)
+    if (sheetObj && typeof sheetObj.weapon2Locked === "boolean") {
+      return sheetObj.weapon2Locked;
+    }
     const chunks = [];
     const eg = (stateObj && stateObj.equippedGear) || {};
+    let hasExplicitWeapon1 = false;
     for (const [k, v] of Object.entries(eg)) {
       const kl = k.trim().toLowerCase();
       if (kl === "weapon 1" || kl === "weapon1" || kl === "weapon" || kl === "mainhand") {
         if (v && typeof v === "object") {
+          hasExplicitWeapon1 = true;
           chunks.push(v.itemClass || "", v.baseName || "", v.name || "", v.raw || "");
-        } else if (typeof v === "string") {
+        } else if (typeof v === "string" && v.trim()) {
+          hasExplicitWeapon1 = true;
           chunks.push(v);
         }
       }
     }
-    if (stateObj && stateObj.equippedXbow) {
-      const xb = stateObj.equippedXbow;
-      chunks.push(xb.itemClass || "", xb.baseName || "", xb.name || "", xb.raw || "");
-    }
     const ps = (sheetObj && sheetObj.equippedSlots) || {};
     if (ps["Weapon 1"]) {
+      hasExplicitWeapon1 = true;
       chunks.push(ps["Weapon 1"].itemType || "", ps["Weapon 1"].baseName || "", ps["Weapon 1"].name || "");
     }
     if (sw && Array.isArray(sw.slots)) {
       const w1 = sw.slots.find(s => s && String(s.key || s.slot || "").toLowerCase() === "weapon 1");
-      if (w1 && w1.name) chunks.push(String(w1.name));
+      if (w1 && w1.name) {
+        hasExplicitWeapon1 = true;
+        chunks.push(String(w1.name));
+      }
+    }
+    // Only fall back to legacy stateObj.equippedXbow when no real Weapon 1 entry exists (prevents stale crossbow locking Offhand!)
+    if (!hasExplicitWeapon1 && stateObj && stateObj.equippedXbow) {
+      const xb = stateObj.equippedXbow;
+      chunks.push(xb.itemClass || "", xb.baseName || "", xb.name || "", xb.raw || "");
     }
     const text = chunks.join(" ").trim();
     if (!text) return false;
     // Bows CAN equip Quivers in Weapon 2! Only lock Offhand on true 2H non-Bow weapons.
-    return /\b(crossbows?|two[\s-]hand(?:ed)?\s*(?:maces?|swords?|axes?|weapons?)?|quarterstaff|quarterstaves|warstaff|warstaves|staves|\bstaff\b)\b/i.test(text);
+    return /\b(crossbows?|two[\s-]hand(?:ed)?\s*(?:maces?|swords?|axes?|weapons?)?|quarterstaff|quarterstaves|warstaff|warstaves|staves|\bstaff\b|talismans?|\btraps?\b|fishing rods?)\b/i.test(text);
   }
 
   function resolveSweepModel(d) {

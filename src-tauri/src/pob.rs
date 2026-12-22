@@ -835,7 +835,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
             engine.import_build(
                 PobImportRequest {
                     code_or_xml: code_owned,
-                    name: Some("ARC Overdrive Imported Build".to_string()),
+                    name: Some("Omen Imported Build".to_string()),
                 },
                 Duration::from_secs(20),
             )
@@ -1329,7 +1329,7 @@ pub fn extract_nodes_from_share_code_sync(raw_code: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn is_trivial_default_attack_name(name: &str) -> bool {
+pub fn is_trivial_default_attack_name(name: &str) -> bool {
     matches!(
         name.trim().to_ascii_lowercase().as_str(),
         "crossbow shot"
@@ -1339,6 +1339,10 @@ fn is_trivial_default_attack_name(name: &str) -> bool {
             | "mace strike"
             | "quarterstaff strike"
             | "spear stab"
+            | "spear throw"
+            | "sword slash"
+            | "dagger stab"
+            | "grenade"
             | "unarmed strike"
     )
 }

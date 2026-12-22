@@ -517,125 +517,138 @@ impl AppPaths {
     }
 }
 
-#[allow(dead_code)]
-pub struct RegexPreset {
-    pub name: &'static str,
-    pub text: &'static str,
-}
-
-#[allow(dead_code)]
-pub const REGEX_PRESETS: &[RegexPreset] = &[
-    RegexPreset {
-        name: "Vendor Check (Acts 1-6)",
-        text: r#""movement speed|attack speed|adds.*(phys|light)|projectile skills|leeched as mana""#,
-    },
-    RegexPreset {
-        name: "Crossbow Hunter",
-        text: r#"crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|projectile skills|movement speed penalty)""#,
-    },
-    RegexPreset {
-        name: "Salvage Bench (Quality/Sockets)",
-        text: r#""quality:|sockets:""#,
-    },
-    RegexPreset {
-        name: "Safe Waystones (Maps)",
-        text: r#"!"less recovery|cannot leech|temporal chains|less evasion|elemental weakness|penetrates""#,
-    },
-    RegexPreset {
-        name: "Res & Spirit Fixer",
-        text: r#""to (fire|cold|lightning|all elemental) resistance|\+\d+ to spirit""#,
-    },
-];
-
-/// Returns a class/weapon-tailored PoE 2 vendor search regex (<= 250 chars) for multi-class support.
+/// Returns a class/weapon-tailored PoE 2 1.0 vendor search regex (<= 250 chars) for all 10 classes & 27 ascendancies.
 pub fn dynamic_vendor_regex_for_class(class_name: &str, weapon_type: Option<&str>) -> String {
     let cls = class_name.trim().to_ascii_lowercase();
     let wep = weapon_type.unwrap_or("").trim().to_ascii_lowercase();
 
-    if wep.contains("crossbow")
-        || (wep.is_empty()
-            && (cls.is_empty()
-                || cls.contains("mercenary")
-                || cls.contains("gemling")
-                || cls.contains("witchhunter")
-                || cls.contains("tactician")))
+    // 1. Explicit weapon type takes precedence (check quarterstaff/warstaff BEFORE staff, crossbow BEFORE bow!)
+    if wep.contains("crossbow") {
+        return r#""movement speed|attack speed|adds.*(phys|light|fire|cold)|projectile skills|leeched as mana|movement speed penalty""#
+            .to_string();
+    }
+    if wep.contains("bow") || wep.contains("quiver") {
+        return r#""movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|leeched as mana""#
+            .to_string();
+    }
+    if wep.contains("quarterstaff") || wep.contains("warstaff") {
+        return r#""movement speed|attack speed|adds.*(phys|cold|light)|melee skills|critical hit|leeched as mana""#
+            .to_string();
+    }
+    if wep.contains("sceptre") {
+        return r#""movement speed|minion skills|\+\d+ to spirit|allies in your presence|cast speed|spell skills""#
+            .to_string();
+    }
+    if wep.contains("wand") || wep.contains("staff") || wep.contains("focus") {
+        return r#""movement speed|cast speed|spell damage|spell skills|gain.*extra.*damage|mana regeneration""#
+            .to_string();
+    }
+    if wep.contains("trap") {
+        return r#""movement speed|trap|critical hit|adds.*(phys|light|cold|fire)|skill speed|spell damage""#
+            .to_string();
+    }
+    if wep.contains("dagger") || wep.contains("claw") {
+        return r#""movement speed|attack speed|critical hit|adds.*(phys|chaos|light|cold)|melee skills|leeched as mana""#
+            .to_string();
+    }
+    if wep.contains("spear") || wep.contains("buckler") {
+        return r#""movement speed|attack speed|adds.*(phys|light|cold)|melee skills|projectile skills|accuracy""#
+            .to_string();
+    }
+    if wep.contains("talisman") {
+        return r#""movement speed|spell damage|cast speed|attack speed|\+\d+ to spirit|maximum life""#
+            .to_string();
+    }
+    if wep.contains("mace")
+        || wep.contains("flail")
+        || wep.contains("sword")
+        || wep.contains("axe")
+    {
+        return r#""movement speed|% increased physical|adds.*phys|attack speed|melee skills|maximum life""#
+            .to_string();
+    }
+
+    // 2. Class & ascendancy fallback across all 10 PoE 2 1.0 classes & 27 ascendancies
+    //    (Check Mercenary/Witchhunter BEFORE Witch to prevent "witchhunter" matching "witch"!)
+    if cls.contains("mercenary")
+        || cls.contains("gemling")
+        || cls.contains("witchhunter")
+        || cls.contains("tactician")
     {
         return r#""movement speed|attack speed|adds.*(phys|light|fire|cold)|projectile skills|leeched as mana|movement speed penalty""#
             .to_string();
     }
-    if wep.contains("bow")
-        || wep.contains("quiver")
-        || cls.contains("ranger")
-        || cls.contains("deadeye")
-        || cls.contains("pathfinder")
-    {
+    if cls.contains("ranger") || cls.contains("deadeye") || cls.contains("pathfinder") {
         return r#""movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|leeched as mana""#
             .to_string();
     }
-    if wep.contains("sceptre")
-        || cls.contains("witch")
-        || cls.contains("infernalist")
-        || cls.contains("blood mage")
-        || cls.contains("lich")
+    if cls.contains("huntress")
+        || cls.contains("amazon")
+        || cls.contains("spirit walker")
+        || cls.contains("ritualist")
     {
-        return r#""movement speed|minion skills|\+\d+ to spirit|allies in your presence|cast speed|spell skills""#
+        return r#""movement speed|attack speed|adds.*(phys|light|cold)|melee skills|projectile skills|accuracy""#
             .to_string();
     }
-    if wep.contains("wand")
-        || wep.contains("staff")
-        || wep.contains("focus")
-        || cls.contains("sorceress")
-        || cls.contains("stormweaver")
-        || cls.contains("chronomancer")
-    {
-        return r#""movement speed|cast speed|spell damage|spell skills|gain.*extra.*damage|mana regeneration""#
-            .to_string();
-    }
-    if wep.contains("quarterstaff")
-        || cls.contains("monk")
+    if cls.contains("monk")
+        || cls.contains("martial artist")
         || cls.contains("invoker")
         || cls.contains("acolyte")
     {
         return r#""movement speed|attack speed|adds.*(phys|cold|light)|melee skills|critical hit|leeched as mana""#
             .to_string();
     }
-    if wep.contains("spear")
-        || wep.contains("buckler")
-        || cls.contains("huntress")
-        || cls.contains("amazon")
-        || cls.contains("ritualist")
-    {
-        return r#""movement speed|attack speed|adds.*(phys|light|cold)|melee skills|projectile skills|accuracy""#
+    if cls.contains("shadow") || cls.contains("assassin") || cls.contains("infiltrator") {
+        return r#""movement speed|attack speed|critical hit|adds.*(phys|chaos|light|cold)|melee skills|trap""#
             .to_string();
     }
-    if wep.contains("mace")
-        || wep.contains("sword")
-        || wep.contains("axe")
-        || cls.contains("warrior")
+    if cls.contains("sorceress")
+        || cls.contains("stormweaver")
+        || cls.contains("chronomancer")
+        || cls.contains("disciple of varashta")
+        || cls.contains("varashta")
+    {
+        return r#""movement speed|cast speed|spell damage|spell skills|gain.*extra.*damage|mana regeneration""#
+            .to_string();
+    }
+    if cls.contains("blood mage") {
+        return r#""movement speed|cast speed|spell damage|spell skills|maximum life|critical hit""#
+            .to_string();
+    }
+    if cls.contains("witch")
+        || cls.contains("infernalist")
+        || cls.contains("abyssal lich")
+        || cls.contains("lich")
+    {
+        return r#""movement speed|minion skills|\+\d+ to spirit|allies in your presence|cast speed|spell skills""#
+            .to_string();
+    }
+    if cls.contains("druid") || cls.contains("shaman") || cls.contains("oracle") {
+        return r#""movement speed|spell damage|cast speed|attack speed|\+\d+ to spirit|maximum life""#
+            .to_string();
+    }
+    if cls.contains("duelist") || cls.contains("master at arms") || cls.contains("knight") {
+        return r#""movement speed|% increased physical|adds.*phys|attack speed|melee skills|accuracy|maximum life""#
+            .to_string();
+    }
+    if cls.contains("warrior")
         || cls.contains("titan")
         || cls.contains("warbringer")
+        || cls.contains("smith of kitava")
         || cls.contains("smith")
     {
         return r#""movement speed|% increased physical|adds.*phys|attack speed|melee skills|maximum life""#
             .to_string();
     }
-    if wep.contains("talisman")
-        || cls.contains("druid")
-        || cls.contains("shaman")
-        || cls.contains("oracle")
-    {
-        return r#""movement speed|spell damage|cast speed|attack speed|\+\d+ to spirit|maximum life""#
-            .to_string();
-    }
 
+    // 3. Universal class-agnostic fallback (including empty class & empty weapon)
     r#""movement speed|maximum life|to (fire|cold|lightning|all elemental) resistance|\+\d+ to spirit|attack speed|cast speed""#
         .to_string()
 }
 
 pub fn is_merc_family_class(class_name: &str) -> bool {
     let lo = class_name.trim().to_ascii_lowercase();
-    lo.is_empty()
-        || lo.contains("mercenary")
+    lo.contains("mercenary")
         || lo.contains("gemling")
         || lo.contains("witchhunter")
         || lo.contains("tactician")
@@ -757,37 +770,37 @@ impl AppRuntime {
     }
 
     pub fn resolve_active_profile(&self) -> String {
-        if let Ok(cfg) = self.config.read() {
-            if let Some(ref p) = cfg.active_profile {
-                let t = p.trim();
-                if !t.is_empty() && !t.eq_ignore_ascii_case("auto") {
-                    return t.to_string();
-                }
+        let (cfg_profile, cfg_guide_id) = self
+            .config
+            .read()
+            .map(|c| (c.active_profile.clone(), c.active_guide_id.clone()))
+            .unwrap_or((None, None));
+
+        if let Some(ref p) = cfg_profile {
+            let t = p.trim();
+            if !t.is_empty() && !t.eq_ignore_ascii_case("auto") {
+                return t.to_string();
             }
         }
-        let (char_cls, imp_cls) = self
-            .live
-            .read()
-            .map(|l| {
-                let imp_c = l
-                    .pob_import
-                    .as_ref()
-                    .and_then(|v| v.get("className").and_then(|c| c.as_str()))
-                    .map(|s| s.to_string());
-                (l.character.class.clone(), imp_c)
-            })
-            .unwrap_or_default();
-
-        if let Some(ic) = imp_cls {
-            if !ic.trim().is_empty() {
-                if is_merc_family_class(&ic) {
+        if let Some(ref gid) = cfg_guide_id {
+            let g = gid.trim();
+            if !g.is_empty()
+                && !g.eq_ignore_ascii_case("none")
+                && !g.eq_ignore_ascii_case("freeform")
+            {
+                if g == crate::guide_pack::BUNDLED_ARC_GUIDE_ID {
                     return "arc_v2_merc".to_string();
                 }
-                return "imported".to_string();
+                return format!("guide:{g}");
             }
         }
-        if !char_cls.trim().is_empty() && is_merc_family_class(&char_cls) {
-            return "arc_v2_merc".to_string();
+        let has_pob_import = self
+            .live
+            .read()
+            .map(|l| l.pob_import.is_some())
+            .unwrap_or(false);
+        if has_pob_import {
+            return "imported".to_string();
         }
         "freeform".to_string()
     }
@@ -1358,20 +1371,48 @@ mod tests {
         assert_eq!(run.cost_ex, 0.0);
         assert_eq!(run.loot_ex, 0.0);
 
-        // Updated v2.0 REGEX_PRESETS must contain leeched as mana, fire|cold, and movement speed penalty
-        assert!(REGEX_PRESETS[0].text.contains("|leeched as mana"));
-        assert!(REGEX_PRESETS[1].text.contains("|fire|cold"));
-        assert!(REGEX_PRESETS[1].text.contains("|movement speed penalty"));
+        // P0: empty class must NEVER match Mercenary family or Crossbow vendor regex!
+        assert!(!is_merc_family_class(""));
+        assert!(!is_merc_family_class("   "));
+        assert!(is_merc_family_class("Mercenary"));
+        assert!(is_merc_family_class("Gemling Legionnaire"));
+        assert!(is_merc_family_class("Witchhunter"));
+        assert!(is_merc_family_class("Tactician"));
+        assert!(!is_merc_family_class("Witch"));
 
-        // Dynamic multi-class vendor regexes
+        let empty_rx = dynamic_vendor_regex_for_class("", None);
+        assert!(empty_rx.contains("maximum life") && empty_rx.contains("resistance"));
+        assert!(!empty_rx.contains("movement speed penalty"));
+
+        // Dynamic multi-class vendor regexes across all 10 PoE 2 1.0 classes & weapons
         let merc_rx = dynamic_vendor_regex_for_class("Gemling Legionnaire", Some("Crossbows"));
         assert!(merc_rx.contains("leeched as mana") && merc_rx.contains("movement speed penalty"));
-        let witch_rx = dynamic_vendor_regex_for_class("Infernalist", Some("Sceptres"));
-        assert!(witch_rx.contains("minion") && witch_rx.contains("spirit"));
-        let sorc_rx = dynamic_vendor_regex_for_class("Stormweaver", Some("Wands"));
+        let witchhunter_rx = dynamic_vendor_regex_for_class("Witchhunter", None);
+        assert!(witchhunter_rx.contains("movement speed penalty"), "Witchhunter must NOT collide with Witch");
+        let witch_sceptre_rx = dynamic_vendor_regex_for_class("Infernalist", Some("Sceptres"));
+        assert!(witch_sceptre_rx.contains("minion") && witch_sceptre_rx.contains("spirit"));
+        let witch_wand_rx = dynamic_vendor_regex_for_class("Infernalist", Some("Wands"));
+        assert!(witch_wand_rx.contains("spell damage") && !witch_wand_rx.contains("minion"));
+        let blood_mage_rx = dynamic_vendor_regex_for_class("Blood Mage", None);
+        assert!(blood_mage_rx.contains("spell damage") && blood_mage_rx.contains("maximum life"));
+        let sorc_rx = dynamic_vendor_regex_for_class("Disciple of Varashta", Some("Wands"));
         assert!(sorc_rx.contains("cast speed") && sorc_rx.contains("spell"));
+        let monk_qstaff_rx = dynamic_vendor_regex_for_class("Monk", Some("Quarterstaves"));
+        assert!(monk_qstaff_rx.contains("melee skills") && monk_qstaff_rx.contains("critical hit"), "Quarterstaff must check BEFORE staff!");
+        let monk_wstaff_rx = dynamic_vendor_regex_for_class("Martial Artist", Some("Warstaff"));
+        assert!(monk_wstaff_rx.contains("melee skills") && !monk_wstaff_rx.contains("cast speed"));
+        let shadow_trap_rx = dynamic_vendor_regex_for_class("Infiltrator", Some("Traps"));
+        assert!(shadow_trap_rx.contains("trap") && shadow_trap_rx.contains("critical hit"));
+        let shadow_dagger_rx = dynamic_vendor_regex_for_class("Assassin", Some("Daggers"));
+        assert!(shadow_dagger_rx.contains("critical hit") && shadow_dagger_rx.contains("attack speed"));
+        let duelist_rx = dynamic_vendor_regex_for_class("Master at Arms", None);
+        assert!(duelist_rx.contains("melee skills") && duelist_rx.contains("accuracy"));
+        let huntress_rx = dynamic_vendor_regex_for_class("Spirit Walker", None);
+        assert!(huntress_rx.contains("projectile skills") && huntress_rx.contains("accuracy"));
         let war_rx = dynamic_vendor_regex_for_class("Titan", Some("Two Hand Maces"));
         assert!(war_rx.contains("melee skills") && war_rx.contains("increased physical"));
+        let flail_rx = dynamic_vendor_regex_for_class("", Some("Flails"));
+        assert!(flail_rx.contains("melee skills") && flail_rx.contains("increased physical"));
     }
 
     #[test]
@@ -1494,9 +1535,24 @@ mod tests {
         assert!(snap.use_frenzy_charges);
         assert!(!snap.use_power_charges);
 
-        // 3. Guide reload: fresh universal Freeform defaults to None; explicit ARC Mercenary defaults to bundled guide
+        // 3. Guide reload & profile resolution: fresh Mercenary stays Freeform; imported Mercenary stays Imported;
+        //    only explicit ARC opt-in (active_profile="arc_v2_merc" or active_guide_id=BUNDLED_ARC_GUIDE_ID) loads ARC!
+        rt.live.write().unwrap().character.class = "Mercenary".to_string();
+        assert_eq!(rt.resolve_active_profile(), "freeform");
         rt.reload_active_guide();
         assert!(rt.active_guide_clone().is_none());
+
+        rt.live.write().unwrap().pob_import = Some(json!({ "className": "Mercenary" }));
+        assert_eq!(rt.resolve_active_profile(), "imported");
+        rt.live.write().unwrap().pob_import = None;
+
+        rt.config.write().unwrap().active_guide_id = Some("custom_spark_guide".to_string());
+        assert_eq!(rt.resolve_active_profile(), "guide:custom_spark_guide");
+        rt.config.write().unwrap().active_guide_id =
+            Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID.to_string());
+        assert_eq!(rt.resolve_active_profile(), "arc_v2_merc");
+        rt.config.write().unwrap().active_guide_id = None;
+
         rt.config.write().unwrap().active_profile = Some("arc_v2_merc".to_string());
         rt.reload_active_guide();
         assert_eq!(

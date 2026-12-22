@@ -15,8 +15,8 @@ use crate::pob_engine::{
     sync_live_to_pob, PobAnointRankRequest, PobBatchCompareRequest, PobBatchCompareResult,
     PobBatchItemInput, PobCombatConfig, PobCraftAnalysisRequest, PobCraftPreviewRequest,
     PobGemInput, PobImportedSkillGroup, PobItemCompareRequest, PobNodePowerRequest,
-    PobParsedItemInfo, PobRuneAdvisorRequest, PobSkillGroupInput, PobSlotWeightsRequest,
-    PobUniqueAdvisorRequest, ShopperWantedMod, Trade2EquipmentFilters, Trade2QueryOptions,
+    PobParsedItemInfo, PobRuneAdvisorRequest, PobSkillGroupInput, PobSlotDelta,
+    PobSlotWeightsRequest, PobUniqueAdvisorRequest, ShopperWantedMod, Trade2EquipmentFilters, Trade2QueryOptions,
     Trade2SelectedMod, Trade2StatCatalog, Trade2UpgradeCandidate,
 };
 use crate::poe_files::{
@@ -195,14 +195,54 @@ fn active_class_and_weapon(rt: &AppRuntime) -> (String, Option<String>) {
         .ok()
         .map(|l| {
             let sheet = sheet_opt.as_ref().or(l.pob_calc.as_ref());
+            // Never treat PoB2's boot placeholder ("Mercenary") as the user's real class
+            // when both live.character.class is empty and live.pob_import is None!
             let cls = if !l.character.class.trim().is_empty() {
                 l.character.class.clone()
+            } else if let Some(imp) = l.pob_import.as_ref() {
+                let asc = imp
+                    .get("ascendClassName")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim();
+                let base = imp
+                    .get("className")
+                    .and_then(|v| v.as_str())
+                    .unwrap_or("")
+                    .trim();
+                if !asc.is_empty() {
+                    asc.to_string()
+                } else if !base.is_empty() {
+                    base.to_string()
+                } else {
+                    sheet.map(|s| s.class_name.clone()).unwrap_or_default()
+                }
             } else {
-                sheet.map(|s| s.class_name.clone()).unwrap_or_default()
+                String::new()
             };
             let wep = sheet
                 .and_then(|s| s.equipped_slots.get("Weapon 1"))
-                .map(|sl| sl.item_type.clone())
+                .map(|sl| {
+                    if sl.item_type.eq_ignore_ascii_case("Staff") {
+                        let live_wep_is_qstaff = l
+                            .equipped_gear
+                            .get("Weapon")
+                            .or_else(|| l.equipped_gear.get("Weapon 1"))
+                            .and_then(|v| v.get("itemClass").and_then(|c| c.as_str()))
+                            .map(|c| {
+                                let lo = c.to_ascii_lowercase();
+                                lo.contains("quarterstaff")
+                                    || lo.contains("quarterstav")
+                                    || lo.contains("warstaff")
+                                    || lo.contains("warstav")
+                            })
+                            .unwrap_or(false);
+                        if sl.sub_type.eq_ignore_ascii_case("Warstaff") || live_wep_is_qstaff {
+                            return "Quarterstaff".to_string();
+                        }
+                    }
+                    sl.item_type.clone()
+                })
                 .or_else(|| {
                     l.equipped_gear
                         .get("Weapon")
@@ -799,15 +839,17 @@ fn merge_guide_overlay_into_atlas(
     let mut build_by_key: HashMap<String, Value> = HashMap::new();
     let mut build_by_id: HashMap<String, Value> = HashMap::new();
 
-    if let Ok(guide) = serde_json::from_slice::<Value>(guide_bytes) {
-        if let Some(bn) = guide.get("buildName").and_then(|v| v.as_str()) {
-            atlas.build_name = bn.to_string();
-        }
-        atlas.main_count = guide.get("mainCount").and_then(|v| v.as_u64()).unwrap_or(101) as u32;
-        atlas.ws1_count = guide.get("ws1Count").and_then(|v| v.as_u64()).unwrap_or(19) as u32;
-        atlas.ws2_count = guide.get("ws2Count").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
-        atlas.asc_count = guide.get("ascCount").and_then(|v| v.as_u64()).unwrap_or(8) as u32;
-        atlas.bis_anoint = guide.get("bisAnoint").cloned();
+    // Always start with clean neutral build overlay metadata so Freeform / Imported / non-ARC
+    // profiles NEVER inherit ARC Overdrive's buildName, counts, bisAnoint, or 148 Gemling passives!
+    atlas.build_name.clear();
+    atlas.main_count = 0;
+    atlas.ws1_count = 0;
+    atlas.ws2_count = 0;
+    atlas.asc_count = 0;
+    atlas.bis_anoint = None;
+
+    let guide_val = serde_json::from_slice::<Value>(guide_bytes).ok();
+    if let Some(ref guide) = guide_val {
         if atlas.merc_start_key.is_empty() {
             if let Some(k) = guide.get("mercStartKey").and_then(|v| v.as_str()) {
                 atlas.merc_start_key = k.to_string();
@@ -818,189 +860,234 @@ fn merge_guide_overlay_into_atlas(
                 atlas.gemling_start_key = k.to_string();
             }
         }
+    }
 
-        // Priority 1: Non-ARC Community Guide Pack with tree.passives (or pobShareCode fallback) overlays cleanly onto the atlas
-        let mut used_overlay = false;
-        if let Some(pack) = active_guide {
-            if pack.id != BUNDLED_ARC_GUIDE_ID
-                && (!pack.tree.passives.is_empty() || !pack.pob_share_code.trim().is_empty())
-            {
-                // Lookup real ascendancy membership from the PoB2 tree atlas so custom guide node IDs
-                // like "asc_life_1" / "asc_altered_flesh" are accurately separated from main tree nodes!
-                let mut atlas_is_asc_by_key: HashMap<String, bool> = HashMap::new();
-                let mut atlas_is_asc_by_id: HashMap<String, bool> = HashMap::new();
-                for n in &atlas.nodes {
-                    let node_is_asc = !n.asc.trim().is_empty();
-                    atlas_is_asc_by_key.insert(n.key.clone(), node_is_asc);
-                    if !n.id.is_empty() {
-                        atlas_is_asc_by_id.insert(n.id.clone(), node_is_asc);
+    let valid_active_build = active_build.filter(|v| v["ok"].as_bool().unwrap_or(false));
+    let is_bundled_arc_guide = active_guide
+        .map(|p| p.id == BUNDLED_ARC_GUIDE_ID)
+        .unwrap_or(false);
+
+    // Priority 1: Non-ARC Community Guide Pack with tree.passives (or pobShareCode fallback) overlays cleanly onto the atlas
+    let mut used_overlay = false;
+    if let Some(pack) = active_guide {
+        if pack.id != BUNDLED_ARC_GUIDE_ID
+            && (!pack.tree.passives.is_empty() || !pack.pob_share_code.trim().is_empty())
+        {
+            // Lookup real ascendancy membership from the PoB2 tree atlas so custom guide node IDs
+            // like "asc_life_1" / "asc_altered_flesh" are accurately separated from main tree nodes!
+            let mut atlas_is_asc_by_key: HashMap<String, bool> = HashMap::new();
+            let mut atlas_is_asc_by_id: HashMap<String, bool> = HashMap::new();
+            for n in &atlas.nodes {
+                let node_is_asc = !n.asc.trim().is_empty();
+                atlas_is_asc_by_key.insert(n.key.clone(), node_is_asc);
+                if !n.id.is_empty() {
+                    atlas_is_asc_by_id.insert(n.id.clone(), node_is_asc);
+                }
+            }
+
+            atlas.build_name = pack.name.clone();
+            if let Some(ref anoint) = pack.tree.bis_anoint {
+                if !anoint.name.trim().is_empty() {
+                    atlas.bis_anoint = Some(json!({
+                        "name": anoint.name,
+                        "oils": anoint.oils
+                    }));
+                }
+            }
+            let mut main_ord: u32 = 0;
+            let mut ws1_ord: u32 = 0;
+            let mut ws2_ord: u32 = 0;
+            let mut asc_ord: u32 = 0;
+
+            if !pack.tree.passives.is_empty() {
+                for p in &pack.tree.passives {
+                    let id = p.id.trim();
+                    let is_asc = p
+                        .node_id
+                        .and_then(|nid| atlas_is_asc_by_key.get(&nid.to_string()).copied())
+                        .or_else(|| {
+                            if !id.is_empty() {
+                                atlas_is_asc_by_id.get(id).copied()
+                            } else {
+                                None
+                            }
+                        })
+                        .unwrap_or_else(|| {
+                            id.starts_with("Ascendancy")
+                                || id.starts_with("asc_")
+                                || id.starts_with("Asc_")
+                        });
+                    let ws = p.weapon_set as i64;
+                    let ord = if is_asc {
+                        asc_ord += 1;
+                        asc_ord
+                    } else if ws == 1 {
+                        ws1_ord += 1;
+                        ws1_ord
+                    } else if ws == 2 {
+                        ws2_ord += 1;
+                        ws2_ord
+                    } else {
+                        main_ord += 1;
+                        main_ord
+                    };
+                    let bval = json!({
+                        "isAsc": is_asc,
+                        "note": strip_build_markup(&p.note),
+                        "minLevel": p.min_level,
+                        "maxLevel": p.max_level,
+                        "weaponSet": ws,
+                        "order": ord
+                    });
+                    if let Some(nid) = p.node_id {
+                        build_by_key.insert(nid.to_string(), bval.clone());
+                    }
+                    if !id.is_empty() {
+                        build_by_id.insert(id.to_string(), bval);
                     }
                 }
+            } else {
+                let share_nodes =
+                    crate::pob::extract_nodes_from_share_code_sync(pack.pob_share_code.trim());
+                for nk in &share_nodes {
+                    let is_asc = atlas_is_asc_by_key.get(nk).copied().unwrap_or(false);
+                    let ord = if is_asc {
+                        asc_ord += 1;
+                        asc_ord
+                    } else {
+                        main_ord += 1;
+                        main_ord
+                    };
+                    let bval = json!({
+                        "isAsc": is_asc,
+                        "note": "",
+                        "minLevel": 1,
+                        "maxLevel": 100,
+                        "weaponSet": 0,
+                        "order": ord
+                    });
+                    build_by_key.insert(nk.clone(), bval);
+                }
+            }
 
-                atlas.build_name = pack.name.clone();
-                if let Some(ref anoint) = pack.tree.bis_anoint {
-                    if !anoint.name.trim().is_empty() {
-                        atlas.bis_anoint = Some(json!({
-                            "name": anoint.name,
-                            "oils": anoint.oils
-                        }));
+            if main_ord > 0 || asc_ord > 0 || ws1_ord > 0 || ws2_ord > 0 {
+                atlas.main_count = main_ord;
+                atlas.ws1_count = ws1_ord;
+                atlas.ws2_count = ws2_ord;
+                atlas.asc_count = asc_ord;
+                used_overlay = true;
+            }
+        }
+    }
+
+    // Priority 2: Active `.build` passives (only present when ARC profile or explicit custom_build_path is active)
+    if !used_overlay {
+        if let Some(ab) = valid_active_build {
+            if let Some(passives) = ab["passives"].as_array().filter(|a| !a.is_empty()) {
+                if let Some(bn) = ab["name"].as_str().filter(|s| !s.is_empty()) {
+                    atlas.build_name = bn.to_string();
+                } else if let Some(bn) = guide_val
+                    .as_ref()
+                    .and_then(|g| g.get("buildName").and_then(|v| v.as_str()))
+                {
+                    atlas.build_name = bn.to_string();
+                }
+                if is_bundled_arc_guide {
+                    if let Some(ref anoint) = active_guide.and_then(|p| p.tree.bis_anoint.as_ref())
+                    {
+                        if !anoint.name.trim().is_empty() {
+                            atlas.bis_anoint = Some(json!({
+                                "name": anoint.name,
+                                "oils": anoint.oils
+                            }));
+                        }
                     }
+                    if atlas.bis_anoint.is_none() {
+                        atlas.bis_anoint =
+                            guide_val.as_ref().and_then(|g| g.get("bisAnoint").cloned());
+                    }
+                } else {
+                    atlas.bis_anoint = guide_val.as_ref().and_then(|g| g.get("bisAnoint").cloned());
                 }
                 let mut main_ord: u32 = 0;
                 let mut ws1_ord: u32 = 0;
                 let mut ws2_ord: u32 = 0;
                 let mut asc_ord: u32 = 0;
-
-                if !pack.tree.passives.is_empty() {
-                    for p in &pack.tree.passives {
-                        let id = p.id.trim();
-                        let is_asc = p
-                            .node_id
-                            .and_then(|nid| atlas_is_asc_by_key.get(&nid.to_string()).copied())
-                            .or_else(|| {
-                                if !id.is_empty() {
-                                    atlas_is_asc_by_id.get(id).copied()
-                                } else {
-                                    None
-                                }
-                            })
-                            .unwrap_or_else(|| {
-                                id.starts_with("Ascendancy")
-                                    || id.starts_with("asc_")
-                                    || id.starts_with("Asc_")
-                            });
-                        let ws = p.weapon_set as i64;
-                        let ord = if is_asc {
-                            asc_ord += 1;
-                            asc_ord
-                        } else if ws == 1 {
-                            ws1_ord += 1;
-                            ws1_ord
-                        } else if ws == 2 {
-                            ws2_ord += 1;
-                            ws2_ord
-                        } else {
-                            main_ord += 1;
-                            main_ord
-                        };
-                        let bval = json!({
-                            "isAsc": is_asc,
-                            "note": strip_build_markup(&p.note),
-                            "minLevel": p.min_level,
-                            "maxLevel": p.max_level,
-                            "weaponSet": ws,
-                            "order": ord
-                        });
-                        if let Some(nid) = p.node_id {
-                            build_by_key.insert(nid.to_string(), bval.clone());
-                        }
-                        if !id.is_empty() {
-                            build_by_id.insert(id.to_string(), bval);
-                        }
+                for p in passives {
+                    let id = p["id"].as_str().unwrap_or("").trim();
+                    if id.is_empty() {
+                        continue;
                     }
-                } else {
-                    let share_nodes = crate::pob::extract_nodes_from_share_code_sync(pack.pob_share_code.trim());
-                    for nk in &share_nodes {
-                        let is_asc = atlas_is_asc_by_key.get(nk).copied().unwrap_or(false);
-                        let ord = if is_asc {
-                            asc_ord += 1;
-                            asc_ord
-                        } else {
-                            main_ord += 1;
-                            main_ord
-                        };
-                        let bval = json!({
-                            "isAsc": is_asc,
-                            "note": "",
-                            "minLevel": 1,
-                            "maxLevel": 100,
-                            "weaponSet": 0,
-                            "order": ord
-                        });
-                        build_by_key.insert(nk.clone(), bval);
-                    }
+                    let is_asc = id.starts_with("Ascendancy");
+                    let ws = p["weaponSet"].as_i64().unwrap_or(0);
+                    let ord = if is_asc {
+                        asc_ord += 1;
+                        asc_ord
+                    } else if ws == 1 {
+                        ws1_ord += 1;
+                        ws1_ord
+                    } else if ws == 2 {
+                        ws2_ord += 1;
+                        ws2_ord
+                    } else {
+                        main_ord += 1;
+                        main_ord
+                    };
+                    let bval = json!({
+                        "isAsc": is_asc,
+                        "note": strip_build_markup(p["text"].as_str().unwrap_or("")),
+                        "minLevel": p["minLevel"].as_i64().unwrap_or(1),
+                        "maxLevel": p["maxLevel"].as_i64().unwrap_or(100),
+                        "weaponSet": ws,
+                        "order": ord
+                    });
+                    build_by_id.insert(id.to_string(), bval);
                 }
-
-                if main_ord > 0 || asc_ord > 0 || ws1_ord > 0 || ws2_ord > 0 {
-                    atlas.main_count = main_ord;
-                    atlas.ws1_count = ws1_ord;
-                    atlas.ws2_count = ws2_ord;
-                    atlas.asc_count = asc_ord;
-                    used_overlay = true;
-                }
+                atlas.main_count = main_ord;
+                atlas.ws1_count = ws1_ord;
+                atlas.ws2_count = ws2_ord;
+                atlas.asc_count = asc_ord;
+                used_overlay = true;
             }
         }
+    }
 
-        // Priority 2: Prefer live active .build passives so edits to ARC_Overdrive_Unified_AutoLevel.build always reflect immediately!
-        if !used_overlay {
-            if let Some(ab) = active_build.filter(|v| v["ok"].as_bool().unwrap_or(false)) {
-                if let Some(passives) = ab["passives"].as_array().filter(|a| !a.is_empty()) {
-                    if let Some(bn) = ab["name"].as_str().filter(|s| !s.is_empty()) {
-                        atlas.build_name = bn.to_string();
-                    }
-                    let mut main_ord: u32 = 0;
-                    let mut ws1_ord: u32 = 0;
-                    let mut ws2_ord: u32 = 0;
-                    let mut asc_ord: u32 = 0;
-                    for p in passives {
-                        let id = p["id"].as_str().unwrap_or("").trim();
-                        if id.is_empty() {
-                            continue;
-                        }
-                        let is_asc = id.starts_with("Ascendancy");
-                        let ws = p["weaponSet"].as_i64().unwrap_or(0);
-                        let ord = if is_asc {
-                            asc_ord += 1;
-                            asc_ord
-                        } else if ws == 1 {
-                            ws1_ord += 1;
-                            ws1_ord
-                        } else if ws == 2 {
-                            ws2_ord += 1;
-                            ws2_ord
-                        } else {
-                            main_ord += 1;
-                            main_ord
-                        };
-                        let bval = json!({
-                            "isAsc": is_asc,
-                            "note": strip_build_markup(p["text"].as_str().unwrap_or("")),
-                            "minLevel": p["minLevel"].as_i64().unwrap_or(1),
-                            "maxLevel": p["maxLevel"].as_i64().unwrap_or(100),
-                            "weaponSet": ws,
-                            "order": ord
-                        });
-                        build_by_id.insert(id.to_string(), bval);
-                    }
-                    atlas.main_count = main_ord;
-                    atlas.ws1_count = ws1_ord;
-                    atlas.ws2_count = ws2_ord;
-                    atlas.asc_count = asc_ord;
-                    used_overlay = true;
-                }
+    // Priority 3: Static ARC poe2_build_tree.json overlay ONLY when bundled ARC guide is explicitly active!
+    if !used_overlay && is_bundled_arc_guide {
+        if let Some(ref guide) = guide_val {
+            if let Some(bn) = guide.get("buildName").and_then(|v| v.as_str()) {
+                atlas.build_name = bn.to_string();
             }
-        }
-
-        if !used_overlay {
+            atlas.main_count = guide.get("mainCount").and_then(|v| v.as_u64()).unwrap_or(101) as u32;
+            atlas.ws1_count = guide.get("ws1Count").and_then(|v| v.as_u64()).unwrap_or(19) as u32;
+            atlas.ws2_count = guide.get("ws2Count").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
+            atlas.asc_count = guide.get("ascCount").and_then(|v| v.as_u64()).unwrap_or(8) as u32;
+            atlas.bis_anoint = guide.get("bisAnoint").cloned();
             if let Some(nodes) = guide.get("nodes").and_then(|v| v.as_array()) {
                 for gn in nodes {
                     if let Some(bval) = gn.get("build").filter(|v| !v.is_null()) {
                         if let Some(k) = gn.get("key").and_then(|v| v.as_str()) {
                             build_by_key.insert(k.to_string(), bval.clone());
                         }
-                        if let Some(id) = gn.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty()) {
+                        if let Some(id) =
+                            gn.get("id").and_then(|v| v.as_str()).filter(|s| !s.is_empty())
+                        {
                             build_by_id.insert(id.to_string(), bval.clone());
                         }
                     }
                 }
             }
         }
-        for node in &mut atlas.nodes {
-            if let Some(bval) = build_by_key.get(&node.key).or_else(|| build_by_id.get(&node.id)) {
-                node.build = Some(bval.clone());
-            } else {
-                node.build = None;
-            }
+    }
+
+    for node in &mut atlas.nodes {
+        if let Some(bval) = build_by_key
+            .get(&node.key)
+            .or_else(|| build_by_id.get(&node.id))
+        {
+            node.build = Some(bval.clone());
+        } else {
+            node.build = None;
         }
     }
     atlas
@@ -1008,20 +1095,43 @@ fn merge_guide_overlay_into_atlas(
 
 async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
     let st = rt.pob_engine.status();
+    let active_guide = rt.active_guide_clone();
+    let is_arc_or_custom = rt.is_arc_merc_profile()
+        || rt
+            .config
+            .read()
+            .ok()
+            .and_then(|c| c.custom_build_path.clone())
+            .map(|s| !s.trim().is_empty())
+            .unwrap_or(false);
     if st.ready {
-        let active_build = load_active_build(&rt);
-        let active_guide = rt.active_guide_clone();
+        let active_build = if is_arc_or_custom {
+            let b = load_active_build(&rt);
+            b["ok"].as_bool().unwrap_or(false).then_some(b)
+        } else {
+            None
+        };
         let guide_sig = active_guide
             .as_ref()
             .map(|g| format!("{}:{}", g.id, g.tree.passives.len()))
             .unwrap_or_else(|| "none".to_string());
         let build_sig = format!(
-            "{}|{}|{}",
-            active_build["name"].as_str().unwrap_or(""),
-            active_build["totalPassives"].as_u64().unwrap_or(0),
+            "{}|{}|{}|{}",
+            active_build.is_some(),
+            active_build
+                .as_ref()
+                .and_then(|b| b["name"].as_str())
+                .unwrap_or(""),
+            active_build
+                .as_ref()
+                .and_then(|b| b["totalPassives"].as_u64())
+                .unwrap_or(0),
             guide_sig
         );
-        let cache_key = format!("{}|{}|{}|{}", st.bundle_path, st.pob_commit, st.reload_gen, build_sig);
+        let cache_key = format!(
+            "{}|{}|{}|{}",
+            st.bundle_path, st.pob_commit, st.reload_gen, build_sig
+        );
         if let Ok(guard) = rt.tree_atlas_cache.read() {
             if let Some((ref k, ref bytes)) = *guard {
                 if k == &cache_key {
@@ -1041,13 +1151,15 @@ async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
         let merged_res = tokio::task::spawn_blocking(move || {
             let atlas = rt_bg.pob_engine.export_tree_atlas(Duration::from_secs(12))?;
             if !atlas.ok || atlas.nodes.is_empty() {
-                return Err(atlas.error.unwrap_or_else(|| "Empty tree atlas".to_string()));
+                return Err(atlas
+                    .error
+                    .unwrap_or_else(|| "Empty tree atlas".to_string()));
             }
             let guide_bytes = load_static_guide_tree_bytes(&rt_bg);
             let merged = merge_guide_overlay_into_atlas(
                 atlas,
                 &guide_bytes,
-                Some(&active_build_bg),
+                active_build_bg.as_ref(),
                 active_guide_bg.as_ref(),
             );
             let mut val = serde_json::to_value(&merged).map_err(|e| e.to_string())?;
@@ -1069,7 +1181,10 @@ async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
             let shared_bytes = axum::body::Bytes::from(bytes);
             // Gate #1 Fix #6: Re-verify bundle key after spawn_blocking to avoid TOCTOU across hot-reloads
             let st_after = rt.pob_engine.status();
-            let after_key = format!("{}|{}|{}|{}", st_after.bundle_path, st_after.pob_commit, st_after.reload_gen, build_sig);
+            let after_key = format!(
+                "{}|{}|{}|{}",
+                st_after.bundle_path, st_after.pob_commit, st_after.reload_gen, build_sig
+            );
             if st_after.ready && after_key == cache_key {
                 if let Ok(mut guard) = rt.tree_atlas_cache.write() {
                     *guard = Some((cache_key, shared_bytes.clone()));
@@ -1084,14 +1199,69 @@ async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
         }
     }
 
-    // Fast fallback (<5ms) while PoB2 engine finishes initial 3s warm boot
-    let fallback = load_static_guide_tree_bytes(&rt);
+    // Fast fallback (<5ms) while PoB2 engine finishes initial 3s warm boot — strip ARC build overlay when not on ARC!
+    let mut fallback = load_static_guide_tree_bytes(&rt);
+    if !is_arc_or_custom
+        && active_guide.as_ref().map(|g| g.id.as_str()) != Some(BUNDLED_ARC_GUIDE_ID)
+    {
+        if let Ok(mut v) = serde_json::from_slice::<Value>(&fallback) {
+            if let Some(obj) = v.as_object_mut() {
+                obj.insert("buildName".to_string(), json!(""));
+                obj.insert("mainCount".to_string(), json!(0));
+                obj.insert("ws1Count".to_string(), json!(0));
+                obj.insert("ws2Count".to_string(), json!(0));
+                obj.insert("ascCount".to_string(), json!(0));
+                obj.remove("bisAnoint");
+                if let Some(nodes) = obj.get_mut("nodes").and_then(|n| n.as_array_mut()) {
+                    for n in nodes {
+                        if let Some(no) = n.as_object_mut() {
+                            no.remove("build");
+                        }
+                    }
+                }
+            }
+            if let Ok(cleaned) = serde_json::to_vec(&v) {
+                fallback = cleaned;
+            }
+        }
+    }
     (
         StatusCode::OK,
         [(header::CONTENT_TYPE, "application/json; charset=utf-8")],
         fallback,
     )
         .into_response()
+}
+
+/// Clears bundled ARC Overdrive guide/profile when switching to or importing a non-Mercenary character.
+fn invalidate_arc_guide_on_non_merc_class(rt: &AppRuntime, class_or_asc: &str) {
+    let trimmed = class_or_asc.trim();
+    if trimmed.is_empty() || is_merc_family_class(trimmed) {
+        return;
+    }
+    let mut cleared = false;
+    if let Ok(mut cfg) = rt.config.write() {
+        if cfg.active_guide_id.as_deref() == Some(BUNDLED_ARC_GUIDE_ID) {
+            cfg.active_guide_id = None;
+            cleared = true;
+        }
+        if cfg
+            .active_profile
+            .as_deref()
+            .map(|p| p.eq_ignore_ascii_case("arc_v2_merc"))
+            .unwrap_or(false)
+        {
+            cfg.active_profile = None;
+            cleared = true;
+        }
+    }
+    if cleared {
+        rt.save_config();
+        rt.reload_active_guide();
+        if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+            *tc = None;
+        }
+    }
 }
 
 /// Shared PoB2 share-code / URL / XML import pipeline (used by `/api/pob-import`, file picker & local watcher).
@@ -1146,6 +1316,7 @@ pub async fn apply_pob_import_code(
             }
         }
 
+        let mut imported_class_for_guard = String::new();
         if let Ok(mut live) = rt.live.write() {
             // v7.0.7: Atomically replace character passive/class/level state on PoB2 import so stale
             // allocated_node_ids from prior sessions NEVER leak ghost nodes into the freshly imported tree!
@@ -1175,6 +1346,7 @@ pub async fn apply_pob_import_code(
                 } else {
                     live.character.class.clone()
                 };
+                imported_class_for_guard = next_cls.clone();
                 let same_char_class = !prev_class_lo.is_empty()
                     && (prev_class_lo == next_cls.to_ascii_lowercase()
                         || prev_class_lo == sheet.class_name.trim().to_ascii_lowercase());
@@ -1195,6 +1367,7 @@ pub async fn apply_pob_import_code(
                 } else {
                     live.character.class.clone()
                 };
+                imported_class_for_guard = next_cls.clone();
                 let same_char_class = !prev_class_lo.is_empty()
                     && (prev_class_lo == next_cls.to_ascii_lowercase()
                         || prev_class_lo == imp_cls.to_ascii_lowercase());
@@ -1215,6 +1388,7 @@ pub async fn apply_pob_import_code(
                 live.pob_calc = Some(sheet);
             }
         }
+        invalidate_arc_guide_on_non_merc_class(rt, &imported_class_for_guard);
         if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
             *cand = None;
         }
@@ -1284,7 +1458,7 @@ pub async fn apply_character_json_import(
     let class_name = val
         .get("className")
         .and_then(|v| v.as_str())
-        .unwrap_or("Mercenary")
+        .unwrap_or("")
         .trim()
         .to_string();
     let asc_name = val
@@ -1427,6 +1601,14 @@ pub async fn apply_character_json_import(
             live.pob_calc = Some(sheet);
         }
     }
+    invalidate_arc_guide_on_non_merc_class(
+        rt,
+        if !asc_name.is_empty() {
+            &asc_name
+        } else {
+            &class_name
+        },
+    );
     rt.fresh_skill_scan.store(false, Ordering::Relaxed);
     if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
         *cand = None;
@@ -1661,8 +1843,35 @@ fn build_hud_sweep_payload(
     scan_mode: bool,
     sheet_opt: Option<&crate::pob_engine::PobCharacterSheet>,
 ) -> Value {
-    const SWEEP_DEFS: &[(&str, &str, &[&str])] = &[
-        ("Weapon 1", "Wep", &["weapon", "weapon 1", "weapon1", "mainhand"]),
+    let live_snap = rt.live.read().ok().map(|l| l.clone());
+    let has_offhand_equipped = live_snap
+        .as_ref()
+        .map(|l| {
+            l.equipped_gear.keys().any(|k| {
+                let kl = k.trim().to_ascii_lowercase();
+                matches!(
+                    kl.as_str(),
+                    "weapon2" | "weapon 2" | "offhand" | "shield" | "quiver" | "focus" | "buckler"
+                )
+            })
+        })
+        .unwrap_or(false)
+        || sheet_opt
+            .map(|s| s.equipped_slots.contains_key("Weapon 2"))
+            .unwrap_or(false);
+    let weapon_2_locked = sheet_opt.map(|s| s.weapon_2_locked).unwrap_or(false);
+    let show_weapon_2 = !weapon_2_locked || has_offhand_equipped;
+
+    let mut sweep_defs: Vec<(&str, &str, &[&str])> = Vec::with_capacity(11);
+    sweep_defs.push(("Weapon 1", "Wep", &["weapon", "weapon 1", "weapon1", "mainhand"]));
+    if show_weapon_2 {
+        sweep_defs.push((
+            "Weapon 2",
+            "Off",
+            &["weapon2", "weapon 2", "offhand", "shield", "quiver", "focus", "buckler"],
+        ));
+    }
+    sweep_defs.extend_from_slice(&[
         ("Helmet", "Helm", &["helm", "helmet"]),
         ("Body Armour", "Body", &["bodyarmour", "body armour", "body", "chest"]),
         ("Gloves", "Glov", &["gloves", "glov"]),
@@ -1672,11 +1881,10 @@ fn build_hud_sweep_payload(
         ("Ring 2", "R2", &["ring2", "ring 2", "r2"]),
         ("Belt", "Belt", &["belt"]),
         ("Jewel 1", "Jwl", &["jewel1", "jewel 1", "jewel", "jewels", "jwl"]),
-    ];
+    ]);
 
-    let live_snap = rt.live.read().ok().map(|l| l.clone());
-    let mut slots_out = Vec::with_capacity(SWEEP_DEFS.len());
-    for &(canon_key, label, aliases) in SWEEP_DEFS {
+    let mut slots_out = Vec::with_capacity(sweep_defs.len());
+    for &(canon_key, label, aliases) in &sweep_defs {
         let mut found_name: Option<String> = None;
         if let Some(ref live) = live_snap {
             for (k, v) in &live.equipped_gear {
@@ -1699,7 +1907,10 @@ fn build_hud_sweep_payload(
                     break;
                 }
             }
-            if found_name.is_none() && canon_key == "Weapon 1" {
+            if found_name.is_none()
+                && canon_key == "Weapon 1"
+                && is_merc_family_class(&live.character.class)
+            {
                 if let Some(ref xb) = live.equipped_xbow {
                     let nm = xb
                         .get("name")
@@ -2549,7 +2760,8 @@ async fn api_calc_compare(
     State(rt): State<SharedRuntime>,
     Json(body): Json<CalcCompareBody>,
 ) -> Json<Value> {
-    if body.raw_text.trim().is_empty() {
+    let cleaned_raw = strip_unusable_warning(&body.raw_text);
+    if cleaned_raw.trim().is_empty() {
         return Json(json!({ "ok": false, "error": "Empty item text" }));
     }
     let st = rt.pob_engine.status();
@@ -2565,10 +2777,10 @@ async fn api_calc_compare(
     let league = current_league(&rt);
     let rt_bg = rt.clone();
     let league_bg = league.clone();
-    let raw_for_price = body.raw_text.clone();
+    let raw_for_price = cleaned_raw.clone();
     let mirror_to_inspector = body.mirror_to_inspector;
     let req = PobItemCompareRequest {
-        raw_text: body.raw_text,
+        raw_text: cleaned_raw,
         slot_name: body.slot_name,
         simulate_fair_sockets: body.simulate_fair_sockets.unwrap_or(true),
     };
@@ -2777,7 +2989,8 @@ async fn api_calc_craft_analysis(
     State(rt): State<SharedRuntime>,
     Json(body): Json<CalcCraftAnalysisBody>,
 ) -> Json<Value> {
-    if body.raw_text.trim().is_empty() {
+    let cleaned_raw = strip_unusable_warning(&body.raw_text);
+    if cleaned_raw.trim().is_empty() {
         return Json(json!({ "ok": false, "error": "Empty item text" }));
     }
     let st = rt.pob_engine.status();
@@ -2802,7 +3015,7 @@ async fn api_calc_craft_analysis(
     };
 
     let req = PobCraftAnalysisRequest {
-        raw_text: body.raw_text,
+        raw_text: cleaned_raw,
         slot_name: body.slot_name,
         mode,
     };
@@ -2938,7 +3151,8 @@ async fn api_calc_craft_preview(
     State(rt): State<SharedRuntime>,
     Json(body): Json<CalcCraftPreviewBody>,
 ) -> Json<Value> {
-    if body.raw_text.trim().is_empty() {
+    let cleaned_raw = strip_unusable_warning(&body.raw_text);
+    if cleaned_raw.trim().is_empty() {
         return Json(json!({ "ok": false, "error": "Empty item text" }));
     }
     if body.mod_id.trim().is_empty() && body.mod_text.trim().is_empty() {
@@ -2955,7 +3169,7 @@ async fn api_calc_craft_preview(
     }
 
     let req = PobCraftPreviewRequest {
-        raw_text: body.raw_text,
+        raw_text: cleaned_raw,
         slot_name: body.slot_name,
         mod_id: body.mod_id,
         mod_text: body.mod_text,
@@ -3309,22 +3523,43 @@ fn extract_raw_item_mod_lines(item_raw: &str) -> Vec<String> {
             || first_lo.starts_with("quality")
             || first_lo.starts_with("physical damage")
             || first_lo.starts_with("elemental damage")
+            || first_lo.starts_with("chaos damage:")
+            || first_lo.starts_with("fire damage:")
+            || first_lo.starts_with("cold damage:")
+            || first_lo.starts_with("lightning damage:")
             || first_lo.starts_with("critical hit")
             || first_lo.starts_with("attacks per second")
             || first_lo.starts_with("reload time")
             || first_lo.starts_with("armour:")
             || first_lo.starts_with("evasion")
             || first_lo.starts_with("energy shield:")
+            || first_lo.starts_with("runic ward:")
             || first_lo.starts_with("block chance:")
+            || first_lo.starts_with("chance to block:")
+            || first_lo.starts_with("charm slots:")
+            || first_lo.starts_with("talisman tier:")
             || first_lo.starts_with("spirit:")
+            || first_lo.starts_with("bonded:")
+            || first_lo.starts_with("desecrated prefix")
+            || first_lo.starts_with("desecrated suffix")
             || first_lo == "corrupted"
+            || first_lo == "twice corrupted"
+            || first_lo == "sanctified"
+            || first_lo == "mirrored"
             || first_lo == "unidentified"
         {
             continue;
         }
         for l in lines {
-            if l.eq_ignore_ascii_case("corrupted")
-                || l.eq_ignore_ascii_case("mirrored")
+            let l_lo = l.to_ascii_lowercase();
+            if l_lo == "corrupted"
+                || l_lo == "twice corrupted"
+                || l_lo == "sanctified"
+                || l_lo == "mirrored"
+                || l_lo.starts_with("desecrated prefix")
+                || l_lo.starts_with("desecrated suffix")
+                || l_lo.starts_with("talisman tier:")
+                || l_lo.starts_with("bonded:")
                 || l.starts_with("Note:")
                 || l.starts_with("Place into")
             {
@@ -3350,12 +3585,23 @@ fn match_wanted_mods_on_lines(
     let mut matched_labels: Vec<String> = Vec::new();
 
     for line in mod_lines {
-        let clean = line
-            .trim_end_matches("(implicit)")
-            .trim_end_matches("(fractured)")
-            .trim_end_matches("(crafted)")
-            .trim_end_matches("(desecrated)")
-            .trim();
+        let mut clean = line.trim();
+        loop {
+            let next = clean
+                .trim_end_matches("(implicit)")
+                .trim_end_matches("(fractured)")
+                .trim_end_matches("(crafted)")
+                .trim_end_matches("(desecrated)")
+                .trim_end_matches("(rune)")
+                .trim_end_matches("(enchant)")
+                .trim_end_matches("(mutated)")
+                .trim_end_matches("(augmented)")
+                .trim();
+            if next.len() == clean.len() {
+                break;
+            }
+            clean = next;
+        }
         let clean_lo = clean.to_ascii_lowercase();
         for wm in wanted_mods {
             if matched_ids.contains(&wm.stat_id) {
@@ -3590,8 +3836,8 @@ fn normalize_market_slot(raw: Option<&str>) -> Result<String, String> {
     }
     let normalized = match s.to_ascii_lowercase().as_str() {
         "weapon 1" | "weapon1" | "weapon" | "mainhand" | "crossbow" | "bow" | "staff" | "wand"
-        | "quarterstaff" | "spear" | "mace" | "sword" | "axe" | "flail" | "dagger" | "claw"
-        | "talisman" => "Weapon 1",
+        | "quarterstaff" | "warstaff" | "spear" | "mace" | "sword" | "axe" | "flail" | "dagger"
+        | "claw" | "talisman" | "trap" => "Weapon 1",
         "weapon 2" | "weapon2" | "offhand" | "shield" | "quiver" | "focus" | "sceptre"
         | "buckler" => "Weapon 2",
         "helmet" | "helm" | "head" => "Helmet",
@@ -3608,16 +3854,39 @@ fn normalize_market_slot(raw: Option<&str>) -> Result<String, String> {
     Ok(normalized.to_string())
 }
 
-/// Checks whether a candidate fits the character's current attributes, Spirit, and offhand setup.
-/// Intentionally does NOT fail on `"Requires Level X"` so `"Lvl + 3"` / `"Lvl + 5"` upcoming scans
-/// work cleanly while `Require Stat/Spirit Fit` is enabled (level cap is enforced by `max_req_level`).
-fn is_market_fit_ok(warnings: &[String]) -> bool {
-    for w in warnings {
+/// Checks whether a candidate fits the character's attributes, Spirit, resist cap, main skill,
+/// offhand setup, and (when `!allow_upcoming_level`) character level requirement using structured
+/// PoB2 `PobSlotDelta` blocker flags plus fallback warning string checks.
+fn is_market_fit_ok(delta: &PobSlotDelta, allow_upcoming_level: bool) -> bool {
+    if delta.has_attr_blocker
+        || delta.has_spirit_blocker
+        || delta.breaks_resist_cap
+        || delta.unequips_offhand
+        || delta.disables_main_skill
+    {
+        return false;
+    }
+    if !allow_upcoming_level && delta.has_level_blocker {
+        return false;
+    }
+    if delta.verdict.eq_ignore_ascii_case("BLOCKED")
+        && !(allow_upcoming_level && delta.has_level_blocker)
+    {
+        return false;
+    }
+    for w in &delta.warnings {
         let lo = w.to_ascii_lowercase();
         if lo.starts_with("short -")
             || lo.contains("spirit shortfall")
             || lo.contains("drops spirit")
             || lo.contains("unequips")
+            || lo.contains("disables")
+            || lo.contains("breaks resist")
+            || (lo.contains("breaks ") && lo.contains("resistance"))
+            || lo.contains("limited to 1")
+            || lo.contains("cannot survive")
+            || lo.contains("cannot equip")
+            || (!allow_upcoming_level && lo.contains("requires level"))
         {
             return false;
         }
@@ -3677,7 +3946,11 @@ fn rank_market_upgrade_candidates(
             }
         }
 
-        let fit_ok = is_market_fit_ok(&delta.warnings);
+        let allow_upcoming_level = opts
+            .max_req_level
+            .map(|m| m > opts.char_level)
+            .unwrap_or(false);
+        let fit_ok = is_market_fit_ok(delta, allow_upcoming_level);
         if opts.require_fit && !fit_ok {
             filtered_out += 1;
             continue;
@@ -4749,10 +5022,9 @@ fn sanitize_skill_groups(groups: Vec<PobSkillGroupInput>) -> Vec<PobSkillGroupIn
             if g.gems.is_empty() {
                 None
             } else if g.gems.len() == 1
-                && (g.gems[0].name.eq_ignore_ascii_case("Crossbow Shot")
-                    || g.gems[0].name.eq_ignore_ascii_case("Default Attack"))
+                && crate::pob::is_trivial_default_attack_name(&g.gems[0].name)
             {
-                // v5.2.1: never persist PoB2's weapon-granted implicit skills as editable user skill groups
+                // v5.2.1 / v7.2.0: never persist PoB2's weapon-granted default attacks as editable user skill groups
                 None
             } else {
                 Some(g)
@@ -5684,10 +5956,10 @@ pub fn detect_equippable_slot_class(raw: &str) -> Option<&'static str> {
     }
 
     match ic.as_str() {
-        "crossbows" | "bows" | "staves" | "quarterstaves" | "wands" | "sceptres"
+        "crossbows" | "bows" | "staves" | "quarterstaves" | "warstaves" | "wands" | "sceptres"
         | "one hand swords" | "two hand swords" | "one hand maces" | "two hand maces"
         | "one hand axes" | "two hand axes" | "daggers" | "claws" | "spears" | "flails"
-        | "talismans" => Some("Weapon"),
+        | "talismans" | "traps" => Some("Weapon"),
         "shields" | "crest shields" | "tower shields" | "targes" | "bucklers" | "foci"
         | "focus" | "quivers" => Some("Weapon2"),
         "helmets" => Some("Helm"),
@@ -5708,12 +5980,24 @@ pub fn detect_equippable_slot_class(raw: &str) -> Option<&'static str> {
         }
         "charms" => Some("Charms"),
         "jewels" => Some("Jewels"),
+        "transcendent limbs" | "transcendent limb" | "transcendent arms" | "transcendent arm"
+        | "transcendent legs" | "transcendent leg" => {
+            let name_lo = meta.name.to_ascii_lowercase();
+            let base_lo = meta.base.to_ascii_lowercase();
+            if ic.contains("leg") || name_lo.contains("leg") || base_lo.contains("leg") {
+                Some("Legs")
+            } else {
+                Some("Arms")
+            }
+        }
+        "prospero's coins" | "prospero's coin" | "assassin coins" | "assassin coin" => Some("Coins"),
         _ => None,
     }
 }
 
 /// Maps any UI, PoB2, or Item Class slot name into canonical `live.equipped_gear` storage keys
-/// (`Weapon`, `Weapon2`, `Helm`, `BodyArmour`, `Gloves`, `Boots`, `Amulet`, `Ring1..3`, `Belt`, `Flask1..2`, `Charm1..3`, `Jewel1..`).
+/// (`Weapon`, `Weapon2`, `Helm`, `BodyArmour`, `Gloves`, `Boots`, `Amulet`, `Ring1..3`, `Belt`,
+/// `Flask1..2`, `Charm1..6`, `Arm1..2`, `Leg1..2`, `Prospero's Coin 1..2`, `Jewel1..N`).
 pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
     let trimmed = slot_or_class.trim();
     if trimmed.is_empty() {
@@ -5722,10 +6006,11 @@ pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
     let lo = trimmed.to_ascii_lowercase();
     let mapped = match lo.as_str() {
         "weapon" | "weapon 1" | "weapon1" | "mainhand" | "crossbow" | "crossbows" | "bows"
-        | "bow" | "staves" | "staff" | "quarterstaves" | "quarterstaff" | "wands" | "wand"
-        | "sceptres" | "sceptre" | "one hand swords" | "two hand swords" | "one hand maces"
-        | "two hand maces" | "one hand axes" | "two hand axes" | "daggers" | "claws"
-        | "spears" | "flails" | "talismans" => "Weapon",
+        | "bow" | "staves" | "staff" | "quarterstaves" | "quarterstaff" | "warstaves"
+        | "warstaff" | "wands" | "wand" | "sceptres" | "sceptre" | "one hand swords"
+        | "two hand swords" | "one hand maces" | "two hand maces" | "one hand axes"
+        | "two hand axes" | "daggers" | "claws" | "spears" | "flails" | "talismans"
+        | "talisman" | "traps" | "trap" => "Weapon",
         "weapon2" | "weapon 2" | "offhand" | "shield" | "shields" | "crest shields"
         | "tower shields" | "targes" | "buckler" | "bucklers" | "focus" | "foci" | "quiver"
         | "quivers" => "Weapon2",
@@ -5743,15 +6028,30 @@ pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
         "charm1" | "charm 1" | "charm" | "charms" => "Charm1",
         "charm2" | "charm 2" => "Charm2",
         "charm3" | "charm 3" => "Charm3",
-        "jewel1" | "jewel 1" | "jewel" | "jewels" => "Jewel1",
-        "jewel2" | "jewel 2" => "Jewel2",
-        "jewel3" | "jewel 3" => "Jewel3",
-        "jewel4" | "jewel 4" => "Jewel4",
+        "charm4" | "charm 4" => "Charm4",
+        "charm5" | "charm 5" => "Charm5",
+        "charm6" | "charm 6" => "Charm6",
+        "arm1" | "arm 1" | "arm" | "transcendent arm" | "transcendent arms" => "Arm1",
+        "arm2" | "arm 2" => "Arm2",
+        "leg1" | "leg 1" | "leg" | "transcendent leg" | "transcendent legs" => "Leg1",
+        "leg2" | "leg 2" => "Leg2",
+        "prospero's coin" | "prospero's coin 1" | "prosperos coin 1" | "prosperoscoin1"
+        | "coin1" | "coin 1" => "Prospero's Coin 1",
+        "prospero's coin 2" | "prosperos coin 2" | "prosperoscoin2" | "coin2" | "coin 2" => {
+            "Prospero's Coin 2"
+        }
+        "jewel" | "jewels" => "Jewel1",
         _ => {
-            if lo.starts_with("jewel")
-                || lo.starts_with("weapon 1 swap")
-                || lo.starts_with("weapon 2 swap")
-            {
+            if let Some(rest) = lo.strip_prefix("jewel") {
+                let num_str = rest.trim();
+                if let Ok(n) = num_str.parse::<u32>() {
+                    if (1..=20).contains(&n) {
+                        return Some(format!("Jewel{n}"));
+                    }
+                }
+                return Some(trimmed.to_string());
+            }
+            if lo.starts_with("weapon 1 swap") || lo.starts_with("weapon 2 swap") {
                 return Some(trimmed.to_string());
             }
             return None;
@@ -5760,8 +6060,8 @@ pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
     Some(mapped.to_string())
 }
 
-fn slot_aliases_for_canonical(canon: &str) -> &'static [&'static str] {
-    match canon {
+fn slot_aliases_for_canonical(canon: &str) -> Vec<String> {
+    let static_aliases: &[&str] = match canon {
         "Weapon" => &["weapon", "weapon 1", "weapon1", "mainhand"],
         "Weapon2" => &["weapon2", "weapon 2", "offhand"],
         "Helm" => &["helm", "helmet"],
@@ -5778,19 +6078,88 @@ fn slot_aliases_for_canonical(canon: &str) -> &'static [&'static str] {
         "Charm1" => &["charm1", "charm 1", "charm", "charms"],
         "Charm2" => &["charm2", "charm 2"],
         "Charm3" => &["charm3", "charm 3"],
+        "Charm4" => &["charm4", "charm 4"],
+        "Charm5" => &["charm5", "charm 5"],
+        "Charm6" => &["charm6", "charm 6"],
+        "Arm1" => &["arm1", "arm 1", "arm", "transcendent arm"],
+        "Arm2" => &["arm2", "arm 2"],
+        "Leg1" => &["leg1", "leg 1", "leg", "transcendent leg"],
+        "Leg2" => &["leg2", "leg 2"],
+        "Prospero's Coin 1" => &[
+            "prospero's coin 1",
+            "prospero's coin",
+            "prosperos coin 1",
+            "prosperoscoin1",
+            "coin1",
+            "coin 1",
+        ],
+        "Prospero's Coin 2" => &[
+            "prospero's coin 2",
+            "prosperos coin 2",
+            "prosperoscoin2",
+            "coin2",
+            "coin 2",
+        ],
         "Jewel1" => &["jewel1", "jewel 1", "jewel", "jewels"],
-        "Jewel2" => &["jewel2", "jewel 2"],
-        "Jewel3" => &["jewel3", "jewel 3"],
-        "Jewel4" => &["jewel4", "jewel 4"],
         _ => &[],
+    };
+    if !static_aliases.is_empty() {
+        return static_aliases.iter().map(|s| (*s).to_string()).collect();
     }
+    if let Some(rest) = canon.strip_prefix("Jewel") {
+        if let Ok(n) = rest.parse::<u32>() {
+            return vec![format!("jewel{n}"), format!("jewel {n}")];
+        }
+    }
+    Vec::new()
 }
 
 fn has_gear_slot(gear: &HashMap<String, Value>, canon: &str) -> bool {
     let aliases = slot_aliases_for_canonical(canon);
     gear.keys().any(|k| {
         let kl = k.trim().to_ascii_lowercase();
-        kl == canon.to_ascii_lowercase() || aliases.iter().any(|a| *a == kl)
+        kl == canon.to_ascii_lowercase() || aliases.iter().any(|a| a == &kl)
+    })
+}
+
+fn classify_2h_weapon_item_class(item_class_lo: &str) -> (bool, bool, bool, bool, bool) {
+    // Returns `(is_2h, is_bow, is_staff, is_talisman, is_2h_martial)`
+    match item_class_lo.trim() {
+        "bows" | "bow" => (true, true, false, false, false),
+        "staves" | "staff" => (true, false, true, false, false),
+        "talismans" | "talisman" => (true, false, false, true, false),
+        "two hand maces" | "two hand mace" | "two hand swords" | "two hand sword"
+        | "two hand axes" | "two hand axe" => (true, false, false, false, true),
+        "crossbows" | "crossbow" | "quarterstaves" | "quarterstaff"
+        | "warstaves" | "warstaff" | "traps" | "trap"
+        | "fishing rods" | "fishing rod" => (true, false, false, false, false),
+        _ => (false, false, false, false, false),
+    }
+}
+
+fn equipped_offhand_info(gear: &HashMap<String, Value>) -> Option<(String, String, String)> {
+    let aliases = slot_aliases_for_canonical("Weapon2");
+    gear.iter().find_map(|(k, v)| {
+        let kl = k.trim().to_ascii_lowercase();
+        if kl != "weapon2" && !aliases.iter().any(|a| a == &kl) {
+            return None;
+        }
+        let ic = v
+            .get("itemClass")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let base = v
+            .get("base")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        let raw = v
+            .get("raw")
+            .and_then(|x| x.as_str())
+            .unwrap_or("")
+            .to_ascii_lowercase();
+        Some((ic, base, raw))
     })
 }
 
@@ -5848,34 +6217,79 @@ pub fn equip_gear_sync(
                 }
             }
             "Charms" => {
-                if !has_gear_slot(&live.equipped_gear, "Charm1") {
-                    "Charm1".to_string()
-                } else if !has_gear_slot(&live.equipped_gear, "Charm2") {
-                    "Charm2".to_string()
-                } else if !has_gear_slot(&live.equipped_gear, "Charm3") {
-                    "Charm3".to_string()
-                } else if is_sweep {
-                    let idx = rt.sweep_charm_cursor.fetch_add(1, Ordering::Relaxed) % 3;
-                    format!("Charm{}", idx + 1)
+                // Support Charm 1..6 dynamically based on active unlocked Charm slots (default 3)
+                let charm_cap = live
+                    .pob_calc
+                    .as_ref()
+                    .map(|s| {
+                        s.active_slots
+                            .iter()
+                            .filter(|sl| sl.starts_with("Charm "))
+                            .count()
+                            .clamp(3, 6)
+                    })
+                    .unwrap_or(3);
+                let mut chosen: Option<String> = None;
+                for n in 1..=charm_cap {
+                    let cand = format!("Charm{n}");
+                    if !has_gear_slot(&live.equipped_gear, &cand) {
+                        chosen = Some(cand);
+                        break;
+                    }
+                }
+                chosen.unwrap_or_else(|| {
+                    if is_sweep {
+                        let idx = rt.sweep_charm_cursor.fetch_add(1, Ordering::Relaxed) % charm_cap;
+                        format!("Charm{}", idx + 1)
+                    } else {
+                        "Charm1".to_string()
+                    }
+                })
+            }
+            "Arms" => {
+                if !has_gear_slot(&live.equipped_gear, "Arm1") {
+                    "Arm1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Arm2") {
+                    "Arm2".to_string()
                 } else {
-                    "Charm1".to_string()
+                    "Arm1".to_string()
+                }
+            }
+            "Legs" => {
+                if !has_gear_slot(&live.equipped_gear, "Leg1") {
+                    "Leg1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Leg2") {
+                    "Leg2".to_string()
+                } else {
+                    "Leg1".to_string()
+                }
+            }
+            "Coins" => {
+                if !has_gear_slot(&live.equipped_gear, "Prospero's Coin 1") {
+                    "Prospero's Coin 1".to_string()
+                } else if !has_gear_slot(&live.equipped_gear, "Prospero's Coin 2") {
+                    "Prospero's Coin 2".to_string()
+                } else {
+                    "Prospero's Coin 1".to_string()
                 }
             }
             "Jewels" => {
-                if !has_gear_slot(&live.equipped_gear, "Jewel1") {
-                    "Jewel1".to_string()
-                } else if !has_gear_slot(&live.equipped_gear, "Jewel2") {
-                    "Jewel2".to_string()
-                } else if !has_gear_slot(&live.equipped_gear, "Jewel3") {
-                    "Jewel3".to_string()
-                } else if !has_gear_slot(&live.equipped_gear, "Jewel4") {
-                    "Jewel4".to_string()
-                } else if is_sweep {
-                    let idx = rt.sweep_jewel_cursor.fetch_add(1, Ordering::Relaxed) % 4;
-                    format!("Jewel{}", idx + 1)
-                } else {
-                    "Jewel1".to_string()
+                let mut chosen: Option<String> = None;
+                for n in 1..=4 {
+                    let cand = format!("Jewel{n}");
+                    if !has_gear_slot(&live.equipped_gear, &cand) {
+                        chosen = Some(cand);
+                        break;
+                    }
                 }
+                chosen.unwrap_or_else(|| {
+                    if is_sweep {
+                        let idx = rt.sweep_jewel_cursor.fetch_add(1, Ordering::Relaxed) % 4;
+                        format!("Jewel{}", idx + 1)
+                    } else {
+                        "Jewel1".to_string()
+                    }
+                })
             }
             other => other.to_string(),
         }
@@ -5890,7 +6304,7 @@ pub fn equip_gear_sync(
         .keys()
         .filter(|k| {
             let kl = k.trim().to_ascii_lowercase();
-            kl == target_slot.to_ascii_lowercase() || aliases.iter().any(|a| *a == kl)
+            kl == target_slot.to_ascii_lowercase() || aliases.iter().any(|a| a == &kl)
         })
         .cloned()
         .collect();
@@ -5928,10 +6342,92 @@ pub fn equip_gear_sync(
             "equippedAt": Utc::now().to_rfc3339(),
         });
         if target_slot == "Weapon" {
-            if meta.item_class.to_ascii_lowercase().contains("crossbow") {
+            let ic_lo = meta.item_class.to_ascii_lowercase();
+            if ic_lo.contains("crossbow") {
                 live.equipped_xbow = Some(entry.clone());
             } else {
                 live.equipped_xbow = None;
+            }
+            // P2-3 + Pass-3: When equipping a 2H weapon into Weapon 1, preserve valid PoE 2 offhand pairings:
+            // Bow + Quiver always, plus keystone-unlocked offhands when `!weapon_2_locked`
+            // (Staves + Focus, Talismans + Sceptre, Bows + Wand, 2H Martial + Shield/Buckler/Focus/Sceptre/1H/2H).
+            let (is_2h, is_bow, is_staff, is_talisman, is_2h_martial) =
+                classify_2h_weapon_item_class(&ic_lo);
+            if is_2h {
+                let sheet_ref = rt.pob_engine.cached_sheet();
+                let sheet_opt = sheet_ref.as_ref().or(live.pob_calc.as_ref());
+                let weapon_2_unlocked = sheet_opt.map(|s| !s.weapon_2_locked).unwrap_or(false);
+                let keep_offhand = if let Some((off_ic, off_base, off_raw)) =
+                    equipped_offhand_info(&live.equipped_gear)
+                {
+                    let off_is_quiver = off_ic.contains("quiver")
+                        || off_base.contains("quiver")
+                        || off_raw.contains("item class: quivers");
+                    let off_is_focus = off_ic.contains("foci")
+                        || off_ic.contains("focus")
+                        || off_raw.contains("item class: foci");
+                    let off_is_sceptre = off_ic.contains("sceptre")
+                        || off_raw.contains("item class: sceptres");
+                    let off_is_wand =
+                        off_ic.contains("wand") || off_raw.contains("item class: wands");
+                    let off_is_shield_or_buckler = off_ic.contains("shield")
+                        || off_ic.contains("buckler")
+                        || off_ic.contains("targe")
+                        || off_raw.contains("item class: crest shields")
+                        || off_raw.contains("item class: tower shields")
+                        || off_raw.contains("item class: targes")
+                        || off_raw.contains("item class: bucklers")
+                        || off_raw.contains("item class: shields");
+                    let off_is_1h_weapon = off_ic.starts_with("one hand ")
+                        || off_ic.contains("dagger")
+                        || off_ic.contains("claw")
+                        || off_ic.contains("flail")
+                        || off_is_wand
+                        || off_raw.contains("item class: one hand ")
+                        || off_raw.contains("item class: daggers")
+                        || off_raw.contains("item class: claws")
+                        || off_raw.contains("item class: flails");
+                    let off_is_2h_martial = off_ic.starts_with("two hand ")
+                        || off_raw.contains("item class: two hand ");
+
+                    if is_bow {
+                        off_is_quiver || (weapon_2_unlocked && off_is_wand)
+                    } else if weapon_2_unlocked {
+                        if is_staff {
+                            off_is_focus
+                        } else if is_talisman {
+                            off_is_sceptre
+                        } else if is_2h_martial {
+                            !off_is_quiver
+                                && (off_is_shield_or_buckler
+                                    || off_is_focus
+                                    || off_is_sceptre
+                                    || off_is_1h_weapon
+                                    || off_is_2h_martial)
+                        } else {
+                            false
+                        }
+                    } else {
+                        false
+                    }
+                } else {
+                    false
+                };
+                if !keep_offhand {
+                    let w2_aliases = slot_aliases_for_canonical("Weapon2");
+                    let w2_keys: Vec<String> = live
+                        .equipped_gear
+                        .keys()
+                        .filter(|k| {
+                            let kl = k.trim().to_ascii_lowercase();
+                            kl == "weapon2" || w2_aliases.iter().any(|a| a == &kl)
+                        })
+                        .cloned()
+                        .collect();
+                    for k in w2_keys {
+                        live.equipped_gear.remove(&k);
+                    }
+                }
             }
         }
         live.equipped_gear.insert(target_slot.clone(), entry);
@@ -6058,14 +6554,22 @@ async fn api_gem_advice(
         })
         .unwrap_or((None, None));
 
-    let is_explicit_universal =
-        profile.eq_ignore_ascii_case("freeform") || profile.eq_ignore_ascii_case("imported");
+    let is_freeform = profile.eq_ignore_ascii_case("freeform");
+    let is_imported = profile.eq_ignore_ascii_case("imported");
     let is_arc = profile.eq_ignore_ascii_case("arc_v2_merc");
 
-    let active_guide_opt = if is_explicit_universal {
+    let active_guide_opt = if is_freeform {
         None
-    } else {
+    } else if is_imported {
         rt.active_guide_clone()
+            .filter(|g| g.id != BUNDLED_ARC_GUIDE_ID)
+    } else if let Some(g) = rt.active_guide_clone() {
+        Some(g)
+    } else if is_arc {
+        let gdir = crate::paths::guides_dir(&rt.paths);
+        GuideRegistry::load_by_id(BUNDLED_ARC_GUIDE_ID, &gdir)
+    } else {
+        None
     };
 
     let build_universal_advice = || -> (String, String, String, String, String) {
@@ -6152,60 +6656,6 @@ async fn api_gem_advice(
             .unwrap_or(fb_warn);
 
         (sk, sp, sup, bt, warn)
-    } else if is_arc {
-        let sk = if level < 14 {
-            "Pre-14: Permafrost Bolts + Fragmentation Rounds (+ Frost Bomb on bosses) — save a Tier 5 Uncut Skill Gem for Rapid Shot + Galvanic Rounds at Lv 14!"
-        } else if level < 22 {
-            "Priority #1: Rapid Shot (RMB · Set I · NO Overheat in 1.0!) · #2 Galvanic Rounds (Q · Set II) — retire Permafrost/Frag. Save Tier 7 Uncut for Voltaic Mark at Lv 22!"
-        } else if level < 31 {
-            "Priority #1: Voltaic Mark (Tier 7 · W/T · +30% Extra Lightning boss burst!) · #2 Rapid Shot · #3 Galvanic Rounds."
-        } else if level < 41 {
-            "Priority #1: Shockburst Shards (Tier 9 · E · push 20%Q FIRST for +2 fragments!) · #2 Rapid Shot (keep using 5L Rapid Shot on Act 3-5 bosses until Shockburst is 5L+20%Q+WS2!) · #3 Voltaic Mark · #4 Galvanic Rounds."
-        } else {
-            "Priority #1: Shockburst Shards (20%Q FIRST for +2 fragments!) · #2 Voltaic Mark (20%Q 2nd) · #3 Rapid Shot (20%Q 3rd before Trial 4 Advanced Thaumaturgy) · #4 Emergency Reload (Tier 11 · R) · #5 Galvanic Rounds."
-        };
-
-        let sp = if level < 31 {
-            "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; link Lightning Attunement 0 Sp). Wait for Act 3 Azak Bog (60 Spirit) before enabling a 2nd 30-Spirit aura!"
-        } else if level < 58 {
-            "Priority #1: Herald of Thunder (30) · #2 Wind Dancer (30 -> 60/60 Spirit via Act 3 Azak Bog; link Pin + Maim 0 Sp; Surprise Attack costs 1.10x = 33 Sp!). Save Combat Frenzy + Charge Regulation for Lv 58 at 120 Spirit exact! Keep Virtuous Barrier BARE (0 Sp)."
-        } else {
-            "120-Spirit Exact Overdrive (Lv 58+): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! Drop Clarity/Cannibalism at 120 Sp exact; only socket Surprise Attack (33 Sp) or Charge Profusion (36 Sp) with extra +Spirit headroom. Keep Virtuous Barrier BARE (0 Sp)."
-        };
-
-        let sup = if level < 20 {
-            "Cut #1: Rapid Attacks I (G, 0% Mana) · #2 Elemental Armament I (R) · #3 Ammo Conservation I (G — swap to Fresh Clip at Lv 20, NEVER pair both!) · #4 Innervate (G on Galvanic). Boss mana tight? Efficiency I (R, -30% Cost)."
-        } else if level < 31 {
-            "Cut #1: Fresh Clip (T2 R on Rapid Shot ONLY — replace Ammo Conservation I) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (B) + Prolonged Duration I (R) on Voltaic Mark · Mana Bridge: Efficiency I (R, -30% Cost). Never slot Streamlined Rounds or Momentum!"
-        } else if level < 45 {
-            "Cut #1: Elemental Armament II (T2 R) · #2 Close Combat I (T3 G on Shockburst ONLY, <1.5m) · #3 Mobility (T3 G, 5L Rapid Shot — Human Rhoa core!) · #4 Fork (T3 G on Galvanic) · #5 Cooldown Recovery I (T3 G on Emergency Reload Lv 41). Boss mana bridge: Efficiency I/II (R)."
-        } else if level < 65 {
-            "Cut #1: Rapid Attacks II (T4 G on Rapid & Shockburst) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Mark of Siphoning II (T4 B on Voltaic Mark) · #4 Prolonged Electrocution (T3 B on Galvanic) · #5 Cooldown Recovery II (T4 G on Emergency Reload Lv 61). Boss mana bridge: Efficiency II (R, -40% Cost)."
-        } else {
-            "T5 Endgame: Shockburst -> Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R, +33% Boss DPS!) · Rapid Shot -> Rapid Attacks II + Ele Armament II + Fresh Clip + Mobility + Fork (6L) · Combat Frenzy -> Charge Profusion II (needs 126+ Sp!)."
-        };
-
-        let bt = if level < 31 {
-            "Early Bosses: Keep Frost Bomb / Galvanic Rounds Shock active and focus-fire with Rapid Shot (slot Efficiency I if mana runs dry!)."
-        } else if level < 65 {
-            "Lv 31-64 Boss Rotation: Keep using 5L Rapid Shot on bosses (swap Elemental Armament -> Efficiency I/II for boss mana bridge!) until Shockburst Shards is 5L + 20%Q + Weapon Set II!"
-        } else {
-            "Endgame Boss Nuke: 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q: Shock+Electrocute+Exposure+Innervate) -> 3) Emergency Reload (R) + Flask -> 4) Hold Shockburst Shards (E) point-blank (<1.5m)!"
-        };
-
-        let base_warn = if kind == "spirit" {
-            "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x).".to_string()
-        } else {
-            String::new()
-        };
-
-        (
-            sk.to_string(),
-            sp.to_string(),
-            sup.to_string(),
-            bt.to_string(),
-            base_warn,
-        )
     } else {
         build_universal_advice()
     };
@@ -6215,12 +6665,12 @@ async fn api_gem_advice(
         let stot = spirit_total.unwrap_or(0);
         if sf < 0 {
             warning = format!(
-                "SPIRIT OVERCAP ({}/{} Spirit free) — disable a Spirit-taxing support (Clarity/Cannibalism/Surprise Attack/Profusion) or add +Spirit on gear!",
+                "SPIRIT OVERCAP ({}/{} Spirit free) — disable a persistent buff or Spirit-taxing support (flat Spirit or Spirit multiplier supports), or add +Spirit on gear!",
                 sf, stot
             );
-        } else if sf == 0 || (kind == "spirit" && sf < 30) {
+        } else if stot > 0 && (sf == 0 || (kind == "spirit" && sf < 30)) {
             warning = format!(
-                "0-Headroom Spirit Warning ({}/{} Spirit free) — do NOT enable another 30-Spirit aura or multiplier support (Surprise Attack 1.10x / Charge Profusion 1.20x) until you gain +Spirit!",
+                "0-Headroom Spirit Warning ({}/{} Spirit free) — do NOT enable another persistent aura or Spirit multiplier supports until you gain +Spirit!",
                 sf, stot
             );
         }
@@ -6455,7 +6905,7 @@ async fn api_post_profile(
                 cfg.active_guide_id = None;
             }
             Some("imported") => {
-                // Preserve any custom community Guide Pack (e.g. Oops's Infernalist guide) when
+                // Preserve any custom community Guide Pack (e.g. a custom Infernalist guide) when
                 // importing a character so Guide Pack + Imported Character diff works seamlessly!
                 if cfg.active_guide_id.as_deref() == Some(BUNDLED_ARC_GUIDE_ID) {
                     cfg.active_guide_id = None;
@@ -7115,7 +7565,8 @@ async fn api_waystone_evaluate(
     State(rt): State<SharedRuntime>,
     Json(body): Json<WaystoneEvaluateBody>,
 ) -> Json<Value> {
-    if body.raw_text.trim().is_empty() {
+    let cleaned_raw = strip_unusable_warning(&body.raw_text);
+    if cleaned_raw.trim().is_empty() {
         return Json(json!({ "ok": false, "error": "Empty item text" }));
     }
 
@@ -7126,7 +7577,7 @@ async fn api_waystone_evaluate(
         .map(|c| (c.waystone_profile.clone(), c.default_map_cost_ex))
         .unwrap_or_else(|_| (WaystoneProfileConfig::default(), 2.0));
 
-    let eval = waystone::evaluate_waystone_or_tablet(&body.raw_text, &snap, &profile);
+    let eval = waystone::evaluate_waystone_or_tablet(&cleaned_raw, &snap, &profile);
 
     if eval.item_kind == "waystone"
         && !eval.verdict.eq_ignore_ascii_case("BRICK")
@@ -8215,6 +8666,8 @@ mod tests {
             .wait_until_ready(Duration::from_secs(20))
             .expect("PoB2 engine boot");
 
+        let mut init_cfg = AppConfig::default();
+        init_cfg.active_guide_id = Some(BUNDLED_ARC_GUIDE_ID.to_string());
         let rt: SharedRuntime = Arc::new(AppRuntime {
             paths: AppPaths {
                 app_data_dir: tmp.clone(),
@@ -8226,7 +8679,7 @@ mod tests {
                 overrides_path: tmp.join("overrides.filter"),
                 resource_dir: tmp.clone(),
             },
-            config: RwLock::new(AppConfig::default()),
+            config: RwLock::new(init_cfg),
             client_log: RwLock::new(None),
             live: RwLock::new(live),
             hud: RwLock::new(HudState::default()),
@@ -9041,7 +9494,7 @@ mod tests {
         assert!(!crate::log_parser::process_clipboard_text(&rt, "https://pobb.in/AbCdEf1234"));
         let sync_st = call_json(&router, Method::GET, "/api/sync/status", None).await;
         assert_eq!(sync_st["ok"], true);
-        assert_eq!(sync_st["activeProfile"], "freeform");
+        assert_eq!(sync_st["activeProfile"], "arc_v2_merc");
         assert_eq!(sync_st["clipboardPobCandidate"]["kind"], "url");
         assert_eq!(sync_st["clipboardPobCandidate"]["raw"], "https://pobb.in/AbCdEf1234");
         assert!(rt.live.read().unwrap().pob_import.is_none());
@@ -9732,6 +10185,400 @@ mod tests {
         assert!(st_v7.get("activeGuideId").is_some());
         assert!(st_v7["waystoneProfile"].is_object());
         assert_eq!(st_v7["defaultMapCostEx"], 4.5);
+
+        engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
+        let tmp = std::env::temp_dir().join(format!(
+            "omen-v720-api-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::create_dir_all(&tmp);
+        let engine = crate::pob_engine::PoBEngineHandle::spawn(Some(tmp.join("no-bundle")));
+        let rt: SharedRuntime = std::sync::Arc::new(AppRuntime {
+            paths: crate::state::AppPaths {
+                app_data_dir: tmp.clone(),
+                resource_dir: tmp.clone(),
+                poe2_docs_dir: tmp.clone(),
+                build_planner_dir: tmp.clone(),
+                ini_path: tmp.join("ini"),
+                overrides_path: tmp.join("overrides.filter"),
+                config_path: tmp.join("config.json"),
+                state_path: tmp.join("state.json"),
+            },
+            client_log: std::sync::RwLock::new(None),
+            config: std::sync::RwLock::new(crate::state::AppConfig::default()),
+            live: std::sync::RwLock::new(crate::state::LiveState::default()),
+            hud: std::sync::RwLock::new(crate::state::HudState::default()),
+            price_cache: std::sync::RwLock::new(crate::state::PriceCache::default()),
+            pending_actions: std::sync::Mutex::new(Vec::new()),
+            browser_clip_queue: std::sync::Mutex::new(Vec::new()),
+            parser_ctx: std::sync::Mutex::new(crate::state::LogParserContext::default()),
+            last_written_sig: std::sync::Mutex::new(String::new()),
+            regex_index: std::sync::atomic::AtomicUsize::new(0),
+            api_port: std::sync::atomic::AtomicU16::new(8765),
+            last_browser_hud_ms: std::sync::atomic::AtomicI64::new(0),
+            popup_item_raw: std::sync::RwLock::new(None),
+            active_whisper: std::sync::RwLock::new(None),
+            whisper_seq: std::sync::atomic::AtomicU64::new(0),
+            ctrl_d_in_flight: std::sync::atomic::AtomicBool::new(false),
+            last_ctrl_d_clip_seq: std::sync::atomic::AtomicU32::new(0),
+            node_names: once_cell::sync::OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: engine.clone(),
+            pob_config: std::sync::RwLock::new(None),
+            tree_atlas_cache: std::sync::RwLock::new(None),
+            last_scanned_skill_group: std::sync::RwLock::new(None),
+            fresh_skill_scan: std::sync::atomic::AtomicBool::new(false),
+            state_rev: std::sync::atomic::AtomicU64::new(0),
+            sweep_seq: std::sync::atomic::AtomicU64::new(0),
+            sweep_last_event: std::sync::Mutex::new(None),
+            sweep_recalc_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_last_capture_ms: std::sync::atomic::AtomicU64::new(0),
+            clipboard_pob_candidate: std::sync::Mutex::new(None),
+            whisper_queue: std::sync::Mutex::new(Vec::new()),
+            active_league_cache: std::sync::RwLock::new(None),
+            oauth_pending_login: std::sync::Mutex::new(None),
+            pob_watcher: std::sync::Mutex::new(
+                crate::pob_watcher::PobWatcherState::new_custom_only(),
+            ),
+            clip_hash_reset_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_ring_toggle: std::sync::atomic::AtomicBool::new(false),
+            last_scanned_skill_sockets: std::sync::atomic::AtomicU32::new(0),
+            session_ledger: std::sync::RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: std::sync::RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: std::sync::Mutex::new(chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
+            sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
+            sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let router = build_router(rt.clone());
+
+        // 1. Fresh freeform install: load_active_build returns ok:false and /api/tree strips ARC overlay!
+        let bld = call_json(&router, Method::GET, "/api/build", None).await;
+        assert_eq!(bld["ok"], false);
+        let tree_free = call_json(&router, Method::GET, "/api/tree", None).await;
+        assert_eq!(tree_free["buildName"], "");
+        assert_eq!(tree_free["mainCount"], 0);
+        assert!(tree_free.get("bisAnoint").is_none() || tree_free["bisAnoint"].is_null());
+        if let Some(nodes) = tree_free["nodes"].as_array() {
+            assert!(
+                nodes.iter().all(|n| n.get("build").is_none()),
+                "Freeform /api/tree must NEVER stamp ARC build nodes!"
+            );
+        }
+
+        // 2. merge_guide_overlay_into_atlas with active_guide=None & active_build=None clears all ARC metadata
+        let synth_atlas = crate::pob_engine::PobTreeAtlas {
+            ok: true,
+            full_atlas: true,
+            tree_version: "1_0".into(),
+            min_x: 0.0,
+            max_x: 100.0,
+            min_y: 0.0,
+            max_y: 100.0,
+            build_name: "Stale".into(),
+            main_count: 101,
+            ws1_count: 19,
+            ws2_count: 20,
+            asc_count: 8,
+            bis_anoint: Some(json!({ "name": "Crushing Verdict" })),
+            merc_start_key: String::new(),
+            gemling_start_key: String::new(),
+            classes: vec![],
+            nodes: vec![crate::pob_engine::PobTreeNode {
+                key: "50986".into(),
+                id: "mercenary_start".into(),
+                name: "Mercenary".into(),
+                kind: "start".into(),
+                asc: String::new(),
+                classes_start: vec!["Mercenary".into()],
+                x: 0.0,
+                y: 0.0,
+                stats: vec![],
+                recipe: vec![],
+                glyph: String::new(),
+                group: String::new(),
+                switch_options: None,
+                build: Some(json!({ "order": 1 })),
+            }],
+            edges: vec![],
+            groups: vec![],
+            export_ms: 0,
+            error: None,
+        };
+        let static_arc = include_bytes!("../resources/poe2_build_tree.json");
+        let clean_atlas = merge_guide_overlay_into_atlas(synth_atlas, static_arc, None, None);
+        assert!(clean_atlas.build_name.is_empty());
+        assert_eq!(clean_atlas.main_count, 0);
+        assert_eq!(clean_atlas.ws1_count, 0);
+        assert_eq!(clean_atlas.ws2_count, 0);
+        assert_eq!(clean_atlas.asc_count, 0);
+        assert!(clean_atlas.bis_anoint.is_none());
+        assert!(clean_atlas.nodes[0].build.is_none());
+
+        // 3. active_class_and_weapon does NOT treat PoB2's boot placeholder "Mercenary" as user class
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.character.class.clear();
+            lv.pob_import = None;
+            lv.pob_calc = Some(crate::pob_engine::PobCharacterSheet {
+                class_name: "Mercenary".into(),
+                ascendancy_name: String::new(),
+                level: 1,
+                tree_version: "1_0".into(),
+                allocated_passives: 0,
+                allocated_ascendancy: 0,
+                clear_skill_name: String::new(),
+                boss_skill_name: None,
+                boss_dps: None,
+                boss_dps_single_frag: None,
+                boss_pulse_dps: None,
+                boss_proj_count: None,
+                boss_dps_merged: None,
+                metrics: Default::default(),
+                equipped_slots: Default::default(),
+                active_slots: Vec::new(),
+                weapon_2_locked: false,
+                skills: Vec::new(),
+                config: Default::default(),
+                sync_ms: 0,
+            });
+        }
+        let (acls, _) = active_class_and_weapon(&rt);
+        assert!(acls.is_empty(), "Must not leak PoB2 boot placeholder Mercenary, got {acls}");
+
+        // 4. api_gem_advice: 0/0 Spirit does NOT fire 0-Headroom warning!
+        let gem0 = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&level=5", None).await;
+        assert_eq!(gem0["ok"], true);
+        assert!(
+            !gem0["warning"].as_str().unwrap_or("").contains("0-Headroom"),
+            "0/0 Spirit must NOT trigger bogus 0-Headroom warning, got {:?}",
+            gem0["warning"]
+        );
+
+        // 5. F6 Guided Sweep HUD dynamically includes Weapon 2 when !weapon_2_locked & gates equipped_xbow to Mercenary
+        {
+            let mut lv = rt.live.write().unwrap();
+            lv.character.class = "Witch".into();
+            lv.equipped_xbow = Some(json!({ "name": "Stale Xbow", "raw": "Item Class: Crossbows\nRarity: Rare\nStale Xbow\n" }));
+        }
+        let sheet_unlocked = rt.live.read().unwrap().pob_calc.clone();
+        let sweep = build_hud_sweep_payload(&rt, true, sheet_unlocked.as_ref());
+        let sweep_slots = sweep["slots"].as_array().unwrap();
+        assert!(sweep_slots.iter().any(|s| s["key"] == "Weapon 2"), "Unlocked offhand must show Weapon 2 in F6 Sweep");
+        let w1_slot = sweep_slots.iter().find(|s| s["key"] == "Weapon 1").unwrap();
+        assert_eq!(w1_slot["filled"], false, "Non-Mercenary must NOT fall back to stale equipped_xbow");
+
+        // 6. equip_gear_sync: 2H weapon clears incompatible Weapon2, Bow keeps Quiver, 1.0 slots work cleanly!
+        let focus = "Item Class: Foci\nRarity: Rare\nArcane Orb\nTwig Focus\n--------\nEnergy Shield: 30\n";
+        let quiver = "Item Class: Quivers\nRarity: Rare\nKeen Quiver\nBroadhead Quiver\n--------\nAdds 4 to 8 Physical Damage to Attacks\n";
+        let bow = "Item Class: Bows\nRarity: Rare\nWind Arc\nDualstring Bow\n--------\nPhysical Damage: 30-60\n";
+        let trap = "Item Class: Traps\nRarity: Rare\nIron Snare\nBasket Trap\n--------\nPhysical Damage: 20-40\n";
+        let _ = equip_gear_sync(&rt, Some(focus), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"));
+        // Equipping 2H Trap clears Focus in Weapon2!
+        let trap_out = equip_gear_sync(&rt, Some(trap), None, false, false).unwrap();
+        assert_eq!(trap_out.slot, "Weapon");
+        assert!(!rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "2H Trap must clear incompatible Focus");
+        // Equipping Quiver then Bow KEEPS Quiver!
+        let _ = equip_gear_sync(&rt, Some(quiver), None, false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(bow), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "Bow must KEEP Quiver in Weapon2");
+        // Equipping Focus then Bow CLEARS Focus!
+        let _ = equip_gear_sync(&rt, Some(focus), None, false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(bow), None, false, false).unwrap();
+        assert!(!rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "Bow must CLEAR Focus in Weapon2");
+        // Transcendent Arm, Transcendent Leg, Prospero's Coin, Charm 4..6, Jewel 5!
+        let arm_out = equip_gear_sync(&rt, Some("Item Class: Transcendent Limbs\nRarity: Magic\nCombat Arm\n"), None, false, false).unwrap();
+        assert_eq!(arm_out.slot, "Arm1");
+        let leg_out = equip_gear_sync(&rt, Some("Item Class: Transcendent Limbs\nRarity: Magic\nSprinters Leg\n"), None, false, false).unwrap();
+        assert_eq!(leg_out.slot, "Leg1");
+        let coin_out = equip_gear_sync(&rt, Some("Item Class: Prospero's Coins\nRarity: Normal\nProspero's Coin\n"), None, false, false).unwrap();
+        assert_eq!(coin_out.slot, "Prospero's Coin 1");
+        let c6_out = equip_gear_sync(&rt, Some("Item Class: Charms\nRarity: Magic\nThawing Charm\n"), Some("Charm 6"), false, false).unwrap();
+        assert_eq!(c6_out.slot, "Charm6");
+        let j5_out = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRuby\n"), Some("Jewel 5"), false, false).unwrap();
+        assert_eq!(j5_out.slot, "Jewel5");
+
+        // 7. is_market_fit_ok enforces all 7 structured blocker flags cleanly!
+        let base_ok = PobSlotDelta { verdict: "UPGRADE".into(), ..Default::default() };
+        assert!(is_market_fit_ok(&base_ok, false));
+        let mut d = base_ok.clone(); d.has_level_blocker = true;
+        assert!(!is_market_fit_ok(&d, false));
+        assert!(is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.has_attr_blocker = true;
+        assert!(!is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.has_spirit_blocker = true;
+        assert!(!is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.breaks_resist_cap = true;
+        assert!(!is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.unequips_offhand = true;
+        assert!(!is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.disables_main_skill = true;
+        assert!(!is_market_fit_ok(&d, true));
+        let mut d = base_ok.clone(); d.verdict = "BLOCKED".into();
+        assert!(!is_market_fit_ok(&d, false));
+
+        // 8. extract_raw_item_mod_lines skips 1.0 metadata & match_wanted_mods strips (rune)/(mutated)/(augmented)
+        let raw_10 = "Item Class: Shields\nRarity: Rare\nAegis\nTower Shield\n--------\nRunic Ward: 120\nChance to Block: 28%\n--------\nCharm Slots: 2\n--------\nChaos Damage: 10-20\n--------\nTalisman Tier: 3\n--------\n+75 to maximum Life (mutated)\n+30% to Cold Resistance (rune) (augmented)\nDesecrated Prefix\nSanctified\nTwice Corrupted\nBonded: Yes\n";
+        let extracted = extract_raw_item_mod_lines(raw_10);
+        assert_eq!(extracted.len(), 2, "Expected only the 2 real mod lines, got {:?}", extracted);
+        let (cnt, _) = match_wanted_mods_on_lines(
+            &extracted,
+            &[
+                ShopperWantedMod { stat_id: "explicit.stat_3299347043".into(), label: "Life".into(), min: None, max: None, raw_term: "life".into() },
+                ShopperWantedMod { stat_id: "explicit.stat_4220027924".into(), label: "Cold Res".into(), min: None, max: None, raw_term: "cold res".into() },
+            ],
+            "armour.shield",
+        );
+        assert_eq!(cnt, 2, "Both (mutated) and (rune) (augmented) mod lines must match cleanly");
+
+        // 9. sanitize_skill_groups strips PoE 2 1.0 default attacks
+        let sanitized = sanitize_skill_groups(vec![
+            PobSkillGroupInput {
+                label: String::new(), role: String::new(), enabled: true, include_in_full_dps: false, weapon_set: 0,
+                gems: vec![PobGemInput { name: "Sword Slash".into(), ..Default::default() }],
+            },
+            PobSkillGroupInput {
+                label: String::new(), role: String::new(), enabled: true, include_in_full_dps: false, weapon_set: 0,
+                gems: vec![PobGemInput { name: "Dagger Stab".into(), ..Default::default() }],
+            },
+            PobSkillGroupInput {
+                label: String::new(), role: String::new(), enabled: true, include_in_full_dps: false, weapon_set: 0,
+                gems: vec![PobGemInput { name: "Spear Throw".into(), ..Default::default() }],
+            },
+            PobSkillGroupInput {
+                label: String::new(), role: String::new(), enabled: true, include_in_full_dps: false, weapon_set: 0,
+                gems: vec![PobGemInput { name: "Ice Strike".into(), ..Default::default() }],
+            },
+        ]);
+        assert_eq!(sanitized.len(), 1);
+        assert_eq!(sanitized[0].gems[0].name, "Ice Strike");
+
+        // 10. Pass-3 regressions: Warstaff->Quarterstaff, keystone-unlocked offhands, is_market_fit_ok fallback blockers, api_gem_advice imported guide!
+        {
+            let mut lv = rt.live.write().unwrap();
+            if let Some(ref mut sh) = lv.pob_calc {
+                sh.weapon_2_locked = false;
+                sh.equipped_slots.insert(
+                    "Weapon 1".into(),
+                    crate::pob_engine::PobEquippedSlotSummary {
+                        name: "Storm Pillar".into(),
+                        base_name: "Gothic Quarterstaff".into(),
+                        rarity: "RARE".into(),
+                        item_level: 70,
+                        item_type: "Staff".into(),
+                        sub_type: "Warstaff".into(),
+                        sockets: 0,
+                        runes: Vec::new(),
+                    },
+                );
+            }
+        }
+        let (_, wep_warstaff) = active_class_and_weapon(&rt);
+        assert_eq!(wep_warstaff.as_deref(), Some("Quarterstaff"));
+        {
+            let mut lv = rt.live.write().unwrap();
+            if let Some(ref mut sh) = lv.pob_calc {
+                if let Some(sl) = sh.equipped_slots.get_mut("Weapon 1") {
+                    sl.sub_type.clear();
+                }
+            }
+            lv.equipped_gear.insert(
+                "Weapon".into(),
+                json!({ "itemClass": "Quarterstaves", "name": "Storm Pillar" }),
+            );
+        }
+        let (_, wep_ic_qstaff) = active_class_and_weapon(&rt);
+        assert_eq!(wep_ic_qstaff.as_deref(), Some("Quarterstaff"));
+
+        // Keystone-unlocked 2H pairings preserved when !weapon_2_locked
+        let staff = "Item Class: Staves\nRarity: Rare\nRunic Rod\nAshen Staff\n--------\n";
+        let talisman = "Item Class: Talismans\nRarity: Rare\nPrimal Claw\nBear Talisman\n--------\n";
+        let sceptre = "Item Class: Sceptres\nRarity: Rare\nBone Sceptre\nRattling Sceptre\n--------\n";
+        let wand = "Item Class: Wands\nRarity: Rare\nSpark Wand\nAttuned Wand\n--------\n";
+        let mace2h = "Item Class: Two Hand Maces\nRarity: Rare\nTitan Maul\nFelled Greatclub\n--------\n";
+        let shield = "Item Class: Tower Shields\nRarity: Rare\nIron Bulwark\nSplintered Tower Shield\n--------\n";
+        let _ = equip_gear_sync(&rt, Some(focus), None, false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(staff), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "Staves + Focus must be preserved when !weapon_2_locked");
+        let _ = equip_gear_sync(&rt, Some(sceptre), Some("Weapon2"), false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(talisman), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "Talismans + Sceptre must be preserved when !weapon_2_locked");
+        let _ = equip_gear_sync(&rt, Some(wand), Some("Weapon2"), false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(bow), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "Bows + Wand must be preserved when !weapon_2_locked");
+        let _ = equip_gear_sync(&rt, Some(shield), Some("Weapon2"), false, false).unwrap();
+        let _ = equip_gear_sync(&rt, Some(mace2h), None, false, false).unwrap();
+        assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon2"), "2H Martial + Shield must be preserved when !weapon_2_locked");
+
+        // is_market_fit_ok blocks Limit-1, Unreserved-Life-0, Cannot equip, and Breaks X Resistance even with allow_upcoming_level=true
+        for warn_msg in [
+            "Limited to 1 — already equipped in Ring 1",
+            "Cannot survive: Unreserved Life drops to 0",
+            "Cannot equip: short -15 Int for this item",
+            "Breaks Fire Resistance cap (75% -> 45%)",
+        ] {
+            let mut bad = PobSlotDelta {
+                verdict: "BLOCKED".into(),
+                has_level_blocker: true,
+                warnings: vec![warn_msg.to_string()],
+                ..Default::default()
+            };
+            assert!(
+                !is_market_fit_ok(&bad, true),
+                "allow_upcoming_level must NEVER pass warning: {warn_msg}"
+            );
+            bad.verdict = "UPGRADE".into();
+            assert!(
+                !is_market_fit_ok(&bad, true),
+                "warning fallback must block even non-BLOCKED verdict: {warn_msg}"
+            );
+        }
+
+        // api_gem_advice retains custom non-ARC guide for "imported" but clears for "freeform" (and clears bundled ARC on "imported")
+        let custom_guide = json!({
+            "schemaVersion": 1,
+            "id": "custom_pass3_witch",
+            "name": "Custom Witch Guide",
+            "author": "QA",
+            "class": { "baseClass": "Witch", "ascendancy": "Infernalist", "tags": ["Minions"] },
+            "gemAdvice": {
+                "skill": [{ "maxLevel": 100, "text": "Custom Witch skill tip" }],
+                "spirit": [{ "maxLevel": 100, "text": "Custom Witch spirit tip" }],
+                "support": [{ "maxLevel": 100, "text": "Custom Witch support tip" }],
+                "bossTip": [{ "maxLevel": 100, "text": "Custom Witch boss tip" }]
+            }
+        });
+        let imp_g = call_json(
+            &router,
+            Method::POST,
+            "/api/guides/import",
+            Some(json!({ "json": custom_guide.to_string(), "select": true })),
+        )
+        .await;
+        assert_eq!(imp_g["ok"], true);
+        let ga_imp = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&level=25&profile=imported", None).await;
+        assert_eq!(ga_imp["guideId"], "custom_pass3_witch");
+        assert!(ga_imp["skill"].as_str().unwrap_or("").contains("Custom Witch skill tip"));
+        let ga_free = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&level=25&profile=freeform", None).await;
+        assert!(ga_free["guideId"].is_null());
+        // Bundled ARC guide must NOT leak onto an imported character!
+        {
+            let gdir = crate::paths::guides_dir(&rt.paths);
+            if let Some(arc_pack) = crate::guide_pack::GuideRegistry::load_by_id(BUNDLED_ARC_GUIDE_ID, &gdir) {
+                if let Ok(mut ag) = rt.active_guide.write() {
+                    *ag = Some(arc_pack);
+                }
+            }
+        }
+        let ga_imp_arc = call_json(&router, Method::GET, "/api/gem-advice?kind=skill&level=25&profile=imported", None).await;
+        assert!(ga_imp_arc["guideId"].is_null(), "Bundled ARC guide must NOT leak onto profile=imported");
 
         engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

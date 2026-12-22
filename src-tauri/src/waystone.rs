@@ -1941,224 +1941,500 @@ fn vendor_tokens_for_class(
     let cls = class_name.trim().to_ascii_lowercase();
     let wep = weapon_type.unwrap_or("").trim().to_ascii_lowercase();
 
-    if wep.contains("crossbow")
-        || (wep.is_empty()
-            && (cls.is_empty()
-                || cls.contains("mercenary")
-                || cls.contains("gemling")
-                || cls.contains("witchhunter")
-                || cls.contains("tactician")))
-    {
-        if compact_50 {
-            return vec![
+    // 1. Explicit weapon type takes precedence (quarterstaff/warstaff BEFORE staff, crossbow BEFORE bow!)
+    if wep.contains("crossbow") {
+        return if compact_50 {
+            vec![
                 ("move_speed", "ent sp"),
                 ("attack_speed", "ack sp"),
                 ("skill_level", "to le"),
                 ("mana_leech", "as ma"),
                 ("proj_skills", "oject"),
                 ("flat_dmg", "ds.*(ph|li)"),
-            ];
+            ]
         } else {
-            return vec![
+            vec![
                 ("move_speed", "movement speed"),
                 ("attack_speed", "attack speed"),
                 ("flat_dmg", "adds.*(phys|light|fire|cold)"),
                 ("proj_skills", "projectile skills"),
                 ("mana_leech", "leeched as mana"),
                 ("move_penalty", "movement speed penalty"),
-            ];
-        }
+            ]
+        };
     }
 
-    if wep.contains("bow")
-        || wep.contains("quiver")
-        || cls.contains("ranger")
-        || cls.contains("deadeye")
-        || cls.contains("pathfinder")
-    {
-        if compact_50 {
-            return vec![
+    if wep.contains("bow") || wep.contains("quiver") {
+        return if compact_50 {
+            vec![
                 ("move_speed", "ent sp"),
                 ("attack_speed", "ack sp"),
                 ("skill_level", "to le"),
                 ("mana_leech", "as ma"),
                 ("flat_dmg", "ds.*(ph|li|co)"),
                 ("proj_skills", "oject"),
-            ];
+            ]
         } else {
-            return vec![
+            vec![
                 ("move_speed", "movement speed"),
                 ("attack_speed", "attack speed"),
                 ("flat_dmg", "adds.*(phys|light|cold|fire)"),
                 ("proj_skills", "projectile skills"),
                 ("mana_leech", "leeched as mana"),
-            ];
-        }
+            ]
+        };
     }
 
-    if wep.contains("sceptre")
-        || cls.contains("witch")
-        || cls.contains("infernalist")
-        || cls.contains("blood mage")
-        || cls.contains("lich")
-    {
-        if compact_50 {
-            return vec![
-                ("move_speed", "ent sp"),
-                ("minion_skills", "nion s"),
-                ("spirit", "to sp"),
-                ("presence", "resenc"),
-                ("cast_speed", "st sp"),
-                ("spell_skills", "ell sk"),
-            ];
-        } else {
-            return vec![
-                ("move_speed", "movement speed"),
-                ("minion_skills", "minion skills"),
-                ("spirit", r"\+\d+ to spirit"),
-                ("presence", "allies in your presence"),
-                ("cast_speed", "cast speed"),
-                ("spell_skills", "spell skills"),
-            ];
-        }
-    }
-
-    if wep.contains("wand")
-        || wep.contains("staff")
-        || wep.contains("focus")
-        || cls.contains("sorceress")
-        || cls.contains("stormweaver")
-        || cls.contains("chronomancer")
-    {
-        if compact_50 {
-            return vec![
-                ("move_speed", "ent sp"),
-                ("cast_speed", "st sp"),
-                ("spell_dmg", "ell d"),
-                ("spell_skills", "ell sk"),
-                ("mana_regen", "na reg"),
-                ("extra_dmg", "tra.*da"),
-            ];
-        } else {
-            return vec![
-                ("move_speed", "movement speed"),
-                ("cast_speed", "cast speed"),
-                ("spell_dmg", "spell damage"),
-                ("spell_skills", "spell skills"),
-                ("extra_dmg", "gain.*extra.*damage"),
-                ("mana_regen", "mana regeneration"),
-            ];
-        }
-    }
-
-    if wep.contains("quarterstaff")
-        || cls.contains("monk")
-        || cls.contains("invoker")
-        || cls.contains("acolyte")
-    {
-        if compact_50 {
-            return vec![
+    if wep.contains("quarterstaff") || wep.contains("warstaff") {
+        return if compact_50 {
+            vec![
                 ("move_speed", "ent sp"),
                 ("attack_speed", "ack sp"),
                 ("melee_skills", "lee sk"),
                 ("crit_hit", "l hit"),
                 ("mana_leech", "as ma"),
                 ("flat_dmg", "ds.*(ph|co|li)"),
-            ];
+            ]
         } else {
-            return vec![
+            vec![
                 ("move_speed", "movement speed"),
                 ("attack_speed", "attack speed"),
                 ("flat_dmg", "adds.*(phys|cold|light)"),
                 ("melee_skills", "melee skills"),
                 ("crit_hit", "critical hit"),
                 ("mana_leech", "leeched as mana"),
-            ];
-        }
+            ]
+        };
     }
 
-    if wep.contains("spear")
-        || wep.contains("buckler")
-        || cls.contains("huntress")
-        || cls.contains("amazon")
-        || cls.contains("ritualist")
-    {
-        if compact_50 {
-            return vec![
+    if wep.contains("sceptre") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("minion_skills", "nion s"),
+                ("spirit", "to sp"),
+                ("presence", "resenc"),
+                ("cast_speed", "st sp"),
+                ("spell_skills", "ell sk"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("minion_skills", "minion skills"),
+                ("spirit", r"\+\d+ to spirit"),
+                ("presence", "allies in your presence"),
+                ("cast_speed", "cast speed"),
+                ("spell_skills", "spell skills"),
+            ]
+        };
+    }
+
+    if wep.contains("wand") || wep.contains("staff") || wep.contains("focus") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("cast_speed", "st sp"),
+                ("spell_dmg", "ell d"),
+                ("spell_skills", "ell sk"),
+                ("mana_regen", "na reg"),
+                ("extra_dmg", "tra.*da"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("cast_speed", "cast speed"),
+                ("spell_dmg", "spell damage"),
+                ("spell_skills", "spell skills"),
+                ("extra_dmg", "gain.*extra.*damage"),
+                ("mana_regen", "mana regeneration"),
+            ]
+        };
+    }
+
+    if wep.contains("trap") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("trap", "trap"),
+                ("crit_hit", "l hit"),
+                ("skill_speed", "ll sp"),
+                ("spell_dmg", "ell d"),
+                ("flat_dmg", "ds.*(ph|li|co)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("trap", "trap"),
+                ("crit_hit", "critical hit"),
+                ("flat_dmg", "adds.*(phys|light|cold|fire)"),
+                ("skill_speed", "skill speed"),
+                ("spell_dmg", "spell damage"),
+            ]
+        };
+    }
+
+    if wep.contains("dagger") || wep.contains("claw") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("crit_hit", "l hit"),
+                ("melee_skills", "lee sk"),
+                ("mana_leech", "as ma"),
+                ("flat_dmg", "ds.*(ph|ch|li)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("crit_hit", "critical hit"),
+                ("flat_dmg", "adds.*(phys|chaos|light|cold)"),
+                ("melee_skills", "melee skills"),
+                ("mana_leech", "leeched as mana"),
+            ]
+        };
+    }
+
+    if wep.contains("spear") || wep.contains("buckler") {
+        return if compact_50 {
+            vec![
                 ("move_speed", "ent sp"),
                 ("attack_speed", "ack sp"),
                 ("melee_skills", "lee sk"),
                 ("proj_skills", "oject"),
                 ("accuracy", "accur"),
                 ("flat_dmg", "ds.*(ph|li)"),
-            ];
+            ]
         } else {
-            return vec![
+            vec![
                 ("move_speed", "movement speed"),
                 ("attack_speed", "attack speed"),
                 ("flat_dmg", "adds.*(phys|light|cold)"),
                 ("melee_skills", "melee skills"),
                 ("proj_skills", "projectile skills"),
                 ("accuracy", "accuracy"),
-            ];
-        }
+            ]
+        };
     }
 
-    if wep.contains("mace")
-        || wep.contains("sword")
-        || wep.contains("axe")
-        || cls.contains("warrior")
-        || cls.contains("titan")
-        || cls.contains("warbringer")
-        || cls.contains("smith")
-    {
-        if compact_50 {
-            return vec![
-                ("move_speed", "ent sp"),
-                ("inc_phys", "sed ph"),
-                ("attack_speed", "ack sp"),
-                ("melee_skills", "lee sk"),
-                ("max_life", "um li"),
-                ("flat_phys", "ds.*ph"),
-            ];
-        } else {
-            return vec![
-                ("move_speed", "movement speed"),
-                ("inc_phys", "% increased physical"),
-                ("flat_phys", "adds.*phys"),
-                ("attack_speed", "attack speed"),
-                ("melee_skills", "melee skills"),
-                ("max_life", "maximum life"),
-            ];
-        }
-    }
-
-    if wep.contains("talisman")
-        || cls.contains("druid")
-        || cls.contains("shaman")
-        || cls.contains("oracle")
-    {
-        if compact_50 {
-            return vec![
+    if wep.contains("talisman") {
+        return if compact_50 {
+            vec![
                 ("move_speed", "ent sp"),
                 ("cast_speed", "st sp"),
                 ("attack_speed", "ack sp"),
                 ("spell_dmg", "ell d"),
                 ("spirit", "to sp"),
                 ("max_life", "um li"),
-            ];
+            ]
         } else {
-            return vec![
+            vec![
                 ("move_speed", "movement speed"),
                 ("spell_dmg", "spell damage"),
                 ("cast_speed", "cast speed"),
                 ("attack_speed", "attack speed"),
                 ("spirit", r"\+\d+ to spirit"),
                 ("max_life", "maximum life"),
-            ];
-        }
+            ]
+        };
     }
 
+    if wep.contains("mace")
+        || wep.contains("flail")
+        || wep.contains("sword")
+        || wep.contains("axe")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("inc_phys", "sed ph"),
+                ("attack_speed", "ack sp"),
+                ("melee_skills", "lee sk"),
+                ("max_life", "um li"),
+                ("flat_phys", "ds.*ph"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("inc_phys", "% increased physical"),
+                ("flat_phys", "adds.*phys"),
+                ("attack_speed", "attack speed"),
+                ("melee_skills", "melee skills"),
+                ("max_life", "maximum life"),
+            ]
+        };
+    }
+
+    // 2. Class & ascendancy fallback across all 10 PoE 2 1.0 classes & 27 ascendancies
+    //    (Check Mercenary/Witchhunter BEFORE Witch so "witchhunter" never matches "witch"!)
+    if cls.contains("mercenary")
+        || cls.contains("gemling")
+        || cls.contains("witchhunter")
+        || cls.contains("tactician")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("skill_level", "to le"),
+                ("mana_leech", "as ma"),
+                ("proj_skills", "oject"),
+                ("flat_dmg", "ds.*(ph|li)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("flat_dmg", "adds.*(phys|light|fire|cold)"),
+                ("proj_skills", "projectile skills"),
+                ("mana_leech", "leeched as mana"),
+                ("move_penalty", "movement speed penalty"),
+            ]
+        };
+    }
+
+    if cls.contains("ranger") || cls.contains("deadeye") || cls.contains("pathfinder") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("skill_level", "to le"),
+                ("mana_leech", "as ma"),
+                ("flat_dmg", "ds.*(ph|li|co)"),
+                ("proj_skills", "oject"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("flat_dmg", "adds.*(phys|light|cold|fire)"),
+                ("proj_skills", "projectile skills"),
+                ("mana_leech", "leeched as mana"),
+            ]
+        };
+    }
+
+    if cls.contains("huntress")
+        || cls.contains("amazon")
+        || cls.contains("spirit walker")
+        || cls.contains("ritualist")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("melee_skills", "lee sk"),
+                ("proj_skills", "oject"),
+                ("accuracy", "accur"),
+                ("flat_dmg", "ds.*(ph|li)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("flat_dmg", "adds.*(phys|light|cold)"),
+                ("melee_skills", "melee skills"),
+                ("proj_skills", "projectile skills"),
+                ("accuracy", "accuracy"),
+            ]
+        };
+    }
+
+    if cls.contains("monk")
+        || cls.contains("martial artist")
+        || cls.contains("invoker")
+        || cls.contains("acolyte")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("melee_skills", "lee sk"),
+                ("crit_hit", "l hit"),
+                ("mana_leech", "as ma"),
+                ("flat_dmg", "ds.*(ph|co|li)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("flat_dmg", "adds.*(phys|cold|light)"),
+                ("melee_skills", "melee skills"),
+                ("crit_hit", "critical hit"),
+                ("mana_leech", "leeched as mana"),
+            ]
+        };
+    }
+
+    if cls.contains("shadow") || cls.contains("assassin") || cls.contains("infiltrator") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("attack_speed", "ack sp"),
+                ("crit_hit", "l hit"),
+                ("melee_skills", "lee sk"),
+                ("trap", "trap"),
+                ("flat_dmg", "ds.*(ph|ch|li)"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("attack_speed", "attack speed"),
+                ("crit_hit", "critical hit"),
+                ("flat_dmg", "adds.*(phys|chaos|light|cold)"),
+                ("melee_skills", "melee skills"),
+                ("trap", "trap"),
+            ]
+        };
+    }
+
+    if cls.contains("sorceress")
+        || cls.contains("stormweaver")
+        || cls.contains("chronomancer")
+        || cls.contains("disciple of varashta")
+        || cls.contains("varashta")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("cast_speed", "st sp"),
+                ("spell_dmg", "ell d"),
+                ("spell_skills", "ell sk"),
+                ("mana_regen", "na reg"),
+                ("extra_dmg", "tra.*da"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("cast_speed", "cast speed"),
+                ("spell_dmg", "spell damage"),
+                ("spell_skills", "spell skills"),
+                ("extra_dmg", "gain.*extra.*damage"),
+                ("mana_regen", "mana regeneration"),
+            ]
+        };
+    }
+
+    if cls.contains("blood mage") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("cast_speed", "st sp"),
+                ("spell_dmg", "ell d"),
+                ("spell_skills", "ell sk"),
+                ("max_life", "um li"),
+                ("crit_hit", "l hit"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("cast_speed", "cast speed"),
+                ("spell_dmg", "spell damage"),
+                ("spell_skills", "spell skills"),
+                ("max_life", "maximum life"),
+                ("crit_hit", "critical hit"),
+            ]
+        };
+    }
+
+    if cls.contains("witch")
+        || cls.contains("infernalist")
+        || cls.contains("abyssal lich")
+        || cls.contains("lich")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("minion_skills", "nion s"),
+                ("spirit", "to sp"),
+                ("presence", "resenc"),
+                ("cast_speed", "st sp"),
+                ("spell_skills", "ell sk"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("minion_skills", "minion skills"),
+                ("spirit", r"\+\d+ to spirit"),
+                ("presence", "allies in your presence"),
+                ("cast_speed", "cast speed"),
+                ("spell_skills", "spell skills"),
+            ]
+        };
+    }
+
+    if cls.contains("druid") || cls.contains("shaman") || cls.contains("oracle") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("cast_speed", "st sp"),
+                ("attack_speed", "ack sp"),
+                ("spell_dmg", "ell d"),
+                ("spirit", "to sp"),
+                ("max_life", "um li"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("spell_dmg", "spell damage"),
+                ("cast_speed", "cast speed"),
+                ("attack_speed", "attack speed"),
+                ("spirit", r"\+\d+ to spirit"),
+                ("max_life", "maximum life"),
+            ]
+        };
+    }
+
+    if cls.contains("duelist") || cls.contains("master at arms") || cls.contains("knight") {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("inc_phys", "sed ph"),
+                ("attack_speed", "ack sp"),
+                ("melee_skills", "lee sk"),
+                ("accuracy", "accur"),
+                ("max_life", "um li"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("inc_phys", "% increased physical"),
+                ("flat_phys", "adds.*phys"),
+                ("attack_speed", "attack speed"),
+                ("melee_skills", "melee skills"),
+                ("accuracy", "accuracy"),
+            ]
+        };
+    }
+
+    if cls.contains("warrior")
+        || cls.contains("titan")
+        || cls.contains("warbringer")
+        || cls.contains("smith of kitava")
+        || cls.contains("smith")
+    {
+        return if compact_50 {
+            vec![
+                ("move_speed", "ent sp"),
+                ("inc_phys", "sed ph"),
+                ("attack_speed", "ack sp"),
+                ("melee_skills", "lee sk"),
+                ("max_life", "um li"),
+                ("flat_phys", "ds.*ph"),
+            ]
+        } else {
+            vec![
+                ("move_speed", "movement speed"),
+                ("inc_phys", "% increased physical"),
+                ("flat_phys", "adds.*phys"),
+                ("attack_speed", "attack speed"),
+                ("melee_skills", "melee skills"),
+                ("max_life", "maximum life"),
+            ]
+        };
+    }
+
+    // 3. Universal fallback (including empty class & empty weapon)
     if compact_50 {
         vec![
             ("move_speed", "ent sp"),

@@ -479,6 +479,8 @@ pub struct Trade2MatchedMod {
     pub max_exact: Option<f64>,
     pub max_relaxed: Option<f64>,
     pub default_checked: bool,
+    #[serde(default)]
+    pub mutated: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -745,6 +747,7 @@ pub fn item_type_to_trade_category(item_type: &str, sub_type: &str) -> &'static 
         "Two Hand Axe" => "weapon.twoaxe",
         "Dagger" => "weapon.dagger",
         "Claw" => "weapon.claw",
+        "Shield" if sub_type.eq_ignore_ascii_case("Evasion") => "armour.buckler",
         "Shield" => "armour.shield",
         "Buckler" => "armour.buckler",
         "Focus" | "Foci" => "armour.focus",
@@ -1025,6 +1028,7 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
                 max_exact,
                 max_relaxed,
                 default_checked: is_high_value_default_mod(&ml.line, effective_cat),
+                mutated: ml.mutated,
             });
         }
     }
@@ -1391,7 +1395,7 @@ fn shopper_extract_nearby_num(text: &str, m_start: usize, m_end: usize) -> Optio
 /// Deterministic, 100% offline PoE 2 1.0 Natural-Language Item Shopper parser (v7.1.0).
 /// Turns plain-English shopping requests like:
 /// - `"instant buy chest with cold res, life and spirit under 10ex"`
-/// - `"+3 minion rattling sceptre with ally damage under 5ex for oops"`
+/// - `"+3 minion rattling sceptre with ally damage under 5ex for friend"`
 /// - `"wand with 40% more spell damage, +3 cold spell and cast speed under 50ex"`
 /// - `"fix my cold and chaos res on helmet under 15ex no corrupt"`
 /// into verified PoE 2 `1.0` Trade 2 filters, slot/category routing, Instant Buyout defaults,
@@ -1500,7 +1504,6 @@ pub fn parse_shopper_prompt(
         ("Dyad Crossbow", "Weapon 1", "Crossbow", "weapon.crossbow"),
         ("Siege Crossbow", "Weapon 1", "Crossbow", "weapon.crossbow"),
         ("Gemini Crossbow", "Weapon 1", "Crossbow", "weapon.crossbow"),
-        ("Forlorn Crossbow", "Weapon 1", "Crossbow", "weapon.crossbow"),
         ("Desolate Crossbow", "Weapon 1", "Crossbow", "weapon.crossbow"),
         ("Dualstring Bow", "Weapon 1", "Bow", "weapon.bow"),
         ("Gemini Bow", "Weapon 1", "Bow", "weapon.bow"),
@@ -1583,6 +1586,11 @@ pub fn parse_shopper_prompt(
             (r"(?i)\b(?:talismans?)\b", "Weapon 1", Some("Talisman"), Some("weapon.talisman")),
             (r"(?i)\b(?:daggers?)\b", "Weapon 1", Some("Dagger"), Some("weapon.dagger")),
             (r"(?i)\b(?:claws?)\b", "Weapon 1", Some("Claw"), Some("weapon.claw")),
+            (r"(?i)\b(?:traps?)\b", "Weapon 1", Some("Trap"), Some("weapon.trap")),
+            (r"(?i)\b(?:two[\s-]?hand(?:ed)?\s+swords?|2h\s+swords?)\b", "Weapon 1", Some("Two Hand Sword"), Some("weapon.twosword")),
+            (r"(?i)\b(?:one[\s-]?hand(?:ed)?\s+swords?|1h\s+swords?|swords?)\b", "Weapon 1", Some("One Hand Sword"), Some("weapon.onesword")),
+            (r"(?i)\b(?:two[\s-]?hand(?:ed)?\s+axes?|2h\s+axes?)\b", "Weapon 1", Some("Two Hand Axe"), Some("weapon.twoaxe")),
+            (r"(?i)\b(?:one[\s-]?hand(?:ed)?\s+axes?|1h\s+axes?|axes?)\b", "Weapon 1", Some("One Hand Axe"), Some("weapon.oneaxe")),
             (r"(?i)\b(?:maces?)\b", "Weapon 1", Some("Two Hand Mace"), Some("weapon.twomace")),
             (r"(?i)\b(?:chestpiece|chest|body\s*armou?r|armou?r\s*chest)\b", "Body Armour", Some("Body Armour"), Some("armour.chest")),
             (r"(?i)\b(?:helmets?|helms?|headpiece)\b", "Helmet", Some("Helmet"), Some("armour.helmet")),
@@ -1594,6 +1602,11 @@ pub fn parse_shopper_prompt(
             (r"(?i)\bring\s*1\b", "Ring 1", Some("Ring"), Some("accessory.ring")),
             (r"(?i)\b(?:rings?)\b", "Ring 1", Some("Ring"), Some("accessory.ring")),
             (r"(?i)\b(?:belts?|sash|waist)\b", "Belt", Some("Belt"), Some("accessory.belt")),
+            (r"(?i)\b(?:jewels?)\b", "Jewel 1", Some("Jewel"), Some("jewel")),
+            (r"(?i)\b(?:charms?)\b", "Charm 1", Some("Charm"), Some("flask")),
+            (r"(?i)\b(?:life\s+flasks?)\b", "Flask 1", Some("Flask"), Some("flask.life")),
+            (r"(?i)\b(?:mana\s+flasks?)\b", "Flask 2", Some("Flask"), Some("flask.mana")),
+            (r"(?i)\b(?:flasks?)\b", "Flask 1", Some("Flask"), Some("flask")),
             (r"(?i)\b(?:offhand|weapon\s*2)\b", "Weapon 2", None, None),
             (r"(?i)\b(?:weapon\s*1|mainhand|weapon)\b", "Weapon 1", None, None),
         ];
@@ -1660,7 +1673,7 @@ pub fn parse_shopper_prompt(
 
     // 8. Party / Ally / Custom Shop Mode detection
     static PARTY_EXPLICIT_RE: Lazy<Regex> = Lazy::new(|| {
-        Regex::new(r"(?i)\b(?:for\s+(?:oops|friend|mate|buddy|ally|party|my\s+friend|my\s+mate|someone|alt)|party\s+mode|custom\s+shop)\b").unwrap()
+        Regex::new(r"(?i)\b(?:for\s+(?:friend|mate|buddy|ally|party|my\s+friend|my\s+mate|someone|alt)|party\s+mode|custom\s+shop)\b").unwrap()
     });
     let mut party_mode = false;
     let mut party_reason: Option<String> = None;
@@ -2451,6 +2464,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
             max_exact: None,
             max_relaxed: None,
             default_checked: false,
+            mutated: false,
         });
     };
 
@@ -2907,66 +2921,53 @@ mod tests {
                 PobParsedModLine {
                     line: "3% increased Attack Speed per 20 Dexterity".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // `# to #` + trailing `per 20 Intelligence` (C2)
                 PobParsedModLine {
                     line: "Adds 1 to 10 Lightning Damage to Attacks per 20 Intelligence".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // Zero-placeholder stat with embedded number 60 (C2: must return value = None!)
                 PobParsedModLine {
                     line: "When you kill a Rare monster, you gain its Modifiers for 60 seconds".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // Inverse `reduced` stat -> matches `increased` with negated `max` bound (C4!)
                 PobParsedModLine {
                     line: "20% reduced Attribute Requirements".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // Plural Charm Slots (C4!)
                 PobParsedModLine {
                     line: "Has 2 Charm Slots".into(),
                     category: "implicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // Singular "an additional Arrow" (C4!)
                 PobParsedModLine {
                     line: "Bow Attacks fire an additional Arrow".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
                 // Negative resist relaxation (C4: -10% -> relaxed -12%, not -10%!)
                 PobParsedModLine {
                     line: "-10% to all Elemental Resistances".into(),
                     category: "explicit".into(),
-                    fractured: false,
-                    crafted: false,
-                    desecrated: false,
                     parsed: true,
+                    ..Default::default()
                 },
             ],
+            ..Default::default()
         };
 
         let matched = match_item_mods_to_trade2(&tricky_item);
@@ -3017,13 +3018,7 @@ mod tests {
             base_name: "Bombard Crossbow".into(),
             rarity: "RARE".into(),
             item_type: "Crossbow".into(),
-            sub_type: String::new(),
             item_level: 75,
-            quality: 0,
-            corrupted: false,
-            sockets: 0,
-            runes: Vec::new(),
-            requirements: Default::default(),
             weapon: Some(PobParsedWeaponInfo {
                 total_dps: 400.0,
                 phys_dps: 400.0,
@@ -3032,15 +3027,13 @@ mod tests {
                 attack_rate: 1.6,
                 crit_chance: 6.5,
             }),
-            armour: None,
             mod_lines: vec![PobParsedModLine {
                 line: "25% increased Critical Hit Chance".into(),
                 category: "explicit".into(),
-                fractured: false,
-                crafted: false,
-                desecrated: false,
                 parsed: true,
+                ..Default::default()
             }],
+            ..Default::default()
         };
         let cw_matched = match_item_mods_to_trade2(&crit_weapon);
         assert_eq!(
@@ -3070,26 +3063,19 @@ mod tests {
             base_name: "Prismatic Ring".into(),
             rarity: "RARE".into(),
             item_type: "Ring".into(),
-            sub_type: String::new(),
             item_level: 72,
-            quality: 0,
-            corrupted: false,
-            sockets: 0,
-            runes: Vec::new(),
-            requirements: Default::default(),
-            weapon: None,
-            armour: None,
             mod_lines: vec![
-                PobParsedModLine { line: "+10% to all Elemental Resistances".into(), category: "implicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+32% to Fire Resistance".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+28% to Cold and Lightning Resistances".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+19% to Chaos Resistance".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+65 to maximum Life".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+25 to Strength".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
-                PobParsedModLine { line: "+20 to Dexterity".into(), category: "explicit".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
+                PobParsedModLine { line: "+10% to all Elemental Resistances".into(), category: "implicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+32% to Fire Resistance".into(), category: "explicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+28% to Cold and Lightning Resistances".into(), category: "explicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+19% to Chaos Resistance".into(), category: "explicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+65 to maximum Life".into(), category: "explicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+25 to Strength".into(), category: "explicit".into(), parsed: true, ..Default::default() },
+                PobParsedModLine { line: "+20 to Dexterity".into(), category: "explicit".into(), parsed: true, ..Default::default() },
                 // Rune line must NOT inflate pseudo totals!
-                PobParsedModLine { line: "+12% to Fire Resistance".into(), category: "rune".into(), fractured: false, crafted: false, desecrated: false, parsed: true },
+                PobParsedModLine { line: "+12% to Fire Resistance".into(), category: "rune".into(), parsed: true, ..Default::default() },
             ],
+            ..Default::default()
         };
         let pseudos = build_pseudo_mods_for_item(&pseudo_ring);
         let p_ele = pseudos.iter().find(|p| p.stat_id == "pseudo.pseudo_total_elemental_resistance").expect("pseudo ele res");
@@ -3285,15 +3271,7 @@ mod tests {
             base_name: base.into(),
             rarity: "RARE".into(),
             item_type: item_type.into(),
-            sub_type: String::new(),
             item_level: 78,
-            quality: 0,
-            corrupted: false,
-            sockets: 0,
-            runes: Vec::new(),
-            requirements: Default::default(),
-            weapon: None,
-            armour: None,
             mod_lines: mods
                 .into_iter()
                 .map(|(line, cat, frac, craft, desc)| PobParsedModLine {
@@ -3303,8 +3281,10 @@ mod tests {
                     crafted: craft,
                     desecrated: desc,
                     parsed: true,
+                    ..Default::default()
                 })
                 .collect(),
+            ..Default::default()
         };
 
         // 1. Wand -> explicit.stat_586295982 (NOT Staff stat_2886964002!)
@@ -3631,19 +3611,13 @@ mod tests {
             base_name: base.into(),
             rarity: "RARE".into(),
             item_type: item_type.into(),
-            sub_type: String::new(),
             item_level: 82,
-            quality: 0,
-            corrupted: false,
-            sockets: 0,
-            runes: Vec::new(),
-            requirements: Default::default(),
-            weapon: None,
             armour: if has_armour {
                 Some(PobParsedArmourInfo {
                     armour: 0,
                     evasion: 0,
                     energy_shield: 120,
+                    ward: 0,
                     block_chance: 0.0,
                 })
             } else {
@@ -3654,12 +3628,12 @@ mod tests {
                 .map(|(line, cat, desc)| PobParsedModLine {
                     line: line.into(),
                     category: cat.into(),
-                    fractured: false,
-                    crafted: false,
                     desecrated: desc,
                     parsed: true,
+                    ..Default::default()
                 })
                 .collect(),
+            ..Default::default()
         };
 
         // 1. Runic Ward Local (Body Armour) vs Global (Amulet)
@@ -3888,9 +3862,9 @@ mod tests {
         );
         assert_eq!(q2.query_json["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"], json!("false"));
 
-        // 3. Shopping for Oops: "+3 minion rattling sceptre with ally damage under 5ex for oops"
+        // 3. Party/Ally Shopping: "+3 minion rattling sceptre with ally damage under 5ex for friend"
         let p3 = parse_shopper_prompt(
-            "+3 minion rattling sceptre with ally damage under 5ex for oops",
+            "+3 minion rattling sceptre with ally damage under 5ex for friend",
             "Weapon 1",
             57,
             300.0,
@@ -3898,7 +3872,7 @@ mod tests {
             Some("weapon.crossbow"),
             None,
         );
-        assert!(p3.party_mode, "Rattling Sceptre for oops must trigger Ally / Custom mode!");
+        assert!(p3.party_mode, "Rattling Sceptre for friend must trigger Ally / Custom mode!");
         assert_eq!(p3.base_type.as_deref(), Some("Rattling Sceptre"));
         assert_eq!(p3.trade_api_category.as_deref(), Some("weapon.sceptre"));
         assert_eq!(p3.max_price_ex, Some(5.0));
@@ -3986,5 +3960,21 @@ mod tests {
         );
         assert!(!p7.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3489782002"), "Dead 1.0 flat ES on Ring must NEVER be added!");
         assert!(p7.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_4220027924"));
+
+        // 7. v7.2.0: Evasion Shield -> armour.buckler + Trap/Sword/Axe/Jewel/Charm/Flask shopper rules
+        assert_eq!(item_type_to_trade_category("Shield", "Evasion"), "armour.buckler");
+        assert_eq!(item_type_to_trade_category("Shield", "Armour"), "armour.shield");
+        let p_trap = parse_shopper_prompt("trap with crit chance under 10ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_trap.trade_api_category.as_deref(), Some("weapon.trap"));
+        let p_sword = parse_shopper_prompt("two hand sword with phys under 10ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_sword.trade_api_category.as_deref(), Some("weapon.twosword"));
+        let p_axe = parse_shopper_prompt("axe with attack speed under 10ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_axe.trade_api_category.as_deref(), Some("weapon.oneaxe"));
+        let p_jwl = parse_shopper_prompt("jewel with life under 5ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_jwl.trade_api_category.as_deref(), Some("jewel"));
+        let p_charm = parse_shopper_prompt("charm under 5ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_charm.slot, "Charm 1");
+        let p_flask = parse_shopper_prompt("mana flask under 5ex", "Weapon 1", 60, 300.0, 20.0, None, None);
+        assert_eq!(p_flask.trade_api_category.as_deref(), Some("flask.mana"));
     }
 }

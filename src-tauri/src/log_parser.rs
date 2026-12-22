@@ -306,7 +306,7 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
     if text.is_empty() {
         return false;
     }
-    let active_guide = rt.active_guide_clone();
+    let mut active_guide = rt.active_guide_clone();
     let default_map_cost_ex = rt
         .config
         .read()
@@ -314,6 +314,7 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
         .unwrap_or(2.0);
     let mut changed = false;
     let mut ledger_dirty = false;
+    let mut clear_arc_guide_for_non_merc = false;
     let mut ctx = match rt.parser_ctx.lock() {
         Ok(g) => g,
         Err(_) => return false,
@@ -641,6 +642,14 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                     let prev_lvl = live.character.level;
                     live.character.name = who.clone();
                     live.character.class = cls.clone();
+                    if !cls.trim().is_empty() && !crate::state::is_merc_family_class(&cls) {
+                        clear_arc_guide_for_non_merc = true;
+                        if active_guide.as_ref().map(|g| g.id.as_str())
+                            == Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID)
+                        {
+                            active_guide = None;
+                        }
+                    }
                     live.character.level = new_lvl;
                     live.character.total_passive_points =
                         (new_lvl - 1).max(0) + live.character.quest_passive_points;
@@ -1034,6 +1043,31 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
     drop(hud);
     drop(live);
     drop(ctx);
+    if clear_arc_guide_for_non_merc {
+        let mut cleared_arc = false;
+        if let Ok(mut cfg) = rt.config.write() {
+            if cfg.active_guide_id.as_deref() == Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID) {
+                cfg.active_guide_id = None;
+                cleared_arc = true;
+            }
+            if cfg
+                .active_profile
+                .as_deref()
+                .map(|p| p.eq_ignore_ascii_case("arc_v2_merc"))
+                .unwrap_or(false)
+            {
+                cfg.active_profile = None;
+                cleared_arc = true;
+            }
+        }
+        if cleared_arc {
+            rt.save_config();
+            rt.reload_active_guide();
+            if let Ok(mut tc) = rt.tree_atlas_cache.write() {
+                *tc = None;
+            }
+        }
+    }
     if ledger_dirty {
         rt.save_session_ledger();
     }
@@ -1535,10 +1569,12 @@ mod tests {
             assert!(!body.to_lowercase().contains("crossbow"));
         }
 
-        // 2. With bundled ARC guide active -> uses guide.milestone_for_level(14)
+        // 2. With bundled ARC guide explicitly opted in -> uses guide.milestone_for_level(14)
         rt.live.write().unwrap().character.level = 13;
         rt.live.write().unwrap().character.name.clear();
         rt.live.write().unwrap().character.class = "Mercenary".to_string();
+        rt.config.write().unwrap().active_guide_id =
+            Some(crate::guide_pack::BUNDLED_ARC_GUIDE_ID.to_string());
         rt.reload_active_guide();
         assert!(rt.active_guide_clone().is_some());
         let merc_line = "2026/12/21 14:11:00 401 [INFO Client 1] : RhoaMerc (Mercenary) is now level 14\n";
@@ -1548,6 +1584,15 @@ mod tests {
             assert!(hud.milestone_body.contains("Rapid Shot"));
             assert!(hud.milestone_title.contains("14"));
         }
+
+        // 3. Switching to a non-Mercenary character clears bundled ARC guide automatically!
+        rt.live.write().unwrap().character.name.clear();
+        rt.live.write().unwrap().character.level = 13;
+        let witch_line = "2026/12/21 14:12:00 402 [INFO Client 1] : FlameWitch (Witch) is now level 14\n";
+        assert!(update_state_from_log_text(&rt, witch_line, false));
+        assert!(rt.config.read().unwrap().active_guide_id.is_none());
+        assert!(rt.active_guide_clone().is_none());
+        assert!(!rt.hud.read().unwrap().milestone_body.to_lowercase().contains("rapid shot"));
 
         rt.pob_engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

@@ -605,6 +605,18 @@
         <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
         <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
       </svg>`,
+      Charm4: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
+      Charm5: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
+      Charm6: `<svg class="slot-art" viewBox="0 0 48 36" fill="none" aria-hidden="true">
+        <path d="M19 6h10v4l5 6v12a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3V16l5-6V6z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+        <path d="M17 21h14" stroke="currentColor" stroke-width="1.1" opacity="0.65"/>
+      </svg>`,
       Jewel: `<svg class="slot-art" viewBox="0 0 36 36" fill="none" aria-hidden="true">
         <path d="M18 4l12 14-12 14L6 18 18 4z" fill="rgba(91,158,230,0.14)" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
         <path d="M18 9l7 9-7 9-7-9 7-9z" stroke="currentColor" stroke-width="1" opacity="0.65"/>

@@ -50,7 +50,9 @@
     { key: "Ring2", label: "Ring 2" }, { key: "Ring3", label: "Ring 3" },
     { key: "Belt", label: "Belt" }, { key: "Flask1", label: "Flask 1" },
     { key: "Flask2", label: "Flask 2" }, { key: "Charms", label: "Charm 1" },
-    { key: "Charm2", label: "Charm 2" }, { key: "Charm3", label: "Charm 3" }
+    { key: "Charm2", label: "Charm 2" }, { key: "Charm3", label: "Charm 3" },
+    { key: "Charm4", label: "Charm 4" }, { key: "Charm5", label: "Charm 5" },
+    { key: "Charm6", label: "Charm 6" }
   ];
   const POE2_GEM_OVERRIDES = {
     SkillGemShockburstRounds: "Galvanic Rounds",
@@ -211,12 +213,13 @@
     ]}
   ];
 
+  const NEUTRAL_WAYSTONE_FALLBACK_REGEX = `!"less recovery|elemental weakness|penetrates|temporal chains|less maximum resistances"`;
   const REGEXES = [
-    { title: "1. Campaign Vendor Check (Every Level-Up)", str: VENDOR_REGEX },
-    { title: "2. Crossbow Upgrade Hunter", str: `crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|movement speed penalty|leeched as mana|projectile skills)"` },
+    { title: "1. Campaign Vendor Check (Every Level-Up)", str: `"movement speed|attack speed|cast speed|to level of|maximum life|to (fire|cold|lightning) resistance"` },
+    { title: "2. Weapon & Focus Upgrade Hunter", str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|cast speed|to level of all)"` },
     { title: "3. Salvage Bench (Quality / Sockets)", str: `"quality:|sockets:"` },
-    { title: "4. Safe Endgame Waystones (Lvl 65+)", str: `!"less recovery|cannot leech|temporal chains|less evasion|elemental weakness|penetrates"` },
-    { title: "5. Resistance, Spirit & Mana Leech Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to spirit|leeched as mana"` }
+    { title: "4. Safe Endgame Waystones (Lvl 65+)", str: NEUTRAL_WAYSTONE_FALLBACK_REGEX },
+    { title: "5. Resistance, Spirit & Sustain Fixer", str: `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|maximum life|maximum energy shield|mana regeneration"` }
   ];
 
   const DEFAULT_MAIN_TREE_STEPS = [
@@ -363,15 +366,22 @@
   if (!["slots", "market", "uniques", "augments"].includes(state.advisorView)) state.advisorView = "slots";
   if (!["compare", "price", "craft"].includes(state.inspectorTab)) state.inspectorTab = "compare";
   if (!["arc_v2", "imported", "freeform"].includes(state.buildProfile) && !String(state.buildProfile || "").startsWith("guide:")) state.buildProfile = "freeform";
+  if (state.buildProfile !== "arc_v2") {
+    MAIN_TREE_STEPS = [];
+    ASC_TREE_STEPS = [];
+    STAGES = [];
+    LEVEL_UPGRADE_ROADMAP = [];
+  }
   state.coopArchetype = normalizeCoopArchetypeKey(state.coopArchetype);
   if (!["overview", "tree", "skills", "gear"].includes(state.activeTab)) state.activeTab = "overview";
   if (state.actFilter === "ALL" && !rawSaved?.actFilterUserChosen) state.actFilter = "AUTO";
   const DEFAULT_MAIN_TARGET = 101;
+  const MAX_STARTUP_ALLOC_ORDER = 150;
   if (!Array.isArray(state.allocatedOrders)) {
-    const n = Math.max(0, Math.min(DEFAULT_MAIN_TARGET, Number(state.allocatedCount) || 0));
+    const n = Math.max(0, Math.min(MAX_STARTUP_ALLOC_ORDER, Number(state.allocatedCount) || 0));
     state.allocatedOrders = Array.from({ length: n }, (_, i) => i + 1);
   } else {
-    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= DEFAULT_MAIN_TARGET))].sort((a, b) => a - b);
+    state.allocatedOrders = [...new Set(state.allocatedOrders.map(Number).filter(x => Number.isInteger(x) && x >= 1 && x <= MAX_STARTUP_ALLOC_ORDER))].sort((a, b) => a - b);
     state.allocatedCount = state.allocatedOrders.length;
   }
   if (!state.equippedGear || typeof state.equippedGear !== "object") state.equippedGear = {};
@@ -793,8 +803,8 @@
       const hasAtlasOverlay = Boolean(liveTreeData && liveTreeData.activeGuideId === activeGuidePack.id && (Number(liveTreeData.mainCount || 0) > 0 || Number(liveTreeData.ascCount || 0) > 0));
       return hasPackPassives || hasShareCode || hasAtlasOverlay;
     }
-    // Bundled ARC Overdrive guide explicitly active (even with a Mercenary PoB2 import)
-    if (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling") return true;
+    // Bundled ARC Overdrive guide strictly requires arc_v2 profile
+    if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling") return true;
     return false;
   }
   function getActiveGuideStartKey(forMode = "main") {
@@ -838,8 +848,9 @@
       }
       return false;
     }
-    // Bundled ARC Overdrive Mercenary guide (or default when no custom guide is active and imported build is Mercenary)
-    if (state.buildProfile === "freeform") return false;
+    // Bundled ARC Overdrive Gemling guide: strictly require arc_v2 profile and never match Witchhunter/Tactician!
+    if (state.buildProfile !== "arc_v2") return false;
+    if (impAsc && !/gemling/i.test(impAsc)) return false;
     return !impCls || impCls === "mercenary";
   }
   function isPobImportArcGuide() {
@@ -905,66 +916,125 @@
     return { total, used, free, overcap, zeroHeadroom, warning };
   }
   function getBaseSpiritCostForSkillName(skillName) {
-    const lo = String(skillName || "").toLowerCase();
-    // PoE 2 1.0: Meta triggers (Cast on Freeze/Shock/Crit/Dodge/Ignite/Minion Death/Elemental Ailment), Archmage, Trinity & Rhoa Mount are 100 Spirit!
-    if (/cast on|archmage|trinity|rhoa mount/.test(lo)) return 100;
-    if (/blasphemy|blink|grim feast|invocation|siphoning/.test(lo)) return 60;
+    const lo = String(skillName || "").toLowerCase().trim();
+    if (!lo) return 0;
     if (/virtuous barrier/.test(lo)) return 0;
-    if (/herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|lingering illusion|time of need|alchemist|magma barrier|arctic armour|barkskin|convalescence|elemental conflux|raging spirits|banner|withering presence|siphon elements|mana remnants|grim/.test(lo)) return 30;
+    // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) is always authoritative when available
+    const meta = typeof lookupGemMeta === "function" ? lookupGemMeta(skillName) : null;
+    if (meta && typeof meta.spiritCost === "number" && Number.isFinite(meta.spiritCost) && meta.spiritCost > 0) {
+      return Math.round(meta.spiritCost);
+    }
+    // 2. Accurate PoE 2 1.0 offline fallback table (validated against Data/Skills/*.lua)
+    // Skeletal Minions
+    if (/skeletal brute/.test(lo)) return 165;
+    if (/skeletal (frost|storm) mage/.test(lo)) return 120;
+    if (/skeletal (arsonist|reaver|sniper)/.test(lo)) return 90;
+    if (/skeletal (cleric|warrior)/.test(lo)) return 60;
+    // 100-Spirit Meta triggers & major persistent buffs
+    if (/cast on (critical|dodge|elemental ailment|freeze|ignite|shock)|archmage|trinity|rhoa mount|eternal rage|dead ringer/.test(lo)) return 100;
+    // 60-Spirit triggers, invocations & buffs
+    if (/cast on melee (kill|stun)|blasphemy|\bblink\b|elemental invocation|feral invocation|elemental conflux|grim bargain|cloak of darkness|projected mirage|sacrifice|wolf pack|enduring legacy/.test(lo)) return 60;
+    // 50-Spirit Spectre
+    if (/^spectre:|bind spectre|raise spectre/.test(lo)) return 50;
+    // 30-Spirit persistent buffs, heralds, banners & invocations (complete PoE 2 1.0 set)
+    if (/cast on minion death|grim feast|barrier invocation|reaper'?s invocation|herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|lingering illusion|time of need|alchemist|magma barrier|arctic armour|barkskin|convalescence|raging spirits|banner|withering presence|siphon elements|mana remnants|arcane parry|briarpatch|explosive transmutation|iron ward|jagged edge|leylines|plague bearer|ravenous swarm|remnants of kalguur|savage fury|scrap collector|seething metal|shard scavenger|spirits of solerai|trail of caltrops|verisium manifestations/.test(lo)) return 30;
     return 0;
   }
   function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30) {
     const lo = String(gemName || "").toLowerCase().trim();
+    if (!lo) return { flat: 0, mult: 1.0, total: 0 };
+    const calcMultDelta = (m) => {
+      if (m > 1.0) return Math.ceil(baseBuffSpirit * (m - 1.0) - 1e-6);
+      if (m < 1.0) return -Math.floor(baseBuffSpirit * (1.0 - m) + 1e-6);
+      return 0;
+    };
+    // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) first
+    const meta = typeof lookupGemMeta === "function" ? lookupGemMeta(gemName) : null;
+    if (meta && (Number(meta.supportSpiritFlat || 0) !== 0 || (meta.reservationMult != null && Math.abs(Number(meta.reservationMult) - 1.0) > 1e-6))) {
+      const flat = Number(meta.supportSpiritFlat || 0);
+      const mult = (meta.reservationMult != null && Number.isFinite(Number(meta.reservationMult))) ? Number(meta.reservationMult) : 1.0;
+      return { flat, mult, total: flat + calcMultDelta(mult) };
+    }
+    // 2. Accurate PoE 2 1.0 offline fallback table (validated against Data/Skills/sup_*.lua)
     const isT2 = /\bii$/.test(lo) || /two$/i.test(lo);
+    // Flat Spirit supports
     if (lo.includes("clarity")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
     if (lo.includes("cannibalism")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
     if (lo.includes("vitality")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
     if (lo.includes("precision")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
-    if (lo.includes("herbalism") || lo.includes("mysticism") || lo.includes("upwelling") || lo.includes("puppetmaster")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
+    if (lo.includes("herbalism") || lo.includes("mysticism") || lo.includes("upwelling") || lo.includes("puppet master") || lo.includes("puppetmaster")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
     if (lo.includes("direstrike") || lo.includes("thornskin")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
-    if (lo.includes("warm blooded") || lo.includes("warmblooded") || lo.includes("stronghearted") || lo.includes("coolheaded")) return { flat: 15, mult: 1.0, total: 15 };
+    if (lo.includes("warm blooded") || lo.includes("warmblooded") || lo.includes("strong hearted") || lo.includes("stronghearted") || lo.includes("cool headed") || lo.includes("coolheaded")) return { flat: 15, mult: 1.0, total: 15 };
     if (lo.includes("deadly herald") || lo.includes("deadlyherald")) return { flat: 20, mult: 1.0, total: 20 };
-    if (lo.includes("atmospheric mana")) return { flat: 30, mult: 1.0, total: 30 };
-    if (lo.includes("refraction") || lo.includes("subjugation")) return { flat: 10, mult: 1.0, total: 10 };
-    if (lo.includes("charge profusion") || lo.includes("profusion")) {
-      return { flat: 0, mult: 1.20, total: Math.ceil(baseBuffSpirit * 0.20) };
-    }
-    if (lo.includes("surprise attack") || lo.includes("blinding potency")) {
-      return { flat: 0, mult: 1.10, total: Math.ceil(baseBuffSpirit * 0.10) };
-    }
+    if (lo.includes("seraph's heart") || lo.includes("seraphs heart")) return { flat: 45, mult: 1.0, total: 45 };
+    if (lo.includes("atmospheric mana") || lo.includes("arbiter's reach") || lo.includes("arbiters reach") || lo.includes("her declaration") || lo.includes("tangmazu's thurible") || lo.includes("tangmazus thurible")) return { flat: 30, mult: 1.0, total: 30 };
+    if (lo.includes("refraction") || lo.includes("subjugation") || lo.includes("healing runes")) return { flat: 10, mult: 1.0, total: 10 };
+    // Reservation multiplier supports (including negative reduction on Dialla's Desire!)
+    if (lo.includes("heightened curse")) return { flat: 0, mult: 1.40, total: calcMultDelta(1.40) };
+    if (lo.includes("hulking minions")) return { flat: 0, mult: 1.30, total: calcMultDelta(1.30) };
+    if (lo.includes("catha's brilliance") || lo.includes("cathas brilliance")) return { flat: 0, mult: 1.25, total: calcMultDelta(1.25) };
+    if (lo.includes("charge profusion") || lo.includes("profusion") || lo.includes("find weakness") || lo.includes("khatal's rejuvenation") || lo.includes("khatals rejuvenation")) return { flat: 0, mult: 1.20, total: calcMultDelta(1.20) };
+    if (lo.includes("surprise attack") || lo.includes("blinding potency") || lo.includes("durability") || lo.includes("essence harvest") || lo.includes("energy retention")) return { flat: 0, mult: 1.10, total: calcMultDelta(1.10) };
+    if (lo.includes("dialla's desire") || lo.includes("diallas desire")) return { flat: 0, mult: 0.90, total: calcMultDelta(0.90) };
     return { flat: 0, mult: 1.0, total: 0 };
   }
-  function getClassAwareVendorRegex() {
+  function detectVendorArchetype() {
     const cls = getActiveClassLabel().toLowerCase();
     const w1 = getEffectiveGearSlot("Weapon");
     const wCls = (w1 && w1.itemClass ? w1.itemClass : "").toLowerCase();
-    if (isArcMercBuild() || /crossbow/.test(wCls) || /mercenary|gemling|witchhunter|tactician/.test(cls)) {
+    const isMinionPob = Boolean(pobSheet && pobSheet.metrics && pobSheet.metrics.isMinionDps);
+    const holdingCasterWeapon = /wand|focus|foci|\bstaff|\bstaves/.test(wCls) && !/quarterstaff|warstaff/.test(wCls);
+    if (isArcMercBuild() || /crossbow/.test(wCls) || /mercenary|gemling|witchhunter|tactician/.test(cls)) return "crossbow";
+    // Minion / Sceptre (don't misclassify Blood Mage / Lich / Abyssal Lich wand/staff casters as Minion!)
+    if (/sceptre/.test(wCls) || isMinionPob || /minion/.test(cls) || ((/infernalist/.test(cls) || cls === "witch") && !holdingCasterWeapon)) return "minion";
+    if (/sorceress|stormweaver|chronomancer|disciple of varashta|blood mage|abyssal lich|\blich\b|oracle/.test(cls) || holdingCasterWeapon) return "caster";
+    if (/druid|shaman/.test(cls) || /talisman/.test(wCls)) return "druid";
+    if (/shadow|assassin|infiltrator/.test(cls) || /dagger|claw|\btrap/.test(wCls)) return "shadow";
+    if (/ranger|deadeye|pathfinder/.test(cls) || (/\bbow/.test(wCls) && !/crossbow/.test(wCls))) return "bow";
+    if (/warrior|titan|warbringer|smith of kitava|duelist|master at arms|knight|monk|invoker|acolyte|martial artist|huntress|amazon|ritualist|spirit walker/.test(cls) || /mace|sword|axe|flail|quarterstaff|warstaff|spear/.test(wCls)) return "melee";
+    return "universal";
+  }
+  function getClassAwareVendorRegex() {
+    const arch = detectVendorArchetype();
+    if (arch === "crossbow") {
       return {
         label: "Class-Aware Vendor Regex · Crossbow / Mercenary",
         str: VENDOR_REGEX
       };
     }
-    if (/witch|infernalist|lich|blood mage|minion/.test(cls) || /sceptre/.test(wCls)) {
+    if (arch === "minion") {
       return {
-        label: "Class-Aware Vendor Regex · Minion / Witch",
-        str: `"movement speed|minion skills|\\+\\d+ to spirit|allies in your presence|maximum life|to (fire|cold|lightning) resistance"`
+        label: "Class-Aware Vendor Regex · Minion / Sceptre",
+        str: `"movement speed|minion skills|\\+\\d+ to (maximum )?spirit|allies in your presence|maximum life|to (fire|cold|lightning) resistance"`
       };
     }
-    if (/sorceress|stormweaver|chronomancer/.test(cls) || /wand|\bstaff|\bstaves/.test(wCls)) {
+    if (arch === "caster") {
       return {
         label: "Class-Aware Vendor Regex · Spellcaster",
-        str: `"movement speed|cast speed|spell skills|spell damage|mana regeneration|to (fire|cold|lightning) resistance"`
+        str: `"movement speed|cast speed|spell skills|spell damage|gain.*as extra|mana regeneration|to (fire|cold|lightning) resistance"`
       };
     }
-    if (/ranger|deadeye|pathfinder/.test(cls) || (/\bbow/.test(wCls) && !/crossbow/.test(wCls))) {
+    if (arch === "druid") {
       return {
-        label: "Class-Aware Vendor Regex · Bow Ranger",
-        str: `"movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|leeched as mana"`
+        label: "Class-Aware Vendor Regex · Druid / Talisman",
+        str: `"movement speed|attack speed|cast speed|% increased physical|adds.*(phys|fire|cold|light)|to level of.*skills|\\+\\d+ to (maximum )?spirit"`
       };
     }
-    if (/warrior|titan|warbringer|monk|invoker|acolyte|huntress/.test(cls) || /mace|sword|quarterstaff|spear/.test(wCls)) {
+    if (arch === "shadow") {
       return {
-        label: "Class-Aware Vendor Regex · Melee / Attack",
+        label: "Class-Aware Vendor Regex · Shadow / Dagger / Trap",
+        str: `"movement speed|attack speed|% increased physical|adds.*(phys|cold|light|chaos)|critical|trap|melee skills"`
+      };
+    }
+    if (arch === "bow") {
+      return {
+        label: "Class-Aware Vendor Regex · Bow / Ranger",
+        str: `"movement speed|attack speed|adds.*(phys|light|cold|fire)|projectile skills|critical|leeched as mana"`
+      };
+    }
+    if (arch === "melee") {
+      return {
+        label: "Class-Aware Vendor Regex · Melee / Martial",
         str: `"movement speed|attack speed|% increased physical|adds.*(phys|fire|cold|light)|melee skills|leeched as mana"`
       };
     }
@@ -972,6 +1042,54 @@
       label: "Class-Aware Vendor Regex · Universal",
       str: `"movement speed|attack speed|cast speed|to level of|maximum life|to (fire|cold|lightning) resistance"`
     };
+  }
+  function getClassAwareRegexPresets() {
+    const arch = detectVendorArchetype();
+    const vendorRx = getClassAwareVendorRegex();
+    const weaponPresets = {
+      crossbow: {
+        title: "2. Crossbow Upgrade Hunter",
+        str: `crossbow "(% increased physical|adds.*(phys|light|fire|cold)|attack speed|movement speed penalty|leeched as mana|projectile skills)"`
+      },
+      minion: {
+        title: "2. Sceptre & Minion Upgrade Hunter",
+        str: `sceptre "(minion skills|\\+\\d+ to (maximum )?spirit|allies in your presence|spirit)"`
+      },
+      caster: {
+        title: "2. Wand, Staff & Focus Upgrade Hunter",
+        str: `"(spell skills|spell damage|cast speed|gain.*as extra|critical|mana regeneration)"`
+      },
+      druid: {
+        title: "2. Talisman & Primal Upgrade Hunter",
+        str: `talisman "(% increased physical|adds.*(phys|fire|cold|light)|attack speed|melee skills|spell skills|spirit)"`
+      },
+      shadow: {
+        title: "2. Dagger, Claw & Trap Upgrade Hunter",
+        str: `"(% increased physical|adds.*(phys|fire|cold|light|chaos)|critical|attack speed|trap|melee skills)"`
+      },
+      bow: {
+        title: "2. Bow & Quiver Upgrade Hunter",
+        str: `"(% increased physical|adds.*(phys|light|fire|cold)|attack speed|projectile skills|critical)"`
+      },
+      melee: {
+        title: "2. Melee Weapon Upgrade Hunter",
+        str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|melee skills|critical|leeched as mana)"`
+      },
+      universal: {
+        title: "2. Weapon & Focus Upgrade Hunter",
+        str: `"(% increased physical|adds.*(phys|fire|cold|light)|attack speed|cast speed|to level of all)"`
+      }
+    };
+    const resPreset = arch === "crossbow" || arch === "bow" || arch === "melee"
+      ? `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|leeched as mana|maximum life"`
+      : `"to (fire|cold|lightning|all elemental) resistance|\\+\\d+ to (maximum )?spirit|maximum life|maximum energy shield|mana regeneration"`;
+    return [
+      { title: "1. Campaign Vendor Check (Every Level-Up)", str: vendorRx.str },
+      weaponPresets[arch] || weaponPresets.universal,
+      { title: "3. Salvage Bench (Quality / Sockets)", str: `"quality:|sockets:"` },
+      { title: "4. Safe Endgame Waystones (Lvl 65+)", str: NEUTRAL_WAYSTONE_FALLBACK_REGEX },
+      { title: "5. Resistance, Spirit & Sustain Fixer", str: resPreset }
+    ];
   }
   function detectCurrentActKey() {
     const zl = (state.currentZone || "").toLowerCase();
@@ -1002,6 +1120,8 @@
   function isAnointManaWarning(a) {
     if (!a) return "";
     if (a.manaWarning) return String(a.manaWarning);
+    const manaSustain = getManaSustainInfo(pobSheet);
+    if (!(manaSustain && manaSustain.starving) && !isArcMercBuild()) return "";
     const txt = `${a.name || ""} ${(a.stats || []).join(" ")}`.toLowerCase();
     if (/chakra of thought|mind over matter|taken from mana before life|not on low mana|while on full mana/.test(txt)) {
       return "MoM / Mana-threshold condition conflicts with high-APS mana-burning skills";
@@ -1341,6 +1461,7 @@
     return out;
   }
   function getStepCompletion(step, forMode = treeState.mode) {
+    if (!step) return { done: 0, total: 1, complete: true };
     const total = Math.max(1, step.end - step.start + 1);
     if (isPobImportMatchingActiveGuide() && liveTreeData) {
       const src = forMode === "asc"
@@ -1442,9 +1563,23 @@
     if (charAsc && treeState.ascNodesByName[resolveAscBucketName(charAsc)]) {
       return charAsc;
     }
-    if (treeState.ascNodesByName["Gemling Legionnaire"]) return "Gemling Legionnaire";
+    const baseCls = String(
+      (pobSheet && pobSheet.className)
+      || (pobImportState && pobImportState.className)
+      || (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass)
+      || (liveServerState && liveServerState.character && liveServerState.character.class)
+      || ""
+    ).trim().toLowerCase();
+    if (baseCls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
+      const byClass = treeState.ascList.find(a =>
+        a && a.className && a.className.trim().toLowerCase() === baseCls &&
+        treeState.ascNodesByName[resolveAscBucketName(a.name)]
+      );
+      if (byClass) return byClass.name;
+    }
+    if (isArcMercBuild() && treeState.ascNodesByName["Gemling Legionnaire"]) return "Gemling Legionnaire";
     const firstKey = Object.keys(treeState.ascNodesByName)[0];
-    return firstKey || "Gemling Legionnaire";
+    return firstKey || (isArcMercBuild() ? "Gemling Legionnaire" : "");
   }
 
   function syncTreeAscSelectUi() {
@@ -3309,8 +3444,8 @@
       badgeEl.textContent = `${guideDiffNow.matched.length} / ${gTot}`;
       pillEl.className = guideDiffNow.refunds.length ? "pill pill-red num" : "pill pill-pink num";
       pillEl.textContent = guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`;
-      roadLbl.textContent = `Guide Route (${MAIN_TREE_STEPS.length} Steps)`;
-      if (routeTabBtnEl) routeTabBtnEl.textContent = guideDiffNow.refunds.length ? `Guide (${guideDiffNow.refunds.length} ref)` : `Route (${MAIN_TREE_STEPS.length})`;
+      roadLbl.textContent = MAIN_TREE_STEPS.length ? `Guide Route (${MAIN_TREE_STEPS.length} Steps)` : "Guide Passives";
+      if (routeTabBtnEl) routeTabBtnEl.textContent = guideDiffNow.refunds.length ? `Guide (${guideDiffNow.refunds.length} ref)` : (MAIN_TREE_STEPS.length ? `Route (${MAIN_TREE_STEPS.length})` : "Guide");
       if (routeHintEl) {
         routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Path.`;
       }
@@ -3320,10 +3455,12 @@
       badgeEl.textContent = `${alloc} / ${total}`;
       pillEl.className = unspent > 0 ? "pill pill-green num" : "pill num";
       pillEl.textContent = unspent > 0 ? `${unspent} ready` : "All spent";
-      roadLbl.textContent = `Build Route (${MAIN_TREE_STEPS.length} Steps)`;
-      if (routeTabBtnEl) routeTabBtnEl.textContent = `Route (${MAIN_TREE_STEPS.length})`;
+      roadLbl.textContent = MAIN_TREE_STEPS.length ? `Build Route (${MAIN_TREE_STEPS.length} Steps)` : "Build Passives";
+      if (routeTabBtnEl) routeTabBtnEl.textContent = MAIN_TREE_STEPS.length ? `Route (${MAIN_TREE_STEPS.length})` : "Route";
       if (routeHintEl) {
-        routeHintEl.innerHTML = `Click a step badge (<b>1–${MAIN_TREE_STEPS.length}</b>) to check/uncheck it, or click any node on the tree.`;
+        routeHintEl.innerHTML = MAIN_TREE_STEPS.length
+          ? `Click a step badge (<b>1–${MAIN_TREE_STEPS.length}</b>) to check/uncheck it, or click any node on the tree.`
+          : `Click any highlighted node on the tree to track allocation.`;
       }
       if (lastEarnedRendered !== null && lastEarnedRendered !== total) pulseElement(earnedEl);
       if (lastAllocRendered !== null && lastAllocRendered !== alloc) pulseElement(badgeEl);
@@ -3337,17 +3474,21 @@
     const mainTargetCnt = getMainTargetCount();
     const mainAlloc = mainGuideDiff ? mainGuideDiff.matched.length : getAllocatedCount();
     const mainCurStep = getCurrentActiveStep("main");
-    const mainAllDone = mainGuideDiff ? (mainGuideDiff.remaining.length === 0 && mainGuideDiff.totalTarget > 0) : (mainAlloc >= mainTargetCnt);
+    const mainAllDone = mainGuideDiff ? (mainGuideDiff.remaining.length === 0 && mainGuideDiff.totalTarget > 0) : (mainAlloc >= mainTargetCnt && mainTargetCnt > 0);
     const mainComp = getStepCompletion(mainCurStep, "main");
     if (useGuideSteps) {
       latestStepPct = mainAllDone ? 100 : (mainGuideDiff
         ? Math.min(100, Math.round((mainGuideDiff.matched.length / Math.max(1, mainGuideDiff.totalTarget)) * 100))
-        : Math.round((mainComp.done / mainComp.total) * 100));
+        : (mainCurStep ? Math.round((mainComp.done / mainComp.total) * 100) : Math.min(100, Math.round((mainAlloc / Math.max(1, mainTargetCnt)) * 100))));
       latestStepLabel = mainAllDone
         ? `Build Complete (${mainTargetCnt}/${mainTargetCnt})`
-        : (mainGuideDiff && mainGuideDiff.refunds.length
-          ? `${mainGuideDiff.refunds.length} refund · Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length}`
-          : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`);
+        : (mainCurStep
+          ? (mainGuideDiff && mainGuideDiff.refunds.length
+            ? `${mainGuideDiff.refunds.length} refund · Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length}`
+            : `Step ${mainCurStep.idx}/${MAIN_TREE_STEPS.length} · ${mainComp.done}/${mainComp.total}`)
+          : (mainGuideDiff && mainGuideDiff.refunds.length
+            ? `${mainGuideDiff.refunds.length} refund · ${mainAlloc}/${mainTargetCnt} pts`
+            : `${mainAlloc}/${mainTargetCnt} guide pts`));
     } else if (hasPobImport) {
       const clsLbl = detectedCls || activeAscName || "PoB2 Build";
       const startKeys = new Set(treeState.allStartKeys);
@@ -3367,20 +3508,22 @@
     const curStep = getCurrentActiveStep();
     const allComplete = guideDiffNow
       ? (guideDiffNow.remaining.length === 0 && guideDiffNow.totalTarget > 0)
-      : (isAsc ? alloc >= 8 : alloc >= mainTargetCnt);
+      : (isAsc ? alloc >= 8 : (alloc >= mainTargetCnt && mainTargetCnt > 0));
     const curComp = getStepCompletion(curStep, treeState.mode);
     const curPct = guideDiffNow
       ? Math.min(100, Math.round((guideDiffNow.matched.length / Math.max(1, guideDiffNow.totalTarget)) * 100))
-      : (allComplete ? 100 : Math.round((curComp.done / curComp.total) * 100));
+      : (allComplete ? 100 : (curStep ? Math.round((curComp.done / curComp.total) * 100) : Math.min(100, Math.round((alloc / Math.max(1, isAsc ? 8 : mainTargetCnt)) * 100))));
 
     if (progLbl) {
       progLbl.textContent = (isAsc && !viewingAscGuide)
         ? `${activeAscName} · Full PoE 2 Atlas`
         : (guideDiffNow
-          ? `${guideDiffNow.matched.length} / ${guideDiffNow.totalTarget} guide nodes · Step ${curStep.idx}/${steps.length}`
+          ? `${guideDiffNow.matched.length} / ${guideDiffNow.totalTarget} guide nodes${curStep ? ` · Step ${curStep.idx}/${steps.length}` : ""}`
           : (allComplete
-            ? (isAsc ? `All ${ASC_TREE_STEPS.length} Trials Complete (8/8)` : `All ${MAIN_TREE_STEPS.length} Steps Complete (${mainTargetCnt}/${mainTargetCnt})`)
-            : `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`));
+            ? (isAsc ? `All ${ASC_TREE_STEPS.length || 4} Trials Complete (8/8)` : `Build Route Complete (${mainTargetCnt}/${mainTargetCnt})`)
+            : (curStep
+              ? `Step ${curStep.idx} of ${steps.length} · ${curComp.done}/${curComp.total} pts`
+              : `${alloc} / ${isAsc ? 8 : mainTargetCnt} guide pts`)));
     }
     if (progPct) progPct.textContent = (isAsc && !viewingAscGuide) ? "Atlas" : `${curPct}%`;
     if (progFill) progFill.style.transform = `scaleX(${((isAsc && !viewingAscGuide) ? 1 : (curPct / 100)).toFixed(4)})`;
@@ -3388,13 +3531,17 @@
     if (useGuideSteps) {
       const mainUnspent = Math.max(0, total - mainAlloc);
       if (mainGuideDiff && mainGuideDiff.refunds.length) {
-        latestPassiveHint = `Refund ${mainGuideDiff.refunds.length} off-guide node${mainGuideDiff.refunds.length > 1 ? "s" : ""} → Step ${mainCurStep.idx}: ${mainCurStep.title}`;
+        latestPassiveHint = mainCurStep
+          ? `Refund ${mainGuideDiff.refunds.length} off-guide node${mainGuideDiff.refunds.length > 1 ? "s" : ""} → Step ${mainCurStep.idx}: ${mainCurStep.title}`
+          : `Refund ${mainGuideDiff.refunds.length} off-guide node${mainGuideDiff.refunds.length > 1 ? "s" : ""} at The Hooded One`;
+      } else if (mainAllDone) {
+        latestPassiveHint = `All ${mainTargetCnt} core build passives allocated!`;
+      } else if (mainCurStep) {
+        latestPassiveHint = mainUnspent > 0
+          ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
+          : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`;
       } else {
-        latestPassiveHint = mainAllDone
-          ? `All ${mainTargetCnt} core build passives allocated!`
-          : (mainUnspent > 0
-            ? `Step ${mainCurStep.idx} (${mainUnspent} pt${mainUnspent > 1 ? "s" : ""}): ${mainCurStep.dir} → ${mainCurStep.title}`
-            : `Next (Step ${mainCurStep.idx}): ${mainCurStep.dir} → ${mainCurStep.title}`);
+        latestPassiveHint = `${guideNameShort} · ${mainAlloc}/${mainTargetCnt} passives`;
       }
     }
 
@@ -3449,8 +3596,8 @@
       return;
     }
 
-    const ptsLeftInStep = Math.max(0, curComp.total - curComp.done);
-    const attrHintText = isArcMerc
+    const ptsLeftInStep = curStep ? Math.max(0, curComp.total - curComp.done) : 0;
+    const attrHintText = (isArcMerc && curStep)
       ? ((curStep.idx === 2 || curStep.idx === 3)
         ? "Attribute travel nodes: pick 7× +5 Strength first → 51 Str, then +5 Dexterity."
         : "Attribute travel nodes: pick +5 Dexterity (or +5 Strength if needed for gear).")
@@ -3473,28 +3620,28 @@
 
       dirEl.innerHTML = `
         <div class="step-meta-row">
-          <span class="step-kicker">Guide Diff · ${isAsc ? "Ascendancy" : `Step ${curStep.idx}/${steps.length}`}</span>
+          <span class="step-kicker">Guide Diff · ${isAsc ? "Ascendancy" : (curStep ? `Step ${curStep.idx}/${steps.length}` : "Passives")}</span>
           <span class="pill pill-pink num">${gPct}% Match</span>
         </div>
-        <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(allComplete ? `${guideNameShort} Complete` : curStep.title)}</div>
+        <div class="step-title">${curStep && curStep.dir ? `<span class="dir-tag">${escHtml(curStep.dir)}</span>` : ""}${escHtml(allComplete ? `${guideNameShort} Complete` : (curStep ? curStep.title : guideNameShort))}</div>
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 3px;">
           <span class="pill pill-amber pill-xs num">${guideDiffNow.matched.length} Matched</span>
           <span class="pill ${guideDiffNow.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${guideDiffNow.refunds.length} Refund</span>
           <span class="pill pill-pink pill-xs num">${guideDiffNow.remaining.length} Remaining</span>
         </div>
-        ${!allComplete ? `<div class="step-benefit">${escHtml(curStep.benefit)}</div>` : ""}
-        ${!allComplete && curStep.hint ? `<div class="step-hint">${escHtml(curStep.hint)}</div>` : ""}
+        ${!allComplete && curStep && curStep.benefit ? `<div class="step-benefit">${escHtml(curStep.benefit)}</div>` : ""}
+        ${!allComplete && curStep && curStep.hint ? `<div class="step-hint">${escHtml(curStep.hint)}</div>` : ""}
         ${refundChipsHtml}
         ${otherModeHint}
         <div class="step-actions" style="margin-top:8px;">
-          <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">${allComplete ? "Fit Tree" : `Focus Step ${curStep.idx}`}</button>
+          <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">${(allComplete || !curStep) ? "Fit Tree" : `Focus Step ${curStep.idx}`}</button>
           <button id="heroFitGuideBtn" class="btn" type="button">Fit All</button>
           <button id="heroToggleTargetBoxBtn" class="btn btn-ghost" type="button" title="Compare against a different PoB2 URL or import another .guide.json">${targetBuildInputOpen ? "Cancel" : "Compare"}</button>
         </div>
         ${renderInlineTargetBuildHtml()}
       `;
       const hs = document.getElementById("heroShowStepBtn");
-      if (hs) hs.onclick = () => (allComplete ? fitBuildNodes(true) : focusStep(curStep, true));
+      if (hs) hs.onclick = () => ((allComplete || !curStep) ? fitBuildNodes(true) : focusStep(curStep, true));
       const hf = document.getElementById("heroFitGuideBtn");
       if (hf) hf.onclick = () => fitBuildNodes(true);
       dirEl.querySelectorAll("[data-gd-key]").forEach(btn => {
@@ -3505,7 +3652,7 @@
         };
       });
       wireInlineTargetBuildUi(dirEl);
-    } else {
+    } else if (curStep) {
       dirEl.innerHTML = `
         <div class="step-meta-row">
           <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
@@ -3525,26 +3672,66 @@
       if (hs) hs.onclick = () => focusStep(curStep, true);
       const hm = document.getElementById("heroMarkStepBtn");
       if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
+    } else {
+      dirEl.innerHTML = `
+        <div class="step-meta-row">
+          <span class="step-kicker">${escHtml(guideNameShort)}</span>
+          <span class="pill pill-blue num">${alloc} / ${isAsc ? 8 : mainTargetCnt} pts</span>
+        </div>
+        <div class="step-title">${escHtml(allComplete ? "Guide Tree Complete" : "Guide Passive Overlay")}</div>
+        <div class="step-benefit">Follow the highlighted guide nodes directly on the tree, or import your live PoB2 build to diff matched &amp; remaining nodes.</div>
+        <div class="step-actions">
+          <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Guide Tree</button>
+        </div>
+      `;
+      const hs = document.getElementById("heroShowStepBtn");
+      if (hs) hs.onclick = () => fitBuildNodes(true);
     }
 
-    listEl.innerHTML = steps.map(s => {
-      const comp = getStepCompletion(s, treeState.mode);
-      const done = comp.complete;
-      const partial = !done && comp.done > 0;
-      const isCur = !allComplete && s.idx === curStep.idx;
-      const isFoc = treeState.focusedStepIdx === s.idx;
-      const badgeTitle = guideDiffNow
-        ? `Click to focus Step ${s.idx} (${comp.done}/${comp.total} matched on your imported tree)`
-        : `Click to toggle Step ${s.idx} done/undone independently`;
-      return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
-        <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="${escHtml(badgeTitle)}">${done ? ico("check") : s.idx}</button>
-        <div class="road-info">
-          <div class="road-name">${escHtml(s.title)}</div>
-          <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}${partial ? ` · ${comp.done}/${comp.total}` : ""}</div>
-        </div>
-        <div class="road-pts">${s.start}–${s.end}</div>
-      </div>`;
-    }).join("");
+    if (steps.length) {
+      listEl.innerHTML = steps.map(s => {
+        const comp = getStepCompletion(s, treeState.mode);
+        const done = comp.complete;
+        const partial = !done && comp.done > 0;
+        const isCur = !allComplete && curStep && s.idx === curStep.idx;
+        const isFoc = treeState.focusedStepIdx === s.idx;
+        const badgeTitle = guideDiffNow
+          ? `Click to focus Step ${s.idx} (${comp.done}/${comp.total} matched on your imported tree)`
+          : `Click to toggle Step ${s.idx} done/undone independently`;
+        return `<div class="road-row ${done ? "done" : ""} ${isCur ? "current" : ""} ${isFoc ? "focused" : ""}" data-step-idx="${s.idx}">
+          <button class="road-badge road-toggle num" type="button" data-toggle-step="${s.idx}" title="${escHtml(badgeTitle)}">${done ? ico("check") : s.idx}</button>
+          <div class="road-info">
+            <div class="road-name">${escHtml(s.title)}</div>
+            <div class="road-dir">${escHtml(s.dir)} · ${escHtml(s.lvl)}${partial ? ` · ${comp.done}/${comp.total}` : ""}</div>
+          </div>
+          <div class="road-pts">${s.start}–${s.end}</div>
+        </div>`;
+      }).join("");
+    } else {
+      const guideMajors = getActiveTreeNodes()
+        .filter(n => n.build && (isAsc ? n.build.isAsc : !n.build.isAsc) && (n.kind === "notable" || n.kind === "keystone"))
+        .sort((a, b) => (a.build.order || 999) - (b.build.order || 999));
+      const pobSet = (pobImportState && pobImportState.nodes) ? pobImportState.nodes : null;
+      listEl.innerHTML = guideMajors.length ? guideMajors.map((n, idx) => {
+        const isDone = pobSet ? pobSet.has(n.key) : getAllocatedOrderSet().has(n.build.order);
+        const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
+        return `<div class="road-row ${isDone ? "done" : ""}" tabindex="0" role="button" data-guide-node-key="${escHtml(n.key)}">
+          <span class="road-badge num">${isDone ? ico("check") : idx + 1}</span>
+          <div class="road-info">
+            <div class="road-name">${escHtml(n.name)}</div>
+            <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
+          </div>
+        </div>`;
+      }).join("") : `<div class="muted" style="font-size:11.5px;padding:6px 2px;">No step groups defined in this guide pack — click any highlighted node on the tree to inspect or allocate.</div>`;
+      listEl.querySelectorAll("[data-guide-node-key]").forEach(row => {
+        const go = () => {
+          const nd = treeState.nodeByKey[row.dataset.guideNodeKey];
+          if (nd) flyToNode(nd);
+        };
+        row.onclick = go;
+        row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
+      });
+    }
 
     listEl.querySelectorAll(".road-toggle").forEach(btn => {
       btn.onclick = (ev) => {
@@ -3664,23 +3851,30 @@
 
     if (!isArcMercBuild()) {
       const dmgTot = base.spellDmg + base.crossbowDmg + base.genericDmg;
+      const dmgDelta = delta ? (delta.spellDmg + delta.crossbowDmg + delta.genericDmg) : 0;
       const spdAll = base.attackSpeed + base.castSpeed + base.skillSpeed;
+      const spdAllDelta = delta ? (delta.attackSpeed + delta.castSpeed + delta.skillSpeed) : 0;
       const defStr = [
         base.energyShield ? `+${base.energyShield}% ES` : "",
         base.armourEva ? `+${base.armourEva}% AR/EV` : "",
         base.blockChance ? `+${base.blockChance}% Block` : ""
       ].filter(Boolean).join(" · ") || "—";
+      const defDeltaHtml = delta ? [
+        dTag(delta.energyShield, "% ES"),
+        dTag(delta.armourEva, "% AR/EV"),
+        dTag(delta.blockChance, "% Blk")
+      ].filter(Boolean).join("") : "";
       const lifeStr = [
         base.maxLifePct ? `+${base.maxLifePct}%` : "",
         base.flatLife ? `+${base.flatLife}` : ""
       ].filter(Boolean).join(" ") || "0";
       grid.innerHTML = `
-        <div class="tstat-row"><span class="tstat-lbl">Offense / Spell &amp; Attack Dmg</span><span class="tstat-val">+${dmgTot}%</span></div>
-        <div class="tstat-row"><span class="tstat-lbl">Attack / Cast / Skill Speed</span><span class="tstat-val">+${spdAll}%</span></div>
-        <div class="tstat-row"><span class="tstat-lbl">Crit Chance · Crit Bonus</span><span class="tstat-val">+${base.critChance}% · +${base.critBonus}%</span></div>
-        <div class="tstat-row"><span class="tstat-lbl">Defenses (ES / AR / EV / Block)</span><span class="tstat-val">${defStr}</span></div>
-        <div class="tstat-row"><span class="tstat-lbl">Life · Move Speed</span><span class="tstat-val">${lifeStr} · +${base.moveSpeed}% MS</span></div>
-        <div class="tstat-row"><span class="tstat-lbl">Res · Pen · Attributes</span><span class="tstat-val">+${base.eleRes}% · ${base.elePen}% · +${base.attrPoints}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Offense / Spell &amp; Attack Dmg</span><span class="tstat-val">+${dmgTot}%${dTag(dmgDelta)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Attack / Cast / Skill Speed</span><span class="tstat-val">+${spdAll}%${dTag(spdAllDelta)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Crit Chance · Crit Bonus</span><span class="tstat-val">+${base.critChance}%${dTag(delta ? delta.critChance : 0)} · +${base.critBonus}%${dTag(delta ? delta.critBonus : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Defenses (ES / AR / EV / Block)</span><span class="tstat-val">${defStr}${defDeltaHtml}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Life · Move Speed</span><span class="tstat-val">${lifeStr}${dTag(delta ? delta.maxLifePct : 0)} · +${base.moveSpeed}% MS${dTag(delta ? delta.moveSpeed : 0)}</span></div>
+        <div class="tstat-row"><span class="tstat-lbl">Res · Pen · Attributes</span><span class="tstat-val">+${base.eleRes}%${dTag(delta ? delta.eleRes : 0)} · ${base.elePen}%${dTag(delta ? delta.elePen : 0)} · +${base.attrPoints}${dTag(delta ? delta.attrPoints : 0, "")}</span></div>
       `;
     } else {
       grid.innerHTML = `
@@ -3849,6 +4043,7 @@
         }
         if (importedCount > 0) {
           state.equippedGear = { ...pobImportedGear };
+          state.equippedXbow = state.equippedGear.Weapon || null;
         }
       }
       if (data.pobCalc) {
@@ -4783,10 +4978,10 @@
   // =========================================================================
   function detectGearSlot(itemClass) {
     const ic = (itemClass || "").toLowerCase();
-    if (/shield|buckler|focus|foci|quiver/.test(ic)) return "Weapon2";
+    if (/shield|buckler|targe|focus|foci|quiver/.test(ic)) return "Weapon2";
     if (/sceptre/.test(ic)) return "OneHandWeapon";
-    if (/crossbow|bow|two hand|quarterstaff|warstaff|staff|staves|talisman/.test(ic)) return "Weapon";
-    if (/one hand|wand|dagger|claw|spear|flail|trap/.test(ic)) return "OneHandWeapon";
+    if (/crossbow|bow|two hand|quarterstaff|warstaff|staff|staves|talisman|\btraps?\b|fishing rod/.test(ic)) return "Weapon";
+    if (/one hand|wand|dagger|claw|spear|flail/.test(ic)) return "OneHandWeapon";
     if (/helmet/.test(ic)) return "Helm";
     if (/body armour/.test(ic)) return "BodyArmour";
     if (/glove/.test(ic)) return "Gloves";
@@ -4803,21 +4998,35 @@
   }
 
   function inferItemClassFromHintAndBase(hintSlot, base, raw) {
-    const b = String(base || "").toLowerCase();
+    const b = String(base || "").toLowerCase().trim();
     const s = String(hintSlot || "");
     if (/crossbow/i.test(b)) return "Crossbows";
+    if (/talisman/i.test(b)) return "Talismans";
+    if (/\btrap\b/i.test(b)) return "Traps";
+    if (/fishing rod/i.test(b)) return "Fishing Rods";
     if (/sceptre/i.test(b)) return "Sceptres";
     if (/wand/i.test(b)) return "Wands";
-    if (/staff|quarterstaff/i.test(b)) return /quarterstaff/i.test(b) ? "Quarterstaves" : "Staves";
+    if (/quarterstaff|warstaff/i.test(b)) return "Quarterstaves";
+    if (/\bstaff\b/i.test(b)) return "Staves";
     if (/\bbow\b/i.test(b)) return "Bows";
+    if (/spear/i.test(b)) return "Spears";
+    if (/flail/i.test(b)) return "Flails";
+    if (/greataxe|halberd|glaive|bardiche|poleaxe/i.test(b)) return "Two Hand Axes";
+    if (/\baxe\b|hatchet|cleaver/i.test(b)) return "One Hand Axes";
+    if (/greatsword|longsword|claymore|zweihander|bastard sword/i.test(b)) return "Two Hand Swords";
+    if (/sword|scimitar|cutlass|falchion|sabre|kopis|\bblade\b/i.test(b)) return "One Hand Swords";
+    if (/maul|greathammer|greatclub|sledgehammer|warhammer/i.test(b)) return "Two Hand Maces";
+    if (/mace|\bclub\b|hammer|warpick|morning star/i.test(b)) return "One Hand Maces";
+    if (/dagger|shank|knife|\bkris\b|\bdirk\b|cinquedea/i.test(b)) return "Daggers";
+    if (/\bclaw\b/i.test(b)) return "Claws";
     if (/quiver/i.test(b)) return "Quivers";
     if (/focus|tome/i.test(b)) return "Foci";
-    if (/shield|buckler/i.test(b)) return "Shields";
+    if (/shield|buckler|targe/i.test(b)) return "Shields";
     if (/charm/i.test(b) || /^Charm/i.test(s)) return "Charms";
     if (/life flask/i.test(b)) return "Life Flasks";
     if (/mana flask/i.test(b)) return "Mana Flasks";
     if (/flask/i.test(b) || /^Flask/i.test(s)) return "Flasks";
-    if (/jewel|diamond|emerald|ruby|sapphire/i.test(b) && /^Jewel/i.test(s)) return "Jewels";
+    if (/\bjewel\b|^(?:time-lost\s+)?(?:diamond|emerald|ruby|sapphire)$/i.test(b) || (/jewel|diamond|emerald|ruby|sapphire/i.test(b) && /^Jewel/i.test(s))) return "Jewels";
     if (s === "Helm" || s === "Helmet") return "Helmets";
     if (s === "BodyArmour" || s === "Body Armour") return "Body Armours";
     if (s === "Gloves") return "Gloves";
@@ -4844,21 +5053,25 @@
   function stripPobXmlTags(line) {
     return decodeXmlEntities(line)
       .replace(/^(?:\{[^}]+\}\s*)+/g, "")
-      .replace(/\((\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)))
+      // Strip Ctrl+Alt+C attached rolled ranges first (e.g. "+72(60-79)" -> "+72", "30(25-35)%" -> "30%")
+      .replace(/(?<=\d)\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, "")
+      // Only average standalone unrolled (min-max) ranges NOT preceded by a digit (e.g. PoB2 template ranges)
+      .replace(/(?<!\d)\(\s*(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)))
       .trim();
   }
 
-  function parsePoE2Item(raw, hintSlot = null) {
-    if (!raw || typeof raw !== "string") return null;
+  function parsePoE2Item(rawInput, hintSlot = null) {
+    if (!rawInput || typeof rawInput !== "string") return null;
+    // Strip PoE 2's unusable-item banner from raw itself so stored/forwarded raw text stays clean!
+    const raw = rawInput.replace(/^[ \t]*You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?[ \t]*(?:\r?\n)?/gim, "");
     const decodedRaw = decodeXmlEntities(raw);
     const hasItemClass = decodedRaw.includes("Item Class:");
     const hasRarity = /^\s*Rarity:\s*\w+/im.test(decodedRaw);
     if (!hasItemClass && !hasRarity) return null;
-    // Strip PoE 2's unusable-item banner ("You cannot use this item. Its stats will be ignored") BEFORE extracting name/base!
     const lines = decodedRaw
       .split(/\r?\n/)
       .map(l => l.trim())
-      .filter(l => l && !/^You cannot use this item\.?\s*(?:Its stats will be ignored\.?)?$/i.test(l));
+      .filter(Boolean);
     const rarityLine = lines.find(l => /^Rarity:/i.test(l)) || "";
     const rarityRaw = rarityLine.replace(/^Rarity:/i, "").trim() || "Normal";
     const rarity = rarityRaw.charAt(0).toUpperCase() + rarityRaw.slice(1).toLowerCase();
@@ -4880,7 +5093,7 @@
     const reloadM = decodedRaw.match(/Reload Time:\s*([\d.]+)/i);
     const reload = reloadM ? parseFloat(reloadM[1]) : null;
     const smSock = decodedRaw.match(/^Sockets:\s*([^\r\n]+)/im);
-    const socketCount = smSock ? (smSock[1].match(/[SRGBW]/gi) || []).length : 0;
+    const socketCount = smSock ? (smSock[1].match(/[SRGBWJ]/gi) || []).length : 0;
     const runes = [];
     for (const l of lines) {
       const rm = l.match(/^Rune:\s*(.+)$/i);
@@ -4914,7 +5127,7 @@
     const tags = [];
     let projLvls = 0, moveSpeed = 0, attackSpeed = 0, spirit = 0, life = 0, fireRes = 0, coldRes = 0, lightRes = 0, chaosRes = 0;
     let skillLvlTag = "";
-    const skillLvlM = cleanRaw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all ((?:(?:Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Elemental)\s+){0,2})Skills/i);
+    const skillLvlM = cleanRaw.match(/\+(\d+)(?:\([^)]*\))?\s+to Level of all ((?:(?:Projectile|Attack|Crossbow|Spell|Melee|Minion|Fire|Cold|Lightning|Chaos|Physical|Bow|Quarterstaff|Warstaff|Elemental|Totem|Curse|Trap|Shapeshift|Primal|Occult|Spear|Mace|Sword|Axe|Flail|Dagger|Claw|Companion|Warcry|Mark|Hazard|Aura|Herald)\s+){0,2})Skills/i);
     if (skillLvlM) {
       projLvls = Number(skillLvlM[1]);
       const kindLbl = skillLvlM[2] ? `${skillLvlM[2].trim()} ` : "";
@@ -4944,9 +5157,9 @@
     if (spellDmg) tags.push(`+${spellDmg}% Spell/Ele Dmg`);
     for (const m of playerCleanRaw.matchAll(/Gain (\d+)(?:\([^)]*\))?%\s+of Damage as Extra (?:Cold|Fire|Lightning|Chaos)/gi)) extraEleDmg += Number(m[1]);
     if (extraEleDmg) tags.push(`+${extraEleDmg}% Extra Ele`);
-    for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to Spirit/gi)) spirit += Number(m[1]);
+    for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to\s+(?:maximum\s+)?Spirit/gi)) spirit += Number(m[1]);
     const baseSpiritM = decodedRaw.match(/^Spirit:\s*(\d+)/im);
-    if (baseSpiritM && !spirit) spirit = Number(baseSpiritM[1]);
+    if (baseSpiritM) spirit += Number(baseSpiritM[1]);
     if (spirit) tags.push(`+${spirit} Spirit`);
     for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
     if (life) tags.push(`+${life} Life`);
@@ -4956,6 +5169,15 @@
       for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Energy Shield/gi)) flatEs += Number(m[1]);
     }
     if (flatEs >= 20) tags.push(`${flatEs} ES`);
+    const wardM = decodedRaw.match(/^(?:Runic\s+)?Ward:\s*(\d+)/im);
+    const ward = wardM ? Number(wardM[1]) : 0;
+    if (ward > 0) tags.push(`${ward} Ward`);
+    const blockM = decodedRaw.match(/^Block chance:\s*([\d.]+)%/im);
+    const blockChance = blockM ? parseFloat(blockM[1]) : 0;
+    if (blockChance > 0) tags.push(`${blockChance}% Block`);
+    const charmSlotsM = decodedRaw.match(/^Charm Slots:\s*(\d+)/im);
+    const charmSlots = charmSlotsM ? Number(charmSlotsM[1]) : 0;
+    if (charmSlots > 0) tags.push(`${charmSlots} Charm Slot${charmSlots > 1 ? "s" : ""}`);
     for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Mana/gi)) maxMana += Number(m[1]);
     if (maxMana >= 25) tags.push(`+${maxMana} Mana`);
     for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Fire Resistance/gi)) fireRes += Number(m[1]);
@@ -4967,17 +5189,24 @@
     if (fireRes || coldRes || lightRes) tags.push(`${totalEleRes >= 0 ? "+" : ""}${totalEleRes}% Ele Res (F${fireRes}/C${coldRes}/L${lightRes})`);
     if (chaosRes) tags.push(`${chaosRes >= 0 ? "+" : ""}${chaosRes}% Chaos Res`);
     if (runes.length) tags.push(`Runes: ${runes.join(", ")}`);
-    for (const m of raw.matchAll(/Adds (\d+)(?:\([^)]*\))?\s+to\s+(\d+)(?:\([^)]*\))?\s+(Physical|Fire|Cold|Lightning)\s+damage to Attacks/gi)) {
-      if (!isWeapon) tags.push(`+${m[1]}-${m[2]} ${m[3]} Attack Dmg`);
+    for (const m of cleanRaw.matchAll(/Adds (\d+)\s+to\s+(\d+)\s+(Physical|Fire|Cold|Lightning|Chaos)\s+damage to (Attacks|Spells)/gi)) {
+      if (!isWeapon || /spells/i.test(m[4])) tags.push(`+${m[1]}-${m[2]} ${m[3]} ${/spells/i.test(m[4]) ? "Spell" : "Attack"} Dmg`);
     }
-    if (/leeched as mana|leech.*as mana/i.test(raw)) tags.push("Mana Leech");
-    if (/gain \d+(?:\([^)]*\))? mana per enemy killed/i.test(raw)) tags.push("Mana on Kill");
+    if (/leeched as mana|leech.*as mana/i.test(cleanRaw)) tags.push("Mana Leech");
+    if (/gain \d+ mana per enemy killed/i.test(cleanRaw)) tags.push("Mana on Kill");
 
-    const isInfiniteAmmoUnique = /not\s*\r?\n?\s*expend Ammunition if you've Reloaded Recently/i.test(raw);
+    const doubleCorrupted = /^Twice Corrupted$/im.test(cleanRaw);
+    const corrupted = doubleCorrupted || /^Corrupted$/im.test(cleanRaw);
+    const sanctified = /^Sanctified$/im.test(cleanRaw);
+    const mirrored = /^Mirrored$/im.test(cleanRaw);
+    const unidentified = /^Unidentified$/im.test(cleanRaw);
+    let mutated = /^Mutated$/im.test(cleanRaw) || /^Vaal Unique$/im.test(cleanRaw);
+
+    const isInfiniteAmmoUnique = /not\s*\r?\n?\s*expend Ammunition if you've Reloaded Recently/i.test(cleanRaw);
     if (isInfiniteAmmoUnique) tags.push("Free Ammo Burst (+25% Sustained)");
     const coopOptIn = !!(document.getElementById("ovCoopPartner") && document.getElementById("ovCoopPartner").checked);
     const coopArch = COOP_ARCHETYPES[state.coopArchetype || "minion_witch"] || COOP_ARCHETYPES.minion_witch;
-    const isShadowLoot = coopOptIn && coopArch.match(itemClass, raw) && (rarity === "Rare" || rarity === "Unique" || /rattling sceptre/i.test(base + " " + name));
+    const isShadowLoot = coopOptIn && coopArch.match(itemClass, cleanRaw) && (rarity === "Rare" || rarity === "Unique" || /rattling sceptre/i.test(base + " " + name));
     if (isShadowLoot) tags.push(`Co-Op Loot (${coopArch.label.split(" ")[0]})`);
 
     // Parse PoE 2 Prefix / Suffix Affix Tiers ({ Prefix Modifier "Hale" (Tier: 10) — Life }\n+14(10-19) to maximum Life)
@@ -4985,11 +5214,21 @@
     let prefixCount = 0, suffixCount = 0, topTierCount = 0;
     const rawLines = raw.split(/\r?\n/);
     for (let i = 0; i < rawLines.length; i++) {
-      const hdrM = rawLines[i].trim().match(/^\{\s*(?:(?:Desecrated|Fractured|Crafted)\s+)?(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
+      const ln = rawLines[i].trim();
+      const unrevDes = ln.match(/^Desecrated\s+(Prefix|Suffix)$/i);
+      if (unrevDes) {
+        const kind = unrevDes[1].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
+        if (kind === "Prefix") prefixCount++;
+        else suffixCount++;
+        parsedMods.push({ kind, name: "Desecrated", tier: 0, text: ln, isTopTier: false, desecrated: true });
+        continue;
+      }
+      const hdrM = ln.match(/^\{\s*(?:(Desecrated|Fractured|Crafted|Bloodmarked|Mutated|Vaal\s+Unique)\s+)?(Prefix|Suffix)\s+Modifier\s+"([^"]+)"(?:\s*\(Tier:\s*(\d+)\))?/i);
       if (!hdrM) continue;
-      const kind = hdrM[1].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
-      const modName = hdrM[2];
-      const tier = hdrM[3] ? Number(hdrM[3]) : 0;
+      if (hdrM[1] && /mutated|vaal\s+unique/i.test(hdrM[1])) mutated = true;
+      const kind = hdrM[2].toLowerCase() === "prefix" ? "Prefix" : "Suffix";
+      const modName = hdrM[3];
+      const tier = hdrM[4] ? Number(hdrM[4]) : 0;
       if (kind === "Prefix") prefixCount++;
       else suffixCount++;
       if (tier > 0 && tier <= 2) topTierCount++;
@@ -4998,13 +5237,21 @@
       while (j < rawLines.length) {
         const nxt = rawLines[j].trim();
         if (!nxt || nxt.startsWith("{") || nxt.startsWith("----")) break;
-        modStatLines.push(nxt);
+        modStatLines.push(stripPobXmlTags(nxt));
         j++;
       }
-      const cleanModText = modStatLines.join(" / ").replace(/\(\-?\d+(?:\.\d+)?\-\-?\d+(?:\.\d+)?\)/g, "");
-      parsedMods.push({ kind, name: modName, tier, text: cleanModText || modName, isTopTier: tier > 0 && tier <= 2 });
+      const cleanModText = modStatLines.join(" / ");
+      parsedMods.push({ kind, name: modName, tier, text: cleanModText || modName, isTopTier: tier > 0 && tier <= 2, modTag: hdrM[1] || "" });
     }
-    const maxAffix = rarity === "Magic" ? 1 : (rarity === "Rare" ? 3 : 0);
+    if (mutated) tags.push("Mutated");
+    if (sanctified) tags.push("Sanctified");
+    else if (mirrored) tags.push("Mirrored");
+    else if (doubleCorrupted) tags.push("Twice Corrupted");
+    else if (corrupted) tags.push("Corrupted");
+    if (unidentified) tags.push("Unidentified");
+
+    const isJewelItem = /\bjewels?\b/i.test(itemClass);
+    const maxAffix = rarity === "Magic" ? 1 : (rarity === "Rare" ? (isJewelItem ? 2 : 3) : 0);
     const hasAdvancedTiers = parsedMods.length > 0;
     const openPrefixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - prefixCount) : 0;
     const openSuffixes = (hasAdvancedTiers && maxAffix) ? Math.max(0, maxAffix - suffixCount) : 0;
@@ -5012,7 +5259,8 @@
 
     return {
       raw, itemClass, rarity, name: finalName, base, displayName, slot, ilvl, isWeapon, isCrossbow, aps, reload,
-      socketCount, runes,
+      socketCount, runes, ward, blockChance, charmSlots,
+      corrupted, doubleCorrupted, sanctified, mirrored, unidentified, mutated,
       physDps, eleDps, totalDps, projLvls, skillLvlTag, fireRes, coldRes, lightRes, chaosRes, totalEleRes,
       life, spirit, moveSpeed, isRandomMoveSpeed, randMsMax, attackSpeed, isInfiniteAmmoUnique, isShadowLoot, tags,
       parsedMods, hasAdvancedTiers, prefixCount, suffixCount, openPrefixes, openSuffixes, topTierCount,
@@ -5028,21 +5276,23 @@
     Gloves: "Gloves", Boots: "Boots", Amulet: "Amulet",
     Ring1: "Ring 1", Ring2: "Ring 2", Ring3: "Ring 3", Belt: "Belt",
     Flask1: "Flask 1", Flask2: "Flask 2",
-    Charms: "Charm 1", Charm1: "Charm 1", Charm2: "Charm 2", Charm3: "Charm 3"
+    Charms: "Charm 1", Charm1: "Charm 1", Charm2: "Charm 2", Charm3: "Charm 3",
+    Charm4: "Charm 4", Charm5: "Charm 5", Charm6: "Charm 6"
   };
   const UI_SLOT_FROM_POB = {
     "Weapon 1": "Weapon", "Weapon 2": "Weapon2", "Helmet": "Helm", "Body Armour": "BodyArmour",
     "Gloves": "Gloves", "Boots": "Boots", "Amulet": "Amulet",
     "Ring 1": "Ring1", "Ring 2": "Ring2", "Ring 3": "Ring3", "Belt": "Belt",
     "Flask 1": "Flask1", "Flask 2": "Flask2",
-    "Charm 1": "Charms", "Charm1": "Charms", "Charm 2": "Charm2", "Charm 3": "Charm3"
+    "Charm 1": "Charms", "Charm1": "Charms", "Charm 2": "Charm2", "Charm 3": "Charm3",
+    "Charm 4": "Charm4", "Charm 5": "Charm5", "Charm 6": "Charm6"
   };
   function toPobSlotName(uiKey) {
     if (!uiKey) return "";
     return POB_SLOT_FROM_UI[uiKey] || uiKey;
   }
   function isUtilitySlot(uiKey) {
-    return uiKey === "Charms" || uiKey === "Charm1" || uiKey === "Charm2" || uiKey === "Charm3"
+    return /^Charms?$/i.test(String(uiKey || "")) || /^Charm[1-6]$/i.test(String(uiKey || ""))
       || uiKey === "Flask1" || uiKey === "Flask2" || /^Jewel/i.test(String(uiKey || ""));
   }
 
@@ -5545,8 +5795,9 @@
   }
   function pobVerdictColor(v) {
     const up = String(v || "").toUpperCase();
-    if (up === "UPGRADE" || up === "DPS_UPGRADE" || up === "SURVIVAL_UPGRADE") return "#34d399";
-    if (up === "DOWNGRADE") return "#f87171";
+    if (up === "UPGRADE" || up === "POTENTIAL_UPGRADE" || up === "DPS_UPGRADE" || up === "SURVIVAL_UPGRADE") return "#34d399";
+    if (up === "DOWNGRADE" || up === "BLOCKED") return "#f87171";
+    if (up === "ACTIVE_BUFF" || up === "UTILITY") return "#60a5fa";
     return "#f5b942";
   }
 
@@ -5811,11 +6062,18 @@
     return 25;
   }
   function getNextSpiritTier(spirit) {
-    if (spirit < 30) return { tier: 30, buff: "Herald of Thunder" };
-    if (spirit < 60) return { tier: 60, buff: "Wind Dancer" };
-    if (spirit < 95) return { tier: 95, buff: "Clarity II + Cannibalism I" };
-    if (spirit < 120) return { tier: 120, buff: "Combat Frenzy + Charge Reg (Lvl 58)" };
-    return { tier: 120, buff: "Full Overdrive" };
+    if (isArcMercBuild()) {
+      if (spirit < 30) return { tier: 30, buff: "Herald of Thunder" };
+      if (spirit < 60) return { tier: 60, buff: "Wind Dancer" };
+      if (spirit < 95) return { tier: 95, buff: "Clarity II + Cannibalism I" };
+      if (spirit < 120) return { tier: 120, buff: "Combat Frenzy + Charge Reg (Lvl 58)" };
+      return { tier: 120, buff: "Full Overdrive" };
+    }
+    if (spirit < 30) return { tier: 30, buff: "30 Spirit Buff" };
+    if (spirit < 60) return { tier: 60, buff: "60 Spirit" };
+    if (spirit < 100) return { tier: 100, buff: "100 Spirit (Campaign Cap)" };
+    if (spirit < 120) return { tier: 120, buff: "120 Spirit" };
+    return { tier: spirit, buff: `${spirit} Spirit` };
   }
 
   function computeGearSummary() {
@@ -5838,7 +6096,7 @@
       const it = effGear[k];
       if (!it) continue;
       equippedCount++;
-      if (k === "Charms" || k === "Charm1" || k === "Charm2" || k === "Charm3") {
+      if (/^Charms?$/i.test(k) || /^Charm[1-6]$/i.test(k)) {
         charmRes.fire += it.fireRes || 0;
         charmRes.cold += it.coldRes || 0;
         charmRes.light += it.lightRes || 0;
@@ -6052,7 +6310,7 @@
             <option value="-60" ${rpVal === "-60" ? "selected" : ""}>Endgame (-60%)</option>
           </select>
         </label>
-        <label class="pob-cfg-inline" title="Real metres (converted ×10 to PoB2 decimetres internally — Clear defaults to 4.0 m, Boss Shockburst evaluates point-blank)">
+        <label class="pob-cfg-inline" title="Real metres (converted ×10 to PoB2 decimetres internally — Clear defaults to 4.0 m, close-range Boss skills evaluate point-blank)">
           <span>Distance (m):</span>
           <input type="number" min="0" max="20" step="0.5" class="pob-cfg-num" style="width:54px;" data-pob-metres="enemyDistance" value="${distMetres}" />
         </label>
@@ -6552,7 +6810,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.3";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.0";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -6676,10 +6934,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.1.3"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.2.0"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.3" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.2.0" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6734,7 +6992,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.3";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.0";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -7586,6 +7844,10 @@
             : (effGear.Weapon2 ? singularizeItemClass(effGear.Weapon2.itemClass, "Offhand") : "Offhand")
         );
 
+    const extraCharmSlots = ["Charm4", "Charm5", "Charm6"].filter(ck =>
+      activeSlotsList.includes(POB_SLOT_FROM_UI[ck]) || !!effGear[ck] || ((effGear.Belt && effGear.Belt.charmSlots || 0) >= Number(ck.slice(5)))
+    );
+    const allCharmSlotKeys = ["Charms", "Charm2", "Charm3", ...extraCharmSlots];
     const grid = document.getElementById("paperdollGrid");
     if (!grid) return;
     grid.innerHTML = `
@@ -7604,12 +7866,13 @@
         ${hasRing3 ? renderPdSlot("Ring3") : ""}
       </div>
       ${renderPdSlot("Boots", "pd-boots")}
-      <div class="pd-utility-row">
+      <div class="pd-utility-row ${extraCharmSlots.length ? "has-extra-charms" : ""}">
         ${renderPdSlot("Flask1")}
         ${renderPdSlot("Flask2")}
         ${renderPdSlot("Charms", "", "Charm 1")}
         ${renderPdSlot("Charm2")}
         ${renderPdSlot("Charm3")}
+        ${extraCharmSlots.map(ck => renderPdSlot(ck)).join("")}
       </div>
       ${jewelSlotKeys.length ? `<div class="pd-jewels-row">${jewelSlotKeys.slice(0, 6).map((jk, ji) => renderPdSlot(jk, "", `Jewel ${ji + 1}`)).join("")}</div>` : ""}
     `;
@@ -7704,38 +7967,7 @@
     const matchedEqEntry = Object.entries(effGear).find(([, eq]) => eq && eq.raw && item.raw && eq.raw === item.raw);
     const isAlreadyEq = !!matchedEqEntry;
     const eqSlotKey = item._equippedSlotKey || (matchedEqEntry ? matchedEqEntry[0] : null);
-    let eqBtns = "";
-    if (!isAlreadyEq) {
-      if (item.slot === "Ring") {
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Ring1" type="button">Equip Ring 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Ring2" type="button">Equip Ring 2</button>${hasRing3 ? ` <button class="btn btn-sm eq-target-btn" data-eq-target="Ring3" type="button">Equip Ring 3</button>` : ""}`;
-      } else if (item.slot === "OneHandWeapon") {
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Weapon" type="button">Equip Main Hand</button>${!pobWep2Locked ? ` <button class="btn btn-sm eq-target-btn" data-eq-target="Weapon2" type="button">Equip Offhand</button>` : ""}`;
-      } else if (item.slot === "Weapon" && !pobWep2Locked && /two hand (mace|sword|axe)/i.test(item.itemClass || "")) {
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Weapon" type="button">Equip Main Hand</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Weapon2" type="button">Equip Offhand</button>`;
-      } else if (item.isCarvedGem) {
-        eqBtns = `<button id="syncInspGemBtn" class="btn btn-sm btn-green" type="button">Sync to PoB2 Skills</button>`;
-      } else if (item.slot === "Flask") {
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Flask1" type="button">Equip Flask 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Flask2" type="button">Equip Flask 2</button>`;
-      } else if (item.slot === "Charm" || item.slot === "Charms") {
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="Charms" type="button">Charm 1</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Charm2" type="button">Charm 2</button> <button class="btn btn-sm eq-target-btn" data-eq-target="Charm3" type="button">Charm 3</button>`;
-      } else if (item.slot === "Jewel") {
-        if (jewelSlotKeys.length > 0 && jewelSlotKeys.length <= 3) {
-          eqBtns = jewelSlotKeys.map((jk, ji) => `<button class="btn btn-sm ${ji === 0 ? "btn-green" : ""} eq-target-btn" data-eq-target="${escHtml(jk)}" type="button">Equip Jewel ${ji + 1}</button>`).join(" ");
-        } else if (jewelSlotKeys.length > 3) {
-          eqBtns = `<select id="jewelTargetSel" class="pob-cfg-select" aria-label="Choose jewel socket">${jewelSlotKeys.map((jk, ji) => `<option value="${escHtml(jk)}">Jewel ${ji + 1}</option>`).join("")}</select> <button id="equipJewelSelBtn" class="btn btn-sm btn-green" type="button">Equip Jewel</button>`;
-        } else {
-          eqBtns = `<span class="dim" style="font-size:11px;">Allocate a Jewel Socket on your Passive Tree to equip</span>`;
-        }
-      } else if (item.slot) {
-        const lbl = (slotMeta[item.slot] && slotMeta[item.slot].label) || item.slot;
-        eqBtns = `<button class="btn btn-sm btn-green eq-target-btn" data-eq-target="${escHtml(item.slot)}" type="button">Equip ${escHtml(lbl)}</button>`;
-      }
-    } else {
-      eqBtns = `<span class="pill ${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "pill-blue" : "pill-green"} pill-xs">${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "PoB2 Build" : "Equipped"}</span>`;
-    }
-    if (item.isShadowLoot) {
-      eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
-    }
+    const cmpAllowsOffhand = Boolean(item.pobCompare && Array.isArray(item.pobCompare.allSlots) && item.pobCompare.allSlots.some(s => s && s.slotName === "Weapon 2"));
 
     const rarLow = (item.rarity || "rare").toLowerCase();
     const rarCls = (rarLow === "unique" || rarLow === "relic") ? "rarity-unique" : (rarLow === "magic" ? "rarity-magic" : (rarLow === "normal" ? "rarity-normal" : "rarity-rare"));
@@ -7766,16 +7998,77 @@
       pobInspectorListingsLoading = false;
     }
 
-    // Real PoB2 Delta Chips (suppress noisy "0.0% Exact Delta (Identical)" when inspecting an already-equipped item!)
+    const buildDeltaWarnings = (deltaObj) => {
+      if (!deltaObj) return [];
+      const list = Array.isArray(deltaObj.warnings)
+        ? deltaObj.warnings.filter(w => !/not simulated by pob2|unparsed mod/i.test(String(w || "")))
+        : [];
+      const hasLike = (re) => list.some(w => re.test(String(w || "")));
+      if (deltaObj.hasLevelBlocker && !hasLike(/level|lvl/i)) list.push("Character level is too low to equip this item");
+      if (deltaObj.hasAttrBlocker && !hasLike(/str|dex|int|attribute|requirement/i)) list.push("Insufficient Attributes (STR/DEX/INT) to equip");
+      if (deltaObj.hasSpiritBlocker && !hasLike(/spirit/i)) list.push("Spirit overcap — persistent buff would be disabled");
+      if (deltaObj.disablesMainSkill && !hasLike(/main skill|disable/i)) list.push("Weapon type incompatible with your active main skill");
+      if (deltaObj.unequipsOffhand && !hasLike(/offhand|weapon 2|2h/i)) list.push("Two-handed weapon unequips your current Offhand");
+      if (deltaObj.breaksResistCap && !hasLike(/resist|cap/i)) list.push("Swap drops an elemental resistance below cap");
+      return list;
+    };
+
+    // Real PoB2 Delta Chips & Dynamic Verdict Headline (tracks active selectedSlotIdx + useFair!)
     let pobDeltaHtml = "";
+    let displayedHeadline = item.headline || item.displayName;
+    let displayedVerdictColor = item.verdictColor || "var(--gold-bright)";
+    let displayedBlockedPill = "";
+    let activeDeltaObj = null;
+    let activeDeltaSlots = [];
+    let activeDeltaIsBlocked = false;
+    let activeBlockedReason = "";
     const cmp = item.pobCompare;
     if (cmp && (cmp.best || (cmp.allSlots && cmp.allSlots.length))) {
       const slots = cmp.allSlots && cmp.allSlots.length ? cmp.allSlots : [cmp.best];
+      activeDeltaSlots = slots;
       if (pobInspectorSlotIdx >= slots.length) pobInspectorSlotIdx = 0;
       const rawDelta = slots[pobInspectorSlotIdx] || cmp.best;
       const fc = cmp.fairCompare && rawDelta && cmp.fairCompare.slotName === rawDelta.slotName ? cmp.fairCompare : null;
-      const d = (fc && pobInspectorUseFair && fc.delta) ? fc.delta : rawDelta;
+      const usingFair = Boolean(fc && pobInspectorUseFair && fc.delta);
+      const d = usingFair ? fc.delta : rawDelta;
+      activeDeltaObj = d || null;
       if (d) {
+        const verdictUp = String(d.verdict || "").toUpperCase();
+        const isBlocked = verdictUp === "BLOCKED";
+        const isDowngrade = verdictUp === "DOWNGRADE";
+        const isBuffItem = Boolean(d.isBuffItem) || verdictUp === "ACTIVE_BUFF" || verdictUp === "UTILITY";
+        const warningsList = buildDeltaWarnings(d);
+        activeDeltaIsBlocked = isBlocked;
+        activeBlockedReason = warningsList.join(" · ") || "Equip blocked — check requirements or build warnings";
+
+        // Dynamically compute headline & verdict color from active (selectedSlotIdx, useFair) evaluation!
+        if (!isAlreadyEq) {
+          if (isBlocked) {
+            displayedHeadline = `BLOCKED → ${d.slotName}`;
+            displayedVerdictColor = "#f87171";
+            displayedBlockedPill = `<span class="pill pill-red pill-xs" style="margin-left:6px;vertical-align:middle;">BLOCKED</span>`;
+          } else if (isBuffItem && !isDowngrade) {
+            // Never overwrite Flask / Charm roll hints with 0.0% SIDEGRADE!
+            const isFlaskCharmHint = /flask|charm/i.test(item.itemClass || "") && item.headline && !/calculating pob2|sidegrade|blocked|downgrade/i.test(item.headline);
+            if (!isFlaskCharmHint) {
+              displayedHeadline = `${verdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF"} → ${d.slotName}`;
+              displayedVerdictColor = pobVerdictColor(verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : d.verdict);
+            }
+          } else {
+            const potPartsH = [];
+            if (usingFair && fc.addedQuality > 0) potPartsH.push(`+${fc.simulatedQuality}% Q`);
+            if (usingFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potPartsH.push(`${fc.simulatedSockets}× Runes`);
+            const vLbl = (usingFair && !/UPGRADE/i.test(rawDelta.verdict || "") && /UPGRADE/i.test(d.verdict || ""))
+              ? "POTENTIAL UPGRADE"
+              : String(d.verdict || "INSPECTED").replace(/_/g, " ");
+            const bitsH = [];
+            if (Math.abs(d.clearDpsPct || 0) >= 0.05) bitsH.push(`${fmtPobPct(d.clearDpsPct)} DPS`);
+            if (Math.abs(d.ehpPct || 0) >= 0.05) bitsH.push(`${fmtPobPct(d.ehpPct)} eHP`);
+            displayedHeadline = `${vLbl}${bitsH.length ? ` · ${bitsH.join(" · ")}` : ""}${potPartsH.length ? ` (${potPartsH.join(" + ")})` : ""} → ${d.slotName}`;
+            displayedVerdictColor = pobVerdictColor(d.verdict);
+          }
+        }
+
         const chips = [];
         if (Math.abs(d.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${fmtPobPct(d.clearDpsPct)} Clear DPS`, cls: d.clearDpsPct > 0 ? "pos" : "neg" });
         if (d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05) chips.push({ txt: `${fmtPobPct(d.bossDpsPct)} Boss DPS`, cls: d.bossDpsPct > 0 ? "pos" : "neg" });
@@ -7783,23 +8076,40 @@
         if (Math.abs(d.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${fmtPobInt(d.worstMaxHitDelta)} ${d.newWorstMaxHitType} Max Hit`, cls: d.worstMaxHitDelta > 0 ? "pos" : "neg" });
         if (d.lifeDelta) chips.push({ txt: `${fmtPobInt(d.lifeDelta)} Life`, cls: d.lifeDelta > 0 ? "pos" : "neg" });
         if (d.esDelta) chips.push({ txt: `${fmtPobInt(d.esDelta)} ES`, cls: d.esDelta > 0 ? "pos" : "neg" });
+        if (d.manaDelta && Math.abs(d.manaDelta) >= 15) chips.push({ txt: `${fmtPobInt(d.manaDelta)} Mana`, cls: d.manaDelta > 0 ? "pos" : "neg" });
+        if (d.manaSustainNetDelta && Math.abs(d.manaSustainNetDelta) >= 1.5) chips.push({ txt: `${d.manaSustainNetDelta >= 0 ? "+" : ""}${Number(d.manaSustainNetDelta).toFixed(1)}/s Mana`, cls: d.manaSustainNetDelta > 0 ? "pos" : "neg" });
         if (d.fireResDelta) chips.push({ txt: `${fmtPobInt(d.fireResDelta)}% Fire`, cls: d.fireResDelta > 0 ? "pos" : "neg" });
         if (d.coldResDelta) chips.push({ txt: `${fmtPobInt(d.coldResDelta)}% Cold`, cls: d.coldResDelta > 0 ? "pos" : "neg" });
         if (d.lightResDelta) chips.push({ txt: `${fmtPobInt(d.lightResDelta)}% Light`, cls: d.lightResDelta > 0 ? "pos" : "neg" });
         if (d.chaosResDelta) chips.push({ txt: `${fmtPobInt(d.chaosResDelta)}% Chaos`, cls: d.chaosResDelta > 0 ? "pos" : "neg" });
         if (d.spiritDelta) chips.push({ txt: `${fmtPobInt(d.spiritDelta)} Spirit`, cls: d.spiritDelta > 0 ? "pos" : "neg" });
+        if (d.spiritUnreservedDelta && d.spiritUnreservedDelta !== d.spiritDelta) chips.push({ txt: `${fmtPobInt(d.spiritUnreservedDelta)} Free Spirit`, cls: d.spiritUnreservedDelta > 0 ? "pos" : "neg" });
+        if (d.blockChanceDelta && Math.abs(d.blockChanceDelta) >= 0.5) chips.push({ txt: `${fmtPobInt(d.blockChanceDelta)}% Block`, cls: d.blockChanceDelta > 0 ? "pos" : "neg" });
+        if (d.armourDelta && Math.abs(d.armourDelta) >= 25) chips.push({ txt: `${fmtPobInt(d.armourDelta)} Armour`, cls: d.armourDelta > 0 ? "pos" : "neg" });
+        if (d.evasionDelta && Math.abs(d.evasionDelta) >= 25) chips.push({ txt: `${fmtPobInt(d.evasionDelta)} Evasion`, cls: d.evasionDelta > 0 ? "pos" : "neg" });
+        if (d.deflectChanceDelta && Math.abs(d.deflectChanceDelta) >= 0.5) chips.push({ txt: `${fmtPobInt(d.deflectChanceDelta)}% Deflect`, cls: d.deflectChanceDelta > 0 ? "pos" : "neg" });
         if (Math.abs(d.moveSpeedDeltaPct || 0) >= 0.5) chips.push({ txt: `${fmtPobInt(d.moveSpeedDeltaPct)}% MS`, cls: d.moveSpeedDeltaPct > 0 ? "pos" : "neg" });
-        if (!chips.length && !isAlreadyEq) chips.push({ txt: "0.0% Exact Delta (Identical)", cls: "" });
+        if (d.hasAttrBlocker || Math.abs(d.strDelta || 0) >= 15) { if (d.strDelta) chips.push({ txt: `${fmtPobInt(d.strDelta)} STR`, cls: d.strDelta > 0 ? "pos" : "neg" }); }
+        if (d.hasAttrBlocker || Math.abs(d.dexDelta || 0) >= 15) { if (d.dexDelta) chips.push({ txt: `${fmtPobInt(d.dexDelta)} DEX`, cls: d.dexDelta > 0 ? "pos" : "neg" }); }
+        if (d.hasAttrBlocker || Math.abs(d.intDelta || 0) >= 15) { if (d.intDelta) chips.push({ txt: `${fmtPobInt(d.intDelta)} INT`, cls: d.intDelta > 0 ? "pos" : "neg" }); }
+        if (!chips.length && !isAlreadyEq) {
+          chips.push(isBuffItem ? { txt: "Active on Use (Flask / Charm)", cls: "cyan" } : { txt: "0.0% Exact Delta (Identical)", cls: "" });
+        }
 
-        const warnHtml = (Array.isArray(d.warnings) && d.warnings.length)
-          ? `<div class="pob-warn-box">${d.warnings.map(w => `<div>${ico("warn")} ${escHtml(w)}</div>`).join("")}</div>`
+        const unparsedCnt = Math.max(Number(d.unparsedModCount || 0), Number((cmp.parsedItem && cmp.parsedItem.unparsedModCount) || 0));
+
+        const warnHtml = warningsList.length
+          ? `<div class="pob-warn-box">${warningsList.map(w => `<div>${ico("warn")} ${escHtml(w)}</div>`).join("")}</div>`
+          : "";
+        const unparsedHtml = unparsedCnt > 0
+          ? `<div class="pob-caution-box">${ico("warn")} <span>${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually</span></div>`
           : "";
         const fairPotParts = [];
         if (fc && fc.addedQuality > 0) fairPotParts.push(`+${fc.simulatedQuality}% Q`);
         if (fc && Array.isArray(fc.addedRunes) && fc.addedRunes.length) fairPotParts.push(`${fc.simulatedSockets}× Runes`);
         const fairPotLbl = fairPotParts.join(" + ") || "Upgraded";
         const fairRuneDesc = (fc && Array.isArray(fc.addedRunes) && fc.addedRunes.length) ? ` (${fc.addedRunes.join(" + ")})` : "";
-        const fairHtml = fc && !isAlreadyEq
+        const fairHtml = fc && !isAlreadyEq && !isBuffItem
           ? `<div class="pob-fair-banner">
               <div>
                 <b style="color:var(--sage-bright);">Fair Potential (${escHtml(fairPotLbl)}):</b>
@@ -7812,15 +8122,79 @@
         const swHtml = !isAlreadyEq && slots.length > 1
           ? `<div class="pob-slot-switch">${slots.map((s, idx) => `<button type="button" class="btn btn-sm ${idx === pobInspectorSlotIdx ? "btn-brass" : "btn-ghost"}" data-insp-slot-idx="${idx}">${escHtml(s.slotName)}</button>`).join("")}</div>`
           : "";
-        if (swHtml || warnHtml || fairHtml || chips.length) {
+        if (swHtml || warnHtml || unparsedHtml || fairHtml || chips.length) {
           pobDeltaHtml = `
             ${swHtml}
             ${warnHtml}
+            ${unparsedHtml}
             ${fairHtml}
             ${chips.length ? `<div class="pob-delta-grid">${chips.map(c => `<span class="pob-delta-chip ${c.cls}">${escHtml(c.txt)}</span>`).join("")}</div>` : ""}
           `;
         }
       }
+    }
+
+    const getTargetBlockInfo = (targetKey) => {
+      const pobSlotName = toPobSlotName(targetKey);
+      let slotDelta = null;
+      if (activeDeltaObj && activeDeltaObj.slotName === pobSlotName) {
+        slotDelta = activeDeltaObj;
+      } else if (activeDeltaSlots.length) {
+        slotDelta = activeDeltaSlots.find(s => s && s.slotName === pobSlotName) || null;
+      }
+      if (slotDelta) {
+        const blocked = String(slotDelta.verdict || "").toUpperCase() === "BLOCKED";
+        if (!blocked) return { blocked: false, reason: "" };
+        const w = buildDeltaWarnings(slotDelta);
+        return { blocked: true, reason: w.join(" · ") || "Equip blocked — check requirements or build warnings" };
+      }
+      return {
+        blocked: activeDeltaIsBlocked,
+        reason: activeBlockedReason || "Equip blocked — check requirements or build warnings"
+      };
+    };
+    const renderEqBtn = (targetKey, label, isPrimary = false, equipPrefix = true) => {
+      const blk = getTargetBlockInfo(targetKey);
+      if (blk.blocked) {
+        return `<button class="btn btn-sm btn-red eq-target-btn" data-eq-target="${escHtml(targetKey)}" type="button" disabled style="opacity:0.78;" title="${escHtml(blk.reason)}">BLOCKED — ${escHtml(label)}</button>`;
+      }
+      return `<button class="btn btn-sm ${isPrimary ? "btn-green " : ""}eq-target-btn" data-eq-target="${escHtml(targetKey)}" type="button">${equipPrefix ? "Equip " : ""}${escHtml(label)}</button>`;
+    };
+
+    let eqBtns = "";
+    if (!isAlreadyEq) {
+      if (item.slot === "Ring") {
+        eqBtns = `${renderEqBtn("Ring1", "Ring 1", true)} ${renderEqBtn("Ring2", "Ring 2", false)}${hasRing3 ? ` ${renderEqBtn("Ring3", "Ring 3", false)}` : ""}`;
+      } else if (item.slot === "OneHandWeapon") {
+        eqBtns = `${renderEqBtn("Weapon", "Main Hand", true)}${cmpAllowsOffhand ? ` ${renderEqBtn("Weapon2", "Offhand", false)}` : ""}`;
+      } else if (item.slot === "Weapon" && cmpAllowsOffhand) {
+        eqBtns = `${renderEqBtn("Weapon", "Main Hand", true)} ${renderEqBtn("Weapon2", "Offhand", false)}`;
+      } else if (item.isCarvedGem) {
+        eqBtns = `<button id="syncInspGemBtn" class="btn btn-sm btn-green" type="button">Sync to PoB2 Skills</button>`;
+      } else if (item.slot === "Flask") {
+        eqBtns = `${renderEqBtn("Flask1", "Flask 1", true)} ${renderEqBtn("Flask2", "Flask 2", false)}`;
+      } else if (item.slot === "Charm" || item.slot === "Charms") {
+        eqBtns = allCharmSlotKeys.map((ck, ci) => renderEqBtn(ck, `Charm ${ci + 1}`, ci === 0, false)).join(" ");
+      } else if (item.slot === "Jewel") {
+        if (jewelSlotKeys.length > 0 && jewelSlotKeys.length <= 3) {
+          eqBtns = jewelSlotKeys.map((jk, ji) => renderEqBtn(jk, `Jewel ${ji + 1}`, ji === 0)).join(" ");
+        } else if (jewelSlotKeys.length > 3) {
+          const jBtnHtml = activeDeltaIsBlocked
+            ? `<button id="equipJewelSelBtn" class="btn btn-sm btn-red" type="button" disabled style="opacity:0.78;" title="${escHtml(activeBlockedReason || "Equip blocked — check requirements or build warnings")}">BLOCKED — Jewel</button>`
+            : `<button id="equipJewelSelBtn" class="btn btn-sm btn-green" type="button">Equip Jewel</button>`;
+          eqBtns = `<select id="jewelTargetSel" class="pob-cfg-select" aria-label="Choose jewel socket">${jewelSlotKeys.map((jk, ji) => `<option value="${escHtml(jk)}">Jewel ${ji + 1}</option>`).join("")}</select> ${jBtnHtml}`;
+        } else {
+          eqBtns = `<span class="dim" style="font-size:11px;">Allocate a Jewel Socket on your Passive Tree to equip</span>`;
+        }
+      } else if (item.slot) {
+        const lbl = (slotMeta[item.slot] && slotMeta[item.slot].label) || item.slot;
+        eqBtns = renderEqBtn(item.slot, lbl, true);
+      }
+    } else {
+      eqBtns = `<span class="pill ${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "pill-blue" : "pill-green"} pill-xs">${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !state.equippedGear[matchedEqEntry[0]] ? "PoB2 Build" : "Equipped"}</span>`;
+    }
+    if (item.isShadowLoot) {
+      eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
     }
 
     // Real PoB2 Marginal Weights & Single Weighted Upgrade CTA (Compare tab only — zero duplicate CTAs!)
@@ -7988,7 +8362,7 @@
       : `
           <div class="poe-verdict-row">
             <div>
-              <div class="poe-verdict-text" style="color:${item.verdictColor || "var(--gold-bright)"};">${escHtml(item.headline || item.displayName)}</div>
+              <div class="poe-verdict-text" style="color:${displayedVerdictColor};">${escHtml(displayedHeadline)}${displayedBlockedPill}</div>
               ${item.advisorNote ? `<div class="muted" style="font-size:11.5px;margin-top:2px;">${escHtml(item.advisorNote)}</div>` : ""}
             </div>
             <div style="display:flex;gap:5px;flex-wrap:wrap;">${eqBtns}</div>
@@ -8149,11 +8523,12 @@
       syncGemBtn.onclick = () => postPobSkills({ parseGemRaw: item.raw }, `Synced ${item.name} to PoB2 Skills`);
     }
     box.querySelectorAll(".eq-target-btn").forEach(b => {
-      b.onclick = () => equipToSlot(item, b.dataset.eqTarget);
+      b.onclick = () => { if (!b.disabled) equipToSlot(item, b.dataset.eqTarget); };
     });
     const eqJewelSelBtn = document.getElementById("equipJewelSelBtn");
     if (eqJewelSelBtn) {
       eqJewelSelBtn.onclick = () => {
+        if (eqJewelSelBtn.disabled) return;
         const sel = document.getElementById("jewelTargetSel");
         if (sel && sel.value) equipToSlot(item, sel.value);
       };
@@ -8732,16 +9107,34 @@
         );
         pobInspectorUseFair = promoteFair;
         const shown = promoteFair ? fc.delta : best;
-        const potParts = [];
-        if (promoteFair && fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}% Q`);
-        if (promoteFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potParts.push(`${fc.simulatedSockets}× Runes`);
-        const vLbl = (promoteFair && !/UPGRADE/i.test(best.verdict || ""))
-          ? "POTENTIAL UPGRADE"
-          : String(shown.verdict || "INSPECTED").replace(/_/g, " ");
-        const bits = [];
-        if (Math.abs(shown.clearDpsPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.clearDpsPct)} DPS`);
-        if (Math.abs(shown.ehpPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.ehpPct)} eHP`);
-        state.lastEvaluated.headline = `${vLbl}${bits.length ? ` · ${bits.join(" · ")}` : ""}${potParts.length ? ` (${potParts.join(" + ")})` : ""} → ${shown.slotName}`;
+        const shownVerdictUp = String(shown.verdict || "").toUpperCase();
+        const shownIsBlocked = shownVerdictUp === "BLOCKED";
+        const shownIsDowngrade = shownVerdictUp === "DOWNGRADE";
+        const shownIsBuff = Boolean(shown.isBuffItem) || shownVerdictUp === "ACTIVE_BUFF" || shownVerdictUp === "UTILITY";
+        const preserveBuffHint = !shownIsBlocked && !shownIsDowngrade && shownIsBuff && /flask|charm/i.test(item.itemClass || "") && state.lastEvaluated.headline && !/calculating pob2|sidegrade|blocked|downgrade/i.test(state.lastEvaluated.headline);
+        if (!preserveBuffHint) {
+          const potParts = [];
+          if (promoteFair && fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}% Q`);
+          if (promoteFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potParts.push(`${fc.simulatedSockets}× Runes`);
+          const vLbl = shownIsBlocked
+            ? "BLOCKED"
+            : (shownIsDowngrade
+              ? "DOWNGRADE"
+              : (shownIsBuff
+                ? (shownVerdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF")
+                : ((promoteFair && !/UPGRADE/i.test(best.verdict || ""))
+                  ? "POTENTIAL UPGRADE"
+                  : String(shown.verdict || "INSPECTED").replace(/_/g, " "))));
+          const bits = [];
+          if (!shownIsBlocked) {
+            if (Math.abs(shown.clearDpsPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.clearDpsPct)} DPS`);
+            if (Math.abs(shown.ehpPct || 0) >= 0.05) bits.push(`${fmtPobPct(shown.ehpPct)} eHP`);
+          }
+          state.lastEvaluated.headline = `${vLbl}${bits.length ? ` · ${bits.join(" · ")}` : ""}${potParts.length ? ` (${potParts.join(" + ")})` : ""} → ${shown.slotName}`;
+          state.lastEvaluated.verdictColor = shownIsBlocked
+            ? "#f87171"
+            : pobVerdictColor(!shownIsDowngrade && shownIsBuff && shownVerdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : shown.verdict);
+        }
         const detBits = [];
         if (promoteFair) detBits.push(`Raw ${fmtPobPct(best.clearDpsPct)} DPS`);
         if (shown.bossDpsPct != null && Math.abs(shown.bossDpsPct) >= 0.1) detBits.push(`Boss ${fmtPobPct(shown.bossDpsPct)}`);
@@ -8750,8 +9143,12 @@
         if (shown.fireResDelta) detBits.push(`Fire ${fmtPobInt(shown.fireResDelta)}%`);
         if (shown.lightResDelta) detBits.push(`Light ${fmtPobInt(shown.lightResDelta)}%`);
         if (shown.lifeDelta) detBits.push(`Life ${fmtPobInt(shown.lifeDelta)}`);
-        state.lastEvaluated.detail = detBits.length ? detBits.join(" · ") : `${item.displayName} (vs ${shown.equippedName})`;
-        state.lastEvaluated.verdictColor = pobVerdictColor(shown.verdict);
+        if (shown.spiritDelta) detBits.push(`Spirit ${fmtPobInt(shown.spiritDelta)}`);
+        if (shown.manaDelta && Math.abs(shown.manaDelta) >= 20) detBits.push(`Mana ${fmtPobInt(shown.manaDelta)}`);
+        if (shown.blockChanceDelta && Math.abs(shown.blockChanceDelta) >= 0.5) detBits.push(`Block ${fmtPobInt(shown.blockChanceDelta)}%`);
+        if (!preserveBuffHint) {
+          state.lastEvaluated.detail = detBits.length ? detBits.join(" · ") : `${item.displayName} (vs ${shown.equippedName})`;
+        }
         if (notifyToast) showToast(state.lastEvaluated.headline);
       } else if (!best && cmp.error && !item._equippedSlotKey) {
         state.lastEvaluated.headline = `Cannot Equip · ${item.displayName}`;
@@ -8779,19 +9176,40 @@
     const lvl = state.level || 1;
     let isNonEquippableSpecial = false;
 
-    // 1. Uncut Skill / Support / Spirit Gem Advisor (class-aware!)
+    // 1. Uncut Skill / Support / Spirit Gem Advisor (Guide Pack gemAdvice FIRST -> ARC -> Active PoB2 Skills!)
     if (/uncut.*gem/i.test(item.itemClass) || /uncut (skill|support|spirit) gem/i.test(item.name)) {
       isNonEquippableSpecial = true;
       const gemLvlM = raw.match(/Level:\s*(\d+)/i);
       const gTier = gemLvlM ? Number(gemLvlM[1]) : (item.ilvl || 1);
       const isSupport = /support/i.test(item.itemClass + " " + item.name);
       const isSpirit = /spirit/i.test(item.itemClass + " " + item.name);
-      if (isArcMercBuild()) {
+      const gemKind = isSupport ? "support" : (isSpirit ? "spirit" : "skill");
+      const curLvl = Number((pobSheet && pobSheet.level) || lvl || 1);
+      const packGemRules = activeGuidePack && activeGuidePack.gemAdvice && Array.isArray(activeGuidePack.gemAdvice[gemKind])
+        ? activeGuidePack.gemAdvice[gemKind]
+        : null;
+      const matchedPackRule = packGemRules && packGemRules.length
+        ? (packGemRules.find(r => curLvl <= (Number(r.maxLevel) || 100)) || packGemRules[packGemRules.length - 1])
+        : null;
+      const spInfoNow = isSpirit ? getStrictSpiritInfo(pobSheet) : null;
+      const spWarnSuffix = (spInfoNow && spInfoNow.total > 0 && spInfoNow.free < 30)
+        ? ` [Spirit Headroom: ${spInfoNow.free}/${spInfoNow.total} free — verify before activating a new buff!]`
+        : "";
+
+      if (matchedPackRule && (matchedPackRule.text || matchedPackRule.warning)) {
+        headline = isSupport
+          ? `Uncut Support Gem (Tier ${gTier})`
+          : (isSpirit ? `Uncut Spirit Gem (Lvl ${gTier})` : `Uncut Skill Gem (Lvl ${gTier})`);
+        detail = String(matchedPackRule.text || matchedPackRule.warning || "").trim();
+        const noteParts = [matchedPackRule.text, matchedPackRule.warning ? `Watch out: ${matchedPackRule.warning}` : ""].filter(Boolean);
+        item.advisorNote = `${noteParts.join(" · ")}${spWarnSuffix}`;
+        color = isSupport ? "#34d399" : (isSpirit ? "#38bdf8" : "#f5b942");
+      } else if (isArcMercBuild()) {
         if (isSupport) {
           headline = `Uncut Support Gem (Tier ${gTier})`;
-          if (lvl < 20) {
+          if (curLvl < 20) {
             detail = "Cut #1: Rapid Attacks I (T1 G) · #2 Elemental Armament I (T1 R) · #3 Innervate (T1 G on Galvanic) · #4 Lightning Attunement (T1 G on Herald)";
-          } else if (lvl < 31) {
+          } else if (curLvl < 31) {
             detail = "Cut #1: Fresh Clip (T2 R on Rapid Shot!) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (T1 B on Voltaic Mark) · #4 Prolonged Duration I (T1 R)";
           } else {
             detail = "Cut #1: Elemental Armament II (T2 R) · #2 Fresh Clip (T2 R, Rapid Shot ONLY!) · #3 Close Combat I (T3 G, Shockburst ONLY!) · #4 Mobility (T3 G 5L Rapid) · T4: Rapid Attacks II / Lightning Exposure / Clarity II";
@@ -8800,16 +9218,16 @@
           color = "#34d399";
         } else if (isSpirit) {
           headline = `Uncut Spirit Gem (Lvl ${gTier})`;
-          if (lvl < 31) detail = "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; toggle ON in G!). Do NOT add Clarity (+10 Sp) or Cannibalism (+15 Sp) at 0 headroom!";
-          else if (lvl < 58) detail = "Priority #1: Herald of Thunder (30) · #2: Wind Dancer (30 → 60/60 Spirit via Act 3 Azak Bog, link Pin 0 Sp — do NOT add Surprise Attack 110% [+3 Sp], Clarity, or Cannibalism at 0 headroom!). Wait until Lvl 58 (120+ Spirit) for Combat Frenzy + Charge Regulation!";
+          if (curLvl < 31) detail = "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; toggle ON in G!). Do NOT add Clarity (+10 Sp) or Cannibalism (+15 Sp) at 0 headroom!";
+          else if (curLvl < 58) detail = "Priority #1: Herald of Thunder (30) · #2: Wind Dancer (30 → 60/60 Spirit via Act 3 Azak Bog, link Pin 0 Sp — do NOT add Surprise Attack 110% [+3 Sp], Clarity, or Cannibalism at 0 headroom!). Wait until Lvl 58 (120+ Spirit) for Combat Frenzy + Charge Regulation!";
           else detail = "120-Spirit Exact Setup: Charge Regulation (30 bare) + Combat Frenzy (30) + Herald of Thunder (30) + Wind Dancer (30) = 120/120 Spirit! Do NOT add Charge Profusion (120%, +6 Sp), Surprise Attack (110%, +3 Sp), Clarity, or Cannibalism at 0 headroom — keep Virtuous Barrier BARE (0 Sp)!";
-          item.advisorNote = detail;
+          item.advisorNote = `${detail}${spWarnSuffix}`;
           color = "#38bdf8";
         } else {
           headline = `Uncut Skill Gem (Lvl ${gTier})`;
-          if (lvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
-          else if (lvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight!) · #2: Voltaic Mark (T7, Lv 22!) · #3: Galvanic Rounds";
-          else if (lvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (20% Quality THIS FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds";
+          if (curLvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
+          else if (curLvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight!) · #2: Voltaic Mark (T7, Lv 22!) · #3: Galvanic Rounds";
+          else if (curLvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (20% Quality THIS FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds";
           else detail = "Priority #1: Rapid Shot (watch mana cost — save 20%Q until Trial 4!) · #2: Shockburst Shards (20%Q FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds · #5: Emergency Reload";
           item.advisorNote = detail;
           color = "#f5b942";
@@ -8841,7 +9259,7 @@
             : "Cut or upgrade your primary clearing / bossing gem (see Live PoB2 Skill Manager in Skills & Gems).";
           color = "#f5b942";
         }
-        item.advisorNote = detail;
+        item.advisorNote = `${detail}${spWarnSuffix}`;
       }
     }
     // 1b. Carved Skill / Support / Spirit Gem (CRITICAL-3 fix: never stall in /api/calc/compare!)
@@ -8872,7 +9290,7 @@
           body: JSON.stringify({ rawText: raw, logInspect: true })
         }).then(r => r.json()).then(ev => {
           if (!ev || !ev.ok) return;
-          if (!state.lastEvaluated || state.lastEvaluated.raw !== raw) return;
+          if (!state.lastEvaluated || state.lastEvaluated.raw !== item.raw) return;
           const bricks = Array.isArray(ev.brickMods) ? ev.brickMods : [];
           const warns = Array.isArray(ev.warnMods) ? ev.warnMods : [];
           if (ev.isTablet) {
@@ -8949,7 +9367,7 @@
   }
 
   function isTwoHandClass(itemClass) {
-    return /crossbow|two hand|quarterstaff|warstaff|staff|staves|talisman/i.test(itemClass || "");
+    return /crossbow|two hand|quarterstaff|warstaff|staff|staves|talisman|\btraps?\b|fishing rod/i.test(itemClass || "");
   }
 
   function pickMultiSlot(slots, item, sessionSeqMap) {
@@ -9020,7 +9438,11 @@
       return pickMultiSlot(["Flask1", "Flask2"], item, sessionSeqMap);
     }
     if (t === "Charm" || t === "Charms") {
-      return pickMultiSlot(["Charms", "Charm2", "Charm3"], item, sessionSeqMap);
+      const charmPool = ["Charms", "Charm2", "Charm3"];
+      for (const ck of ["Charm4", "Charm5", "Charm6"]) {
+        if (activeSlotsList.includes(POB_SLOT_FROM_UI[ck]) || state.equippedGear[ck]) charmPool.push(ck);
+      }
+      return pickMultiSlot(charmPool, item, sessionSeqMap);
     }
     if (t === "Jewel") {
       const jSlots = activeSlotsList.filter(s => /^Jewel\s+/i.test(s));
@@ -9129,12 +9551,14 @@
     const listEl = document.getElementById("levelUpgradeList");
     const duePill = document.getElementById("upgradeDuePill");
     const tabPip = document.getElementById("skillsDueBadge");
+    const mercRoadmapCard = document.getElementById("mercenaryRoadmapCard");
     if (!listEl) return;
 
-    // Gate #5 C2: Never show Mercenary due-badge count when a non-Mercenary class or PoB2 import is active (unless custom guide pack has roadmap)!
-    if (!isArcMercBuild() && !isCustomGuidePackActive()) {
+    // Never show roadmap or due-badge count when non-ARC / no custom roadmap exists!
+    if ((!isArcMercBuild() && !isCustomGuidePackActive()) || !Array.isArray(LEVEL_UPGRADE_ROADMAP) || !LEVEL_UPGRADE_ROADMAP.length) {
       if (tabPip) tabPip.style.display = "none";
-      if (!showNonMercGuideRef) return;
+      if (mercRoadmapCard) mercRoadmapCard.style.display = "none";
+      return;
     }
 
     const lvl = state.level || 1;
@@ -9258,6 +9682,47 @@
     });
   }
 
+  function findPrimaryClearSkillGroupIndex(groups) {
+    if (!Array.isArray(groups) || !groups.length) return -1;
+    let idx = groups.findIndex(g => g && g.enabled !== false && g.role === "clear" && Array.isArray(g.gems) && g.gems[0]);
+    if (idx >= 0) return idx;
+    const sheetClear = String((pobSheet && pobSheet.clearSkillName) || "").trim().toLowerCase();
+    if (sheetClear) {
+      idx = groups.findIndex(g => g && g.enabled !== false && Array.isArray(g.gems) && g.gems[0] && String(g.gems[0].name || "").trim().toLowerCase() === sheetClear);
+      if (idx >= 0) return idx;
+    }
+    idx = groups.findIndex(g => {
+      if (!g || g.enabled === false || !Array.isArray(g.gems) || !g.gems[0]) return false;
+      const nm = g.gems[0].name || "";
+      const meta = lookupGemMeta(nm);
+      return g.role !== "buff" && !(meta && meta.isSpirit) && getBaseSpiritCostForSkillName(nm) === 0;
+    });
+    if (idx >= 0) return idx;
+    return groups.findIndex(g => g && Array.isArray(g.gems) && g.gems[0]);
+  }
+
+  function findSpiritBuffForClarity(groups) {
+    if (!Array.isArray(groups) || !groups.length) return { idx: -1, hasClarityAnywhere: false, buffName: "" };
+    let hasClarityAnywhere = false;
+    let candidateIdx = -1;
+    let candidateName = "";
+    groups.forEach((g, gi) => {
+      if (!g || g.enabled === false || !Array.isArray(g.gems) || !g.gems[0]) return;
+      const leadName = g.gems[0].name || "";
+      const meta = lookupGemMeta(leadName);
+      const isSpBuff = g.role === "buff" || !!(meta && meta.isSpirit) || getBaseSpiritCostForSkillName(leadName) > 0;
+      if (!isSpBuff) return;
+      if (g.gems.some((gm, idx) => idx > 0 && gm && gm.enabled !== false && /\bclarity\b/i.test(gm.name || ""))) {
+        hasClarityAnywhere = true;
+      }
+      if (candidateIdx < 0 && !/virtuous barrier/i.test(leadName) && g.gems.length < 6) {
+        candidateIdx = gi;
+        candidateName = leadName;
+      }
+    });
+    return { idx: candidateIdx, hasClarityAnywhere, buffName: candidateName };
+  }
+
   function swapEleArmamentToEfficiency(tierName = null) {
     const groups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [];
     if (!groups.length) {
@@ -9266,9 +9731,8 @@
     }
     const curLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
     const targetEff = tierName || (curLvl >= 45 ? "Efficiency II" : "Efficiency I");
-    let gi = groups.findIndex(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""));
-    if (gi < 0) gi = groups.findIndex(g => g.enabled !== false && g.role === "clear");
-    if (gi < 0) gi = 0;
+    const gi = findPrimaryClearSkillGroupIndex(groups);
+    if (gi < 0) return;
     const grp = groups[gi];
     if (!grp || !Array.isArray(grp.gems) || !grp.gems.length) return;
     const leadName = grp.gems[0].name || grp.label || "Main Skill";
@@ -9291,9 +9755,20 @@
       grp.gems.push({ name: targetEff, level: 1, quality: 0, enabled: true, count: 1 });
       actionMsg = `Linked ${targetEff} → ${leadName}`;
     } else {
-      const oldName = grp.gems[grp.gems.length - 1].name;
-      grp.gems[grp.gems.length - 1].name = targetEff;
-      actionMsg = `Swapped ${oldName} → ${targetEff} on ${leadName}`;
+      // Never silently overwrite the 6th support on a full 6-link skill when Elemental Armament isn't present!
+      if (state.activeTab !== "skills") setTab("skills");
+      skillsViewFilter = "all";
+      renderPobSkillsManager(true);
+      requestAnimationFrame(() => {
+        const row = document.querySelector(`.poe2-skill-row[data-skill-gi="${gi}"]`);
+        if (row) {
+          row.scrollIntoView({ behavior: "smooth", block: "center" });
+          row.style.borderColor = "var(--gold-bright, #e8c57b)";
+          setTimeout(() => { row.style.borderColor = ""; }, 1800);
+        }
+      });
+      showToast(`${leadName} already has 5 supports linked — remove one support to socket ${targetEff}.`);
+      return;
     }
     const cleaned = groups
       .map(g => ({ ...g, label: (g.gems && g.gems[0] && g.gems[0].name) || g.label || "", gems: (g.gems || []).filter(gm => (gm.name || "").trim().length > 0) }))
@@ -9378,8 +9853,7 @@
         curLvl: Number(state.level || 1),
         hasEff1: false,
         hasEff2: false,
-        hotIdx: -1,
-        hasClarityOnHot: false
+        clarityTarget: { idx: -1, hasClarityAnywhere: false, buffName: "" }
       });
       return;
     }
@@ -9658,18 +10132,16 @@
     const bossDpsVal = bossInfo ? bossInfo.dps : Number((pobSheet && pobSheet.bossDps) || 0);
     const apsVal = Number((pobSheet && pobSheet.metrics && pobSheet.metrics.speed) || 0);
     const manaInfo = getManaSustainInfo(pobSheet);
-    const clearGrpForMana = groups.find(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""))
-      || groups.find(g => g.enabled !== false && g.role === "clear")
-      || groups[0];
-    const clearNameForMana = (pobSheet && pobSheet.clearSkillName)
-      || (clearGrpForMana && clearGrpForMana.gems && clearGrpForMana.gems[0] && clearGrpForMana.gems[0].name)
+    const clearGrpIdxForMana = findPrimaryClearSkillGroupIndex(groups);
+    const clearGrpForMana = clearGrpIdxForMana >= 0 ? groups[clearGrpIdxForMana] : groups[0];
+    const clearNameForMana = (clearGrpForMana && clearGrpForMana.gems && clearGrpForMana.gems[0] && clearGrpForMana.gems[0].name)
+      || (pobSheet && pobSheet.clearSkillName)
       || "Main Skill";
     const clearGems = (clearGrpForMana && Array.isArray(clearGrpForMana.gems)) ? clearGrpForMana.gems : [];
     const hasEleArm = clearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
     const hasEff1 = clearGems.some((gm, idx) => idx > 0 && /^efficiency\s+i$/i.test((gm.name || "").trim()));
     const hasEff2 = clearGems.some((gm, idx) => idx > 0 && /^efficiency\s+ii$/i.test((gm.name || "").trim()));
-    const hotIdx = groups.findIndex(g => g.gems && g.gems[0] && /herald of thunder/i.test(g.gems[0].name || ""));
-    const hasClarityOnHot = hotIdx >= 0 && (groups[hotIdx].gems || []).some(gm => /clarity/i.test(gm.name || ""));
+    const clarityTarget = findSpiritBuffForClarity(groups);
 
     const missingGuideSkills = (hasTargetSkills && showGuideTargetsInGPanel)
       ? guideOrderedSkills.filter(g => !equippedLeadNames.has(g.name.toLowerCase()) && (!g.canonicalKey || !equippedLeadKeys.has(g.canonicalKey)))
@@ -9766,7 +10238,16 @@
       const showSwapBtn = isOom && !hasEff2 && (!hasEff1 || curLvl >= 45);
       const swapBtnText = hasEff1 && curLvl >= 45
         ? `Upgrade Efficiency I → Efficiency II (-40%)`
-        : (hasEleArm ? `Swap Ele Armament → ${swapTargetTier} (${swapPctLbl})` : `Socket ${swapTargetTier} (${swapPctLbl})`);
+        : (hasEleArm
+          ? `Swap Ele Armament → ${swapTargetTier} (${swapPctLbl})`
+          : (clearGems.length < 6 ? `Socket ${swapTargetTier} (${swapPctLbl})` : `Choose Support for ${swapTargetTier}`));
+      const swapBtnTip = hasEff1 && curLvl >= 45
+        ? `Upgrades Efficiency I to Efficiency II (-40% cost) on ${clearNameForMana}`
+        : (hasEleArm
+          ? `Replaces Elemental Armament in-place on ${clearNameForMana} (never pushes an extra socket!)`
+          : (clearGems.length < 6
+            ? `Links ${swapTargetTier} (${swapPctLbl} cost) onto ${clearNameForMana}`
+            : `${clearNameForMana} already has 5 supports linked — opens the row so you can choose which support to swap`));
       manaHeaderHtml = `
         <div class="poe2-mana-header-strip ${isOom ? "mana-oom" : "mana-ok"}">
           <div>
@@ -9777,9 +10258,9 @@
             <span class="pill ${isOom ? "pill-red" : "pill-green"} pill-xs num" style="margin-left:6px;">Net ${netSigned}</span>
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            ${showSwapBtn ? `<button id="swapEffQuickBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTargetTier)}" title="Replaces Elemental Armament in-place on ${escHtml(clearNameForMana)} (never pushes an extra socket!)">${escHtml(swapBtnText)}</button>` : ""}
+            ${showSwapBtn ? `<button id="swapEffQuickBtn" type="button" class="btn btn-sm btn-brass" data-tier="${escHtml(swapTargetTier)}" title="${escHtml(swapBtnTip)}">${escHtml(swapBtnText)}</button>` : ""}
             ${isOom && curLvl >= 45 && !hasEff1 && !hasEff2 ? `<button type="button" class="btn btn-sm pg-swap-eff" data-tier="Efficiency I">Efficiency I (-30%)</button>` : ""}
-            ${isOom && arcMerc && hotIdx >= 0 && !hasClarityOnHot && spiritFree >= 10 ? `<button type="button" class="btn btn-sm pg-mana-quick" data-gi="${hotIdx}" data-gname="Clarity I">+ Clarity I (+10 Sp)</button>` : ""}
+            ${isOom && clarityTarget.idx >= 0 && !clarityTarget.hasClarityAnywhere && spiritFree >= 10 ? `<button type="button" class="btn btn-sm pg-mana-quick" data-gi="${clarityTarget.idx}" data-gname="Clarity I" title="Link Clarity I (+10 Spirit) to ${escHtml(clarityTarget.buffName || "Spirit buff")}">+ Clarity I (+10 Sp)</button>` : ""}
           </div>
         </div>
       `;
@@ -10105,6 +10586,7 @@
                 <span class="socket-orb orb-${escHtml(g.color || "w")}"></span>
                 <b>${escHtml(g.name)}</b>
                 ${g.isSpirit ? `<span class="pill pill-blue pill-xs" style="font-size:9px;padding:0 4px;">Spirit</span>` : ""}
+                ${g.isLineage ? `<span class="pill pill-amber pill-xs" style="font-size:9px;padding:0 4px;" title="Lineage Support Gem">Lineage</span>` : ""}
               </span>
               <span class="gem-picker-item-meta">${g.tier ? `T${g.tier} · ` : ""}${escHtml(g.tags || g.gemType || "")}</span>
             </button>
@@ -10166,7 +10648,7 @@
         const hasBoss = pobSkillsDraft.some(gr => gr.role === "boss");
         const role = picked.isSpirit ? "buff"
           : (!hasClear ? "clear"
-          : (!hasBoss && /shockburst/i.test(picked.name) ? "boss" : ""));
+          : (!hasBoss && isArcMercBuild() && /shockburst/i.test(picked.name) ? "boss" : ""));
         pobSkillsDraft.push({
           label: picked.name,
           role,
@@ -10373,13 +10855,13 @@
 
     // Render Right Sticky Rail (Links / Spirit Sim · 132px Spirit Ring · Top 3 Fix Cards · Boss Rotation Dock)
     renderSkillsInspectorRail({
-      groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot,
+      groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, clarityTarget,
       missingGuideSkills, targetDiffSummary, cntG, cntR, cntB, arcMerc, applyDraftNow,
       onSelectSkillRow: focusSkillRowInGMenu
     });
   }
 
-  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot, missingGuideSkills = [], targetDiffSummary = null, cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
+  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, clarityTarget = { idx: -1, hasClarityAnywhere: false, buffName: "" }, missingGuideSkills = [], targetDiffSummary = null, cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
     const rail = document.getElementById("skillsInspectorRail");
     const simPill = document.getElementById("skillsPobSimPill");
     const simTxt = document.getElementById("skillsPobSimText");
@@ -10487,10 +10969,10 @@
     }
     if (recs.length < 3) {
       if (!(spInfo && spInfo.overcap)) {
-        if (hotIdx >= 0 && !hasClarityOnHot && spFree >= 10) {
+        if (isOom && clarityTarget && clarityTarget.idx >= 0 && !clarityTarget.hasClarityAnywhere && spFree >= 10) {
           recs.push({
             title: spFree >= 20 ? "Clarity II" : "Clarity I",
-            sub: "Herald / Spirit Buff",
+            sub: clarityTarget.buffName || "Spirit Buff",
             pill: spFree >= 20 ? "+20 Sp" : "+10 Sp",
             pillCls: "is-cyan",
             emblemKey: "clarity",
@@ -10547,7 +11029,8 @@
     const activeNonBuffs = (groups || []).map((g, gi) => ({ g, gi })).filter(({ g }) => {
       if (!g || g.enabled === false || !g.gems || !g.gems[0]) return false;
       const nm = g.gems[0].name || "";
-      return g.role !== "buff" && !/herald of|wind dancer|combat frenzy|charge regulation|ghost dance|grim feast|blasphemy/i.test(nm);
+      const meta = lookupGemMeta(nm);
+      return g.role !== "buff" && !(meta && meta.isSpirit) && getBaseSpiritCostForSkillName(nm) === 0 && !/virtuous barrier|blasphemy/i.test(nm);
     });
     const pickRot = [];
     const pushUnique = (entry, fallbackKey) => {
@@ -10573,8 +11056,9 @@
     if (skillsRailTab === "spirit") {
       const buffGroups = (groups || []).map((g, gi) => ({ g, gi })).filter(({ g }) => {
         if (!g || !g.gems || !g.gems[0]) return false;
-        const leadMeta = lookupGemMeta(g.gems[0].name);
-        return g.role === "buff" || !!(leadMeta && leadMeta.isSpirit) || /herald of|wind dancer|combat frenzy|charge regulation|charge infusion|ghost dance|scavenged plating|overwhelming presence|attrition|berserk|grim feast|blasphemy|blink|cast on/i.test(g.gems[0].name || "");
+        const nm = g.gems[0].name || "";
+        const leadMeta = lookupGemMeta(nm);
+        return g.role === "buff" || !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(nm) > 0 || /virtuous barrier|blasphemy/i.test(nm);
       });
       middleHtml = `
         <div class="omen-rec-list">
@@ -10589,13 +11073,14 @@
             for (const sp of g.gems.slice(1)) {
               if (sp && sp.enabled !== false) extraSp += getSpiritSupportExtraCost(sp.name, baseSp).total;
             }
-            const totSp = baseSp + extraSp;
+            const totSp = Math.max(0, baseSp + extraSp);
             const isOn = g.enabled !== false;
+            const supDesc = extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup Sp` : (extraSp < 0 ? `Base ${baseSp} ${extraSp} sup Sp` : `Base ${baseSp} Spirit`);
             return `<label class="omen-rec-card" style="padding:8px 10px;opacity:${isOn ? "1" : "0.55"};">
               <span class="omen-rec-icon ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""}">${emblemFor(lead.name)}</span>
               <div class="omen-rec-info">
                 <div class="omen-rec-title">${escHtml(lead.name)}</div>
-                <div class="omen-rec-sub">${extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup Sp` : `Base ${baseSp} Spirit`}</div>
+                <div class="omen-rec-sub">${supDesc}</div>
               </div>
               <span class="omen-rec-pill ${isOn ? (spInfo && spInfo.overcap ? "is-crimson" : "is-violet") : ""} num">${totSp} Sp</span>
               <input type="checkbox" class="sk-rail-sp-toggle" data-gi="${gi}" ${isOn ? "checked" : ""} style="accent-color:var(--gold);cursor:pointer;margin-left:2px;" />
@@ -10704,10 +11189,13 @@
         else if (act === "jump_first_off_target" && targetDiffSummary && targetDiffSummary.firstOffTargetGi >= 0) {
           if (typeof onSelectSkillRow === "function") onSelectSkillRow(targetDiffSummary.firstOffTargetGi);
         }
-        else if (act === "add_clarity" && hotIdx >= 0 && pobSkillsDraft[hotIdx]) {
+        else if (act === "add_clarity" && clarityTarget && clarityTarget.idx >= 0 && pobSkillsDraft[clarityTarget.idx]) {
           const cname = spFree >= 20 ? "Clarity II" : "Clarity I";
-          pobSkillsDraft[hotIdx].gems.push({ name: cname, level: 1, quality: 0, enabled: true, count: 1 });
-          postPobSkills({ skills: pobSkillsDraft }, `Linked ${cname} to Spirit buff`);
+          const targetGrp = pobSkillsDraft[clarityTarget.idx];
+          if (!targetGrp.gems.some(gm => /\bclarity\b/i.test(gm.name || ""))) {
+            targetGrp.gems.push({ name: cname, level: 1, quality: 0, enabled: true, count: 1 });
+            postPobSkills({ skills: pobSkillsDraft }, `Linked ${cname} → ${clarityTarget.buffName || "Spirit buff"}`);
+          }
         }
       };
       card.onclick = runAct;
@@ -10740,6 +11228,14 @@
     const refBar = document.getElementById("nonMercSkillsRefBar");
     const mercRoadmapCard = document.getElementById("mercenaryRoadmapCard");
     const playbookCard = document.getElementById("combatPlaybookCard");
+    const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const packStage = activeGuidePack && Array.isArray(activeGuidePack.stages) && activeGuidePack.stages.length
+      ? (activeGuidePack.stages.find(s => lvl >= (s.minLevel || 1) && lvl <= (s.maxLevel || 100)) || activeGuidePack.stages[activeGuidePack.stages.length - 1])
+      : null;
+    const hasPackPlaybookSteps = Boolean(packStage && ((packStage.clearingSteps && packStage.clearingSteps.length) || (packStage.bossingSteps && packStage.bossingSteps.length)));
+    const showRoadmap = hasGuidePlaybook && Array.isArray(LEVEL_UPGRADE_ROADMAP) && LEVEL_UPGRADE_ROADMAP.length > 0;
+    const showPlaybook = arcMerc || (customGuide && hasPackPlaybookSteps);
+
     if (!hasGuidePlaybook) {
       const clsLbl = getActiveClassLabel();
       const hasTgt = hasCustomTargetBuild();
@@ -10750,41 +11246,32 @@
           refBar.style.display = "block";
           refBar.innerHTML = `<div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;border-color:var(--border-brass);">
             <div style="font-size:12px;"><b style="color:var(--gold-bright);">${escHtml(clsLbl)}</b> active — showing your live Path of Building 2 G-Menu below (set a Target Build on the Passive Tree or load a <code>.guide.json</code> to see gem &amp; support swaps).</div>
-            <button id="toggleMercRefBtn" type="button" class="btn btn-sm btn-ghost">${showNonMercGuideRef ? "Hide Guide Reference" : "Show Guide Reference"}</button>
           </div>`;
-          const trb = document.getElementById("toggleMercRefBtn");
-          if (trb) trb.onclick = () => { showNonMercGuideRef = !showNonMercGuideRef; renderSkillsAndZone(); };
         }
       }
-      if (mercRoadmapCard) mercRoadmapCard.style.display = showNonMercGuideRef ? "block" : "none";
-      if (playbookCard) playbookCard.style.display = showNonMercGuideRef ? "block" : "none";
     } else {
       if (refBar) refBar.style.display = "none";
-      if (mercRoadmapCard) mercRoadmapCard.style.display = "block";
-      if (playbookCard) playbookCard.style.display = "block";
     }
+    if (mercRoadmapCard) mercRoadmapCard.style.display = showRoadmap ? "block" : "none";
+    if (playbookCard) playbookCard.style.display = showPlaybook ? "block" : "none";
 
     renderLevelUpgradeRoadmap();
     renderPobSkillsManager();
-    const lvl = Number((pobSheet && pobSheet.level) || state.level || 1);
-    const st = STAGES.find(s => lvl >= s.min && lvl <= s.max) || STAGES[STAGES.length - 1];
+    const st = STAGES.find(s => lvl >= s.min && lvl <= s.max) || STAGES[STAGES.length - 1] || null;
     const actBadgeEl = document.getElementById("actBadge");
-    if (actBadgeEl && st) actBadgeEl.textContent = st.act;
+    if (actBadgeEl) actBadgeEl.textContent = st ? st.act : detectCurrentActKey();
 
-    // Render honest Combat Playbook (hydrated dynamically from activeGuidePack if present, zero raw HTML!)
+    // Render honest Combat Playbook (hydrated dynamically from activeGuidePack if present, NEVER falling through to ARC on non-ARC builds!)
     const pbEl = document.getElementById("combatPlaybookBody");
     const jwEl = document.getElementById("jewellerOrderStrip");
     const pbStyleEl = document.getElementById("combatPlaybookStyle");
     if (pbStyleEl) {
       pbStyleEl.textContent = activeGuidePack
         ? `${activeGuidePack.name} (${getActiveClassLabel()})`
-        : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.0)" : `${getActiveClassLabel()} Guide Reference`);
+        : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.0)" : getActiveClassLabel());
     }
-    if (pbEl) {
-      const packStage = activeGuidePack && Array.isArray(activeGuidePack.stages) && activeGuidePack.stages.length
-        ? (activeGuidePack.stages.find(s => lvl >= (s.minLevel || 1) && lvl <= (s.maxLevel || 100)) || activeGuidePack.stages[activeGuidePack.stages.length - 1])
-        : null;
-      if (packStage && ((packStage.clearingSteps && packStage.clearingSteps.length) || (packStage.bossingSteps && packStage.bossingSteps.length))) {
+    if (pbEl && showPlaybook) {
+      if (hasPackPlaybookSteps) {
         const cSteps = (packStage.clearingSteps || []).map(s => formatSafeGuideText(s));
         const bSteps = (packStage.bossingSteps || []).map(s => formatSafeGuideText(s));
         pbEl.innerHTML = `
@@ -10802,6 +11289,10 @@
           </div>
         `;
         if (jwEl) jwEl.innerHTML = packStage.jewellerAndSpiritNote ? formatSafeGuideText(packStage.jewellerAndSpiritNote) : "";
+        renderCraftingNotesPane();
+        return;
+      }
+      if (!arcMerc) {
         renderCraftingNotesPane();
         return;
       }
@@ -11155,14 +11646,15 @@
 
     const rWrap = document.getElementById("regexCards");
     if (rWrap) {
-      rWrap.innerHTML = REGEXES.map((r, i) => `
+      const presets = getClassAwareRegexPresets();
+      rWrap.innerHTML = presets.map((r, i) => `
         <div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
           <div style="min-width:0;flex:1;"><div style="font-weight:600;margin-bottom:4px;">${escHtml(r.title)}</div><code style="display:block;overflow-x:auto;">${escHtml(r.str)}</code></div>
           <button type="button" data-ridx="${i}" class="btn btn-sm btn-blue copy-r-btn">Copy</button>
         </div>
       `).join("");
       rWrap.querySelectorAll(".copy-r-btn").forEach(b => {
-        b.onclick = () => copyText(REGEXES[Number(b.dataset.ridx)].str);
+        b.onclick = () => copyText(presets[Number(b.dataset.ridx)].str);
       });
     }
   }
@@ -11919,7 +12411,7 @@
       const totG = gd ? Math.max(1, gd.totalTarget || (gd.matched.length + gd.remaining.length)) : getMainTargetCount();
       const pctG = gd ? Math.min(100, Math.round((gd.matched.length / totG) * 100)) : 0;
       const refCnt = gd ? gd.refunds.length : 0;
-      const stepLabel = curStep ? `Step ${curStep.idx}/${MAIN_TREE_STEPS.length}` : "Guide";
+      const stepLabel = curStep && MAIN_TREE_STEPS.length ? `Step ${curStep.idx}/${MAIN_TREE_STEPS.length}` : "Guide";
       move1Html = `
         <div class="move-card ${refCnt ? "move-warn" : (gd && gd.remaining.length === 0 ? "move-good" : "")}">
           <div class="move-top">
@@ -11943,7 +12435,7 @@
       const nextNode = nextOrd ? treeState.mainNodes.find(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && n.build.order === nextOrd) : null;
       const canSyncLv = (pts.total - allocCnt) >= 2;
       const allTreeDone = allocCnt >= getMainTargetCount() && getMainTargetCount() > 0;
-      const stepLabel = curStep ? `Step ${curStep.idx} of ${MAIN_TREE_STEPS.length}` : "Route";
+      const stepLabel = curStep && MAIN_TREE_STEPS.length ? `Step ${curStep.idx} of ${MAIN_TREE_STEPS.length}` : "Route";
       const attrNote = (arcMerc && curStep && curStep.hasAttr)
         ? ((curStep.idx === 2 || curStep.idx === 3)
           ? " · Pick 7× +5 STR first (51 Str), then +5 DEX"
@@ -11993,15 +12485,14 @@
     // --- Move Card 2: Next Gem / Mana Fix ---
     let move2Html = "";
     let dueUpgradeItem = null;
-    const isSpellCaster = /sorceress|stormweaver|chronomancer|witch|blood mage|lich/i.test(getActiveClassLabel());
-    const severeManaStarve = Boolean(manaInfo && manaInfo.starving && (!isSpellCaster || (oomSec !== null && oomSec < 6.0) || manaInfo.net < -35));
+    const isSpellCaster = /sorceress|stormweaver|chronomancer|disciple of varashta|witch|infernalist|blood mage|abyssal lich|\blich\b/i.test(getActiveClassLabel());
+    const severeManaStarve = Boolean(manaInfo && manaInfo.starving && (!isSpellCaster || (oomSecRaw !== null && oomSecRaw < 6.0) || manaInfo.net < -35));
     if (severeManaStarve) {
       const swapTier = effLvl >= 45 ? "Efficiency II" : "Efficiency I";
       const swapPct = effLvl >= 45 ? "-40%" : "-30%";
       const ovGroups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills : []);
-      const ovClearGrp = ovGroups.find(g => g.gems && g.gems[0] && /rapid shot/i.test(g.gems[0].name || ""))
-        || ovGroups.find(g => g.enabled !== false && g.role === "clear")
-        || ovGroups[0];
+      const ovClearIdx = findPrimaryClearSkillGroupIndex(ovGroups);
+      const ovClearGrp = ovClearIdx >= 0 ? ovGroups[ovClearIdx] : ovGroups[0];
       const ovClearGems = (ovClearGrp && Array.isArray(ovClearGrp.gems)) ? ovClearGrp.gems : [];
       const ovHasEleArm = !isSpellCaster && ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
       const ovSwapBody = ovHasEleArm
@@ -12011,7 +12502,7 @@
           : `Socket <b>${escHtml(swapTier)} (${swapPct} cost)</b> on <b>${escHtml(clearSkillLabel)}</b>!`);
       const ovSwapBtnLabel = ovHasEleArm
         ? `Swap Ele Armament → ${swapTier}`
-        : `Socket ${swapTier} on ${clearSkillLabel}`;
+        : (ovClearGems.length < 6 ? `Socket ${swapTier} on ${clearSkillLabel}` : `Open ${clearSkillLabel} for ${swapTier}`);
       move2Html = `
         <div class="move-card ${isSpellCaster ? "move-warn" : "move-urgent"}">
           <div class="move-top">
@@ -12037,14 +12528,14 @@
           </div>
           <div class="move-title">Persistent Spirit Buff Disabled!</div>
           <div class="move-body">
-            You reserved <b>${spInfo.used} / ${spInfo.total} Spirit</b>. Remove a Spirit multiplier support (e.g. Charge Profusion / Surprise Attack) or flat Spirit support in the G-Menu!
+            You reserved <b>${spInfo.used} / ${spInfo.total} Spirit</b>. Remove a Spirit multiplier or flat-Spirit support in the G-Menu!
           </div>
           <div class="move-actions">
             <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-brass">Fix in G-Menu →</button>
           </div>
         </div>
       `;
-    } else if (arcMerc || isCustomGuidePackActive()) {
+    } else if ((arcMerc || isCustomGuidePackActive()) && LEVEL_UPGRADE_ROADMAP.length > 0) {
       const eqGemSetOv = getEquippedGemNameSet();
       for (const tier of LEVEL_UPGRADE_ROADMAP) {
         if (effLvl >= tier.minLvl) {
@@ -12330,7 +12821,7 @@
       const wsCompiled = wsProf && wsProf.waystoneRegex ? wsProf.waystoneRegex : null;
       const waystoneRx = (wsCompiled && wsCompiled.part1)
         ? wsCompiled.part1
-        : (REGEXES.find(r => /waystone/i.test(r.title)) || REGEXES[REGEXES.length - 1]).str;
+        : NEUTRAL_WAYSTONE_FALLBACK_REGEX;
       const topBricks = wsProf && Array.isArray(wsProf.mods)
         ? wsProf.mods.filter(x => x.effectiveTier === "brick").slice(0, 3)
         : [];
@@ -12522,7 +13013,7 @@
     // Profile Switcher active highlight (custom guide:* packs highlight via guidePackSelect, not ARC v2)
     const pGrp = document.getElementById("profileSwitcherGroup");
     if (pGrp) {
-      const curProf = String(state.buildProfile || "arc_v2");
+      const curProf = String(state.buildProfile || "freeform");
       const isGuidePack = curProf.startsWith("guide:") || isCustomGuidePackActive();
       pGrp.querySelectorAll(".profile-btn").forEach(b => {
         b.classList.toggle("active", !isGuidePack && b.dataset.profile === curProf);
@@ -12595,8 +13086,26 @@
     if (!valid.includes(profile)) return;
     state.buildProfile = profile;
     saveState();
+    const targetGuideId = profile === "arc_v2" ? "arc_overdrive_v2_gemling" : null;
+    if (isLocalBridge) {
+      try {
+        const res = await (await apiFetch("/api/guides/select", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: targetGuideId })
+        })).json();
+        if (res && typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+        applyActiveGuidePack((res && res.guide) || null, (res && Array.isArray(res.targetSkills)) ? res.targetSkills : []);
+      } catch (_) {
+        applyActiveGuidePack(profile === "arc_v2" ? { id: "arc_overdrive_v2_gemling", name: "ARC Overdrive v2.0" } : null, []);
+      }
+    } else {
+      applyActiveGuidePack(profile === "arc_v2" ? { id: "arc_overdrive_v2_gemling", name: "ARC Overdrive v2.0" } : null, []);
+    }
     await persistActiveProfile(profile);
+    treeState.selectedAscName = "";
     lastTreeDirectiveSig = "";
+    await refreshTreeAtlas(true);
     updateBrandProfileBadge();
     updateCoopArchetypeUi(false);
     renderAll();
@@ -12712,14 +13221,23 @@
                 liveServerState = freshSt;
                 hydrateEquippedGearFromServer(freshSt, true);
               }
-              // Phase 0 Fix #2: Keep ARC guide diff active if user was on ARC profile and synced a Mercenary/Gemling!
-              const syncedCls = String((res.pobImport && (res.pobImport.ascendClassName || res.pobImport.className)) || (res.sheet && (res.sheet.ascendancyName || res.sheet.className)) || "");
-              const keepArc = state.buildProfile === "arc_v2" && /mercenary|gemling/i.test(syncedCls);
-              const nextProf = keepArc ? "arc_v2" : "imported";
-              state.buildProfile = nextProf;
-              lastSyncCompletedAt = Date.now();
-              saveState();
-              await persistActiveProfile(nextProf);
+              // Preserve active Custom Guide Pack (e.g. guide:*) or ARC Gemling profile cleanly on OAuth sync!
+              const syncedCls = String((res.pobImport && res.pobImport.className) || (res.sheet && res.sheet.className) || "").trim().toLowerCase();
+              const syncedAsc = String((res.pobImport && res.pobImport.ascendClassName) || (res.sheet && res.sheet.ascendancyName) || "").trim().toLowerCase();
+              if (isCustomGuidePackActive()) {
+                state.buildProfile = `guide:${activeGuidePack.id}`;
+                lastSyncCompletedAt = Date.now();
+                saveState();
+              } else {
+                const keepArc = state.buildProfile === "arc_v2"
+                  && (!syncedCls || syncedCls === "mercenary")
+                  && (!syncedAsc || /gemling/i.test(syncedAsc));
+                const nextProf = keepArc ? "arc_v2" : "imported";
+                state.buildProfile = nextProf;
+                lastSyncCompletedAt = Date.now();
+                saveState();
+                await persistActiveProfile(nextProf);
+              }
               if (res.pobImport) applyPobImportData(res.pobImport);
               renderAll();
               showToast(`Synced ${charName} (Tree + Gear + Gems)!`);
@@ -12898,9 +13416,20 @@
               liveServerState = freshSt;
               hydrateEquippedGearFromServer(freshSt, true);
             }
-            state.buildProfile = "imported";
-            saveState();
-            await persistActiveProfile("imported");
+            const watchObj = res.pobImport || res;
+            const watchCls = String(watchObj.className || (res.sheet && res.sheet.className) || "").trim().toLowerCase();
+            const watchAsc = String(watchObj.ascendClassName || (res.sheet && res.sheet.ascendancyName) || "").trim().toLowerCase();
+            if (isCustomGuidePackActive()) {
+              state.buildProfile = `guide:${activeGuidePack.id}`;
+              saveState();
+            } else if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!watchCls || watchCls === "mercenary") && (!watchAsc || /gemling/i.test(watchAsc))) {
+              state.buildProfile = "arc_v2";
+              saveState();
+            } else {
+              state.buildProfile = "imported";
+              saveState();
+              await persistActiveProfile("imported");
+            }
             if (res.pobImport) applyPobImportData(res.pobImport);
             else if (res.nodes) applyPobImportData(res);
             renderAll();
@@ -12967,7 +13496,8 @@
           saveState();
         } else {
           const impCls = String(importObj.className || "").trim().toLowerCase();
-          if (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!impCls || impCls === "mercenary")) {
+          const impAsc = String(importObj.ascendClassName || "").trim().toLowerCase();
+          if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!impCls || impCls === "mercenary") && (!impAsc || /gemling/i.test(impAsc))) {
             state.buildProfile = "arc_v2";
             saveState();
           } else {
@@ -13020,6 +13550,10 @@
         saveState();
         lastTreeDirectiveSig = "";
         if (srvProf.startsWith("guide:") && (!activeGuidePack || `guide:${activeGuidePack.id}` !== srvProf)) {
+          fetchGuidePacksList(true);
+        } else if (srvProf === "arc_v2" && (!activeGuidePack || activeGuidePack.id !== "arc_overdrive_v2_gemling")) {
+          fetchGuidePacksList(true);
+        } else if (!srvProf.startsWith("guide:") && srvProf !== "arc_v2" && activeGuidePack) {
           fetchGuidePacksList(true);
         }
         updateBrandProfileBadge();
@@ -13729,6 +14263,7 @@
     } else if (Array.isArray(targetSkills)) {
       activeGuideTargetSkills = targetSkills;
     }
+    const isBundledArc = Boolean(activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling");
     if (activeGuidePack) {
       if (activeGuidePack.tree && Array.isArray(activeGuidePack.tree.mainSteps) && activeGuidePack.tree.mainSteps.length) {
         MAIN_TREE_STEPS = activeGuidePack.tree.mainSteps.map((s, i) => ({
@@ -13743,7 +14278,7 @@
           hint: s.hint || ""
         }));
       } else {
-        MAIN_TREE_STEPS = DEFAULT_MAIN_TREE_STEPS;
+        MAIN_TREE_STEPS = isBundledArc ? DEFAULT_MAIN_TREE_STEPS : [];
       }
       if (activeGuidePack.tree && Array.isArray(activeGuidePack.tree.ascSteps) && activeGuidePack.tree.ascSteps.length) {
         ASC_TREE_STEPS = activeGuidePack.tree.ascSteps.map((s, i) => ({
@@ -13758,7 +14293,7 @@
           hint: s.hint || ""
         }));
       } else {
-        ASC_TREE_STEPS = DEFAULT_ASC_TREE_STEPS;
+        ASC_TREE_STEPS = isBundledArc ? DEFAULT_ASC_TREE_STEPS : [];
       }
       if (Array.isArray(activeGuidePack.stages) && activeGuidePack.stages.length) {
         STAGES = activeGuidePack.stages.map(s => ({
@@ -13768,7 +14303,7 @@
           loop: s.loopSummary || ""
         }));
       } else {
-        STAGES = DEFAULT_STAGES;
+        STAGES = isBundledArc ? DEFAULT_STAGES : [];
       }
       if (Array.isArray(activeGuidePack.upgradeRoadmap) && activeGuidePack.upgradeRoadmap.length) {
         LEVEL_UPGRADE_ROADMAP = activeGuidePack.upgradeRoadmap.map(t => ({
@@ -13779,13 +14314,13 @@
           items: Array.isArray(t.items) ? t.items : []
         }));
       } else {
-        LEVEL_UPGRADE_ROADMAP = DEFAULT_LEVEL_UPGRADE_ROADMAP;
+        LEVEL_UPGRADE_ROADMAP = isBundledArc ? DEFAULT_LEVEL_UPGRADE_ROADMAP : [];
       }
     } else {
-      MAIN_TREE_STEPS = DEFAULT_MAIN_TREE_STEPS;
-      ASC_TREE_STEPS = DEFAULT_ASC_TREE_STEPS;
-      STAGES = DEFAULT_STAGES;
-      LEVEL_UPGRADE_ROADMAP = DEFAULT_LEVEL_UPGRADE_ROADMAP;
+      MAIN_TREE_STEPS = [];
+      ASC_TREE_STEPS = [];
+      STAGES = [];
+      LEVEL_UPGRADE_ROADMAP = [];
     }
     lastTreeDirectiveSig = "";
     renderGuidePackPicker();
@@ -15365,7 +15900,7 @@
       btn.textContent = "Saving…";
       const body = {
         tieredAndCrafting: document.getElementById("ovTieredCrafting") ? document.getElementById("ovTieredCrafting").checked : true,
-        humanRhoaV2: document.getElementById("ovHumanRhoa") ? document.getElementById("ovHumanRhoa").checked : true,
+        humanRhoaV2: document.getElementById("ovHumanRhoa") ? document.getElementById("ovHumanRhoa").checked : false,
         campaignCrossbows: document.getElementById("ovCrossbows") ? document.getElementById("ovCrossbows").checked : false,
         endgameTier4: document.getElementById("ovEndgameT4") ? document.getElementById("ovEndgameT4").checked : false,
         bossResRings: document.getElementById("ovBossRings") ? document.getElementById("ovBossRings").checked : false,

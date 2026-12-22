@@ -1,4 +1,4 @@
--- ARC Overdrive v6.0 — Embedded Path of Building 2 Lua Bridge
+-- Omen v7.2 — Embedded Path of Building 2 Lua Bridge
 -- Runs inside the dedicated warm LuaJIT worker thread after Launch.lua boot.
 -- Provides deterministic, slot-validated, memory-safe, zero-ilvl-bias PoB2 calculations.
 
@@ -17,9 +17,20 @@ ARC_BRIDGE.state = {
     tradeHelpers = nil,
     stringIdToNodeId = nil,
     autoResistancePenalty = true,
+    mirroredSwapSlots = false,
     lastSyncMs = 0,
     totalCalcs = 0,
 }
+
+-- Ensure every fresh build reset clears stale mirroredSwapSlots state cleanly
+if type(arc_new_build) == "function" and not ARC_BRIDGE._wrappedNewBuild then
+    local orig_arc_new_build = arc_new_build
+    arc_new_build = function(...)
+        ARC_BRIDGE.state.mirroredSwapSlots = false
+        return orig_arc_new_build(...)
+    end
+    ARC_BRIDGE._wrappedNewBuild = true
+end
 
 local function opt_str(v)
     if type(v) == "string" and v ~= "" then return v end
@@ -44,6 +55,14 @@ local function safe_u32(v)
     if n < 0 then return 0 end
     if n > 4294967295 then return 4294967295 end
     return math.floor(n + 0.5)
+end
+
+local function safe_i64(v)
+    local n = safe_num(v, 0)
+    if n >= 0 then
+        return math.floor(n + 0.5)
+    end
+    return math.ceil(n - 0.5)
 end
 
 local function safe_max_hit(v)
@@ -96,6 +115,14 @@ local function normalize_slot_name(slot)
         ["quiver"] = "Weapon 2",
         ["focus"] = "Weapon 2",
         ["buckler"] = "Weapon 2",
+        ["weapon1swap"] = "Weapon 1 Swap",
+        ["weapon 1 swap"] = "Weapon 1 Swap",
+        ["weapon2swap"] = "Weapon 2 Swap",
+        ["weapon 2 swap"] = "Weapon 2 Swap",
+        ["weapon1set3"] = "Weapon 1 Set 3",
+        ["weapon 1 set 3"] = "Weapon 1 Set 3",
+        ["weapon2set3"] = "Weapon 2 Set 3",
+        ["weapon 2 set 3"] = "Weapon 2 Set 3",
         ["helmet"] = "Helmet",
         ["helm"] = "Helmet",
         ["body armour"] = "Body Armour",
@@ -114,13 +141,38 @@ local function normalize_slot_name(slot)
         ["ring 3"] = "Ring 3",
         ["belt"] = "Belt",
         ["flask"] = "Flask 1",
+        ["flask1"] = "Flask 1",
         ["flask 1"] = "Flask 1",
+        ["flask2"] = "Flask 2",
         ["flask 2"] = "Flask 2",
         ["charm"] = "Charm 1",
         ["charms"] = "Charm 1",
+        ["charm1"] = "Charm 1",
         ["charm 1"] = "Charm 1",
+        ["charm2"] = "Charm 2",
         ["charm 2"] = "Charm 2",
+        ["charm3"] = "Charm 3",
         ["charm 3"] = "Charm 3",
+        ["charm4"] = "Charm 4",
+        ["charm 4"] = "Charm 4",
+        ["charm5"] = "Charm 5",
+        ["charm 5"] = "Charm 5",
+        ["charm6"] = "Charm 6",
+        ["charm 6"] = "Charm 6",
+        ["arm1"] = "Arm 1",
+        ["arm 1"] = "Arm 1",
+        ["arm2"] = "Arm 2",
+        ["arm 2"] = "Arm 2",
+        ["leg1"] = "Leg 1",
+        ["leg 1"] = "Leg 1",
+        ["leg2"] = "Leg 2",
+        ["leg 2"] = "Leg 2",
+        ["prospero's coin 1"] = "Prospero's Coin 1",
+        ["prosperos coin 1"] = "Prospero's Coin 1",
+        ["coin 1"] = "Prospero's Coin 1",
+        ["prospero's coin 2"] = "Prospero's Coin 2",
+        ["prosperos coin 2"] = "Prospero's Coin 2",
+        ["coin 2"] = "Prospero's Coin 2",
     }
     return map[lower] or s
 end
@@ -136,29 +188,33 @@ local function normalize_attr_name(attr)
 end
 
 local function resolve_class_ids(spec, className, ascName)
-    local cTarget = (opt_str(className) or "Mercenary"):lower()
+    local cTarget = (opt_str(className) or ""):lower()
     local aTarget = (opt_str(ascName) or ""):lower()
     local foundClass, foundAsc = nil, 0
 
-    for cid, c in pairs(spec.tree.classes) do
-        if c.name and c.name:lower() == cTarget then
-            foundClass = cid
-            if aTarget ~= "" then
-                for aid, a in pairs(c.classes or {}) do
-                    if (a.name and a.name:lower() == aTarget) or (a.internalId and a.internalId:lower() == aTarget) then
-                        foundAsc = aid
-                        break
+    if cTarget ~= "" then
+        for cid, c in pairs(spec.tree.classes) do
+            if c.name and c.name:lower() == cTarget then
+                foundClass = cid
+                if aTarget ~= "" then
+                    for aid, a in pairs(c.classes or {}) do
+                        if (a.name and a.name:lower() == aTarget) or (a.internalId and a.internalId:lower() == aTarget) then
+                            foundAsc = aid
+                            break
+                        end
                     end
                 end
+                break
             end
-            break
         end
     end
 
-    if not foundClass and cTarget ~= "" then
+    -- Allow resolving parent class from ascendancy name (whether passed as className or ascName)
+    if not foundClass and (cTarget ~= "" or aTarget ~= "") then
+        local probeAsc = (aTarget ~= "") and aTarget or cTarget
         for cid, c in pairs(spec.tree.classes) do
             for aid, a in pairs(c.classes or {}) do
-                if (a.name and a.name:lower() == cTarget) or (a.internalId and a.internalId:lower() == cTarget) then
+                if (a.name and a.name:lower() == probeAsc) or (a.internalId and a.internalId:lower() == probeAsc) then
                     foundClass = cid
                     foundAsc = aid
                     break
@@ -168,11 +224,15 @@ local function resolve_class_ids(spec, className, ascName)
         end
     end
 
+    -- Safe guard only when PoB2 requires a valid numeric classId for ResetNodes / SelectClass
     if not foundClass then
-        for cid, c in pairs(spec.tree.classes) do
-            if c.name == "Mercenary" then foundClass = cid; break end
-            if not foundClass then foundClass = cid end
+        local firstValid = nil
+        for cid, _ in pairs(spec.tree.classes) do
+            if type(cid) == "number" and (firstValid == nil or cid < firstValid) then
+                firstValid = cid
+            end
         end
+        foundClass = firstValid
     end
     return foundClass or 0, foundAsc or 0
 end
@@ -309,8 +369,9 @@ local function compute_real_mana_sustain(env, output)
     }
 end
 
--- v6.0 Deliverable 2: Strict Spirit reservation check including support manaMultiplier
--- (fixes PoB2 CalcDefence.lua:203 ignoring Surprise Attack 1.10x, Charge Profusion I/II 1.20x, etc.).
+-- v7.2: Strict Spirit reservation check honoring PoE 2 1.0 reservationMultiplier ONLY
+-- (NEVER falling back to manaMultiplier!), sibling sub-skill supports, Blasphemy, Enduring Legacy,
+-- Companion/Spectre reservations, and multi-count Minion/Ancestral Bond Totem flat Spirit reservations.
 local function compute_strict_spirit_reservation(env, output)
     output = output or {}
     local spiritTotal = safe_num(output.Spirit, 0)
@@ -353,16 +414,26 @@ local function compute_strict_spirit_reservation(env, output)
         if activeInWeaponSet and hasReservation then
             local skillModList = activeSkill.skillModList
             local skillCfg = activeSkill.skillCfg
+            local ge = activeSkill.activeEffect and activeSkill.activeEffect.grantedEffect
             local geLevel = activeSkill.activeEffect and activeSkill.activeEffect.grantedEffectLevel
             local baseFlat = (activeSkill.skillData and activeSkill.skillData.spiritReservationFlat)
                 or (geLevel and geLevel.spiritReservationFlat)
                 or 0
-            if skillModList:Flag(skillCfg, "ManaCostGainAsReservation") and geLevel and geLevel.cost then
-                baseFlat = skillModList:Sum("BASE", skillCfg, "ManaCostBase") + (geLevel.cost.Mana or 0)
-            end
             local basePercent = (activeSkill.skillData and activeSkill.skillData.spiritReservationPercent)
                 or (geLevel and geLevel.spiritReservationPercent)
                 or 0
+            -- Mirror CalcDefence.lua:205-216 for Companion / Spectre minion reservations
+            if activeSkill.minion and activeSkill.minion.minionData then
+                local skNameStr = (skillCfg and skillCfg.skillName) or ""
+                if skNameStr:match("^Companion:") and basePercent == 0 and activeSkill.minion.minionData.companionReservation then
+                    basePercent = activeSkill.minion.minionData.companionReservation
+                elseif skNameStr:match("^Spectre:") and baseFlat == 0 and activeSkill.minion.minionData.spectreReservation then
+                    baseFlat = activeSkill.minion.minionData.spectreReservation
+                end
+            end
+            if skillModList:Flag(skillCfg, "ManaCostGainAsReservation") and geLevel and geLevel.cost then
+                baseFlat = skillModList:Sum("BASE", skillCfg, "ManaCostBase") + (geLevel.cost.Mana or 0)
+            end
 
             if activeSkill.skillTypes[SkillType.IsBlasphemy]
                 and activeSkill.activeEffect and activeSkill.activeEffect.srcInstance
@@ -376,6 +447,40 @@ local function compute_strict_spirit_reservation(env, output)
                 baseFlat = baseFlat + ((activeSkill.skillData and activeSkill.skillData.blasphemyReservationFlatSpirit) or 0) * instances
             end
 
+            -- PoE 2 1.0: Handle Enduring Legacy (60 base Spirit per socketed Banner) alongside Blasphemy
+            local perBannerSpirit = activeSkill.skillData and activeSkill.skillData.enduringLegacyReservationFlatSpirit
+            if not perBannerSpirit and ge and type(ge.statSets) == "table" then
+                for _, ss in ipairs(ge.statSets) do
+                    if type(ss) == "table" and type(ss.constantStats) == "table" then
+                        for _, cs in ipairs(ss.constantStats) do
+                            if type(cs) == "table" and cs[1] == "enduring_legacy_base_spirit_reservation_per_socketed_banner" and tonumber(cs[2]) then
+                                perBannerSpirit = tonumber(cs[2])
+                                break
+                            end
+                        end
+                    end
+                    if perBannerSpirit then break end
+                end
+            end
+            if perBannerSpirit and perBannerSpirit > 0 then
+                local bannerInstances = 0
+                local supEff = activeSkill.activeEffect and activeSkill.activeEffect.srcInstance
+                    and activeSkill.activeEffect.srcInstance.supportEffect
+                if supEff and type(supEff.isSupporting) == "table" then
+                    for _ in pairs(supEff.isSupporting) do
+                        bannerInstances = bannerInstances + 1
+                    end
+                elseif activeSkill.socketGroup and type(activeSkill.socketGroup.gemList) == "table" then
+                    for _, gm in ipairs(activeSkill.socketGroup.gemList) do
+                        local gge = gm and gm.enabled ~= false and gm.gemData and gm.gemData.grantedEffect
+                        if gge and gge.skillTypes and SkillType and gge.skillTypes[SkillType.Banner] then
+                            bannerInstances = bannerInstances + 1
+                        end
+                    end
+                end
+                baseFlat = baseFlat + perBannerSpirit * bannerInstances
+            end
+
             local spiritToLife = skillModList:Sum("BASE", skillCfg, "LifeReservePercentPerSpirit")
             if spiritToLife > 0 then
                 baseFlat = 0
@@ -383,9 +488,7 @@ local function compute_strict_spirit_reservation(env, output)
             end
 
             -- Iterate activeSkill.effectList AND any sibling sub-skills from the same gem/socketGroup
-            -- (e.g. WindDancerPlayer + TriggeredWindDancerPlayer, HeraldOfThunderPlayer + TriggeredHeraldOfThunderPlayer)
-            -- because Hit-only supports like Surprise Attack (+10% manaMultiplier) attach to the triggered sub-skill
-            -- while still multiplying the parent persistent buff's Spirit reservation in PoE 2 1.0!
+            -- checking ONLY reservationMultiplier (NEVER manaMultiplier!) and spiritReservationFlat.
             local supportMult = 1.0
             local supportFlat = 0
             local activeResMult = geLevel and geLevel.reservationMultiplier
@@ -401,7 +504,7 @@ local function compute_strict_spirit_reservation(env, output)
                             seenSupport[sKey] = true
                             local lvl = eff.grantedEffect.levels and eff.grantedEffect.levels[eff.level]
                             if lvl then
-                                local mPct = lvl.reservationMultiplier or lvl.manaMultiplier
+                                local mPct = lvl.reservationMultiplier
                                 if mPct and mPct ~= 0 then
                                     supportMult = supportMult * (1 + mPct / 100)
                                 end
@@ -450,7 +553,7 @@ local function compute_strict_spirit_reservation(env, output)
             if activeSkill.skillData and activeSkill.skillData.SpiritReservationFlatForced then
                 reservedFlat = activeSkill.skillData.SpiritReservationFlatForced
             else
-                local rawFlat = (baseFlat * supportMult) + supportFlat
+                local rawFlat = (baseFlat + supportFlat) * supportMult
                 if rawFlat ~= 0 and scaleFactor > 0 then
                     reservedFlat = math.max(pob_round(rawFlat * scaleFactor, 0), 0)
                 end
@@ -770,18 +873,54 @@ local function extract_output_metrics(o, env)
         elePenMax = round_n(math.max(0, elePenMax), 1)
     end
 
+    local statSrc = (isMinionDps and type(o.Minion) == "table") and o.Minion or o
+    local totalDotDpsVal = safe_num(statSrc.TotalDotDPS, safe_num(o.TotalDotDPS, 0))
+    local avgHitVal = safe_num(statSrc.AverageDamage, safe_num(o.AverageDamage, 0))
+    local speedVal = safe_num(statSrc.Speed, safe_num(o.Speed, 0))
+    local hitChanceVal = safe_num(statSrc.HitChance, safe_num(o.HitChance, 0))
+    local critChanceVal = safe_num(statSrc.CritChance, safe_num(o.CritChance, 0))
+    local critMultVal = safe_num(statSrc.CritMultiplier, safe_num(o.CritMultiplier, 0))
+
+    -- CalcOffence.lua:6941 omits TotalDotDPS from CombinedDPS on showAverage skills (e.g. Ignite/Bleed slams).
+    -- Preserve TotalDotDPS so DoT upgrades on showAverage skills are never lost!
+    local isShowAvg = false
+    if effectiveEnv and effectiveEnv.player and effectiveEnv.player.mainSkill then
+        local ms = effectiveEnv.player.mainSkill
+        if (ms.skillData and ms.skillData.showAverage) or (ms.skillFlags and ms.skillFlags.showAverage) then
+            isShowAvg = true
+        end
+    elseif totalDotDpsVal > 0 and combinedDps > 0 and avgHitVal > 0 then
+        local cullM = safe_num(statSrc.CullMultiplier, 1)
+        local resM = safe_num(statSrc.ReservationDpsMultiplier, 1)
+        local avgScaled = avgHitVal * cullM * resM
+        if math.abs(combinedDps - avgScaled) < math.max(1.0, avgScaled * 0.01)
+            and math.abs(combinedDps - totalDps) > 1.0 then
+            isShowAvg = true
+        end
+    end
+    if isShowAvg and totalDotDpsVal > 0 then
+        if combinedDps <= 0 then
+            combinedDps = totalDotDpsVal
+        else
+            combinedDps = combinedDps + totalDotDpsVal
+        end
+    elseif combinedDps <= 0 and totalDotDpsVal > 0 then
+        combinedDps = totalDotDpsVal
+    end
+    if fullDps <= 0 then fullDps = combinedDps end
+
     return {
         totalDps = round_n(totalDps, 1),
         combinedDps = round_n(combinedDps, 1),
         fullDps = round_n(fullDps, 1),
         isMinionDps = isMinionDps,
-        totalDotDps = round_n(o.TotalDotDPS, 1),
-        averageHit = round_n(o.AverageDamage, 1),
-        speed = round_n(o.Speed, 2),
+        totalDotDps = round_n(totalDotDpsVal, 1),
+        averageHit = round_n(avgHitVal, 1),
+        speed = round_n(speedVal, 2),
         reloadTime = round_n(o.EffectiveReloadTime or o.ReloadTime, 3),
-        hitChance = round_n(o.HitChance, 1),
-        critChance = round_n(o.CritChance, 2),
-        critMultiplier = round_n(o.CritMultiplier, 2),
+        hitChance = round_n(hitChanceVal, 1),
+        critChance = round_n(critChanceVal, 2),
+        critMultiplier = round_n(critMultVal, 2),
 
         life = math.floor(safe_num(o.Life, 0) + 0.5),
         energyShield = math.floor(safe_num(o.EnergyShield, 0) + 0.5),
@@ -847,14 +986,54 @@ local function extract_output_metrics(o, env)
     }
 end
 
+local function effective_primary_dps(metrics, useFull)
+    if not metrics then return 0 end
+    if useFull then
+        local f = safe_num(metrics.fullDps, 0)
+        if f > 0 then return f end
+    end
+    local c = safe_num(metrics.combinedDps, 0)
+    if c > 0 then return c end
+    local dot = safe_num(metrics.totalDotDps, 0)
+    if dot > 0 then return dot end
+    local avg = safe_num(metrics.averageHit, 0)
+    if avg > 0 then return avg end
+    return safe_num(metrics.totalDps, 0)
+end
+
 local function has_multi_full_dps(b)
     local cnt = 0
-    for _, sg in ipairs(b.skillsTab.socketGroupList or {}) do
+    local hasMultiCount = false
+    for _, sg in ipairs((b and b.skillsTab and b.skillsTab.socketGroupList) or {}) do
         if sg.enabled ~= false and sg.includeInFullDPS then
             cnt = cnt + 1
+            if (opt_num(sg.groupCount) or 1) > 1 then
+                hasMultiCount = true
+            end
+            for _, g in ipairs(sg.gemList or {}) do
+                if g and g.enabled ~= false then
+                    if (opt_num(g.count) or 1) > 1 then
+                        hasMultiCount = true
+                        break
+                    end
+                    local tags = g.gemData and g.gemData.tags
+                    local ge = (g.gemData and g.gemData.grantedEffect)
+                        or (g.skillId and b.data and b.data.skills and b.data.skills[g.skillId])
+                    local isMinionOrTotem = (tags and (tags.minion == true or tags.totem == true))
+                        or (ge and ge.skillTypes and SkillType and (
+                            ge.skillTypes[SkillType.Minion] == true
+                            or ge.skillTypes[SkillType.SummonsTotem] == true
+                            or ge.skillTypes[SkillType.Totemable] == true
+                        ))
+                    if isMinionOrTotem then
+                        hasMultiCount = true
+                        break
+                    end
+                end
+            end
         end
     end
-    return cnt > 1
+    return cnt > 1 or hasMultiCount
 end
 
 local function inject_config_companion_flags(modList, inp)
@@ -1045,6 +1224,24 @@ local function eval_boss_skill(b, extraOverride)
             if not bOut then return nil end
             local cDps = safe_num(bOut.CombinedDPS, safe_num(bOut.TotalDPS, 0))
             if cDps <= 0 then cDps = safe_num(bOut.TotalDPS, 0) end
+            -- Check Minion CombinedDPS / TotalDPS when the boss skill is a minion skill!
+            if type(bOut.Minion) == "table" then
+                local mTotal = safe_num(bOut.Minion.TotalDPS, 0)
+                local mComb = safe_num(bOut.Minion.CombinedDPS, mTotal)
+                if mComb <= 0 and mTotal > 0 then mComb = mTotal end
+                if mComb > 0 and (cDps <= 0 or mComb > cDps) then
+                    cDps = mComb
+                end
+            end
+            if cDps <= 0 then
+                local dot = safe_num(bOut.TotalDotDPS, 0)
+                local mDot = (type(bOut.Minion) == "table") and safe_num(bOut.Minion.TotalDotDPS, 0) or 0
+                if math.max(dot, mDot) > 0 then
+                    cDps = math.max(dot, mDot)
+                else
+                    cDps = safe_num(bOut.AverageDamage, 0)
+                end
+            end
             return {
                 dps = round_n(cDps, 1),
                 out = bOut,
@@ -1193,7 +1390,7 @@ local function apply_combat_config(b, cfg)
     if activeCfgSet then
         activeCfgSet.customModsList = {
             {
-                title = "ARC Overdrive Quests & Custom",
+                title = "Omen Quests & Custom",
                 enabled = true,
                 text = table.concat(customLines, "\n"),
             }
@@ -1266,10 +1463,23 @@ function ARC_BRIDGE.get_character_sheet()
     local equippedSlots = {}
     local activeSlots = {}
     local slotOrder = {
-        "Weapon 1", "Weapon 2", "Helmet", "Body Armour",
-        "Gloves", "Boots", "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt",
-        "Flask 1", "Flask 2", "Charm 1", "Charm 2", "Charm 3"
+        "Weapon 1", "Weapon 2",
+        "Weapon 1 Swap", "Weapon 2 Swap",
+        "Weapon 1 Set 3", "Weapon 2 Set 3",
+        "Helmet", "Body Armour", "Gloves", "Boots",
+        "Amulet", "Ring 1", "Ring 2", "Ring 3", "Belt",
+        "Flask 1", "Flask 2",
+        "Charm 1", "Charm 2", "Charm 3", "Charm 4", "Charm 5", "Charm 6",
+        "Arm 1", "Arm 2", "Leg 1", "Leg 2",
+        "Prospero's Coin 1", "Prospero's Coin 2",
     }
+    local wepSetCount = 2
+    if b.itemsTab and type(b.itemsTab.GetWeaponSetCount) == "function" then
+        local okWsc, wsc = pcall(function() return b.itemsTab:GetWeaponSetCount() end)
+        if okWsc and type(wsc) == "number" and wsc >= 1 then
+            wepSetCount = wsc
+        end
+    end
     local function extract_runes_list(item)
         local rl = {}
         local seenIdx = {}
@@ -1294,7 +1504,11 @@ function ARC_BRIDGE.get_character_sheet()
     for _, sName in ipairs(slotOrder) do
         local slot = b.itemsTab.slots[sName]
         local isShown = true
-        if slot and not slot.weaponSet and type(slot.shown) == "function" then
+        if slot and slot.weaponSet then
+            if slot.weaponSet > wepSetCount then
+                isShown = false
+            end
+        elseif slot and type(slot.shown) == "function" then
             local okS, sh = pcall(slot.shown)
             if okS and not sh then isShown = false end
         end
@@ -1309,6 +1523,7 @@ function ARC_BRIDGE.get_character_sheet()
                 rarity = item.rarity or "NORMAL",
                 itemLevel = safe_u32(item.itemLevel),
                 type = item.type or "",
+                subType = (item.base and item.base.subType) or "",
                 sockets = safe_u32(item.itemSocketCount),
                 runes = extract_runes_list(item),
             }
@@ -1333,6 +1548,7 @@ function ARC_BRIDGE.get_character_sheet()
                 rarity = item.rarity or "NORMAL",
                 itemLevel = safe_u32(item.itemLevel),
                 type = item.type or "Jewel",
+                subType = (item.base and item.base.subType) or "",
                 sockets = 0,
                 runes = {},
             }
@@ -1381,8 +1597,9 @@ function ARC_BRIDGE.get_character_sheet()
                 }
             end
             local wSet = 0
-            if sg.set1 == true and sg.set2 == false then wSet = 1
-            elseif sg.set1 == false and sg.set2 == true then wSet = 2 end
+            if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
+            elseif sg.set1 == false and sg.set2 == true and sg.set3 ~= true then wSet = 2
+            elseif sg.set1 == false and sg.set2 == false and sg.set3 == true then wSet = 3 end
             skillList[#skillList + 1] = {
                 index = idx,
                 label = sg.label or "",
@@ -1398,7 +1615,7 @@ function ARC_BRIDGE.get_character_sheet()
 
     local inp = b.configTab.input or {}
     return {
-        className = b.spec.curClassName or "Mercenary",
+        className = opt_str(b.spec and b.spec.curClassName) or "",
         ascendancyName = b.spec.curAscendClassName or "",
         level = safe_u32(b.characterLevel or 1),
         treeVersion = b.spec.treeVersion or "1_0",
@@ -1568,6 +1785,7 @@ function ARC_BRIDGE.sync_character(req)
     local t0 = GetTime()
     req = type(req) == "table" and req or {}
     arc_new_build()
+    ARC_BRIDGE.state.mirroredSwapSlots = false
     local b = __mainObject__.main.modes["BUILD"]
     build = b
 
@@ -1685,18 +1903,44 @@ function ARC_BRIDGE.sync_character(req)
 
     -- 2. Equip all gear slots using literal PoB2 new("Item"):Item(raw), guarding item.base!
     if type(req.equippedGear) == "table" then
-        -- Equip Weapon 1 before Weapon 2 so IsItemValidForSlot knows whether Weapon 1 is 2H
+        -- Collect sorted allocated tree Jewel sockets so ordinal "Jewel1".."JewelN" / "Jewel 1".."Jewel N" bind cleanly!
+        local allocatedJewelSlots = {}
+        for sName, slot in pairs(b.itemsTab.slots or {}) do
+            if type(sName) == "string" and slot.nodeId and not slot.inactive
+                and b.spec and b.spec.allocNodes and b.spec.allocNodes[slot.nodeId] then
+                allocatedJewelSlots[#allocatedJewelSlots + 1] = { name = sName, nodeId = slot.nodeId }
+            end
+        end
+        table.sort(allocatedJewelSlots, function(a, c) return a.nodeId < c.nodeId end)
+
+        -- Equip Weapon 1* before Weapon 2* & other gear, then update sockets before equipping Jewels!
         local orderedSlots = {}
         for rawSlot, rawText in pairs(req.equippedGear) do
             if type(rawText) == "string" and rawText:match("%S") then
                 local slotName = normalize_slot_name(rawSlot)
-                orderedSlots[#orderedSlots + 1] = { slotName = slotName, rawText = rawText }
+                if type(rawSlot) == "string" then
+                    local jOrd = rawSlot:match("^[Jj]ewel%s*(%d+)$")
+                    if jOrd then
+                        local jNum = tonumber(jOrd)
+                        local directName = jNum and ("Jewel " .. tostring(jNum)) or nil
+                        if directName and b.itemsTab.slots[directName] then
+                            slotName = directName
+                        elseif jNum and allocatedJewelSlots[jNum] then
+                            slotName = allocatedJewelSlots[jNum].name
+                        end
+                    end
+                end
+                local prio = 1
+                if slotName == "Weapon 1" or slotName == "Weapon 1 Swap" or slotName == "Weapon 1 Set 3" then
+                    prio = 0
+                elseif type(slotName) == "string" and (slotName:find("^Jewel ") or slotName:find("Jewel Socket", 1, true)) then
+                    prio = 2
+                end
+                orderedSlots[#orderedSlots + 1] = { slotName = slotName, rawText = rawText, prio = prio }
             end
         end
         table.sort(orderedSlots, function(a, b2)
-            local pa = (a.slotName == "Weapon 1") and 0 or 1
-            local pb = (b2.slotName == "Weapon 1") and 0 or 1
-            if pa ~= pb then return pa < pb end
+            if a.prio ~= b2.prio then return a.prio < b2.prio end
             return tostring(a.slotName or "") < tostring(b2.slotName or "")
         end)
 
@@ -1706,14 +1950,25 @@ function ARC_BRIDGE.sync_character(req)
             lordOfTheWilds = true,
             arcaneArchery = true,
         }
+        local updatedItemSockets = false
         for _, entry in ipairs(orderedSlots) do
+            if entry.prio == 2 and not updatedItemSockets then
+                updatedItemSockets = true
+                if b.itemsTab.UpdateSockets then
+                    pcall(function() b.itemsTab:UpdateSockets() end)
+                end
+            end
             local ok, item = pcall(function() return new("Item"):Item(entry.rawText) end)
             if ok and item and item.base then
                 local targetSlot = entry.slotName or item:GetPrimarySlot()
                 if targetSlot == "Focus" then targetSlot = "Weapon 2" end
-                if targetSlot and b.itemsTab.slots[targetSlot] and b.itemsTab:IsItemValidForSlot(item, targetSlot, nil, permissiveFlags) then
+                local slotObj = targetSlot and b.itemsTab.slots[targetSlot]
+                if slotObj and b.itemsTab:IsItemValidForSlot(item, targetSlot, nil, permissiveFlags) then
                     b.itemsTab:AddItem(item, true)
-                    b.itemsTab.slots[targetSlot]:SetSelItemId(item.id)
+                    slotObj:SetSelItemId(item.id)
+                    if slotObj.nodeId and b.spec and b.spec.jewels then
+                        b.spec.jewels[slotObj.nodeId] = item.id
+                    end
                 end
             end
         end
@@ -1754,7 +2009,7 @@ function ARC_BRIDGE.sync_character(req)
                     mainActiveSkillCalcs = 1,
                     set1 = (wsBind == 0 or wsBind == 1),
                     set2 = (wsBind == 0 or wsBind == 2),
-                    set3 = (wsBind == 0),
+                    set3 = (wsBind == 0 or wsBind == 3),
                     gemList = {},
                 }
                 if type(groupReq.gems) == "table" then
@@ -1850,8 +2105,24 @@ function ARC_BRIDGE.update_config(cfg)
     return ARC_BRIDGE.get_character_sheet()
 end
 
+local function is_non_sim_meta_line(line)
+    if type(line) ~= "string" then return true end
+    local s = line:match("^%s*(.-)%s*$") or ""
+    if s == "" then return true end
+    if s:match("^Grants Skill:") then return true end
+    if s:match("^Bonded:") then return true end
+    if s == "Desecrated Prefix" or s == "Desecrated Suffix" then return true end
+    if s == "Corrupted" or s == "Twice Corrupted" or s == "Sanctified" or s == "Mirrored" or s == "Unidentified" then return true end
+    if s:match("^%(.+%)$") then return true end
+    if s:match('^".+"$') then return true end
+    if s:match("^Requires ") or s:match("^Item Level:") or s:match("^Limited to:") then return true end
+    if s:match("^Has %d+ Charm Slot") or s:match("^Charm Slots:") then return true end
+    return false
+end
+
 local function extract_parsed_item_info(item)
     local modLines = {}
+    local unparsedCnt = 0
     local function addLines(list, category)
         if type(list) ~= "table" then return end
         for _, m in ipairs(list) do
@@ -1862,19 +2133,27 @@ local function extract_parsed_item_info(item)
                 if m.range and itemLib and itemLib.applyRange and resolvedLine:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)") then
                     resolvedLine = itemLib.applyRange(resolvedLine:gsub("\n", " "), m.range, m.valueScalar, m.corruptedRange)
                 end
+                local strictParsed = (m.extra == nil) and (m.modList ~= nil and #m.modList > 0)
+                local isMeta = is_non_sim_meta_line(resolvedLine)
+                if not strictParsed and not isMeta and m.disabled ~= true then
+                    unparsedCnt = unparsedCnt + 1
+                end
+                local displayParsed = strictParsed or (resolvedLine:match("^%s*Grants Skill:") ~= nil)
                 modLines[#modLines + 1] = {
                     line = resolvedLine,
                     category = category,
                     fractured = m.fractured == true,
                     crafted = m.crafted == true,
                     desecrated = m.desecrated == true,
-                    parsed = (m.modList ~= nil and #m.modList > 0) or (m.modTags ~= nil and #m.modTags > 0),
+                    mutated = m.mutated == true,
+                    parsed = displayParsed,
                 }
             end
         end
     end
     addLines(item.enchantModLines, "enchant")
     addLines(item.runeModLines, "rune")
+    addLines(item.buffModLines, "buff")
     addLines(item.implicitModLines, "implicit")
     addLines(item.explicitModLines, "explicit")
 
@@ -1897,6 +2176,7 @@ local function extract_parsed_item_info(item)
             evasion = math.floor(safe_num(item.armourData.Evasion, 0) + 0.5),
             energyShield = math.floor(safe_num(item.armourData.EnergyShield, 0) + 0.5),
             blockChance = round_n(item.armourData.BlockChance, 1),
+            ward = safe_i64(item.armourData.Ward or 0),
         }
     end
 
@@ -1919,6 +2199,13 @@ local function extract_parsed_item_info(item)
         itemLevel = safe_u32(item.itemLevel),
         quality = safe_u32(item.quality),
         corrupted = item.corrupted == true,
+        sanctified = item.sanctified == true,
+        doubleCorrupted = item.doubleCorrupted == true,
+        mirrored = item.mirrored == true,
+        mutated = (item.mutated == true),
+        spiritValue = safe_i64(item.spiritValue or 0),
+        charmLimit = safe_u32(item.charmLimit or 0),
+        unparsedModCount = safe_u32(unparsedCnt),
         sockets = safe_u32(item.itemSocketCount),
         runes = runesList,
         requirements = {
@@ -1947,35 +2234,126 @@ local function compute_pct_delta(baseVal, newVal)
 end
 
 -- Strict PoB2 delta grading (ZERO ilvl penalty!):
--- v5.2.8: Guards trade-offs by net composite & slot type so a -56% DPS weapon can never
--- falsely trigger SURVIVAL_UPGRADE ("POTENTIAL UPGRADE") just from +Life/+Str runes.
-local function grade_delta(dpsPct, bossPct, ehpPct, worstMaxPct, slotName)
+-- v7.2: Fixes inverted severe trade-off guard, enforces hard blockers (BLOCKED),
+-- resist cap break caps & penalties, offensive vs defensive offhand handling,
+-- Boots MS weighting, and finite TotalEHP fallback.
+local function grade_delta(dpsPct, bossPct, ehpPct, worstMaxPct, slotName, flags)
+    flags = type(flags) == "table" and flags or {}
+    local effEhp = (flags.effEhpFallbackPct ~= nil) and flags.effEhpFallbackPct or ehpPct
     local effDps = bossPct and ((dpsPct * 0.65) + (bossPct * 0.35)) or dpsPct
-    local composite = (effDps * 1.0) + (ehpPct * 0.85) + (worstMaxPct * 0.55)
-    local isWeapon = (slotName == "Weapon 1" or slotName == "Weapon 2")
+    local composite = (effDps * 1.0) + (effEhp * 0.85) + (worstMaxPct * 0.55)
 
+    local baseSlot = (slotName or ""):gsub(" Swap$", ""):gsub(" Set 3$", "")
+    local isDefensiveOffhand = (flags.isDefensiveOffhand == true)
+    local isWeapon = (baseSlot == "Weapon 1" or baseSlot == "Weapon 2") and (not isDefensiveOffhand)
+    local isBoots = (flags.isBoots == true) or (baseSlot == "Boots")
+
+    local msDelta = safe_num(flags.moveSpeedDeltaPct, 0)
+    if isBoots and msDelta ~= 0 then
+        composite = composite + (msDelta * 0.4)
+    end
+
+    local hasHardBlocker = (flags.hasLevelBlocker == true)
+        or (flags.hasAttrBlocker == true)
+        or (flags.hasSpiritBlocker == true)
+        or (flags.disablesMainSkill == true)
+        or (flags.unreservedLifeZero == true)
+        or (flags.hasLimitBlocker == true)
+
+    if hasHardBlocker then
+        return "BLOCKED", round_n(composite - 100.0, 2), nil
+    end
+
+    if flags.breaksResistCap == true then
+        composite = composite - 12.0
+    end
+
+    local tradeoffWarning = nil
     local verdict = "SIDEGRADE"
     if composite <= -8.0 then
         verdict = "DOWNGRADE"
     elseif isWeapon and effDps <= -5.0 then
         verdict = (composite <= -4.0 or effDps <= -10.0) and "DOWNGRADE" or "SIDEGRADE"
-    elseif effDps >= 4.0 and ehpPct <= -3.0 and composite >= -3.0 and ehpPct > -25.0 then
+    elseif effDps >= 4.0 and effEhp <= -25.0 then
+        -- Severe survival trade-off: NEVER fall through to UPGRADE!
+        verdict = (composite >= -3.0) and "DPS_UPGRADE" or "SIDEGRADE"
+        tradeoffWarning = string.format("Severe survival trade-off (%.1f%% EHP for %+.1f%% DPS)", effEhp, effDps)
+    elseif (effEhp >= 4.0 or worstMaxPct >= 6.0) and effDps <= -15.0 then
+        -- Severe DPS trade-off: NEVER fall through to UPGRADE!
+        verdict = (composite >= -3.0) and "SURVIVAL_UPGRADE" or "SIDEGRADE"
+        tradeoffWarning = string.format("Severe DPS trade-off (%.1f%% DPS for %+.1f%% EHP)", effDps, effEhp)
+    elseif effDps >= 4.0 and effEhp <= -3.0 and composite >= -3.0 then
         verdict = "DPS_UPGRADE"
-    elseif (ehpPct >= 4.0 or worstMaxPct >= 6.0) and effDps <= -3.0 and composite >= -3.0 and effDps > -15.0 then
+    elseif (effEhp >= 4.0 or worstMaxPct >= 6.0) and effDps <= -3.0 and composite >= -3.0 then
         verdict = "SURVIVAL_UPGRADE"
-    elseif composite >= 6.0 or (effDps >= 3.5 and ehpPct >= -2.5) or (ehpPct >= 4.0 and effDps >= -2.5) then
+    elseif composite >= 6.0 or (effDps >= 3.5 and effEhp >= -2.5) or (effEhp >= 4.0 and effDps >= -2.5) then
         verdict = "UPGRADE"
     elseif composite <= -4.0 then
         verdict = "DOWNGRADE"
     end
-    return verdict, round_n(composite, 2)
+
+    if flags.breaksResistCap == true and verdict == "UPGRADE" then
+        if effDps >= 4.0 then
+            verdict = "DPS_UPGRADE"
+        else
+            verdict = "SIDEGRADE"
+        end
+    end
+
+    return verdict, round_n(composite, 2), tradeoffWarning
+end
+
+local function weapon_slot_for_set(baseSlot, ws)
+    if ws == 2 then return baseSlot .. " Swap" end
+    if ws == 3 then return baseSlot .. " Set 3" end
+    return baseSlot
+end
+
+local function weapon_set_of_slot_name(slotName)
+    if type(slotName) ~= "string" then return nil end
+    if not slotName:find("^Weapon %d") then return nil end
+    if slotName:find(" Swap$") then return 2 end
+    if slotName:find(" Set 3$") then return 3 end
+    return 1
+end
+
+local function get_skill_group_weapon_set(b, idx)
+    local sg = b and b.skillsTab and b.skillsTab.socketGroupList and b.skillsTab.socketGroupList[idx]
+    if not sg then return 1, true end
+    local inAll = (b.skillsTab.IsSocketGroupInAllWeaponSets and b.skillsTab:IsSocketGroupInAllWeaponSets(sg))
+        or (sg.set1 ~= false and sg.set2 ~= false)
+    if sg.set1 == false and sg.set2 == true and sg.set3 ~= true then
+        return 2, false
+    elseif sg.set1 == false and sg.set2 == false and sg.set3 == true then
+        return 3, false
+    elseif sg.set1 == true and sg.set2 == false and sg.set3 ~= true then
+        return 1, false
+    end
+    if b.skillsTab.GetSocketGroupWeaponSet then
+        local okWs, ws = pcall(function() return b.skillsTab:GetSocketGroupWeaponSet(sg) end)
+        if okWs and type(ws) == "number" and ws >= 1 and ws <= 3 then
+            return ws, inAll
+        end
+    end
+    return 1, inAll
 end
 
 local function get_valid_candidate_slots(b, item, explicitSlot)
+    local clearWs = get_skill_group_weapon_set(b, ARC_BRIDGE.state.clearSkillIndex or b.mainSocketGroup or 1)
+    local wepSetCount = 2
+    if b.itemsTab and type(b.itemsTab.GetWeaponSetCount) == "function" then
+        local okWsc, wsc = pcall(function() return b.itemsTab:GetWeaponSetCount() end)
+        if okWsc and type(wsc) == "number" and wsc >= 1 then
+            wepSetCount = wsc
+        end
+    end
+
     local function is_valid(slotName)
         local s = slotName and b.itemsTab.slots[slotName]
         if not s or s.inactive then return false end
-        -- Gate conditional slots (Ring 3 / Unseen Hand, extra Charm slots, etc.) via slot.shown() (R1)
+        if s.weaponSet and s.weaponSet > wepSetCount then return false end
+        if s.parentSlot and s.parentSlot.weaponSet and s.parentSlot.weaponSet ~= clearWs then return false end
+        -- Gate conditional slots (Ring 3 / Unseen Hand, Charm 4..6, Prospero's Coins, etc.) via slot.shown()
         if not s.weaponSet and type(s.shown) == "function" then
             local okShown, shown = pcall(s.shown)
             if okShown and not shown then return false end
@@ -1992,16 +2370,43 @@ local function get_valid_candidate_slots(b, item, explicitSlot)
     end
 
     local probeOrder = {}
+    local subType = item.base and item.base.subType or ""
     if item.type == "Ring" then
         probeOrder = { "Ring 1", "Ring 2", "Ring 3" }
     elseif item.type == "Flask" then
         probeOrder = { "Flask 1", "Flask 2" }
     elseif item.type == "Charm" then
-        probeOrder = { "Charm 1", "Charm 2", "Charm 3" }
+        probeOrder = { "Charm 1", "Charm 2", "Charm 3", "Charm 4", "Charm 5", "Charm 6" }
+    elseif subType == "Transcendent Arm" then
+        probeOrder = { "Arm 1", "Arm 2" }
+    elseif subType == "Transcendent Leg" then
+        probeOrder = { "Leg 1", "Leg 2" }
+    elseif item.type == "Prospero's Coin" then
+        probeOrder = { "Prospero's Coin 1", "Prospero's Coin 2" }
+    elseif item.type == "Jewel" then
+        local treeJewels = {}
+        local itemJewels = {}
+        for sName, slot in pairs(b.itemsTab.slots or {}) do
+            if type(sName) == "string" and not slot.inactive then
+                if slot.nodeId and b.spec and b.spec.allocNodes and b.spec.allocNodes[slot.nodeId] then
+                    treeJewels[#treeJewels + 1] = { name = sName, nodeId = slot.nodeId }
+                elseif sName:find("Jewel Socket", 1, true) then
+                    itemJewels[#itemJewels + 1] = sName
+                end
+            end
+        end
+        table.sort(treeJewels, function(a, c) return a.nodeId < c.nodeId end)
+        table.sort(itemJewels)
+        for _, tj in ipairs(treeJewels) do
+            probeOrder[#probeOrder + 1] = tj.name
+        end
+        for _, ij in ipairs(itemJewels) do
+            probeOrder[#probeOrder + 1] = ij
+        end
     elseif item.type == "Shield" or item.type == "Focus" or item.type == "Quiver" or item.type == "Buckler" then
-        probeOrder = { "Weapon 2" }
-    elseif item.base and (item.base.weapon or item.type == "Wand" or item.type == "Sceptre" or item.type == "Staff") then
-        probeOrder = { "Weapon 1", "Weapon 2" }
+        probeOrder = { weapon_slot_for_set("Weapon 2", clearWs) }
+    elseif item.base and (item.base.weapon or item.type == "Wand" or item.type == "Sceptre" or item.type == "Staff" or item.type == "Talisman" or item.type == "Trap") then
+        probeOrder = { weapon_slot_for_set("Weapon 1", clearWs), weapon_slot_for_set("Weapon 2", clearWs) }
     else
         local primary = item:GetPrimarySlot()
         if primary then probeOrder = { primary } end
@@ -2037,98 +2442,345 @@ local function req_source_label(src)
     return tostring(src.source or "gear/gems")
 end
 
--- C1 fix: When Boss skill is bound to Weapon Set II and Weapon 1/2 shares the same item as Weapon 1/2 Swap,
--- route the Boss calcFunc repSlotName to `"Weapon 1 Swap"` / `"Weapon 2 Swap"` so Boss DPS deltas are exact!
+-- v7.2 P0-4: Resolve Boss skill repSlot AND detect non-mirrored cross-weapon-set swaps so
+-- Set I weapon upgrades are NEVER diluted by 35% of 0.0% from a different Set II Boss weapon!
 local function resolve_boss_rep_slot(b, slotName, bossIdx)
-    if not bossIdx or (slotName ~= "Weapon 1" and slotName ~= "Weapon 2") then
-        return slotName
+    if not bossIdx then return slotName, false end
+    local slotWs = weapon_set_of_slot_name(slotName)
+    if not slotWs then
+        return slotName, true
     end
-    local bossGroup = b.skillsTab and b.skillsTab.socketGroupList and b.skillsTab.socketGroupList[bossIdx]
-    if not bossGroup then return slotName end
-    local okWs, ws = pcall(function() return b.skillsTab:GetSocketGroupWeaponSet(bossGroup) end)
-    if okWs and ws == 2 then
-        local swapName = slotName .. " Swap"
-        local bs = b.itemsTab.slots[slotName]
-        local ss = b.itemsTab.slots[swapName]
-        if bs and ss and (bs.selItemId == ss.selItemId or not ss.selItemId or ss.selItemId == 0) then
-            return swapName
-        end
+    local bossWs = get_skill_group_weapon_set(b, bossIdx)
+    if bossWs == slotWs then
+        return slotName, true
     end
-    return slotName
+    local baseSlot = slotName:gsub(" Swap$", ""):gsub(" Set 3$", "")
+    local targetBossSlot = weapon_slot_for_set(baseSlot, bossWs)
+    local sCur = b.itemsTab.slots[slotName]
+    local sBoss = b.itemsTab.slots[targetBossSlot]
+    local isMirrored = sCur and sBoss and (
+        (sCur.selItemId and sCur.selItemId > 0 and sCur.selItemId == sBoss.selItemId)
+        or (ARC_BRIDGE.state.mirroredSwapSlots == true and (slotWs == 1 or slotWs == 2) and (bossWs == 1 or bossWs == 2))
+    )
+    if isMirrored then
+        return targetBossSlot, true
+    end
+    return nil, false
 end
 
--- Real PoB2 swap breakpoint warnings (Attribute shortfalls via PoB2 ReqStr/Dex/Int, Spirit unreserved < 0, Level req,
--- and exact CalcSetup.lua:1265-1276 2H/1H offhand unequip rules!)
-local function collect_swap_warnings(b, item, slotName, baseOut, newOut, baseMetrics, newMetrics, swapEnv)
+-- Exact 1:1 mirror of CalcSetup.lua:1264-1296 Weapon 1 / Weapon 2 compatibility matrix
+local function check_weapon1_offhand_compat(b, item, slotName, swapEnv)
+    if type(slotName) ~= "string" or not slotName:match("^Weapon 1") then
+        return false, nil, nil
+    end
+    local w2SlotName = slotName:gsub("^Weapon 1", "Weapon 2")
+    local w2Slot = b.itemsTab.slots[w2SlotName]
+    local w2Item = w2Slot and w2Slot.selItemId and b.itemsTab.items[w2Slot.selItemId]
+    if not w2Item or not w2Item.base or not item or not item.base or not item.base.type then
+        return false, nil, nil
+    end
+    local repBase = item.base
+    local repType = repBase.type
+    local offBase = w2Item.base
+    local offType = offBase.type or w2Item.type
+    local wInfo = b.data and b.data.weaponTypeInfo and b.data.weaponTypeInfo[repType]
+    local isTwoHand = (repType ~= "Sceptre") and (
+        (repBase.tags and repBase.tags.twohand == true)
+        or repType == "Staff"
+        or repType == "Talisman"
+        or repType == "Trap"
+        or repType == "Crossbow"
+        or repType == "Bow"
+        or (wInfo ~= nil and not wInfo.oneHand)
+    )
+    local modDB = (swapEnv and swapEnv.player and swapEnv.player.modDB)
+        or (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.player and b.calcsTab.mainEnv.player.modDB)
+    local giantsBlood = modDB and modDB:Flag(nil, "GiantsBlood") or false
+    local instrumentsOfPower = modDB and modDB:Flag(nil, "InstrumentsOfPower") or false
+    local lordOfTheWilds = modDB and modDB:Flag(nil, "LordOfTheWilds") or false
+    local arcaneArchery = modDB and modDB:Flag(nil, "ArcaneArchery") or false
+
+    local allowOffHand = false
+    if isTwoHand then
+        local allowLordOfTheWilds = lordOfTheWilds and repType == "Talisman" and offType == "Sceptre" and w2Item.rarity ~= "UNIQUE" and w2Item.rarity ~= "RELIC"
+        local allowInstrumentsOfPower = instrumentsOfPower and repType == "Staff" and repBase.subType ~= "Warstaff" and offType == "Focus"
+        local allowGiantsBlood = giantsBlood and offType ~= "Quiver" and (repType == "Two Hand Sword" or repType == "Two Hand Axe" or repType == "Two Hand Mace")
+            and (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre"
+                or (offBase.tags and offBase.tags.one_hand_weapon and offType ~= "Spear")
+                or (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))
+        local allowArcaneArchery = arcaneArchery and repType == "Bow" and offType == "Wand"
+        local allowQuiver = (repType == "Bow" and offType == "Quiver")
+        allowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery
+    else
+        allowOffHand = (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre")
+            or (offBase.tags and offBase.tags.one_hand_weapon and repType ~= "Wand" and repType ~= "Sceptre" and offType ~= "Spear")
+            or (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= "Wand" and repType ~= "Sceptre")
+    end
+
+    if not allowOffHand then
+        local offLabel = w2Item.name or w2Item.baseName or w2SlotName
+        if isTwoHand then
+            return true, w2Item, "Two-Handed weapon unequips offhand (" .. offLabel .. ")"
+        elseif offType == "Quiver" then
+            return true, w2Item, "Equipping " .. repType .. " unequips Quiver (" .. offLabel .. ")"
+        else
+            return true, w2Item, "Equipping " .. repType .. " unequips incompatible offhand (" .. offLabel .. ")"
+        end
+    end
+    return false, w2Item, nil
+end
+
+local function find_duplicate_limit1_slot(b, item, targetSlotName)
+    if not item then return nil end
+    local isLimit1 = (item.limit == 1)
+        or (type(item.raw) == "string" and (item.raw:match("\nLimited to:%s*1%f[^%d]") ~= nil or item.raw:match("^Limited to:%s*1%f[^%d]") ~= nil))
+    if not isLimit1 then return nil end
+    local isTimeless = (item.type == "Jewel") and item.base and (item.base.subType == "Timeless")
+    local candKey = isTimeless and "Historic" or (item.title or item.name or ""):lower()
+    if candKey == "" then return nil end
+    local targetBase = (targetSlotName or ""):gsub(" Swap$", ""):gsub(" Set 3$", "")
+    for sName, slot in pairs(b.itemsTab.slots or {}) do
+        if sName ~= targetSlotName and not slot.inactive and slot.selItemId and slot.selItemId > 0 then
+            local eq = b.itemsTab.items[slot.selItemId]
+            if eq then
+                local eqIsTimeless = (eq.type == "Jewel") and eq.base and (eq.base.subType == "Timeless")
+                local eqKey = eqIsTimeless and "Historic" or (eq.title or eq.name or ""):lower()
+                if eqKey == candKey then
+                    local sBase = sName:gsub(" Swap$", ""):gsub(" Set 3$", "")
+                    if sBase ~= targetBase then
+                        return sName
+                    end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Real PoB2 swap breakpoint warnings & structured blocker/risk flags (Level, Candidate+Build Attr Reqs
+-- with Gemling/Jarngreipr rules, Spirit, Resist Cap Breaks, exact CalcSetup offhand compat,
+-- disabled main skill, LifeUnreserved <= 0, ManaUnreserved < 0, Boots MS, Unparsed mods).
+local function collect_swap_warnings(b, item, slotName, baseOut, newOut, baseMetrics, newMetrics, swapEnv, unparsedCnt, baseDpsVal, newDpsVal)
     local warnings = {}
+    local flags = {
+        hasLevelBlocker = false,
+        hasAttrBlocker = false,
+        hasSpiritBlocker = false,
+        breaksResistCap = false,
+        unequipsOffhand = false,
+        disablesMainSkill = false,
+        unreservedLifeZero = false,
+        hasLimitBlocker = false,
+    }
+
+    -- 1. Level requirement blocker
     local reqLvl = safe_u32(item.requirements and item.requirements.level)
     local charLvl = safe_u32(b.characterLevel or 1)
     if reqLvl > charLvl then
+        flags.hasLevelBlocker = true
         warnings[#warnings + 1] = string.format("Requires Level %d (you are Level %d)", reqLvl, charLvl)
     end
 
-    -- M2 fix: Trust PoB2's computed ReqStr/ReqDex/ReqInt directly (already accounts for repItem,
-    -- global reduced reqs, Jarngreipr, IgnoreAttributeRequirements, and Gemling's highest-attr rule!)
-    local attrChecks = {
-        { key = "Str", label = "Str", have = newMetrics.str, req = newMetrics.reqStr, baseHave = baseMetrics.str, baseReq = baseMetrics.reqStr },
-        { key = "Dex", label = "Dex", have = newMetrics.dex, req = newMetrics.reqDex, baseHave = baseMetrics.dex, baseReq = baseMetrics.reqDex },
-        { key = "Int", label = "Int", have = newMetrics.intel, req = newMetrics.reqInt, baseHave = baseMetrics.intel, baseReq = baseMetrics.reqInt },
-    }
-    for _, ac in ipairs(attrChecks) do
-        if ac.req > ac.have then
-            local deficit = ac.req - ac.have
-            local baseDeficit = math.max(0, ac.baseReq - ac.baseHave)
-            if deficit > baseDeficit or (ac.baseReq <= ac.baseHave) then
-                local srcObj = newOut and newOut["Req" .. ac.key .. "Item"]
-                local srcName = req_source_label(srcObj)
-                warnings[#warnings + 1] = string.format("Short -%d %s for %s (have %d / need %d)", deficit, ac.label, srcName, ac.have, ac.req)
+    -- 2. Limit == 1 unique duplicate check across sibling Ring / Jewel / etc. slots
+    local dupSlot = find_duplicate_limit1_slot(b, item, slotName)
+    if dupSlot then
+        flags.hasLimitBlocker = true
+        warnings[#warnings + 1] = "Limited to 1 — already equipped in " .. dupSlot
+    end
+
+    -- 3. Attribute requirements (Candidate's OWN post-swap reqs + build-wide ReqStr/Dex/Int)
+    local modDB = (swapEnv and swapEnv.player and swapEnv.player.modDB)
+        or (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.player and b.calcsTab.mainEnv.player.modDB)
+    local ignoreAttrReq = modDB and modDB:Flag(nil, "IgnoreAttributeRequirements") or false
+    local gemHighestAttr = modDB and modDB:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute") or false
+    local strSatisfiesMelee = modDB and modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") or false
+    local highestNewAttr = math.max(newMetrics.str or 0, newMetrics.dex or 0, newMetrics.intel or 0)
+    local highestBaseAttr = math.max(baseMetrics.str or 0, baseMetrics.dex or 0, baseMetrics.intel or 0)
+
+    if not ignoreAttrReq then
+        local baseSlotName = (slotName or ""):gsub(" Swap$", ""):gsub(" Set 3$", "")
+        local isWepCand = item.base and (item.base.weapon ~= nil)
+        local candIsMelee = isWepCand and b.data and b.data.weaponTypeInfo
+            and b.data.weaponTypeInfo[item.base.type] and b.data.weaponTypeInfo[item.base.type].melee == true
+        local candReqMult = safe_num(
+            isWepCand and (newOut and newOut.GlobalWeaponAttributeRequirements)
+                or (newOut and newOut.GlobalItemAttributeRequirements),
+            1.0
+        )
+
+        local attrChecks = {
+            {
+                key = "Str", label = "Str",
+                have = newMetrics.str, req = newMetrics.reqStr,
+                baseHave = baseMetrics.str, baseReq = baseMetrics.reqStr,
+                candRaw = safe_u32(item.requirements and (item.requirements.strMod or item.requirements.str)),
+            },
+            {
+                key = "Dex", label = "Dex",
+                have = newMetrics.dex, req = newMetrics.reqDex,
+                baseHave = baseMetrics.dex, baseReq = baseMetrics.reqDex,
+                candRaw = safe_u32(item.requirements and (item.requirements.dexMod or item.requirements.dex)),
+            },
+            {
+                key = "Int", label = "Int",
+                have = newMetrics.intel, req = newMetrics.reqInt,
+                baseHave = baseMetrics.intel, baseReq = baseMetrics.reqInt,
+                candRaw = safe_u32(item.requirements and (item.requirements.intMod or item.requirements.int)),
+            },
+        }
+        for _, ac in ipairs(attrChecks) do
+            -- 3a. Candidate item's OWN post-swap attribute requirement (checked regardless of baseDeficit!)
+            local candReq = opt_num(newOut and newOut[ac.key .. "RequirementsOn" .. baseSlotName])
+            if not candReq then
+                candReq = math.floor(ac.candRaw * candReqMult)
+            end
+            local candEffHave = ac.have
+            if strSatisfiesMelee and candIsMelee and ac.key ~= "Str" then
+                candEffHave = math.max(candEffHave, newMetrics.str or 0)
+            end
+            local warnedCandAttr = false
+            if candReq > candEffHave then
+                flags.hasAttrBlocker = true
+                warnedCandAttr = true
+                warnings[#warnings + 1] = string.format(
+                    "Cannot equip: short -%d %s for this item (have %d / need %d)",
+                    candReq - candEffHave, ac.label, candEffHave, candReq
+                )
+            end
+
+            -- 3b. Build-wide post-swap ReqStr/Dex/Int (with Gemling highest-attr & Jarngreipr rules)
+            local srcObj = newOut and newOut["Req" .. ac.key .. "Item"]
+            local isSameCandSource = warnedCandAttr and srcObj and srcObj.source == "Item" and srcObj.sourceItem == item
+            if not isSameCandSource and ac.req > 0 then
+                local effHave = ac.have
+                local effBaseHave = ac.baseHave
+                if gemHighestAttr and srcObj and (srcObj.source == "Gem" or srcObj.source == "Support Gems") then
+                    effHave = highestNewAttr
+                    effBaseHave = highestBaseAttr
+                end
+                if strSatisfiesMelee and ac.key ~= "Str" and srcObj then
+                    local srcIsMelee = (srcObj.source == "Item" and srcObj.sourceItem and srcObj.sourceItem.base
+                        and srcObj.sourceItem.base.weapon and b.data and b.data.weaponTypeInfo
+                        and b.data.weaponTypeInfo[srcObj.sourceItem.base.type]
+                        and b.data.weaponTypeInfo[srcObj.sourceItem.base.type].melee == true)
+                        or (srcObj.source == "Gem" and srcObj.sourceGem and srcObj.sourceGem.gemData
+                            and srcObj.sourceGem.gemData.tags and srcObj.sourceGem.gemData.tags.melee == true)
+                    if srcIsMelee then
+                        effHave = math.max(effHave, newMetrics.str or 0)
+                        effBaseHave = math.max(effBaseHave, baseMetrics.str or 0)
+                    end
+                end
+                if ac.req > effHave then
+                    local deficit = ac.req - effHave
+                    local baseDeficit = math.max(0, ac.baseReq - effBaseHave)
+                    if deficit > baseDeficit or (ac.baseReq <= effBaseHave) then
+                        flags.hasAttrBlocker = true
+                        local srcName = req_source_label(srcObj)
+                        warnings[#warnings + 1] = string.format(
+                            "Short -%d %s for %s (have %d / need %d)",
+                            deficit, ac.label, srcName, effHave, ac.req
+                        )
+                    end
+                end
             end
         end
     end
 
+    -- 4. Spirit shortfall check
     local strictUnresNew = newMetrics.spiritUnreservedStrict
     local strictUnresBase = baseMetrics.spiritUnreservedStrict
     if strictUnresNew < 0 and strictUnresNew < strictUnresBase then
+        flags.hasSpiritBlocker = true
         warnings[#warnings + 1] = string.format("Spirit shortfall (%d unreserved strict) — disables an active Spirit buff!", strictUnresNew)
     elseif newMetrics.spiritUnreserved < 0 and newMetrics.spiritUnreserved < baseMetrics.spiritUnreserved then
+        flags.hasSpiritBlocker = true
         warnings[#warnings + 1] = string.format("Spirit shortfall (%d unreserved) — disables an active Spirit buff!", newMetrics.spiritUnreserved)
     elseif newMetrics.spirit < baseMetrics.spirit and (strictUnresNew < 0 or newMetrics.spiritUnreserved < 0) then
+        flags.hasSpiritBlocker = true
         warnings[#warnings + 1] = string.format("Drops Spirit by %d (%d unreserved)", newMetrics.spirit - baseMetrics.spirit, math.min(strictUnresNew, newMetrics.spiritUnreserved))
     end
 
-    -- M1 fix: Mirror CalcSetup.lua:1265-1276 offhand compatibility matrix exactly
-    if slotName == "Weapon 1" then
-        local w2Slot = b.itemsTab.slots["Weapon 2"]
-        local w2Item = w2Slot and w2Slot.selItemId and b.itemsTab.items[w2Slot.selItemId]
-        if w2Item and w2Item.base and item.base and item.base.type then
-            local itType = item.base.type
-            local w2Type = w2Item.base.type or w2Item.type
-            local wInfo = b.data and b.data.weaponTypeInfo and b.data.weaponTypeInfo[itType]
-            local isTwoHand = (item.base.tags and item.base.tags.twohand == true) or (wInfo and not wInfo.oneHand) or (itType == "Staff")
-            local modDB = (swapEnv and swapEnv.player and swapEnv.player.modDB)
-                or (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.player and b.calcsTab.mainEnv.player.modDB)
-            local giantsBlood = modDB and modDB:Flag(nil, "GiantsBlood") or false
-            local instrumentsOfPower = modDB and modDB:Flag(nil, "InstrumentsOfPower") or false
-            local lordOfTheWilds = modDB and modDB:Flag(nil, "LordOfTheWilds") or false
-            local arcaneArchery = modDB and modDB:Flag(nil, "ArcaneArchery") or false
-
-            if isTwoHand then
-                local allowOffHand =
-                    (lordOfTheWilds and itType == "Talisman" and w2Type == "Sceptre" and w2Item.rarity ~= "UNIQUE" and w2Item.rarity ~= "RELIC")
-                    or (instrumentsOfPower and itType == "Staff" and w2Type == "Focus")
-                    or (giantsBlood and w2Type ~= "Quiver" and (itType == "Two Hand Sword" or itType == "Two Hand Axe" or itType == "Two Hand Mace"))
-                    or (arcaneArchery and itType == "Bow" and w2Type == "Wand")
-                    or (itType == "Bow" and w2Type == "Quiver")
-                if not allowOffHand then
-                    warnings[#warnings + 1] = "Two-Handed weapon unequips offhand (" .. (w2Item.name or w2Item.baseName or "Weapon 2") .. ")"
-                end
-            elseif w2Type == "Quiver" and itType ~= "Bow" then
-                warnings[#warnings + 1] = "Equipping " .. itType .. " unequips Quiver (" .. (w2Item.name or w2Item.baseName or "Weapon 2") .. ")"
-            end
+    -- 5. Resistance cap breaks (Fire/Cold/Light + non-CI Chaos)
+    local isCI = (newOut and newOut.ChaosInoculation == true)
+        or (baseOut and baseOut.ChaosInoculation == true)
+        or (newMetrics.life == 1 and newMetrics.chaosRes >= 100)
+    local resChecks = {
+        { name = "Fire", bVal = baseMetrics.fireRes, nVal = newMetrics.fireRes, bCap = baseMetrics.fireResMax, nCap = newMetrics.fireResMax, allowBelowDrop = true },
+        { name = "Cold", bVal = baseMetrics.coldRes, nVal = newMetrics.coldRes, bCap = baseMetrics.coldResMax, nCap = newMetrics.coldResMax, allowBelowDrop = true },
+        { name = "Lightning", bVal = baseMetrics.lightRes, nVal = newMetrics.lightRes, bCap = baseMetrics.lightResMax, nCap = newMetrics.lightResMax, allowBelowDrop = true },
+    }
+    if not isCI then
+        resChecks[#resChecks + 1] = {
+            name = "Chaos", bVal = baseMetrics.chaosRes, nVal = newMetrics.chaosRes,
+            bCap = baseMetrics.chaosResMax, nCap = newMetrics.chaosResMax, allowBelowDrop = false,
+        }
+    end
+    for _, rc in ipairs(resChecks) do
+        if rc.bVal >= rc.bCap and rc.nVal < rc.nCap then
+            flags.breaksResistCap = true
+            warnings[#warnings + 1] = string.format("Breaks %s Resistance cap (%d%% → %d%%)", rc.name, rc.bVal, rc.nVal)
+        elseif rc.allowBelowDrop and rc.bVal < rc.bCap and (rc.nVal - rc.bVal) <= -10 then
+            flags.breaksResistCap = true
+            warnings[#warnings + 1] = string.format("Drops %s Resistance (%d%% → %d%%, below %d%% cap)", rc.name, rc.bVal, rc.nVal, rc.nCap)
         end
     end
 
-    return warnings
+    -- 6. Weapon 1 / Weapon 2 offhand compatibility (mirrors CalcSetup.lua:1264-1296 1:1!)
+    local unequipsOff, _, offMsg = check_weapon1_offhand_compat(b, item, slotName, swapEnv)
+    if unequipsOff then
+        flags.unequipsOffhand = true
+        if offMsg then
+            warnings[#warnings + 1] = offMsg
+        end
+    end
+
+    -- 7. Disabled main skill detection (weapon mismatch / disableReason / DPS collapses to 0)
+    local mainSkillNew = swapEnv and swapEnv.player and swapEnv.player.mainSkill
+    local disableReason = mainSkillNew and mainSkillNew.disableReason
+    local baseMainSkill = ARC_BRIDGE.state.mainEnv and ARC_BRIDGE.state.mainEnv.player and ARC_BRIDGE.state.mainEnv.player.mainSkill
+    local baseDisableReason = baseMainSkill and baseMainSkill.disableReason
+    local itemLabel = item.type or (item.base and item.base.type) or item.baseName or "item"
+    if (disableReason and disableReason ~= "" and (not baseDisableReason or baseDisableReason == ""))
+        or ((baseDpsVal or 0) > 0.1 and (newDpsVal or 0) <= 0.01)
+    then
+        flags.disablesMainSkill = true
+        if disableReason and disableReason ~= "" then
+            warnings[#warnings + 1] = string.format("Main skill cannot be used with %s (%s)", itemLabel, disableReason)
+        else
+            warnings[#warnings + 1] = string.format("Main skill cannot be used with %s", itemLabel)
+        end
+    end
+
+    -- 8. Unreserved Life <= 0 or Unreserved Mana < 0
+    if newOut and newOut.LifeUnreserved ~= nil then
+        local newLifeUnres = safe_num(newOut.LifeUnreserved, newMetrics.life)
+        local baseLifeUnres = safe_num(baseOut and baseOut.LifeUnreserved, baseMetrics.life)
+        if newLifeUnres <= 0 and baseLifeUnres > 0 then
+            flags.unreservedLifeZero = true
+            warnings[#warnings + 1] = string.format("Unreserved Life drops to %d — build cannot survive!", math.floor(newLifeUnres + 0.5))
+        end
+    end
+    if newOut and newOut.ManaUnreserved ~= nil then
+        local newManaUnres = safe_num(newOut.ManaUnreserved, newMetrics.mana)
+        local baseManaUnres = safe_num(baseOut and baseOut.ManaUnreserved, baseMetrics.mana)
+        if newManaUnres < 0 and newManaUnres < baseManaUnres then
+            warnings[#warnings + 1] = string.format("Unreserved Mana shortfall (%d) — disables reserved skills!", math.floor(newManaUnres + 0.5))
+        end
+    end
+
+    -- 9. Boots Movement Speed loss warning
+    local msDelta = round_n((newMetrics.moveSpeedPct or 0) - (baseMetrics.moveSpeedPct or 0), 1)
+    if slotName == "Boots" and msDelta <= -10.0 then
+        warnings[#warnings + 1] = string.format("Loses %.0f%% Movement Speed", math.abs(msDelta))
+    end
+
+    -- 10. Unparsed mods warning
+    local upCnt = safe_u32(unparsedCnt or 0)
+    if upCnt > 0 then
+        warnings[#warnings + 1] = string.format("%d mod(s) not simulated by PoB2 — verify manually", upCnt)
+    end
+
+    return warnings, flags
 end
 
 -- C5 fix: Two-handed bases (including Spell Staves with base.weapon == nil) get 2 natural sockets!
@@ -2148,6 +2800,25 @@ local function max_natural_sockets(b, item)
         return 1
     end
     return 0
+end
+
+local function item_uses_soul_core(b, item)
+    if not item or type(item.runes) ~= "table" or not b or not b.data or not b.data.itemMods or not b.data.itemMods.Runes then
+        return false
+    end
+    for _, rn in ipairs(item.runes) do
+        if type(rn) == "string" and rn ~= "" and rn ~= "None" then
+            local rd = b.data.itemMods.Runes[rn]
+            if type(rd) == "table" then
+                for _, sm in pairs(rd) do
+                    if type(sm) == "table" and sm.type == "SoulCore" then
+                        return true
+                    end
+                end
+            end
+        end
+    end
+    return false
 end
 
 local function rune_limit_key(b, item, runeName)
@@ -2193,10 +2864,11 @@ local function collect_equipped_augment_limits(b, excludeSlotName)
     return counts
 end
 
--- C5 fix: Gathers BOTH runeData[baseType] and runeData[specificType] (matching Item.lua:2391-2396),
--- checks truthy canSocketInUniqueItems/canSocketInCorruptedSanctified/canSocketInJewellery (ItemsTab.lua:2427),
--- enforces SocketedSoulCoresOnly/SocketedRunesOnly, tracks limitId, and preserves unlimited variants separately!
-local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly)
+-- C5 + v7.2 P1-3 fix: Gathers BOTH runeData[baseType] and runeData[specificType],
+-- checks truthy canSocketInUniqueItems/canSocketInCorruptedSanctified/canSocketInJewellery,
+-- enforces SocketedSoulCoresOnly/SocketedRunesOnly, tracks limitId, AND gates SoulCore entries
+-- (ModRunes.lua has levelReq=nil on all 104 Soul Cores) to charLevel >= 45 unless equipped item uses a Soul Core!
+local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, allowLowLevelSoulCores)
     if not item or not item.base or not b.data or not b.data.itemMods or not b.data.itemMods.Runes then
         return {}
     end
@@ -2264,6 +2936,11 @@ local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly)
                         end
                     end
                 end
+            end
+
+            -- P1-3: Gate SoulCore entries to charLevel >= 45 unless equipped item already uses a Soul Core
+            if augType == "SoulCore" and onlyAugType ~= "SoulCore" and not allowLowLevelSoulCores and charLevel < 45 then
+                eligible = false
             end
 
             local typeOk = ((not runesAndSoulCoresOnly) or (augType == "Rune" or augType == "SoulCore"))
@@ -2334,31 +3011,235 @@ local function run_calc_with_env(b, override, useFull, skipEHP)
     return out, nil
 end
 
-local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bossBaseDps, bossIdx)
+local function is_infinite_ehp(rawVal, metricVal)
+    if type(rawVal) == "number" and (rawVal == math.huge or rawVal >= 1e8 or rawVal ~= rawVal) then
+        return true
+    end
+    if type(metricVal) == "number" and metricVal >= 1e8 then
+        return true
+    end
+    return false
+end
+
+local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bossBaseDps, bossIdx, unparsedCnt)
     local slotObj = b.itemsTab.slots[slotName]
     local curItem = slotObj and slotObj.selItemId and b.itemsTab.items[slotObj.selItemId]
-    local newOut, swapEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = item }, useFull, false)
+    local isBuffItem = (item.type == "Flask" or item.type == "Charm")
+
+    local effBaseOut = ARC_BRIDGE.state.calcBase
+    local effBaseMetrics = baseMetrics
+    local newOut, swapEnv = nil, nil
+
+    -- P1-1: For Flasks & Charms, temporarily activate slotObj.active = true (restored unconditionally)
+    -- so PoB2 computes real active-buff stats; also compute active baseline if curItem was inactive!
+    -- P0-4: When useFull == true and mirroredSwapSlots is true for a Weapon 1/2 slot, mirror the swap
+    -- slot temporarily inside pcall so Set II FullDPS skills see the candidate weapon too!
+    local prevActive = slotObj and slotObj.active
+    local tmpSwapSlot, prevSwapId, tmpOffSlot, prevOffId, tmpItemId = nil, nil, nil, nil, nil
+
+    local okCalc, errCalc = pcall(function()
+        if useFull and ARC_BRIDGE.state.mirroredSwapSlots == true
+            and (slotName == "Weapon 1" or slotName == "Weapon 2" or slotName == "Weapon 1 Swap" or slotName == "Weapon 2 Swap")
+        then
+            local twinName
+            if slotName == "Weapon 1" then twinName = "Weapon 1 Swap"
+            elseif slotName == "Weapon 2" then twinName = "Weapon 2 Swap"
+            elseif slotName == "Weapon 1 Swap" then twinName = "Weapon 1"
+            elseif slotName == "Weapon 2 Swap" then twinName = "Weapon 2" end
+            local twinSlot = twinName and b.itemsTab.slots[twinName]
+            if slotObj and twinSlot and slotObj.selItemId == twinSlot.selItemId then
+                prevSwapId = twinSlot.selItemId
+                tmpSwapSlot = twinSlot
+                tmpItemId = -999999
+                b.itemsTab.items[tmpItemId] = item
+                twinSlot.selItemId = tmpItemId
+                if twinName:match("^Weapon 1") then
+                    local twinOffUnequips = check_weapon1_offhand_compat(b, item, twinName, nil)
+                    if twinOffUnequips then
+                        local twinOffName = twinName:gsub("^Weapon 1", "Weapon 2")
+                        local tOff = b.itemsTab.slots[twinOffName]
+                        if tOff and tOff.selItemId and tOff.selItemId ~= 0 then
+                            prevOffId = tOff.selItemId
+                            tmpOffSlot = tOff
+                            tOff.selItemId = 0
+                        end
+                    end
+                end
+            end
+        end
+
+        if isBuffItem and slotObj then
+            slotObj.active = true
+            if curItem and not prevActive then
+                local bOutAct, bEnvAct = run_calc_with_env(b, {}, useFull, false)
+                if bOutAct then
+                    effBaseOut = bOutAct
+                    effBaseMetrics = extract_output_metrics(bOutAct, bEnvAct or false)
+                end
+            end
+        end
+        newOut, swapEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = item }, useFull, false)
+    end)
+
+    -- Unconditionally restore any temporary state
+    if isBuffItem and slotObj then
+        slotObj.active = prevActive
+    end
+    if tmpSwapSlot then
+        tmpSwapSlot.selItemId = prevSwapId
+    end
+    if tmpOffSlot then
+        tmpOffSlot.selItemId = prevOffId
+    end
+    if tmpItemId then
+        b.itemsTab.items[tmpItemId] = nil
+    end
+    if not okCalc then
+        error(errCalc)
+    end
+
     local newMetrics = extract_output_metrics(newOut, swapEnv or false)
 
+    -- P0-4: Boss evaluation respects weapon sets & skips non-mirrored cross-set dilution!
     local bossDelta, bossPct = nil, nil
     if bossBaseDps and bossIdx then
-        local bossRepSlot = resolve_boss_rep_slot(b, slotName, bossIdx)
-        local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = item })
-        if bEval then
-            bossDelta = round_n(bEval.dps - bossBaseDps, 1)
-            bossPct = compute_pct_delta(bossBaseDps, bEval.dps)
+        local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, bossIdx)
+        if shouldEvalBoss and bossRepSlot then
+            local bEval = nil
+            local okB = pcall(function()
+                if isBuffItem and slotObj then slotObj.active = true end
+                bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = item })
+            end)
+            if isBuffItem and slotObj then slotObj.active = prevActive end
+            if okB and bEval then
+                local baseBossForDelta = bossBaseDps
+                if isBuffItem and curItem and not prevActive then
+                    local okBA, bActBase = pcall(function()
+                        slotObj.active = true
+                        return eval_boss_skill(b, {})
+                    end)
+                    slotObj.active = prevActive
+                    if okBA and bActBase and bActBase.dps then
+                        baseBossForDelta = bActBase.dps
+                    end
+                end
+                bossDelta = round_n(bEval.dps - baseBossForDelta, 1)
+                bossPct = compute_pct_delta(baseBossForDelta, bEval.dps)
+            end
         end
     end
 
-    local dpsDelta = round_n(newMetrics.combinedDps - baseMetrics.combinedDps, 1)
-    local dpsPct = compute_pct_delta(baseMetrics.combinedDps, newMetrics.combinedDps)
-    local ehpDelta = round_n(newMetrics.totalEhp - baseMetrics.totalEhp, 1)
-    local ehpPct = compute_pct_delta(baseMetrics.totalEhp, newMetrics.totalEhp)
-    local worstDelta = newMetrics.worstMaxHit - baseMetrics.worstMaxHit
-    local worstPct = compute_pct_delta(baseMetrics.worstMaxHit, newMetrics.worstMaxHit)
+    -- P0-3: Diff effective_primary_dps (FullDPS when useFull, else CombinedDPS / TotalDotDPS / AvgHit)
+    local basePrimaryDps = effective_primary_dps(effBaseMetrics, useFull)
+    local newPrimaryDps = effective_primary_dps(newMetrics, useFull)
+    local dpsDelta = round_n(newPrimaryDps - basePrimaryDps, 1)
+    local dpsPct = compute_pct_delta(basePrimaryDps, newPrimaryDps)
 
-    local verdict, composite = grade_delta(dpsPct, bossPct, ehpPct, worstPct, slotName)
-    local warnings = collect_swap_warnings(b, item, slotName, ARC_BRIDGE.state.calcBase, newOut, baseMetrics, newMetrics, swapEnv)
+    local worstDelta = newMetrics.worstMaxHit - effBaseMetrics.worstMaxHit
+    local worstPct = compute_pct_delta(effBaseMetrics.worstMaxHit, newMetrics.worstMaxHit)
+
+    -- P0-2: Guard TotalEHP = math.huge (>= 1e8 raw) with finite worstMaxHit + life + es pool fallback
+    local rawBaseEhp = effBaseOut and effBaseOut.TotalEHP
+    local rawNewEhp = newOut and newOut.TotalEHP
+    local ehpDelta = round_n(newMetrics.totalEhp - effBaseMetrics.totalEhp, 1)
+    local ehpPct = compute_pct_delta(effBaseMetrics.totalEhp, newMetrics.totalEhp)
+    local effEhpFallbackPct = nil
+    if is_infinite_ehp(rawBaseEhp, effBaseMetrics.totalEhp) or is_infinite_ehp(rawNewEhp, newMetrics.totalEhp) then
+        local basePool = math.max(1, (effBaseMetrics.life or 0) + (effBaseMetrics.energyShield or 0))
+        local newPool = math.max(1, (newMetrics.life or 0) + (newMetrics.energyShield or 0))
+        local poolPct = compute_pct_delta(basePool, newPool)
+        local finiteWorstPct = (effBaseMetrics.worstMaxHit < 1e8 and newMetrics.worstMaxHit < 1e8)
+            and worstPct or poolPct
+        effEhpFallbackPct = round_n((finiteWorstPct * 0.6) + (poolPct * 0.4), 2)
+        ehpPct = effEhpFallbackPct
+        ehpDelta = round_n(newPool - basePool, 1)
+    end
+
+    local warnings, flags = collect_swap_warnings(
+        b, item, slotName, effBaseOut, newOut, effBaseMetrics, newMetrics, swapEnv, unparsedCnt, basePrimaryDps, newPrimaryDps
+    )
+
+    local itemType = item.type or (item.base and item.base.type) or ""
+    local moveSpeedDeltaPct = round_n((newMetrics.moveSpeedPct or 0) - (effBaseMetrics.moveSpeedPct or 0), 1)
+    flags.isDefensiveOffhand = (itemType == "Shield" or itemType == "Buckler" or itemType == "Focus")
+    flags.isBoots = (slotName == "Boots")
+    flags.moveSpeedDeltaPct = moveSpeedDeltaPct
+    flags.effEhpFallbackPct = effEhpFallbackPct
+
+    local verdict, composite, tradeoffWarning = grade_delta(dpsPct, bossPct, ehpPct, worstPct, slotName, flags)
+    if tradeoffWarning then
+        warnings[#warnings + 1] = tradeoffWarning
+    end
+
+    -- P1-1: Flask & Charm active-buff / recovery-utility verdicts & notes
+    if isBuffItem then
+        table.insert(warnings, 1, "Active buff effect (while triggered/active)")
+        if verdict ~= "BLOCKED" then
+            local hasStatDelta = (math.abs(dpsPct) >= 0.1)
+                or (math.abs(ehpPct) >= 0.1)
+                or (math.abs(worstPct) >= 0.1)
+                or (newMetrics.fireRes ~= effBaseMetrics.fireRes)
+                or (newMetrics.coldRes ~= effBaseMetrics.coldRes)
+                or (newMetrics.lightRes ~= effBaseMetrics.lightRes)
+                or (newMetrics.chaosRes ~= effBaseMetrics.chaosRes)
+            if hasStatDelta then
+                if verdict ~= "DOWNGRADE" then
+                    verdict = "ACTIVE_BUFF"
+                end
+            elseif item.type == "Flask" and item.flaskData then
+                local newRec = safe_num(item.flaskData.lifeTotal, 0) + safe_num(item.flaskData.manaTotal, 0)
+                local newUses = safe_num(item.flaskData.chargesMax, 0) / math.max(1, safe_num(item.flaskData.chargesUsed, 1))
+                if curItem and curItem.flaskData then
+                    local baseRec = safe_num(curItem.flaskData.lifeTotal, 0) + safe_num(curItem.flaskData.manaTotal, 0)
+                    local baseUses = safe_num(curItem.flaskData.chargesMax, 0) / math.max(1, safe_num(curItem.flaskData.chargesUsed, 1))
+                    local recPct = compute_pct_delta(baseRec, newRec)
+                    warnings[#warnings + 1] = string.format(
+                        "Recovery: %d → %d (%+.0f%%) · Uses: %.1f → %.1f",
+                        math.floor(baseRec + 0.5), math.floor(newRec + 0.5), recPct, baseUses, newUses
+                    )
+                    if recPct <= -15.0 then
+                        verdict = "DOWNGRADE"
+                        composite = round_n(math.min(composite, recPct * 0.5), 2)
+                    else
+                        verdict = "UTILITY"
+                        composite = round_n(math.max(composite, recPct * 0.5 + (newUses - baseUses) * 3.0), 2)
+                    end
+                else
+                    warnings[#warnings + 1] = string.format(
+                        "Recovery: %d · Uses: %.1f",
+                        math.floor(newRec + 0.5), newUses
+                    )
+                    verdict = "UTILITY"
+                end
+            elseif item.type == "Charm" and item.charmData then
+                local newDur = safe_num(item.charmData.duration, 0)
+                local newUses = safe_num(item.charmData.chargesMax, 0) / math.max(1, safe_num(item.charmData.chargesUsed, 1))
+                if curItem and curItem.charmData then
+                    local baseDur = safe_num(curItem.charmData.duration, 0)
+                    local baseUses = safe_num(curItem.charmData.chargesMax, 0) / math.max(1, safe_num(curItem.charmData.chargesUsed, 1))
+                    warnings[#warnings + 1] = string.format(
+                        "Duration: %.1fs → %.1fs · Uses: %.1f → %.1f",
+                        baseDur, newDur, baseUses, newUses
+                    )
+                end
+                verdict = "UTILITY"
+            else
+                verdict = "UTILITY"
+            end
+        end
+    end
+
+    local manaDelta = safe_i64((newMetrics.mana or 0) - (effBaseMetrics.mana or 0))
+    local blockChanceDelta = round_n((newMetrics.blockChance or 0) - (effBaseMetrics.blockChance or 0), 1)
+    local spiritUnreservedDelta = safe_i64(
+        (newMetrics.spiritUnreservedStrict or newMetrics.spiritUnreserved or 0)
+        - (effBaseMetrics.spiritUnreservedStrict or effBaseMetrics.spiritUnreserved or 0)
+    )
+    local manaSustainNetDelta = round_n(
+        (newMetrics.manaSustainNet or newMetrics.manaNetPerSec or 0)
+        - (effBaseMetrics.manaSustainNet or effBaseMetrics.manaNetPerSec or 0),
+        1
+    )
 
     return {
         slotName = slotName,
@@ -2374,29 +3255,52 @@ local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bo
         worstMaxHitDelta = worstDelta,
         worstMaxHitPct = worstPct,
         newWorstMaxHitType = newMetrics.worstMaxHitType,
-        lifeDelta = newMetrics.life - baseMetrics.life,
-        esDelta = newMetrics.energyShield - baseMetrics.energyShield,
-        armourDelta = newMetrics.armour - baseMetrics.armour,
-        evasionDelta = newMetrics.evasion - baseMetrics.evasion,
-        evadeChanceDelta = round_n(newMetrics.evadeChance - baseMetrics.evadeChance, 1),
-        deflectChanceDelta = round_n(newMetrics.deflectChance - baseMetrics.deflectChance, 1),
-        fireResDelta = newMetrics.fireRes - baseMetrics.fireRes,
-        coldResDelta = newMetrics.coldRes - baseMetrics.coldRes,
-        lightResDelta = newMetrics.lightRes - baseMetrics.lightRes,
-        chaosResDelta = newMetrics.chaosRes - baseMetrics.chaosRes,
-        spiritDelta = newMetrics.spirit - baseMetrics.spirit,
-        moveSpeedDeltaPct = round_n(newMetrics.moveSpeedPct - baseMetrics.moveSpeedPct, 1),
-        lifeLeechDelta = round_n(newMetrics.lifeLeechRate - baseMetrics.lifeLeechRate, 1),
-        manaLeechDelta = round_n(newMetrics.manaLeechRate - baseMetrics.manaLeechRate, 1),
-        strDelta = newMetrics.str - baseMetrics.str,
-        dexDelta = newMetrics.dex - baseMetrics.dex,
-        intDelta = newMetrics.intel - baseMetrics.intel,
+        lifeDelta = newMetrics.life - effBaseMetrics.life,
+        esDelta = newMetrics.energyShield - effBaseMetrics.energyShield,
+        manaDelta = manaDelta,
+        armourDelta = newMetrics.armour - effBaseMetrics.armour,
+        evasionDelta = newMetrics.evasion - effBaseMetrics.evasion,
+        evadeChanceDelta = round_n(newMetrics.evadeChance - effBaseMetrics.evadeChance, 1),
+        deflectChanceDelta = round_n(newMetrics.deflectChance - effBaseMetrics.deflectChance, 1),
+        blockChanceDelta = blockChanceDelta,
+        fireResDelta = newMetrics.fireRes - effBaseMetrics.fireRes,
+        coldResDelta = newMetrics.coldRes - effBaseMetrics.coldRes,
+        lightResDelta = newMetrics.lightRes - effBaseMetrics.lightRes,
+        chaosResDelta = newMetrics.chaosRes - effBaseMetrics.chaosRes,
+        spiritDelta = newMetrics.spirit - effBaseMetrics.spirit,
+        spiritUnreservedDelta = spiritUnreservedDelta,
+        manaSustainNetDelta = manaSustainNetDelta,
+        moveSpeedDeltaPct = moveSpeedDeltaPct,
+        lifeLeechDelta = round_n(newMetrics.lifeLeechRate - effBaseMetrics.lifeLeechRate, 1),
+        manaLeechDelta = round_n(newMetrics.manaLeechRate - effBaseMetrics.manaLeechRate, 1),
+        strDelta = newMetrics.str - effBaseMetrics.str,
+        dexDelta = newMetrics.dex - effBaseMetrics.dex,
+        intDelta = newMetrics.intel - effBaseMetrics.intel,
+        hasLevelBlocker = (flags.hasLevelBlocker == true),
+        hasAttrBlocker = (flags.hasAttrBlocker == true),
+        hasSpiritBlocker = (flags.hasSpiritBlocker == true),
+        breaksResistCap = (flags.breaksResistCap == true),
+        unequipsOffhand = (flags.unequipsOffhand == true),
+        disablesMainSkill = (flags.disablesMainSkill == true),
+        unparsedModCount = safe_u32(unparsedCnt or 0),
+        isBuffItem = (isBuffItem == true),
         warnings = warnings,
         afterMetrics = newMetrics,
     }
 end
 
-local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, mode)
+local function is_better_slot_eval(cand, best)
+    if not best then return true end
+    local cBlocked = (cand.verdict == "BLOCKED")
+    local bBlocked = (best.verdict == "BLOCKED")
+    if cBlocked ~= bBlocked then return not cBlocked end
+    local cRes = (cand.breaksResistCap == true)
+    local bRes = (best.breaksResistCap == true)
+    if cRes ~= bRes then return not cRes end
+    return (cand.compositeScore or -1e9) > (best.compositeScore or -1e9)
+end
+
+local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, mode, unparsedCnt)
     -- Gate #3 M3: Mirrored items can NEVER be socketed, Artificer'd, or Quality-upgraded!
     if candItem.mirrored then return nil end
 
@@ -2417,9 +3321,14 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     local candFilled = #candRunes
 
     local targetSockets = candSockets
-    -- Gate #3 M3: Corrupted AND Sanctified items cannot have Artificer's Orbs add new sockets
+    -- P1-3: NEVER invent a phantom socket when eqSockets == 0! Only match eqSockets (if > 0),
+    -- otherwise fill only existing empty sockets already present on candItem (candSockets > candFilled).
     if maxNat > 0 and not candItem.corrupted and not candItem.sanctified then
-        targetSockets = math.max(candSockets, math.min(maxNat, math.max(eqSockets, 1)))
+        if eqSockets > 0 then
+            targetSockets = math.max(candSockets, math.min(maxNat, eqSockets))
+        else
+            targetSockets = candSockets
+        end
     end
     -- M4 fix: Do not wipe uninferred existing (rune) lines if Item.lua couldn't reverse-map them into item.runes!
     local canSimSockets = (maxNat > 0) and (targetSockets > candFilled) and not (candFilled == 0 and #(candItem.runeModLines or {}) > 0)
@@ -2446,12 +3355,15 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
 
     local addedRunes = {}
     local finalSockets = candSockets
+    local maxAddedRuneLvl = 0
 
     if canSimSockets then
-        -- Fast Fair-Compare: test regular Runes + Soul Cores on socket 1, then top 6 runners-up on socket 2+
-        local applicable = list_applicable_runes(b, candItem, safe_u32(b.characterLevel or 1), true)
+        local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
+        -- Fast Fair-Compare: test regular Runes + eligible Soul Cores on socket 1, then top 6 runners-up on socket 2+
+        local applicable = list_applicable_runes(b, candItem, safe_u32(b.characterLevel or 1), true, eqUsesSoulCore)
         if #applicable > 0 then
             local wDps, wEhp, wMax = mode_weights_lua(mode)
+            local baseDpsVal = effective_primary_dps(baseMetrics, useFull)
             simItem.itemSocketCount = targetSockets
             finalSockets = targetSockets
 
@@ -2484,13 +3396,22 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
                         end)
                         if okU then
                             local okC, out = pcall(function()
-                                return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = simItem }, false)
+                                return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = simItem }, useFull)
                             end)
                             if okC and out then
                                 local nm = extract_output_metrics(out, false)
-                                local dPct = compute_pct_delta(baseMetrics.combinedDps, nm.combinedDps)
-                                local ePct = compute_pct_delta(baseMetrics.totalEhp, nm.totalEhp)
+                                local dPct = compute_pct_delta(baseDpsVal, effective_primary_dps(nm, useFull))
                                 local wPct = compute_pct_delta(baseMetrics.worstMaxHit, nm.worstMaxHit)
+                                local ePct = compute_pct_delta(baseMetrics.totalEhp, nm.totalEhp)
+                                local rawBaseEhp = ARC_BRIDGE.state.calcBase and ARC_BRIDGE.state.calcBase.TotalEHP
+                                if is_infinite_ehp(rawBaseEhp, baseMetrics.totalEhp) or is_infinite_ehp(out.TotalEHP, nm.totalEhp) then
+                                    local basePool = math.max(1, (baseMetrics.life or 0) + (baseMetrics.energyShield or 0))
+                                    local newPool = math.max(1, (nm.life or 0) + (nm.energyShield or 0))
+                                    local poolPct = compute_pct_delta(basePool, newPool)
+                                    local finiteWorstPct = (baseMetrics.worstMaxHit < 1e8 and nm.worstMaxHit < 1e8)
+                                        and wPct or poolPct
+                                    ePct = round_n((finiteWorstPct * 0.6) + (poolPct * 0.4), 2)
+                                end
                                 local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMax)
                                 scored[#scored + 1] = { rune = r, score = sc }
                             end
@@ -2503,6 +3424,9 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
                     curRunes[idx] = best.rune.name
                     usedLimitCounts[best.rune.limitKey] = (usedLimitCounts[best.rune.limitKey] or 0) + 1
                     addedRunes[#addedRunes + 1] = best.rune.name
+                    if (best.rune.levelReq or 0) > maxAddedRuneLvl then
+                        maxAddedRuneLvl = best.rune.levelReq
+                    end
                     -- Narrow subsequent sockets to top 6 candidates PLUS up to 3 top unlimited runes so
                     -- a limit=1 AncientAugment top-6 never starves Socket 2!
                     if fillStep == 1 and #scored > 6 then
@@ -2534,8 +3458,13 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
 
     if #addedRunes == 0 and addedQuality <= 0 then return nil end
     simItem:BuildModList()
+    -- P1-3: Propagate highest added rune level requirement onto simItem.requirements.level
+    if maxAddedRuneLvl > 0 then
+        simItem.requirements = simItem.requirements or {}
+        simItem.requirements.level = math.max(safe_u32(simItem.requirements.level), maxAddedRuneLvl)
+    end
 
-    local delta = evaluate_item_in_slot(b, simItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx)
+    local delta = evaluate_item_in_slot(b, simItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, unparsedCnt)
     return {
         slotName = slotName,
         simulatedSockets = finalSockets,
@@ -2587,16 +3516,21 @@ function ARC_BRIDGE.compare_item(req)
     local bestEval = nil
 
     for _, slotName in ipairs(candidateSlots) do
-        local evalEntry = evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bossBaseDps, bossIdx)
+        local evalEntry = evaluate_item_in_slot(
+            b, item, slotName, useFull, baseMetrics, bossBaseDps, bossIdx, parsedInfo.unparsedModCount
+        )
         evaluations[#evaluations + 1] = evalEntry
-        if not bestEval or evalEntry.compositeScore > bestEval.compositeScore then
+        if is_better_slot_eval(evalEntry, bestEval) then
             bestEval = evalEntry
         end
     end
 
     local fairCompare = nil
     if req.simulateFairSockets == true and bestEval then
-        local okF, fc = pcall(simulate_fair_sockets, b, rawText, item, bestEval.slotName, useFull, baseMetrics, bossBaseDps, bossIdx)
+        local okF, fc = pcall(
+            simulate_fair_sockets, b, rawText, item, bestEval.slotName, useFull,
+            baseMetrics, bossBaseDps, bossIdx, nil, parsedInfo.unparsedModCount
+        )
         if okF and fc then
             fairCompare = fc
         end
@@ -2684,26 +3618,19 @@ function ARC_BRIDGE.compare_items_batch(req)
                     local bestEval = nil
                     local bestGain = -1e9
                     for _, sName in ipairs(candSlots) do
-                        -- L4 fix: reject duplicate limit=1 Unique ring already equipped in another ring slot
-                        local dupBlocked = false
-                        if (item.rarity == "UNIQUE" or item.rarity == "RELIC") and (item.limit or 0) == 1 and item.type == "Ring" then
-                            local itTitle = (item.title or item.name or ""):lower()
-                            for _, otherRing in ipairs({ "Ring 1", "Ring 2", "Ring 3" }) do
-                                if otherRing ~= sName then
-                                    local os = b.itemsTab.slots[otherRing]
-                                    local oi = os and os.selItemId and b.itemsTab.items[os.selItemId]
-                                    if oi and (oi.title or oi.name or ""):lower() == itTitle then
-                                        dupBlocked = true
-                                        break
-                                    end
-                                end
-                            end
-                        end
-                        if not dupBlocked then
-                            local okEv, ev = pcall(evaluate_item_in_slot, b, item, sName, useFull, baseMetrics, bossBaseDps, bossIdx)
+                        -- Reject duplicate limit=1 Unique across Ring / Jewel / etc. sibling slots
+                        local dupSlot = find_duplicate_limit1_slot(b, item, sName)
+                        if not dupSlot then
+                            local okEv, ev = pcall(
+                                evaluate_item_in_slot, b, item, sName, useFull,
+                                baseMetrics, bossBaseDps, bossIdx, parsedInfo.unparsedModCount
+                            )
                             if okEv and ev then
                                 local g = compute_mode_gain_pct(ev, mode)
-                                if g > bestGain then
+                                if not bestEval
+                                    or ((ev.verdict ~= "BLOCKED") and (bestEval.verdict == "BLOCKED"))
+                                    or ((ev.verdict == "BLOCKED") == (bestEval.verdict == "BLOCKED") and g > bestGain)
+                                then
                                     bestGain = g
                                     bestEval = ev
                                 end
@@ -2726,7 +3653,10 @@ function ARC_BRIDGE.compare_items_batch(req)
                         local finalDelta = bestEval
                         local finalGain = bestGain
                         if simFair then
-                            local okF, fc = pcall(simulate_fair_sockets, b, rawText, item, bestEval.slotName, useFull, baseMetrics, bossBaseDps, bossIdx, mode)
+                            local okF, fc = pcall(
+                                simulate_fair_sockets, b, rawText, item, bestEval.slotName, useFull,
+                                baseMetrics, bossBaseDps, bossIdx, mode, parsedInfo.unparsedModCount
+                            )
                             if okF and fc and fc.delta then
                                 local fg = compute_mode_gain_pct(fc.delta, mode)
                                 -- Gate #3 M3: only attach fairCompare when fair-socketed runes actually improved the item!
@@ -2905,6 +3835,7 @@ function ARC_BRIDGE.import_pob_xml(req)
         end
     end
 
+    ARC_BRIDGE.state.mirroredSwapSlots = false
     ARC_BRIDGE.state.clearSkillIndex = b.mainSocketGroup or 1
     ARC_BRIDGE.state.bossSkillIndex = nil
     refresh_warm_calculators()
@@ -2965,8 +3896,9 @@ function ARC_BRIDGE.import_pob_xml(req)
             }
         end
         local wSet = 0
-        if sg.set1 == true and sg.set2 == false then wSet = 1
-        elseif sg.set1 == false and sg.set2 == true then wSet = 2 end
+        if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
+        elseif sg.set1 == false and sg.set2 == true and sg.set3 ~= true then wSet = 2
+        elseif sg.set1 == false and sg.set2 == false and sg.set3 == true then wSet = 3 end
         skillSummaries[#skillSummaries + 1] = {
             index = idx,
             label = sg.label or "",
@@ -3166,6 +4098,10 @@ function ARC_BRIDGE.inspect_pob_tree(req)
             ["mace strike"] = true,
             ["quarterstaff strike"] = true,
             ["spear stab"] = true,
+            ["spear throw"] = true,
+            ["sword slash"] = true,
+            ["dagger stab"] = true,
+            ["grenade"] = true,
             ["unarmed strike"] = true,
         }
 
@@ -3192,9 +4128,11 @@ function ARC_BRIDGE.inspect_pob_tree(req)
             if #gems > 0 and not isTrivialDefault then
                 local s1 = (tostring(sa.set1 or "true") ~= "false")
                 local s2 = (tostring(sa.set2 or "true") ~= "false")
+                local s3 = (tostring(sa.set3 or "false") == "true")
                 local wSet = 0
-                if s1 and not s2 then wSet = 1
-                elseif not s1 and s2 then wSet = 2 end
+                if s1 and not s2 and not s3 then wSet = 1
+                elseif not s1 and s2 and not s3 then wSet = 2
+                elseif not s1 and not s2 and s3 then wSet = 3 end
                 targetSkills[#targetSkills + 1] = {
                     index = #targetSkills + 1,
                     label = opt_str(sa.label) or "",
@@ -3232,7 +4170,7 @@ function ARC_BRIDGE.export_pob_xml(encodeShareCode)
     if not b or not b.savers then
         return { error = "Active PoB2 build state is not initialized" }
     end
-    local xmlText = b:SaveDB("ARC Overdrive Live")
+    local xmlText = b:SaveDB("Omen Live")
     if not xmlText then
         return { error = "Failed to serialize PoB2 XML" }
     end
@@ -3288,22 +4226,28 @@ local CATEGORY_DEFAULT_BASE = {
     ["1HMace"] = "Wooden Club",
     ["2HMace"] = "Felled Greatclub",
     ["1HSword"] = "Shortsword",
-    ["2HSword"] = "Broad Greatsword",
+    ["2HSword"] = "Corroded Longsword",
     ["1HAxe"] = "Dull Hatchet",
     ["2HAxe"] = "Splitting Greataxe",
     ["Dagger"] = "Glass Shank",
     ["Claw"] = "Forked Claw",
+    ["Talisman"] = "Changeling Talisman",
+    ["Trap"] = "Basket Trap",
     ["Shield"] = "Splintered Tower Shield",
     ["Focus"] = "Twig Focus",
     ["Quiver"] = "Broadhead Quiver",
     ["Buckler"] = "Leather Buckler",
+    ["Jewel"] = "Ruby",
+    ["Charm"] = "Thawing Charm",
+    ["LifeFlask"] = "Lesser Life Flask",
+    ["ManaFlask"] = "Lesser Mana Flask",
     ["1HWeapon"] = "Wooden Club",
     ["2HWeapon"] = "Intricate Crossbow",
 }
 
 local CATEGORY_BASELIST_KEY = {
-    ["Helmet"] = "Helmet",
-    ["Chest"] = "Body Armour",
+    ["Helmet"] = "Helmet: Evasion/Energy Shield",
+    ["Chest"] = "Body Armour: Evasion/Energy Shield",
     ["Gloves"] = "Gloves: Evasion",
     ["Boots"] = "Boots: Evasion",
     ["Amulet"] = "Amulet",
@@ -3325,17 +4269,176 @@ local CATEGORY_BASELIST_KEY = {
     ["2HAxe"] = "Two Hand Axe",
     ["Dagger"] = "Dagger",
     ["Claw"] = "Claw",
-    ["Shield"] = "Shield",
+    ["Talisman"] = "Talisman",
+    ["Trap"] = "Trap",
+    ["Shield"] = "Shield: Armour",
     ["Focus"] = "Focus",
     ["Quiver"] = "Quiver",
-    ["Buckler"] = "Shield",
+    ["Buckler"] = "Shield: Evasion",
+    ["Jewel"] = "Jewel",
+    ["Charm"] = "Charm",
+    ["LifeFlask"] = "Flask: Life",
+    ["ManaFlask"] = "Flask: Mana",
     ["1HWeapon"] = "One Hand Mace",
     ["2HWeapon"] = "Crossbow",
 }
 
+local ARMOUR_DEFENCE_BASES = {
+    ["Helmet"] = {
+        ["Armour"] = "Rusted Greathelm",
+        ["Evasion"] = "Shabby Hood",
+        ["Energy Shield"] = "Twig Circlet",
+        ["Armour/Evasion"] = "Brimmed Helm",
+        ["Armour/Energy Shield"] = "Iron Crown",
+        ["Evasion/Energy Shield"] = "Hewn Mask",
+    },
+    ["Chest"] = {
+        ["Armour"] = "Rusted Cuirass",
+        ["Evasion"] = "Leather Vest",
+        ["Energy Shield"] = "Tattered Robe",
+        ["Armour/Evasion"] = "Chain Mail",
+        ["Armour/Energy Shield"] = "Pilgrim Vestments",
+        ["Evasion/Energy Shield"] = "Hermit Garb",
+    },
+    ["Gloves"] = {
+        ["Armour"] = "Stocky Mitts",
+        ["Evasion"] = "Suede Bracers",
+        ["Energy Shield"] = "Torn Gloves",
+        ["Armour/Evasion"] = "Ringmail Gauntlets",
+        ["Armour/Energy Shield"] = "Rope Cuffs",
+        ["Evasion/Energy Shield"] = "Gauze Wraps",
+    },
+    ["Boots"] = {
+        ["Armour"] = "Rough Greaves",
+        ["Evasion"] = "Rawhide Boots",
+        ["Energy Shield"] = "Straw Sandals",
+        ["Armour/Evasion"] = "Mail Sabatons",
+        ["Armour/Energy Shield"] = "Padded Leggings",
+        ["Evasion/Energy Shield"] = "Frayed Shoes",
+    },
+}
+
+local function infer_armour_defence_subtype(b)
+    local out = ARC_BRIDGE.state.calcBase or (b and b.calcsTab and b.calcsTab.mainOutput) or {}
+    local arm = math.max(0, safe_num(out.Armour, 0))
+    local ev = math.max(0, safe_num(out.Evasion, 0))
+    local es = math.max(0, safe_num(out.EnergyShield, 0))
+    local str = math.max(0, safe_num(out.Str, 0))
+    local dex = math.max(0, safe_num(out.Dex, 0))
+    local intel = math.max(0, safe_num(out.Int, 0))
+
+    local defSum = arm + ev + es
+    local attrSum = str + dex + intel
+    local sW, dW, iW = 0, 0, 0
+    if defSum > 10 then
+        sW = sW + (arm / defSum) * 0.65
+        dW = dW + (ev / defSum) * 0.65
+        iW = iW + (es / defSum) * 0.65
+        if attrSum > 0 then
+            sW = sW + (str / attrSum) * 0.35
+            dW = dW + (dex / attrSum) * 0.35
+            iW = iW + (intel / attrSum) * 0.35
+        end
+    elseif attrSum > 0 then
+        sW = str / attrSum
+        dW = dex / attrSum
+        iW = intel / attrSum
+    else
+        local cls = (b and b.spec and b.spec.curClassName) or ""
+        if cls == "Warrior" then return "Armour"
+        elseif cls == "Ranger" or cls == "Huntress" then return "Evasion"
+        elseif cls == "Witch" or cls == "Sorceress" then return "Energy Shield"
+        elseif cls == "Mercenary" or cls == "Duelist" then return "Armour/Evasion"
+        elseif cls == "Druid" then return "Armour/Energy Shield"
+        elseif cls == "Monk" or cls == "Shadow" then return "Evasion/Energy Shield"
+        end
+        return "Armour/Evasion"
+    end
+
+    local ranked = {
+        { k = "Armour", w = sW },
+        { k = "Evasion", w = dW },
+        { k = "Energy Shield", w = iW },
+    }
+    table.sort(ranked, function(a, c) return a.w > c.w end)
+    local top1, top2 = ranked[1], ranked[2]
+    if top2.w >= 0.28 and top1.w > 0 and (top2.w / top1.w) >= 0.60 then
+        local pair = { [top1.k] = true, [top2.k] = true }
+        if pair["Armour"] and pair["Evasion"] then return "Armour/Evasion" end
+        if pair["Armour"] and pair["Energy Shield"] then return "Armour/Energy Shield" end
+        if pair["Evasion"] and pair["Energy Shield"] then return "Evasion/Energy Shield" end
+    end
+    return top1.k
+end
+
+local function infer_default_weapon1_category(b)
+    -- 1. Check active clear skill's weaponTypes / gem tags first
+    local clearIdx = ARC_BRIDGE.state.clearSkillIndex or (b and b.mainSocketGroup) or 1
+    local sg = b and b.skillsTab and b.skillsTab.socketGroupList and b.skillsTab.socketGroupList[clearIdx]
+    local g1 = sg and sg.gemList and sg.gemList[1]
+    local ge = g1 and ((g1.gemData and g1.gemData.grantedEffect) or (g1.skillId and b.data and b.data.skills and b.data.skills[g1.skillId]))
+    local tags = g1 and g1.gemData and g1.gemData.tags or {}
+    if ge and type(ge.weaponTypes) == "table" then
+        local wtList = {}
+        for wt, ok in pairs(ge.weaponTypes) do
+            if ok then wtList[#wtList + 1] = wt end
+        end
+        if #wtList == 1 then
+            local only = wtList[1]
+            if only == "Crossbow" then return "Crossbow", "weapon.crossbow"
+            elseif only == "Bow" then return "Bow", "weapon.bow"
+            elseif only == "Staff" or only == "Warstaff" then return "Quarterstaff", "weapon.warstaff"
+            elseif only == "Spear" then return "Spear", "weapon.spear"
+            elseif only == "Talisman" then return "Talisman", "weapon.talisman"
+            elseif only == "Trap" then return "Trap", "weapon.trap"
+            elseif only == "Flail" then return "Flail", "weapon.flail"
+            elseif only == "Dagger" then return "Dagger", "weapon.dagger"
+            elseif only == "Claw" then return "Claw", "weapon.claw"
+            elseif only == "Two Hand Mace" then return "2HMace", "weapon.twomace"
+            elseif only == "One Hand Mace" then return "1HMace", "weapon.onemace"
+            elseif only == "Two Hand Sword" then return "2HSword", "weapon.twosword"
+            elseif only == "One Hand Sword" then return "1HSword", "weapon.onesword"
+            elseif only == "Two Hand Axe" then return "2HAxe", "weapon.twoaxe"
+            elseif only == "One Hand Axe" then return "1HAxe", "weapon.oneaxe"
+            end
+        end
+    end
+    if tags.crossbow then return "Crossbow", "weapon.crossbow"
+    elseif tags.bow then return "Bow", "weapon.bow"
+    elseif tags.spear then return "Spear", "weapon.spear"
+    elseif tags.trap then return "Trap", "weapon.trap"
+    elseif tags.shapeshift or tags.talisman then return "Talisman", "weapon.talisman"
+    end
+
+    -- 2. Infer by PoE 2 1.0 character class
+    local cls = (b and b.spec and b.spec.curClassName) or ""
+    if cls == "Ranger" then return "Bow", "weapon.bow"
+    elseif cls == "Sorceress" then return "Wand", "weapon.wand"
+    elseif cls == "Witch" then
+        if tags.minion then return "Sceptre", "weapon.sceptre" end
+        return "Wand", "weapon.wand"
+    elseif cls == "Monk" then return "Quarterstaff", "weapon.warstaff"
+    elseif cls == "Warrior" then return "2HMace", "weapon.twomace"
+    elseif cls == "Huntress" then return "Spear", "weapon.spear"
+    elseif cls == "Druid" then return "Talisman", "weapon.talisman"
+    elseif cls == "Duelist" then return "1HSword", "weapon.onesword"
+    elseif cls == "Shadow" then return "Dagger", "weapon.dagger"
+    elseif cls == "Mercenary" then return "Crossbow", "weapon.crossbow"
+    end
+    return "1HWeapon", "weapon.one"
+end
+
 local function resolve_blank_base(b, category, curItem)
     if curItem and curItem.baseName and curItem.baseName ~= "" then
         return curItem.baseName
+    end
+    -- For empty Armour slots, select a class/defence-appropriate blank base instead of always Evasion!
+    if ARMOUR_DEFENCE_BASES[category] then
+        local sub = infer_armour_defence_subtype(b)
+        local defBase = ARMOUR_DEFENCE_BASES[category][sub]
+        if defBase and b.data and b.data.itemBasesByName and b.data.itemBasesByName[defBase] then
+            return defBase
+        end
     end
     local mapped = CATEGORY_DEFAULT_BASE[category]
     if mapped and b.data and b.data.itemBasesByName and b.data.itemBasesByName[mapped] then
@@ -3532,16 +4635,20 @@ function ARC_BRIDGE.compute_slot_weights(req)
     local tradeHelpers = get_trade_helpers()
     local tradeApiCat, inferredCat = tradeHelpers.getTradeCategory(slotName, curItem)
 
-    -- Honor caller's explicit itemCategory override; for empty Weapon 2, infer natural offhand from Weapon 1 (C6!)
+    -- Honor caller's explicit itemCategory override; for empty Weapon 1/2 infer class/skill/offhand archetype cleanly!
     local category = opt_str(req.itemCategory) or inferredCat
-    if slotName == "Weapon 2" and curItem == nil and opt_str(req.itemCategory) == nil then
-        local wep1Slot = b.itemsTab.slots["Weapon 1"]
+    local baseSlotForCat = slotName:gsub(" Swap$", ""):gsub(" Set 3$", "")
+    if baseSlotForCat == "Weapon 1" and curItem == nil and opt_str(req.itemCategory) == nil then
+        category, tradeApiCat = infer_default_weapon1_category(b)
+    elseif baseSlotForCat == "Weapon 2" and curItem == nil and opt_str(req.itemCategory) == nil then
+        local wep1SlotName = slotName:gsub("^Weapon 2", "Weapon 1")
+        local wep1Slot = b.itemsTab.slots[wep1SlotName]
         local wep1 = wep1Slot and wep1Slot.selItemId and b.itemsTab.items[wep1Slot.selItemId]
         local w1Type = wep1 and wep1.type or ""
         if w1Type == "Bow" then
             category = "Quiver"
             tradeApiCat = "armour.quiver"
-        elseif w1Type == "Wand" or w1Type == "Staff" then
+        elseif w1Type == "Wand" or (w1Type == "Staff" and (not wep1.base or wep1.base.subType ~= "Warstaff")) then
             category = "Focus"
             tradeApiCat = "armour.focus"
         elseif w1Type == "Talisman" then
@@ -3553,9 +4660,15 @@ function ARC_BRIDGE.compute_slot_weights(req)
         end
     end
     if not category then
-        if slotName == "Weapon 1" then category = "Crossbow"; tradeApiCat = "weapon.crossbow"
-        elseif slotName == "Weapon 2" then category = "Shield"; tradeApiCat = "armour.shield"
-        else return { error = "Unsupported slot for Trade 2 weights: " .. tostring(slotName) } end
+        if baseSlotForCat == "Weapon 1" then
+            category, tradeApiCat = infer_default_weapon1_category(b)
+        elseif baseSlotForCat == "Weapon 2" then
+            category = "Shield"; tradeApiCat = "armour.shield"
+        elseif slotName:find("^Charm") then
+            category = "Charm"; tradeApiCat = "flask"
+        else
+            return { error = "Unsupported slot for Trade 2 weights: " .. tostring(slotName) }
+        end
     end
 
     local baseName = resolve_blank_base(b, category, (opt_str(req.itemCategory) == nil) and curItem or nil)
@@ -3563,7 +4676,7 @@ function ARC_BRIDGE.compute_slot_weights(req)
         return { error = "No valid PoE 2 base item found for category '" .. tostring(category) .. "'" }
     end
 
-    local blankRaw = "Rarity: RARE\nARC Probe\n" .. baseName .. "\n"
+    local blankRaw = "Rarity: RARE\nOmen Probe\n" .. baseName .. "\n"
     local blankItem = new("Item"):Item(blankRaw)
     if not blankItem or not blankItem.base then
         return { error = "Failed to construct probe base item '" .. tostring(baseName) .. "'" }
@@ -3808,13 +4921,20 @@ function ARC_BRIDGE.simulate_uniques(req)
                     local worstPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
                     local bossPct = nil
                     if bossBaseDps and bossIdx then
-                        local bossRepSlot = resolve_boss_rep_slot(b, sName, bossIdx)
-                        local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = u.item })
-                        if bEval then
-                            bossPct = compute_pct_delta(bossBaseDps, bEval.dps)
+                        local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
+                        if shouldEvalBoss and bossRepSlot then
+                            local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = u.item })
+                            if bEval then
+                                bossPct = compute_pct_delta(bossBaseDps, bEval.dps)
+                            end
                         end
                     end
-                    local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName)
+                    local uType = u.item.type or (u.item.base and u.item.base.type) or ""
+                    local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
+                        isDefensiveOffhand = (uType == "Shield" or uType == "Buckler" or uType == "Focus"),
+                        isBoots = (sName == "Boots"),
+                        moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                    })
                     if score > bestScore then
                         bestScore = score
                         bestEntry = {
@@ -3895,7 +5015,7 @@ function ARC_BRIDGE.recommend_runes(req)
         if eqItem and eqItem.base and eqItem.raw then
             local maxNat = max_natural_sockets(b, eqItem)
             local eqSockets = safe_u32(eqItem.itemSocketCount)
-            if maxNat > 0 and (eqSockets > 0 or not eqItem.corrupted) then
+            if maxNat > 0 and not eqItem.mirrored and (eqSockets > 0 or (not eqItem.corrupted and not eqItem.sanctified)) then
                 local existingRunes = {}
                 -- C5 fix: seed character-wide limit counts across all OTHER slots + this item's existing runes!
                 local charLimitCounts = collect_equipped_augment_limits(b, sName)
@@ -3912,7 +5032,7 @@ function ARC_BRIDGE.recommend_runes(req)
                 local hasUninferredRunes = (filled == 0 and #(eqItem.runeModLines or {}) > 0)
                 if not hasUninferredRunes then
                     local isEmptySocket = (filled < eqSockets)
-                    local needsArtificer = (not isEmptySocket) and (not eqItem.corrupted) and (eqSockets < maxNat)
+                    local needsArtificer = (not isEmptySocket) and (not eqItem.corrupted) and (not eqItem.sanctified) and (not eqItem.mirrored) and (eqSockets < maxNat)
                     local replaceTargets = {}
 
                     if isEmptySocket then
@@ -3934,7 +5054,8 @@ function ARC_BRIDGE.recommend_runes(req)
                         end
                     end
 
-                    local applicable = list_applicable_runes(b, eqItem, charLvl, false)
+                    local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
+                    local applicable = list_applicable_runes(b, eqItem, charLvl, false, eqUsesSoulCore)
                     local okClone, simItem = pcall(function() return new("Item"):Item(eqItem.raw) end)
                     if okClone and simItem and simItem.base and #applicable > 0 and #replaceTargets > 0 then
                         local slotBest = {}
@@ -4000,17 +5121,19 @@ function ARC_BRIDGE.recommend_runes(req)
                                 seenBestRune[rec.runeName] = true
                                 taken = taken + 1
                                 if bossBaseDps and bossIdx then
-                                    local bossRepSlot = resolve_boss_rep_slot(b, sName, bossIdx)
-                                    simItem.itemSocketCount = rec._targetSockets
-                                    simItem.runes = rec._simRunes
-                                    pcall(function()
-                                        simItem:UpdateRunes()
-                                        simItem:BuildModList()
-                                        local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
-                                        if bEval then
-                                            rec.bossDpsPct = compute_pct_delta(bossBaseDps, bEval.dps)
-                                        end
-                                    end)
+                                    local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
+                                    if shouldEvalBoss and bossRepSlot then
+                                        simItem.itemSocketCount = rec._targetSockets
+                                        simItem.runes = rec._simRunes
+                                        pcall(function()
+                                            simItem:UpdateRunes()
+                                            simItem:BuildModList()
+                                            local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
+                                            if bEval then
+                                                rec.bossDpsPct = compute_pct_delta(bossBaseDps, bEval.dps)
+                                            end
+                                        end)
+                                    end
                                 end
                                 rec._simRunes = nil
                                 rec._targetSockets = nil
@@ -4141,7 +5264,7 @@ function ARC_BRIDGE.rank_anoints(req)
             -- when sustained skill mana burn exceeds boss mana recovery!
             local manaWarning = nil
             if manaStarved and (hasMoM or hasNotLowMana) then
-                manaWarning = string.format("Drains %s mana on hit / low uptime while firing", clearSkillName)
+                manaWarning = string.format("Drains %s mana on hit / low uptime while attacking/casting", clearSkillName)
                 if hasMoM and hasNotLowMana then
                     sc = sc * 0.25
                 elseif hasMoM then
@@ -4841,15 +5964,17 @@ function ARC_BRIDGE.export_tree_atlas()
     }
 end
 
--- v5.2.2 / v7.0.9: Export complete deduplicated PoE 2 Skill, Spirit & Support Gem catalog from live PoB2 data
--- Filters out item/tree/unique-triggered skills (e.g. Staff-only Unleash, UniqueEarthboundTriggeredSpark)
--- and keys by `name|isSup` so Active & Support gems sharing a name never overwrite each other!
+-- v5.2.2 / v7.0.9 / v7.2.0: Export complete deduplicated PoE 2 Skill, Spirit & Support Gem catalog from live PoB2 data
+-- Filters out item/tree/unique-triggered skills (e.g. Staff-only Unleash, UniqueEarthboundTriggeredSpark),
+-- keys by `name|isSup` so Active & Support gems sharing a name never overwrite each other, and exports
+-- PoE 2 1.0 Lineage, Spirit cost, support flat Spirit, and strict reservationMultiplier metadata.
 function ARC_BRIDGE.list_gems()
     local b = __mainObject__.main.modes["BUILD"]
     local rawGems = (b and b.data and b.data.gems) or {}
+    local skillsTable = (b and b.data and b.data.skills) or {}
     local byKey = {}
     for _, g in pairs(rawGems) do
-        local ge = type(g) == "table" and g.grantedEffect or nil
+        local ge = (type(g) == "table") and (g.grantedEffect or (g.grantedEffectId and skillsTable[g.grantedEffectId])) or nil
         local isItemOrTree = (type(g) == "table")
             and ((g.uniqueTriggered == true) or (ge and (ge.fromItem == true or ge.fromTree == true)))
         if type(g) == "table" and not isItemOrTree and type(g.name) == "string" and g.name ~= "" then
@@ -4858,7 +5983,59 @@ function ARC_BRIDGE.list_gems()
             local tags = type(g.tags) == "table" and g.tags or {}
             local gType = opt_str(g.gemType) or ""
             local isSup = (tags.support == true) or (gType == "Support")
-            local isSp = (not isSup) and ((tags.persistent == true) or (tags.buff == true) or (gType == "Buff"))
+            local isLineage = (tags.lineage == true)
+
+            local lvl1 = ge and ge.levels and ge.levels[1] or nil
+            if not lvl1 and ge and type(ge.levels) == "table" then
+                local minLv = nil
+                for k, v in pairs(ge.levels) do
+                    if type(k) == "number" and type(v) == "table" and (not minLv or k < minLv) then
+                        minLv = k
+                        lvl1 = v
+                    end
+                end
+            end
+
+            local spiritCost = 0
+            local supportSpiritFlat = 0
+            local reservationMult = 1.0
+            -- STRICT: ONLY read reservationMultiplier; NEVER fall back to manaMultiplier!
+            if lvl1 and lvl1.reservationMultiplier ~= nil then
+                reservationMult = round_n(1.0 + (safe_num(lvl1.reservationMultiplier, 0) / 100.0), 2)
+            end
+
+            if isSup then
+                supportSpiritFlat = safe_i64(lvl1 and lvl1.spiritReservationFlat or 0)
+            else
+                local rawSp = lvl1 and lvl1.spiritReservationFlat or nil
+                if rawSp == nil and lvl1 and type(lvl1.cost) == "table" then
+                    rawSp = lvl1.cost.Spirit
+                end
+                if rawSp == nil and ge and type(ge.statSets) == "table" then
+                    for _, ss in ipairs(ge.statSets) do
+                        if type(ss) == "table" and type(ss.constantStats) == "table" then
+                            for _, cs in ipairs(ss.constantStats) do
+                                if type(cs) == "table" and (
+                                    cs[1] == "blasphemy_base_spirit_reservation_per_socketed_curse"
+                                    or cs[1] == "enduring_legacy_base_spirit_reservation_per_socketed_banner"
+                                ) then
+                                    rawSp = cs[2]
+                                    break
+                                end
+                            end
+                        end
+                        if rawSp ~= nil then break end
+                    end
+                end
+                spiritCost = safe_i64(rawSp or 0)
+            end
+
+            local isSp = (not isSup) and (
+                (tags.persistent == true)
+                or (tags.buff == true)
+                or (gType == "Buff")
+                or (spiritCost > 0)
+            )
             local rS = opt_num(g.reqStr) or 0
             local rD = opt_num(g.reqDex) or 0
             local rI = opt_num(g.reqInt) or 0
@@ -4876,6 +6053,10 @@ function ARC_BRIDGE.list_gems()
                     name = nm,
                     isSupport = isSup,
                     isSpirit = isSp,
+                    isLineage = isLineage,
+                    spiritCost = spiritCost,
+                    supportSpiritFlat = supportSpiritFlat,
+                    reservationMult = reservationMult,
                     color = col,
                     tier = tier,
                     tags = opt_str(g.tagString) or "",
@@ -4963,7 +6144,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
 
     -- Normalize optional subtables so PoB2 ImportTab never nil-indexes on partial payloads
     charData.name = opt_str(charData.name) or "Imported Character"
-    charData.class = opt_str(charData.class) or "Mercenary"
+    charData.class = opt_str(charData.class)
     charData.league = opt_str(charData.league) or ""
     charData.level = math.max(1, math.min(100, math.floor(opt_num(charData.level) or 1)))
     charData.equipment = type(charData.equipment) == "table" and charData.equipment or {}
@@ -5120,6 +6301,33 @@ function ARC_BRIDGE.import_character_json(jsonStr)
 
     -- Normalize non-colliding isSwitchable alt node IDs in character JSON hashes/specialisations
     local latestTreeForAlt = (__mainObject__ and __mainObject__.main and __mainObject__.main.tree and latestTreeVersion and __mainObject__.main.tree[latestTreeVersion]) or (b and b.spec and b.spec.tree)
+    -- If class was omitted on a partial payload, infer a valid PoE 2 tree class instead of hardcoding Mercenary
+    if not charData.class then
+        local inferredClass = nil
+        if latestTreeForAlt and type(latestTreeForAlt.nodes) == "table" then
+            for _, h in ipairs(charData.passives.hashes) do
+                local nd = latestTreeForAlt.nodes[tonumber(h)]
+                if nd and nd.ascendancyName and nd.ascendancyName ~= "" then
+                    inferredClass = nd.ascendancyName
+                    break
+                end
+            end
+        end
+        if not inferredClass and latestTreeForAlt and type(latestTreeForAlt.classes) == "table" then
+            local curId = (b and b.spec and b.spec.curClassId)
+            if curId and latestTreeForAlt.classes[curId] and latestTreeForAlt.classes[curId].name then
+                inferredClass = latestTreeForAlt.classes[curId].name
+            else
+                for _, cls in pairs(latestTreeForAlt.classes) do
+                    if type(cls) == "table" and type(cls.name) == "string" and cls.name ~= "" then
+                        inferredClass = cls.name
+                        break
+                    end
+                end
+            end
+        end
+        charData.class = inferredClass or (b and b.spec and opt_str(b.spec.curClassName)) or ""
+    end
     local altMapChar = get_switchable_alt_id_map(latestTreeForAlt)
     if next(altMapChar) then
         for i, h in ipairs(charData.passives.hashes) do
@@ -5162,31 +6370,149 @@ function ARC_BRIDGE.import_character_json(jsonStr)
         return { ok = false, error = "PoB2 character JSON import failed: " .. tostring(errImp) }
     end
 
-    -- Auto-detect clear and boss skill indices cleanly
-    local clearIdx = b.mainSocketGroup or 1
+    -- Warm one frame so gem grantedEffect/skillTypes are resolved for auto-skill & enemyDistance detection
+    b.buildFlag = true
+    runCallback("OnFrame")
+
+    -- Auto-detect clear and boss skill indices cleanly across all PoE 2 classes & builds:
+    -- Respect explicit Rapid Shot / Shockburst Shards if present; otherwise auto-pick highest-DPS
+    -- enabled non-buff/non-curse active skill group!
+    local IMPORT_DEFAULT_ATTACKS = {
+        ["crossbow shot"] = true,
+        ["default attack"] = true,
+        ["bow shot"] = true,
+        ["staff strike"] = true,
+        ["mace strike"] = true,
+        ["quarterstaff strike"] = true,
+        ["spear stab"] = true,
+        ["spear throw"] = true,
+        ["sword slash"] = true,
+        ["dagger stab"] = true,
+        ["grenade"] = true,
+        ["unarmed strike"] = true,
+    }
+
+    local function find_first_active_gem_effect(sg)
+        if not sg or type(sg.gemList) ~= "table" then return nil, nil end
+        local skillsTbl = (b.data and b.data.skills) or {}
+        for _, g in ipairs(sg.gemList) do
+            if g.enabled ~= false then
+                local ge = (g.gemData and g.gemData.grantedEffect)
+                    or (g.skillId and skillsTbl[g.skillId])
+                    or nil
+                if ge and not ge.support then
+                    return g, ge
+                end
+            end
+        end
+        return nil, nil
+    end
+
+    local explicitClearIdx = nil
     local bossIdx = nil
+    local dpsCandidates = {}
     for idx, sg in ipairs(b.skillsTab.socketGroupList or {}) do
-        if sg.enabled ~= false and sg.gemList and sg.gemList[1] then
-            local nm = (sg.gemList[1].nameSpec or ""):lower()
-            if nm == "rapid shot" then
-                clearIdx = idx
-            elseif (nm == "shockburst shards" or (sg.gemList[1].skillId == "ShockburstShardsPlayer")) and not bossIdx then
+        if sg.enabled ~= false and type(sg.gemList) == "table" and #sg.gemList > 0 then
+            local nm1 = (sg.gemList[1].nameSpec or ""):lower()
+            if nm1 == "rapid shot" and not explicitClearIdx then
+                explicitClearIdx = idx
+            elseif (nm1 == "shockburst shards" or (sg.gemList[1].skillId == "ShockburstShardsPlayer")) and not bossIdx then
                 bossIdx = idx
+            end
+
+            local actGem, ge = find_first_active_gem_effect(sg)
+            if actGem and ge then
+                local actNm = (actGem.nameSpec or ge.name or ""):lower()
+                local isTrivialDefault = (sg.source == "Default Attack")
+                    or (#sg.gemList == 1 and IMPORT_DEFAULT_ATTACKS[actNm] == true)
+                local st = ge.skillTypes or {}
+                local isCurseOrUtility = (
+                    st[SkillType.AppliesCurse] == true
+                    or st[SkillType.Hex] == true
+                    or st[SkillType.Mark] == true
+                    or st[SkillType.Warcry] == true
+                    or st[SkillType.Guard] == true
+                    or st[SkillType.Aura] == true
+                    or st[SkillType.Banner] == true
+                    or st[SkillType.Herald] == true
+                    or st[SkillType.Blink] == true
+                )
+                local isPureBuff = (
+                    (st[SkillType.Buff] == true or st[SkillType.Persistent] == true or st[SkillType.HasReservation] == true)
+                    and not (
+                        st[SkillType.Minion] == true
+                        or st[SkillType.CreatesMinion] == true
+                        or st[SkillType.SummonsTotem] == true
+                        or st[SkillType.Damage] == true
+                        or st[SkillType.Attack] == true
+                    )
+                )
+                if not isTrivialDefault and not isCurseOrUtility and not isPureBuff then
+                    dpsCandidates[#dpsCandidates + 1] = {
+                        idx = idx,
+                        isSocketed = (not sg.source and not sg.sourceItem and not sg.sourceNode),
+                        gemCount = #sg.gemList,
+                    }
+                end
             end
         end
     end
+
+    local clearIdx = explicitClearIdx or b.mainSocketGroup or 1
+    if not explicitClearIdx and #dpsCandidates > 0 and b.calcsTab and b.calcsTab.calcs then
+        local bestIdx = dpsCandidates[1].idx
+        local bestDps = -1
+        local bestSocketed = false
+        local evalLimit = math.min(#dpsCandidates, 12)
+        for ci = 1, evalLimit do
+            local cand = dpsCandidates[ci]
+            b.mainSocketGroup = cand.idx
+            local okE, envE = pcall(function()
+                local e = b.calcsTab.calcs.initEnv(b, "CALCULATOR")
+                b.calcsTab.calcs.perform(e)
+                return e
+            end)
+            local dpsVal = 0
+            if okE and envE and envE.player and envE.player.output then
+                local mE = extract_output_metrics(envE.player.output, envE)
+                dpsVal = effective_primary_dps(mE, false)
+            end
+            if dpsVal > bestDps + 0.01 or (math.abs(dpsVal - bestDps) <= 0.01 and cand.isSocketed and not bestSocketed) then
+                bestDps = dpsVal
+                bestIdx = cand.idx
+                bestSocketed = cand.isSocketed
+            end
+        end
+        clearIdx = bestIdx
+    end
+
     if bossIdx == clearIdx then bossIdx = nil end
     ARC_BRIDGE.state.clearSkillIndex = clearIdx
     ARC_BRIDGE.state.bossSkillIndex = bossIdx
+    b.mainSocketGroup = clearIdx
 
-    -- Default Clear enemyDistance = 40 (4.0m) on imported characters so Clear DPS matches ARC Overdrive baseline
+    -- Infer default enemyDistance from main clear skill's SkillType:
+    -- 10 (1.0m) for pure Melee skills; 40 (4.0m) for ranged/projectile/spell builds.
+    local defaultEnemyDistance = 40
+    local clearSg = b.skillsTab.socketGroupList and b.skillsTab.socketGroupList[clearIdx]
+    local _, clearGe = find_first_active_gem_effect(clearSg)
+    if clearGe and type(clearGe.skillTypes) == "table" then
+        local st = clearGe.skillTypes
+        if st[SkillType.Melee] == true
+            and st[SkillType.Projectile] ~= true
+            and st[SkillType.RangedAttack] ~= true
+            and st[SkillType.Spell] ~= true then
+            defaultEnemyDistance = 10
+        end
+    end
+
     if b.configTab then
         local activeSet = b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
         local inp = (activeSet and activeSet.input) or b.configTab.input
         if inp then
-            inp["enemyDistance"] = 40
+            inp["enemyDistance"] = defaultEnemyDistance
             if b.configTab.input and b.configTab.input ~= inp then
-                b.configTab.input["enemyDistance"] = 40
+                b.configTab.input["enemyDistance"] = defaultEnemyDistance
             end
         end
         if b.configTab.UpdateControls then
@@ -5259,8 +6585,12 @@ function ARC_BRIDGE.import_character_json(jsonStr)
                 }
             end
             local wSet = 0
-            if sg.set1 == true and sg.set2 == false then wSet = 1
-            elseif sg.set1 == false and sg.set2 == true then wSet = 2 end
+            local s1 = (sg.set1 ~= false)
+            local s2 = (sg.set2 ~= false)
+            local s3 = (sg.set3 == true)
+            if s1 and not s2 and not s3 then wSet = 1
+            elseif not s1 and s2 and not s3 then wSet = 2
+            elseif not s1 and not s2 and s3 then wSet = 3 end
             skillSummaries[#skillSummaries + 1] = {
                 index = idx,
                 label = sg.label or "",
@@ -5281,7 +6611,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
     return {
         ok = true,
         name = charData.name,
-        className = b.spec.curClassName or charData.class or "Mercenary",
+        className = opt_str(b.spec.curClassName) or opt_str(charData.class) or "",
         ascendancyName = b.spec.curAscendClassName or "",
         level = safe_u32(b.characterLevel or charData.level or 1),
         allocatedNodeIds = allocatedNodeIds,
@@ -7452,7 +8782,10 @@ function ARC_BRIDGE.analyze_craft(req)
     if baseDps <= 0 then baseDps = safe_num(baseOut.TotalDPS, 0) end
     local baseEhp = safe_max_hit(baseOut.TotalEHP)
 
-    local bossRepSlot = slotName and resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex) or nil
+    local bossRepSlot, shouldEvalBoss = nil, false
+    if slotName then
+        bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex)
+    end
     local evaluator = make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState)
 
     -- Serialize clean existingMods output
@@ -7788,7 +9121,7 @@ function ARC_BRIDGE.analyze_craft(req)
     end
 
     -- Boss DPS delta on Top 5 winning normal groups (computed lazily ONLY when budget permits!)
-    if ARC_BRIDGE.state.bossProfile and slotName and not useSyntheticJewel and (os.clock() - tClockStart) < (budgetSec - 0.018) then
+    if ARC_BRIDGE.state.bossProfile and shouldEvalBoss and bossRepSlot and slotName and not useSyntheticJewel and (os.clock() - tClockStart) < (budgetSec - 0.018) then
         local bBase = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
         local baseBossDps = bBase and bBase.dps or nil
         if baseBossDps and baseBossDps > 0.001 then
@@ -8369,9 +9702,12 @@ function ARC_BRIDGE.preview_craft_mod(req)
     if baseDps <= 0 then baseDps = safe_num((baseOut and baseOut.TotalDPS) or baseM.totalDps, 0) end
     local baseEhp = safe_max_hit((baseOut and baseOut.TotalEHP) or baseM.totalEhp)
 
-    local bossRepSlot = slotName and resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex) or nil
+    local bossRepSlot, shouldEvalBoss = nil, false
+    if slotName then
+        bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex)
+    end
     local baseBossDps = nil
-    if ARC_BRIDGE.state.bossProfile and slotName and not useSyntheticJewel then
+    if ARC_BRIDGE.state.bossProfile and shouldEvalBoss and bossRepSlot and slotName and not useSyntheticJewel then
         local bBase = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = simItem })
         if bBase and bBase.dps then baseBossDps = bBase.dps end
     end

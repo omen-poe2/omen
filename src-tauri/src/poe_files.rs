@@ -10,9 +10,9 @@ use std::collections::HashMap;
 pub struct FilterOverrides {
     #[serde(default = "default_true")]
     pub tiered_and_crafting: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub human_rhoa_v2: bool,
-    #[serde(default = "default_true")]
+    #[serde(default)]
     pub campaign_crossbows: bool,
     #[serde(default = "default_true")]
     pub endgame_tier4: bool,
@@ -28,6 +28,23 @@ pub struct FilterOverrides {
     pub squad_weapons: bool,
     #[serde(default)]
     pub campaign_salvage: bool,
+}
+
+impl Default for FilterOverrides {
+    fn default() -> Self {
+        Self {
+            tiered_and_crafting: true,
+            human_rhoa_v2: false,
+            campaign_crossbows: false,
+            endgame_tier4: true,
+            boss_res_rings: false,
+            spirit_gear: false,
+            coop_partner: false,
+            coop_archetype: None,
+            squad_weapons: false,
+            campaign_salvage: false,
+        }
+    }
 }
 
 pub fn normalize_coop_archetype(raw: Option<&str>) -> &'static str {
@@ -90,8 +107,8 @@ pub fn get_config_health(paths: &AppPaths) -> Value {
     let checks = vec![
         json!({ "key": "gemcutting_restrictions", "label": "Unlock All-Class Gems (Gemcutting)", "current": get_v("gemcutting_restrictions"), "ideal": "false", "ok": eq("gemcutting_restrictions", "false") }),
         json!({ "key": "apply_item_filter_to_ritual", "label": "Loot Filter Colors in Ritual", "current": get_v("apply_item_filter_to_ritual"), "ideal": "true", "ok": eq("apply_item_filter_to_ritual", "true") }),
-        json!({ "key": "screen_shake_v2", "label": "Disable Rapid-Fire Screen Shake", "current": get_v("screen_shake_v2"), "ideal": "false", "ok": eq("screen_shake_v2", "false") }),
-        json!({ "key": "chat_alert_sound_volume", "label": "Audible Whispers Over Gunfire", "current": get_v("chat_alert_sound_volume"), "ideal": "500+", "ok": vol_ok }),
+        json!({ "key": "screen_shake_v2", "label": "Disable Screen Shake", "current": get_v("screen_shake_v2"), "ideal": "false", "ok": eq("screen_shake_v2", "false") }),
+        json!({ "key": "chat_alert_sound_volume", "label": "Audible Whispers in Combat", "current": get_v("chat_alert_sound_volume"), "ideal": "500+", "ok": vol_ok }),
         json!({ "key": "reduce_user_interface_animations", "label": "Instant Snappy Stash/Menus", "current": get_v("reduce_user_interface_animations"), "ideal": "true", "ok": eq("reduce_user_interface_animations", "true") }),
         json!({ "key": "affinity_auto_navigation", "label": "Don't Yank Stash Tab on Ctrl+Click", "current": get_v("affinity_auto_navigation"), "ideal": "false", "ok": eq("affinity_auto_navigation", "false") }),
         json!({ "key": "global_illumination_detail", "label": "Disable Global Illumination (+30% FPS)", "current": get_v("global_illumination_detail"), "ideal": "0", "ok": eq("global_illumination_detail", "0") }),
@@ -127,8 +144,8 @@ pub fn read_overrides_state(paths: &AppPaths) -> Value {
             "path": paths.overrides_path.to_string_lossy(),
             "medalDetected": false,
             "tieredAndCrafting": true,
-            "humanRhoaV2": true,
-            "campaignCrossbows": true,
+            "humanRhoaV2": false,
+            "campaignCrossbows": false,
             "endgameTier4": true,
             "bossResRings": false,
             "spiritGear": false,
@@ -233,8 +250,7 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
     let sound_quiet_opt: Option<String> = find_medal_wav("other-")
         .map(|wav| format!("\tCustomAlertSound \"Medal\\{}\"", wav));
 
-    const ALL_GEAR_CLASSES: &str = "\tClass == \"Crossbows\" \"Bows\" \"Quivers\" \"Quarterstaves\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Maces\" \"Two Hand Maces\" \"Daggers\" \"Spears\" \"Wands\" \"Staves\" \"Sceptres\" \"Foci\" \"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\" \"Talismans\" \"Body Armours\" \"Helmets\" \"Gloves\" \"Boots\" \"Rings\" \"Amulets\" \"Belts\"";
-    const BUILD_SLOT_CLASSES: &str = "\tClass == \"Crossbows\" \"Body Armours\" \"Helmets\" \"Gloves\" \"Boots\" \"Rings\" \"Amulets\" \"Belts\" \"Sceptres\"";
+    const ALL_GEAR_CLASSES: &str = "\tClass == \"Crossbows\" \"Bows\" \"Quivers\" \"Quarterstaves\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Axes\" \"Two Hand Axes\" \"One Hand Maces\" \"Two Hand Maces\" \"Daggers\" \"Claws\" \"Flails\" \"Traps\" \"Spears\" \"Wands\" \"Staves\" \"Sceptres\" \"Foci\" \"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\" \"Talismans\" \"Body Armours\" \"Helmets\" \"Gloves\" \"Boots\" \"Rings\" \"Amulets\" \"Belts\"";
 
     let mut lines: Vec<String> = vec![
         "#===============================================================================================================".into(),
@@ -302,13 +318,13 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
     // ── T5 -> T2: TIERED UNIDENTIFIED ITEMS (ALL ACTS + MAPS, BEFORE GENERIC GEAR!) ──────────
     push_block(
         &mut lines,
-        "# [T5-BUILD] Tier 5 Unidentified Build-Slot Jackpot (Crossbows, Armour, Jewellery & Sceptres - ALL Acts & Maps)",
+        "# [T5-BUILD] Tier 5 Unidentified Jackpot (All Weapons, Offhands, Armour & Jewellery - ALL Acts & Maps)",
         cfg.tiered_and_crafting,
         &[
             "Show",
             "\tUnidentifiedItemTier >= 5",
             "\tRarity Magic Rare",
-            BUILD_SLOT_CLASSES,
+            ALL_GEAR_CLASSES,
             "\tSetFontSize 45",
             "\tSetTextColor 255 217 74 255",
             "\tSetBorderColor 69 240 248 255",
@@ -321,57 +337,19 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
 
     push_block(
         &mut lines,
-        "# [T5-ALL] Tier 5 Unidentified Universal (All Weapon, Armour & Jewellery Classes - ALL Acts & Maps)",
-        cfg.tiered_and_crafting,
-        &[
-            "Show",
-            "\tUnidentifiedItemTier >= 5",
-            "\tRarity Magic Rare",
-            ALL_GEAR_CLASSES,
-            "\tSetFontSize 44",
-            "\tSetTextColor 102 245 248 255",
-            "\tSetBorderColor 255 217 74 255",
-            "\tSetBackgroundColor 16 48 60 255",
-            "\tPlayEffect Cyan",
-            "\tMinimapIcon 0 Cyan Star",
-            &sound_tier_a,
-        ],
-    );
-
-    push_block(
-        &mut lines,
-        "# [T4-BUILD] Tier 4 Unidentified Build-Slot (Crossbows, Armour, Jewellery & Sceptres - ALL Acts & Maps)",
+        "# [T4-BUILD] Tier 4 Unidentified High-Tier (All Weapons, Offhands, Armour & Jewellery - ALL Acts & Maps)",
         cfg.tiered_and_crafting,
         &[
             "Show",
             "\tUnidentifiedItemTier >= 4",
             "\tRarity Magic Rare",
-            BUILD_SLOT_CLASSES,
+            ALL_GEAR_CLASSES,
             "\tSetFontSize 43",
             "\tSetTextColor 248 243 230 255",
             "\tSetBorderColor 92 240 140 255",
             "\tSetBackgroundColor 16 54 38 255",
             "\tPlayEffect Green",
             "\tMinimapIcon 0 Green Star",
-            &sound_tier_b,
-        ],
-    );
-
-    push_block(
-        &mut lines,
-        "# [T4-ALL] Tier 4 Unidentified Universal (All Gear & Jewellery - ALL Acts & Maps)",
-        cfg.tiered_and_crafting,
-        &[
-            "Show",
-            "\tUnidentifiedItemTier >= 4",
-            "\tRarity Magic Rare",
-            ALL_GEAR_CLASSES,
-            "\tSetFontSize 42",
-            "\tSetTextColor 130 245 165 255",
-            "\tSetBorderColor 92 224 123 255",
-            "\tSetBackgroundColor 18 44 40 250",
-            "\tPlayEffect Green",
-            "\tMinimapIcon 1 Green Diamond",
             &sound_tier_b,
         ],
     );
@@ -436,14 +414,14 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
 
     push_block(
         &mut lines,
-        "# [T2-MAGIC-END] Tier 2 Unidentified Magic Crafting Bases (Endgame AreaLevel >= 72: Crossbows & Jewellery)",
+        "# [T2-MAGIC-END] Tier 2 Unidentified Magic Crafting Bases (Endgame AreaLevel >= 72: All Gear & Jewellery)",
         cfg.tiered_and_crafting,
         &[
             "Show",
             "\tAreaLevel >= 72",
             "\tUnidentifiedItemTier >= 2",
             "\tRarity Magic",
-            "\tClass == \"Crossbows\" \"Rings\" \"Amulets\" \"Belts\"",
+            ALL_GEAR_CLASSES,
             "\tSetFontSize 38",
             "\tSetTextColor 135 205 255 255",
             "\tSetBorderColor 69 190 220 220",
@@ -713,14 +691,14 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
 
     push_block(
         &mut lines,
-        "# [2] Endgame Tier 4-5 Unidentified Crossbows & Armour (Fallback if Tiered Pack Disabled)",
+        "# [2] Endgame Tier 4-5 Unidentified Gear (Fallback if Tiered Pack Disabled)",
         cfg.endgame_tier4,
         &[
             "Show",
             "\tAreaLevel >= 65",
             "\tUnidentifiedItemTier >= 4",
             "\tRarity Rare",
-            "\tClass == \"Crossbows\" \"Body Armours\" \"Helmets\" \"Gloves\" \"Boots\"",
+            ALL_GEAR_CLASSES,
             "\tSetFontSize 42",
             "\tSetTextColor 248 243 230 255",
             "\tSetBorderColor 92 224 123 255",
@@ -752,7 +730,7 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
 
     push_block(
         &mut lines,
-        "# [4] Spirit Solar Amulets (120 Spirit Overdrive Target)",
+        "# [4] Spirit Solar Amulets (Permanent Spirit Amulet Base)",
         cfg.spirit_gear,
         &[
             "Show",
@@ -856,7 +834,7 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
                     "Show",
                     "\tAreaLevel <= 64",
                     "\tRarity Rare",
-                    "\tClass == \"One Hand Maces\" \"Two Hand Maces\" \"One Hand Swords\" \"Two Hand Swords\" \"Quarterstaves\" \"Spears\" \"Bucklers\"",
+                    "\tClass == \"One Hand Maces\" \"Two Hand Maces\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Axes\" \"Two Hand Axes\" \"Daggers\" \"Claws\" \"Flails\" \"Quarterstaves\" \"Spears\" \"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\"",
                     "\tSetFontSize 40",
                     "\tSetTextColor 248 243 230 255",
                     "\tSetBorderColor 218 52 152 255",
@@ -874,7 +852,7 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
                     "\tAreaLevel >= 65",
                     "\tUnidentifiedItemTier >= 3",
                     "\tRarity Rare",
-                    "\tClass == \"One Hand Maces\" \"Two Hand Maces\" \"One Hand Swords\" \"Two Hand Swords\" \"Quarterstaves\" \"Spears\" \"Bucklers\"",
+                    "\tClass == \"One Hand Maces\" \"Two Hand Maces\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Axes\" \"Two Hand Axes\" \"Daggers\" \"Claws\" \"Flails\" \"Quarterstaves\" \"Spears\" \"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\"",
                     "\tSetFontSize 40",
                     "\tSetTextColor 248 243 230 255",
                     "\tSetBorderColor 218 52 152 255",
@@ -966,7 +944,7 @@ pub fn write_overrides_file(paths: &AppPaths, cfg: &FilterOverrides) -> Result<(
             "Show",
             "\tAreaLevel <= 64",
             "\tRarity Rare",
-            "\tClass == \"Bows\" \"Quivers\" \"Quarterstaves\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Maces\" \"Two Hand Maces\" \"Daggers\" \"Spears\" \"Wands\" \"Staves\" \"Sceptres\" \"Foci\"",
+            "\tClass == \"Bows\" \"Quivers\" \"Quarterstaves\" \"One Hand Swords\" \"Two Hand Swords\" \"One Hand Axes\" \"Two Hand Axes\" \"One Hand Maces\" \"Two Hand Maces\" \"Daggers\" \"Claws\" \"Flails\" \"Traps\" \"Spears\" \"Wands\" \"Staves\" \"Sceptres\" \"Foci\" \"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\" \"Talismans\"",
             "\tSetFontSize 38",
             "\tSetTextColor 248 243 230 255",
             "\tSetBorderColor 245 197 24 255",
@@ -1079,6 +1057,7 @@ mod tests {
             let st2 = read_overrides_state(&paths);
             assert!(w2.contains(&format!("# [5] Co-Op Partner Loot ({expected_label})")));
             assert!(w2.contains(expected_needle));
+            assert!(!w2.contains("\"Shields\""), "PoE 2 rejects standalone \"Shields\" class in filter");
             assert!(!w2.contains("Oops"));
             assert_eq!(st2["coopPartner"], true);
             assert_eq!(st2["coopArchetype"], arch);
@@ -1095,6 +1074,18 @@ mod tests {
         assert!(written.contains("Medal\\load-97060049.wav"));
         assert!(written.contains("Medal\\currency_s_b294-6e458f2a.wav"));
         assert!(written.contains("Medal\\sound_builtin_4-230f4953.wav"));
+        // v7.2.0: Universal 1.0 classes & default FilterOverrides de-hardcoding
+        let def_ov = FilterOverrides::default();
+        assert!(!def_ov.human_rhoa_v2);
+        assert!(!def_ov.campaign_crossbows);
+        assert!(def_ov.tiered_and_crafting);
+        assert!(written.contains("\"One Hand Axes\" \"Two Hand Axes\""));
+        assert!(written.contains("\"Claws\" \"Flails\" \"Traps\""));
+        assert!(
+            !written.contains("\"Shields\""),
+            "PoE 2 rejects standalone \"Shields\" filter class"
+        );
+        assert!(written.contains("\"Bucklers\" \"Crest Shields\" \"Targes\" \"Tower Shields\""));
 
         let _ = std::fs::remove_dir_all(&tmp);
     }
