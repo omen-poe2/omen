@@ -1,6 +1,6 @@
 [package]
 name = "omen-poe2"
-version = "7.2.0"
+version = "7.2.1"
 description = "Omen — Path of Exile 2 Companion & Overlay: live PoB2 build-aware price checker, craft odds, waystone danger warnings, economy & leveling companion (100% GGG ToS-Safe)"
 authors = ["Omen PoE2"]
 edition = "2021"

@@ -1038,7 +1038,14 @@ pub fn extract_pob2_tar_gz_reader_with_limit<R: Read>(
 
         if rel.ends_with(".lua") {
             let text = String::from_utf8_lossy(&buf);
-            let (fixed, n_chg) = normalize_lua_pluto_syntax(&text);
+            let (mut fixed, mut n_chg) = normalize_lua_pluto_syntax(&text);
+            if rel.eq_ignore_ascii_case("src/Modules/CalcSetup.lua") {
+                let (patched, p_chg) = patch_calc_setup_offhand_matrix(&fixed);
+                if p_chg {
+                    fixed = patched;
+                    n_chg += 1;
+                }
+            }
             if n_chg > 0 {
                 std::fs::write(&dst, fixed.as_bytes())
                     .map_err(|e| format!("Failed writing {rel}: {e}"))?;
@@ -1052,6 +1059,114 @@ pub fn extract_pob2_tar_gz_reader_with_limit<R: Read>(
     }
 
     Ok((extracted_files, normalized_map.len(), normalized_map))
+}
+
+/// Auto-reapplies Omen's PoE 2 1.0 `CalcSetup.lua` offhand override matrix whenever upstream PoB2
+/// still ships the buggy `overrideTwoHand = not (env.data.weaponTypeInfo[...]).oneHand` check
+/// (which falsely treats `Sceptre` as 2H, leaves `Bow`+`Quiver` equipped under 1H swaps, and
+/// lets `Warstaff` Quarterstaves match `InstrumentsOfPower`).
+///
+/// Strictly idempotent and safe: if our patch is already present OR upstream has already refactored
+/// the block, returns `(src, false)` untouched.
+pub fn patch_calc_setup_offhand_matrix(src: &str) -> (String, bool) {
+    if src.contains("repType ~= \"Sceptre\"") || src.contains("OMEN_V720_OFFHAND_MATRIX") {
+        return (src.to_string(), false);
+    }
+    const START_NEEDLE: &str = "local overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand";
+    const END_NEEDLE: &str = "local allowOffHand = ";
+
+    let Some(start_needle_pos) = src.find(START_NEEDLE) else {
+        return (src.to_string(), false);
+    };
+    let line_start = src[..start_needle_pos]
+        .rfind('\n')
+        .map(|i| i + 1)
+        .unwrap_or(0);
+    let indent: String = src[line_start..start_needle_pos]
+        .chars()
+        .take_while(|c| *c == '\t' || *c == ' ')
+        .collect();
+
+    let after_start = &src[start_needle_pos..];
+    let Some(end_needle_rel) = after_start.find(END_NEEDLE) else {
+        return (src.to_string(), false);
+    };
+    // Sanity bound: upstream block is ~8 lines (~1.2 KiB); abort if match spans unreasonably far.
+    if end_needle_rel > 2500 {
+        return (src.to_string(), false);
+    }
+    let end_abs = start_needle_pos + end_needle_rel;
+    let block_end = src[end_abs..]
+        .find('\n')
+        .map(|i| end_abs + i + 1)
+        .unwrap_or(src.len());
+
+    // Confirm the immediately following non-blank line is `if not allowOffHand then`
+    let tail_trimmed = src[block_end..].trim_start();
+    if !tail_trimmed.starts_with("if not allowOffHand then") {
+        return (src.to_string(), false);
+    }
+
+    let eol = if src.contains("\r\n") { "\r\n" } else { "\n" };
+    let patch_lines = [
+        "-- OMEN_V720_OFFHAND_MATRIX: Sceptre 1H + Bow/Quiver + Warstaff/Keystone offhand rules",
+        "if override.repItem and override.repItem.base and override.repSlotName and override.repSlotName:match(\"^Weapon 1\") and slotName == override.repSlotName:gsub(\"^Weapon 1\", \"Weapon 2\") and item and item.base then",
+        "\tlocal repBase = override.repItem.base",
+        "\tlocal repType = repBase.type",
+        "\tlocal offBase = item.base",
+        "\tlocal offType = offBase.type or item.type",
+        "\tlocal isTwoHand = (repType ~= \"Sceptre\") and (",
+        "\t\t(repBase.tags and repBase.tags.twohand == true)",
+        "\t\tor repType == \"Staff\"",
+        "\t\tor repType == \"Talisman\"",
+        "\t\tor repType == \"Trap\"",
+        "\t\tor repType == \"Crossbow\"",
+        "\t\tor repType == \"Bow\"",
+        "\t\tor (env.data.weaponTypeInfo[repType] ~= nil and not env.data.weaponTypeInfo[repType].oneHand)",
+        "\t)",
+        "\tlocal allowOffHand = false",
+        "\tif isTwoHand then",
+        "\t\tlocal allowLordOfTheWilds = lordOfTheWilds and repType == \"Talisman\" and offType == \"Sceptre\" and item.rarity ~= \"UNIQUE\" and item.rarity ~= \"RELIC\"",
+        "\t\tlocal allowInstrumentsOfPower = instrumentsOfPower and repType == \"Staff\" and repBase.subType ~= \"Warstaff\" and offType == \"Focus\"",
+        "\t\tlocal allowGiantsBlood = giantsBlood and offType ~= \"Quiver\" and (repType == \"Two Hand Sword\" or repType == \"Two Hand Axe\" or repType == \"Two Hand Mace\")",
+        "\t\t\tand (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Focus\" or offType == \"Sceptre\"",
+        "\t\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and offType ~= \"Spear\")",
+        "\t\t\t\tor (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))",
+        "\t\tlocal allowArcaneArchery = weaponFlagState.arcaneArchery and repType == \"Bow\" and offType == \"Wand\"",
+        "\t\tlocal allowQuiver = (repType == \"Bow\" and offType == \"Quiver\")",
+        "\t\tallowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery",
+        "\telse",
+        "\t\tallowOffHand = (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Focus\" or offType == \"Sceptre\")",
+        "\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and repType ~= \"Wand\" and repType ~= \"Sceptre\" and offType ~= \"Spear\")",
+        "\t\t\tor (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= \"Wand\" and repType ~= \"Sceptre\")",
+        "\tend",
+    ];
+
+    let mut replacement = String::with_capacity(2048);
+    for pl in patch_lines {
+        replacement.push_str(&indent);
+        replacement.push_str(pl);
+        replacement.push_str(eol);
+    }
+
+    let mut out = String::with_capacity(src.len() + replacement.len());
+    out.push_str(&src[..line_start]);
+    out.push_str(&replacement);
+    out.push_str(&src[block_end..]);
+    (out, true)
+}
+
+/// Best-effort in-place patch of `src/Modules/CalcSetup.lua` inside a writable bundle directory.
+pub fn ensure_calc_setup_patched_on_disk(bundle_dir: &Path) -> bool {
+    let calc_path = bundle_dir.join("src").join("Modules").join("CalcSetup.lua");
+    let Ok(raw) = std::fs::read_to_string(&calc_path) else {
+        return false;
+    };
+    let (patched, changed) = patch_calc_setup_offhand_matrix(&raw);
+    if !changed {
+        return false;
+    }
+    std::fs::write(&calc_path, patched.as_bytes()).is_ok()
 }
 
 /// Convenience wrapper for extracting from an in-memory `.tar.gz` byte slice.
@@ -1562,6 +1677,7 @@ pub async fn run_pob_runtime_update(rt: &SharedRuntime, mode: &str) -> PobUpdate
             let copy_res = tokio::task::spawn_blocking(move || {
                 let prev_manifest = read_manifest_json(&cur_clone);
                 let copied_lua = copy_dir_recursive(&cur_clone, &st_clone)?;
+                let _ = ensure_calc_setup_patched_on_disk(&st_clone);
                 Ok::<_, String>((prev_manifest, copied_lua))
             })
             .await
@@ -2046,5 +2162,77 @@ local val = obj?.nested?.x
 
         let bad_type = br#"{"schemaVersion":1,"weights":{"IncreasedLife1":"1000"}}"#;
         assert!(validate_craft_weights_json(bad_type).is_err());
+    }
+
+    #[test]
+    fn v721_calc_setup_offhand_matrix_auto_patch_and_idempotency() {
+        let upstream_lf = "\
+\t\t\t-- if we are replacing the main hand weapon, we should unequip the off hand weapon if it's not allowed
+\t\t\tlocal overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand
+\t\t\tif overrideTwoHand and override.repSlotName and override.repSlotName:match(\"^Weapon 1\") and slotName:match(\"^Weapon 2\") then
+\t\t\t\tlocal allowLordOfTheWilds = lordOfTheWilds and override.repItem.base.type == \"Talisman\" and item and item.base.type == \"Sceptre\" and item.rarity ~= \"UNIQUE\" and item.rarity ~= \"RELIC\"
+\t\t\t\tlocal allowInstrumentsOfPower = instrumentsOfPower and override.repItem.base.type == \"Staff\" and item and item.base.type == \"Focus\"
+\t\t\t\tlocal allowGiantsBlood = giantsBlood and item and item.type ~= \"Quiver\" and (override.repItem.base.type == \"Two Hand Sword\" or override.repItem.base.type == \"Two Hand Axe\" or override.repItem.base.type == \"Two Hand Mace\")
+\t\t\t\tlocal allowArcaneArchery = weaponFlagState.arcaneArchery and override.repItem.base.type == \"Bow\" and item and item.base.type == \"Wand\"
+\t\t\t\tlocal allowQuiver = (override.repItem.base.type == \"Bow\" and item and item.base.type == \"Quiver\")
+\t\t\t\tlocal allowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery
+\t\t\t\tif not allowOffHand then
+\t\t\t\t\tgoto continue
+\t\t\t\tend
+\t\t\tend
+";
+        let (patched_lf, chg1) = patch_calc_setup_offhand_matrix(upstream_lf);
+        assert!(chg1, "Upstream buggy CalcSetup.lua block must be patched");
+        assert!(patched_lf.contains("OMEN_V720_OFFHAND_MATRIX"));
+        assert!(patched_lf.contains("repType ~= \"Sceptre\""));
+        assert!(patched_lf.contains("repBase.subType ~= \"Warstaff\""));
+        assert!(patched_lf.contains("slotName == override.repSlotName:gsub(\"^Weapon 1\", \"Weapon 2\")"));
+        assert!(patched_lf.contains("if not allowOffHand then"));
+        assert!(!patched_lf.contains("local overrideTwoHand ="));
+
+        // Strictly idempotent on second pass
+        let (patched_again, chg2) = patch_calc_setup_offhand_matrix(&patched_lf);
+        assert!(!chg2);
+        assert_eq!(patched_again, patched_lf);
+
+        // Preserves CRLF on Windows-style files
+        let upstream_crlf = upstream_lf.replace('\n', "\r\n");
+        let (patched_crlf, chg_crlf) = patch_calc_setup_offhand_matrix(&upstream_crlf);
+        assert!(chg_crlf);
+        assert!(patched_crlf.contains("\r\n\t\t\tif override.repItem"));
+
+        // Safe no-op if upstream refactors CalcSetup.lua differently in the future
+        let future_upstream = "\t\t\t-- upstream fixed it themselves\n\t\t\tlocal ok = checkOffhand()\n";
+        let (untouched, chg_future) = patch_calc_setup_offhand_matrix(future_upstream);
+        assert!(!chg_future);
+        assert_eq!(untouched, future_upstream);
+
+        // End-to-end tarball extraction auto-patches src/Modules/CalcSetup.lua
+        let mut tar_buf = Vec::new();
+        {
+            let enc = GzEncoder::new(&mut tar_buf, Compression::default());
+            let mut builder = tar::Builder::new(enc);
+            let bytes = upstream_lf.as_bytes();
+            let mut header = tar::Header::new_gnu();
+            header.set_size(bytes.len() as u64);
+            header.set_mode(0o644);
+            header.set_cksum();
+            builder
+                .append_data(&mut header, "PoB2-test/src/Modules/CalcSetup.lua", bytes)
+                .unwrap();
+            builder.finish().unwrap();
+        }
+        let tmp = std::env::temp_dir().join(format!(
+            "omen-calcsetup-patch-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let (cnt, norm_cnt, _) = extract_pob2_tar_gz(&tar_buf, &tmp).expect("extract ok");
+        assert_eq!(cnt, 1);
+        assert_eq!(norm_cnt, 1);
+        let disk_txt = std::fs::read_to_string(tmp.join("src/Modules/CalcSetup.lua")).unwrap();
+        assert!(disk_txt.contains("OMEN_V720_OFFHAND_MATRIX"));
+        assert!(disk_txt.contains("repType ~= \"Sceptre\""));
+        let _ = std::fs::remove_dir_all(&tmp);
     }
 }

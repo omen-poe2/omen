@@ -248,12 +248,14 @@ pub fn resolve_pob2_bundle_dir() -> Option<PathBuf> {
     if user_dir.join("src").join("HeadlessWrapper.lua").is_file()
         && user_dir.join("trade2_stats.json").is_file()
     {
+        let _ = updater::ensure_calc_setup_patched_on_disk(&user_dir);
         return Some(user_dir);
     }
     let legacy_dir = resolve_legacy_user_pob2_bundle_dir();
     if legacy_dir.join("src").join("HeadlessWrapper.lua").is_file()
         && legacy_dir.join("trade2_stats.json").is_file()
     {
+        let _ = updater::ensure_calc_setup_patched_on_disk(&legacy_dir);
         return Some(legacy_dir);
     }
     resolve_bundled_pob2_dir()

@@ -6810,7 +6810,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.1";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -6934,10 +6934,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.2.0"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.2.1"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.2.0" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.2.1" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6992,7 +6992,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.2.1";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
