@@ -198,6 +198,9 @@ async fn local_api(
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+const OVERLAY_LOGICAL_W: f64 = 352.0;
+const POPUP_LOGICAL_W: f64 = 388.0;
+
 fn scale_px(logical: f64, scale: f64) -> i32 {
     (logical * scale.max(0.5)).ceil() as i32
 }
@@ -209,9 +212,9 @@ fn set_overlay_height(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>, heig
         let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
         let max_logical_h = (((wb - wt) as f64 / scale).floor() as u32)
             .saturating_sub(24)
-            .clamp(120, 560);
+            .clamp(120, 420);
         let clamped = height.clamp(68, max_logical_h);
-        let _ = ov.set_size(LogicalSize::new(412.0, clamped as f64));
+        let _ = ov.set_size(LogicalSize::new(OVERLAY_LOGICAL_W, clamped as f64));
         let (move_mode, saved_top) = rt
             .0
             .hud
@@ -246,9 +249,9 @@ fn set_popup_height(app: AppHandle, height: u32) {
             .saturating_sub(24)
             .clamp(240, 680);
         let clamped = height.clamp(140, max_logical_h);
-        let _ = pop.set_size(LogicalSize::new(430.0, clamped as f64));
+        let _ = pop.set_size(LogicalSize::new(POPUP_LOGICAL_W, clamped as f64));
         if let Ok(pos) = pop.outer_position() {
-            let w_phys = scale_px(430.0, scale);
+            let w_phys = scale_px(POPUP_LOGICAL_W, scale);
             let h_phys = scale_px(clamped as f64, scale);
             let max_x = (wr - w_phys - 8).max(wl + 4);
             let max_y = (wb - h_phys - 8).max(wt + 4);
@@ -309,7 +312,7 @@ fn lock_and_save_overlay(app: &AppHandle, rt: &AppRuntime) {
     if let Some(ov) = app.get_webview_window("overlay") {
         let scale = ov.scale_factor().unwrap_or(1.0).max(0.5);
         let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
-        let w_phys = scale_px(412.0, scale);
+        let w_phys = scale_px(OVERLAY_LOGICAL_W, scale);
         let fallback = (
             (wl + ((wr - wl) - w_phys) / 2) as f64,
             (wb - scale_px(210.0, scale)).max(wt + 14) as f64,
@@ -341,7 +344,7 @@ fn snap_overlay_preset(app: &AppHandle, rt: &AppRuntime, preset: &str) {
         .and_then(|ov| ov.scale_factor().ok())
         .unwrap_or(1.0)
         .max(0.5);
-    let w_phys = scale_px(412.0, scale);
+    let w_phys = scale_px(OVERLAY_LOGICAL_W, scale);
     let pad_x = scale_px(18.0, scale);
     let pad_top = scale_px(14.0, scale);
     let (x, y) = match preset {
@@ -662,7 +665,7 @@ pub fn run() {
             if let Some(ov) = app.get_webview_window("overlay") {
                 let scale = ov.scale_factor().unwrap_or(1.0).max(0.5);
                 let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
-                let w_phys = scale_px(412.0, scale);
+                let w_phys = scale_px(OVERLAY_LOGICAL_W, scale);
                 let (init_x, init_y) = {
                     let h = runtime.hud.read().unwrap();
                     match (h.overlay_left, h.overlay_top) {
@@ -768,7 +771,7 @@ pub fn run() {
                             if let Some(pop) = app_p.get_webview_window("popup") {
                                 let scale = pop.scale_factor().unwrap_or(1.0).max(0.5);
                                 let (wl, wt, wr, wb) = win32_bridge::get_primary_work_area();
-                                let pop_w = scale_px(430.0, scale);
+                                let pop_w = scale_px(POPUP_LOGICAL_W, scale);
                                 let pop_h = scale_px(420.0, scale);
                                 let px = (cx + scale_px(18.0, scale))
                                     .min((wr - pop_w - 8).max(wl + 8))

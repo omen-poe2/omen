@@ -430,6 +430,410 @@
       }
     });
   }
+
+  // =========================================================================
+  // v8.0 CUSTOM OBSIDIAN & GOLD WINDOW TITLEBAR + REAL POE 2 ART ENGINE
+  // =========================================================================
+  function initCustomTitlebar() {
+    const winApi = window.__TAURI__ && window.__TAURI__.window && typeof window.__TAURI__.window.getCurrentWindow === "function"
+      ? window.__TAURI__.window
+      : null;
+    if (!winApi) return;
+    let curWin = null;
+    try { curWin = winApi.getCurrentWindow(); } catch (_) { curWin = null; }
+    if (!curWin) return;
+
+    const controls = document.getElementById("winControls");
+    const topbarEl = document.querySelector(".topbar");
+    const minBtn = document.getElementById("winMinBtn");
+    const maxBtn = document.getElementById("winMaxBtn");
+    const closeBtn = document.getElementById("winCloseBtn");
+    if (controls) controls.style.display = "inline-flex";
+    if (topbarEl) topbarEl.classList.add("has-win-controls");
+
+    const MAX_SVG = `<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="1.5" y="1.5" width="9" height="9" rx="0.6"/></svg>`;
+    const RESTORE_SVG = `<svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.15" aria-hidden="true"><path d="M3.5 3.5V1.8h6.7v6.7H8.5"/><rect x="1.5" y="3.5" width="7" height="7" rx="0.5"/></svg>`;
+    const syncMaxIcon = (isMax) => {
+      if (!maxBtn) return;
+      const maximized = Boolean(isMax);
+      maxBtn.innerHTML = maximized ? RESTORE_SVG : MAX_SVG;
+      maxBtn.title = maximized ? "Restore" : "Maximize";
+      maxBtn.setAttribute("aria-label", maximized ? "Restore window" : "Maximize window");
+    };
+    const refreshMaxState = () => {
+      if (typeof curWin.isMaximized === "function") {
+        Promise.resolve(curWin.isMaximized()).then(syncMaxIcon).catch(() => {});
+      }
+    };
+
+    if (minBtn) minBtn.onclick = () => { if (typeof curWin.minimize === "function") Promise.resolve(curWin.minimize()).catch(() => {}); };
+    if (maxBtn) maxBtn.onclick = () => {
+      if (typeof curWin.toggleMaximize === "function") {
+        Promise.resolve(curWin.toggleMaximize()).then(() => setTimeout(refreshMaxState, 35)).catch(() => {});
+      }
+    };
+    if (closeBtn) closeBtn.onclick = () => { if (typeof curWin.close === "function") Promise.resolve(curWin.close()).catch(() => {}); };
+    refreshMaxState();
+    if (typeof curWin.onResized === "function") {
+      Promise.resolve(curWin.onResized(() => refreshMaxState())).catch(() => {});
+    }
+  }
+
+  let poe2SkillAtlas = null;
+  let poe2ItemArtMap = null;
+  let poe2ArtManifestsRequested = false;
+
+  function loadPoe2ArtManifests() {
+    if (poe2ArtManifestsRequested) return;
+    poe2ArtManifestsRequested = true;
+    const triggerLightRerender = () => {
+      try {
+        if (state.activeTab === "skills") renderPobSkillsManager(true);
+        else if (state.activeTab === "gear") renderGear();
+        else if (state.activeTab === "overview") renderOverview();
+      } catch (_) {}
+    };
+    fetch("./assets/skill_atlas.json", { cache: "force-cache" })
+      .then(r => (r && r.ok ? r.json() : null))
+      .then(data => {
+        if (data && data.map && typeof data.map === "object") {
+          poe2SkillAtlas = data;
+          triggerLightRerender();
+        }
+      })
+      .catch(() => {});
+    fetch("./assets/item_art_map.json", { cache: "force-cache" })
+      .then(r => (r && r.ok ? r.json() : null))
+      .then(data => {
+        if (data && (data.items || data.supports)) {
+          poe2ItemArtMap = data;
+          triggerLightRerender();
+        }
+      })
+      .catch(() => {});
+  }
+
+  function isAllowedRemoteArtUrl(url) {
+    if (!url || typeof url !== "string") return false;
+    const t = url.trim();
+    return /^https:\/\/(?:cdn\.poe2db\.tw|web\.poecdn\.com)\//i.test(t);
+  }
+
+  function proxyArtUrl(url) {
+    if (!isAllowedRemoteArtUrl(url)) return "";
+    const clean = url.trim();
+    if (isLocalBridge || isTauriApp) {
+      const prefix = API_BASE || (isTauriApp ? "http://127.0.0.1:8765" : "");
+      return `${prefix}/api/art/proxy?url=${encodeURIComponent(clean)}`;
+    }
+    return clean;
+  }
+
+  function normalizeArtKey(raw) {
+    return String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/\s+/g, " ");
+  }
+
+  const SKILL_ATLAS_ALIASES = {
+    "galvanic shards": "galvanic rounds",
+    "shockburst rounds": "shockburst shards",
+    "bind spectre": "spectre: {0}",
+    "raise spectre": "spectre: {0}",
+    "companion": "tame beast"
+  };
+
+  function lookupSkillAtlasIdx(name) {
+    if (!poe2SkillAtlas || !poe2SkillAtlas.map || !name) return -1;
+    const map = poe2SkillAtlas.map;
+    const lo = normalizeArtKey(name);
+    if (!lo) return -1;
+    const tries = [lo];
+    if (/^spectre\s*:/i.test(lo)) {
+      tries.push("spectre: {0}", "bind spectre", "raise spectre");
+    } else if (/^companion\s*:/i.test(lo)) {
+      tries.push("tame beast");
+    }
+    if (SKILL_ATLAS_ALIASES[lo]) tries.push(SKILL_ATLAS_ALIASES[lo]);
+    const noParen = lo.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+    if (noParen && noParen !== lo) tries.push(noParen);
+    const noGem = noParen.replace(/\s+(?:skill|gem)$/i, "").trim();
+    if (noGem && noGem !== noParen) tries.push(noGem);
+    const noRoman = noGem.replace(/\s+(?:i{1,3}|iv|v)$/i, "").trim();
+    if (noRoman && noRoman !== noGem) tries.push(noRoman);
+    if (SKILL_ATLAS_ALIASES[noRoman]) tries.push(SKILL_ATLAS_ALIASES[noRoman]);
+    tries.push(`load ${noGem}`);
+    for (let i = 0; i < tries.length; i++) {
+      const k = tries[i];
+      if (k && Object.prototype.hasOwnProperty.call(map, k)) {
+        const idx = Number(map[k]);
+        if (Number.isInteger(idx) && idx >= 0) return idx;
+      }
+    }
+    return -1;
+  }
+
+  function lookupSupportArtPath(name) {
+    if (!poe2ItemArtMap || !poe2ItemArtMap.supports || !name) return "";
+    const sups = poe2ItemArtMap.supports;
+    const lo = normalizeArtKey(name);
+    if (!lo) return "";
+    const noSup = lo.replace(/\s+support$/i, "").trim();
+    const noRoman = noSup.replace(/\s+(?:i{1,3}|iv|v)$/i, "").trim();
+    const tries = [lo, noSup, noRoman, `${noRoman} i`, `${noSup} support`];
+    for (let i = 0; i < tries.length; i++) {
+      const k = tries[i];
+      if (k && typeof sups[k] === "string" && sups[k]) return sups[k];
+    }
+    return "";
+  }
+
+  function renderSkillGemArt(name, sizePx = 28, isSupport = false, fallbackHtml = "") {
+    const s = Math.max(12, Math.round(Number(sizePx) || 28));
+    if (isSupport) {
+      const rel = lookupSupportArtPath(name);
+      if (!rel) return "";
+      const cdn = (poe2ItemArtMap && poe2ItemArtMap.cdnPrefix) || "https://cdn.poe2db.tw/image/";
+      const fullUrl = /^https?:\/\//i.test(rel) ? rel : `${cdn}${rel.replace(/^\/+/, "")}`;
+      const src = proxyArtUrl(fullUrl);
+      if (!src) return "";
+      if (fallbackHtml) {
+        return `<img class="poe2-sup-art" src="${escHtml(src)}" width="${s}" height="${s}" style="width:${s}px;height:${s}px;" loading="lazy" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='';" /><span class="art-fallback" style="display:none;">${fallbackHtml}</span>`;
+      }
+      return `<img class="poe2-sup-art" src="${escHtml(src)}" width="${s}" height="${s}" style="width:${s}px;height:${s}px;" loading="lazy" alt="" onerror="this.style.display='none'" />`;
+    }
+    const idx = lookupSkillAtlasIdx(name);
+    if (idx < 0 || !poe2SkillAtlas) return "";
+    const cols = Number(poe2SkillAtlas.cols) || 24;
+    const rows = Number(poe2SkillAtlas.rows) || 25;
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    return `<span class="poe2-skill-art" style="width:${s}px;height:${s}px;background-image:url('./assets/skill_atlas.png');background-size:${cols * s}px ${rows * s}px;background-position:-${col * s}px -${row * s}px;" aria-hidden="true"></span>`;
+  }
+
+  function renderSupportGemVisual(name, sizePx = 18, orbExtraStyle = "") {
+    const orbCls = typeof gemColorOrbClass === "function" ? gemColorOrbClass(name) : "orb-w";
+    const styleAttr = orbExtraStyle ? ` style="${orbExtraStyle}"` : "";
+    const fallbackOrb = `<span class="socket-orb ${orbCls}"${styleAttr}></span>`;
+    const supImg = renderSkillGemArt(name, sizePx, true, fallbackOrb);
+    return supImg || fallbackOrb;
+  }
+
+  function resolveSkillMedallionVisual(name, sizePx = 32, fallbackRole = "default") {
+    const atlasHtml = renderSkillGemArt(name, sizePx, false);
+    if (atlasHtml) return atlasHtml;
+    const icons = window.ICONS || window.ARC_ICONS || {};
+    const fallbackHtml = typeof icons.skillEmblem === "function"
+      ? icons.skillEmblem(name || fallbackRole || "default")
+      : `<span>${escHtml(String(name || "?").slice(0, 2).toUpperCase())}</span>`;
+    const supHtml = renderSkillGemArt(name, sizePx, true, fallbackHtml);
+    if (supHtml) return supHtml;
+    return fallbackHtml;
+  }
+
+  function lookupItemArtPath(rawName) {
+    if (!poe2ItemArtMap || !poe2ItemArtMap.items || !rawName) return "";
+    const items = poe2ItemArtMap.items;
+    const lo = normalizeArtKey(rawName);
+    if (!lo) return "";
+    const strippedPrefix = lo.replace(/^(?:superior|exceptional|corrupted|sanctified|mirrored|synthesised|fractured)\s+/i, "").trim();
+    const tries = [lo, strippedPrefix];
+    const noTier = strippedPrefix.replace(/\s*\(tier\s*\d+\)\s*$/i, "").trim();
+    if (noTier && noTier !== strippedPrefix) tries.push(noTier);
+    const noRuneTier = strippedPrefix.replace(/^(?:lesser|greater)\s+/i, "").trim();
+    if (noRuneTier && noRuneTier !== strippedPrefix) tries.push(noRuneTier);
+    if (/^waystone\b/i.test(strippedPrefix)) {
+      const tm = strippedPrefix.match(/tier\s*(\d+)/i);
+      if (tm) tries.push(`waystone (tier ${tm[1]})`);
+      tries.push("waystone (tier 1)");
+    }
+    const noJewelSuffix = strippedPrefix.replace(/\s+jewel$/i, "").trim();
+    if (noJewelSuffix && noJewelSuffix !== strippedPrefix) tries.push(noJewelSuffix);
+    // Also check apostrophe-stripped forms (e.g. "Alpha's Howl" -> "alphas howl" in item_art_map.json)
+    const baseCount = tries.length;
+    for (let i = 0; i < baseCount; i++) {
+      const noApos = tries[i].replace(/'/g, "");
+      if (noApos && noApos !== tries[i]) tries.push(noApos);
+    }
+    if (/\bsoul core\b/i.test(strippedPrefix)) {
+      tries.push("atmohua's soul core of retreat");
+    }
+    for (let i = 0; i < tries.length; i++) {
+      const k = tries[i];
+      if (k && typeof items[k] === "string" && items[k]) return items[k];
+    }
+    return "";
+  }
+
+  function resolveRealItemArtUrl(name, baseName = "", explicitIconUrl = "") {
+    if (isAllowedRemoteArtUrl(explicitIconUrl)) {
+      return proxyArtUrl(explicitIconUrl);
+    }
+    const rel = lookupItemArtPath(name) || lookupItemArtPath(baseName);
+    if (!rel) return "";
+    const cdn = (poe2ItemArtMap && poe2ItemArtMap.cdnPrefix) || "https://cdn.poe2db.tw/image/";
+    const fullUrl = /^https?:\/\//i.test(rel) ? rel : `${cdn}${rel.replace(/^\/+/, "")}`;
+    return proxyArtUrl(fullUrl);
+  }
+
+  function renderItemArtImg(url, cls = "slot-item-img", fallbackHtml = "") {
+    if (!url) return fallbackHtml;
+    if (fallbackHtml) {
+      return `<img class="${cls}" src="${escHtml(url)}" alt="" loading="lazy" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='';" /><span class="art-fallback" style="display:none;">${fallbackHtml}</span>`;
+    }
+    return `<img class="${cls}" src="${escHtml(url)}" alt="" loading="lazy" onerror="this.style.display='none'" />`;
+  }
+
+  function renderArtThumbFrame(url, sizeCls = "is-md") {
+    if (!url) return "";
+    return `<span class="art-thumb-frame ${sizeCls}"><img src="${escHtml(url)}" alt="" loading="lazy" onerror="if(this.parentElement)this.parentElement.style.display='none'" /></span>`;
+  }
+
+  let recentPriceHistory = [];
+  let recentPriceHistoryLoading = false;
+  let recentPriceHistoryLastFetchMs = 0;
+
+  function formatRelativeAgeMs(tsRaw) {
+    const n = Number(tsRaw || 0);
+    if (!Number.isFinite(n) || n <= 0) return "";
+    const ms = n < 1e12 ? n * 1000 : n;
+    const diffSec = Math.max(0, Math.round((Date.now() - ms) / 1000));
+    if (diffSec < 60) return `${diffSec}s ago`;
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return `${Math.floor(diffSec / 86400)}d ago`;
+  }
+
+  function buildPriceCheckBoNote(entry) {
+    if (!entry) return "";
+    if (entry.fairTag && String(entry.fairTag).trim()) return String(entry.fairTag).trim();
+    if (entry.boNote && String(entry.boNote).trim()) return String(entry.boNote).trim();
+    if (entry.buyoutNote && String(entry.buyoutNote).trim()) return String(entry.buyoutNote).trim();
+    const disp = String(entry.fairDisplay || entry.priceDisplay || entry.medianPriceDisplay || entry.minPriceDisplay || "").trim();
+    const m = disp.match(/(\d+(?:\.\d+)?)\s*(div|ex|chaos|c)/i);
+    if (m) {
+      const cur = m[2].toLowerCase().startsWith("div") ? "divine" : (m[2].toLowerCase().startsWith("ex") ? "exalted" : "chaos");
+      return `~b/o ${m[1]} ${cur}`;
+    }
+    const divVal = Number(entry.divinePrice ?? entry.priceDiv ?? entry.medianDiv ?? 0);
+    const exVal = Number(entry.fairEx ?? entry.fastEx ?? entry.exaltedPrice ?? entry.priceEx ?? entry.medianEx ?? entry.minEx ?? 0);
+    if (Number.isFinite(divVal) && divVal >= 1) {
+      const clean = divVal >= 10 ? Math.round(divVal) : Number(divVal.toFixed(1));
+      return `~b/o ${clean} divine`;
+    }
+    if (Number.isFinite(exVal) && exVal > 0) {
+      const clean = exVal >= 10 ? Math.round(exVal) : Number(exVal.toFixed(1));
+      return `~b/o ${clean} exalted`;
+    }
+    return "";
+  }
+
+  function renderRecentPriceChecks() {
+    const body = document.getElementById("recentPriceChecksBody");
+    const pill = document.getElementById("recentPriceCountPill");
+    if (!body) return;
+    const list = Array.isArray(recentPriceHistory) ? recentPriceHistory : [];
+    if (pill) {
+      pill.textContent = String(list.length);
+      pill.style.display = list.length > 0 ? "inline-flex" : "none";
+    }
+    if (recentPriceHistoryLoading && !list.length) {
+      body.innerHTML = `<div class="dim" style="font-size:11px;padding:4px 2px;">Loading recent Ctrl+D price checks…</div>`;
+      return;
+    }
+    if (!list.length) {
+      body.innerHTML = `<div class="dim" style="font-size:11px;padding:4px 2px;">No recent Ctrl+D price checks yet — hover an item in PoE 2 and press <b>Ctrl+D</b>.</div>`;
+      return;
+    }
+    body.innerHTML = list.slice(0, 12).map((entry, idx) => {
+      const nm = String(entry.itemName || entry.name || entry.displayName || entry.baseName || "Item");
+      const base = String(entry.baseName || entry.base || entry.baseType || "");
+      const rarLo = String(entry.rarity || "").toLowerCase();
+      const rarCls = (rarLo === "unique" || rarLo === "relic") ? "rar-unique" : (rarLo === "magic" ? "rar-magic" : (rarLo === "rare" ? "rar-rare" : ""));
+      const fairExNum = Number(entry.fairEx ?? entry.exaltedPrice ?? 0);
+      const pxDisplay = String(
+        entry.fairDisplay ||
+        entry.priceDisplay ||
+        entry.medianPriceDisplay ||
+        entry.minPriceDisplay ||
+        (Number.isFinite(fairExNum) && fairExNum > 0 ? `${fairExNum >= 10 ? Math.round(fairExNum) : Number(fairExNum.toFixed(1))} ex` : "") ||
+        "—"
+      );
+      const ageTxt = entry.ageLabel || formatRelativeAgeMs(entry.tsMs || entry.checkedAt || entry.timestamp || entry.ts || entry.createdAt);
+      const boNote = buildPriceCheckBoNote(entry);
+      const artUrl = resolveRealItemArtUrl(nm, base, entry.iconUrl || entry.icon || "");
+      const hasRaw = Boolean(entry.raw || entry.rawText);
+      const slotTxt = String(entry.slotName || entry.slot || "");
+      const dpsPctNum = Number(entry.clearDpsPct || 0);
+      const dpsBit = Number.isFinite(dpsPctNum) && Math.abs(dpsPctNum) >= 0.1
+        ? `${dpsPctNum > 0 ? "+" : ""}${dpsPctNum.toFixed(1)}% DPS`
+        : "";
+      const listBit = Number(entry.listingCount || 0) > 0 ? `${Number(entry.listingCount)} listings` : "";
+      const subBits = [base && base.toLowerCase() !== nm.toLowerCase() ? base : "", slotTxt, dpsBit, listBit, ageTxt].filter(Boolean).join(" · ");
+      return `<div class="recent-price-row ${hasRaw ? "clickable" : ""}" data-rp-idx="${idx}" title="${hasRaw ? "Click to open in Item Inspector" : escHtml(nm)}">
+        ${renderArtThumbFrame(artUrl, "is-sm")}
+        <div class="recent-price-info">
+          <div class="recent-price-name ${rarCls}">${escHtml(nm)}</div>
+          ${subBits ? `<div class="recent-price-sub">${escHtml(subBits)}</div>` : ""}
+        </div>
+        <div class="recent-price-actions">
+          <span class="pill pill-brass pill-xs num">${escHtml(pxDisplay)}</span>
+          ${boNote ? `<button type="button" class="btn btn-sm btn-ghost rp-copy-bo" data-bo="${escHtml(boNote)}" title="Copy ${escHtml(boNote)} for merchant / stash pricing">~b/o</button>` : ""}
+          ${entry.tradeUrl && /^https:\/\//i.test(String(entry.tradeUrl).trim()) ? `<a href="${escHtml(String(entry.tradeUrl).trim())}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" title="Open Trade 2 search" onclick="event.stopPropagation()">↗</a>` : ""}
+        </div>
+      </div>`;
+    }).join("");
+
+    body.querySelectorAll(".rp-copy-bo").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const note = btn.dataset.bo || "";
+        if (note) copyText(note, `Copied ${note}`);
+      };
+    });
+    body.querySelectorAll(".recent-price-row.clickable").forEach(row => {
+      row.onclick = () => {
+        const entry = list[Number(row.dataset.rpIdx)];
+        const rawTxt = entry && (entry.raw || entry.rawText);
+        if (rawTxt && typeof evaluateItem === "function") {
+          state.inspectorTab = "price";
+          selectedPaperdollSlot = null;
+          evaluateItem(rawTxt, true);
+        }
+      };
+    });
+  }
+
+  async function fetchPriceHistory(force = false) {
+    if (!isLocalBridge) {
+      renderRecentPriceChecks();
+      return;
+    }
+    const now = Date.now();
+    if (!force && (recentPriceHistoryLoading || (now - recentPriceHistoryLastFetchMs < 4000))) {
+      renderRecentPriceChecks();
+      return;
+    }
+    recentPriceHistoryLoading = true;
+    recentPriceHistoryLastFetchMs = now;
+    try {
+      const res = await (await apiFetch("/api/price-history", { cache: "no-store" })).json();
+      const arr = Array.isArray(res)
+        ? res
+        : (Array.isArray(res && res.items) ? res.items
+          : (Array.isArray(res && res.history) ? res.history
+            : (Array.isArray(res && res.entries) ? res.entries : [])));
+      recentPriceHistory = arr;
+    } catch (_) {
+      // Endpoint may not have entries yet; keep current list cleanly
+    } finally {
+      recentPriceHistoryLoading = false;
+      renderRecentPriceChecks();
+    }
+  }
+
   let scanMode = false;
   let scanSessionSeq = new Map();
   let scanSessionCounter = 0;
@@ -1410,6 +1814,7 @@
       renderGear();
       if (state.inspectorTab === "craft") ensureCraftAnalysis(true);
     }
+    fetchPriceHistory(true);
     if (isLocalBridge && !/waystone|tablet/i.test(parsed.itemClass || "")) {
       fetchPobCompareAsync(parsed, false);
     }
@@ -1871,6 +2276,7 @@
         const parsed = parsePoE2Item(rawTxt);
         if (parsed) {
           if (entry && entry.price) parsed.price = entry.price;
+          if (entry && entry.iconUrl) parsed.iconUrl = entry.iconUrl;
           nextGear[uiKey] = parsed;
         }
       }
@@ -2423,6 +2829,7 @@
         }
         updateTreeDirective();
         drawTree();
+        ensureAnimLoop();
         renderPobUpdaterCard();
       }
     } catch (_) {
@@ -2570,8 +2977,39 @@
     drawTree();
   }
 
+  let lastGuidedNextKey = null;
+
+  function canonEdgeKey(a, b) {
+    const sa = String(a);
+    const sb = String(b);
+    return sa < sb ? `${sa}|${sb}` : `${sb}|${sa}`;
+  }
+
+  function treeClamp(v, lo, hi) {
+    return v < lo ? lo : (v > hi ? hi : v);
+  }
+
+  function treeSmoothstep(e0, e1, x) {
+    const t = treeClamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function flyToGuidedNext(node = null, smooth = true) {
+    const fctx = !node ? buildNodeStateFrameCtx() : null;
+    const nd = node || (fctx && fctx.guidedNextKey && treeState.nodeByKey[fctx.guidedNextKey]) ||
+      (lastGuidedNextKey && treeState.nodeByKey[lastGuidedNextKey]) || null;
+    if (!nd) return false;
+    flyToNode(nd, "#52c480", smooth);
+    return true;
+  }
+
   function focusNextPassiveNode(smooth = true) {
     if (!liveTreeData) return;
+    const fctx = buildNodeStateFrameCtx();
+    if (fctx && fctx.guidedNextKey && treeState.nodeByKey[fctx.guidedNextKey]) {
+      flyToGuidedNext(treeState.nodeByKey[fctx.guidedNextKey], smooth);
+      return;
+    }
     if (treeState.mode === "asc") {
       treeState.focusedStepIdx = null;
       fitNodesInView(getActiveTreeNodes(), 100, smooth);
@@ -2593,7 +3031,7 @@
     else fitNodesInView(liveTreeData.nodes.filter(n => !n.asc && n.build), 80, smooth);
   }
 
-  // v7.0.6: Universal 5,009-node Shortest-Path Auto-Fill & Disconnect Auto-Prune (works for Imported, Freeform, Target & Guide!)
+  // v7.0.6 + v8.0: Strict active-class start key resolver (NEVER seeds all 6 class starts when class or tree is known!)
   function getActiveModeStartKeys(forMode = treeState.mode) {
     const out = [];
     if (!liveTreeData) return out;
@@ -2602,12 +3040,21 @@
       for (const n of nodes) if (n.kind === "ascStart") out.push(String(n.key));
       return out;
     }
-    const cls = String(
+    const rawCls = String(
       (pobImportState && pobImportState.className) ||
       (pobSheet && pobSheet.className) ||
+      (hasCustomTargetBuild() && targetBuildState && targetBuildState.className) ||
       (activeGuidePack && activeGuidePack.class && activeGuidePack.class.baseClass) ||
       (liveServerState && liveServerState.character && liveServerState.character.class) || ""
-    ).trim().toLowerCase();
+    ).trim();
+    let cls = rawCls.toLowerCase();
+    // Map ascendancy name -> base class if character.class holds an ascendancy (e.g. "Gemling Legionnaire" -> "mercenary")
+    if (cls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
+      const ascHit = treeState.ascList.find(a =>
+        a && (String(a.name || "").toLowerCase() === cls || String(a.internalId || "").toLowerCase() === cls)
+      );
+      if (ascHit && ascHit.className) cls = String(ascHit.className).trim().toLowerCase();
+    }
     const matched = [];
     const allMainStarts = [];
     for (const n of treeState.mainNodes) {
@@ -2620,7 +3067,20 @@
         matched.push(String(n.key));
       }
     }
-    return matched.length ? matched : allMainStarts;
+    if (matched.length) return matched;
+    // Fallback: infer start hub directly connected to allocated or target nodes (strictly 1 hub, not all 6!)
+    const probeSet = (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0)
+      ? pobImportState.nodes
+      : (hasCustomTargetBuild() ? targetBuildState.nodes : null);
+    if (probeSet && probeSet.size && treeState.mainAdj) {
+      const adjHits = [];
+      for (const sk of allMainStarts) {
+        const nbrs = treeState.mainAdj[sk] || [];
+        if (nbrs.some(nb => probeSet.has(nb))) adjHits.push(sk);
+      }
+      if (adjHits.length) return [adjHits[0]];
+    }
+    return allMainStarts.length ? [allMainStarts[0]] : [];
   }
 
   function computeUniversalShortestPath(targetNode, allocatedSet) {
@@ -2772,7 +3232,7 @@
     drawTree();
   }
 
-  function flyToNode(node) {
+  function flyToNode(node, rippleColor = "#38bdf8", smooth = true) {
     if (!node || !liveTreeData) return;
     const isAscNode = Boolean(node.asc);
     if (isAscNode) {
@@ -2800,8 +3260,8 @@
       document.getElementById("wsLegendSpan").style.display = "inline";
     }
     treeState.searchHighlight = { key: node.key, until: performance.now() + 6500 };
-    spawnRipple(node, "#38bdf8");
-    setCameraTarget(node.x, node.y, isAscNode ? 0.28 : 0.34, true);
+    spawnRipple(node, rippleColor || "#38bdf8");
+    setCameraTarget(node.x, node.y, isAscNode ? 0.28 : 0.34, smooth !== false);
     drawTree();
   }
 
@@ -2839,12 +3299,251 @@
     return new Set(sp.nodes.map(String));
   }
 
+  // v8.0 Single Guided Next-Node Algorithm (Eliminates competing green frontier paths!)
+  function computeGuidedNextPath({ mode = treeState.mode, ownedSet = null, remainingSet = null, activeStartKeys = null, adj = null, orderedGuideNodes = null } = {}) {
+    const emptyRes = {
+      guidedNextKey: null,
+      guidedParentKey: null,
+      guidedGoalKey: null,
+      guidedTrailKeys: [],
+      guidedNextEdgeKey: null,
+      guidedTrailEdgeSet: new Set(),
+      guidedStepNumByKey: new Map(),
+      guidedHops: 0
+    };
+    if (!liveTreeData || !remainingSet || remainingSet.size === 0) return emptyRes;
+
+    const isAsc = mode === "asc";
+    const graphAdj = adj || (isAsc
+      ? (treeState.ascAdjByName[resolveAscBucketName(getEffectiveSelectedAscName())] || {})
+      : (treeState.mainAdj || {}));
+    const startKeysList = Array.isArray(activeStartKeys) && activeStartKeys.length
+      ? activeStartKeys.map(String)
+      : getActiveModeStartKeys(mode);
+
+    const ownedOrStart = new Set();
+    const seeds = [];
+    for (const sk of startKeysList) {
+      if (graphAdj[sk] && !ownedOrStart.has(sk)) {
+        ownedOrStart.add(sk);
+        seeds.push(sk);
+      }
+    }
+    if (ownedSet) {
+      for (const ok of ownedSet) {
+        const ks = String(ok);
+        if (graphAdj[ks] && !ownedOrStart.has(ks)) {
+          ownedOrStart.add(ks);
+          seeds.push(ks);
+        }
+      }
+    }
+
+    const finalizeTrail = (fullPath, rootParent) => {
+      if (!Array.isArray(fullPath) || !fullPath.length) return emptyRes;
+      const nextKey = String(fullPath[0]);
+      const goalKey = String(fullPath[fullPath.length - 1]);
+      const parentKey = rootParent ? String(rootParent) : null;
+      const trailEdgeSet = new Set();
+      const stepNumByKey = new Map();
+      const capSteps = Math.min(6, fullPath.length);
+      for (let i = 0; i < capSteps; i++) {
+        stepNumByKey.set(String(fullPath[i]), i + 1);
+        if (i + 1 < capSteps) {
+          trailEdgeSet.add(canonEdgeKey(fullPath[i], fullPath[i + 1]));
+        }
+      }
+      return {
+        guidedNextKey: nextKey,
+        guidedParentKey: parentKey,
+        guidedGoalKey: goalKey,
+        guidedTrailKeys: fullPath.map(String),
+        guidedNextEdgeKey: parentKey ? canonEdgeKey(parentKey, nextKey) : null,
+        guidedTrailEdgeSet: trailEdgeSet,
+        guidedStepNumByKey: stepNumByKey,
+        guidedHops: fullPath.length
+      };
+    };
+
+    const isMajorMilestone = (nd) => Boolean(nd && (nd.kind === "keystone" || nd.kind === "notable" || nd.kind === "jewel"));
+
+    // Branch A: Sequential guide order exists (n.build.order & no specOverrideSet)
+    const hasSeqOrder = Array.isArray(orderedGuideNodes) && orderedGuideNodes.length > 0 &&
+      orderedGuideNodes.some(n => n && n.build && typeof n.build.order === "number");
+    if (hasSeqOrder) {
+      const seqList = orderedGuideNodes
+        .filter(n => n && n.key && remainingSet.has(String(n.key)))
+        .slice()
+        .sort((a, b) => ((a.build && a.build.order) || 9999) - ((b.build && b.build.order) || 9999));
+      if (!seqList.length) return emptyRes;
+
+      let firstNode = null;
+      let firstParent = null;
+      for (const rn of seqList) {
+        const nbrs = graphAdj[rn.key] || [];
+        let bestP = null;
+        for (const nb of nbrs) {
+          if (ownedOrStart.has(nb)) {
+            if (!bestP || (ownedSet && ownedSet.has(nb))) bestP = nb;
+          }
+        }
+        if (bestP) {
+          firstNode = rn;
+          firstParent = bestP;
+          break;
+        }
+      }
+      if (!firstNode) firstNode = seqList[0];
+
+      const trail = [String(firstNode.key)];
+      const usedInTrail = new Set(trail);
+      let tailKey = String(firstNode.key);
+      if (!isMajorMilestone(firstNode)) {
+        while (trail.length < 6) {
+          let picked = null;
+          // Prefer lowest-order remaining node directly adjacent to current tail
+          const tailNbrs = new Set(graphAdj[tailKey] || []);
+          for (const cand of seqList) {
+            const ck = String(cand.key);
+            if (!usedInTrail.has(ck) && tailNbrs.has(ck)) {
+              picked = cand;
+              break;
+            }
+          }
+          // Otherwise lowest-order remaining node adjacent to any node already in trail
+          if (!picked) {
+            for (const cand of seqList) {
+              const ck = String(cand.key);
+              if (usedInTrail.has(ck)) continue;
+              const cnbrs = graphAdj[ck] || [];
+              if (cnbrs.some(nb => usedInTrail.has(nb))) {
+                picked = cand;
+                break;
+              }
+            }
+          }
+          if (!picked) break;
+          const pk = String(picked.key);
+          trail.push(pk);
+          usedInTrail.add(pk);
+          tailKey = pk;
+          if (isMajorMilestone(picked)) break;
+        }
+      }
+      return finalizeTrail(trail, firstParent);
+    }
+
+    // Branch B: Target Builds / Multi-Stage Specs — Multi-Source BFS restricted to owned U remainingSet
+    const runBfs = (restrictToRemaining) => {
+      const dist = Object.create(null);
+      const parent = Object.create(null);
+      const visited = new Set(seeds);
+      const queue = seeds.slice();
+      for (const s of seeds) dist[s] = 0;
+      let head = 0;
+      const reachedGoals = [];
+      while (head < queue.length) {
+        const cur = queue[head++];
+        const curD = dist[cur];
+        const nbrs = graphAdj[cur];
+        if (!nbrs) continue;
+        for (let i = 0; i < nbrs.length; i++) {
+          const nb = nbrs[i];
+          if (visited.has(nb)) continue;
+          const nbNode = treeState.nodeByKey[nb];
+          if (nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
+          const inRem = remainingSet.has(nb);
+          if (restrictToRemaining && !inRem) continue;
+          visited.add(nb);
+          dist[nb] = curD + 1;
+          parent[nb] = cur;
+          if (inRem) reachedGoals.push(nb);
+          queue.push(nb);
+        }
+      }
+      return { dist, parent, reachedGoals };
+    };
+
+    let bfs = runBfs(true);
+    if (!bfs.reachedGoals.length) {
+      bfs = runBfs(false);
+    }
+    if (!bfs.reachedGoals.length) {
+      const fallbackKey = [...remainingSet][0];
+      return fallbackKey ? finalizeTrail([fallbackKey], null) : emptyRes;
+    }
+
+    const activeIntel = getActiveTargetIntel();
+    const targetJewelsMap = (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {};
+    let bestGoal = null;
+    let bestScore = -Infinity;
+    let bestDist = Infinity;
+    let bestKindW = -1;
+
+    for (const gk of bfs.reachedGoals) {
+      const nd = treeState.nodeByKey[gk];
+      const d = bfs.dist[gk];
+      let kindW = 20;
+      if (nd) {
+        if (nd.kind === "keystone") kindW = 105;
+        else if (nd.kind === "jewel" && targetJewelsMap[gk]) kindW = 95;
+        else if (nd.kind === "notable") kindW = 88;
+        else if (nd.kind === "jewel") kindW = 78;
+      }
+      let powerBonus = 0;
+      const np = nd ? getNodePowerForNode(nd) : null;
+      if (np) {
+        const normP = Number(np.normalizedPower || 0);
+        if (normP > 0) powerBonus = treeClamp(normP * 50, 0, 50);
+        else if (Number(np.clearDpsPct || 0) > 0) powerBonus = treeClamp(Number(np.clearDpsPct) * 6, 0, 50);
+      }
+      const nbrs = graphAdj[gk] || [];
+      let ownedNeighbors = 0;
+      for (let i = 0; i < nbrs.length; i++) {
+        if (ownedOrStart.has(nbrs[i])) ownedNeighbors++;
+      }
+      const score = kindW + powerBonus - d * 18 + 6 * ownedNeighbors;
+      if (
+        score > bestScore + 1e-6 ||
+        (Math.abs(score - bestScore) <= 1e-6 && (d < bestDist || (d === bestDist && (kindW > bestKindW || (kindW === bestKindW && gk < String(bestGoal))))))
+      ) {
+        bestScore = score;
+        bestDist = d;
+        bestKindW = kindW;
+        bestGoal = gk;
+      }
+    }
+
+    // Reconstruct the single ordered path [p_1, ..., g*] from rootParent
+    const path = [];
+    let walk = bestGoal;
+    let rootParent = null;
+    let guard = 0;
+    while (walk && guard++ < 256) {
+      if (ownedOrStart.has(walk)) {
+        rootParent = walk;
+        break;
+      }
+      path.push(walk);
+      const prev = bfs.parent[walk];
+      if (!prev) break;
+      if (ownedOrStart.has(prev)) {
+        rootParent = prev;
+        break;
+      }
+      walk = prev;
+    }
+    path.reverse();
+    return finalizeTrail(path, rootParent);
+  }
+
   function computeGuidePackDiff(forMode = treeState.mode) {
     if (!isPobImportMatchingActiveGuide() || !liveTreeData) return null;
     const isAsc = forMode === "asc";
     const startKeys = new Set(treeState.allStartKeys);
+    const ascBucket = isAsc ? resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName()) : "";
     const activeNodes = isAsc
-      ? (treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || getActiveTreeNodes())
+      ? (treeState.ascNodesByName[ascBucket] || getActiveTreeNodes())
       : treeState.mainNodes;
     const specOverrideSet = getGuideSpecOverrideSet();
     const validKeySet = new Set();
@@ -2900,25 +3599,17 @@
       if (!startKeys.has(nk) && otherValid.has(nk) && !otherGuide.has(nk)) otherRefundCount++;
     }
 
-    // Immediate next clickable guide nodes: prefer unallocated guide nodes 1-edge adjacent to allocated/start nodes, ordered by guide step order!
-    const adjNext = [];
-    const edges = isAsc
-      ? (treeState.ascEdgesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || [])
-      : treeState.mainEdges;
-    const adjCandidates = new Set();
-    for (const item of edges) {
-      const a = item.na.key;
-      const b = item.nb.key;
-      const aOwned = pobImportState.nodes.has(a) || startKeys.has(a);
-      const bOwned = pobImportState.nodes.has(b) || startKeys.has(b);
-      if (aOwned && remainingSet.has(b)) adjCandidates.add(b);
-      else if (bOwned && remainingSet.has(a)) adjCandidates.add(a);
-    }
-    for (const rn of remainingNodes) {
-      if (adjCandidates.has(rn.key)) adjNext.push(rn.key);
-    }
-    const nextKeys = new Set((adjNext.length ? adjNext : remaining).slice(0, isAsc ? 2 : 4));
-    return { matched, refunds, remaining, remainingSet, nextKeys, otherRefundCount, totalTarget: guideCoreKeys.size };
+    const adj = isAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {});
+    const guided = computeGuidedNextPath({
+      mode: forMode,
+      ownedSet: pobImportState.nodes,
+      remainingSet,
+      activeStartKeys: getActiveModeStartKeys(forMode),
+      adj,
+      orderedGuideNodes: specOverrideSet ? null : remainingNodes
+    });
+    const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
+    return { matched, refunds, remaining, remainingSet, nextKeys, guided, otherRefundCount, totalTarget: guideCoreKeys.size };
   }
 
   function computeTargetAttrMismatches(forMode = "main") {
@@ -3016,20 +3707,20 @@
       remainingSet.add(nk);
     }
 
-    // Immediate next clickable target nodes: target nodes directly connected (1 edge) to an allocated or start node
-    const nextKeys = new Set();
-    const edgesAll = !liveTreeData
-      ? []
-      : (useAsc ? (treeState.ascEdgesByName[ascBucket] || []) : treeState.mainEdges);
-    for (const item of edgesAll) {
-      const a = item.na.key;
-      const b = item.nb.key;
-      const aOwned = curAlloc.has(a) || startKeys.has(a);
-      const bOwned = curAlloc.has(b) || startKeys.has(b);
-      if (aOwned && remainingSet.has(b)) nextKeys.add(b);
-      else if (bOwned && remainingSet.has(a)) nextKeys.add(a);
-    }
-    return { matched, refunds, remaining, remainingSet, nextKeys, curAlloc, targetSet, startKeys, validKeySet };
+    // Single Guided Next-Node Algorithm (strictly 1 green node + ordered trail to winning goal!)
+    const adj = !liveTreeData
+      ? {}
+      : (useAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {}));
+    const guided = computeGuidedNextPath({
+      mode: forMode,
+      ownedSet: curAlloc,
+      remainingSet,
+      activeStartKeys: getActiveModeStartKeys(forMode),
+      adj,
+      orderedGuideNodes: null
+    });
+    const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
+    return { matched, refunds, remaining, remainingSet, nextKeys, guided, curAlloc, targetSet, startKeys, validKeySet };
   }
 
   function getActiveTreeClassContext() {
@@ -3105,14 +3796,22 @@
     if (wsLeg) wsLeg.style.display = (treeState.showWeaponSets && hasWs) ? "inline" : "none";
   }
 
-  // Gate #4 CRITICAL-2: O(1) per-node state lookup built ONCE per frame (eliminates 1.35M filter/sort/Set ops/frame!)
+  // Gate #4 CRITICAL-2 + v8.0 Guided Next-Node Single-Path Context (built ONCE per frame)
   function buildNodeStateFrameCtx() {
     const attrMismatches = computeTargetAttrMismatches(treeState.mode);
     const attrMismatchMap = new Map();
     for (const am of attrMismatches) attrMismatchMap.set(am.key, am);
+    const activeStartKeys = getActiveModeStartKeys(treeState.mode);
+    const activeStartKeySet = new Set(activeStartKeys);
     const hasTarget = hasCustomTargetBuild();
     if (hasTarget) {
       const td = computeUniversalTargetDiff();
+      const guided = (td && td.guided) ? td.guided : {
+        guidedNextKey: null, guidedParentKey: null, guidedGoalKey: null,
+        guidedTrailKeys: [], guidedNextEdgeKey: null, guidedTrailEdgeSet: new Set(),
+        guidedStepNumByKey: new Map(), guidedHops: 0
+      };
+      lastGuidedNextKey = guided.guidedNextKey || null;
       return {
         hasTarget: true,
         targetDiff: td,
@@ -3129,7 +3828,16 @@
         nextMainOrder: null,
         ascDone: state.ascAllocatedCount || 0,
         showWs: !!treeState.showWeaponSets,
-        attrMismatchMap
+        attrMismatchMap,
+        activeStartKeySet,
+        guided,
+        guidedNextKey: guided.guidedNextKey,
+        guidedParentKey: guided.guidedParentKey,
+        guidedGoalKey: guided.guidedGoalKey,
+        guidedTrailKeys: guided.guidedTrailKeys,
+        guidedNextEdgeKey: guided.guidedNextEdgeKey,
+        guidedTrailEdgeSet: guided.guidedTrailEdgeSet,
+        guidedStepNumByKey: guided.guidedStepNumByKey
       };
     }
     const hasPob = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
@@ -3145,6 +3853,50 @@
         if (!allocOrderSet.has(o)) { nextMainOrder = o; break; }
       }
     }
+
+    let guided = (guideDiff && guideDiff.guided) ? guideDiff.guided : null;
+    if (!guided && showGuide && liveTreeData) {
+      const isAsc = treeState.mode === "asc";
+      const ascBucket = isAsc ? resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName()) : "";
+      const activeNodes = isAsc
+        ? (treeState.ascNodesByName[ascBucket] || getActiveTreeNodes())
+        : treeState.mainNodes;
+      const owned = new Set();
+      const remSet = new Set();
+      const remNodes = [];
+      const ascDone = state.ascAllocatedCount || 0;
+      for (const n of activeNodes) {
+        if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
+        if (guideSpecNodeSet) {
+          if (guideSpecNodeSet.has(n.key)) {
+            remSet.add(n.key);
+            remNodes.push(n);
+          }
+        } else if (n.build && (isAsc ? n.build.isAsc : (!n.build.isAsc && n.build.weaponSet === 0))) {
+          const isAlloc = isAsc ? (n.build.order <= ascDone) : Boolean(allocOrderSet && allocOrderSet.has(n.build.order));
+          if (isAlloc) owned.add(n.key);
+          else { remSet.add(n.key); remNodes.push(n); }
+        }
+      }
+      const adj = isAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {});
+      guided = computeGuidedNextPath({
+        mode: treeState.mode,
+        ownedSet: owned,
+        remainingSet: remSet,
+        activeStartKeys,
+        adj,
+        orderedGuideNodes: guideSpecNodeSet ? null : remNodes
+      });
+    }
+    if (!guided) {
+      guided = {
+        guidedNextKey: null, guidedParentKey: null, guidedGoalKey: null,
+        guidedTrailKeys: [], guidedNextEdgeKey: null, guidedTrailEdgeSet: new Set(),
+        guidedStepNumByKey: new Map(), guidedHops: 0
+      };
+    }
+    lastGuidedNextKey = guided.guidedNextKey || null;
+
     return {
       hasTarget: false,
       targetDiff: null,
@@ -3161,13 +3913,23 @@
       nextMainOrder,
       ascDone: state.ascAllocatedCount || 0,
       showWs: !!treeState.showWeaponSets,
-      attrMismatchMap
+      attrMismatchMap,
+      activeStartKeySet,
+      guided,
+      guidedNextKey: guided.guidedNextKey,
+      guidedParentKey: guided.guidedParentKey,
+      guidedGoalKey: guided.guidedGoalKey,
+      guidedTrailKeys: guided.guidedTrailKeys,
+      guidedNextEdgeKey: guided.guidedNextEdgeKey,
+      guidedTrailEdgeSet: guided.guidedTrailEdgeSet,
+      guidedStepNumByKey: guided.guidedStepNumByKey
     };
   }
 
   function getNodeState(node, fctx = null) {
     if (node.kind === "classStart" || node.kind === "ascStart") return "start";
     const ctxObj = fctx || buildNodeStateFrameCtx();
+    const isSingleGuidedNext = Boolean(ctxObj.guidedNextKey && node.key === ctxObj.guidedNextKey);
     if (ctxObj.hasTarget && ctxObj.targetDiff) {
       const td = ctxObj.targetDiff;
       const inCur = td.curAlloc.has(node.key);
@@ -3180,7 +3942,7 @@
         return "allocated";
       }
       if (inCur && !inTgt) return "refund";
-      if (td.nextKeys.has(node.key)) return "next";
+      if (isSingleGuidedNext) return "next";
       if (inTgt) {
         if (ctxObj.showWs && tgtWs === 1) return "ws1";
         if (ctxObj.showWs && tgtWs === 2) return "ws2";
@@ -3207,7 +3969,7 @@
           return "allocated";
         }
         if (hasInPob && !inSpec) return "refund";
-        if (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) return "next";
+        if (isSingleGuidedNext) return "next";
         if (inSpec) {
           if (ctxObj.showWs && tgtWs === 1) return "ws1";
           if (ctxObj.showWs && tgtWs === 2) return "ws2";
@@ -3215,10 +3977,10 @@
         }
         return "bg";
       }
-      if (!node.build) return hasInPob ? "refund" : "bg";
+      if (!node.build) return hasInPob ? "refund" : (isSingleGuidedNext ? "next" : "bg");
       if (node.build.isAsc) {
         if (hasInPob) return "allocated";
-        return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
+        return isSingleGuidedNext ? "next" : "planned";
       }
       if (hasInPob) {
         const effWs = impWs || Number(node.build.weaponSet || 0);
@@ -3228,30 +3990,29 @@
       }
       if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
       if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
-      return (ctxObj.guideDiff && ctxObj.guideDiff.nextKeys && ctxObj.guideDiff.nextKeys.has(node.key)) ? "next" : "planned";
+      return isSingleGuidedNext ? "next" : "planned";
     }
     if (!ctxObj.showGuide) {
       return (ctxObj.freeformSet && ctxObj.freeformSet.has(String(node.key))) ? "allocated" : "bg";
     }
     if (ctxObj.guideSpecNodeSet) {
+      if (isSingleGuidedNext) return "next";
       if (!ctxObj.guideSpecNodeSet.has(node.key)) return "bg";
       const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
       if (ctxObj.showWs && tgtWs === 1) return "ws1";
       if (ctxObj.showWs && tgtWs === 2) return "ws2";
       return "planned";
     }
+    if (isSingleGuidedNext) return "next";
     if (!node.build) return "bg";
     if (node.build.isAsc) {
       if (node.build.order <= ctxObj.ascDone) return "allocated";
-      if (node.build.order <= ctxObj.ascDone + 2) return "next";
-      return "planned";
+      return isSingleGuidedNext ? "next" : "planned";
     }
     if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
     if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
     if (ctxObj.allocOrderSet && ctxObj.allocOrderSet.has(node.build.order)) return "allocated";
-    // ONLY highlight the single immediate next unallocated node as "next"; all other unallocated build nodes stay clean Breach Orchid Pink "planned"!
-    if (ctxObj.nextMainOrder !== null && node.build.order === ctxObj.nextMainOrder) return "next";
-    return "planned";
+    return isSingleGuidedNext ? "next" : "planned";
   }
 
   function isNodeInStep(node, step) {
@@ -3397,20 +4158,27 @@
     const activeEdges = getActiveTreeEdges();
     const activeGroups = getActiveTreeGroups();
     const frameCtx = buildNodeStateFrameCtx();
+    const z = treeState.zoom;
     const pulse = 0.5 + 0.5 * Math.sin(treeState.animTime * 3.2);
-    const activeStep = treeState.focusedStepIdx
-      ? (getOrderedSteps().find(s => s.idx === treeState.focusedStepIdx) || getCurrentActiveStep())
-      : getCurrentActiveStep();
+    const prefersReducedMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const sonarT = prefersReducedMotion ? 0.32 : ((treeState.animTime * 0.65) % 1);
+
+    // 3-Tier Zoom-Adaptive LOD Curves (eliminates macro zoom-out congestion!)
+    const bgScale = treeClamp(z * 4.2, 0.16, 1.45);
+    const activeScale = treeClamp(z * 4.6, 0.28, 1.60);
+    const beaconScale = treeClamp(z * 5.0, 0.36, 1.60);
+    const tier0Macro = z < 0.095;
+    const detailFade = treeSmoothstep(0.095, 0.16, z);
+    const auraFade = treeSmoothstep(0.08, 0.16, z);
 
     // 60 FPS viewport bounding box in world coordinates (with generous margin for curved orbital arcs!)
-    const padWorld = 320 / Math.max(0.04, treeState.zoom);
-    const halfW = (r.width * 0.5) / treeState.zoom + padWorld;
-    const halfH = (r.height * 0.5) / treeState.zoom + padWorld;
+    const padWorld = 320 / Math.max(0.04, z);
+    const halfW = (r.width * 0.5) / z + padWorld;
+    const halfH = (r.height * 0.5) / z + padWorld;
     const viewMinX = treeState.camX - halfW;
     const viewMaxX = treeState.camX + halfW;
     const viewMinY = treeState.camY - halfH;
     const viewMaxY = treeState.camY + halfH;
-    const lowZoomLod = treeState.zoom < 0.09;
 
     // Universal shortest-path hover preview when hovering ANY unallocated passive node (Imported, Freeform, Target & Guide!)
     const hoverPathKeys = new Set();
@@ -3427,19 +4195,20 @@
       }
     }
 
-    // 0. Subtle PoE 2 Constellation Cluster Orbit Hairlines (complements engraved brass Astrolabe backdrop!)
-    if (activeGroups.length) {
+    // 0. Subtle PoE 2 Constellation Cluster Orbit Hairlines (hidden at z < 0.11!)
+    if (activeGroups.length && z >= 0.11) {
+      const orbitFade = treeSmoothstep(0.11, 0.17, z);
       ctx.save();
       for (const g of activeGroups) {
         const gc = worldToScreen(g.x, g.y);
-        const maxRad = (g.radii && g.radii.length) ? Math.max(...g.radii) * treeState.zoom : 0;
+        const maxRad = (g.radii && g.radii.length) ? Math.max(...g.radii) * z : 0;
         if (gc.x + maxRad < -80 || gc.x - maxRad > r.width + 80 || gc.y + maxRad < -80 || gc.y - maxRad > r.height + 80) continue;
 
-        if (!lowZoomLod && maxRad >= 16) {
-          const coreR = Math.min(maxRad * 0.48, 36 * Math.max(0.5, treeState.zoom * 4.0));
+        if (maxRad >= 18 && orbitFade > 0.15) {
+          const coreR = Math.min(maxRad * 0.48, 36 * Math.max(0.5, z * 4.0));
           const cGrad = ctx.createRadialGradient(gc.x, gc.y, coreR * 0.1, gc.x, gc.y, coreR);
-          cGrad.addColorStop(0, "rgba(24, 36, 62, 0.26)");
-          cGrad.addColorStop(1, "rgba(9, 13, 23, 0)");
+          cGrad.addColorStop(0, `rgba(22, 27, 42, ${(0.22 * orbitFade).toFixed(3)})`);
+          cGrad.addColorStop(1, "rgba(8, 9, 13, 0)");
           ctx.fillStyle = cGrad;
           ctx.beginPath();
           ctx.arc(gc.x, gc.y, coreR, 0, Math.PI * 2);
@@ -3447,38 +4216,42 @@
         }
 
         for (const radW of (g.radii || [])) {
-          const radS = radW * treeState.zoom;
+          const radS = radW * z;
           if (radS < 14 || radS > 650) continue;
           ctx.beginPath();
           ctx.arc(gc.x, gc.y, radS, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(148, 163, 184, 0.055)";
-          ctx.lineWidth = 0.9;
+          ctx.strokeStyle = `rgba(148, 163, 184, ${(0.05 * orbitFade).toFixed(3)})`;
+          ctx.lineWidth = 0.85;
           ctx.stroke();
         }
       }
       ctx.restore();
     }
 
-    // 1. Classify Viewport-Culled Edges (60 FPS on full 5,671-edge PoE 2 1.0 atlas!)
-    const edgeLayers = { bg: [], planned: [], ws1: [], ws2: [], power: [], refund: [], next: [], allocated: [] };
-    const flowEdges = [];
+    // 1. Classify Viewport-Culled Edges (Strictly 1 emerald "next" edge + rose-brass dashed trail; ZERO duplicate flowEdges!)
+    const edgeLayers = { bg: [], planned: [], guidedTrail: [], ws1: [], ws2: [], power: [], refund: [], next: [], allocated: [] };
     const powerOn = !!treeState.showNodePower;
+    const guidedNextEdgeKey = frameCtx.guidedNextEdgeKey || null;
+    const guidedTrailEdgeSet = frameCtx.guidedTrailEdgeSet || null;
+
     for (const item of activeEdges) {
-      const { na, nb, e } = item;
+      const { na, nb } = item;
       if ((na.x < viewMinX && nb.x < viewMinX) || (na.x > viewMaxX && nb.x > viewMaxX) ||
           (na.y < viewMinY && nb.y < viewMinY) || (na.y > viewMaxY && nb.y > viewMaxY)) {
         continue;
       }
       const sa = getNodeState(na, frameCtx), sb = getNodeState(nb, frameCtx);
+      const ek = canonEdgeKey(na.key, nb.key);
       let layer = "bg";
       if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated" || sb === "ws1" || sb === "ws2")) ||
           (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated" || sa === "ws1" || sa === "ws2"))) {
         layer = "refund";
       } else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) {
         layer = "allocated";
-      } else if ((sa === "next" || sb === "next") && sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund" &&
-        (sa === "allocated" || sb === "allocated" || (sa === "next" && sb === "next") || sa === "start" || sb === "start")) {
+      } else if (guidedNextEdgeKey && ek === guidedNextEdgeKey) {
         layer = "next";
+      } else if (guidedTrailEdgeSet && guidedTrailEdgeSet.has(ek)) {
+        layer = "guidedTrail";
       } else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg" && sa !== "ws2" && sb !== "ws2") {
         layer = "ws1";
       } else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg" && sa !== "ws1" && sb !== "ws1") {
@@ -3497,167 +4270,272 @@
         layer = "planned";
       }
       edgeLayers[layer].push(item);
-
-      const inActiveStep = (isNodeInStep(na, activeStep) || sa === "start") && isNodeInStep(nb, activeStep) ||
-        (isNodeInStep(nb, activeStep) || sb === "start") && isNodeInStep(na, activeStep);
-      if (layer === "next" || (layer === "planned" && inActiveStep)) {
-        const ordA = sa === "start" ? 0 : (na.build ? na.build.order : 999);
-        const ordB = sb === "start" ? 0 : (nb.build ? nb.build.order : 999);
-        const fromN = ordA <= ordB ? na : nb;
-        const toN = ordA <= ordB ? nb : na;
-        flowEdges.push({ fromN, toN, e, isNext: layer === "next" });
-      }
     }
 
-    const zoomLineMul = Math.max(0.55, Math.min(1.42, treeState.zoom * 4.4));
-    const useAstEdge = Boolean(ast && typeof ast.drawConstellationEdge === "function");
+    // 1a. ALWAYS single-path batch ALL visible inactive `bg` edges (razor-sharp hairline web!)
+    if (edgeLayers.bg.length) {
+      const bgAlpha = 0.06 + 0.08 * treeSmoothstep(0.055, 0.18, z);
+      const bgLineW = treeClamp(z * 7.5, 0.40, 0.72);
+      ctx.save();
+      ctx.strokeStyle = `rgba(125, 140, 168, ${bgAlpha.toFixed(3)})`;
+      ctx.lineWidth = bgLineW;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let i = 0; i < edgeLayers.bg.length; i++) {
+        const { na, nb, e } = edgeLayers.bg[i];
+        traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
-    if (useAstEdge) {
-      const layerMap = [
-        { key: "bg", kind: "inactive", widthScale: Math.max(0.6, zoomLineMul * 0.85), alpha: lowZoomLod ? 0.65 : 0.9 },
-        { key: "planned", kind: "guide", widthScale: zoomLineMul * 0.95, dashed: [6, 5], alpha: 0.86 },
-        { key: "ws1", kind: "weapon1", widthScale: zoomLineMul * 1.04, alpha: 0.92 },
-        { key: "ws2", kind: "weapon2", widthScale: zoomLineMul * 1.04, alpha: 0.92 },
-        { key: "power", kind: "power", widthScale: zoomLineMul * 1.05, alpha: 0.92 },
-        { key: "refund", kind: "refund", widthScale: zoomLineMul * 1.18, alpha: 0.76 + pulse * 0.24 },
-        { key: "next", kind: "next", widthScale: zoomLineMul * 1.15, alpha: 0.98 },
-        { key: "allocated", kind: "allocated", widthScale: zoomLineMul * 1.12, alpha: 1.0 }
+    const useAstEdge = Boolean(ast && typeof ast.drawConstellationEdge === "function");
+    const zoomLineMul = treeClamp(z * 4.8, 0.25, 1.42);
+
+    // 1b. Active Edges: Tier 0 Macro uses 1 crisp batched pass (zero halo fog); Tier 1/2 fade halos in smoothly!
+    if (tier0Macro || !useAstEdge) {
+      const coreW = treeClamp(z * 18, 1.0, 2.2);
+      const macroSpecs = [
+        { key: "planned",     color: "rgba(212, 106, 156, 0.70)", w: coreW * 0.92, dash: [4, 3.5] },
+        { key: "guidedTrail", color: "rgba(201, 149, 130, 0.82)", w: coreW * 1.02, dash: [4, 3] },
+        { key: "ws1",         color: "rgba(34, 211, 238, 0.80)",  w: coreW * 0.96, dash: null },
+        { key: "ws2",         color: "rgba(167, 139, 250, 0.80)", w: coreW * 0.96, dash: null },
+        { key: "power",       color: "rgba(143, 168, 255, 0.82)", w: coreW * 1.04, dash: null },
+        { key: "refund",      color: `rgba(239, 68, 68, ${(0.78 + pulse * 0.20).toFixed(2)})`, w: coreW * 1.15, dash: null },
+        { key: "allocated",   color: "#e8c57b",                   w: coreW * 1.08, dash: null },
+        { key: "next",        color: "#52c480",                   w: coreW * 1.24, dash: null }
       ];
-      for (const spec of layerMap) {
-        const list = edgeLayers[spec.key];
+      for (let s = 0; s < macroSpecs.length; s++) {
+        const sp = macroSpecs[s];
+        const list = edgeLayers[sp.key];
         if (!list.length) continue;
-        // Fast batch for thousands of inactive edges at ultra-low zoom while routing active/zoomed edges through OMEN_ASTROLABE
-        if (spec.key === "bg" && lowZoomLod && list.length > 900) {
-          ctx.save();
-          ctx.strokeStyle = "rgba(110, 132, 172, 0.20)";
-          ctx.lineWidth = Math.max(0.85, zoomLineMul * 0.9);
-          ctx.beginPath();
-          for (const { na, nb, e } of list) {
-            traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
-          }
-          ctx.stroke();
-          ctx.restore();
-          continue;
-        }
-        for (const { na, nb, e } of list) {
-          const p1 = worldToScreen(na.x, na.y);
-          const p2 = worldToScreen(nb.x, nb.y);
-          const ctrl = computeEdgeCtrlPt(p1, p2, e);
-          const edgeStyle = ctrl
-            ? { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha, cpX: ctrl.cpX, cpY: ctrl.cpY }
-            : { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha };
-          ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
-        }
-      }
-      // Active step highlight conduits
-      if (flowEdges.length) {
-        for (const { fromN, toN, e, isNext } of flowEdges) {
-          const p1 = worldToScreen(fromN.x, fromN.y);
-          const p2 = worldToScreen(toN.x, toN.y);
-          const ctrl = computeEdgeCtrlPt(p1, p2, e);
-          const edgeStyle = ctrl
-            ? { kind: isNext ? "next" : "guide", widthScale: zoomLineMul * (isNext ? 1.18 : 0.96), alpha: isNext ? 0.96 : 0.72, cpX: ctrl.cpX, cpY: ctrl.cpY }
-            : { kind: isNext ? "next" : "guide", widthScale: zoomLineMul * (isNext ? 1.18 : 0.96), alpha: isNext ? 0.96 : 0.72 };
-          ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
-        }
-      }
-      // Hover auto-path preview & Optimize shortest-path preview conduits (Solar Gold / Emerald glow!)
-      const previewCombined = new Set(hoverPathKeys);
-      if (treeState.previewPathKeys && treeState.previewPathKeys.size) {
-        for (const k of treeState.previewPathKeys) previewCombined.add(k);
-      }
-      if (previewCombined.size) {
-        for (const { na, nb, e } of activeEdges) {
-          const aIn = previewCombined.has(e.a);
-          const bIn = previewCombined.has(e.b);
-          if ((aIn && bIn) ||
-              (aIn && (getNodeState(nb, frameCtx) === "allocated" || getNodeState(nb, frameCtx) === "start")) ||
-              (bIn && (getNodeState(na, frameCtx) === "allocated" || getNodeState(na, frameCtx) === "start"))) {
-            const p1 = worldToScreen(na.x, na.y);
-            const p2 = worldToScreen(nb.x, nb.y);
-            const ctrl = computeEdgeCtrlPt(p1, p2, e);
-            const edgeStyle = ctrl
-              ? { kind: "next", widthScale: zoomLineMul * 1.22, alpha: 0.96, cpX: ctrl.cpX, cpY: ctrl.cpY }
-              : { kind: "next", widthScale: zoomLineMul * 1.22, alpha: 0.96 };
-            ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
-          }
-        }
-      }
-    } else {
-      const edgeStyles = {
-        bg:        { color: "rgba(100, 116, 139, 0.24)", width: 1.1 },
-        planned:   { color: "rgba(232, 121, 200, 0.68)", width: 2.3, dash: [6, 5] },
-        ws1:       { color: "rgba(34, 211, 238, 0.80)", width: 2.4 },
-        ws2:       { color: "rgba(167, 139, 250, 0.80)", width: 2.4 },
-        power:     { color: "rgba(143, 168, 255, 0.80)", width: 2.6 },
-        refund:    { color: `rgba(239, 68, 68, ${0.76 + pulse * 0.24})`, width: 3.1 },
-        next:      { color: "#34d399", width: 3.0 },
-        allocated: { color: "#f2cf8d", width: 3.4 }
-      };
-      for (const lname of ["bg", "planned", "ws1", "ws2", "power", "refund", "next", "allocated"]) {
-        const list = edgeLayers[lname];
-        if (!list.length) continue;
-        const st = edgeStyles[lname];
         ctx.save();
-        ctx.strokeStyle = st.color;
-        ctx.lineWidth = Math.max(1, st.width * zoomLineMul);
+        ctx.strokeStyle = sp.color;
+        ctx.lineWidth = sp.w;
         ctx.lineCap = "round";
-        if (st.dash) ctx.setLineDash(st.dash);
+        ctx.lineJoin = "round";
+        if (sp.dash) ctx.setLineDash(sp.dash);
         ctx.beginPath();
-        for (const { na, nb, e } of list) {
+        for (let i = 0; i < list.length; i++) {
+          const { na, nb, e } = list[i];
           traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
         }
         ctx.stroke();
         ctx.restore();
       }
+    } else {
+      const layerMap = [
+        { key: "planned",     kind: "guide",     widthScale: zoomLineMul * 0.90, dashed: [6, 5],   alpha: 0.82, haloScale: detailFade * 0.72 },
+        { key: "guidedTrail", kind: "trail",     widthScale: zoomLineMul * 0.98, dashed: [5, 4],   alpha: 0.90, haloScale: detailFade * 0.65 },
+        { key: "ws1",         kind: "weapon1",   widthScale: zoomLineMul * 1.02, dashed: false,    alpha: 0.92, haloScale: detailFade },
+        { key: "ws2",         kind: "weapon2",   widthScale: zoomLineMul * 1.02, dashed: false,    alpha: 0.92, haloScale: detailFade },
+        { key: "power",       kind: "power",     widthScale: zoomLineMul * 1.04, dashed: false,    alpha: 0.92, haloScale: detailFade },
+        { key: "refund",      kind: "refund",    widthScale: zoomLineMul * 1.15, dashed: false,    alpha: 0.76 + pulse * 0.22, haloScale: detailFade },
+        { key: "allocated",   kind: "allocated", widthScale: zoomLineMul * 1.10, dashed: false,    alpha: 1.00, haloScale: detailFade },
+        { key: "next",        kind: "next",      widthScale: zoomLineMul * 1.22, dashed: false,    alpha: 1.00, haloScale: Math.max(0.35, detailFade) }
+      ];
+      for (let s = 0; s < layerMap.length; s++) {
+        const spec = layerMap[s];
+        const list = edgeLayers[spec.key];
+        if (!list.length) continue;
+        for (let i = 0; i < list.length; i++) {
+          const { na, nb, e } = list[i];
+          const p1 = worldToScreen(na.x, na.y);
+          const p2 = worldToScreen(nb.x, nb.y);
+          const ctrl = computeEdgeCtrlPt(p1, p2, e);
+          const edgeStyle = ctrl
+            ? { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha, haloScale: spec.haloScale, cpX: ctrl.cpX, cpY: ctrl.cpY }
+            : { kind: spec.kind, widthScale: spec.widthScale, dashed: spec.dashed, alpha: spec.alpha, haloScale: spec.haloScale };
+          ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
+        }
+      }
     }
 
-    // 2. Ornate Celestial Constellation Nodes (Medallions, Glowing Sockets, Diamond Jewels — ZERO ugly X's!)
-    const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
+    // 1c. Hover auto-path preview & Optimize shortest-path preview conduits
+    const previewCombined = new Set(hoverPathKeys);
+    if (treeState.previewPathKeys && treeState.previewPathKeys.size) {
+      for (const k of treeState.previewPathKeys) previewCombined.add(k);
+    }
+    if (previewCombined.size) {
+      for (let i = 0; i < activeEdges.length; i++) {
+        const { na, nb, e } = activeEdges[i];
+        const aIn = previewCombined.has(e.a);
+        const bIn = previewCombined.has(e.b);
+        if ((aIn && bIn) ||
+            (aIn && (getNodeState(nb, frameCtx) === "allocated" || getNodeState(nb, frameCtx) === "start")) ||
+            (bIn && (getNodeState(na, frameCtx) === "allocated" || getNodeState(na, frameCtx) === "start"))) {
+          const p1 = worldToScreen(na.x, na.y);
+          const p2 = worldToScreen(nb.x, nb.y);
+          if (useAstEdge && !tier0Macro) {
+            const ctrl = computeEdgeCtrlPt(p1, p2, e);
+            const edgeStyle = ctrl
+              ? { kind: "next", widthScale: zoomLineMul * 1.18, alpha: 0.94, haloScale: detailFade, cpX: ctrl.cpX, cpY: ctrl.cpY }
+              : { kind: "next", widthScale: zoomLineMul * 1.18, alpha: 0.94, haloScale: detailFade };
+            ast.drawConstellationEdge(ctx, p1.x, p1.y, p2.x, p2.y, edgeStyle);
+          } else {
+            ctx.save();
+            ctx.strokeStyle = "#52c480";
+            ctx.lineWidth = treeClamp(z * 20, 1.3, 2.6);
+            ctx.beginPath();
+            traceEdgePath(ctx, p1, p2, e);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
+      }
+    }
+
+    // 2. 3-Tier Zoom-Adaptive LOD Passive Nodes + Batched Inactive Layer + Single Sonar Beacon
     const nowPerf = performance.now();
     const activeSearchKey = (treeState.searchHighlight && nowPerf < treeState.searchHighlight.until)
       ? treeState.searchHighlight.key : null;
     const useAstNode = Boolean(ast && typeof ast.drawConstellationNode === "function");
+    const guidedNextKey = frameCtx.guidedNextKey || null;
+    const guidedGoalKey = frameCtx.guidedGoalKey || null;
+    const guidedStepNumByKey = frameCtx.guidedStepNumByKey || null;
+    const activeStartKeySet = frameCtx.activeStartKeySet || new Set();
 
+    const bgSmallPts = [];
+    const bgMajorPts = [];
+    const fgNodes = [];
+    const labelCandidates = [];
     let calloutTargetNode = null;
-    for (const n of nodes) {
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
       const p = worldToScreen(n.x, n.y);
       if (p.x < -70 || p.x > r.width + 70 || p.y < -70 || p.y > r.height + 70) continue;
       const st = getNodeState(n, frameCtx);
       const isHover = Boolean(treeState.hoverNode && treeState.hoverNode.key === n.key);
-      const isFocused = isNodeInFocusedStep(n);
       const isSearchTarget = Boolean(activeSearchKey && activeSearchKey === n.key);
+      const isGuidedNext = Boolean(guidedNextKey && n.key === guidedNextKey);
       const np = (powerOn && st !== "allocated" && st !== "start") ? getNodePowerForNode(n) : null;
       const npNorm = np ? Number(np.normalizedPower || 0) : 0;
       const hasPower = Boolean(np && npNorm > 0.05);
 
-      if (st === "next") {
-        const curOrd = (n.build && n.build.order) || 9999;
-        const bestOrd = (calloutTargetNode && calloutTargetNode.build && calloutTargetNode.build.order) || 9999;
-        if (!calloutTargetNode || curOrd < bestOrd) calloutTargetNode = n;
+      if (isGuidedNext) calloutTargetNode = n;
+
+      // Inactive small nodes: ALWAYS single-path batch (1 beginPath + fill!)
+      if (st === "bg" && n.kind === "small" && !hasPower && !isHover && !isSearchTarget) {
+        bgSmallPts.push(p);
+        continue;
       }
+      // Inactive notables/jewels/keystones at Tier 0 Macro: crisp 1-fill + 0.75px hairline ONLY!
+      if (tier0Macro && st === "bg" && !hasPower && !isHover && !isSearchTarget) {
+        bgMajorPts.push({ n, p });
+        continue;
+      }
+      fgNodes.push({ n, p, st, isHover, isSearchTarget, isGuidedNext, npNorm, hasPower });
+    }
+
+    // 2a. Single-Path Batch ALL Visible Inactive Small Nodes
+    if (bgSmallPts.length) {
+      const bgSmallR = Math.max(1.15, 7.6 * bgScale);
+      ctx.save();
+      ctx.beginPath();
+      for (let i = 0; i < bgSmallPts.length; i++) {
+        const pt = bgSmallPts[i];
+        ctx.moveTo(pt.x + bgSmallR, pt.y);
+        ctx.arc(pt.x, pt.y, bgSmallR, 0, Math.PI * 2);
+      }
+      ctx.fillStyle = tier0Macro ? "#1a202e" : "#121620";
+      ctx.fill();
+      if (!tier0Macro) {
+        ctx.strokeStyle = `rgba(125, 140, 168, ${(0.20 + 0.10 * detailFade).toFixed(3)})`;
+        ctx.lineWidth = Math.max(0.75, bgSmallR * 0.16);
+        ctx.stroke();
+        if (bgSmallR >= 4.4) {
+          const pipR = Math.max(1.1, bgSmallR * 0.22);
+          ctx.beginPath();
+          for (let i = 0; i < bgSmallPts.length; i++) {
+            const pt = bgSmallPts[i];
+            ctx.moveTo(pt.x + pipR, pt.y);
+            ctx.arc(pt.x, pt.y, pipR, 0, Math.PI * 2);
+          }
+          ctx.fillStyle = "rgba(125, 140, 168, 0.24)";
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
+    // 2b. Tier 0 Macro Inactive Notables / Jewels / Keystones (1 fill + 0.75px hairline ONLY!)
+    if (bgMajorPts.length) {
+      ctx.save();
+      ctx.fillStyle = "#171c29";
+      ctx.strokeStyle = "rgba(125, 140, 168, 0.30)";
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      for (let i = 0; i < bgMajorPts.length; i++) {
+        const { n, p } = bgMajorPts[i];
+        const baseRad = n.kind === "keystone" ? 18 : (n.kind === "notable" ? 14 : 13);
+        const rad = Math.max(2.2, baseRad * bgScale);
+        if (n.kind === "jewel") {
+          const kr = rad * 1.08;
+          ctx.moveTo(p.x, p.y - kr);
+          ctx.lineTo(p.x + kr, p.y);
+          ctx.lineTo(p.x, p.y + kr);
+          ctx.lineTo(p.x - kr, p.y);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(p.x + rad, p.y);
+          ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 2c. Foreground / Active / Beacon Nodes
+    for (let i = 0; i < fgNodes.length; i++) {
+      const { n, p, st, isHover, isSearchTarget, isGuidedNext, npNorm, hasPower } = fgNodes[i];
+      const isFocused = isNodeInFocusedStep(n);
+      const isBeacon = isGuidedNext || isSearchTarget;
+      const nodeScale = isBeacon ? beaconScale : (st === "bg" && !hasPower ? bgScale : activeScale);
 
       let baseRad = 7.6;
       if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 21;
       else if (n.kind === "keystone") baseRad = 18;
       else if (n.kind === "notable") baseRad = 14;
       else if (n.kind === "jewel") baseRad = 13;
-      const rad = baseRad * scale;
+      const rad = Math.max(1.8, baseRad * nodeScale);
 
       const effMeta = getEffectiveNodeMeta(n);
-      const showLabel = isSearchTarget ||
-        (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.13) ||
-        (n.kind === "classStart" || n.kind === "ascStart") ||
-        (hasPower && npNorm >= 0.55 && (n.kind === "notable" || n.kind === "keystone") && treeState.zoom >= 0.12) ||
-        ((st === "allocated" || st === "ws1" || st === "ws2" || (n.build && st !== "bg")) && (n.kind === "notable" || n.kind === "jewel" || n.kind === "keystone") && treeState.zoom >= 0.13);
-      const lbl = showLabel
-        ? (n.kind === "classStart"
+      const isStart = n.kind === "classStart" || n.kind === "ascStart";
+      const isActiveClassStart = isStart && activeStartKeySet.has(n.key);
+      const isGuidedGoal = Boolean(guidedGoalKey && n.key === guidedGoalKey && !isGuidedNext);
+
+      // Collect canvas text label candidates for priority-sorted AABB collision rejection!
+      let labelPrio = 0;
+      if (isSearchTarget) labelPrio = 600;
+      else if (isGuidedNext && z >= 0.08) labelPrio = 500;
+      else if (isGuidedGoal && z >= 0.10) labelPrio = 420;
+      else if (n.kind === "keystone" && (st !== "bg" || hasPower) && z >= 0.11) labelPrio = 400;
+      else if (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && z >= 0.13) labelPrio = 350;
+      else if (hasPower && npNorm >= 0.55 && (n.kind === "notable" || n.kind === "keystone") && z >= 0.12) labelPrio = 290;
+      else if ((st === "allocated" || st === "ws1" || st === "ws2" || st === "planned") && (n.kind === "notable" || n.kind === "jewel") && z >= 0.13) labelPrio = 240;
+      else if (isActiveClassStart && z >= 0.11) labelPrio = 180;
+      else if (isStart && z >= 0.15) labelPrio = 140;
+
+      if (labelPrio > 0) {
+        const lblText = n.kind === "classStart"
           ? ((Array.isArray(n.classesStart) && n.classesStart.length) ? `${n.classesStart.join(" / ")} Start` : (effMeta.name || "Class Start"))
-          : (n.kind === "ascStart" ? (n.asc ? `${normalizeAscName(n.asc)} Start` : (effMeta.name || "Ascendancy Start")) : effMeta.name))
-        : null;
+          : (n.kind === "ascStart" ? (n.asc ? `${normalizeAscName(n.asc)} Start` : (effMeta.name || "Ascendancy Start")) : effMeta.name);
+        if (lblText) {
+          const lblColor = isGuidedNext ? "#b7eed0"
+            : (st === "refund" ? "#fecaca"
+            : (st === "planned" || isGuidedGoal ? "#ecc4d7"
+            : (st === "ws1" ? "#a5f3fc"
+            : (st === "ws2" ? "#ddd6fe"
+            : (hasPower && st === "bg" ? "#d8e2ff"
+            : (st === "bg" ? "#8d99ae" : "#f0dbb0"))))));
+          labelCandidates.push({ text: lblText, x: p.x, y: p.y + rad + 6, color: lblColor, prio: labelPrio });
+        }
+      }
 
       if (useAstNode) {
-        const astKind = (n.kind === "classStart" || n.kind === "ascStart")
+        const astKind = isStart
           ? "start"
           : (n.kind === "keystone" || n.kind === "notable" || n.kind === "jewel" ? n.kind : "small");
         const baseAstState = (st === "allocated" || st === "start") ? "allocated"
@@ -3673,25 +4551,45 @@
         if (isSearchTarget) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(p.x, p.y, rad + (7 + pulse * 8) * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = `rgba(242, 207, 141, ${(0.55 + pulse * 0.45).toFixed(2)})`;
-          ctx.lineWidth = 2.4;
+          ctx.arc(p.x, p.y, rad + (6 + pulse * 7) * beaconScale, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(242, 207, 141, ${(0.55 + pulse * 0.42).toFixed(2)})`;
+          ctx.lineWidth = 2.2;
           ctx.stroke();
           ctx.restore();
         } else if (hoverPathKeys.has(n.key) || (treeState.previewPathKeys && treeState.previewPathKeys.has(n.key))) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(p.x, p.y, rad + 5.5 * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = (treeState.previewPathKeys && treeState.previewPathKeys.has(n.key)) ? "rgba(82, 196, 128, 0.92)" : "rgba(250, 204, 21, 0.90)";
-          ctx.lineWidth = 2.1;
+          ctx.arc(p.x, p.y, rad + 4.5 * activeScale, 0, Math.PI * 2);
+          ctx.strokeStyle = (treeState.previewPathKeys && treeState.previewPathKeys.has(n.key)) ? "rgba(82, 196, 128, 0.90)" : "rgba(232, 197, 123, 0.88)";
+          ctx.lineWidth = 1.9;
           ctx.stroke();
           ctx.restore();
-        } else if (isFocused && st === "planned") {
+        } else if (isFocused && st === "planned" && detailFade > 0.1) {
           ctx.save();
           ctx.beginPath();
-          ctx.arc(p.x, p.y, rad + 4.5 * scale, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(232, 121, 200, 0.68)";
-          ctx.lineWidth = 1.6;
+          ctx.arc(p.x, p.y, rad + 4.0 * activeScale, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(212, 106, 156, ${(0.58 * detailFade).toFixed(2)})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Pulsing Emerald Sonar Beacon STRICTLY on the 1 Guided Next Node!
+        if (isGuidedNext) {
+          ctx.save();
+          // Steady tight emerald ring
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, rad + 3.0, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(82, 196, 128, 0.85)";
+          ctx.lineWidth = 1.65;
+          ctx.stroke();
+          // Expanding fade sonar ring
+          const sonarR = rad + 3.5 + sonarT * 14;
+          const sonarAlpha = (1 - sonarT) * 0.72;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, sonarR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(82, 196, 128, ${sonarAlpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(0.95, 2.0 - sonarT * 0.95);
           ctx.stroke();
           ctx.restore();
         }
@@ -3704,65 +4602,69 @@
           glyph: mapTreeGlyphToAstrolabe(effMeta.glyph || n.glyph),
           pulse,
           selected: isSearchTarget,
-          label: lbl
+          auraScale: isBeacon ? 1 : (st === "bg" && !hasPower ? 0 : auraFade),
+          bezelScale: isBeacon ? Math.max(0.45, detailFade) : detailFade,
+          suppressNextRing: isGuidedNext,
+          label: null
         });
 
-        // Subtle step order badge on next / focused small nodes
-        if (astKind === "small" && (st === "next" || (isFocused && st === "planned")) && n.build) {
+        // Subtle step pip badges (2, 3..6) along guided trail at zoom >= 0.14
+        const trailStepNum = guidedStepNumByKey ? guidedStepNumByKey.get(n.key) : 0;
+        if (trailStepNum >= 2 && trailStepNum <= 6 && z >= 0.14) {
           ctx.save();
-          ctx.fillStyle = st === "next" ? "#fff2d1" : "#bae6fd";
-          ctx.font = `600 ${Math.max(8.5, Math.round(9 * scale))}px "JetBrains Mono", Consolas, monospace`;
+          const pipX = p.x + rad * 0.72 + 4;
+          const pipY = p.y - rad * 0.72 - 3;
+          ctx.beginPath();
+          ctx.arc(pipX, pipY, 6.2, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(10, 12, 18, 0.92)";
+          ctx.fill();
+          ctx.strokeStyle = isGuidedGoal ? "rgba(212, 106, 156, 0.75)" : "rgba(201, 149, 130, 0.72)";
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+          ctx.fillStyle = isGuidedGoal ? "#ecc4d7" : "#f0dccf";
+          ctx.font = '700 8.5px "JetBrains Mono", Consolas, monospace';
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(String(n.build.order), p.x, p.y + 0.5);
+          ctx.fillText(String(trailStepNum), pipX, pipY + 0.5);
           ctx.restore();
         }
       } else {
-        // Fallback path if astrolabe_canvas.js isn't loaded
         ctx.save();
         ctx.beginPath();
         ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
         ctx.fillStyle = st === "allocated" || st === "start" ? "#273552" : "#0b1220";
-        ctx.strokeStyle = st === "allocated" || st === "start" ? "#f2cf8d" : (st === "next" ? "#5ef2d6" : (hasPower ? "#e056fd" : "#334155"));
-        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = st === "allocated" || st === "start" ? "#e8c57b" : (st === "next" ? "#52c480" : (hasPower ? "#8fa8ff" : "#334155"));
+        ctx.lineWidth = 1.6;
         ctx.fill();
         ctx.stroke();
         ctx.restore();
       }
 
-      // v7.3.0 Attribute Travel Node Mismatch Halo Ring (Amber/Cyan dual ring — distinct from Gold matched & Crimson refund!)
+      // Attribute Travel Node Mismatch Halo Ring (Warm Amber-Brass)
       const attrSwap = frameCtx.attrMismatchMap && frameCtx.attrMismatchMap.get(n.key);
       if (attrSwap) {
         ctx.save();
-        const haloR = rad + (5.0 + pulse * 2.2) * scale;
+        const haloR = rad + (4.5 + pulse * 1.8) * activeScale;
         ctx.beginPath();
         ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(245, 166, 66, ${(0.76 + pulse * 0.24).toFixed(2)})`;
-        ctx.lineWidth = Math.max(2.0, 2.5 * scale);
+        ctx.strokeStyle = `rgba(217, 155, 66, ${(0.76 + pulse * 0.22).toFixed(2)})`;
+        ctx.lineWidth = Math.max(1.6, 2.2 * activeScale);
         ctx.stroke();
 
-        ctx.beginPath();
-        ctx.setLineDash([4 * scale, 3 * scale]);
-        ctx.arc(p.x, p.y, haloR + 2.4 * scale, 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(56, 214, 240, 0.92)";
-        ctx.lineWidth = Math.max(1.4, 1.8 * scale);
-        ctx.stroke();
-        ctx.setLineDash([]);
-
-        if (treeState.zoom >= 0.14) {
+        if (z >= 0.14) {
           const swapTag = `${shortAttrCode(attrSwap.myAttr)[0]}→${shortAttrCode(attrSwap.targetAttr)[0]}`;
-          ctx.font = `700 ${Math.max(8.5, Math.round(9.5 * scale))}px "JetBrains Mono", Consolas, monospace`;
+          ctx.font = `700 ${Math.max(8.5, Math.round(9.5 * activeScale))}px "JetBrains Mono", Consolas, monospace`;
           const tw = ctx.measureText(swapTag).width;
-          const bx = p.x - tw / 2 - 4, by = p.y + haloR + 3, bw = tw + 8, bh = Math.max(12, Math.round(13 * scale));
-          ctx.fillStyle = "rgba(10, 14, 22, 0.92)";
-          ctx.strokeStyle = "rgba(245, 166, 66, 0.72)";
+          const bx = p.x - tw / 2 - 4, by = p.y + haloR + 3, bw = tw + 8, bh = Math.max(12, Math.round(13 * activeScale));
+          ctx.fillStyle = "rgba(10, 12, 18, 0.92)";
+          ctx.strokeStyle = "rgba(217, 155, 66, 0.70)";
           ctx.lineWidth = 1;
           ctx.beginPath();
           if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 4);
           else ctx.rect(bx, by, bw, bh);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = "#fde6b8";
+          ctx.fillStyle = "#f2d5a0";
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(swapTag, p.x, by + bh / 2);
@@ -3771,7 +4673,42 @@
       }
     }
 
-    // 2b. Floating Frosted-Glass Callout (Hovered Notable OR #1 PoB2 Power Notable OR Next Guide Node — Image #3!)
+    // 2d. Priority-Sorted Screen-Space AABB Collision-Rejected Canvas Text Labels (4px pad)
+    if (labelCandidates.length) {
+      labelCandidates.sort((a, b) => b.prio - a.prio);
+      const placedRects = [];
+      const pad = 4;
+      const lblH = 13;
+      ctx.save();
+      ctx.font = '600 11px "Inter", "Segoe UI", system-ui, sans-serif';
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (let i = 0; i < labelCandidates.length; i++) {
+        const c = labelCandidates[i];
+        const tw = ctx.measureText(c.text).width;
+        const x1 = c.x - tw * 0.5 - pad;
+        const y1 = c.y - pad;
+        const x2 = c.x + tw * 0.5 + pad;
+        const y2 = c.y + lblH + pad;
+        let collides = false;
+        for (let j = 0; j < placedRects.length; j++) {
+          const pr = placedRects[j];
+          if (x1 < pr[2] && x2 > pr[0] && y1 < pr[3] && y2 > pr[1]) {
+            collides = true;
+            break;
+          }
+        }
+        if (collides) continue;
+        placedRects.push([x1, y1, x2, y2]);
+        ctx.fillStyle = "rgba(6, 7, 11, 0.92)";
+        ctx.fillText(c.text, c.x + 1, c.y + 1);
+        ctx.fillStyle = c.color;
+        ctx.fillText(c.text, c.x, c.y);
+      }
+      ctx.restore();
+    }
+
+    // 2b. Floating Frosted-Glass Callout (Hovered Notable OR #1 PoB2 Power Notable OR Guided Next Node)
     const useAstCallout = Boolean(ast && typeof ast.drawFloatingCallout === "function");
     if (useAstCallout) {
       let calloutDrawn = false;
@@ -3827,13 +4764,17 @@
         }
       }
 
-      // Priority 3: Next guide node callout when not in PoB2 Power mode
-      if (!calloutDrawn && calloutTargetNode && treeState.zoom >= 0.12) {
+      // Priority 3: Guided Next-Node Callout when zoomed in enough
+      if (!calloutDrawn && calloutTargetNode && z >= 0.14) {
         const cp = worldToScreen(calloutTargetNode.x, calloutTargetNode.y);
         if (cp.x > 40 && cp.x < r.width - 80 && cp.y > 40 && cp.y < r.height - 40) {
-          const ordTag = (calloutTargetNode.build && calloutTargetNode.build.order) ? `#${calloutTargetNode.build.order} ` : "";
-          const statPreview = (calloutTargetNode.stats && calloutTargetNode.stats[0]) ? calloutTargetNode.stats[0].slice(0, 44) : "Next passive point";
-          ast.drawFloatingCallout(ctx, cp.x, cp.y, `NEXT: ${ordTag}${calloutTargetNode.name}`, statPreview, "#5ef2d6", r.width, r.height);
+          const cEff = getEffectiveNodeMeta(calloutTargetNode);
+          const goalNode = (guidedGoalKey && guidedGoalKey !== calloutTargetNode.key) ? treeState.nodeByKey[guidedGoalKey] : null;
+          const goalMeta = goalNode ? getEffectiveNodeMeta(goalNode) : null;
+          const subLine = goalMeta && frameCtx.guided && frameCtx.guided.guidedHops > 1
+            ? `Step 1/${frameCtx.guided.guidedHops} → ${goalMeta.name}`
+            : ((cEff.stats && cEff.stats[0]) ? cEff.stats[0].slice(0, 44) : "Guided next passive point");
+          ast.drawFloatingCallout(ctx, cp.x, cp.y, `NEXT: ${cEff.name || calloutTargetNode.name}`, subLine, "#52c480", r.width, r.height);
         }
       }
     }
@@ -3847,7 +4788,7 @@
         alive.push(rp);
         const ease = 1 - Math.pow(1 - t, 3);
         const p = worldToScreen(rp.x, rp.y);
-        const rad = (12 + ease * 34) * scale;
+        const rad = (12 + ease * 34) * activeScale;
         ctx.save();
         ctx.beginPath();
         ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
@@ -3861,7 +4802,7 @@
     }
 
     // 4. Subtle "→ Go right (Proj Wing!)" Directional Cue near Mercenary Start (ARC Overdrive v2.0!)
-    if (treeState.mode === "main" && isArcMercBuild() && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey] && treeState.zoom >= 0.14) {
+    if (treeState.mode === "main" && isArcMercBuild() && liveTreeData.mercStartKey && treeState.nodeByKey[liveTreeData.mercStartKey] && z >= 0.14) {
       const ms = treeState.nodeByKey[liveTreeData.mercStartKey];
       const mp = worldToScreen(ms.x + 360, ms.y + 150);
       if (mp.x > 0 && mp.x < r.width && mp.y > 0 && mp.y < r.height) {
@@ -3870,8 +4811,8 @@
         ctx.font = '600 11.5px "Inter", "Segoe UI", system-ui, sans-serif';
         const tw = ctx.measureText(cueText).width;
         const bx = mp.x, by = mp.y - 12, bw = tw + 16, bh = 24;
-        ctx.fillStyle = "rgba(13, 18, 30, 0.86)";
-        ctx.strokeStyle = "rgba(79, 209, 255, 0.45)";
+        ctx.fillStyle = "rgba(11, 13, 19, 0.88)";
+        ctx.strokeStyle = "rgba(200, 168, 107, 0.42)";
         ctx.lineWidth = 1;
         ctx.beginPath();
         if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 6);
@@ -3880,7 +4821,7 @@
         ctx.stroke();
         ctx.textAlign = "left";
         ctx.textBaseline = "middle";
-        ctx.fillStyle = "#8bbef0";
+        ctx.fillStyle = "#e8c98a";
         ctx.fillText(cueText, mp.x + 8, mp.y);
         ctx.restore();
       }
@@ -3890,6 +4831,49 @@
   // =========================================================================
   // SKILL TREE DIRECTIVE, PROGRESS BAR & STEP ROADMAP
   // =========================================================================
+  function getGuidedNextSummary(guided) {
+    if (!guided || !guided.guidedNextKey || !liveTreeData) return null;
+    const nextNode = treeState.nodeByKey[guided.guidedNextKey];
+    if (!nextNode) return null;
+    const nextMeta = getEffectiveNodeMeta(nextNode);
+    const nextName = String(nextMeta.name || nextNode.name || `Node #${nextNode.key}`);
+    const goalKey = guided.guidedGoalKey || null;
+    const goalNode = (goalKey && goalKey !== nextNode.key) ? treeState.nodeByKey[goalKey] : null;
+    const goalMeta = goalNode ? getEffectiveNodeMeta(goalNode) : null;
+    const goalName = goalMeta ? String(goalMeta.name || goalNode.name || "") : "";
+    const hops = Number(guided.guidedHops || (Array.isArray(guided.guidedTrailKeys) ? guided.guidedTrailKeys.length : 1)) || 1;
+    const titleText = goalName ? `Next Point: ${nextName} → ${goalName}` : `Next Point: ${nextName}`;
+    const statPreview = (nextMeta.stats && nextMeta.stats[0]) ? String(nextMeta.stats[0]).replace(/\n/g, " ") : "";
+    const subText = goalName && hops > 1
+      ? `Step 1 of ${hops} toward ${goalName}${statPreview ? ` · ${statPreview}` : ""}`
+      : (statPreview || "Click to fly straight to this passive node");
+    return { nextNode, nextName, goalNode, goalName, hops, titleText, subText };
+  }
+
+  function renderGuidedNextHeroBtnHtml(guided) {
+    const gSum = getGuidedNextSummary(guided);
+    if (!gSum) return "";
+    return `<button type="button" class="guided-next-hero-btn" data-fly-guided-next="${escHtml(gSum.nextNode.key)}" title="${escHtml(gSum.titleText)} — Click to fly here (C)">
+      <span class="guided-next-sonar-dot" aria-hidden="true"></span>
+      <span class="guided-next-hero-text">
+        <span class="guided-next-hero-title">${escHtml(gSum.titleText)}</span>
+        <span class="guided-next-hero-sub">${escHtml(gSum.subText)}</span>
+      </span>
+      <span class="guided-next-hero-fly">Fly (C)</span>
+    </button>`;
+  }
+
+  function wireGuidedNextButtons(rootEl) {
+    if (!rootEl) return;
+    rootEl.querySelectorAll("[data-fly-guided-next]").forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.dataset.flyGuidedNext || "";
+        const nd = (key && treeState.nodeByKey[key]) || null;
+        flyToGuidedNext(nd, true);
+      };
+    });
+  }
+
   function updateTreeDirective(force = false) {
     const earnedEl = document.getElementById("earnedSummary");
     const budgetEl = document.getElementById("ptBudgetLine");
@@ -3922,6 +4906,7 @@
     );
     const targetIntel = getActiveTargetIntel();
     const attrMismatches = computeTargetAttrMismatches(treeState.mode);
+    const frameCtxForDir = liveTreeData ? buildNodeStateFrameCtx() : null;
 
     const dirSig = JSON.stringify([
       treeState.mode, activeAscName, viewingAscGuide, state.level || 1,
@@ -3937,7 +4922,9 @@
       targetBuildInputOpen, targetBuildBusy, targetBuildError,
       liveTreeData ? (liveTreeData.nodes ? liveTreeData.nodes.length : 0) : 0,
       activeGuidePack ? activeGuidePack.id : "",
-      pobAnointAdvisor && pobAnointAdvisor.recommendations && pobAnointAdvisor.recommendations[0] ? pobAnointAdvisor.recommendations[0].name : ""
+      pobAnointAdvisor && pobAnointAdvisor.recommendations && pobAnointAdvisor.recommendations[0] ? pobAnointAdvisor.recommendations[0].name : "",
+      frameCtxForDir ? (frameCtxForDir.guidedNextKey || "") : "",
+      frameCtxForDir ? (frameCtxForDir.guidedGoalKey || "") : ""
     ]);
     if (!force && dirSig === lastTreeDirectiveSig) return;
     lastTreeDirectiveSig = dirSig;
@@ -4066,7 +5053,7 @@
       if (progLbl) progLbl.textContent = `${td.matched.length} / ${totTarget} ${isAsc ? "ascendancy" : "target"} nodes`;
       if (progPct) progPct.textContent = `${pctDone}%`;
       if (progFill) progFill.style.transform = `scaleX(${(pctDone / 100).toFixed(4)})`;
-      if (routeHintEl) routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Target Path.`;
+      if (routeHintEl) routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#ecc4d7;">Rose</b> = Target Path.`;
       latestStepPct = pctDone;
       latestStepLabel = `${td.matched.length}/${totTarget} target`;
       latestPassiveHint = td.refunds.length
@@ -4095,6 +5082,7 @@
           <span class="pill pill-pink pill-xs num">${td.remaining.length} Remaining</span>
           ${attrMismatches.length ? `<button type="button" class="pill pill-attr-swap pill-xs num attr-swap-cycle-btn" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
         </div>
+        ${renderGuidedNextHeroBtnHtml(td.guided)}
         ${refundChipsHtml}
         ${renderAttrSwapBlockHtml()}
         <div class="step-actions" style="margin-top:8px;">
@@ -4115,48 +5103,59 @@
           else showToast(`"${btn.textContent}" — search in PoE 2's passive tree.`);
         };
       });
+      wireGuidedNextButtons(dirEl);
       wireTreeTargetIntelControls(dirEl);
       wireInlineTargetBuildUi(dirEl);
 
-      // Build actionable sidebar list: Immediate Next Target Nodes (Green) -> Remaining Target Keystones & Notables (Pink)
-      const nextList = [...td.nextKeys].map(k => treeState.nodeByKey[k]).filter(Boolean);
+      // Build actionable sidebar list: Ordered Guided Next Path (1..K) -> Remaining Target Keystones & Notables
+      const guidedTrailKeys = (td.guided && Array.isArray(td.guided.guidedTrailKeys)) ? td.guided.guidedTrailKeys : [...td.nextKeys];
+      const guidedGoalKey = (td.guided && td.guided.guidedGoalKey) || null;
+      const guidedTrailSet = new Set(guidedTrailKeys.slice(0, 6));
+      const trailList = guidedTrailKeys.slice(0, 6).map(k => treeState.nodeByKey[k]).filter(Boolean);
       const remMajors = td.remaining
         .map(k => treeState.nodeByKey[k])
-        .filter(n => n && (n.kind === "keystone" || n.kind === "notable") && !td.nextKeys.has(n.key))
+        .filter(n => n && (n.kind === "keystone" || n.kind === "notable") && !guidedTrailSet.has(n.key))
         .sort((a, b) => (a.kind === "keystone" ? -1 : 0) - (b.kind === "keystone" ? -1 : 0) || (a.name || "").localeCompare(b.name || ""));
       const rows = [];
-      if (nextList.length) {
-        rows.push(`<div class="opt-section-hdr"><span>Next Connected Points (${nextList.length})</span><span style="color:var(--sage-bright);">Green</span></div>`);
-        rows.push(...nextList.slice(0, 12).map((n, idx) => {
-          const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "notable" ? "Notable" : "Passive");
-          return `<div class="road-row active" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
-            <span class="road-badge num" style="background:rgba(82,196,128,0.22);border-color:rgba(82,196,128,0.6);color:#b7eed0;">${idx + 1}</span>
+      if (trailList.length) {
+        const goalNd = guidedGoalKey ? treeState.nodeByKey[guidedGoalKey] : null;
+        const goalTag = goalNd ? `→ ${getEffectiveNodeMeta(goalNd).name || goalNd.name}` : "Guided";
+        rows.push(`<div class="opt-section-hdr"><span>Guided Next Path (${trailList.length})</span><span style="color:var(--sage-bright);">${escHtml(goalTag)}</span></div>`);
+        rows.push(...trailList.map((n, idx) => {
+          const effN = getEffectiveNodeMeta(n);
+          const preview = (effN.stats && effN.stats[0]) ? effN.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : (n.kind === "notable" ? "Notable" : "Passive"));
+          const isFirst = idx === 0;
+          const isGoal = Boolean(guidedGoalKey && n.key === guidedGoalKey && !isFirst);
+          const rowCls = isFirst ? "active" : (isGoal ? "guided-goal-step" : "guided-trail-step");
+          const badgeStyle = isFirst ? `style="background:rgba(82,196,128,0.22);border-color:rgba(82,196,128,0.6);color:#b7eed0;"` : "";
+          return `<div class="road-row ${rowCls}" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
+            <span class="road-badge num" ${badgeStyle}>${idx + 1}</span>
             <div class="road-info">
-              <div class="road-name">${escHtml(n.name)}</div>
+              <div class="road-name">${escHtml(effN.name || n.name)}</div>
               <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
             </div>
           </div>`;
         }));
       }
       if (remMajors.length) {
-        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Notables (${remMajors.length})</span><span style="color:#f9cef0;">Pink</span></div>`);
+        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Notables (${remMajors.length})</span><span style="color:#ecc4d7;">Target</span></div>`);
         rows.push(...remMajors.slice(0, 24).map(n => {
           const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : (n.kind === "keystone" ? "Keystone" : "Notable");
           return `<div class="road-row" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
-            <span class="road-badge num" style="background:rgba(232,121,200,0.18);border-color:rgba(232,121,200,0.52);color:#f9cef0;">${ico("star")}</span>
+            <span class="road-badge num" style="background:rgba(212,106,156,0.16);border-color:rgba(212,106,156,0.46);color:#ecc4d7;">${ico("star")}</span>
             <div class="road-info">
               <div class="road-name">${escHtml(n.name)}</div>
               <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
             </div>
           </div>`;
         }));
-      } else if (!nextList.length && td.remaining.length) {
+      } else if (!trailList.length && td.remaining.length) {
         const remSmalls = td.remaining.map(k => treeState.nodeByKey[k]).filter(Boolean);
-        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Nodes (${remSmalls.length})</span><span style="color:#f9cef0;">Pink</span></div>`);
+        rows.push(`<div class="opt-section-hdr"><span>Remaining Target Nodes (${remSmalls.length})</span><span style="color:#ecc4d7;">Target</span></div>`);
         rows.push(...remSmalls.slice(0, 20).map((n, idx) => {
           const preview = (n.stats && n.stats[0]) ? n.stats[0].replace(/\n/g, " ") : "Passive";
           return `<div class="road-row" tabindex="0" role="button" data-pob-node-key="${escHtml(n.key)}">
-            <span class="road-badge num" style="background:rgba(232,121,200,0.18);border-color:rgba(232,121,200,0.52);color:#f9cef0;">${idx + 1}</span>
+            <span class="road-badge num" style="background:rgba(212,106,156,0.16);border-color:rgba(212,106,156,0.46);color:#ecc4d7;">${idx + 1}</span>
             <div class="road-info">
               <div class="road-name">${escHtml(n.name || `Node #${n.key}`)}</div>
               <div class="road-dir" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(preview)}</div>
@@ -4217,7 +5216,7 @@
             <span class="pill pill-amber">Lvl ${impLvl}</span>
           </div>
           <div class="step-title">${escHtml(clsTitle)}</div>
-          <div class="step-benefit"><b>${allocNodes.length}</b> allocated nodes in Gold. Paste any guide/build below as a <b>Target Build</b> to highlight <b style="color:#f87171;">Red refunds</b> &amp; <b style="color:#f9cef0;">Pink target path</b>.</div>
+          <div class="step-benefit"><b>${allocNodes.length}</b> allocated nodes in Gold. Paste any guide/build below as a <b>Target Build</b> to highlight <b style="color:#f87171;">Red refunds</b> &amp; <b style="color:#ecc4d7;">Rose target path</b>.</div>
           <div class="step-actions">
             <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
             <button id="heroFitPobBtn" class="btn" type="button">Fit</button>
@@ -4325,7 +5324,7 @@
       if (routeHintEl) {
         routeHintEl.innerHTML = viewingAscGuide
           ? (pobMatchesGuide
-            ? `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Trial.`
+            ? `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#ecc4d7;">Rose</b> = Guide Trial.`
             : `Click a trial badge (<b>1–${ASC_TREE_STEPS.length}</b>) to check/uncheck it, or click any ${escHtml(activeAscName)} node on the tree.`)
           : `Browse all <b>${escHtml(activeAscName)}</b> notables — click any row to jump to it on the tree.`;
       }
@@ -4339,7 +5338,7 @@
       pillEl.textContent = guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`;
       if (routeTabBtnEl) routeTabBtnEl.textContent = guideDiffNow.refunds.length ? `Guide (${guideDiffNow.refunds.length} ref)` : (MAIN_TREE_STEPS.length ? `Route (${MAIN_TREE_STEPS.length})` : "Guide");
       if (routeHintEl) {
-        routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#f9cef0;">Pink</b> = Guide Path.`;
+        routeHintEl.innerHTML = `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#ecc4d7;">Rose</b> = Guide Path.`;
       }
     } else {
       earnedEl.textContent = `${total} Earned`;
@@ -4522,6 +5521,7 @@
           <span class="pill pill-pink pill-xs num">${guideDiffNow.remaining.length} Remaining</span>
           ${attrMismatches.length ? `<button type="button" class="pill pill-attr-swap pill-xs num attr-swap-cycle-btn" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
         </div>
+        ${renderGuidedNextHeroBtnHtml(guideDiffNow.guided)}
         ${!allComplete && curStep && curStep.benefit ? `<div class="step-benefit">${escHtml(curStep.benefit)}</div>` : ""}
         ${!allComplete && curStep && curStep.hint ? `<div class="step-hint">${escHtml(curStep.hint)}</div>` : ""}
         ${refundChipsHtml}
@@ -4545,6 +5545,7 @@
           else showToast(`"${btn.textContent}" — search in PoE 2's passive tree.`);
         };
       });
+      wireGuidedNextButtons(dirEl);
       wireTreeTargetIntelControls(dirEl);
       wireInlineTargetBuildUi(dirEl);
     } else if (curStep) {
@@ -4555,6 +5556,7 @@
         </div>
         <div class="step-title"><span class="dir-tag">${escHtml(curStep.dir)}</span>${escHtml(curStep.title)}</div>
         ${renderTreeStageRowHtml()}
+        ${renderGuidedNextHeroBtnHtml(frameCtxForDir && frameCtxForDir.guided)}
         <div class="step-benefit">${escHtml(curStep.benefit)}</div>
         <div class="step-hint">${escHtml(curStep.hint)}</div>
         ${(curStep.hasAttr && attrHintText) ? `<div class="step-attr">${escHtml(attrHintText)}</div>` : ""}
@@ -4568,6 +5570,7 @@
       if (hs) hs.onclick = () => focusStep(curStep, true);
       const hm = document.getElementById("heroMarkStepBtn");
       if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
+      wireGuidedNextButtons(dirEl);
       wireTreeTargetIntelControls(dirEl);
     } else {
       dirEl.innerHTML = `
@@ -4577,6 +5580,7 @@
         </div>
         <div class="step-title">${escHtml(allComplete ? "Guide Tree Complete" : "Guide Passive Overlay")}</div>
         ${renderTreeStageRowHtml()}
+        ${renderGuidedNextHeroBtnHtml(frameCtxForDir && frameCtxForDir.guided)}
         <div class="step-benefit">Follow the highlighted guide nodes directly on the tree, or import your live PoB2 build to diff matched &amp; remaining nodes.</div>
         <div class="step-actions">
           <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Guide Tree</button>
@@ -4584,6 +5588,7 @@
       `;
       const hs = document.getElementById("heroShowStepBtn");
       if (hs) hs.onclick = () => fitBuildNodes(true);
+      wireGuidedNextButtons(dirEl);
       wireTreeTargetIntelControls(dirEl);
     }
 
@@ -4966,6 +5971,7 @@
       }
       // H1 fix + v7.1.2: Hydrate ALL imported PoB2 gear & runes into Paperdoll AND replace stale scanned gear!
       if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
+        const gearIconsMap = (data.equippedGearIcons && typeof data.equippedGearIcons === "object") ? data.equippedGearIcons : null;
         let importedCount = 0;
         for (const [rawSlot, rawTxt] of Object.entries(data.equippedGearRaw)) {
           if (!rawTxt || typeof rawTxt !== "string") continue;
@@ -4973,6 +5979,8 @@
           const parsed = parsePoE2Item(rawTxt, uiKey);
           if (parsed) {
             parsed._fromPobImport = true;
+            const ic = gearIconsMap && (gearIconsMap[rawSlot] || gearIconsMap[uiKey]);
+            if (ic && typeof ic === "string") parsed.iconUrl = ic;
             pobImportedGear[uiKey] = parsed;
             importedCount++;
           }
@@ -5000,6 +6008,7 @@
     } else {
       drawTree();
     }
+    ensureAnimLoop();
     renderSkillsAndZone();
     renderGear();
     renderOverview();
@@ -5064,13 +6073,14 @@
     } else {
       drawTree();
     }
+    ensureAnimLoop();
   }
 
   function renderInlineTargetBuildHtml() {
     if (!targetBuildInputOpen) return "";
     return `
       <div class="target-build-box">
-        <div style="font-size:11px;color:#f9cef0;font-weight:600;">Compare your tree against a Guide Pack or Target Build</div>
+        <div style="font-size:11px;color:#ecc4d7;font-weight:600;">Compare your tree against a Guide Pack or Target Build</div>
         <input id="inlineTargetBuildInput" class="target-build-input" type="text" placeholder="Paste pobb.in, poe.ninja, maxroll.gg, PoB2 code, or .guide.json…" autocomplete="off" spellcheck="false" ${targetBuildBusy ? "disabled" : ""} />
         ${targetBuildError ? `<div style="font-size:10.5px;color:#fca5a5;">${escHtml(targetBuildError)}</div>` : ""}
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
@@ -5263,7 +6273,8 @@
         const nm = (nObj && getEffectiveNodeMeta(nObj).name) || (pobImportState && pobImportState.nodeNames && pobImportState.nodeNames[nk]) || `Node #${nk}`;
         return `<button type="button" class="refund-chip" data-refund-key="${escHtml(nk)}" title="${nObj ? "Click to locate on tree" : "Off-sector node"}">${escHtml(nm)}</button>`;
       }).join("");
-      const jumpTargetKey = td.refunds[0] || [...td.nextKeys][0] || td.remaining[0] || "";
+      const tdGuidedSum = getGuidedNextSummary(td.guided);
+      const jumpTargetKey = td.refunds[0] || (tdGuidedSum ? tdGuidedSum.nextNode.key : "") || td.remaining[0] || "";
       if (canvasPill) {
         if (canvasDiffDismissed) {
           canvasPill.style.display = "none";
@@ -5275,13 +6286,16 @@
               <span class="num" style="color:var(--gold-bright);">${td.matched.length} matched</span>
               <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} refund</span>
               ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
-              <span class="num" style="color:#f9cef0;">${td.remaining.length} left</span>
-              ${jumpTargetKey ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="${td.refunds.length ? "Jump to next Refund node" : "Jump to next Target node"}">Jump</button>` : ""}
+              <span class="num" style="color:#ecc4d7;">${td.remaining.length} left</span>
+              ${tdGuidedSum ? `<button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(tdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(tdGuidedSum.titleText)}</span></button>` : ""}
+              ${td.refunds.length ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="Jump to next Refund node">Refund</button>` : (!tdGuidedSum && jumpTargetKey ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="Jump to next Target node">Jump</button>` : "")}
               <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide compact counter">×</button>
             </div>
           `;
           const ab = document.getElementById("canvasDiffAttrSwapBtn");
           if (ab) ab.onclick = () => jumpToNextAttrSwap(attrMismatches);
+          const nfb = document.getElementById("canvasDiffNextFlyBtn");
+          if (nfb && tdGuidedSum) nfb.onclick = () => flyToGuidedNext(tdGuidedSum.nextNode, true);
           const jb = document.getElementById("canvasDiffJumpBtn");
           if (jb) jb.onclick = () => {
             const nd = treeState.nodeByKey[jumpTargetKey];
@@ -5312,8 +6326,30 @@
       if (clrBtn) clrBtn.style.display = "none";
       if (refLeg) refLeg.style.display = "none";
       if (sumEl) sumEl.innerHTML = "";
-      if (canvasPill) { canvasPill.style.display = "none"; canvasPill.innerHTML = ""; }
-      canvasDiffDismissed = false;
+      const guideOnlyCtx = (hasActiveTreeGuide() && liveTreeData) ? buildNodeStateFrameCtx() : null;
+      const guideOnlySum = guideOnlyCtx ? getGuidedNextSummary(guideOnlyCtx.guided) : null;
+      if (canvasPill) {
+        if (guideOnlySum && !canvasDiffDismissed) {
+          canvasPill.style.display = "block";
+          canvasPill.innerHTML = `
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
+              <button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(guideOnlySum.titleText)} — Click to fly straight here (C)">
+                <span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;" aria-hidden="true"></span>
+                <span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(guideOnlySum.titleText)}</span>
+              </button>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
+            </div>
+          `;
+          const nfb = document.getElementById("canvasDiffNextFlyBtn");
+          if (nfb) nfb.onclick = () => flyToGuidedNext(guideOnlySum.nextNode, true);
+          const db = document.getElementById("canvasDiffDismissBtn");
+          if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
+        } else {
+          canvasPill.style.display = "none";
+          canvasPill.innerHTML = "";
+          if (!guideOnlySum) canvasDiffDismissed = false;
+        }
+      }
       return;
     }
 
@@ -5405,6 +6441,7 @@
         canvasPill.style.display = "none";
       } else {
         const hasExpGuide = refunds.length > 0 || attrMismatches.length > 0;
+        const gdGuidedSum = gd ? getGuidedNextSummary(gd.guided) : null;
         canvasPill.style.display = "block";
         canvasPill.innerHTML = `
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
@@ -5412,7 +6449,8 @@
             <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
             <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
             ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
-            <span class="num" style="color:#f9cef0;">${remaining.length} left</span>
+            <span class="num" style="color:#ecc4d7;">${remaining.length} left</span>
+            ${gdGuidedSum ? `<button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(gdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(gdGuidedSum.titleText)}</span></button>` : ""}
             ${staleSnapPill}
             ${hasExpGuide ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
             <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
@@ -5423,6 +6461,8 @@
         wireRefundChips(canvasPill);
         const ab = document.getElementById("canvasDiffAttrSwapBtn");
         if (ab) ab.onclick = () => jumpToNextAttrSwap(attrMismatches);
+        const nfb = document.getElementById("canvasDiffNextFlyBtn");
+        if (nfb && gdGuidedSum) nfb.onclick = () => flyToGuidedNext(gdGuidedSum.nextNode, true);
         const tb = document.getElementById("canvasDiffToggleBtn");
         if (tb) tb.onclick = () => { canvasDiffExpanded = !canvasDiffExpanded; renderPobDiff(); };
         const cb = document.getElementById("canvasDiffClearBtn");
@@ -5626,16 +6666,36 @@
   // =========================================================================
   function findNodeAtScreen(sx, sy) {
     const nodes = getActiveTreeNodes();
-    const scale = Math.max(0.55, Math.min(1.6, treeState.zoom * 4.5));
+    const z = treeState.zoom;
+    const bgScale = treeClamp(z * 4.2, 0.16, 1.45);
+    const activeScale = treeClamp(z * 4.6, 0.28, 1.60);
+    const beaconScale = treeClamp(z * 5.0, 0.36, 1.60);
+    const frameCtx = buildNodeStateFrameCtx();
+    const activeSearchKey = (treeState.searchHighlight && performance.now() < treeState.searchHighlight.until)
+      ? treeState.searchHighlight.key : null;
     const wPos = screenToWorld(sx, sy);
-    const maxHitWorld = (26 * scale + 6) / Math.max(0.04, treeState.zoom);
-    let best = null, bestDist = Infinity;
-    for (const n of nodes) {
+    const maxHitWorld = (22 * beaconScale + 8) / Math.max(0.04, z);
+    let best = null, bestPrio = -1, bestDist = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
       if (Math.abs(n.x - wPos.x) > maxHitWorld || Math.abs(n.y - wPos.y) > maxHitWorld) continue;
       const p = worldToScreen(n.x, n.y);
-      const rHit = ((n.kind === "classStart" || n.kind === "ascStart") ? 22 : (n.kind === "notable" || n.kind === "keystone" ? 18 : 13)) * scale + 4;
+      const st = getNodeState(n, frameCtx);
+      const isBeacon = Boolean((frameCtx.guidedNextKey && n.key === frameCtx.guidedNextKey) || (activeSearchKey && activeSearchKey === n.key));
+      const isActive = st !== "bg";
+      const nodeScale = isBeacon ? beaconScale : (isActive ? activeScale : bgScale);
+      const baseRad = (n.kind === "classStart" || n.kind === "ascStart") ? 21
+        : (n.kind === "keystone" ? 18 : (n.kind === "notable" ? 14 : (n.kind === "jewel" ? 13 : 7.6)));
+      const rHit = Math.max(5.5, baseRad * nodeScale + 3.5);
       const d = Math.hypot(sx - p.x, sy - p.y);
-      if (d <= rHit && d < bestDist) { best = n; bestDist = d; }
+      if (d <= rHit) {
+        const prio = isBeacon ? 2 : (isActive ? 1 : 0);
+        if (prio > bestPrio || (prio === bestPrio && d < bestDist)) {
+          best = n;
+          bestPrio = prio;
+          bestDist = d;
+        }
+      }
     }
     return best;
   }
@@ -5907,59 +6967,93 @@
   }, { passive: false });
 
   let animRafId = 0;
+  let inAnimLoop = false;
+  let lastBeaconDrawTs = 0;
+  function prefersReducedMotionNow() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
   function needsActiveAnimation() {
     if (document.hidden || state.activeTab !== "tree" || !liveTreeData) return false;
     const nowPerf = performance.now();
     const hasSearch = !!(treeState.searchHighlight && nowPerf < treeState.searchHighlight.until);
-    return !!(treeState.lerping || treeState.ripples.length > 0 || hasSearch);
+    if (treeState.lerping || treeState.ripples.length > 0 || hasSearch) return true;
+    const hasFocus = typeof document.hasFocus !== "function" || document.hasFocus();
+    return Boolean(hasFocus && !!lastGuidedNextKey && !prefersReducedMotionNow());
   }
   function ensureAnimLoop() {
-    if (!animRafId && needsActiveAnimation()) {
-      treeState.lastFrameTs = 0;
-      animRafId = requestAnimationFrame(animLoop);
-    }
+    if (inAnimLoop || animRafId || !needsActiveAnimation()) return;
+    treeState.lastFrameTs = 0;
+    animRafId = requestAnimationFrame(animLoop);
   }
   function animLoop(ts) {
     animRafId = 0;
-    const dt = treeState.lastFrameTs ? Math.min(0.05, (ts - treeState.lastFrameTs) / 1000) : 0.016;
-    treeState.lastFrameTs = ts;
-    treeState.animTime = ts / 1000;
+    try {
+      inAnimLoop = true;
+      const nowPerf = performance.now();
+      const hasSearch = !!(treeState.searchHighlight && nowPerf < treeState.searchHighlight.until);
+      const isFastMotion = Boolean(treeState.lerping || treeState.ripples.length > 0 || hasSearch);
 
-    if (treeState.lerping) {
-      // Critically-damped spring interpolation (frame-rate independent)
-      const omega = 10.5;
-      const damp = Math.exp(-omega * dt);
-      const stepSpring = (cur, target, vel) => {
-        const diff = cur - target;
-        const nextVel = (vel - omega * omega * diff * dt) * damp;
-        const nextCur = target + (diff + nextVel * dt) * damp;
-        return [nextCur, nextVel];
-      };
-      [treeState.camX, treeState.velX] = stepSpring(treeState.camX, treeState.targetCamX, treeState.velX);
-      [treeState.camY, treeState.velY] = stepSpring(treeState.camY, treeState.targetCamY, treeState.velY);
-      [treeState.zoom, treeState.velZ] = stepSpring(treeState.zoom, treeState.targetZoom, treeState.velZ);
-
-      if (Math.abs(treeState.targetCamX - treeState.camX) < 0.8 &&
-          Math.abs(treeState.targetCamY - treeState.camY) < 0.8 &&
-          Math.abs(treeState.targetZoom - treeState.zoom) < 0.0006 &&
-          Math.abs(treeState.velX) < 5 && Math.abs(treeState.velY) < 5) {
-        treeState.camX = treeState.targetCamX;
-        treeState.camY = treeState.targetCamY;
-        treeState.zoom = treeState.targetZoom;
-        treeState.velX = treeState.velY = treeState.velZ = 0;
-        treeState.lerping = false;
+      // 24fps (42ms) throttle for idle Guided-Next sonar beacon pulse (0% game FPS cost!)
+      if (!isFastMotion && lastBeaconDrawTs && (ts - lastBeaconDrawTs) < 42) {
+        if (!animRafId && needsActiveAnimation()) animRafId = requestAnimationFrame(animLoop);
+        return;
       }
-    }
 
-    if (state.activeTab === "tree" && liveTreeData) drawTree();
-    if (needsActiveAnimation()) {
-      animRafId = requestAnimationFrame(animLoop);
+      const dt = treeState.lastFrameTs ? Math.min(0.05, (ts - treeState.lastFrameTs) / 1000) : 0.016;
+      treeState.lastFrameTs = ts;
+      treeState.animTime = ts / 1000;
+      lastBeaconDrawTs = ts;
+
+      if (treeState.lerping) {
+        // Critically-damped spring interpolation (frame-rate independent)
+        const omega = 10.5;
+        const damp = Math.exp(-omega * dt);
+        const stepSpring = (cur, target, vel) => {
+          const diff = cur - target;
+          const nextVel = (vel - omega * omega * diff * dt) * damp;
+          const nextCur = target + (diff + nextVel * dt) * damp;
+          return [nextCur, nextVel];
+        };
+        [treeState.camX, treeState.velX] = stepSpring(treeState.camX, treeState.targetCamX, treeState.velX);
+        [treeState.camY, treeState.velY] = stepSpring(treeState.camY, treeState.targetCamY, treeState.velY);
+        [treeState.zoom, treeState.velZ] = stepSpring(treeState.zoom, treeState.targetZoom, treeState.velZ);
+
+        if (Math.abs(treeState.targetCamX - treeState.camX) < 0.8 &&
+            Math.abs(treeState.targetCamY - treeState.camY) < 0.8 &&
+            Math.abs(treeState.targetZoom - treeState.zoom) < 0.0006 &&
+            Math.abs(treeState.velX) < 5 && Math.abs(treeState.velY) < 5) {
+          treeState.camX = treeState.targetCamX;
+          treeState.camY = treeState.targetCamY;
+          treeState.zoom = treeState.targetZoom;
+          treeState.velX = treeState.velY = treeState.velZ = 0;
+          treeState.lerping = false;
+        }
+      }
+
+      if (state.activeTab === "tree" && liveTreeData) drawTree();
+      if (!animRafId && needsActiveAnimation()) {
+        animRafId = requestAnimationFrame(animLoop);
+      }
+    } finally {
+      inAnimLoop = false;
     }
   }
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && state.activeTab === "tree" && liveTreeData) {
       drawTree();
       ensureAnimLoop();
+    }
+  });
+  window.addEventListener("focus", () => {
+    if (!document.hidden && state.activeTab === "tree" && liveTreeData) {
+      drawTree();
+      ensureAnimLoop();
+    }
+  });
+  window.addEventListener("blur", () => {
+    if (animRafId && !treeState.lerping && treeState.ripples.length === 0) {
+      cancelAnimationFrame(animRafId);
+      animRafId = 0;
     }
   });
 
@@ -6467,7 +7561,7 @@
     } else {
       const icons = window.ICONS || window.ARC_ICONS || {};
       const tipHtml = (!hasCustomTargetBuild() && !hasActiveTreeGuide())
-        ? `<div class="subbox" style="margin-bottom:8px;font-size:11px;border-color:rgba(232,121,200,0.34);">Following a guide? Switch to the left tab and click <b style="color:#f9cef0;">Set Target Build</b> (or load a <code>.guide.json</code>) for Red/Pink guide diffs.</div>`
+        ? `<div class="subbox" style="margin-bottom:8px;font-size:11px;border-color:rgba(212,106,156,0.30);">Following a guide? Switch to the left tab and click <b style="color:#ecc4d7;">Set Target Build</b> (or load a <code>.guide.json</code>) for Red/Rose guide diffs.</div>`
         : "";
 
       // Prioritize Notables & Keystones (up to 5 hops) + top 1-hop value nodes
@@ -7881,7 +8975,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.4.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.0.0";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -8005,10 +9099,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.4.0"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "8.0.0"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.4.0" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "8.0.0" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -8063,7 +9157,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.4.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.0.0";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -8376,9 +9470,11 @@
                       <span class="dim" style="font-size:9.5px;">${escHtml(mktModeLbl)}</span>
                       ${it.gainPerExalt != null ? `<span class="dim num" style="font-size:10px;">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}% / ex</span>` : ""}
                     </div>`;
+                const mktArtUrl = resolveRealItemArtUrl(it.itemName, it.baseName || it.baseType || "", it.iconUrl || it.icon || "");
                 return `<div class="market-item-card ${idx === 0 ? "top-pick" : ""}">
                   ${it.shopperVerdict ? `<div class="shopper-verdict-line">${escHtml(it.shopperVerdict)}</div>` : ""}
                   <div class="market-item-top">
+                    ${renderArtThumbFrame(mktArtUrl, "is-md")}
                     <div style="min-width:0;flex:1;">
                       <div class="market-item-name ${rarCls}">#${idx + 1} ${escHtml(it.itemName)}</div>
                       <div class="market-meta-row" style="margin-top:3px;">
@@ -8452,10 +9548,12 @@
               const gpe = r.gainPerExalt != null && Number.isFinite(Number(r.gainPerExalt))
                 ? Number(r.gainPerExalt)
                 : (px.costEx && px.costEx > 0 ? Number(r.compositeScore || 0) / px.costEx : null);
+              const runeArtUrl = resolveRealItemArtUrl(r.runeName, "", r.iconUrl || "");
               return `<div class="advisor-row">
                 <div class="adv-row-main">
                   <div class="adv-row-head">
                     <span class="num muted" style="width:20px;">#${i + 1}</span>
+                    ${renderArtThumbFrame(runeArtUrl, "is-sm")}
                     <b style="color:var(--gold-bright);">${escHtml(r.runeName)}</b>
                     <span class="pill pill-xs">${escHtml(r.augmentType || "Rune")}</span>
                     ${sockBadge}
@@ -8479,6 +9577,12 @@
         runesHtml = `<div class="subbox muted" style="text-align:center;">Equip gear with sockets (or scan with F6 + Ctrl+C) to see PoB2 Rune &amp; Soul Core swaps.</div>`;
       }
 
+      const eqAmuletForAdv = getEffectiveGearSlot("Amulet");
+      const anointAmuletArtUrl = resolveRealItemArtUrl(
+        (eqAmuletForAdv && (eqAmuletForAdv.name || eqAmuletForAdv.displayName)) || "",
+        (eqAmuletForAdv && eqAmuletForAdv.base) || "Stellar Amulet",
+        (eqAmuletForAdv && (eqAmuletForAdv.iconUrl || (eqAmuletForAdv.price && eqAmuletForAdv.price.iconUrl))) || ""
+      );
       let anointsHtml = "";
       if (pobAnointAdvisorLoadingKey && !pobAnointAdvisor) {
         anointsHtml = `<div class="subbox muted" style="text-align:center;">Ranking ~960 PoE 2 Liquid Emotion Amulet Anoints in Path of Building 2…</div>`;
@@ -8503,7 +9607,7 @@
                 : (px.costEx && px.costEx > 0 ? Number(a.compositeScore || 0) / px.costEx : null);
               return `<div class="anoint-adv-card" ${manaWarn ? 'style="border-color:var(--border-brass);"' : ""}>
                 <div class="advisor-slot-top">
-                  <span class="advisor-rank">#${i + 1} ${escHtml(a.name)}</span>
+                  <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">${renderArtThumbFrame(anointAmuletArtUrl, "is-sm")}<span class="advisor-rank">#${i + 1} ${escHtml(a.name)}</span></span>
                   <div style="display:flex;gap:4px;align-items:center;">
                     ${a.tradeUrl ? `<a href="${escHtml(a.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" style="padding:2px 7px;font-size:10.5px;">Trade 2 ↗</a>` : ""}
                     <button type="button" class="btn btn-sm btn-ghost locate-anoint-btn" data-anoint-id="${escHtml(String(a.nodeId || ""))}" data-anoint-name="${escHtml(a.name)}" title="Jump to notable on Passive Tree">Tree ↗</button>
@@ -8550,6 +9654,7 @@
           <div class="target-anoint-banner">
             <div class="target-anoint-banner-top">
               <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+                ${renderArtThumbFrame(anointAmuletArtUrl, "is-sm")}
                 <span class="pill pill-pink pill-xs">Target Anoint</span>
                 <b style="color:var(--gold-bright);font-size:13px;">${escHtml(taName)}</b>
                 <span class="pill ${taMatched ? "pill-green" : "pill-amber"} pill-xs">${taMatched ? `${ico("check")} Equipped on Amulet` : "Need Anoint"}</span>
@@ -8626,8 +9731,10 @@
               const gpe = u.gainPerExalt != null && Number.isFinite(Number(u.gainPerExalt))
                 ? Number(u.gainPerExalt)
                 : (px.costEx && px.costEx > 0 && u.compositeScore != null ? Number(u.compositeScore) / px.costEx : null);
+              const uniqArtUrl = resolveRealItemArtUrl(u.name, u.baseName || "", u.iconUrl || "");
               return `<div class="advisor-unique-card">
                 <div class="adv-u-top">
+                  ${renderArtThumbFrame(uniqArtUrl, "is-md")}
                   <div style="min-width:0;flex:1;">
                     <div class="adv-u-title">
                       <span class="adv-u-name">${escHtml(u.name)}</span>
@@ -8673,13 +9780,16 @@
             <div class="advisor-grid">
               ${slots.slice(0, 3).map(s => {
                 const b = badgeForHeadroom(s.headroomScore);
+                const slotUiK = UI_SLOT_FROM_POB[s.slotName] || s.slotName;
+                const slotEqIt = getEffectiveGearSlot(slotUiK);
+                const slotArtUrl = resolveRealItemArtUrl(s.equippedName, (slotEqIt && slotEqIt.base) || "", (slotEqIt && (slotEqIt.iconUrl || (slotEqIt.price && slotEqIt.price.iconUrl))) || "");
                 const modChips = (s.topMods || []).slice(0, 5).map(w => {
                   const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
                   return `<span class="adv-chip" title="${escHtml(w.text)} (${fmtPobPct(w.dpsPct)} DPS / ${fmtPobPct(w.ehpPct)} eHP)">${escHtml(short)} (${fmtPobPct(w.totalGainPct)})</span>`;
                 }).join("");
                 return `<div class="advisor-slot-card ${b.cardCls}">
                   <div class="advisor-slot-top">
-                    <span class="advisor-rank">#${s.rank} ${escHtml(s.slotName)}</span>
+                    <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">${renderArtThumbFrame(slotArtUrl, "is-sm")}<span class="advisor-rank">#${s.rank} ${escHtml(s.slotName)}</span></span>
                     <span class="pill pill-xs ${b.cls}">${b.lbl} · +${s.headroomScore.toFixed(1)}%</span>
                   </div>
                   <div class="advisor-cur" title="${escHtml(s.equippedName)}">${escHtml(s.equippedName)} · <span class="dim">${escHtml(s.itemCategory)}</span></div>
@@ -8698,6 +9808,9 @@
             <div class="advisor-list">
               ${slots.map(s => {
                 const b = badgeForHeadroom(s.headroomScore);
+                const slotUiK = UI_SLOT_FROM_POB[s.slotName] || s.slotName;
+                const slotEqIt = getEffectiveGearSlot(slotUiK);
+                const slotArtUrl = resolveRealItemArtUrl(s.equippedName, (slotEqIt && slotEqIt.base) || "", (slotEqIt && (slotEqIt.iconUrl || (slotEqIt.price && slotEqIt.price.iconUrl))) || "");
                 const modChips = (s.topMods || []).slice(0, 4).map(w => {
                   const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
                   return `<span class="adv-chip">${escHtml(short)} (${fmtPobPct(w.totalGainPct)})</span>`;
@@ -8706,6 +9819,7 @@
                   <div class="adv-row-main">
                     <div class="adv-row-head">
                       <span class="num muted" style="width:20px;">#${s.rank}</span>
+                      ${renderArtThumbFrame(slotArtUrl, "is-sm")}
                       <b style="color:var(--text);">${escHtml(s.slotName)}</b>
                       <span class="dim" style="font-size:11.5px;">${escHtml(s.equippedName)}</span>
                       <span class="pill pill-xs ${b.cls}">${b.lbl} (+${s.headroomScore.toFixed(1)}%)</span>
@@ -9006,6 +10120,7 @@
     // Single slim Vitals row + PoB2 Config popover (replaces 5-banner vertical stack!)
     renderPobConfigBar();
     renderUpgradeAdvisor(sum);
+    fetchPriceHistory(false);
 
     // v7.3.0 Target Gear Set Switcher Bar (zero clutter when itemSets.length <= 1!)
     const gearIntel = getActiveTargetIntel();
@@ -9055,8 +10170,10 @@
               const rarPillCls = rarUp === "UNIQUE" || rarUp === "RELIC" ? "pill-rar-unique" : (rarUp === "MAGIC" ? "pill-rar-magic" : "pill-rar-rare");
               const rarTitleCls = rarUp === "UNIQUE" || rarUp === "RELIC" ? "rar-unique" : (rarUp === "MAGIC" ? "rar-magic" : "rar-rare");
               const socketNode = treeState.nodeByKey[String(nodeId)] || null;
+              const jwArtUrl = resolveRealItemArtUrl(jw.title, jw.baseName || jw.itemType || "", jw.iconUrl || "");
               return `<div class="target-jewel-tile">
                 <div class="target-jewel-top">
+                  ${renderArtThumbFrame(jwArtUrl, "is-sm")}
                   <div style="min-width:0;flex:1;">
                     <div class="target-bp-title ${rarTitleCls}" style="font-size:12.5px;">${escHtml(jw.title)}</div>
                     <div class="target-bp-base">${escHtml(jw.baseName || jw.itemType || "Jewel")} · Socket #${escHtml(String(nodeId))}</div>
@@ -9165,9 +10282,8 @@
       const statLine = ((key === "Weapon" || key === "Weapon2") && it.isWeapon)
         ? `${it.totalDps} DPS · ${it.aps} APS`
         : [it.skillLvlTag || "", msLbl, it.life ? `+${it.life} Life` : "", (it.fireRes || it.coldRes || it.lightRes) ? `${it.totalEleRes >= 0 ? "+" : ""}${it.totalEleRes}% Res` : "", it.spirit ? `+${it.spirit} Sp` : ""].filter(Boolean).slice(0, 2).join(" · ") || (it.base || it.itemClass);
-      const visual = (it.price && it.price.iconUrl)
-        ? `<img class="slot-item-img" src="${escHtml(it.price.iconUrl)}" alt="" loading="lazy" />`
-        : artSvg;
+      const pdArtUrl = resolveRealItemArtUrl(it.name || it.displayName, it.base || "", it.iconUrl || (it.price && it.price.iconUrl) || "");
+      const visual = renderItemArtImg(pdArtUrl, "slot-item-img", artSvg);
       const pobSlotKey = POB_SLOT_FROM_UI[key] || key;
       const pobSlotInfo = (pobSheet && pobSheet.equippedSlots && pobSheet.equippedSlots[pobSlotKey]) || null;
       const sockTotal = Math.max(Number(it.socketCount || 0), Number((pobSlotInfo && pobSlotInfo.sockets) || 0));
@@ -9349,6 +10465,7 @@
       const modsHtml = (Array.isArray(tgtItem.keyMods) && tgtItem.keyMods.length)
         ? `<div class="target-bp-mods">${tgtItem.keyMods.slice(0, 7).map(m => `<div>${escHtml(m)}</div>`).join("")}</div>`
         : "";
+      const bpArtUrl = resolveRealItemArtUrl(tgtItem.title, tgtItem.baseName || "", tgtItem.iconUrl || "");
       const html = `
         <div class="target-blueprint-card">
           <div class="target-bp-hdr">
@@ -9358,9 +10475,12 @@
               ${gearIntel.sourceLabel ? `<span class="dim" style="font-size:10.5px;">${escHtml(gearIntel.sourceLabel)}</span>` : ""}
             </div>
           </div>
-          <div>
-            <div class="target-bp-title ${rarTitleCls}">${escHtml(tgtItem.title)}</div>
-            ${tgtItem.baseName && tgtItem.baseName.toLowerCase() !== tgtItem.title.toLowerCase() ? `<div class="target-bp-base">${escHtml(tgtItem.baseName)}${tgtItem.itemType ? ` · ${escHtml(tgtItem.itemType)}` : ""}</div>` : (tgtItem.itemType ? `<div class="target-bp-base">${escHtml(tgtItem.itemType)}</div>` : "")}
+          <div class="target-bp-head-row">
+            ${renderArtThumbFrame(bpArtUrl, "is-md")}
+            <div style="min-width:0;flex:1;">
+              <div class="target-bp-title ${rarTitleCls}">${escHtml(tgtItem.title)}</div>
+              ${tgtItem.baseName && tgtItem.baseName.toLowerCase() !== tgtItem.title.toLowerCase() ? `<div class="target-bp-base">${escHtml(tgtItem.baseName)}${tgtItem.itemType ? ` · ${escHtml(tgtItem.itemType)}` : ""}</div>` : (tgtItem.itemType ? `<div class="target-bp-base">${escHtml(tgtItem.itemType)}</div>` : "")}
+            </div>
           </div>
           ${anointRowHtml}
           ${runesHtml}
@@ -9733,7 +10853,7 @@
 
         const pseudoRowsHtml = pseudoMods.map((pm, idx) => {
           const b = boundFor(pm);
-          const isChk = pobInspectorPseudoCheckedMap.has(idx) ? pobInspectorPseudoCheckedMap.get(idx) : false;
+          const isChk = pobInspectorPseudoCheckedMap.has(idx) ? pobInspectorPseudoCheckedMap.get(idx) : (!isUnique && !!pm.defaultChecked);
           return `<label class="mod-check-row pseudo-row">
             <input type="checkbox" class="pseudo-trade-chk" data-pidx="${idx}" ${isChk ? "checked" : ""} />
             <span class="affix-kind" style="color:#9ab9ee;">PSE</span>
@@ -9760,11 +10880,15 @@
                 <span><b style="color:var(--gold-bright);">Floor ${escHtml(lr.minPriceDisplay || "—")}</b> · Median <b>${escHtml(lr.medianPriceDisplay || "—")}</b> <span class="dim">(${lr.total} matches${lr.cached ? ", cached" : ""})</span></span>
                 ${lr.tradeUrl ? `<a href="${escHtml(lr.tradeUrl)}" target="_blank" rel="noopener" style="color:var(--gold-bright);text-decoration:none;">Open Search ↗</a>` : ""}
               </div>
-              ${lr.listings.slice(0, 5).map(l => `<div class="live-listing-row">
+              ${lr.listings.slice(0, 5).map(l => {
+                const lArt = resolveRealItemArtUrl(l.itemName || item.name || "", item.base || "", l.iconUrl || l.icon || item.iconUrl || (item.price && item.price.iconUrl) || "");
+                return `<div class="live-listing-row">
+                ${lArt ? `<img class="live-listing-thumb" src="${escHtml(lArt)}" alt="" loading="lazy" onerror="this.style.display='none'" />` : ""}
                 <span class="num" style="color:var(--gold-bright);font-weight:700;">${escHtml(l.display)}</span>
                 <span class="dim" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(l.itemName || "")}${l.corrupted ? " · Corrupted" : ""}</span>
                 <span class="dim num" style="font-size:10.5px;">${escHtml(l.ageLabel || "")}</span>
-              </div>`).join("")}
+              </div>`;
+              }).join("")}
             </div>`;
           }
         }
@@ -9825,11 +10949,22 @@
     const slotBlueprint = (inspTab === "compare" && bpSlotKey) ? buildTargetBlueprintHtml(bpSlotKey) : { html: "", tgtItem: null };
     const isViewingTargetBlueprintRaw = Boolean(slotBlueprint.tgtItem && slotBlueprint.tgtItem.raw && item.raw && slotBlueprint.tgtItem.raw.trim() === item.raw.trim());
 
+    const inspArtUrl = resolveRealItemArtUrl(item.name || item.displayName, item.base || "", item.iconUrl || (item.price && item.price.iconUrl) || "");
+    const inspGemArtHtml = (!inspArtUrl && item.isCarvedGem)
+      ? renderSkillGemArt(item.name || item.displayName, 36, /support/i.test(item.itemClass || ""))
+      : "";
+    const inspBannerVisualHtml = inspArtUrl
+      ? renderArtThumbFrame(inspArtUrl, "is-lg")
+      : (inspGemArtHtml ? `<span class="art-thumb-frame is-lg">${inspGemArtHtml}</span>` : "");
+
     box.innerHTML = `
       <div class="poe-tooltip-card ${rarCls}">
-        <div class="poe-tt-banner">
-          <div class="poe-tt-name">${escHtml(item.name || item.displayName)}</div>
-          <div class="poe-tt-base">${escHtml(baseLine)}</div>
+        <div class="poe-tt-banner ${inspBannerVisualHtml ? "poe-tt-banner-with-art" : ""}">
+          ${inspBannerVisualHtml}
+          <div class="poe-tt-titles">
+            <div class="poe-tt-name">${escHtml(item.name || item.displayName)}</div>
+            <div class="poe-tt-base">${escHtml(baseLine)}</div>
+          </div>
         </div>
         <div class="poe-tt-body">
           ${tabInnerBody}
@@ -9970,6 +11105,7 @@
           if (pobInspectorModItemKey === reqKey && seq === pobInspectorListingsSeq) {
             pobInspectorListingsLoading = false;
             renderGear();
+            fetchPriceHistory(true);
           }
         }
       };
@@ -10709,6 +11845,7 @@
       }
       saveState();
       renderGear();
+      fetchPriceHistory(true);
       syncHud();
     } catch (_) {}
   }
@@ -12081,9 +13218,7 @@
                 : (isPersistentBuff
                   ? `<span class="pill pill-blue pill-xs">${grp.enabled !== false ? `Spirit ON (${baseBuffSp})` : "Spirit OFF"}</span>`
                   : ""));
-            const emblemInner = typeof icons.skillEmblem === "function"
-              ? icons.skillEmblem(lead.name || grp.role || "default")
-              : `<span>${escHtml((lead.name || "?").slice(0, 2).toUpperCase())}</span>`;
+            const emblemInner = resolveSkillMedallionVisual(lead.name, 34, grp.role || "default");
 
             const slotsHtml = [];
             sups.forEach((gm, si) => {
@@ -12104,7 +13239,7 @@
                     : "Equipped support"));
               const isSupDisabled = gm.enabled === false;
               slotsHtml.push(`<span class="poe2-sup-slot filled pg-sup-toggle ${isTargetHit ? "matched" : (isOffTargetSup ? "off-target" : "")} ${isSupDisabled ? "is-off" : ""}" data-gi="${gi}" data-gmi="${gmi}" role="button" tabindex="0" title="${escHtml(supTitle)} · Click to ${isSupDisabled ? "enable" : "disable"} · Click × to unsocket">
-                <span class="socket-orb ${gemColorOrbClass(gm.name)}"></span>
+                ${renderSupportGemVisual(gm.name, 18)}
                 <span class="poe2-sup-name">${escHtml(gm.name)}</span>
                 ${renderTierBadge(gm.name)}
                 ${isExactTarget ? `<span class="poe2-sup-check" title="Matches target build">${ico("check")}</span>` : ""}
@@ -12126,13 +13261,13 @@
               const spiritLocked = isPersistentBuff && extraSp.total > 0 && extraSp.total > spiritFree;
               if (spiritLocked) {
                 slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost spirit-locked" disabled title="Needs +${extraSp.total} Spirit headroom — socketing at ${spiritFree} headroom disables this buff!">
-                  <span class="socket-orb ${gemColorOrbClass(gt.name)}" style="opacity:.45;"></span>
+                  ${renderSupportGemVisual(gt.name, 18, "opacity:.45;")}
                   <span class="poe2-sup-name">${escHtml(gt.name)}</span>
                   <span class="spirit-lock-tag">${ico("lockSm")} +${extraSp.total} Sp</span>
                 </button>`);
               } else {
                 slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${escHtml(gt.name)}" title="Target link: ${escHtml(gt.note || gt.name)}${extraSp.total > 0 ? ` (+${extraSp.total} Spirit)` : ""} — Click to slot into ${escHtml(lead.name)}">
-                  <span class="socket-orb ${gemColorOrbClass(gt.name)}" style="opacity:.75;"></span>
+                  ${renderSupportGemVisual(gt.name, 18, "opacity:.75;")}
                   <span class="poe2-sup-name">+ ${escHtml(gt.name)}</span>
                   ${extraSp.total > 0 ? `<span class="poe2-sup-tier" title="Reserves +${extraSp.total} Spirit">+${extraSp.total}Sp</span>` : renderTierBadge(gt.name)}
                 </button>`);
@@ -12155,7 +13290,7 @@
               ? `<span class="pill pill-pink pill-xs" title="Target build binds Spectre: ${escHtml(rowDiff.spectreSwapNote)}">Bind: ${escHtml(rowDiff.spectreSwapNote)}</span>`
               : "";
             const syncRowBtn = (isRowNeedsWork && guideMatch && targetSups.length > 0)
-              ? `<button type="button" class="btn btn-sm btn-ghost pg-sync-row-target" data-gi="${gi}" data-tname="${escHtml(guideMatch.name)}" style="font-size:10px;padding:2px 7px;color:#f9cef0;border-color:rgba(232,121,200,0.34);" title="Replace this row's supports in PoB2 sim with all ${targetSups.length} target links">Sync Links</button>`
+              ? `<button type="button" class="btn btn-sm btn-ghost pg-sync-row-target" data-gi="${gi}" data-tname="${escHtml(guideMatch.name)}" style="font-size:10px;padding:2px 7px;color:#ecc4d7;border-color:rgba(212,106,156,0.30);" title="Replace this row's supports in PoB2 sim with all ${targetSups.length} target links">Sync Links</button>`
               : "";
 
             return `
@@ -12227,18 +13362,17 @@
         ` : ""}
 
         ${missingGuideSkills.map(ms => {
-          const msIcons = window.ICONS || window.ARC_ICONS || {};
-          const msEmb = typeof msIcons.skillEmblem === "function" ? msIcons.skillEmblem(ms.name) : `<span>+</span>`;
+          const msEmb = resolveSkillMedallionVisual(ms.name, 34, ms.role || "default");
           const supListStr = (ms.supports || []).map(s => s.name).join("||");
           return `
           <div class="poe2-skill-row is-ghost">
             <div class="poe2-skill-left">
-              <div class="poe2-gem-medallion ${gemColorOrbClass(ms.name)}" style="opacity:.82;">
+              <div class="poe2-gem-medallion ${gemColorOrbClass(ms.name)}" style="opacity:.86;">
                 ${msEmb}
               </div>
               <div class="poe2-skill-meta">
                 <div class="poe2-skill-title-row">
-                  <span class="poe2-skill-title" style="color:#f9cef0;">${escHtml(ms.name)}</span>
+                  <span class="poe2-skill-title" style="color:#ecc4d7;">${escHtml(ms.name)}</span>
                   ${Number(ms.count || 1) > 1 ? `<span class="pill pill-amber pill-xs num" title="Target active count">×${Number(ms.count)}</span>` : ""}
                   <span class="pill pill-pink pill-xs">Add Skill</span>
                   ${ms.keyHint ? `<span class="keycap" style="font-size:9px;padding:0 4px;">${escHtml(ms.keyHint)}</span>` : ""}
@@ -12252,7 +13386,7 @@
               ${ms.supports.slice(0, 6).map((sp, i) => `
                 ${i > 0 ? `<span class="poe2-link-bar dimmed"></span>` : ""}
                 <span class="poe2-sup-slot ghost" style="pointer-events:none;opacity:.88;">
-                  <span class="socket-orb ${gemColorOrbClass(sp.name)}"></span>
+                  ${renderSupportGemVisual(sp.name, 18)}
                   <span class="poe2-sup-name">${escHtml(sp.name)}</span>
                   ${renderTierBadge(sp.name)}
                 </span>
@@ -12313,17 +13447,23 @@
         if (!matches.length) {
           menu.innerHTML = `<div class="dim" style="padding:8px 10px;font-size:11px;">${pobGemCatalog.length ? "No matching PoE 2 gems" : "Loading PoE 2 gem database…"}</div>`;
         } else {
-          menu.innerHTML = matches.map((g, i) => `
+          menu.innerHTML = matches.map((g, i) => {
+            const gOrb = `<span class="socket-orb orb-${escHtml(g.color || "w")}"></span>`;
+            const gIcon = g.isSupport
+              ? (renderSkillGemArt(g.name, 18, true, gOrb) || gOrb)
+              : (renderSkillGemArt(g.name, 18, false) || gOrb);
+            return `
             <button type="button" class="gem-picker-item ${i === 0 ? "active" : ""}" data-pidx="${i}">
               <span class="gem-picker-item-left">
-                <span class="socket-orb orb-${escHtml(g.color || "w")}"></span>
+                ${gIcon}
                 <b>${escHtml(g.name)}</b>
                 ${g.isSpirit ? `<span class="pill pill-blue pill-xs" style="font-size:9px;padding:0 4px;">Spirit</span>` : ""}
                 ${g.isLineage ? `<span class="pill pill-amber pill-xs" style="font-size:9px;padding:0 4px;" title="Lineage Support Gem">Lineage</span>` : ""}
               </span>
               <span class="gem-picker-item-meta">${g.tier ? `T${g.tier} · ` : ""}${escHtml(g.tags || g.gemType || "")}</span>
             </button>
-          `).join("");
+          `;
+          }).join("");
           menu.querySelectorAll(".gem-picker-item").forEach(btn => {
             btn.onmousedown = (ev) => {
               ev.preventDefault();
@@ -12726,7 +13866,7 @@
     if (!rail) return;
 
     const icons = window.ICONS || window.ARC_ICONS || {};
-    const emblemFor = (key) => (typeof icons.skillEmblem === "function" ? icons.skillEmblem(key || "default") : "");
+    const emblemFor = (key, sizePx = 22) => resolveSkillMedallionVisual(key || "default", sizePx, "default");
     const spUsed = Number(spInfo && spInfo.used) || 0;
     const spTot = Number(spInfo && spInfo.total) || 0;
     const spFree = Number(spInfo && spInfo.free) || 0;
@@ -12984,7 +14124,7 @@
             }
             return `<div class="omen-rot-item" style="display:flex;flex-direction:column;align-items:center;gap:4px;flex:1;min-width:68px;">
               <button type="button" class="omen-rot-tile ${escHtml(slot.tone)}" data-rot-gi="${slot.gi}" title="${escHtml(slot.name)} — Click to locate in Skills &amp; Gems">
-                ${emblemFor(slot.name)}
+                ${emblemFor(slot.name, 34)}
                 <span class="omen-rot-tile-key">${escHtml(slot.key)}</span>
               </button>
               <span class="omen-rot-name" style="font-size:10px;color:var(--text-2);font-weight:600;max-width:76px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;" title="${escHtml(slot.name)}">${escHtml(slot.shortName)}</span>
@@ -14069,7 +15209,7 @@
           </div>
           <div class="move-title">${escHtml(td && td.refunds.length ? `Refund ${td.refunds.length} Off-Target Node${td.refunds.length > 1 ? "s" : ""}` : `${tTitle} (${td ? td.remaining.length : 0} left)`)}</div>
           <div class="move-body">
-            <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#f9cef0;">Pink target path</b>.
+            <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#ecc4d7;">Rose target path</b>.
           </div>
           <div class="move-actions">
             <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Target Tree →</button>
@@ -16580,6 +17720,7 @@
       physDps: it.physDps, eleDps: it.eleDps, aps: it.aps,
       fireRes: it.fireRes, coldRes: it.coldRes, lightRes: it.lightRes, chaosRes: it.chaosRes,
       life: it.life, spirit: it.spirit, moveSpeed: it.moveSpeed,
+      iconUrl: it.iconUrl || (it.price && it.price.iconUrl) || "",
       headline: it.headline || "", detail: it.detail || "", raw: it.raw
     };
   }
@@ -16712,6 +17853,7 @@
     if (resolved === "tree") {
       resizeTreeCanvas();
       drawTree();
+      ensureAnimLoop();
       renderTreeStats();
       if (treeState.showNodePower) ensurePobNodePower(false);
       if (pobEngineStatus && pobEngineStatus.ready) ensureTreeTopAnoint(false);
@@ -16720,7 +17862,7 @@
       fetchPobSkills(false);
       renderPobSkillsManager(true);
     }
-    if (resolved === "gear") { renderGear(); }
+    if (resolved === "gear") { renderGear(); fetchPriceHistory(false); }
   }
 
   function mergeServerAutoBonuses(stObj) {
@@ -16787,7 +17929,7 @@
     if (inv) {
       try {
         const port = await inv("get_api_port");
-        if (port) API_BASE = `http://127.0.0.1:${port}`;
+        API_BASE = port ? `http://127.0.0.1:${port}` : "http://127.0.0.1:8765";
       } catch (_) {
         API_BASE = "http://127.0.0.1:8765";
       }
@@ -16925,6 +18067,7 @@
       resizeTreeCanvas();
       if (!treeState.initializedCamera) { focusNextPassiveNode(false); }
       renderAll();
+      ensureAnimLoop();
       syncHud();
       pollPobCharacterSheet(true);
       fetchPobUpdateStatus(false);
@@ -17021,7 +18164,7 @@
             if (skillsChanged && !pobSkillsDirty) {
               fetchPobSkills(true);
             }
-            if (newL > state.level) state.level = newL;
+            if (newL > 0 && newL !== state.level) state.level = newL;
             if (st.location && st.location.zone && st.location.zone !== state.currentZone) {
               state.currentZone = st.location.zone;
               if (st.location.areaLevel) state.currentAreaLevel = st.location.areaLevel;
@@ -17919,6 +19062,7 @@
       const fresh = parsePoE2Item(it.raw);
       if (fresh) {
         fresh.price = it.price || null;
+        if (it.iconUrl) fresh.iconUrl = it.iconUrl;
         state.equippedGear[k] = fresh;
         if (k === "Weapon") state.equippedXbow = fresh;
       }
@@ -17932,6 +19076,7 @@
       freshLast.verdictColor = state.lastEvaluated.verdictColor || "var(--text)";
       freshLast.advisorNote = state.lastEvaluated.advisorNote || "";
       freshLast.price = state.lastEvaluated.price || null;
+      if (state.lastEvaluated.iconUrl) freshLast.iconUrl = state.lastEvaluated.iconUrl;
       state.lastEvaluated = freshLast;
     }
   }
@@ -17942,7 +19087,7 @@
   if (astrolabeBgEl) {
     astrolabeBgEl.innerHTML = (omenIcons && typeof omenIcons.astrolabeBackdrop === "function")
       ? omenIcons.astrolabeBackdrop()
-      : `<svg class="omen-astrolabe-svg" viewBox="0 0 1200 1200" fill="none" aria-hidden="true"><g class="omen-astrolabe-wheel"><circle cx="600" cy="600" r="540" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1.2"/><circle cx="600" cy="600" r="340" stroke="#5b9ee6" stroke-opacity="0.14" stroke-width="1" stroke-dasharray="6 14"/></g></svg>`;
+      : `<svg class="omen-astrolabe-svg" viewBox="0 0 1200 1200" fill="none" aria-hidden="true"><g class="omen-astrolabe-wheel"><circle cx="600" cy="600" r="548" stroke="#c8a86b" stroke-opacity="0.24" stroke-width="0.95"/><circle cx="600" cy="600" r="344" stroke="#c8a86b" stroke-opacity="0.18" stroke-width="0.75" stroke-dasharray="1 24"/></g></svg>`;
   }
   function setBackdropPaused(paused) {
     const isPaused = Boolean(paused);
@@ -18190,7 +19335,15 @@
     }).observe(treeWrap);
   }
 
-  // Enable global drag-and-drop (.xml, poe_api_response.json, .build)
+  // Enable global drag-and-drop (.xml, poe_api_response.json, .build), custom Obsidian & Gold titlebar, PoE 2 art manifests & Recent Price Checks
+  initCustomTitlebar();
+  loadPoe2ArtManifests();
+  const rpDetailsEl = document.getElementById("recentPriceChecksDetails");
+  if (rpDetailsEl) {
+    rpDetailsEl.addEventListener("toggle", () => {
+      if (rpDetailsEl.open) fetchPriceHistory(true);
+    });
+  }
   setupGlobalDragAndDrop();
 
   // Initialize UI (v7.0 default tab: Overview! Also honors ?openCraftLab=1 / #craftlab handoff)

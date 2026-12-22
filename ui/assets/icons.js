@@ -62,54 +62,38 @@
     </svg>`;
   }
 
-  // Lightweight Engraved Wraeclast Astrolabe Backdrop SVG (60fps GPU rotation!)
-  // Uses stroke-dasharray circles so precision degree ticks render in ~14 primitives total.
+  // Lightweight Engraved Wraeclast Obsidian-Brass-Rose Astrolabe Backdrop SVG (6 primitives, 60fps GPU rotation)
   function astrolabeBackdrop() {
     const gBrass = nextId("omenAstBrass");
-    const gSapphire = nextId("omenAstSapphire");
+    const gMeridian = nextId("omenAstRose");
     return `<svg class="omen-astrolabe-svg" viewBox="0 0 1200 1200" fill="none" aria-hidden="true">
       <defs>
         <linearGradient id="${gBrass}" x1="120" y1="120" x2="1080" y2="1080" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#e8c57b" stop-opacity="0.40"/>
-          <stop offset="52%" stop-color="#c89e4f" stop-opacity="0.24"/>
-          <stop offset="100%" stop-color="#5b9ee6" stop-opacity="0.22"/>
+          <stop offset="0%" stop-color="#dec28b" stop-opacity="0.46"/>
+          <stop offset="52%" stop-color="#c8a86b" stop-opacity="0.28"/>
+          <stop offset="100%" stop-color="#8c703d" stop-opacity="0.22"/>
         </linearGradient>
-        <linearGradient id="${gSapphire}" x1="260" y1="920" x2="940" y2="280" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#5b9ee6" stop-opacity="0.24"/>
-          <stop offset="55%" stop-color="#c89e4f" stop-opacity="0.22"/>
-          <stop offset="100%" stop-color="#9d7ce0" stop-opacity="0.20"/>
+        <linearGradient id="${gMeridian}" x1="160" y1="1040" x2="1040" y2="160" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#c8a86b" stop-opacity="0"/>
+          <stop offset="28%" stop-color="#c8a86b" stop-opacity="0.26"/>
+          <stop offset="50%" stop-color="#d46a9c" stop-opacity="0.42"/>
+          <stop offset="72%" stop-color="#c8a86b" stop-opacity="0.26"/>
+          <stop offset="100%" stop-color="#c8a86b" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <!-- Static Forged Brass Crosshair Guide Axes -->
-      <g opacity="0.24" stroke="#c89e4f" stroke-width="0.75">
-        <line x1="20" y1="600" x2="1180" y2="600" stroke-opacity="0.38"/>
-        <line x1="600" y1="20" x2="600" y2="1180" stroke-opacity="0.38"/>
-        <line x1="176" y1="176" x2="1024" y2="1024" stroke-opacity="0.20" stroke-dasharray="3 9"/>
-        <line x1="1024" y1="176" x2="176" y2="1024" stroke-opacity="0.20" stroke-dasharray="3 9"/>
-      </g>
-      <!-- Outer Rotating Burnished Brass Degree Dial -->
+      <!-- Outer Engraved Burnished Brass Ring + Micro-Ticks (2 primitives) -->
       <g class="omen-astrolabe-wheel">
-        <circle cx="600" cy="600" r="552" stroke="url(#${gBrass})" stroke-width="1.2"/>
-        <circle cx="600" cy="600" r="538" stroke="#c89e4f" stroke-opacity="0.26" stroke-width="8" stroke-dasharray="1.3 12.78"/>
-        <circle cx="600" cy="600" r="534" stroke="#e8c57b" stroke-opacity="0.34" stroke-width="15" stroke-dasharray="2 91.2"/>
-        <circle cx="600" cy="600" r="516" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1"/>
-        <circle cx="600" cy="600" r="446" stroke="url(#${gSapphire})" stroke-width="0.95" stroke-dasharray="8 14"/>
-        <circle cx="600" cy="600" r="434" stroke="#c89e4f" stroke-opacity="0.16" stroke-width="0.75"/>
-        <!-- Cardinal Diamond Pips -->
-        <path d="M600 40L606 48L600 56L594 48Z" fill="#e8c57b" fill-opacity="0.52"/>
-        <path d="M600 1144L606 1152L600 1160L594 1152Z" fill="#5b9ee6" fill-opacity="0.46"/>
-        <path d="M40 600L48 594L56 600L48 606Z" fill="#c89e4f" fill-opacity="0.50"/>
-        <path d="M1144 600L1152 594L1160 600L1152 606Z" fill="#9d7ce0" fill-opacity="0.44"/>
+        <circle cx="600" cy="600" r="548" stroke="url(#${gBrass})" stroke-width="0.95"/>
+        <circle cx="600" cy="600" r="538" stroke="#c8a86b" stroke-opacity="0.30" stroke-width="2.5" stroke-dasharray="1 18"/>
       </g>
-      <!-- Inner Counter-Rotating Atlas Geometry Ring -->
+      <!-- Inner Counter-Rotating Engraved Brass Ring + Micro-Ticks (2 primitives) -->
       <g class="omen-astrolabe-wheel-inner">
-        <circle cx="600" cy="600" r="338" stroke="url(#${gSapphire})" stroke-width="1.05"/>
-        <circle cx="600" cy="600" r="326" stroke="#5b9ee6" stroke-opacity="0.18" stroke-width="6" stroke-dasharray="1.2 15.86"/>
-        <polygon points="600,262 839,361 938,600 839,839 600,938 361,839 262,600 361,361" stroke="#c89e4f" stroke-opacity="0.16" stroke-width="0.9"/>
-        <polygon points="600,292 867,446 867,754 600,908 333,754 333,446" stroke="#9d7ce0" stroke-opacity="0.13" stroke-width="0.85"/>
-        <circle cx="600" cy="600" r="214" stroke="#c89e4f" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="4 10"/>
-        <circle cx="600" cy="600" r="142" stroke="#5b9ee6" stroke-opacity="0.18" stroke-width="0.9"/>
+        <circle cx="600" cy="600" r="344" stroke="url(#${gBrass})" stroke-width="0.75"/>
+        <circle cx="600" cy="600" r="335" stroke="#c8a86b" stroke-opacity="0.22" stroke-width="2.2" stroke-dasharray="1 24"/>
       </g>
+      <!-- Signature -45deg Omen Diagonal Meridian Hairline & Faint Rose Center Diamond (2 primitives) -->
+      <line x1="160" y1="1040" x2="1040" y2="160" stroke="url(#${gMeridian})" stroke-width="0.85"/>
+      <polygon points="600,584 616,600 600,616 584,600" fill="#d46a9c" fill-opacity="0.24" stroke="#d46a9c" stroke-opacity="0.34" stroke-width="0.75"/>
     </svg>`;
   }
 

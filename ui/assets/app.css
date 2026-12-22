@@ -6,37 +6,38 @@
 @import url("./fonts/fonts.css");
 
 :root {
-  /* Wraeclast Forged Obsidian Slate Surfaces & Frosted Glass */
-  --bg: #0a0c10;
-  --bg-deep: #06080c;
-  --surface: rgba(17, 20, 28, 0.80);
-  --surface-2: rgba(23, 27, 38, 0.86);
-  --surface-3: rgba(31, 36, 50, 0.90);
-  --surface-solid: #11141c;
-  --surface-recessed: rgba(9, 11, 16, 0.84);
-  --glass-bg: linear-gradient(180deg, rgba(19, 23, 32, 0.82) 0%, rgba(12, 15, 22, 0.86) 100%);
-  --glass-bg-elevated: linear-gradient(180deg, rgba(24, 28, 40, 0.92) 0%, rgba(13, 16, 24, 0.96) 100%);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.48);
-  --glass-shadow-lg: 0 22px 58px rgba(0, 0, 0, 0.74);
+  /* Wraeclast Forged Obsidian Surfaces & Frosted Glass */
+  --bg: #08090d;
+  --bg-deep: #06070b;
+  --surface: rgba(14, 16, 22, 0.84);
+  --surface-2: rgba(20, 23, 32, 0.88);
+  --surface-3: rgba(28, 32, 44, 0.92);
+  --surface-solid: #0e1016;
+  --surface-recessed: rgba(8, 9, 13, 0.88);
+  --glass-bg: linear-gradient(180deg, rgba(16, 19, 27, 0.86) 0%, rgba(11, 13, 19, 0.90) 100%);
+  --glass-bg-elevated: linear-gradient(180deg, rgba(21, 24, 34, 0.94) 0%, rgba(12, 14, 20, 0.97) 100%);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.50);
+  --glass-shadow-lg: 0 22px 58px rgba(0, 0, 0, 0.76);
 
   /* Crisp Translucent Hairline Borders */
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
-  --border-brass: rgba(200, 158, 79, 0.36);
+  --border-brass: rgba(200, 168, 107, 0.34);
   --border-cyan: rgba(91, 158, 230, 0.34);
-  --border-violet: rgba(157, 124, 224, 0.34);
+  --border-violet: rgba(157, 124, 224, 0.32);
+  --border-rose: rgba(212, 106, 156, 0.30);
 
   /* Forged Stone & Parchment-Clear Typography */
   --text: #eeeff3;
   --text-2: #a8b0bf;
   --muted: #70798b;
 
-  /* 1. Burnished Wraeclast Gold (Primary Brand Accent) */
-  --gold: #c89e4f;
-  --gold-bright: #e8c57b;
-  --gold-dim: #7f622d;
-  --gold-bg: rgba(200, 158, 79, 0.13);
+  /* 1. Burnished Wraeclast Brass (Primary Brand Accent) */
+  --gold: #c8a86b;
+  --gold-bright: #e8c98a;
+  --gold-dim: #7f6536;
+  --gold-bg: rgba(200, 168, 107, 0.12);
 
   /* 2. Authentic PoE 2 Mana / Int Sapphire */
   --cyan: #5b9ee6;
@@ -45,11 +46,14 @@
   --blue: #5b9ee6;
   --blue-bg: rgba(91, 158, 230, 0.13);
 
-  /* 3. Subtle PoE 2 Chaos / Breach Amethyst (Zero Hot-Pink) */
+  /* 3. Restrained Omen Rose & Breach Amethyst */
+  --rose: #d46a9c;
+  --rose-soft: #ecc4d7;
+  --rose-bg: rgba(212, 106, 156, 0.12);
   --violet: #9d7ce0;
   --magenta: #b392eb;
-  --violet-bg: rgba(157, 124, 224, 0.13);
-  --magenta-bg: rgba(179, 146, 235, 0.13);
+  --violet-bg: rgba(157, 124, 224, 0.12);
+  --magenta-bg: rgba(179, 146, 235, 0.12);
 
   /* Authentic PoE 2 Attribute, Status & Item Rarity Colors */
   /* PoE 2 Dex Emerald */
@@ -122,14 +126,13 @@ html, body {
   height: 100vh;
   overflow: hidden;
   background:
-    radial-gradient(ellipse 75% 48% at 18% -5%, rgba(200, 158, 79, 0.065), transparent 62%),
-    radial-gradient(ellipse 68% 52% at 86% 12%, rgba(91, 158, 230, 0.045), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 50% 105%, rgba(157, 124, 224, 0.038), transparent 65%),
-    var(--bg);
+    radial-gradient(ellipse 72% 42% at 50% -6%, rgba(200, 168, 107, 0.032), transparent 62%),
+    radial-gradient(ellipse 56% 42% at 50% 54%, rgba(212, 106, 156, 0.018), transparent 64%),
+    #08090d;
 }
 
 /* ==========================================================================
-   ROTATING WRAECLAST ASTROLABE BACKGROUND (0% Gaming FPS Impact!)
+   ROTATING WRAECLAST ASTROLABE BACKGROUND (Obsidian-Brass-Rose, 0% FPS Impact)
    ========================================================================== */
 #omenAstrolabeBg,
 .omen-astrolabe-bg {
@@ -139,9 +142,8 @@ html, body {
   z-index: 0;
   overflow: hidden;
   background:
-    radial-gradient(circle at 22% 18%, rgba(200, 158, 79, 0.055), transparent 46%),
-    radial-gradient(circle at 78% 72%, rgba(91, 158, 230, 0.042), transparent 50%),
-    radial-gradient(circle at 52% 48%, rgba(157, 124, 224, 0.030), transparent 58%);
+    radial-gradient(ellipse 68% 44% at 50% 0%, rgba(200, 168, 107, 0.032), transparent 60%),
+    radial-gradient(circle at 50% 50%, rgba(212, 106, 156, 0.018), transparent 54%);
 }
 
 .omen-astrolabe-svg {
@@ -151,7 +153,9 @@ html, body {
   width: min(124vmax, 1360px);
   height: min(124vmax, 1360px);
   transform: translate(-50%, -50%);
-  opacity: 0.72;
+  opacity: 0.30;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 56%, rgba(0, 0, 0, 0) 74%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 1) 24%, rgba(0, 0, 0, 0.72) 56%, rgba(0, 0, 0, 0) 74%);
   pointer-events: none;
 }
 
@@ -159,14 +163,14 @@ html, body {
   transform-box: view-box;
   transform-origin: 600px 600px;
   will-change: transform;
-  animation: omenAstrolabeSpin 240s linear infinite;
+  animation: omenAstrolabeSpin 360s linear infinite;
 }
 
 .omen-astrolabe-wheel-inner {
   transform-box: view-box;
   transform-origin: 600px 600px;
   will-change: transform;
-  animation: omenAstrolabeSpinRev 180s linear infinite;
+  animation: omenAstrolabeSpinRev 280s linear infinite;
 }
 
 .omen-astrolabe-bg.omen-bg-paused *,
@@ -241,26 +245,31 @@ body.omen-bg-paused .omen-skeleton::after {
 .count-pop { animation: countPop 320ms var(--ease-out); }
 
 /* ==========================================================================
-   FROSTED OBSIDIAN TOP BAR (Calm 3-Zone Header)
+   FROSTED OBSIDIAN TOP BAR & CUSTOM WINDOW TITLE BAR
    ========================================================================== */
 .topbar {
   position: relative;
   z-index: 30;
-  flex: 0 0 56px;
+  flex: 0 0 58px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 0 18px;
-  background: rgba(11, 13, 19, 0.82);
+  gap: 8px;
+  padding: 5px 10px 0 14px;
+  background: rgba(10, 11, 16, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 26px rgba(0, 0, 0, 0.52);
+  box-shadow: inset 0 1px 0 rgba(200, 168, 107, 0.08), 0 8px 24px rgba(0, 0, 0, 0.52);
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.topbar.has-win-controls {
+  padding-right: 10px;
 }
 
-.brand { display: flex; align-items: center; gap: 10px; flex: 0 1 360px; min-width: 0; overflow: hidden; }
+.brand { display: flex; align-items: center; gap: 9px; flex: 0 1 285px; min-width: 0; overflow: hidden; }
 .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .brand-title-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .brand-title {
@@ -320,26 +329,27 @@ body.omen-bg-paused .omen-skeleton::after {
 }
 .timer-pill.resumed { color: var(--gold-bright); border-color: var(--border-brass); }
 
-/* Center Wraeclast Tabs (Warm Burnished Gold Glow Underline) */
+/* Center Wraeclast Tabs (Warm Burnished Gold Underline) */
 .tabs {
   display: flex;
   align-items: stretch;
   justify-content: center;
   flex: 0 0 auto;
-  height: 56px;
+  align-self: stretch;
+  height: 100%;
   gap: 4px;
 }
 .tab-btn {
   position: relative;
   display: inline-flex;
   align-items: center;
-  padding: 0 18px;
+  padding: 0 13px;
   height: 100%;
   background: transparent;
   border: none;
   color: var(--text-2);
   font-family: var(--font);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   letter-spacing: 0.02em;
   cursor: pointer;
@@ -354,8 +364,7 @@ body.omen-bg-paused .omen-skeleton::after {
   bottom: 0;
   height: 2px;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(90deg, rgba(200, 158, 79, 0.25), #e8c57b, rgba(200, 158, 79, 0.25));
-  box-shadow: 0 0 10px rgba(200, 158, 79, 0.52), 0 0 4px rgba(232, 197, 123, 0.42);
+  background: linear-gradient(90deg, rgba(200, 168, 107, 0.25), #e8c98a, rgba(200, 168, 107, 0.25));
   opacity: 0;
   transform: scaleX(0.35);
   transition: opacity 200ms var(--ease-out), transform 220ms var(--ease-out);
@@ -370,8 +379,56 @@ body.omen-bg-paused .omen-skeleton::after {
   transform: scaleX(1);
 }
 
-/* Top Right Controls */
-.top-right { display: flex; align-items: center; justify-content: flex-end; gap: 7px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+/* Top Right Controls + Custom Window Chrome Controls */
+.top-right { display: flex; align-items: center; justify-content: flex-end; gap: 5px; flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.top-right > * { flex-shrink: 0; }
+@media (max-width: 1420px) {
+  .brand { flex: 0 1 240px; }
+  .tab-btn { padding: 0 11px; font-size: 12px; }
+  .top-right .btn-sm, .top-right .econ-pill { font-size: 11px; padding: 4px 8px; }
+}
+@media (max-width: 1240px) {
+  #econRatePill { display: none !important; }
+}
+.win-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 5px;
+  padding-left: 8px;
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+.win-btn {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-2);
+  cursor: pointer;
+  transition: background 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+.win-btn:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(200, 168, 107, 0.24);
+  color: var(--gold-bright);
+}
+.win-btn:active {
+  background: rgba(255, 255, 255, 0.11);
+}
+.win-btn-close:hover {
+  background: #c94a4a;
+  border-color: rgba(232, 122, 122, 0.56);
+  color: #ffffff;
+}
+.win-btn-close:active {
+  background: #a93b3b;
+}
 #coopPill { max-width: 150px; overflow: hidden; }
 #coopPillText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 1480px) {
@@ -556,16 +613,16 @@ body.omen-bg-paused .omen-skeleton::after {
 .omen-pob-pill.active,
 .omen-pob-pill[aria-pressed="true"],
 .omen-pob-pill:not(.btn-ghost):not(.is-off) {
-  background: rgba(24, 20, 38, 0.88);
+  background: rgba(24, 21, 34, 0.90);
   border-color: rgba(157, 124, 224, 0.42);
   color: var(--text);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 0 16px rgba(157, 124, 224, 0.18);
+  box-shadow: var(--glass-highlight);
 }
 .omen-pob-pill:hover {
-  border-color: rgba(179, 146, 235, 0.60);
-  background: rgba(31, 25, 48, 0.92);
+  border-color: rgba(179, 146, 235, 0.58);
+  background: rgba(30, 26, 44, 0.94);
   color: #ffffff;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 0 20px rgba(157, 124, 224, 0.28);
+  box-shadow: var(--glass-highlight);
   transform: translateY(-1px);
 }
 .omen-pob-pill strong,
@@ -909,15 +966,15 @@ select option { background: #11141c; color: var(--text); }
   color: var(--text-2);
 }
 .legend-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
-.dot-gold { background: var(--gold-bright); box-shadow: 0 0 6px rgba(232, 197, 123, 0.62); }
-.dot-green { background: var(--sage); box-shadow: 0 0 7px var(--sage); }
-.dot-blue { background: var(--cyan); box-shadow: 0 0 6px rgba(91, 158, 230, 0.58); }
-.dot-pink { background: #e879c8; box-shadow: 0 0 7px rgba(232, 121, 200, 0.72); }
-.dot-red { background: #ef4444; box-shadow: 0 0 7px rgba(239, 68, 68, 0.72); }
-.dot-ws1 { background: #22d3ee; box-shadow: 0 0 7px rgba(34, 211, 238, 0.70); }
-.dot-ws2 { background: #a78bfa; box-shadow: 0 0 7px rgba(167, 139, 250, 0.70); }
+.dot-gold { background: var(--gold-bright); }
+.dot-green { background: var(--sage); }
+.dot-blue { background: var(--cyan); }
+.dot-pink { background: #d46a9c; }
+.dot-red { background: #ef4444; }
+.dot-ws1 { background: #22d3ee; }
+.dot-ws2 { background: #a78bfa; }
 .dot-sky { background: var(--magic); }
-.dot-power { background: #8fa8ff; box-shadow: 0 0 7px rgba(143, 168, 255, 0.72); }
+.dot-power { background: #8fa8ff; }
 .pill-ws1 { background: rgba(34, 211, 238, 0.14); border-color: rgba(34, 211, 238, 0.42); color: #a5f3fc; }
 .pill-ws2 { background: rgba(167, 139, 250, 0.16); border-color: rgba(167, 139, 250, 0.44); color: #ddd6fe; }
 
@@ -1366,7 +1423,7 @@ select option { background: #11141c; color: var(--text); }
 }
 .pd-slot.selected {
   border-color: var(--gold-bright);
-  box-shadow: 0 0 0 1px rgba(232, 197, 123, 0.42), 0 0 18px rgba(200, 158, 79, 0.18);
+  box-shadow: 0 0 0 1px rgba(232, 201, 138, 0.42), 0 8px 20px rgba(0, 0, 0, 0.48);
 }
 .pd-slot.empty { border-style: dashed; border-color: rgba(255, 255, 255, 0.10); opacity: 0.86; }
 .pd-slot.pob-imported {
@@ -1398,29 +1455,29 @@ select option { background: #11141c; color: var(--text); }
   border-color: rgba(224, 134, 76, 0.70);
   border-top-color: #eb9a62;
   background: linear-gradient(180deg, rgba(201, 110, 53, 0.24) 0%, rgba(18, 20, 28, 0.94) 68%);
-  box-shadow: inset 0 1px 0 rgba(244, 180, 134, 0.24), 0 0 18px rgba(201, 110, 53, 0.26), 0 8px 20px rgba(0, 0, 0, 0.48);
+  box-shadow: inset 0 1px 0 rgba(244, 180, 134, 0.22), 0 8px 20px rgba(0, 0, 0, 0.48);
 }
 .pd-slot.rarity-rare {
-  border-color: rgba(200, 158, 79, 0.40);
+  border-color: rgba(200, 168, 107, 0.40);
   border-top: 2px solid var(--rare);
-  background: linear-gradient(180deg, rgba(200, 158, 79, 0.13) 0%, rgba(14, 17, 24, 0.90) 64%);
-  box-shadow: inset 0 1px 0 rgba(232, 197, 123, 0.14);
+  background: linear-gradient(180deg, rgba(200, 168, 107, 0.12) 0%, rgba(14, 16, 22, 0.90) 64%);
+  box-shadow: inset 0 1px 0 rgba(232, 201, 138, 0.14);
 }
 .pd-slot.rarity-rare:hover {
-  border-color: rgba(232, 197, 123, 0.58);
+  border-color: rgba(232, 201, 138, 0.58);
   border-top-color: var(--gold-bright);
-  box-shadow: inset 0 1px 0 rgba(232, 197, 123, 0.20), 0 0 16px rgba(200, 158, 79, 0.18), 0 8px 20px rgba(0, 0, 0, 0.46);
+  box-shadow: inset 0 1px 0 rgba(232, 201, 138, 0.18), 0 8px 20px rgba(0, 0, 0, 0.46);
 }
 .pd-slot.rarity-magic {
   border-color: rgba(116, 152, 220, 0.40);
   border-top: 2px solid var(--magic);
-  background: linear-gradient(180deg, rgba(91, 158, 230, 0.13) 0%, rgba(14, 17, 25, 0.90) 64%);
+  background: linear-gradient(180deg, rgba(91, 158, 230, 0.12) 0%, rgba(14, 16, 23, 0.90) 64%);
   box-shadow: inset 0 1px 0 rgba(132, 186, 250, 0.14);
 }
 .pd-slot.rarity-magic:hover {
   border-color: rgba(132, 186, 250, 0.58);
   border-top-color: var(--cyan-bright);
-  box-shadow: inset 0 1px 0 rgba(132, 186, 250, 0.20), 0 0 16px rgba(91, 158, 230, 0.18), 0 8px 20px rgba(0, 0, 0, 0.46);
+  box-shadow: inset 0 1px 0 rgba(132, 186, 250, 0.18), 0 8px 20px rgba(0, 0, 0, 0.46);
 }
 .pd-slot.locked-offhand { cursor: default; opacity: 0.45; border-style: solid; background: rgba(9, 11, 16, 0.74); transform: none; }
 .pd-slot.locked-conflict { border-color: rgba(201, 74, 74, 0.56); opacity: 0.74; }
@@ -2703,9 +2760,9 @@ select option { background: #11141c; color: var(--text); }
 }
 .poe2-skill-row.is-ghost {
   border-style: dashed;
-  border-color: rgba(232, 121, 200, 0.36);
-  border-left: 3px dashed #e879c8;
-  background: linear-gradient(135deg, rgba(28, 18, 30, 0.56) 0%, rgba(14, 17, 25, 0.64) 100%);
+  border-color: rgba(212, 106, 156, 0.30);
+  border-left: 3px dashed #d46a9c;
+  background: linear-gradient(135deg, rgba(24, 15, 22, 0.58) 0%, rgba(13, 15, 22, 0.68) 100%);
   box-shadow: none;
 }
 .poe2-target-diff-bar {
@@ -2717,8 +2774,8 @@ select option { background: #11141c; color: var(--text); }
   padding: 9px 13px;
   margin-bottom: 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.34);
-  background: linear-gradient(135deg, rgba(34, 19, 36, 0.72) 0%, rgba(15, 18, 28, 0.88) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.30);
+  background: linear-gradient(135deg, rgba(26, 16, 24, 0.72) 0%, rgba(13, 15, 22, 0.90) 100%);
   box-shadow: var(--glass-highlight);
   font-size: 11.5px;
 }
@@ -2744,11 +2801,11 @@ select option { background: #11141c; color: var(--text); }
   margin-top: 8px;
   padding: 6px 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.28);
-  background: rgba(28, 16, 30, 0.52);
+  border: 1px solid rgba(212, 106, 156, 0.26);
+  background: rgba(24, 15, 22, 0.54);
   font-size: 11px;
   font-weight: 700;
-  color: #f9cef0;
+  color: #ecc4d7;
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -2759,9 +2816,9 @@ select option { background: #11141c; color: var(--text); }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
-  color: #f9cef0;
-  background: rgba(232, 121, 200, 0.14);
-  border: 1px solid rgba(232, 121, 200, 0.32);
+  color: #ecc4d7;
+  background: rgba(212, 106, 156, 0.12);
+  border: 1px solid rgba(212, 106, 156, 0.30);
   border-radius: 4px;
   padding: 2px 6px;
   margin: 0 6px;
@@ -2834,7 +2891,7 @@ select option { background: #11141c; color: var(--text); }
   justify-content: center;
   border: 1.5px solid var(--gold);
   background: radial-gradient(circle at 38% 32%, #242938 0%, #0d1018 78%);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 0 10px rgba(200, 158, 79, 0.22);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72);
   font-family: var(--font);
   font-size: 12.5px;
   font-weight: 700;
@@ -2844,17 +2901,17 @@ select option { background: #11141c; color: var(--text); }
 .poe2-gem-medallion.orb-g {
   border-color: var(--sage);
   background: radial-gradient(circle at 38% 32%, #205c3d 0%, #0b1f14 80%);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 0 10px rgba(72, 168, 112, 0.28);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72);
 }
 .poe2-gem-medallion.orb-r {
   border-color: var(--crimson);
   background: radial-gradient(circle at 38% 32%, #7d2929 0%, #240c0c 80%);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 0 10px rgba(201, 74, 74, 0.28);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72);
 }
 .poe2-gem-medallion.orb-b {
   border-color: var(--cyan);
   background: radial-gradient(circle at 38% 32%, #265082 0%, #0c1a2c 80%);
-  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72), 0 0 10px rgba(91, 158, 230, 0.28);
+  box-shadow: inset 0 0 8px rgba(0, 0, 0, 0.72);
 }
 .poe2-gem-lvl-badge {
   position: absolute;
@@ -3914,10 +3971,10 @@ select option { background: #11141c; color: var(--text); }
   background: var(--text-2);
   flex-shrink: 0;
 }
-.omen-legend-dot.is-magenta { background: var(--magenta); box-shadow: 0 0 7px rgba(179, 146, 235, 0.65); }
-.omen-legend-dot.is-cyan { background: var(--cyan); box-shadow: 0 0 7px rgba(91, 158, 230, 0.65); }
-.omen-legend-dot.is-gold { background: var(--gold-bright); box-shadow: 0 0 7px rgba(200, 158, 79, 0.62); }
-.omen-legend-dot.is-violet { background: var(--violet); box-shadow: 0 0 7px rgba(157, 124, 224, 0.62); }
+.omen-legend-dot.is-magenta { background: var(--magenta); }
+.omen-legend-dot.is-cyan { background: var(--cyan); }
+.omen-legend-dot.is-gold { background: var(--gold-bright); }
+.omen-legend-dot.is-violet { background: var(--violet); }
 
 .omen-spline-wrap { position: relative; width: 100%; }
 .omen-spline-svg {
@@ -3955,7 +4012,7 @@ select option { background: #11141c; color: var(--text); }
   font-family: var(--mono);
   font-size: 11px;
   font-weight: 700;
-  box-shadow: 0 0 14px rgba(200, 158, 79, 0.22), 0 6px 18px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
   white-space: nowrap;
 }
 .omen-oom-diamond {
@@ -3965,7 +4022,6 @@ select option { background: #11141c; color: var(--text); }
   background: #f8ecd0;
   border: 1.5px solid var(--gold-bright);
   transform: rotate(45deg);
-  box-shadow: 0 0 8px rgba(232, 197, 123, 0.85), 0 0 14px rgba(200, 158, 79, 0.45);
   flex-shrink: 0;
 }
 
@@ -3999,7 +4055,7 @@ select option { background: #11141c; color: var(--text); }
   flex: 1;
 }
 .omen-donut-body > svg {
-  filter: drop-shadow(0 0 10px rgba(91, 158, 230, 0.24));
+  filter: none;
 }
 .omen-donut-legend {
   display: flex;
@@ -4025,7 +4081,7 @@ select option { background: #11141c; color: var(--text); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.omen-donut-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 8px currentColor; }
+.omen-donut-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
 .omen-donut-pct { font-family: var(--mono); font-weight: 700; color: #f8fafc; }
 
 /* Highest-Leverage DPS Scaling Bars (Authentic PoE 2 Gold · Sapphire · Emerald · Amethyst) */
@@ -4070,35 +4126,24 @@ select option { background: #11141c; color: var(--text); }
   height: 7px;
   transform: translateY(-50%);
   border-radius: 999px;
-  background: radial-gradient(circle at 65% 50%, #fffdf5 0%, rgba(255, 250, 238, 0.78) 50%, rgba(255, 255, 255, 0) 100%);
-  box-shadow: 0 0 8px 1px var(--lev-glow);
+  background: radial-gradient(circle at 65% 50%, #fffdf5 0%, rgba(255, 250, 238, 0.72) 50%, rgba(255, 255, 255, 0) 100%);
   pointer-events: none;
 }
 .omen-lev-fill.is-gold {
-  background: linear-gradient(90deg, rgba(127, 98, 45, 0.36) 0%, #c89e4f 62%, #e8c57b 94%, #f7e4b5 100%);
-  box-shadow: 0 0 10px rgba(200, 158, 79, 0.36);
-  --lev-glow: rgba(232, 197, 123, 0.80);
+  background: linear-gradient(90deg, rgba(127, 101, 54, 0.36) 0%, #c8a86b 62%, #e8c98a 94%, #f7e4b5 100%);
 }
 .omen-lev-fill.is-cyan {
   background: linear-gradient(90deg, rgba(53, 104, 166, 0.36) 0%, #5b9ee6 62%, #84bafa 94%, #d8ebff 100%);
-  box-shadow: 0 0 10px rgba(91, 158, 230, 0.36);
-  --lev-glow: rgba(132, 186, 250, 0.80);
 }
 .omen-lev-fill.is-sage {
   background: linear-gradient(90deg, rgba(35, 97, 62, 0.38) 0%, #48a870 62%, #72cf98 94%, #cef2dc 100%);
-  box-shadow: 0 0 10px rgba(72, 168, 112, 0.36);
-  --lev-glow: rgba(114, 207, 152, 0.80);
 }
 .omen-lev-fill.is-amber {
   background: linear-gradient(90deg, rgba(154, 82, 34, 0.38) 0%, #c96e35 58%, #d99b42 92%, #f5dca6 100%);
-  box-shadow: 0 0 10px rgba(217, 155, 66, 0.36);
-  --lev-glow: rgba(217, 155, 66, 0.80);
 }
 .omen-lev-fill.is-violet,
 .omen-lev-fill.is-magenta {
   background: linear-gradient(90deg, rgba(93, 68, 150, 0.38) 0%, #9d7ce0 62%, #b392eb 94%, #e5dbfa 100%);
-  box-shadow: 0 0 10px rgba(157, 124, 224, 0.36);
-  --lev-glow: rgba(179, 146, 235, 0.80);
 }
 
 /* Stacked Diagnostic Insight Cards (Right Rail of Image #2) */
@@ -4145,26 +4190,23 @@ select option { background: #11141c; color: var(--text); }
 .omen-diag-kicker.is-violet,
 .omen-diag-card .pill.is-violet,
 .omen-diag-card span.is-violet {
-  background: rgba(157, 124, 224, 0.22);
-  border: 1px solid rgba(157, 124, 224, 0.46);
+  background: rgba(157, 124, 224, 0.18);
+  border: 1px solid rgba(157, 124, 224, 0.42);
   color: #dcd0f7;
-  box-shadow: 0 0 10px rgba(157, 124, 224, 0.14);
 }
 .omen-diag-kicker.is-cyan,
 .omen-diag-card .pill.is-cyan,
 .omen-diag-card span.is-cyan {
-  background: rgba(91, 158, 230, 0.16);
-  border: 1px solid rgba(91, 158, 230, 0.44);
+  background: rgba(91, 158, 230, 0.15);
+  border: 1px solid rgba(91, 158, 230, 0.40);
   color: var(--cyan-bright);
-  box-shadow: 0 0 10px rgba(91, 158, 230, 0.14);
 }
 .omen-diag-kicker.is-gold,
 .omen-diag-card .pill.is-gold,
 .omen-diag-card span.is-gold {
-  background: rgba(200, 158, 79, 0.16);
-  border: 1px solid rgba(200, 158, 79, 0.44);
+  background: rgba(200, 168, 107, 0.15);
+  border: 1px solid rgba(200, 168, 107, 0.42);
   color: var(--gold-bright);
-  box-shadow: 0 0 10px rgba(200, 158, 79, 0.14);
 }
 .omen-diag-kicker.is-crimson,
 .omen-diag-card .pill.is-crimson,
@@ -4277,10 +4319,10 @@ select option { background: #11141c; color: var(--text); }
   transition: border-color 170ms var(--ease-out), background 170ms ease, transform 160ms var(--ease-out), box-shadow 170ms var(--ease-out);
 }
 .omen-notable-card:hover {
-  border-color: rgba(157, 124, 224, 0.48);
-  background: linear-gradient(180deg, rgba(28, 28, 50, 0.86) 0%, rgba(16, 20, 34, 0.92) 100%);
-  transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 22px rgba(0, 0, 0, 0.44), 0 0 16px rgba(157, 124, 224, 0.16);
+  border-color: rgba(200, 168, 107, 0.42);
+  background: linear-gradient(180deg, rgba(24, 26, 38, 0.88) 0%, rgba(14, 17, 26, 0.94) 100%);
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 8px 20px rgba(0, 0, 0, 0.44);
 }
 .omen-notable-card:hover .omen-skill-emblem { transform: scale(1.07); }
 .omen-notable-icon {
@@ -4320,32 +4362,28 @@ select option { background: #11141c; color: var(--text); }
   font-size: 11px;
   font-weight: 700;
   flex-shrink: 0;
-  background: rgba(157, 124, 224, 0.18);
-  border: 1px solid rgba(157, 124, 224, 0.46);
+  background: rgba(157, 124, 224, 0.14);
+  border: 1px solid rgba(157, 124, 224, 0.38);
   color: #dcd0f7;
-  box-shadow: 0 0 12px rgba(157, 124, 224, 0.16);
 }
 .omen-dps-badge.is-cyan {
-  background: rgba(91, 158, 230, 0.14);
-  border-color: rgba(91, 158, 230, 0.44);
+  background: rgba(91, 158, 230, 0.13);
+  border-color: rgba(91, 158, 230, 0.38);
   color: var(--cyan-bright);
-  box-shadow: 0 0 12px rgba(91, 158, 230, 0.14);
 }
 .omen-dps-badge.is-gold {
-  background: rgba(200, 158, 79, 0.15);
-  border-color: rgba(232, 197, 123, 0.46);
+  background: rgba(200, 168, 107, 0.14);
+  border-color: rgba(200, 168, 107, 0.40);
   color: var(--gold-bright);
-  box-shadow: 0 0 12px rgba(232, 197, 123, 0.14);
 }
 .omen-dps-badge.is-pink {
-  background: rgba(232, 121, 200, 0.16);
-  border-color: rgba(232, 121, 200, 0.44);
-  color: #f9cef0;
-  box-shadow: 0 0 12px rgba(232, 121, 200, 0.14);
+  background: rgba(212, 106, 156, 0.13);
+  border-color: rgba(212, 106, 156, 0.36);
+  color: #ecc4d7;
 }
 .omen-dps-badge.is-red {
-  background: rgba(201, 74, 74, 0.18);
-  border-color: rgba(201, 74, 74, 0.44);
+  background: rgba(201, 74, 74, 0.16);
+  border-color: rgba(201, 74, 74, 0.40);
   color: #fecaca;
 }
 .omen-notable-icon.is-red {
@@ -4354,16 +4392,16 @@ select option { background: #11141c; color: var(--text); }
   border-color: rgba(201, 74, 74, 0.38);
 }
 .pill-pink {
-  color: #f9cef0;
-  background: rgba(232, 121, 200, 0.16);
-  border: 1px solid rgba(232, 121, 200, 0.42);
+  color: #ecc4d7;
+  background: rgba(212, 106, 156, 0.13);
+  border: 1px solid rgba(212, 106, 156, 0.34);
 }
 .target-build-box {
   margin-top: 8px;
   padding: 9px 10px;
   border-radius: 9px;
-  background: rgba(22, 13, 24, 0.88);
-  border: 1px solid rgba(232, 121, 200, 0.36);
+  background: rgba(18, 13, 18, 0.90);
+  border: 1px solid rgba(212, 106, 156, 0.30);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -4371,8 +4409,8 @@ select option { background: #11141c; color: var(--text); }
 .target-build-input {
   width: 100%;
   box-sizing: border-box;
-  background: rgba(8, 10, 15, 0.92);
-  border: 1px solid rgba(232, 121, 200, 0.32);
+  background: rgba(8, 9, 13, 0.94);
+  border: 1px solid rgba(212, 106, 156, 0.28);
   border-radius: 7px;
   color: var(--text);
   font-size: 11.5px;
@@ -4380,8 +4418,8 @@ select option { background: #11141c; color: var(--text); }
   outline: none;
 }
 .target-build-input:focus {
-  border-color: #e879c8;
-  box-shadow: 0 0 0 2px rgba(232, 121, 200, 0.16);
+  border-color: #d46a9c;
+  box-shadow: 0 0 0 2px rgba(212, 106, 156, 0.14);
 }
 .opt-section-hdr {
   display: flex;
@@ -4919,31 +4957,28 @@ select option { background: #11141c; color: var(--text); }
   color: var(--text);
 }
 .omen-rec-pill.is-cyan {
-  background: rgba(91, 158, 230, 0.14);
-  border-color: rgba(91, 158, 230, 0.44);
+  background: rgba(91, 158, 230, 0.13);
+  border-color: rgba(91, 158, 230, 0.38);
   color: var(--cyan-bright);
-  box-shadow: 0 0 10px rgba(91, 158, 230, 0.14);
 }
 .omen-rec-pill.is-violet {
-  background: rgba(157, 124, 224, 0.18);
-  border-color: rgba(157, 124, 224, 0.46);
+  background: rgba(157, 124, 224, 0.15);
+  border-color: rgba(157, 124, 224, 0.38);
   color: #dcd0f7;
-  box-shadow: 0 0 10px rgba(157, 124, 224, 0.14);
 }
 .omen-rec-pill.is-magenta {
-  background: rgba(179, 146, 235, 0.16);
-  border-color: rgba(179, 146, 235, 0.46);
-  color: #dfd2f7;
-  box-shadow: 0 0 10px rgba(179, 146, 235, 0.15);
+  background: rgba(212, 106, 156, 0.13);
+  border-color: rgba(212, 106, 156, 0.36);
+  color: #ecc4d7;
 }
 .omen-rec-pill.is-gold {
-  background: rgba(200, 158, 79, 0.15);
-  border-color: rgba(232, 197, 123, 0.46);
+  background: rgba(200, 168, 107, 0.14);
+  border-color: rgba(200, 168, 107, 0.42);
   color: var(--gold-bright);
 }
 .omen-rec-pill.is-crimson {
-  background: rgba(201, 74, 74, 0.16);
-  border-color: rgba(201, 74, 74, 0.46);
+  background: rgba(201, 74, 74, 0.15);
+  border-color: rgba(201, 74, 74, 0.42);
   color: var(--crimson-bright);
 }
 
@@ -4999,30 +5034,30 @@ select option { background: #11141c; color: var(--text); }
   transition: border-color 160ms ease, transform 160ms var(--ease-out), box-shadow 160ms ease;
 }
 .omen-rot-tile.is-gold {
-  background: radial-gradient(circle at 50% 42%, rgba(232, 197, 123, 0.22) 0%, rgba(12, 14, 22, 0.95) 82%);
-  border-color: rgba(232, 197, 123, 0.50);
-  box-shadow: inset 0 0 12px rgba(232, 197, 123, 0.16), 0 0 14px rgba(200, 158, 79, 0.18);
+  background: radial-gradient(circle at 50% 42%, rgba(200, 168, 107, 0.18) 0%, rgba(11, 13, 19, 0.96) 82%);
+  border-color: rgba(200, 168, 107, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.46);
 }
 .omen-rot-tile.is-cyan {
-  background: radial-gradient(circle at 50% 42%, rgba(91, 158, 230, 0.22) 0%, rgba(9, 14, 26, 0.95) 82%);
-  border-color: rgba(91, 158, 230, 0.52);
-  box-shadow: inset 0 0 12px rgba(91, 158, 230, 0.18), 0 0 14px rgba(91, 158, 230, 0.18);
+  background: radial-gradient(circle at 50% 42%, rgba(91, 158, 230, 0.18) 0%, rgba(10, 13, 22, 0.96) 82%);
+  border-color: rgba(91, 158, 230, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.46);
 }
 .omen-rot-tile.is-violet,
 .omen-rot-tile.is-magenta {
-  background: radial-gradient(circle at 50% 42%, rgba(157, 124, 224, 0.22) 0%, rgba(14, 10, 26, 0.95) 82%);
-  border-color: rgba(157, 124, 224, 0.52);
-  box-shadow: inset 0 0 12px rgba(157, 124, 224, 0.18), 0 0 14px rgba(157, 124, 224, 0.18);
+  background: radial-gradient(circle at 50% 42%, rgba(157, 124, 224, 0.18) 0%, rgba(13, 11, 22, 0.96) 82%);
+  border-color: rgba(157, 124, 224, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.46);
 }
 .omen-rot-tile.is-amber {
-  background: radial-gradient(circle at 50% 42%, rgba(201, 110, 53, 0.22) 0%, rgba(18, 12, 16, 0.95) 82%);
-  border-color: rgba(217, 155, 66, 0.50);
-  box-shadow: inset 0 0 12px rgba(201, 110, 53, 0.18), 0 0 14px rgba(201, 110, 53, 0.16);
+  background: radial-gradient(circle at 50% 42%, rgba(201, 110, 53, 0.18) 0%, rgba(16, 12, 15, 0.96) 82%);
+  border-color: rgba(217, 155, 66, 0.44);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 12px rgba(0, 0, 0, 0.46);
 }
 .omen-rot-tile:hover {
   border-color: var(--gold-bright);
   transform: translateY(-2px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 18px rgba(200, 158, 79, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 6px 16px rgba(0, 0, 0, 0.56);
 }
 .omen-rot-tile:hover .omen-skill-emblem { transform: scale(1.08); }
 .omen-rot-tile-key {
@@ -5539,7 +5574,7 @@ select option { background: #11141c; color: var(--text); }
   .canvas-bar-tr { top: 54px; right: 10px; gap: 4px; padding: 4px 6px; flex-wrap: wrap; max-width: calc(100% - 20px); }
 }
 @media (max-width: 1260px) {
-  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar { gap: 8px; padding: 5px 10px 0 12px; }
   .brand, .top-right { flex: 0 1 auto; }
   .tab-btn { padding: 0 12px; font-size: 12px; }
   .brand-title { font-size: 13.5px; letter-spacing: 0.07em; }
@@ -5562,7 +5597,7 @@ select option { background: #11141c; color: var(--text); }
   .skills-gmenu-stage .skills-rail-pane { position: static; width: 100%; }
 }
 @media (max-width: 1020px) {
-  .topbar { gap: 6px; padding: 0 10px; }
+  .topbar { gap: 6px; padding: 5px 8px 0 10px; }
   .brand { gap: 7px; }
   .brand-crest { width: 24px; height: 24px; }
   .brand-title { font-size: 12.5px; letter-spacing: 0.05em; }
@@ -5823,43 +5858,44 @@ select option { background: #11141c; color: var(--text); }
    TARGET JEWELS, IMPORTED CONFIG INDICATOR, BUILD NOTES MODAL & PROGRESS STRIP
    ========================================================================== */
 
-/* Passive Tree Attribute Swap Legend Dot, Pills, Chips & Tooltip Callout */
+/* Passive Tree Attribute Swap Legend Dot, Pills, Chips & Tooltip Callout (Clean Warm Amber-Brass) */
 .dot-attr-swap {
-  background: linear-gradient(135deg, #f5a642 0%, #38d6f0 100%);
-  box-shadow: 0 0 7px rgba(245, 166, 66, 0.72);
+  background: #d99b42;
 }
 .pill-attr-swap {
-  background: linear-gradient(135deg, rgba(245, 166, 66, 0.20) 0%, rgba(56, 214, 240, 0.16) 100%);
-  border: 1px solid rgba(245, 166, 66, 0.54);
-  color: #fde0a8;
+  background: rgba(217, 155, 66, 0.13);
+  border: 1px solid rgba(217, 155, 66, 0.48);
+  color: #f2d5a0;
   cursor: pointer;
 }
 .pill-attr-swap:hover {
-  border-color: #7ee8fa;
-  color: #fff;
+  border-color: var(--gold-bright);
+  background: rgba(217, 155, 66, 0.20);
+  color: #fff6e0;
 }
 .attr-swap-chip {
   font-family: var(--font);
   font-size: 11px;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  background: linear-gradient(135deg, rgba(245, 166, 66, 0.16) 0%, rgba(56, 214, 240, 0.13) 100%);
-  border: 1px solid rgba(245, 166, 66, 0.48);
-  color: #fde0a8;
+  background: rgba(217, 155, 66, 0.12);
+  border: 1px solid rgba(217, 155, 66, 0.44);
+  color: #f2d5a0;
   cursor: pointer;
-  transition: border-color 140ms ease, color 140ms ease;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
 }
 .attr-swap-chip:hover {
-  border-color: #38d6f0;
-  color: #fff;
+  border-color: var(--gold-bright);
+  background: rgba(217, 155, 66, 0.20);
+  color: #fff6e0;
 }
 .tt-attr-swap {
   margin-top: 6px;
   padding: 5px 8px;
   border-radius: var(--radius-xs);
-  background: linear-gradient(135deg, rgba(245, 166, 66, 0.16) 0%, rgba(56, 214, 240, 0.14) 100%);
-  border: 1px solid rgba(245, 166, 66, 0.56);
-  color: #fde6b8;
+  background: rgba(217, 155, 66, 0.13);
+  border: 1px solid rgba(217, 155, 66, 0.48);
+  color: #f2d5a0;
   font-size: 11.5px;
   font-weight: 600;
 }
@@ -5867,9 +5903,9 @@ select option { background: #11141c; color: var(--text); }
   margin-top: 6px;
   padding: 5px 8px;
   border-radius: var(--radius-xs);
-  background: rgba(28, 18, 32, 0.84);
-  border: 1px solid rgba(232, 121, 200, 0.40);
-  color: #f9cef0;
+  background: rgba(24, 15, 22, 0.86);
+  border: 1px solid rgba(212, 106, 156, 0.34);
+  color: #ecc4d7;
   font-size: 11px;
   line-height: 1.38;
 }
@@ -5906,8 +5942,8 @@ select option { background: #11141c; color: var(--text); }
   padding: 7px 10px;
   margin-bottom: 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.30);
-  background: linear-gradient(135deg, rgba(30, 18, 34, 0.62) 0%, rgba(14, 17, 25, 0.84) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.28);
+  background: linear-gradient(135deg, rgba(24, 15, 22, 0.64) 0%, rgba(13, 15, 21, 0.88) 100%);
   font-size: 11.5px;
 }
 
@@ -5919,8 +5955,8 @@ select option { background: #11141c; color: var(--text); }
   padding: 10px 12px;
   margin-bottom: 10px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.38);
-  background: linear-gradient(135deg, rgba(34, 19, 36, 0.72) 0%, rgba(16, 19, 28, 0.90) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.30);
+  background: linear-gradient(135deg, rgba(26, 16, 24, 0.72) 0%, rgba(14, 16, 22, 0.92) 100%);
   box-shadow: var(--glass-highlight);
 }
 .target-anoint-banner-top {
@@ -5933,7 +5969,7 @@ select option { background: #11141c; color: var(--text); }
 .target-anoint-mini {
   padding-bottom: 7px;
   margin-bottom: 7px;
-  border-bottom: 1px solid rgba(232, 197, 123, 0.16);
+  border-bottom: 1px solid rgba(200, 168, 107, 0.16);
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -5944,8 +5980,8 @@ select option { background: #11141c; color: var(--text); }
   margin-top: 10px;
   padding: 11px 13px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.34);
-  background: linear-gradient(180deg, rgba(26, 19, 32, 0.76) 0%, rgba(12, 15, 22, 0.92) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.30);
+  background: linear-gradient(180deg, rgba(22, 16, 23, 0.78) 0%, rgba(11, 13, 19, 0.94) 100%);
   box-shadow: var(--glass-highlight);
   display: flex;
   flex-direction: column;
@@ -5963,7 +5999,7 @@ select option { background: #11141c; color: var(--text); }
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: #f9cef0;
+  color: #ecc4d7;
 }
 .target-bp-title {
   font-size: 13px;
@@ -6021,11 +6057,11 @@ select option { background: #11141c; color: var(--text); }
   color: #9ec8f8;
 }
 .pd-slot.empty.has-target-item {
-  border-color: rgba(232, 121, 200, 0.38);
+  border-color: rgba(212, 106, 156, 0.32);
 }
 .pd-target-hint {
   font-size: 9.5px;
-  color: #f9cef0;
+  color: #ecc4d7;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6045,8 +6081,8 @@ select option { background: #11141c; color: var(--text); }
 .target-jewel-tile {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  border: 1px solid rgba(232, 121, 200, 0.28);
-  background: linear-gradient(180deg, rgba(20, 19, 30, 0.84) 0%, rgba(11, 14, 21, 0.92) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.26);
+  background: linear-gradient(180deg, rgba(20, 17, 23, 0.86) 0%, rgba(11, 13, 19, 0.94) 100%);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -6133,8 +6169,8 @@ select option { background: #11141c; color: var(--text); }
   margin-bottom: 14px;
   padding: 10px 13px;
   border-radius: var(--radius);
-  border: 1px solid rgba(232, 121, 200, 0.34);
-  background: linear-gradient(135deg, rgba(30, 18, 34, 0.74) 0%, rgba(14, 17, 26, 0.92) 100%);
+  border: 1px solid rgba(212, 106, 156, 0.28);
+  background: linear-gradient(135deg, rgba(25, 16, 23, 0.74) 0%, rgba(12, 14, 21, 0.94) 100%);
   box-shadow: var(--glass-highlight);
   display: flex;
   flex-direction: column;
@@ -6412,6 +6448,253 @@ select option { background: #11141c; color: var(--text); }
   background: rgba(200, 158, 79, 0.07);
   font-size: 11.5px;
   color: var(--text-2);
+}
+
+/* ==========================================================================
+   v8.0 REAL POE 2 SKILL GEM & ITEM ART, GUIDED NEXT HERO & PRICE CHECK HISTORY
+   ========================================================================== */
+.poe2-skill-art {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10);
+  vertical-align: middle;
+}
+.poe2-gem-medallion .poe2-skill-art {
+  border-radius: 7px;
+}
+.omen-rot-tile .poe2-skill-art {
+  border-radius: 6px;
+}
+.omen-rec-icon .poe2-skill-art,
+.omen-rec-icon .poe2-sup-art {
+  border-radius: 5px;
+}
+.poe2-sup-art {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  border-radius: 4px;
+  flex-shrink: 0;
+  display: block;
+}
+.gem-picker-item-left .poe2-skill-art,
+.gem-picker-item-left .poe2-sup-art {
+  border-radius: 4px;
+}
+.art-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Item Art Framing in Paperdoll, Inspector, Blueprints, Jewels, Shopper & Advisors */
+.pd-weapon .slot-item-img { max-width: 58px; max-height: 92px; }
+.pd-offhand .slot-item-img { max-width: 54px; max-height: 82px; }
+.pd-body .slot-item-img { max-width: 56px; max-height: 70px; }
+.pd-utility-row .slot-item-img { max-width: 28px; max-height: 30px; margin-bottom: 2px; }
+.pd-jewels-row .slot-item-img { max-width: 22px; max-height: 22px; margin-bottom: 0; flex-shrink: 0; }
+
+.poe-tt-banner-with-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: left;
+}
+.poe-tt-banner-with-art .poe-tt-titles {
+  min-width: 0;
+  flex: 1;
+}
+.art-thumb-frame {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  background: radial-gradient(circle at 50% 42%, rgba(200, 168, 107, 0.12), rgba(8, 9, 13, 0.92));
+  border: 1px solid rgba(200, 168, 107, 0.24);
+  padding: 3px;
+  overflow: hidden;
+}
+.art-thumb-frame.is-sm { width: 28px; height: 28px; border-radius: 6px; padding: 2px; }
+.art-thumb-frame.is-md { width: 34px; height: 34px; border-radius: 6px; padding: 2px; }
+.art-thumb-frame.is-lg { width: 44px; height: 44px; border-radius: 8px; padding: 3px; }
+.art-thumb-frame img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.target-bp-head-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.live-listing-thumb {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 4px;
+}
+
+/* Recent Price Checks Collapsible Strip */
+.recent-price-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+.recent-price-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: rgba(10, 12, 18, 0.80);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.recent-price-row.clickable { cursor: pointer; }
+.recent-price-row:hover {
+  border-color: var(--border-brass);
+  background: rgba(18, 21, 30, 0.92);
+}
+.recent-price-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.recent-price-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-price-name.rar-unique { color: #e28749; }
+.recent-price-name.rar-rare { color: var(--gold-bright); }
+.recent-price-name.rar-magic { color: #84bafa; }
+.recent-price-sub {
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.recent-price-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+/* Guided Next-Node Click-to-Fly Hero Button & Canvas Pill */
+.guided-next-hero-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 7px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(82, 196, 128, 0.44);
+  background: linear-gradient(135deg, rgba(16, 40, 29, 0.86) 0%, rgba(11, 19, 18, 0.94) 100%);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-out), background 150ms var(--ease-out), transform 130ms var(--ease-out);
+}
+.guided-next-hero-btn:hover {
+  border-color: rgba(114, 207, 152, 0.78);
+  background: linear-gradient(135deg, rgba(22, 54, 38, 0.92) 0%, rgba(13, 24, 22, 0.96) 100%);
+  transform: translateY(-1px);
+}
+.guided-next-hero-btn:active {
+  transform: scale(0.99);
+}
+.guided-next-sonar-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #52c480;
+  border: 2px solid rgba(209, 250, 229, 0.75);
+  flex-shrink: 0;
+}
+.guided-next-hero-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.guided-next-hero-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: #d1fae5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.guided-next-hero-sub {
+  font-size: 10.5px;
+  color: #9bc9b0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.guided-next-hero-fly {
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: #72cf98;
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(82, 196, 128, 0.36);
+  background: rgba(8, 16, 14, 0.72);
+  flex-shrink: 0;
+}
+.canvas-next-fly-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(82, 196, 128, 0.48);
+  background: rgba(16, 40, 29, 0.88);
+  color: #d1fae5;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 240px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.canvas-next-fly-btn:hover {
+  border-color: #72cf98;
+  background: rgba(24, 58, 41, 0.94);
+  color: #ffffff;
+}
+.road-row.guided-trail-step .road-badge {
+  background: rgba(201, 149, 130, 0.16);
+  border-color: rgba(201, 149, 130, 0.44);
+  color: #ecd4c8;
+}
+.road-row.guided-goal-step .road-badge {
+  background: rgba(212, 106, 156, 0.16);
+  border-color: rgba(212, 106, 156, 0.44);
+  color: #ecc4d7;
 }
 
 @media (prefers-reduced-motion: reduce) {

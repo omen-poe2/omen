@@ -30,7 +30,7 @@ const FETCH_MIN_SPACING: Duration = Duration::from_millis(350);
 const CACHE_TTL: Duration = Duration::from_secs(45);
 const CACHE_CAPACITY: usize = 64;
 const CANDIDATE_CACHE_CAPACITY: usize = 32;
-const MAX_FETCH_IDS: usize = 6;
+const MAX_FETCH_IDS: usize = 10;
 const MAX_UPGRADE_CANDIDATES: usize = 10;
 
 static GGG_MARKUP_RE: Lazy<Regex> =
@@ -38,7 +38,7 @@ static GGG_MARKUP_RE: Lazy<Regex> =
 static GGG_TAG_BRACE_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"<[^>]+>\{([^}]+)\}").unwrap());
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveTradeListing {
     pub price: f64,
@@ -51,9 +51,25 @@ pub struct LiveTradeListing {
     pub corrupted: bool,
     pub ilvl: u32,
     pub item_name: String,
+    #[serde(default)]
+    pub instant_buyout: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub listing_method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub whisper: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_name: Option<String>,
+    #[serde(default)]
+    pub sanctified: bool,
+    #[serde(default)]
+    pub sockets: u32,
+    #[serde(default)]
+    pub quality: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct LiveTradeListingsResult {
     pub ok: bool,
@@ -63,12 +79,46 @@ pub struct LiveTradeListingsResult {
     pub trade_url: String,
     pub min_price_display: Option<String>,
     pub median_price_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub median_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_display: Option<String>,
+    #[serde(default)]
+    pub unique_sellers: usize,
+    #[serde(default)]
+    pub instant_count: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub price_fixer_warning: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_status: Option<String>,
     pub listings: Vec<LiveTradeListing>,
     pub cached: bool,
     pub rate_limited: bool,
     pub retry_after_sec: Option<u64>,
     pub error: Option<String>,
 }
+
+pub type LiveTradePriceCheckResult = LiveTradeListingsResult;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct RateRule {
@@ -263,6 +313,8 @@ pub struct Trade2UpgradeCandidate {
     pub ilvl: u32,
     pub req_level: u32,
     pub sockets: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_url: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -460,6 +512,215 @@ fn format_exalted_summary(ex: f64, div_ex: f64) -> String {
     }
 }
 
+fn format_quick_list_tag(prefix: &str, ex: f64, div_ex: f64) -> String {
+    if div_ex > 1.0 && ex >= div_ex * 0.9 {
+        let div = ex / div_ex;
+        if div >= 10.0 || (div - div.round()).abs() < 0.05 {
+            format!("{prefix} {:.0} divine", div.round().max(1.0))
+        } else {
+            format!("{prefix} {:.1} divine", (div * 10.0).round() / 10.0)
+        }
+    } else if ex >= 10.0 || (ex - ex.round()).abs() < 0.05 {
+        format!("{prefix} {:.0} exalted", ex.round().max(1.0))
+    } else {
+        format!("{prefix} {:.1} exalted", (ex * 10.0).round() / 10.0)
+    }
+}
+
+fn percentile_sorted(vals: &[f64], p: f64) -> f64 {
+    if vals.is_empty() {
+        return 0.0;
+    }
+    if vals.len() == 1 {
+        return vals[0];
+    }
+    let pos = p.clamp(0.0, 1.0) * (vals.len() - 1) as f64;
+    let lo = pos.floor() as usize;
+    let hi = pos.ceil() as usize;
+    let frac = pos - lo as f64;
+    vals[lo] + frac * (vals[hi] - vals[lo])
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct MarketValuationSummary {
+    pub min_ex: Option<f64>,
+    pub median_ex: Option<f64>,
+    pub fast_ex: Option<f64>,
+    pub fair_ex: Option<f64>,
+    pub high_ex: Option<f64>,
+    pub min_price_display: Option<String>,
+    pub median_price_display: Option<String>,
+    pub fast_display: Option<String>,
+    pub fair_display: Option<String>,
+    pub high_display: Option<String>,
+    pub fast_tag: Option<String>,
+    pub fair_tag: Option<String>,
+    pub high_tag: Option<String>,
+    pub unique_sellers: usize,
+    pub instant_count: usize,
+    pub confidence: Option<String>,
+    pub price_fixer_warning: Option<String>,
+}
+
+/// Computes robust market valuation with seller deduplication (`account_name`),
+/// IQR + `< 0.35 * median` whisper-only price-fixer exclusion, P25/P50/P75 Fast/Fair/High
+/// pricing band, Quick-List `~b/o` / `~price` tags, and market confidence scoring.
+pub fn compute_market_valuation(
+    listings: &[LiveTradeListing],
+    div_ex: f64,
+) -> MarketValuationSummary {
+    let eff_div = if div_ex > 1.0 { div_ex } else { 300.0 };
+    let instant_count = listings.iter().filter(|l| l.instant_buyout).count();
+
+    // 1. Deduplicate by unique seller account_name (keeping cheapest listing per seller;
+    //    on exact price tie, prefer instant_buyout so real buyouts are never misclassified as whisper outliers).
+    let mut by_seller: HashMap<String, (f64, bool)> = HashMap::new();
+    for (idx, l) in listings.iter().enumerate() {
+        let Some(ex) = l.exalted_equiv.filter(|v| v.is_finite() && *v > 0.0) else {
+            continue;
+        };
+        let key = l
+            .account_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| {
+                let s = l.seller.trim();
+                (!s.is_empty()).then_some(s)
+            })
+            .map(|s| s.to_ascii_lowercase())
+            .unwrap_or_else(|| format!("__anon_{idx}"));
+
+        match by_seller.get_mut(&key) {
+            Some(prev) => {
+                if ex < prev.0 || ((ex - prev.0).abs() < 1e-9 && l.instant_buyout && !prev.1) {
+                    *prev = (ex, l.instant_buyout);
+                }
+            }
+            None => {
+                by_seller.insert(key, (ex, l.instant_buyout));
+            }
+        }
+    }
+
+    let mut deduped: Vec<(f64, bool)> = by_seller.into_values().collect();
+    deduped.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let unique_sellers = deduped.len();
+
+    if deduped.is_empty() {
+        return MarketValuationSummary {
+            min_price_display: listings.first().map(|l| l.display.clone()),
+            unique_sellers: 0,
+            instant_count,
+            confidence: Some("low".to_string()),
+            ..Default::default()
+        };
+    }
+
+    let all_ex: Vec<f64> = deduped.iter().map(|(v, _)| *v).collect();
+    let mut price_fixer_warning: Option<String> = None;
+
+    // 2. Filter IQR / extreme low whisper-only outliers when >= 4 unique sellers exist
+    let clean_ex: Vec<f64> = if deduped.len() >= 4 {
+        let raw_med = percentile_sorted(&all_ex, 0.50);
+        let raw_q1 = percentile_sorted(&all_ex, 0.25);
+        let raw_q3 = percentile_sorted(&all_ex, 0.75);
+        let iqr = (raw_q3 - raw_q1).max(0.0);
+        let lower_fence = raw_q1 - 1.5 * iqr;
+
+        let kept: Vec<f64> = deduped
+            .iter()
+            .filter(|&&(ex, is_instant)| {
+                if is_instant {
+                    return true;
+                }
+                let is_extreme_low = ex < 0.35 * raw_med
+                    || (iqr > 0.0 && ex < lower_fence && ex < 0.55 * raw_med);
+                !is_extreme_low
+            })
+            .map(|(v, _)| *v)
+            .collect();
+
+        if kept.len() >= 2 && kept.len() < deduped.len() {
+            price_fixer_warning =
+                Some("Low whisper outlier(s) excluded from estimate".to_string());
+            kept
+        } else {
+            all_ex
+        }
+    } else {
+        all_ex
+    };
+
+    let round1 = |v: f64| (v * 10.0).round() / 10.0;
+    let min_v = clean_ex[0];
+    let fast_v = percentile_sorted(&clean_ex, 0.25);
+    let fair_v = percentile_sorted(&clean_ex, 0.50);
+    let high_v = percentile_sorted(&clean_ex, 0.75);
+
+    let spread = if fast_v > 0.0 { high_v / fast_v } else { 999.0 };
+    let confidence = if unique_sellers >= 5 && spread <= 2.2 {
+        "high"
+    } else if unique_sellers >= 3 {
+        "medium"
+    } else {
+        "low"
+    };
+
+    MarketValuationSummary {
+        min_ex: Some(round1(min_v)),
+        median_ex: Some(round1(fair_v)),
+        fast_ex: Some(round1(fast_v)),
+        fair_ex: Some(round1(fair_v)),
+        high_ex: Some(round1(high_v)),
+        min_price_display: Some(format_exalted_summary(min_v, eff_div)),
+        median_price_display: Some(format_exalted_summary(fair_v, eff_div)),
+        fast_display: Some(format_exalted_summary(fast_v, eff_div)),
+        fair_display: Some(format_exalted_summary(fair_v, eff_div)),
+        high_display: Some(format_exalted_summary(high_v, eff_div)),
+        fast_tag: Some(format_quick_list_tag("~b/o", fast_v, eff_div)),
+        fair_tag: Some(format_quick_list_tag("~b/o", fair_v, eff_div)),
+        high_tag: Some(format_quick_list_tag("~price", high_v, eff_div)),
+        unique_sellers,
+        instant_count,
+        confidence: Some(confidence.to_string()),
+        price_fixer_warning,
+    }
+}
+
+fn extract_quality_from_trade_item(item: &Value) -> u32 {
+    let Some(props) = item["properties"].as_array() else {
+        return 0;
+    };
+    for prop in props {
+        let pname = escape_ggg_string(prop["name"].as_str().unwrap_or(""));
+        if pname == "Quality" {
+            if let Some(raw_v) = prop.pointer("/values/0/0").and_then(|v| v.as_str()) {
+                let cleaned = clean_prop_val(raw_v);
+                let digits: String = cleaned
+                    .trim_start_matches('+')
+                    .trim_end_matches('%')
+                    .trim()
+                    .chars()
+                    .take_while(|c| c.is_ascii_digit())
+                    .collect();
+                if let Ok(q) = digits.parse::<u32>() {
+                    return q;
+                }
+            }
+        }
+    }
+    0
+}
+
+fn extract_icon_url_from_trade_item(item: &Value) -> Option<String> {
+    item["icon"]
+        .as_str()
+        .map(str::trim)
+        .filter(|s| s.starts_with("https://"))
+        .map(String::from)
+}
+
 fn format_age_label(iso: &str) -> String {
     if let Ok(dt) = DateTime::parse_from_rfc3339(iso) {
         let secs = (Utc::now() - dt.with_timezone(&Utc)).num_seconds().max(0);
@@ -479,7 +740,10 @@ fn format_age_label(iso: &str) -> String {
     String::new()
 }
 
-/// Executes a strictly public, rate-limited PoE 2 Trade 2 rare-listing lookup (max 6 items).
+/// Executes a strictly public, rate-limited PoE 2 Trade 2 rare-listing lookup (up to 10 items
+/// in a single GGG batch fetch). Automatically falls back from `"securable"` (Instant Buyout) to
+/// `"available"` ONLY when `"securable"` returns 0 matches, and surfaces `usedStatus` + robust
+/// seller-deduped IQR Fast/Fair/High valuation & Quick-List stash tags.
 pub async fn fetch_live_trade2_listings(
     client: &reqwest::Client,
     league: &str,
@@ -488,7 +752,33 @@ pub async fn fetch_live_trade2_listings(
     prices: &PriceCache,
 ) -> LiveTradeListingsResult {
     let league = league.trim();
+    let initial_status = query_json
+        .pointer("/query/status/option")
+        .and_then(|v| v.as_str())
+        .unwrap_or("available")
+        .to_string();
     let cache_key = format!("{}::{}", league.to_ascii_lowercase(), query_json);
+
+    let err_res = |trade_url: String,
+                   total: u64,
+                   search_id: String,
+                   used_status: Option<String>,
+                   rl: bool,
+                   ra: Option<u64>,
+                   msg: String| {
+        LiveTradeListingsResult {
+            ok: false,
+            league: league.to_string(),
+            total,
+            search_id,
+            trade_url,
+            used_status,
+            rate_limited: rl,
+            retry_after_sec: ra,
+            error: Some(msg),
+            ..Default::default()
+        }
+    };
 
     // 1. Check 45s cache, ensure fetch bucket isn't already in cooldown, and reserve search slot
     // (lock released BEFORE any network I/O!)
@@ -498,40 +788,28 @@ pub async fn fetch_live_trade2_listings(
             return hit;
         }
         if let Some(wait_sec) = guard.fetch_bucket.blocked_remaining_secs() {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
-                total: 0,
-                search_id: String::new(),
-                trade_url: fallback_trade_url.to_string(),
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: true,
-                retry_after_sec: Some(wait_sec),
-                error: Some(format!(
-                    "Trade 2 fetch cooldown ({wait_sec}s) — click Open Trade 2 or retry shortly"
-                )),
-            };
+            return err_res(
+                fallback_trade_url.to_string(),
+                0,
+                String::new(),
+                Some(initial_status),
+                true,
+                Some(wait_sec),
+                format!("Trade 2 fetch cooldown ({wait_sec}s) — click Open Trade 2 or retry shortly"),
+            );
         }
         if let Err(wait_sec) = guard.search_bucket.check_and_reserve(SEARCH_MIN_SPACING) {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
-                total: 0,
-                search_id: String::new(),
-                trade_url: fallback_trade_url.to_string(),
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: true,
-                retry_after_sec: Some(wait_sec),
-                error: Some(format!(
+            return err_res(
+                fallback_trade_url.to_string(),
+                0,
+                String::new(),
+                Some(initial_status),
+                true,
+                Some(wait_sec),
+                format!(
                     "Trade 2 rate-limit cooldown ({wait_sec}s) — click Open Trade 2 or retry shortly"
-                )),
-            };
+                ),
+            );
         }
     }
 
@@ -539,94 +817,135 @@ pub async fn fetch_live_trade2_listings(
         "https://www.pathofexile.com/api/trade2/search/poe2/{}",
         percent_encode(league)
     );
-    let search_resp = match client
-        .post(&search_url)
-        .header("User-Agent", USER_AGENT)
-        .header("Accept", "application/json")
-        .timeout(Duration::from_secs(10))
-        .json(query_json)
-        .send()
-        .await
-    {
-        Ok(r) => r,
-        Err(e) => {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
-                total: 0,
-                search_id: String::new(),
-                trade_url: fallback_trade_url.to_string(),
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: false,
-                retry_after_sec: None,
-                error: Some(format!("Trade 2 search request failed: {e}")),
+
+    let mut active_query = query_json.clone();
+    let mut used_status = initial_status.clone();
+    let mut search_val_opt: Option<Value> = None;
+
+    for attempt in 0..2 {
+        if attempt > 0 {
+            let wait_ms = {
+                let mut guard = LIVE_GUARD.lock().await;
+                match guard.search_bucket.check_and_reserve(SEARCH_MIN_SPACING) {
+                    Ok(()) => 0u64,
+                    Err(w) if w <= 4 => w * 1000 + 150,
+                    Err(_) => break,
+                }
             };
+            if wait_ms > 0 {
+                tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+                let mut guard = LIVE_GUARD.lock().await;
+                if guard
+                    .search_bucket
+                    .check_and_reserve(SEARCH_MIN_SPACING)
+                    .is_err()
+                {
+                    break;
+                }
+            }
         }
-    };
 
-    let status = search_resp.status().as_u16();
-    let cooldown = compute_cooldown_secs_from_headers(search_resp.headers(), status);
-    {
-        let mut guard = LIVE_GUARD.lock().await;
-        guard.search_bucket.apply_cooldown(cooldown);
-    }
-
-    if status == 429 {
-        return LiveTradeListingsResult {
-            ok: false,
-            league: league.to_string(),
-            total: 0,
-            search_id: String::new(),
-            trade_url: fallback_trade_url.to_string(),
-            min_price_display: None,
-            median_price_display: None,
-            listings: Vec::new(),
-            cached: false,
-            rate_limited: true,
-            retry_after_sec: Some(cooldown.max(5)),
-            error: Some(format!("GGG Trade 2 rate limit (HTTP 429, wait {}s)", cooldown.max(5))),
+        let search_resp = match client
+            .post(&search_url)
+            .header("User-Agent", USER_AGENT)
+            .header("Accept", "application/json")
+            .timeout(Duration::from_secs(10))
+            .json(&active_query)
+            .send()
+            .await
+        {
+            Ok(r) => r,
+            Err(e) => {
+                return err_res(
+                    fallback_trade_url.to_string(),
+                    0,
+                    String::new(),
+                    Some(used_status),
+                    false,
+                    None,
+                    format!("Trade 2 search request failed: {e}"),
+                );
+            }
         };
-    }
 
-    if !search_resp.status().is_success() {
-        let err_body = search_resp.text().await.unwrap_or_default();
-        let snippet: String = err_body.chars().take(160).collect();
-        return LiveTradeListingsResult {
-            ok: false,
-            league: league.to_string(),
-            total: 0,
-            search_id: String::new(),
-            trade_url: fallback_trade_url.to_string(),
-            min_price_display: None,
-            median_price_display: None,
-            listings: Vec::new(),
-            cached: false,
-            rate_limited: false,
-            retry_after_sec: None,
-            error: Some(format!("Trade 2 search HTTP {status}: {snippet}")),
+        let status = search_resp.status().as_u16();
+        let cooldown = compute_cooldown_secs_from_headers(search_resp.headers(), status);
+        {
+            let mut guard = LIVE_GUARD.lock().await;
+            guard.search_bucket.apply_cooldown(cooldown);
+        }
+
+        if status == 429 {
+            return err_res(
+                fallback_trade_url.to_string(),
+                0,
+                String::new(),
+                Some(used_status),
+                true,
+                Some(cooldown.max(5)),
+                format!("GGG Trade 2 rate limit (HTTP 429, wait {}s)", cooldown.max(5)),
+            );
+        }
+
+        if !search_resp.status().is_success() {
+            let err_body = search_resp.text().await.unwrap_or_default();
+            let snippet: String = err_body.chars().take(160).collect();
+            return err_res(
+                fallback_trade_url.to_string(),
+                0,
+                String::new(),
+                Some(used_status),
+                false,
+                None,
+                format!("Trade 2 search HTTP {status}: {snippet}"),
+            );
+        }
+
+        let sv: Value = match search_resp.json().await {
+            Ok(v) => v,
+            Err(e) => {
+                return err_res(
+                    fallback_trade_url.to_string(),
+                    0,
+                    String::new(),
+                    Some(used_status),
+                    false,
+                    None,
+                    format!("Invalid Trade 2 search JSON: {e}"),
+                );
+            }
         };
+
+        let tot = sv["total"].as_u64().unwrap_or(0);
+        let has_results = sv["result"]
+            .as_array()
+            .map(|a| !a.is_empty())
+            .unwrap_or(false);
+        if attempt == 0 && (tot == 0 || !has_results) && used_status == "securable" {
+            // Fall back cleanly to "available" ONLY when "securable" returns 0 matches!
+            if let Some(qobj) = active_query.get_mut("query").and_then(|v| v.as_object_mut()) {
+                qobj.insert("status".to_string(), serde_json::json!({ "option": "available" }));
+                used_status = "available".to_string();
+                search_val_opt = Some(sv);
+                continue;
+            }
+        }
+        search_val_opt = Some(sv);
+        break;
     }
 
-    let search_val: Value = match search_resp.json().await {
-        Ok(v) => v,
-        Err(e) => {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
-                total: 0,
-                search_id: String::new(),
-                trade_url: fallback_trade_url.to_string(),
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: false,
-                retry_after_sec: None,
-                error: Some(format!("Invalid Trade 2 search JSON: {e}")),
-            };
+    let search_val = match search_val_opt {
+        Some(v) => v,
+        None => {
+            return err_res(
+                fallback_trade_url.to_string(),
+                0,
+                String::new(),
+                Some(used_status),
+                false,
+                None,
+                "Trade 2 search failed to return a response".to_string(),
+            );
         }
     };
 
@@ -666,13 +985,9 @@ pub async fn fetch_live_trade2_listings(
             total,
             search_id,
             trade_url: direct_trade_url,
-            min_price_display: None,
-            median_price_display: None,
-            listings: Vec::new(),
-            cached: false,
-            rate_limited: false,
-            retry_after_sec: None,
-            error: None,
+            used_status: Some(used_status),
+            confidence: Some("low".to_string()),
+            ..Default::default()
         };
         let mut guard = LIVE_GUARD.lock().await;
         guard.put_cached(cache_key, empty_res.clone());
@@ -689,15 +1004,13 @@ pub async fn fetch_live_trade2_listings(
                 total,
                 search_id,
                 trade_url: direct_trade_url,
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
+                used_status: Some(used_status),
                 rate_limited: true,
                 retry_after_sec: Some(wait_sec),
                 error: Some(format!(
                     "Found {total} matches (fetch cooldown {wait_sec}s — click Open Trade 2 to view)"
                 )),
+                ..Default::default()
             };
         }
     }
@@ -717,20 +1030,15 @@ pub async fn fetch_live_trade2_listings(
     {
         Ok(r) => r,
         Err(e) => {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
+            return err_res(
+                direct_trade_url,
                 total,
                 search_id,
-                trade_url: direct_trade_url,
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: false,
-                retry_after_sec: None,
-                error: Some(format!("Trade 2 fetch failed: {e}")),
-            };
+                Some(used_status),
+                false,
+                None,
+                format!("Trade 2 fetch failed: {e}"),
+            );
         }
     };
 
@@ -742,48 +1050,38 @@ pub async fn fetch_live_trade2_listings(
     }
 
     if fetch_status == 429 || !fetch_resp.status().is_success() {
-        return LiveTradeListingsResult {
-            ok: false,
-            league: league.to_string(),
+        return err_res(
+            direct_trade_url,
             total,
             search_id,
-            trade_url: direct_trade_url,
-            min_price_display: None,
-            median_price_display: None,
-            listings: Vec::new(),
-            cached: false,
-            rate_limited: fetch_status == 429,
-            retry_after_sec: if fetch_status == 429 {
+            Some(used_status),
+            fetch_status == 429,
+            if fetch_status == 429 {
                 Some(fetch_cd.max(5))
             } else {
                 None
             },
-            error: Some(format!("Trade 2 fetch HTTP {fetch_status} ({total} matches found)")),
-        };
+            format!("Trade 2 fetch HTTP {fetch_status} ({total} matches found)"),
+        );
     }
 
     let fetch_val: Value = match fetch_resp.json().await {
         Ok(v) => v,
         Err(e) => {
-            return LiveTradeListingsResult {
-                ok: false,
-                league: league.to_string(),
+            return err_res(
+                direct_trade_url,
                 total,
                 search_id,
-                trade_url: direct_trade_url,
-                min_price_display: None,
-                median_price_display: None,
-                listings: Vec::new(),
-                cached: false,
-                rate_limited: false,
-                retry_after_sec: None,
-                error: Some(format!("Invalid Trade 2 fetch JSON: {e}")),
-            };
+                Some(used_status),
+                false,
+                None,
+                format!("Invalid Trade 2 fetch JSON: {e}"),
+            );
         }
     };
 
+    let query_is_securable = used_status == "securable";
     let mut listings = Vec::new();
-    let mut ex_values: Vec<f64> = Vec::new();
     if let Some(arr) = fetch_val["result"].as_array() {
         for entry in arr {
             let price_obj = &entry["listing"]["price"];
@@ -793,18 +1091,39 @@ pub async fn fetch_live_trade2_listings(
             };
             let currency = price_obj["currency"].as_str().unwrap_or("").to_string();
             let ex_eq = currency_to_exalted(amount, &currency, prices);
-            if let Some(ex) = ex_eq {
-                ex_values.push(ex);
-            }
             let indexed_at = entry["listing"]["indexed"]
                 .as_str()
                 .unwrap_or("")
                 .to_string();
+            let account_name = entry["listing"]["account"]["name"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from);
             let seller = entry["listing"]["account"]["lastCharacterName"]
                 .as_str()
                 .or_else(|| entry["listing"]["account"]["name"].as_str())
                 .unwrap_or("")
                 .to_string();
+            let listing_method = entry["listing"]["method"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from);
+            let buyout_fee = entry["listing"]["fee"].as_u64();
+            let instant_buyout = query_is_securable
+                || listing_method
+                    .as_deref()
+                    .map(|m| {
+                        m.eq_ignore_ascii_case("buyout") || m.eq_ignore_ascii_case("securable")
+                    })
+                    .unwrap_or(false)
+                || buyout_fee.map(|f| f > 0).unwrap_or(false);
+            let whisper = entry["listing"]["whisper"]
+                .as_str()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from);
             let item = &entry["item"];
             let name = item["name"].as_str().unwrap_or("").trim();
             let btype = item["typeLine"].as_str().unwrap_or("").trim();
@@ -815,6 +1134,14 @@ pub async fn fetch_live_trade2_listings(
             } else {
                 name.to_string()
             };
+            let sanctified = item["sanctified"].as_bool().unwrap_or(false);
+            let sockets = item["sockets"]
+                .as_array()
+                .map(|a| a.len() as u32)
+                .unwrap_or(0);
+            let quality = extract_quality_from_trade_item(item);
+            let icon_url = extract_icon_url_from_trade_item(item);
+
             listings.push(LiveTradeListing {
                 price: amount,
                 display: format_currency_short(amount, &currency),
@@ -826,6 +1153,14 @@ pub async fn fetch_live_trade2_listings(
                 corrupted: item["corrupted"].as_bool().unwrap_or(false),
                 ilvl: item["ilvl"].as_u64().unwrap_or(0) as u32,
                 item_name,
+                instant_buyout,
+                listing_method,
+                whisper,
+                account_name,
+                sanctified,
+                sockets,
+                quality,
+                icon_url,
             });
         }
     }
@@ -835,22 +1170,7 @@ pub async fn fetch_live_trade2_listings(
     } else {
         300.0
     };
-    ex_values.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-    let min_price_display = ex_values
-        .first()
-        .map(|&v| format_exalted_summary(v, div_ex))
-        .or_else(|| listings.first().map(|l| l.display.clone()));
-    let median_price_display = if !ex_values.is_empty() {
-        let mid = ex_values.len() / 2;
-        let med = if ex_values.len() % 2 == 1 {
-            ex_values[mid]
-        } else {
-            (ex_values[mid - 1] + ex_values[mid]) / 2.0
-        };
-        Some(format_exalted_summary(med, div_ex))
-    } else {
-        None
-    };
+    let val = compute_market_valuation(&listings, div_ex);
 
     let result = LiveTradeListingsResult {
         ok: true,
@@ -858,8 +1178,24 @@ pub async fn fetch_live_trade2_listings(
         total,
         search_id,
         trade_url: direct_trade_url,
-        min_price_display,
-        median_price_display,
+        min_price_display: val.min_price_display,
+        median_price_display: val.median_price_display,
+        min_ex: val.min_ex,
+        median_ex: val.median_ex,
+        fast_ex: val.fast_ex,
+        fair_ex: val.fair_ex,
+        high_ex: val.high_ex,
+        fast_display: val.fast_display,
+        fair_display: val.fair_display,
+        high_display: val.high_display,
+        unique_sellers: val.unique_sellers,
+        instant_count: val.instant_count,
+        confidence: val.confidence,
+        fast_tag: val.fast_tag,
+        fair_tag: val.fair_tag,
+        high_tag: val.high_tag,
+        price_fixer_warning: val.price_fixer_warning,
+        used_status: Some(used_status),
         listings,
         cached: false,
         rate_limited: false,
@@ -1712,6 +2048,7 @@ pub async fn fetch_upgrade_candidates_for_query(
                 .as_array()
                 .map(|a| a.len() as u32)
                 .unwrap_or(0);
+            let icon_url = extract_icon_url_from_trade_item(item);
 
             candidates.push(Trade2UpgradeCandidate {
                 id: listing_id,
@@ -1735,6 +2072,7 @@ pub async fn fetch_upgrade_candidates_for_query(
                 ilvl: item["ilvl"].as_u64().unwrap_or(0) as u32,
                 req_level,
                 sockets,
+                icon_url,
             });
         }
     }
@@ -1829,14 +2167,7 @@ mod tests {
             league: "Standard".into(),
             total: 1,
             search_id: "abc".into(),
-            trade_url: String::new(),
-            min_price_display: None,
-            median_price_display: None,
-            listings: Vec::new(),
-            cached: false,
-            rate_limited: false,
-            retry_after_sec: None,
-            error: None,
+            ..Default::default()
         };
         guard.put_cached("k1".into(), dummy.clone());
         guard.put_cached("k1".into(), dummy.clone());
@@ -1982,5 +2313,84 @@ mod tests {
         assert_eq!(format_currency_short(0.5, "divine"), "0.5 div");
         assert_eq!(format_currency_short(1.0, "divine"), "1 div");
         assert_eq!(format_currency_short(2.5, "exalted"), "2.5 ex");
+    }
+
+    #[test]
+    fn v800_seller_dedup_price_fixer_exclusion_iqr_tags_and_confidence() {
+        let mk_listing = |acct: &str, ex: f64, instant: bool| LiveTradeListing {
+            price: ex,
+            currency: "exalted".into(),
+            display: format!("{:.0} ex", ex),
+            exalted_equiv: Some(ex),
+            seller: acct.into(),
+            account_name: Some(acct.into()),
+            instant_buyout: instant,
+            ..Default::default()
+        };
+
+        // 1 price-fixer with 4 fake 1ex whisper-only listings + 5 honest unique sellers at 12, 15, 16, 18, 22 ex!
+        let listings = vec![
+            mk_listing("PriceFixerAccount", 1.0, false),
+            mk_listing("PriceFixerAccount", 1.0, false),
+            mk_listing("PriceFixerAccount", 2.0, false),
+            mk_listing("PriceFixerAccount", 2.0, false),
+            mk_listing("SellerA", 12.0, true),
+            mk_listing("SellerB", 15.0, true),
+            mk_listing("SellerC", 16.0, true),
+            mk_listing("SellerD", 18.0, true),
+            mk_listing("SellerE", 22.0, false),
+        ];
+
+        let val = compute_market_valuation(&listings, 300.0);
+        // 4 listings from PriceFixerAccount deduplicate to 1 -> 6 unique sellers total
+        assert_eq!(val.unique_sellers, 6);
+        assert_eq!(val.instant_count, 4);
+        // Price-fixer's 1ex whisper-only listing (< 0.35 * median) MUST be excluded with warning!
+        assert_eq!(
+            val.price_fixer_warning.as_deref(),
+            Some("Low whisper outlier(s) excluded from estimate")
+        );
+        // Remaining 5 honest prices: [12, 15, 16, 18, 22] -> P25=15, P50=16, P75=18
+        assert_eq!(val.min_ex, Some(12.0));
+        assert_eq!(val.fast_ex, Some(15.0));
+        assert_eq!(val.fair_ex, Some(16.0));
+        assert_eq!(val.high_ex, Some(18.0));
+        assert_eq!(val.fast_display.as_deref(), Some("15 ex"));
+        assert_eq!(val.fair_display.as_deref(), Some("16 ex"));
+        assert_eq!(val.high_display.as_deref(), Some("18 ex"));
+        assert_eq!(val.fast_tag.as_deref(), Some("~b/o 15 exalted"));
+        assert_eq!(val.fair_tag.as_deref(), Some("~b/o 16 exalted"));
+        assert_eq!(val.high_tag.as_deref(), Some("~price 18 exalted"));
+        // 6 unique sellers >= 5 and spread = 18/15 = 1.2 <= 2.2 -> "high" confidence!
+        assert_eq!(val.confidence.as_deref(), Some("high"));
+
+        // Instant buyout low listing is NOT excluded as a fake whisper price-fixer
+        let instant_cheap = vec![
+            mk_listing("SnipeBuyout", 2.0, true),
+            mk_listing("Seller2", 14.0, true),
+            mk_listing("Seller3", 15.0, true),
+            mk_listing("Seller4", 16.0, true),
+        ];
+        let val_inst = compute_market_valuation(&instant_cheap, 300.0);
+        assert!(val_inst.price_fixer_warning.is_none());
+        assert_eq!(val_inst.min_ex, Some(2.0));
+        assert_eq!(val_inst.confidence.as_deref(), Some("medium"));
+
+        // High-value divine formatting in Quick-List tags (div_ex = 300 -> 450 ex = 1.5 divine)
+        let div_listings = vec![
+            mk_listing("DivA", 360.0, true),
+            mk_listing("DivB", 450.0, true),
+            mk_listing("DivC", 600.0, true),
+        ];
+        let val_div = compute_market_valuation(&div_listings, 300.0);
+        assert_eq!(val_div.fair_display.as_deref(), Some("1.5 div"));
+        assert_eq!(val_div.fair_tag.as_deref(), Some("~b/o 1.5 divine"));
+        assert_eq!(val_div.high_tag.as_deref(), Some("~price 1.8 divine"));
+        assert_eq!(val_div.confidence.as_deref(), Some("medium"));
+
+        // Low confidence when < 3 unique sellers
+        let tiny = vec![mk_listing("Solo", 10.0, true)];
+        let val_tiny = compute_market_valuation(&tiny, 300.0);
+        assert_eq!(val_tiny.confidence.as_deref(), Some("low"));
     }
 }

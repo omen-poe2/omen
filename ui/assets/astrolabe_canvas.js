@@ -42,17 +42,29 @@
       ringOuter: "rgba(224, 152, 92, 0.70)",
       label: "#f3cfa9"
     },
-    // Breach Orchid Pink — Target / Planned Guide Route
+    // Omen Rose — Target / Planned Guide Route (Refined Wraeclast Rose, Zero Bubblegum)
     guide: {
-      core: "#e879c8",
-      highlight: "#fce7f6",
-      mid: "rgba(232, 121, 200, 0.34)",
-      outer: "rgba(196, 78, 168, 0.14)",
-      auraRgb: "232, 121, 200",
-      fillInner: "#2b1326",
-      fillOuter: "#110b13",
-      ringOuter: "rgba(240, 146, 214, 0.78)",
-      label: "#f9cef0"
+      core: "#d46a9c",
+      highlight: "#f5d0e1",
+      mid: "rgba(212, 106, 156, 0.28)",
+      outer: "rgba(180, 82, 128, 0.11)",
+      auraRgb: "212, 106, 156",
+      fillInner: "#261420",
+      fillOuter: "#100b11",
+      ringOuter: "rgba(218, 122, 168, 0.72)",
+      label: "#ecc4d7"
+    },
+    // Muted Rose-Brass — Guided Step Trail (Steps 2..K toward Goal Notable)
+    trail: {
+      core: "#c99582",
+      highlight: "#f0dccf",
+      mid: "rgba(201, 149, 130, 0.22)",
+      outer: "rgba(168, 120, 100, 0.08)",
+      auraRgb: "201, 149, 130",
+      fillInner: "#221916",
+      fillOuter: "#0e0c11",
+      ringOuter: "rgba(201, 149, 130, 0.62)",
+      label: "#e6cfc3"
     },
     // Viridian Emerald — Next Recommended Passive Node
     next: {
@@ -214,6 +226,9 @@
       case "sapphire":
       case "cyan":
         return THEMES.guide;
+      case "trail":
+      case "guidedtrail":
+        return THEMES.trail;
       case "power":
       case "amethyst":
       case "violet":
@@ -311,20 +326,20 @@
 
     ctx.save();
 
-    // 1. Deep forged Wraeclast obsidian-slate base gradient (#0e121b -> #07090d)
+    // 1. Deep forged Wraeclast obsidian base gradient (#0d0f15 -> #08090d -> #06070b)
     const bgGrad = ctx.createRadialGradient(cx, cy, R * 0.04, w * 0.5, h * 0.5, Math.max(w, h) * 0.78);
-    bgGrad.addColorStop(0, "#0e121b");
-    bgGrad.addColorStop(0.42, "#0b0e16");
-    bgGrad.addColorStop(0.78, "#080b10");
-    bgGrad.addColorStop(1, "#07090d");
+    bgGrad.addColorStop(0, "#0d0f15");
+    bgGrad.addColorStop(0.42, "#0a0c12");
+    bgGrad.addColorStop(0.78, "#08090d");
+    bgGrad.addColorStop(1, "#06070b");
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, w, h);
 
-    // 2. Subtle warm parchment-gold center vignette (authentic Wraeclast parchment sheen)
+    // 2. Subtle warm antique-brass center vignette
     const parchmentGlow = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.08);
-    parchmentGlow.addColorStop(0, "rgba(212, 174, 106, 0.056)");
-    parchmentGlow.addColorStop(0.48, "rgba(186, 146, 78, 0.022)");
-    parchmentGlow.addColorStop(1, "rgba(7, 9, 13, 0)");
+    parchmentGlow.addColorStop(0, "rgba(200, 168, 107, 0.042)");
+    parchmentGlow.addColorStop(0.48, "rgba(200, 168, 107, 0.016)");
+    parchmentGlow.addColorStop(1, "rgba(6, 7, 11, 0)");
     ctx.fillStyle = parchmentGlow;
     ctx.fillRect(0, 0, w, h);
 
@@ -526,7 +541,8 @@
     const alpha = clamp(finite(st.alpha, 1), 0, 1);
     if (alpha <= 0.005) return;
 
-    const widthScale = clamp(finite(st.widthScale, 1), 0.35, 3.0);
+    const widthScale = clamp(finite(st.widthScale, 1), 0.25, 3.0);
+    const haloScale = clamp(finite(st.haloScale, 1), 0, 1);
     const customW = Number.isFinite(st.width) ? st.width : null;
     const isDashed = Boolean(st.dashed || kind === "ghost" || kind === "dashed");
     const dashPattern = Array.isArray(st.dashed) ? st.dashed : [5, 4.5];
@@ -551,22 +567,25 @@
     const coreW = customW !== null
       ? customW
       : (kind === "allocated" || kind === "power" || kind === "next" ? 2.5 : 2.15) * widthScale;
-    const haloW = Math.max(coreW * 2.55, 6.2 * widthScale);
+    const haloW = Math.max(coreW * 2.45, 5.4 * widthScale);
 
-    // Pass 1: Soft outer ambient halo (zero shadowBlur overhead)
-    if (!isDashed) {
+    // Pass 1 & 2: Zoom-gated ambient halos (zero outer fog at macro zoom!)
+    if (haloScale > 0.02) {
+      ctx.save();
+      ctx.globalAlpha *= haloScale;
+      if (!isDashed) {
+        traceConduit(ctx, x1, y1, x2, y2, st);
+        ctx.strokeStyle = theme.outer;
+        ctx.lineWidth = haloW * 1.25;
+        ctx.stroke();
+      }
       traceConduit(ctx, x1, y1, x2, y2, st);
-      ctx.strokeStyle = theme.outer;
-      ctx.lineWidth = haloW * 1.3;
+      ctx.strokeStyle = theme.mid;
+      ctx.lineWidth = haloW;
+      if (isDashed) ctx.setLineDash(dashPattern);
       ctx.stroke();
+      ctx.restore();
     }
-
-    // Pass 2: Medium luminous aura halo
-    traceConduit(ctx, x1, y1, x2, y2, st);
-    ctx.strokeStyle = theme.mid;
-    ctx.lineWidth = haloW;
-    if (isDashed) ctx.setLineDash(dashPattern);
-    ctx.stroke();
 
     // Pass 3: Crisp burnished core conduit
     traceConduit(ctx, x1, y1, x2, y2, st);
@@ -576,9 +595,9 @@
     ctx.stroke();
 
     // Pass 4: Refined inner highlight filament on solid hero conduits
-    if (!isDashed && coreW >= 1.8 && kind !== "disabled") {
+    if (!isDashed && haloScale > 0.25 && coreW >= 1.8 && kind !== "disabled") {
       ctx.save();
-      ctx.globalAlpha *= 0.44;
+      ctx.globalAlpha *= 0.42 * haloScale;
       traceConduit(ctx, x1, y1, x2, y2, st);
       ctx.strokeStyle = theme.highlight;
       ctx.lineWidth = Math.max(0.7, coreW * 0.32);
@@ -593,6 +612,7 @@
   // Vector Inner Passive Medallion Glyphs (Clean Engraved Craft)
   // --------------------------------------------------------------------------
   function drawInnerGlyph(ctx, x, y, r, glyph, color, strokeWidth) {
+    if (r < 7.5) return;
     const s = r * 0.56;
     if (s < 2.2) return;
     ctx.save();
@@ -758,27 +778,31 @@
     const theme = st.theme && THEMES[st.theme]
       ? THEMES[st.theme]
       : resolveTheme(state === "hovered" ? (st.baseState || "gold") : state);
+    const auraScale = clamp(finite(st.auraScale, 1), 0, 1);
+    const bezelScale = clamp(finite(st.bezelScale, 1), 0, 1);
+    const suppressNextRing = Boolean(st.suppressNextRing);
 
     ctx.save();
 
-    // 1. Ambient Radial Glow Aura
-    if (hasPower) {
+    // 1. Ambient Radial Glow Aura (zoom-gated via auraScale to eliminate low-zoom fog)
+    if (hasPower && auraScale > 0.02) {
       const pNorm = powerPct > 1 ? clamp(powerPct / 6.0, 0.25, 1) : clamp(powerPct || 0.72, 0.25, 1);
       const auraR = r * (2.05 + pNorm * 0.8);
       const pg = ctx.createRadialGradient(x, y, r * 0.22, x, y, auraR);
-      pg.addColorStop(0, `rgba(${THEMES.power.auraRgb}, ${(0.32 + pNorm * 0.20).toFixed(3)})`);
-      pg.addColorStop(0.55, `rgba(${THEMES.power.auraRgb}, ${(0.13 + pNorm * 0.09).toFixed(3)})`);
+      pg.addColorStop(0, `rgba(${THEMES.power.auraRgb}, ${((0.32 + pNorm * 0.20) * auraScale).toFixed(3)})`);
+      pg.addColorStop(0.55, `rgba(${THEMES.power.auraRgb}, ${((0.13 + pNorm * 0.09) * auraScale).toFixed(3)})`);
       pg.addColorStop(1, `rgba(${THEMES.power.auraRgb}, 0)`);
       ctx.fillStyle = pg;
       ctx.beginPath();
       ctx.arc(x, y, auraR, 0, Math.PI * 2);
       ctx.fill();
-    } else if (state !== "inactive") {
-      const auraMult = (kind === "keystone" || kind === "notable" || kind === "start") ? 2.15 : 1.85;
+    } else if (state !== "inactive" && auraScale > 0.02) {
+      const auraMult = (kind === "keystone" || kind === "notable" || kind === "start") ? 2.1 : 1.8;
       const auraR = r * auraMult + (state === "hovered" ? 4 : 0);
-      const auraAlpha = state === "hovered" ? 0.44 : (state === "next" ? 0.40 : 0.34);
+      const baseAlpha = state === "hovered" ? 0.42 : (state === "next" ? 0.38 : 0.30);
+      const auraAlpha = baseAlpha * auraScale;
       const ag = ctx.createRadialGradient(x, y, r * 0.2, x, y, auraR);
-      ag.addColorStop(0, `rgba(${theme.auraRgb}, ${auraAlpha})`);
+      ag.addColorStop(0, `rgba(${theme.auraRgb}, ${auraAlpha.toFixed(3)})`);
       ag.addColorStop(0.55, `rgba(${theme.auraRgb}, ${(auraAlpha * 0.34).toFixed(3)})`);
       ag.addColorStop(1, `rgba(${theme.auraRgb}, 0)`);
       ctx.fillStyle = ag;
@@ -787,8 +811,8 @@
       ctx.fill();
     }
 
-    // 2. Pulsing Orbital Ring for "next" / "hovered" / "selected"
-    if (state === "next" || state === "hovered" || st.selected) {
+    // 2. Orbital Ring for "hovered" / "selected" (and legacy "next" unless suppressed by sonar beacon)
+    if ((state === "next" && !suppressNextRing) || state === "hovered" || st.selected) {
       const ringR = r + (state === "next" ? (3.5 + pulse * 3.6) : 4.2);
       ctx.beginPath();
       ctx.arc(x, y, ringR, 0, Math.PI * 2);
@@ -841,125 +865,156 @@
       ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.36)" : effectiveTheme.highlight;
       ctx.fill();
     } else if (kind === "keystone") {
-      // Ornate double-notched Wraeclast keystone medallion with 4 cardinal diamond ticks
-      const outerR = r + Math.max(3.2, r * 0.22);
-      ctx.beginPath();
-      ctx.arc(x, y, outerR, 0, Math.PI * 2);
-      ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.28)" : effectiveTheme.ringOuter;
-      ctx.lineWidth = 1.35;
-      ctx.stroke();
-
-      const tickCol = isQuietInactive ? "rgba(125, 140, 168, 0.36)" : effectiveTheme.core;
-      ctx.fillStyle = tickCol;
-      for (let i = 0; i < 4; i++) {
-        const a = (i * Math.PI) / 2;
-        const tx = x + Math.cos(a) * outerR;
-        const ty = y + Math.sin(a) * outerR;
-        const d = Math.max(2.2, r * 0.16);
+      // Ornate double-notched Wraeclast keystone medallion (outer bezel fades in with bezelScale!)
+      if (bezelScale > 0.05) {
+        const outerR = r + Math.max(2.4, r * 0.22);
+        ctx.save();
+        ctx.globalAlpha *= bezelScale;
         ctx.beginPath();
-        ctx.moveTo(tx + Math.cos(a) * d, ty + Math.sin(a) * d);
-        ctx.lineTo(tx - Math.sin(a) * d * 0.65, ty + Math.cos(a) * d * 0.65);
-        ctx.lineTo(tx - Math.cos(a) * d, ty - Math.sin(a) * d);
-        ctx.lineTo(tx + Math.sin(a) * d * 0.65, ty - Math.cos(a) * d * 0.65);
-        ctx.closePath();
-        ctx.fill();
+        ctx.arc(x, y, outerR, 0, Math.PI * 2);
+        ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.28)" : effectiveTheme.ringOuter;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        const tickCol = isQuietInactive ? "rgba(125, 140, 168, 0.36)" : effectiveTheme.core;
+        ctx.fillStyle = tickCol;
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2;
+          const tx = x + Math.cos(a) * outerR;
+          const ty = y + Math.sin(a) * outerR;
+          const d = Math.max(1.8, r * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(tx + Math.cos(a) * d, ty + Math.sin(a) * d);
+          ctx.lineTo(tx - Math.sin(a) * d * 0.65, ty + Math.cos(a) * d * 0.65);
+          ctx.lineTo(tx - Math.cos(a) * d, ty - Math.sin(a) * d);
+          ctx.lineTo(tx + Math.sin(a) * d * 0.65, ty - Math.cos(a) * d * 0.65);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      const kg = ctx.createRadialGradient(x, y - r * 0.18, r * 0.08, x, y, r);
-      kg.addColorStop(0, isQuietInactive ? "#191f2d" : effectiveTheme.fillInner);
-      kg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
-      ctx.fillStyle = kg;
+      if (bezelScale <= 0.05) {
+        ctx.fillStyle = isQuietInactive ? "#161b27" : effectiveTheme.fillInner;
+      } else {
+        const kg = ctx.createRadialGradient(x, y - r * 0.18, r * 0.08, x, y, r);
+        kg.addColorStop(0, isQuietInactive ? "#191f2d" : effectiveTheme.fillInner);
+        kg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
+        ctx.fillStyle = kg;
+      }
       ctx.fill();
       ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
-      ctx.lineWidth = isQuietInactive ? 1.5 : 2.35;
+      ctx.lineWidth = isQuietInactive ? Math.max(0.85, 1.35 * bezelScale) : Math.max(1.25, 2.25 * (0.45 + 0.55 * bezelScale));
       ctx.stroke();
 
-      drawInnerGlyph(
-        ctx, x, y, r * 0.96, st.glyph || "star",
-        isQuietInactive ? "rgba(140, 154, 180, 0.44)" : effectiveTheme.highlight,
-        1.35
-      );
+      if (r >= 7.5) {
+        drawInnerGlyph(
+          ctx, x, y, r * 0.96, st.glyph || "star",
+          isQuietInactive ? "rgba(140, 154, 180, 0.44)" : effectiveTheme.highlight,
+          1.35
+        );
+      }
     } else if (kind === "notable" || kind === "start" || kind === "mastery") {
-      // Ornate double-ring bronze/gold medallion (Notables, Class Starts, Ascendancy Starts)
+      // Ornate double-ring bronze/gold medallion (outer bezel fades in with bezelScale!)
       const isHero = kind === "start";
-      const outerR = r + Math.max(2.6, r * (isHero ? 0.22 : 0.20));
+      if (bezelScale > 0.05 || isHero) {
+        const outerR = r + Math.max(2.0, r * (isHero ? 0.22 : 0.20));
+        ctx.save();
+        ctx.globalAlpha *= isHero ? Math.max(0.45, bezelScale) : bezelScale;
+        ctx.beginPath();
+        ctx.arc(x, y, outerR, 0, Math.PI * 2);
+        ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.26)" : effectiveTheme.ringOuter;
+        ctx.lineWidth = isHero ? 1.25 : 1.0;
+        ctx.stroke();
+
+        if (r >= 9 && (!isQuietInactive || isHero)) {
+          const tickCount = isHero ? 8 : 4;
+          ctx.beginPath();
+          for (let i = 0; i < tickCount; i++) {
+            const a = (i * Math.PI * 2) / tickCount;
+            const t0 = r + 1.0;
+            const t1 = outerR + (i % 2 === 0 ? 2.4 : 1.2);
+            ctx.moveTo(x + Math.cos(a) * t0, y + Math.sin(a) * t0);
+            ctx.lineTo(x + Math.cos(a) * t1, y + Math.sin(a) * t1);
+          }
+          ctx.strokeStyle = strokeCol;
+          ctx.lineWidth = 1.0;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       ctx.beginPath();
-      ctx.arc(x, y, outerR, 0, Math.PI * 2);
-      ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.26)" : effectiveTheme.ringOuter;
-      ctx.lineWidth = isHero ? 1.35 : 1.05;
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (bezelScale <= 0.05 && !isHero) {
+        ctx.fillStyle = isQuietInactive ? "#151a26" : effectiveTheme.fillInner;
+      } else {
+        const ng = ctx.createRadialGradient(x, y - r * 0.16, r * 0.08, x, y, r);
+        if (isQuietInactive) {
+          ng.addColorStop(0, "#171c29");
+          ng.addColorStop(1, "#121620");
+        } else {
+          ng.addColorStop(0, `rgba(${effectiveTheme.auraRgb}, 0.28)`);
+          ng.addColorStop(0.55, effectiveTheme.fillInner);
+          ng.addColorStop(1, effectiveTheme.fillOuter);
+        }
+        ctx.fillStyle = ng;
+      }
+      ctx.fill();
+      ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
+      ctx.lineWidth = isHero
+        ? Math.max(1.3, 2.3 * (0.5 + 0.5 * bezelScale))
+        : (isQuietInactive ? Math.max(0.8, 1.25 * bezelScale) : Math.max(1.15, 1.95 * (0.48 + 0.52 * bezelScale)));
       ctx.stroke();
 
-      if (r >= 9 && (!isQuietInactive || isHero)) {
-        const tickCount = isHero ? 8 : 4;
+      // Inner metallic rim highlight (only when zoomed in enough)
+      if (r >= 7.5 && bezelScale > 0.1) {
         ctx.beginPath();
-        for (let i = 0; i < tickCount; i++) {
-          const a = (i * Math.PI * 2) / tickCount;
-          const t0 = r + 1.0;
-          const t1 = outerR + (i % 2 === 0 ? 2.4 : 1.2);
-          ctx.moveTo(x + Math.cos(a) * t0, y + Math.sin(a) * t0);
-          ctx.lineTo(x + Math.cos(a) * t1, y + Math.sin(a) * t1);
-        }
-        ctx.strokeStyle = strokeCol;
-        ctx.lineWidth = 1.05;
+        ctx.arc(x, y, r * 0.78, 0, Math.PI * 2);
+        ctx.strokeStyle = isQuietInactive
+          ? "rgba(125, 140, 168, 0.18)"
+          : `rgba(${effectiveTheme.auraRgb}, ${(0.28 * bezelScale).toFixed(3)})`;
+        ctx.lineWidth = 0.85;
         ctx.stroke();
       }
 
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      const ng = ctx.createRadialGradient(x, y - r * 0.16, r * 0.08, x, y, r);
-      if (isQuietInactive) {
-        ng.addColorStop(0, "#171c29");
-        ng.addColorStop(1, "#121620");
-      } else {
-        ng.addColorStop(0, `rgba(${effectiveTheme.auraRgb}, 0.30)`);
-        ng.addColorStop(0.55, effectiveTheme.fillInner);
-        ng.addColorStop(1, effectiveTheme.fillOuter);
+      if (r >= 7.5) {
+        const glyphColor = isQuietInactive ? "rgba(140, 154, 180, 0.42)" : effectiveTheme.highlight;
+        drawInnerGlyph(ctx, x, y, r * 0.92, st.glyph || "star", glyphColor, isHero ? 1.5 : 1.2);
       }
-      ctx.fillStyle = ng;
-      ctx.fill();
-      ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
-      ctx.lineWidth = isHero ? 2.4 : (isQuietInactive ? 1.35 : 2.05);
-      ctx.stroke();
-
-      // Inner metallic rim highlight
-      ctx.beginPath();
-      ctx.arc(x, y, r * 0.78, 0, Math.PI * 2);
-      ctx.strokeStyle = isQuietInactive
-        ? "rgba(125, 140, 168, 0.18)"
-        : `rgba(${effectiveTheme.auraRgb}, 0.30)`;
-      ctx.lineWidth = 0.85;
-      ctx.stroke();
-
-      const glyphColor = isQuietInactive ? "rgba(140, 154, 180, 0.42)" : effectiveTheme.highlight;
-      drawInnerGlyph(ctx, x, y, r * 0.92, st.glyph || "star", glyphColor, isHero ? 1.5 : 1.2);
     } else {
       // Small active / power / highlighted passive socket
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      const sg = ctx.createRadialGradient(x, y - r * 0.15, r * 0.08, x, y, r);
-      sg.addColorStop(0, isQuietInactive ? "#171c28" : effectiveTheme.fillInner);
-      sg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
-      ctx.fillStyle = sg;
+      if (bezelScale <= 0.05) {
+        ctx.fillStyle = isQuietInactive ? "#151a26" : effectiveTheme.fillInner;
+      } else {
+        const sg = ctx.createRadialGradient(x, y - r * 0.15, r * 0.08, x, y, r);
+        sg.addColorStop(0, isQuietInactive ? "#171c28" : effectiveTheme.fillInner);
+        sg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
+        ctx.fillStyle = sg;
+      }
       ctx.fill();
       ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
-      ctx.lineWidth = Math.max(1.3, r * 0.24);
+      ctx.lineWidth = Math.max(0.95, r * 0.24);
       ctx.stroke();
 
-      // Luminous inner core pip
-      ctx.beginPath();
-      ctx.arc(x, y, Math.max(1.6, r * 0.34), 0, Math.PI * 2);
-      ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.32)" : effectiveTheme.highlight;
-      ctx.fill();
-
-      // Secondary crisp outer ring on PoB2 Royal Amethyst Power Hotspots
-      if (hasPower && r >= 5) {
+      // Luminous inner core pip (only when radius >= 3.2px so tiny macro dots stay sharp!)
+      if (r >= 3.2) {
         ctx.beginPath();
-        ctx.arc(x, y, r + Math.max(2.2, r * 0.32), 0, Math.PI * 2);
-        ctx.strokeStyle = "rgba(167, 139, 250, 0.70)";
-        ctx.lineWidth = 1.15;
+        ctx.arc(x, y, Math.max(1.2, r * 0.32), 0, Math.PI * 2);
+        ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.32)" : effectiveTheme.highlight;
+        ctx.fill();
+      }
+
+      // Secondary crisp outer ring on PoB2 Power Hotspots
+      if (hasPower && r >= 5 && bezelScale > 0.15) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + Math.max(2.0, r * 0.30), 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(167, 139, 250, ${(0.68 * bezelScale).toFixed(3)})`;
+        ctx.lineWidth = 1.1;
         ctx.stroke();
       }
     }

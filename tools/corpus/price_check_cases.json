@@ -1,0 +1,202 @@
+{
+  "schemaVersion": 1,
+  "gameVersion": "1.0",
+  "league": "Conquerors of Wraeclast",
+  "cases": [
+    {
+      "id": "pure_plus_hybrid_phys_crossbow",
+      "name": "Pure + Hybrid % Physical Damage Crossbow (summed min > single pure line 145%)",
+      "rawText": "Item Class: Crossbows\nRarity: Rare\nDread Ballista\nDesolate Crossbow\n--------\nQuality: +20% (augmented)\nPhysical Damage: 248-460 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.95 (augmented)\nReload Time: 0.75\n--------\nRequirements:\nLevel: 75\nStr: 80\nDex: 80\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\n145% increased Physical Damage\n68% increased Physical Damage\n+112 to Accuracy Rating\n22% increased Attack Speed",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_1509134228"
+            ],
+            "minGt": 145,
+            "label": "Summed Pure (145%) + Hybrid (68%) = 213% Physical Damage (min MUST be > 145)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plus5_proj_skills_crossbow",
+      "name": "+5 to Level of all Projectile Skills Crossbow (exact min == 5, NEVER 4)",
+      "rawText": "Item Class: Crossbows\nRarity: Rare\nStorm Volley\nDesolate Crossbow\n--------\nQuality: +20% (augmented)\nPhysical Damage: 190-350 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.92 (augmented)\nReload Time: 0.75\n--------\nRequirements:\nLevel: 75\nStr: 80\nDex: 80\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\n155% increased Physical Damage\n20% increased Attack Speed\n+5 to Level of all Projectile Skills",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_1202301673"
+            ],
+            "minEq": 5,
+            "label": "+5 Projectile Skills discrete breakpoint (min MUST equal 5, never 4)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ms35_boots",
+      "name": "35% increased Movement Speed Boots (exact min == 35, NEVER 29)",
+      "rawText": "Item Class: Boots\nRarity: Rare\nPhantom Stride\nQuickslip Shoes\n--------\nQuality: +20% (augmented)\nEvasion Rating: 280 (augmented)\nEnergy Shield: 95 (augmented)\n--------\nRequirements:\nLevel: 75\nDex: 62\nInt: 62\n--------\nItem Level: 82\n--------\n35% increased Movement Speed\n+112 to maximum Life\n+38% to Fire Resistance\n+36% to Cold Resistance",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_2250533757",
+              "pseudo.pseudo_increased_movement_speed"
+            ],
+            "minEq": 35,
+            "label": "35% Movement Speed discrete tier breakpoint (min MUST equal 35, never 29)"
+          }
+        ]
+      }
+    },
+    {
+      "id": "plus1_spell_focus_more_spell",
+      "name": "+1 Spell Skills + 18% more Spell Damage Focus (min == 1, Focus hash stat_3217704906)",
+      "rawText": "Item Class: Foci\nRarity: Rare\nAether Prism\nSacred Focus\n--------\nQuality: +20% (augmented)\nEnergy Shield: 310 (augmented)\n--------\nRequirements:\nLevel: 75\nInt: 120\n--------\nItem Level: 82\n--------\n18% more Spell Damage\n+1 to Level of all Spell Skills\n+95 to maximum Energy Shield\n+34% to Cold Resistance",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_124131830"
+            ],
+            "minEq": 1,
+            "label": "+1 Spell Skills discrete breakpoint (min MUST equal 1, never 0)"
+          },
+          {
+            "idAnyOf": [
+              "explicit.stat_3217704906"
+            ],
+            "minGte": 14,
+            "label": "Focus #% more Spell Damage MUST use Focus hash explicit.stat_3217704906"
+          }
+        ],
+        "forbidStatIds": [
+          "explicit.stat_2886964002",
+          "explicit.stat_586295982"
+        ]
+      }
+    },
+    {
+      "id": "wand_48_more_spell",
+      "name": "Wand with 48% more Spell Damage (Wand hash stat_586295982, NOT Staff hash)",
+      "rawText": "Item Class: Wands\nRarity: Rare\nTempest Branch\nDueling Wand\n--------\nRequirements:\nLevel: 61\nInt: 112\n--------\nItem Level: 82\n--------\n48% more Spell Damage\n+4 to Level of all Lightning Spell Skills\n28% increased Cast Speed\n+120 to maximum Mana",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_586295982"
+            ],
+            "minGte": 38,
+            "label": "Wand #% more Spell Damage MUST use Wand hash explicit.stat_586295982"
+          },
+          {
+            "idAnyOf": [
+              "explicit.stat_1545858329"
+            ],
+            "minEq": 4,
+            "label": "+4 Lightning Spell Skills discrete breakpoint (min MUST equal 4, never 3)"
+          }
+        ],
+        "forbidStatIds": [
+          "explicit.stat_2886964002",
+          "explicit.stat_3217704906"
+        ]
+      }
+    },
+    {
+      "id": "anointed_rarity_spirit_amulet",
+      "name": "Uncorrupted Amulet with Allocates Overzealous + Rarity + Spirit (defaults + securable + uncorrupted)",
+      "rawText": "Item Class: Amulets\nRarity: Rare\nGilded Zeal\nSolar Amulet\n--------\nRequirements:\nLevel: 68\n--------\nItem Level: 82\n--------\nAllocates Overzealous (enchant)\n--------\n+15 to Spirit (implicit)\n--------\n+42 to Spirit\n38% increased Rarity of Items found\n+88 to maximum Life\n+34% to Fire Resistance",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_3917489142"
+            ],
+            "minGte": 30,
+            "label": "Rarity of Items found MUST be default-checked on Amulets"
+          },
+          {
+            "idPrefix": "enchant.stat_2954116742",
+            "idAnyOf": [
+              "enchant.stat_2954116742|10295",
+              "enchant.stat_2954116742"
+            ],
+            "label": "Allocates Overzealous enchant MUST be default-checked on Amulets"
+          },
+          {
+            "idAnyOf": [
+              "explicit.stat_3981240776",
+              "pseudo.pseudo_total_spirit",
+              "explicit.stat_2704225257"
+            ],
+            "minGte": 34,
+            "label": "Spirit MUST be default-checked on Amulets"
+          }
+        ]
+      }
+    },
+    {
+      "id": "staff_95_more_spell",
+      "name": "Spell Staff with 95% more Spell Damage (Staff hash stat_2886964002, NOT Wand/Focus)",
+      "rawText": "Item Class: Staves\nRarity: Rare\nStorm Spire\nVoltaic Staff\n--------\nRequirements:\nLevel: 65\nInt: 130\n--------\nItem Level: 82\n--------\n95% more Spell Damage\n+5 to Level of all Spell Skills\n32% increased Cast Speed",
+      "assertions": {
+        "expectStatus": "securable",
+        "expectCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_2886964002"
+            ],
+            "minGte": 75,
+            "label": "Staff #% more Spell Damage MUST use Staff hash explicit.stat_2886964002"
+          },
+          {
+            "idAnyOf": [
+              "explicit.stat_124131830"
+            ],
+            "minEq": 5,
+            "label": "+5 Spell Skills discrete breakpoint (min MUST equal 5, never 4)"
+          }
+        ],
+        "forbidStatIds": [
+          "explicit.stat_586295982",
+          "explicit.stat_3217704906"
+        ]
+      }
+    },
+    {
+      "id": "corrupted_crossbow_allows_corrupted",
+      "name": "Corrupted +5 Projectile Skills Crossbow (status=securable, corrupted NOT forced false)",
+      "rawText": "Item Class: Crossbows\nRarity: Rare\nVaal Bolt\nDesolate Crossbow\n--------\nQuality: +20% (augmented)\nPhysical Damage: 195-360 (augmented)\nCritical Hit Chance: 5.00%\nAttacks per Second: 1.90 (augmented)\nReload Time: 0.75\n--------\nRequirements:\nLevel: 75\nStr: 80\nDex: 80\n--------\nSockets: S S\n--------\nItem Level: 82\n--------\n150% increased Physical Damage\n+5 to Level of all Projectile Skills\n20% increased Attack Speed\n--------\nCorrupted",
+      "assertions": {
+        "expectStatus": "securable",
+        "forbidCorruptedOption": "false",
+        "expectStatFilters": [
+          {
+            "idAnyOf": [
+              "explicit.stat_1202301673"
+            ],
+            "minEq": 5,
+            "label": "+5 Projectile Skills discrete breakpoint on corrupted item (min == 5)"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "name": "Omen PoE 2 1.0 Multi-Class Verification Corpus",
+  "gameVersion": "1.0",
+  "league": "Conquerors of Wraeclast",
+  "generatedFor": "Omen v8.0.0+",
+  "privacyNotice": "All fixtures are self-contained and sanitized; zero personal file paths, account credentials, or session tokens.",
+  "suites": {
+    "builds": {
+      "file": "builds.json",
+      "count": 13,
+      "distinctBaseClasses": 8,
+      "classCoverage": {
+        "Mercenary": [
+          "Gemling Legionnaire",
+          "Tactician"
+        ],
+        "Witch": [
+          "Infernalist",
+          "Lich",
+          "Blood Mage"
+        ],
+        "Sorceress": [
+          "Chronomancer",
+          "Stormweaver"
+        ],
+        "Ranger": [
+          "Deadeye"
+        ],
+        "Monk": [
+          "Martial Artist",
+          "Invoker"
+        ],
+        "Warrior": [
+          "Titan"
+        ],
+        "Huntress": [
+          "Amazon"
+        ],
+        "Druid": [
+          "Shaman"
+        ]
+      },
+      "formats": [
+        "pob2_code",
+        "pob2_xml",
+        "ggg_character_json"
+      ],
+      "archetypes": [
+        "Mercenary/Gemling Legionnaire (Attack Crossbow)",
+        "Witch/Infernalist (Minion Spectres)",
+        "Witch/Lich (Chaos DoT)",
+        "Sorceress/Chronomancer (Cold Spellcaster)",
+        "Witch/Blood Mage (Life/Crit Spellcaster)",
+        "Sorceress/Stormweaver (Lightning Spellcaster)",
+        "Ranger/Deadeye (Bow + Quiver)",
+        "Monk/Martial Artist (Quarterstaff Melee)",
+        "Monk/Invoker (Melee Crit)",
+        "Warrior/Titan (Shield + Mace)",
+        "Huntress/Amazon (Spear + Sceptre)",
+        "Druid/Shaman (Talisman Shapeshift)",
+        "Mercenary/Tactician (Attack Crossbow (GGG JSON))"
+      ]
+    },
+    "compare": {
+      "file": "compare_cases.json",
+      "count": 12,
+      "baselineBuildId": "suite_b_calibrated_baseline_lv78",
+      "categories": [
+        "verdict_guard",
+        "fair_compare",
+        "hard_blocker",
+        "unparsed_mod_guard",
+        "baseline_verdict"
+      ]
+    },
+    "priceCheck": {
+      "file": "price_check_cases.json",
+      "count": 8,
+      "endpointPreferred": "POST /api/trade2/price-check-query",
+      "endpointFallback": "POST /api/calc/compare + POST /api/calc/trade-url"
+    }
+  }
+}

@@ -5,6 +5,10 @@ use crate::guide_pack::{
 };
 use crate::log_parser::{backfill_initial_log, poll_background_log, poll_clipboard, read_log_tail};
 use crate::pob::decode_pob2_code;
+use crate::pob_engine::trade2::{
+    build_default_price_check_selection, build_rare_price_check_query_with_options,
+    Trade2PriceCheckOptions,
+};
 use crate::pob_engine::{
     build_character_input_from_live, build_equipment_filter_defaults, build_pseudo_mods_for_item,
     build_rare_price_check_query, build_shopper_trade2_query, build_weighted_upgrade_query,
@@ -17,8 +21,8 @@ use crate::pob_engine::{
     PobCraftPreviewRequest, PobGemInput, PobImportedSkillGroup, PobItemCompareRequest,
     PobNodePowerRequest, PobParsedItemInfo, PobRuneAdvisorRequest, PobRuneAdvisorResult,
     PobSkillGroupInput, PobSlotDelta, PobSlotWeightsRequest, PobUniqueAdvisorRequest,
-    ShopperWantedMod, Trade2EquipmentFilters, Trade2QueryOptions, Trade2SelectedMod,
-    Trade2StatCatalog, Trade2UpgradeCandidate,
+    ShopperWantedMod, Trade2EquipmentFilterDefault, Trade2EquipmentFilters, Trade2MatchedMod,
+    Trade2QueryOptions, Trade2SelectedMod, Trade2StatCatalog, Trade2UpgradeCandidate,
 };
 use crate::poe_files::{
     backup_config_ini, get_config_health, read_overrides_state, write_overrides_file,
@@ -30,8 +34,8 @@ use crate::pricing::{
     lookup_item_price_with_stack,
 };
 use crate::state::{
-    dynamic_vendor_regex_for_class, is_merc_family_class, AppRuntime, F10RegexSlot, SharedRuntime,
-    WhisperEntry,
+    dynamic_vendor_regex_for_class, is_merc_family_class, AppRuntime, F10RegexSlot,
+    PriceHistoryEntry, SharedRuntime, WhisperEntry,
 };
 use crate::waystone::{self, DangerTier, WaystoneProfileConfig};
 use crate::win32_bridge;
@@ -129,7 +133,9 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/calc/craft-analysis", post(api_calc_craft_analysis))
         .route("/api/calc/craft-preview", post(api_calc_craft_preview))
         .route("/api/calc/trade-url", post(api_calc_trade_url))
+        .route("/api/trade2/price-check-query", post(api_calc_trade_url))
         .route("/api/calc/trade-listings", post(api_calc_trade_listings))
+        .route("/api/trade2/live-price-check", post(api_calc_trade_listings))
         .route("/api/calc/market-upgrades", post(api_calc_market_upgrades))
         .route("/api/calc/slot-weights", get(api_calc_slot_weights))
         .route("/api/calc/advisor/slots", get(api_calc_advisor_slots))
@@ -188,6 +194,9 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/popup-item", get(api_popup_item))
         .route("/api/whisper-bar", get(api_get_whisper_bar).post(api_dismiss_whisper_bar))
         .route("/api/send-chat", post(api_send_chat))
+        .route("/api/copy-text", post(api_copy_text))
+        .route("/api/price-history", get(api_price_history))
+        .route("/api/art/proxy", get(api_art_proxy))
         .layer(build_local_cors_layer())
         .with_state(rt)
 }
@@ -1341,8 +1350,6 @@ pub async fn apply_pob_import_code(
                 })
                 .unwrap_or_default();
             live.character.allocated_node_ids = imp_nodes;
-            let prev_class_lo = live.character.class.trim().to_ascii_lowercase();
-            let prev_level = live.character.level;
             if let Some(ref sheet) = imported_sheet {
                 let next_cls = if !sheet.ascendancy_name.trim().is_empty() {
                     sheet.ascendancy_name.trim().to_string()
@@ -1352,10 +1359,7 @@ pub async fn apply_pob_import_code(
                     live.character.class.clone()
                 };
                 imported_class_for_guard = next_cls.clone();
-                let same_char_class = !prev_class_lo.is_empty()
-                    && (prev_class_lo == next_cls.to_ascii_lowercase()
-                        || prev_class_lo == sheet.class_name.trim().to_ascii_lowercase());
-                if sheet.level > 0 && !(same_char_class && prev_level > sheet.level as i32) {
+                if sheet.level > 0 {
                     live.character.level = sheet.level.clamp(1, 100) as i32;
                 }
                 live.character.class = next_cls;
@@ -1373,10 +1377,7 @@ pub async fn apply_pob_import_code(
                     live.character.class.clone()
                 };
                 imported_class_for_guard = next_cls.clone();
-                let same_char_class = !prev_class_lo.is_empty()
-                    && (prev_class_lo == next_cls.to_ascii_lowercase()
-                        || prev_class_lo == imp_cls.to_ascii_lowercase());
-                if imp_lvl > 0 && !(same_char_class && prev_level > imp_lvl as i32) {
+                if imp_lvl > 0 {
                     live.character.level = imp_lvl.clamp(1, 100) as i32;
                 }
                 live.character.class = next_cls;
@@ -1525,6 +1526,7 @@ pub async fn apply_character_json_import(
 
     let mut new_gear: HashMap<String, Value> = HashMap::new();
     let mut new_xbow: Option<Value> = None;
+    let eq_icons = val.get("equippedGearIcons").and_then(|v| v.as_object());
     if let Some(eq_map) = val.get("equippedGear").and_then(|v| v.as_object()) {
         for (raw_slot, raw_val) in eq_map {
             let Some(raw_txt) = raw_val.as_str() else {
@@ -1536,7 +1538,13 @@ pub async fn apply_character_json_import(
             }
             let canon_slot = canonical_equip_slot_key(raw_slot).unwrap_or_else(|| raw_slot.clone());
             let meta = parse_item_header_meta(&cleaned);
-            let entry = json!({
+            let icon_url = eq_icons
+                .and_then(|m| m.get(raw_slot).or_else(|| m.get(&canon_slot)))
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| s.starts_with("https://"))
+                .map(String::from);
+            let mut entry = json!({
                 "slot": canon_slot,
                 "raw": cleaned,
                 "name": meta.name,
@@ -1547,6 +1555,9 @@ pub async fn apply_character_json_import(
                 "source": "ggg-character-json",
                 "equippedAt": Utc::now().to_rfc3339(),
             });
+            if let (Some(url), Some(obj)) = (icon_url, entry.as_object_mut()) {
+                obj.insert("iconUrl".to_string(), Value::String(url));
+            }
             if canon_slot == "Weapon" && meta.item_class.to_ascii_lowercase().contains("crossbow") {
                 new_xbow = Some(entry.clone());
             }
@@ -1580,6 +1591,11 @@ pub async fn apply_character_json_import(
         "variantOverrides": val.get("variantOverrides").cloned().unwrap_or_else(|| json!({})),
         "itemCount": gear_count,
         "equippedGearRaw": val.get("equippedGear").cloned().unwrap_or_else(|| json!({})),
+        "equippedGearIcons": val
+            .get("equippedGearIcons")
+            .filter(|v| v.is_object())
+            .cloned()
+            .unwrap_or_else(|| json!({})),
         "skills": val.get("skills").cloned().unwrap_or_else(|| json!([])),
         "pobCalc": val.get("sheet").cloned().unwrap_or(Value::Null),
         "importMs": val.get("importMs").cloned().unwrap_or_else(|| json!(0)),
@@ -2543,20 +2559,23 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
     }
 
     if let Ok(mut live) = rt.live.write() {
-        if let Some(s) = body["charName"].as_str() {
-            if !s.is_empty() { live.character.name = s.to_string(); }
-        }
-        if let Some(n) = body["level"].as_i64() {
-            if n > 0 { live.character.level = n as i32; }
-        }
         let cur_rev = rt.current_state_rev();
         let allow_gear_overwrite = match body.get("baseStateRev").and_then(|v| v.as_u64()) {
             Some(br) => br >= cur_rev,
             None => cur_rev == 0,
         };
         if allow_gear_overwrite {
+            if let Some(s) = body["charName"].as_str() {
+                if !s.is_empty() { live.character.name = s.to_string(); }
+            }
+            if let Some(n) = body["level"].as_i64() {
+                if n > 0 { live.character.level = n as i32; }
+            }
             if let Some(n) = body["allocatedCount"].as_i64() {
                 live.character.allocated_count = Some(n as i32);
+            }
+            if let Some(n) = body["ascAllocatedCount"].as_i64() {
+                live.character.asc_allocated_count = n as i32;
             }
             if let Some(arr) = body["allocatedNodeIds"].as_array() {
                 live.character.allocated_node_ids = arr
@@ -2590,9 +2609,6 @@ async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) 
                     imp_obj.insert("nodes".to_string(), json!(edited_nodes));
                 }
             }
-        }
-        if let Some(n) = body["ascAllocatedCount"].as_i64() {
-            live.character.asc_allocated_count = n as i32;
         }
         // Note: live.location.zone is owned by Rust log_parser (prevents browser syncHud race skipping recentZones/instance updates)
         if let Some(s) = body["zone"].as_str() {
@@ -2850,6 +2866,318 @@ async fn api_send_chat(
             "error": "Focus Path of Exile 2 (not minimized) before running chat command"
         }))
     }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CopyTextBody {
+    #[serde(default)]
+    text: String,
+}
+
+fn sanitize_copy_text(raw: &str) -> Result<String, &'static str> {
+    if raw.chars().count() > 256 {
+        return Err("Text exceeds 256 character limit");
+    }
+    let clean: String = raw
+        .chars()
+        .filter(|&c| !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}'))
+        .collect::<String>()
+        .trim()
+        .to_string();
+    if clean.is_empty() {
+        return Err("Empty text");
+    }
+    Ok(clean)
+}
+
+async fn api_copy_text(Json(body): Json<CopyTextBody>) -> (StatusCode, Json<Value>) {
+    let clean = match sanitize_copy_text(&body.text) {
+        Ok(c) => c,
+        Err(msg) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": msg })),
+            );
+        }
+    };
+
+    let to_copy = clean.clone();
+    let copied_ok = tokio::task::spawn_blocking(move || {
+        for attempt in 0..3 {
+            if win32_bridge::set_clipboard_text(&to_copy) {
+                return true;
+            }
+            if attempt < 2 {
+                std::thread::sleep(Duration::from_millis(12));
+            }
+        }
+        false
+    })
+    .await
+    .unwrap_or(false);
+
+    if !copied_ok {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "ok": false, "error": "Clipboard write failed" })),
+        );
+    }
+
+    (
+        StatusCode::OK,
+        Json(json!({ "ok": true, "copied": clean })),
+    )
+}
+
+async fn api_price_history(State(rt): State<SharedRuntime>) -> Json<Value> {
+    Json(json!({
+        "ok": true,
+        "items": rt.get_price_history()
+    }))
+}
+
+const ART_PROXY_MAX_BYTES: usize = 2 * 1024 * 1024;
+
+static ART_PROXY_CLIENT: once_cell::sync::Lazy<reqwest::Client> =
+    once_cell::sync::Lazy::new(|| {
+        let policy = reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() >= 3 {
+                return attempt.stop();
+            }
+            let u = attempt.url().as_str();
+            if u.starts_with("https://cdn.poe2db.tw/image/")
+                || u.starts_with("https://web.poecdn.com/")
+            {
+                attempt.follow()
+            } else {
+                attempt.error("Blocked cross-origin art redirect")
+            }
+        });
+        reqwest::Client::builder()
+            .timeout(Duration::from_secs(8))
+            .redirect(policy)
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new())
+    });
+
+/// Validates an external art URL against the strict PoE 2 CDN allowlist (zero SSRF).
+fn validate_art_proxy_url(raw: &str) -> Result<(String, &'static str, &'static str), &'static str> {
+    let url = raw.trim();
+    if url.is_empty() || url.len() > 1024 {
+        return Err("Invalid art URL length");
+    }
+    if url
+        .chars()
+        .any(|c| c.is_control() || c.is_whitespace() || matches!(c, '\\' | '@' | '#'))
+    {
+        return Err("Invalid characters in art URL");
+    }
+    let lo = url.to_ascii_lowercase();
+    if url.contains("..")
+        || lo.contains("%2e")
+        || lo.contains("%2f")
+        || lo.contains("%5c")
+        || lo.contains("%00")
+    {
+        return Err("Path traversal blocked in art URL");
+    }
+    let rest = if let Some(r) = url.strip_prefix("https://cdn.poe2db.tw/image/") {
+        r
+    } else if let Some(r) = url.strip_prefix("https://web.poecdn.com/") {
+        r
+    } else {
+        return Err("Art URL host/path is not in allowlist");
+    };
+    let path_only = rest.split('?').next().unwrap_or(rest);
+    if path_only.is_empty() || path_only.contains("//") {
+        return Err("Invalid art path");
+    }
+    let path_lo = path_only.to_ascii_lowercase();
+    let (ext, mime) = if path_lo.ends_with(".webp") {
+        ("webp", "image/webp")
+    } else if path_lo.ends_with(".png") {
+        ("png", "image/png")
+    } else if path_lo.ends_with(".jpg") {
+        ("jpg", "image/jpeg")
+    } else {
+        return Err("Art URL must end with .webp, .png, or .jpg");
+    };
+    Ok((url.to_string(), ext, mime))
+}
+
+fn art_cache_filename(validated_url: &str, ext: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(validated_url.as_bytes());
+    let mut hex = String::with_capacity(32);
+    for b in &digest[..16] {
+        hex.push_str(&format!("{:02x}", b));
+    }
+    format!("{hex}.{ext}")
+}
+
+#[derive(Deserialize)]
+struct ArtProxyQuery {
+    #[serde(default)]
+    url: String,
+}
+
+async fn api_art_proxy(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<ArtProxyQuery>,
+) -> Response {
+    let (validated_url, ext, default_mime) = match validate_art_proxy_url(&q.url) {
+        Ok(v) => v,
+        Err(reason) => {
+            return (
+                StatusCode::BAD_REQUEST,
+                Json(json!({ "ok": false, "error": reason })),
+            )
+                .into_response();
+        }
+    };
+
+    let cache_dir = rt.paths.app_data_dir.join("art-cache");
+    let cache_path = cache_dir.join(art_cache_filename(&validated_url, ext));
+
+    // 1. Instant local disk-cache hit (works 100% offline after first fetch!)
+    let hit_path = cache_path.clone();
+    let cached_bytes = tokio::task::spawn_blocking(move || {
+        let meta = std::fs::metadata(&hit_path).ok()?;
+        if meta.is_file() && meta.len() > 0 && meta.len() <= ART_PROXY_MAX_BYTES as u64 {
+            std::fs::read(&hit_path).ok()
+        } else {
+            None
+        }
+    })
+    .await
+    .ok()
+    .flatten();
+
+    if let Some(bytes) = cached_bytes {
+        return (
+            StatusCode::OK,
+            [
+                (header::CONTENT_TYPE, default_mime),
+                (header::CACHE_CONTROL, "public, max-age=604800"),
+                (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            ],
+            bytes,
+        )
+            .into_response();
+    }
+
+    // 2. Fetch from strictly allowlisted CDN with 8s timeout, Content-Type image/* check, and 2 MiB hard cap
+    let mut resp = match ART_PROXY_CLIENT
+        .get(&validated_url)
+        .header(
+            "User-Agent",
+            concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")),
+        )
+        .header("Accept", "image/webp,image/png,image/jpeg,image/*")
+        .send()
+        .await
+    {
+        Ok(r) => r,
+        Err(e) => {
+            return (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "ok": false, "error": format!("Art fetch failed: {e}") })),
+            )
+                .into_response();
+        }
+    };
+
+    if !resp.status().is_success() {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "ok": false, "error": format!("Art upstream HTTP {}", resp.status().as_u16()) })),
+        )
+            .into_response();
+    }
+
+    let resp_ct = resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if !resp_ct.starts_with("image/") || resp_ct == "image/svg+xml" {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "ok": false, "error": "Upstream response was not a raster image" })),
+        )
+            .into_response();
+    }
+
+    if let Some(cl) = resp.content_length() {
+        if cl == 0 || cl > ART_PROXY_MAX_BYTES as u64 {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(json!({ "ok": false, "error": "Art image exceeds 2 MiB limit" })),
+            )
+                .into_response();
+        }
+    }
+
+    let mut body_bytes: Vec<u8> = Vec::new();
+    while let Ok(Some(chunk)) = resp.chunk().await {
+        if body_bytes.len().saturating_add(chunk.len()) > ART_PROXY_MAX_BYTES {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                Json(json!({ "ok": false, "error": "Art image exceeds 2 MiB limit" })),
+            )
+                .into_response();
+        }
+        body_bytes.extend_from_slice(&chunk);
+    }
+
+    if body_bytes.is_empty() {
+        return (
+            StatusCode::BAD_GATEWAY,
+            Json(json!({ "ok": false, "error": "Empty art response" })),
+        )
+            .into_response();
+    }
+
+    let out_bytes = body_bytes.clone();
+    let save_dir = cache_dir;
+    let save_path = cache_path;
+    let tmp_ext = format!("{ext}.tmp.{}", Utc::now().timestamp_nanos_opt().unwrap_or(0));
+    let _ = tokio::task::spawn_blocking(move || {
+        if std::fs::create_dir_all(&save_dir).is_ok() {
+            let tmp_path = save_path.with_extension(&tmp_ext);
+            if std::fs::write(&tmp_path, &body_bytes).is_ok() {
+                if std::fs::rename(&tmp_path, &save_path).is_err() {
+                    let _ = std::fs::write(&save_path, &body_bytes);
+                    let _ = std::fs::remove_file(&tmp_path);
+                }
+            }
+        }
+    })
+    .await;
+
+    let served_mime: &'static str = match resp_ct.as_str() {
+        "image/webp" => "image/webp",
+        "image/png" => "image/png",
+        "image/jpeg" | "image/jpg" => "image/jpeg",
+        _ => default_mime,
+    };
+
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, served_mime),
+            (header::CACHE_CONTROL, "public, max-age=604800"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+        ],
+        out_bytes,
+    )
+        .into_response()
 }
 
 // =========================================================================
@@ -3233,26 +3561,15 @@ async fn api_calc_compare(
                 let matched = match_item_mods_to_trade2(parsed);
                 let pseudos = build_pseudo_mods_for_item(parsed);
                 let eq_defs = build_equipment_filter_defaults(parsed);
-                let selected: Vec<Trade2SelectedMod> = matched
-                    .iter()
-                    .filter(|m| m.default_checked)
-                    .map(|m| {
-                        if m.bound_is_max {
-                            Trade2SelectedMod {
-                                stat_id: m.stat_id.clone(),
-                                min: None,
-                                max: m.max_relaxed.or(m.max_exact),
-                            }
-                        } else {
-                            Trade2SelectedMod {
-                                stat_id: m.stat_id.clone(),
-                                min: m.min_relaxed.or(m.min_exact),
-                                max: None,
-                            }
-                        }
-                    })
-                    .collect();
-                let q = build_rare_price_check_query(parsed, &selected, None, &league_bg, false);
+                let (selected, eq_filters_opt) =
+                    build_default_price_check_selection(&matched, &pseudos, &eq_defs);
+                let q = build_rare_price_check_query(
+                    parsed,
+                    &selected,
+                    eq_filters_opt.as_ref(),
+                    &league_bg,
+                    false,
+                );
                 (matched, pseudos, eq_defs, q.url, q.filter_count)
             } else {
                 (Vec::new(), Vec::new(), Vec::new(), String::new(), 0)
@@ -3391,6 +3708,77 @@ async fn api_calc_compare(
                 }
                 rt.bump_state_rev();
                 rt.save_live_state(false);
+            }
+
+            // Auto-record session price-check history entry (newest first, max 40)
+            {
+                let (h_name, h_base, h_rarity) = if let Some(ref p) = cmp.parsed_item {
+                    let nm = if !p.title.is_empty() {
+                        p.title.clone()
+                    } else {
+                        p.name.clone()
+                    };
+                    (nm, p.base_name.clone(), p.rarity.clone())
+                } else {
+                    let meta = parse_item_header_meta(&raw_for_price);
+                    (meta.name, meta.base, meta.rarity)
+                };
+                if !h_name.trim().is_empty() || !h_base.trim().is_empty() {
+                    let p_found = price.get("found").and_then(|v| v.as_bool()).unwrap_or(false);
+                    let p_ex = if p_found {
+                        price
+                            .get("exalted")
+                            .or_else(|| price.get("priceExalted"))
+                            .and_then(|v| v.as_f64())
+                            .filter(|v| v.is_finite() && *v > 0.0)
+                    } else {
+                        None
+                    };
+                    let p_disp = if p_found {
+                        price
+                            .get("label")
+                            .and_then(|v| v.as_str())
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(String::from)
+                    } else {
+                        None
+                    };
+                    let p_icon = price
+                        .get("iconUrl")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| s.starts_with("https://"))
+                        .map(String::from);
+                    rt.record_price_history(PriceHistoryEntry {
+                        id: String::new(),
+                        ts_ms: AppRuntime::now_ms(),
+                        name: h_name,
+                        base_name: h_base,
+                        rarity: h_rarity,
+                        slot_name: cmp.best_slot.clone().unwrap_or_default(),
+                        icon_url: p_icon,
+                        verdict: cmp
+                            .best
+                            .as_ref()
+                            .map(|b| b.verdict.clone())
+                            .unwrap_or_default(),
+                        clear_dps_pct: cmp
+                            .best
+                            .as_ref()
+                            .map(|b| b.clear_dps_pct)
+                            .unwrap_or(0.0),
+                        ehp_pct: cmp.best.as_ref().map(|b| b.ehp_pct).unwrap_or(0.0),
+                        fast_ex: p_ex,
+                        fair_ex: p_ex,
+                        high_ex: p_ex,
+                        fair_display: p_disp,
+                        confidence: p_ex.map(|_| "high".to_string()),
+                        fair_tag: None,
+                        trade_url: resolved_trade_url.clone(),
+                        listing_count: 0,
+                    });
+                }
             }
 
             let ok = cmp.error.is_none();
@@ -3632,7 +4020,10 @@ async fn api_calc_craft_preview(
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct CalcTradeUrlBody {
-    parsed_item: PobParsedItemInfo,
+    #[serde(default, alias = "item")]
+    parsed_item: Option<PobParsedItemInfo>,
+    #[serde(default)]
+    raw_text: Option<String>,
     #[serde(default)]
     selected_mods: Vec<Trade2SelectedMod>,
     #[serde(default)]
@@ -3641,6 +4032,102 @@ struct CalcTradeUrlBody {
     include_base_type: bool,
     #[serde(default)]
     league: Option<String>,
+    #[serde(default)]
+    status_mode: Option<String>,
+    #[serde(default)]
+    corrupted: Option<bool>,
+    #[serde(default)]
+    sanctified: Option<bool>,
+    #[serde(default)]
+    ilvl_min: Option<u32>,
+    #[serde(default)]
+    quality_min: Option<u32>,
+    #[serde(default)]
+    any_explicit: Option<bool>,
+}
+
+impl CalcTradeUrlBody {
+    fn price_check_options(&self) -> Trade2PriceCheckOptions {
+        Trade2PriceCheckOptions {
+            status_mode: self.status_mode.clone(),
+            corrupted: self.corrupted,
+            sanctified: self.sanctified,
+            ilvl_min: self.ilvl_min,
+            quality_min: self.quality_min,
+            any_explicit: self.any_explicit,
+        }
+    }
+}
+
+async fn resolve_trade_url_inputs(
+    rt: &SharedRuntime,
+    body: &CalcTradeUrlBody,
+) -> Result<
+    (
+        PobParsedItemInfo,
+        Vec<Trade2SelectedMod>,
+        Option<Trade2EquipmentFilters>,
+        Vec<Trade2MatchedMod>,
+        Vec<Trade2MatchedMod>,
+        Vec<Trade2EquipmentFilterDefault>,
+    ),
+    String,
+> {
+    let parsed = if let Some(ref p) = body.parsed_item {
+        p.clone()
+    } else if let Some(ref raw) = body.raw_text {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            return Err("rawText is empty".to_string());
+        }
+        let pob = rt.pob_engine.clone();
+        let raw_owned = trimmed.to_string();
+        let cmp = tokio::task::spawn_blocking(move || {
+            pob.compare_item(
+                PobItemCompareRequest {
+                    raw_text: raw_owned,
+                    slot_name: None,
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+        })
+        .await
+        .map_err(|e| format!("parse join error: {e}"))?
+        .map_err(|e| format!("item parse error: {e}"))?;
+        cmp.parsed_item
+            .ok_or_else(|| cmp.error.unwrap_or_else(|| "Failed to parse rawText item".to_string()))?
+    } else {
+        return Err("Either parsedItem or rawText is required".to_string());
+    };
+
+    let mut matched = match_item_mods_to_trade2(&parsed);
+    let pseudos = build_pseudo_mods_for_item(&parsed);
+    let eq_defaults = build_equipment_filter_defaults(&parsed);
+    // Align individual ele res defaultChecked with pseudo_total_elemental_resistance rule
+    if pseudos
+        .iter()
+        .any(|p| p.default_checked && p.stat_id == "pseudo.pseudo_total_elemental_resistance")
+    {
+        for m in &mut matched {
+            let lo = m.trade_text.to_ascii_lowercase();
+            if lo.contains("fire resistance")
+                || lo.contains("cold resistance")
+                || lo.contains("lightning resistance")
+                || lo.contains("all elemental resistances")
+            {
+                m.default_checked = false;
+            }
+        }
+    }
+
+    let (selected_mods, eq_filters) = if !body.selected_mods.is_empty() || body.equipment_filters.is_some() || body.parsed_item.is_some() {
+        (body.selected_mods.clone(), body.equipment_filters.clone())
+    } else {
+        build_default_price_check_selection(&matched, &pseudos, &eq_defaults)
+    };
+
+    Ok((parsed, selected_mods, eq_filters, matched, pseudos, eq_defaults))
 }
 
 async fn api_calc_trade_url(
@@ -3649,16 +4136,29 @@ async fn api_calc_trade_url(
 ) -> Json<Value> {
     let league = body
         .league
+        .clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| current_league(&rt));
+    let mut opts = body.price_check_options();
+    let (parsed_item, selected_mods, eq_filters, matched_mods, pseudo_mods, eq_defaults) =
+        match resolve_trade_url_inputs(&rt, &body).await {
+            Ok(v) => v,
+            Err(e) => return Json(json!({ "ok": false, "error": e })),
+        };
+    // Default uncorrupted rawText price-check queries to corrupted=false unless caller explicitly set corrupted
+    if body.parsed_item.is_none() && opts.corrupted.is_none() && !parsed_item.corrupted {
+        opts.corrupted = Some(false);
+    }
+    let include_base_type = body.include_base_type;
 
     let res = tokio::task::spawn_blocking(move || {
-        build_rare_price_check_query(
-            &body.parsed_item,
-            &body.selected_mods,
-            body.equipment_filters.as_ref(),
+        build_rare_price_check_query_with_options(
+            &parsed_item,
+            &selected_mods,
+            eq_filters.as_ref(),
             &league,
-            body.include_base_type,
+            include_base_type,
+            &opts,
         )
     })
     .await;
@@ -3670,7 +4170,10 @@ async fn api_calc_trade_url(
             "queryJson": q.query_json,
             "filterCount": q.filter_count,
             "complexityUsed": q.complexity_used,
-            "tradeApiCategory": q.trade_api_category
+            "tradeApiCategory": q.trade_api_category,
+            "matchedMods": matched_mods,
+            "pseudoMods": pseudo_mods,
+            "equipmentDefaults": eq_defaults
         })),
         Err(e) => Json(json!({ "ok": false, "error": format!("trade url error: {e}") })),
     }
@@ -3684,17 +4187,33 @@ async fn api_calc_trade_listings(
     ensure_price_cache(&rt, false).await;
     let league = body
         .league
+        .clone()
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| current_league(&rt));
     let league_q = league.clone();
+    let opts = body.price_check_options();
+    let (parsed_item, selected_mods, eq_filters, _, _, _) =
+        match resolve_trade_url_inputs(&rt, &body).await {
+            Ok(v) => v,
+            Err(e) => return Json(json!({ "ok": false, "error": e })),
+        };
+    let hist_name = if !parsed_item.title.is_empty() {
+        parsed_item.title.clone()
+    } else {
+        parsed_item.name.clone()
+    };
+    let hist_base = parsed_item.base_name.clone();
+    let hist_rarity = parsed_item.rarity.clone();
+    let include_base_type = body.include_base_type;
 
     let query_res = tokio::task::spawn_blocking(move || {
-        build_rare_price_check_query(
-            &body.parsed_item,
-            &body.selected_mods,
-            body.equipment_filters.as_ref(),
+        build_rare_price_check_query_with_options(
+            &parsed_item,
+            &selected_mods,
+            eq_filters.as_ref(),
             &league_q,
-            body.include_base_type,
+            include_base_type,
+            &opts,
         )
     })
     .await;
@@ -3715,6 +4234,30 @@ async fn api_calc_trade_listings(
         &price_snapshot,
     )
     .await;
+
+    if res.ok && (!hist_name.trim().is_empty() || !hist_base.trim().is_empty()) {
+        let first_icon = res.listings.iter().find_map(|l| l.icon_url.clone());
+        rt.record_price_history(PriceHistoryEntry {
+            id: String::new(),
+            ts_ms: AppRuntime::now_ms(),
+            name: hist_name,
+            base_name: hist_base,
+            rarity: hist_rarity,
+            slot_name: String::new(),
+            icon_url: first_icon,
+            verdict: String::new(),
+            clear_dps_pct: 0.0,
+            ehp_pct: 0.0,
+            fast_ex: res.fast_ex,
+            fair_ex: res.fair_ex,
+            high_ex: res.high_ex,
+            fair_display: res.fair_display.clone().or_else(|| res.median_price_display.clone()),
+            confidence: res.confidence.clone(),
+            fair_tag: res.fair_tag.clone(),
+            trade_url: res.trade_url.clone(),
+            listing_count: res.listings.len(),
+        });
+    }
 
     Json(serde_json::to_value(res).unwrap_or_else(|_| json!({ "ok": false, "error": "serialization error" })))
 }
@@ -3891,6 +4434,8 @@ struct MarketUpgradeRankedItem {
     base_type: String,
     rarity: String,
     slot_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    icon_url: Option<String>,
     price: f64,
     currency: String,
     price_display: String,
@@ -4212,6 +4757,7 @@ fn rank_party_shopper_candidates(
             base_type: cand.base_type.clone(),
             rarity: cand.rarity.clone(),
             slot_name: slot_name.to_string(),
+            icon_url: cand.icon_url.clone(),
             price: cand.price,
             currency: cand.currency.clone(),
             price_display: cand.display.clone(),
@@ -4485,6 +5031,7 @@ fn rank_market_upgrade_candidates(
             base_type: cand.base_type.clone(),
             rarity: cand.rarity.clone(),
             slot_name: ev.slot_name.clone(),
+            icon_url: cand.icon_url.clone(),
             price: cand.price,
             currency: cand.currency.clone(),
             price_display: cand.display.clone(),
@@ -9977,6 +10524,7 @@ mod tests {
                 ilvl: 40,
                 req_level: 41,
                 sockets: 1,
+                icon_url: None,
             },
             Trade2UpgradeCandidate {
                 id: "c_hi_lvl".into(),
@@ -10000,6 +10548,7 @@ mod tests {
                 ilvl: 78,
                 req_level: 62,
                 sockets: 0,
+                icon_url: None,
             },
             Trade2UpgradeCandidate {
                 id: "c_expensive".into(),
@@ -10023,6 +10572,7 @@ mod tests {
                 ilvl: 44,
                 req_level: 38,
                 sockets: 0,
+                icon_url: None,
             },
             Trade2UpgradeCandidate {
                 id: "c_unpriced".into(),
@@ -10046,6 +10596,7 @@ mod tests {
                 ilvl: 44,
                 req_level: 38,
                 sockets: 0,
+                icon_url: None,
             },
         ];
 
@@ -12014,6 +12565,260 @@ mod tests {
         .await;
         assert_eq!(ov_err["ok"], false, "IO error on overrides write must return ok:false");
         assert!(ov_err["error"].as_str().map(|s| !s.is_empty()).unwrap_or(false));
+
+        engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[tokio::test]
+    async fn v800_copy_text_price_history_and_art_proxy_ssrf_guard() {
+        let tmp = std::env::temp_dir().join(format!(
+            "omen-v800-http-test-{}",
+            Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&tmp).expect("mkdir");
+        let engine = crate::pob_engine::PoBEngineHandle::spawn(Some(tmp.join("no-bundle")));
+        let rt: SharedRuntime = std::sync::Arc::new(crate::state::AppRuntime {
+            paths: crate::state::AppPaths {
+                app_data_dir: tmp.clone(),
+                resource_dir: tmp.clone(),
+                poe2_docs_dir: tmp.clone(),
+                build_planner_dir: tmp.clone(),
+                ini_path: tmp.join("ini.ini"),
+                overrides_path: tmp.join("ov.filter"),
+                config_path: tmp.join("config.json"),
+                state_path: tmp.join("state.json"),
+            },
+            client_log: std::sync::RwLock::new(None),
+            config: std::sync::RwLock::new(crate::state::AppConfig::default()),
+            live: std::sync::RwLock::new(crate::state::LiveState::default()),
+            hud: std::sync::RwLock::new(crate::state::HudState::default()),
+            price_cache: std::sync::RwLock::new(crate::state::PriceCache::default()),
+            pending_actions: std::sync::Mutex::new(Vec::new()),
+            browser_clip_queue: std::sync::Mutex::new(Vec::new()),
+            parser_ctx: std::sync::Mutex::new(crate::state::LogParserContext::default()),
+            last_written_sig: std::sync::Mutex::new(String::new()),
+            regex_index: std::sync::atomic::AtomicUsize::new(0),
+            api_port: std::sync::atomic::AtomicU16::new(8765),
+            last_browser_hud_ms: std::sync::atomic::AtomicI64::new(0),
+            popup_item_raw: std::sync::RwLock::new(None),
+            active_whisper: std::sync::RwLock::new(None),
+            whisper_seq: std::sync::atomic::AtomicU64::new(0),
+            ctrl_d_in_flight: std::sync::atomic::AtomicBool::new(false),
+            last_ctrl_d_clip_seq: std::sync::atomic::AtomicU32::new(0),
+            node_names: once_cell::sync::OnceCell::new(),
+            http_client: reqwest::Client::new(),
+            pob_engine: engine.clone(),
+            pob_config: std::sync::RwLock::new(None),
+            tree_atlas_cache: std::sync::RwLock::new(None),
+            last_scanned_skill_group: std::sync::RwLock::new(None),
+            fresh_skill_scan: std::sync::atomic::AtomicBool::new(false),
+            state_rev: std::sync::atomic::AtomicU64::new(0),
+            sweep_seq: std::sync::atomic::AtomicU64::new(0),
+            sweep_last_event: std::sync::Mutex::new(None),
+            sweep_recalc_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_last_capture_ms: std::sync::atomic::AtomicU64::new(0),
+            clipboard_pob_candidate: std::sync::Mutex::new(None),
+            whisper_queue: std::sync::Mutex::new(Vec::new()),
+            active_league_cache: std::sync::RwLock::new(Some("Conquerors of Wraeclast".into())),
+            oauth_pending_login: std::sync::Mutex::new(None),
+            pob_watcher: std::sync::Mutex::new(
+                crate::pob_watcher::PobWatcherState::new_custom_only(),
+            ),
+            clip_hash_reset_pending: std::sync::atomic::AtomicBool::new(false),
+            sweep_ring_toggle: std::sync::atomic::AtomicBool::new(false),
+            last_scanned_skill_sockets: std::sync::atomic::AtomicU32::new(0),
+            session_ledger: std::sync::RwLock::new(crate::roi_tracker::SessionLedger::default()),
+            active_guide: std::sync::RwLock::new(None),
+            macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+            macro_cooldowns: std::sync::Mutex::new(chat_macros::MacroCooldownTracker::new()),
+            last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
+            sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
+            sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let router = build_router(rt.clone());
+
+        use axum::body::Body;
+        use axum::http::Request;
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+
+        // 1. POST /api/copy-text: strips \r/\n/control chars, rejects empty and > 256 chars with 400,
+        //    and returns either 200 { ok: true, copied } (interactive desktop) or 500 { ok: false } (headless WinStation).
+        assert_eq!(
+            sanitize_copy_text("  ~b/o 15 exalted\r\n\x07 "),
+            Ok("~b/o 15 exalted".to_string())
+        );
+        let ok_req = Request::builder()
+            .method(Method::POST)
+            .uri("/api/copy-text")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "text": "  ~b/o 15 exalted\r\n\x07 " }).to_string()))
+            .unwrap();
+        let ok_resp = router.clone().oneshot(ok_req).await.unwrap();
+        let ok_status = ok_resp.status();
+        let ok_body: Value = serde_json::from_slice(
+            &ok_resp.into_body().collect().await.unwrap().to_bytes(),
+        )
+        .unwrap();
+        if ok_status == StatusCode::OK {
+            assert_eq!(ok_body["ok"], true);
+            assert_eq!(ok_body["copied"], "~b/o 15 exalted");
+        } else {
+            assert_eq!(ok_status, StatusCode::INTERNAL_SERVER_ERROR);
+            assert_eq!(ok_body["ok"], false);
+            assert_eq!(ok_body["error"], "Clipboard write failed");
+        }
+
+        let empty_req = Request::builder()
+            .method(Method::POST)
+            .uri("/api/copy-text")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "text": "  \r\n  " }).to_string()))
+            .unwrap();
+        let empty_resp = router.clone().oneshot(empty_req).await.unwrap();
+        assert_eq!(empty_resp.status(), StatusCode::BAD_REQUEST);
+
+        let long_req = Request::builder()
+            .method(Method::POST)
+            .uri("/api/copy-text")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(json!({ "text": "a".repeat(257) }).to_string()))
+            .unwrap();
+        let long_resp = router.clone().oneshot(long_req).await.unwrap();
+        assert_eq!(long_resp.status(), StatusCode::BAD_REQUEST);
+
+        // 2. GET /api/price-history: newest-first, merges compare + price check, caps at 40 entries
+        rt.record_price_history(PriceHistoryEntry {
+            id: "cmp-1".into(),
+            ts_ms: 1000,
+            name: "Doom Siege".into(),
+            base_name: "Bombard Crossbow".into(),
+            rarity: "RARE".into(),
+            slot_name: "Weapon 1".into(),
+            verdict: "UPGRADE".into(),
+            clear_dps_pct: 14.2,
+            ehp_pct: 2.1,
+            trade_url: "https://www.pathofexile.com/trade2/search/poe2/test".into(),
+            ..Default::default()
+        });
+        rt.record_price_history(PriceHistoryEntry {
+            id: "pc-1".into(),
+            ts_ms: 2000,
+            name: "Doom Siege".into(),
+            base_name: "Bombard Crossbow".into(),
+            rarity: "RARE".into(),
+            fast_ex: Some(12.0),
+            fair_ex: Some(15.0),
+            high_ex: Some(20.0),
+            fair_display: Some("15 ex".into()),
+            confidence: Some("high".into()),
+            fair_tag: Some("~b/o 15 exalted".into()),
+            listing_count: 8,
+            ..Default::default()
+        });
+        let ph1 = call_json(&router, Method::GET, "/api/price-history", None).await;
+        assert_eq!(ph1["ok"], true);
+        let items = ph1["items"].as_array().unwrap();
+        assert_eq!(items.len(), 1, "Same item compare + price check must merge cleanly");
+        assert_eq!(items[0]["verdict"], "UPGRADE");
+        assert_eq!(items[0]["fairEx"], 15.0);
+        assert_eq!(items[0]["fairTag"], "~b/o 15 exalted");
+        assert_eq!(items[0]["listingCount"], 8);
+
+        for i in 0..45 {
+            rt.record_price_history(PriceHistoryEntry {
+                id: format!("item-{i}"),
+                ts_ms: 3000 + i as i64,
+                name: format!("Item {i}"),
+                base_name: "Sapphire Ring".into(),
+                rarity: "RARE".into(),
+                ..Default::default()
+            });
+        }
+        let ph_cap = call_json(&router, Method::GET, "/api/price-history", None).await;
+        let cap_items = ph_cap["items"].as_array().unwrap();
+        assert_eq!(cap_items.len(), 40, "Price history must cap strictly at 40 entries");
+        assert_eq!(cap_items[0]["name"], "Item 44", "Price history must be newest-first");
+
+        // 3. GET /api/art/proxy: strict SSRF allowlist rejection (ALL disallowed URLs -> 400!)
+        for bad_url in [
+            "http://127.0.0.1/x.png",
+            "http://localhost:8765/api/state.png",
+            "https://evil.com/x.png",
+            "https://web.poecdn.com@evil.com/x.png",
+            "https://web.poecdn.com/../secret.png",
+            "https://web.poecdn.com/gen/item.svg",
+            "https://cdn.poe2db.tw/other/x.png",
+            "https://cdn.poe2db.tw/image/item.webp%00.txt",
+            "",
+        ] {
+            let uri = format!("/api/art/proxy?url={}", urlencoding::encode(bad_url));
+            let req = Request::builder()
+                .method(Method::GET)
+                .uri(&uri)
+                .body(Body::empty())
+                .unwrap();
+            let resp = router.clone().oneshot(req).await.unwrap();
+            assert_eq!(
+                resp.status(),
+                StatusCode::BAD_REQUEST,
+                "SSRF guard MUST reject disallowed art URL: {bad_url}"
+            );
+        }
+
+        // Valid allowlisted URL served instantaneously from local disk cache with 7-day Cache-Control!
+        let valid_url = "https://web.poecdn.com/gen/image/test_crossbow.png?v=1";
+        let (v_url, ext, _) = validate_art_proxy_url(valid_url).expect("valid allowlisted URL");
+        let cache_dir = rt.paths.app_data_dir.join("art-cache");
+        std::fs::create_dir_all(&cache_dir).unwrap();
+        let fake_png = b"\x89PNG\r\n\x1a\nFAKEPNGDATA";
+        std::fs::write(cache_dir.join(art_cache_filename(&v_url, ext)), fake_png).unwrap();
+
+        let hit_req = Request::builder()
+            .method(Method::GET)
+            .uri(&format!("/api/art/proxy?url={}", urlencoding::encode(valid_url)))
+            .body(Body::empty())
+            .unwrap();
+        let hit_resp = router.clone().oneshot(hit_req).await.unwrap();
+        assert_eq!(hit_resp.status(), StatusCode::OK);
+        assert_eq!(
+            hit_resp.headers().get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()),
+            Some("image/png")
+        );
+        assert_eq!(
+            hit_resp.headers().get(header::CACHE_CONTROL).and_then(|v| v.to_str().ok()),
+            Some("public, max-age=604800")
+        );
+        let served = hit_resp.into_body().collect().await.unwrap().to_bytes();
+        assert_eq!(&served[..], fake_png);
+
+        // 4. POST /api/trade2/price-check-query alias works identically to /api/calc/trade-url (no 404!)
+        let pcq = call_json(
+            &router,
+            Method::POST,
+            "/api/trade2/price-check-query",
+            Some(json!({
+                "parsedItem": {
+                    "name": "Storm Band",
+                    "title": "Storm Band",
+                    "baseName": "Sapphire Ring",
+                    "rarity": "RARE",
+                    "itemType": "Ring",
+                    "itemLevel": 80
+                },
+                "selectedMods": [],
+                "statusMode": "securable",
+                "corrupted": false
+            })),
+        )
+        .await;
+        assert_eq!(pcq["ok"], true);
+        assert_eq!(pcq["queryJson"]["query"]["status"]["option"], "securable");
+        assert_eq!(
+            pcq["queryJson"]["query"]["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+            "false"
+        );
 
         engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

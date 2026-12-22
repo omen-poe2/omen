@@ -297,7 +297,13 @@ pub struct PobOutputMetrics {
 
     pub life: i64,
     pub energy_shield: i64,
+    #[serde(default)]
+    pub ward: i64,
     pub mana: i64,
+    #[serde(default)]
+    pub mana_unreserved: i64,
+    #[serde(default, rename = "hasMoM")]
+    pub has_mom: bool,
     pub spirit: i64,
     pub spirit_unreserved: i64,
 
@@ -607,6 +613,10 @@ pub struct PobSlotDelta {
     #[serde(default)]
     pub has_spirit_blocker: bool,
     #[serde(default)]
+    pub has_mana_blocker: bool,
+    #[serde(default)]
+    pub drops_max_hit: bool,
+    #[serde(default)]
     pub breaks_resist_cap: bool,
     #[serde(default)]
     pub unequips_offhand: bool,
@@ -622,6 +632,8 @@ pub struct PobSlotDelta {
     pub after_metrics: PobOutputMetrics,
 }
 
+pub type PobItemSwapDelta = PobSlotDelta;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PobFairSocketCompare {
@@ -632,8 +644,18 @@ pub struct PobFairSocketCompare {
     pub simulated_quality: u32,
     #[serde(default)]
     pub added_quality: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_anoint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub copied_catalyst: Option<String>,
+    #[serde(default)]
+    pub simulated_catalyst_quality: u32,
+    #[serde(default)]
+    pub replaced_pre_socketed: bool,
     pub delta: PobSlotDelta,
 }
+
+pub type PobFairCompareResult = PobFairSocketCompare;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -648,6 +670,8 @@ pub struct PobItemCompareResult {
     pub best: Option<PobSlotDelta>,
     #[serde(default)]
     pub fair_compare: Option<PobFairSocketCompare>,
+    #[serde(default)]
+    pub fair_compare_by_slot: BTreeMap<String, PobFairSocketCompare>,
     #[serde(default)]
     pub all_slots: Vec<PobSlotDelta>,
     #[serde(default)]
@@ -722,6 +746,8 @@ pub struct PobImportResult {
     pub variant_overrides: BTreeMap<String, u32>,
     #[serde(default)]
     pub equipped_gear_raw: BTreeMap<String, String>,
+    #[serde(default)]
+    pub equipped_gear_icons: BTreeMap<String, String>,
     #[serde(default)]
     pub skills: Vec<PobImportedSkillGroup>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

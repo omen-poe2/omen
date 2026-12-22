@@ -592,6 +592,23 @@ pub struct Trade2SelectedMod {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+pub struct Trade2PriceCheckOptions {
+    #[serde(default)]
+    pub status_mode: Option<String>,
+    #[serde(default)]
+    pub corrupted: Option<bool>,
+    #[serde(default)]
+    pub sanctified: Option<bool>,
+    #[serde(default)]
+    pub ilvl_min: Option<u32>,
+    #[serde(default)]
+    pub quality_min: Option<u32>,
+    #[serde(default)]
+    pub any_explicit: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Trade2QueryOptions {
     #[serde(default)]
     pub max_level: Option<u32>,
@@ -782,7 +799,11 @@ fn should_prefer_local(parsed: &PobParsedItemInfo, mod_line: &str) -> bool {
             return true;
         }
         // Martial weapons use local Attack Speed, Accuracy, Crit Chance, Phys%/Flat
+        // (NEVER force local on leech mods like "Leeches #% of Physical Damage as Mana/Life"!)
         if parsed.weapon.is_some() {
+            if lo.contains("leech") {
+                return false;
+            }
             return lo.contains("physical damage")
                 || lo.contains("adds ")
                 || lo.contains("attack speed")
@@ -791,11 +812,19 @@ fn should_prefer_local(parsed: &PobParsedItemInfo, mod_line: &str) -> bool {
         }
     }
     if parsed.armour.is_some() {
+        // Energy Shield Recharge, Leech, and Armour Break are global, never local!
+        if lo.contains("recharge") || lo.contains("leech") || lo.contains("armour break") {
+            return false;
+        }
+        // Local Block Chance applies ONLY to Shields & Bucklers (never Body/Boots/Helmet/Gloves/Focus/Amulet!)
+        if lo.contains("block chance") {
+            return parsed.item_type.eq_ignore_ascii_case("Shield")
+                || parsed.item_type.eq_ignore_ascii_case("Buckler");
+        }
         return lo.contains("armour")
             || lo.contains("evasion")
             || lo.contains("energy shield")
-            || lo.contains("runic ward")
-            || lo.contains("block chance");
+            || lo.contains("runic ward");
     }
     false
 }
@@ -809,9 +838,16 @@ fn item_qualifier_hint(parsed: &PobParsedItemInfo) -> Option<&'static str> {
     }
 }
 
-fn is_high_value_default_mod(mod_line: &str, category: &str) -> bool {
-    if category == "rune" || category == "enchant" {
+fn is_high_value_default_mod(mod_line: &str, category: &str, value: Option<f64>) -> bool {
+    if category.eq_ignore_ascii_case("rune") {
         return false;
+    }
+    if category.eq_ignore_ascii_case("enchant") {
+        // Amulet anoint enchant ("Allocates <Notable>") is high-value and searchable!
+        return mod_line
+            .trim_start()
+            .to_ascii_lowercase()
+            .starts_with("allocates ");
     }
     let lo = mod_line.to_ascii_lowercase();
     if lo.contains("light radius")
@@ -819,36 +855,377 @@ fn is_high_value_default_mod(mod_line: &str, category: &str) -> bool {
         || lo.contains("thorns")
         || lo.contains("attribute requirements")
         || lo.contains("life regeneration")
+        || lo.contains("armour break")
     {
         return false;
     }
-    lo.contains("maximum life")
-        || lo.contains("energy shield")
-        || lo.contains("runic ward")
-        || lo.contains("resistance")
+    // Exclude low-value Allies in your Presence accuracy/regen/stun junk
+    if lo.contains("allies in your presence")
+        && (lo.contains("accuracy")
+            || lo.contains("regenerate")
+            || lo.contains("regen")
+            || lo.contains("light radius")
+            || lo.contains("stun"))
+    {
+        return false;
+    }
+    // Exclude low-roll trash thresholds
+    if lo.contains("to maximum life") && !lo.contains('%') {
+        return value.map(|v| v >= 35.0).unwrap_or(true);
+    }
+    if (lo.contains("to fire resistance")
+        || lo.contains("to cold resistance")
+        || lo.contains("to lightning resistance"))
+        && !lo.contains(" and ")
+        && !lo.contains("all elemental")
+    {
+        return value.map(|v| v >= 20.0).unwrap_or(true);
+    }
+    if lo.contains("to chaos resistance") && !lo.contains(" and ") {
+        return value.map(|v| v >= 12.0).unwrap_or(true);
+    }
+    if lo.contains('%')
+        && (lo.contains("evasion") || lo.contains("armour") || lo.contains("energy shield"))
+        && !lo.contains("recharge")
+        && !lo.contains("damage")
+    {
+        return value.map(|v| v >= 25.0).unwrap_or(true);
+    }
+    if lo.contains("leech") {
+        if lo.contains("increased amount of") {
+            return value.map(|v| v >= 20.0).unwrap_or(false);
+        }
+        return value.map(|v| v >= 4.0).unwrap_or(false);
+    }
+
+    // High-value PoE 2 1.0 mods
+    if lo.contains("level of")
         || lo.contains("movement speed")
-        || lo.contains("attack speed")
-        || lo.contains("skill speed")
-        || lo.contains("cast speed")
-        || lo.contains("spell damage")
-        || lo.contains("as extra ")
-        || lo.contains("physical damage")
-        || lo.contains("adds ")
-        || lo.contains("level of all")
-        || lo.contains("critical")
-        || lo.contains("spirit")
-        || lo.contains("evasion")
-        || lo.contains("armour")
-        || lo.contains("deflect")
-        || lo.contains("leech")
         || lo.contains("charm slot")
         || lo.contains("additional arrow")
+        || lo.contains("additional projectile")
         || lo.contains("additional bolt")
         || lo.contains("cooldown use")
         || lo.contains("additional curse")
-        || lo.contains("all attributes")
+        || lo.contains("maximum summoned")
+        || lo.contains("more spell")
+        || lo.contains("as extra ")
+        || lo.contains("adds ")
+        || lo.contains("critical")
+        || lo.contains("deflect")
+        || lo.contains("runic ward")
+    {
+        return true;
+    }
+    if lo.contains("rarity of items found") {
+        return value.map(|v| v >= 10.0).unwrap_or(true);
+    }
+    if lo.contains("maximum life") {
+        return true;
+    }
+    if lo.contains("maximum mana") {
+        return if lo.contains('%') {
+            value.map(|v| v >= 5.0).unwrap_or(true)
+        } else {
+            value.map(|v| v >= 35.0).unwrap_or(true)
+        };
+    }
+    if lo.contains("mana regeneration") {
+        return value.map(|v| v >= 20.0).unwrap_or(true);
+    }
+    if lo.contains("spirit") {
+        return value.map(|v| v >= 10.0).unwrap_or(true);
+    }
+    if lo.contains("resistance") {
+        return true;
+    }
+    if lo.contains("attack speed") || lo.contains("skill speed") || lo.contains("cast speed") {
+        return value.map(|v| v >= 5.0).unwrap_or(true);
+    }
+    if lo.contains("block chance") {
+        return value.map(|v| v >= 10.0).unwrap_or(true);
+    }
+    if lo.contains("cooldown recovery rate") || lo.contains("area of effect") {
+        return value.map(|v| v >= 10.0).unwrap_or(true);
+    }
+    if lo.contains("ailment") && (lo.contains("magnitude") || lo.contains("faster")) {
+        return value.map(|v| v >= 10.0).unwrap_or(true);
+    }
+    if lo.contains("energy shield") {
+        return if lo.contains("recharge") {
+            value.map(|v| v >= 20.0).unwrap_or(true)
+        } else {
+            value.map(|v| v >= 15.0).unwrap_or(true)
+        };
+    }
+    if lo.contains("evasion") || lo.contains("armour") {
+        return value.map(|v| v >= 25.0).unwrap_or(true);
+    }
+    if lo.contains("physical damage") {
+        return value.map(|v| v >= 20.0).unwrap_or(true);
+    }
+    if lo.contains("damage")
+        && (lo.contains("fire")
+            || lo.contains("cold")
+            || lo.contains("lightning")
+            || lo.contains("chaos")
+            || lo.contains("elemental")
+            || lo.contains("projectile")
+            || lo.contains("melee")
+            || lo.contains("attack")
+            || lo.contains("spell")
+            || lo.contains("totem")
+            || lo.contains("area")
+            || lo.contains("minion"))
+    {
+        return value.map(|v| v >= 20.0).unwrap_or(false);
+    }
+    if lo.contains("all attributes") {
+        return value.map(|v| v >= 8.0).unwrap_or(true);
+    }
+    if !lo.contains("per ")
+        && (lo.contains("to strength")
+            || lo.contains("to dexterity")
+            || lo.contains("to intelligence")
+            || lo.contains("and strength")
+            || lo.contains("and dexterity")
+            || lo.contains("and intelligence"))
+    {
+        return value.map(|v| v >= 18.0).unwrap_or(false);
+    }
+    lo.contains("allies in your presence") || lo.contains("minion")
+}
+
+fn compute_mod_bounds(
+    raw_val: Option<f64>,
+    inverted: bool,
+    trade_text: &str,
+    raw_line: &str,
+) -> (
+    Option<f64>,
+    bool,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
+    Option<f64>,
+) {
+    match (raw_val, inverted) {
+        (None, inv) => (None, inv, None, None, None, None),
+        (Some(v), true) => {
+            // Inverse stat (e.g. `20% reduced Attribute Requirements` -> `#% increased ...` with `max: -20`, relaxed `-17`, C4!)
+            let neg = -v;
+            let exact = (neg * 10.0).ceil() / 10.0;
+            let is_int = (v - v.round()).abs() < 1e-6;
+            let relaxed = if v > 0.0 && v < 10.0 && !is_int {
+                let r = ((v * 0.85) * 10.0).floor() / 10.0;
+                if r > 0.0 {
+                    -r
+                } else {
+                    exact
+                }
+            } else if v > 0.0 {
+                -((v * 0.85).floor().max(1.0))
+            } else {
+                exact
+            };
+            (Some(neg), true, None, None, Some(exact), Some(relaxed))
+        }
+        (Some(v), false) => {
+            let exact = (v * 10.0).floor() / 10.0;
+            let text_lo = format!("{} {}", trade_text, raw_line).to_ascii_lowercase();
+            let is_int = (v - v.round()).abs() < 1e-6;
+
+            let relaxed = if text_lo.contains("movement speed") && !text_lo.contains("penalty") {
+                if v >= 35.0 {
+                    35.0
+                } else if v >= 30.0 {
+                    30.0
+                } else if v >= 25.0 {
+                    25.0
+                } else if v >= 20.0 {
+                    20.0
+                } else if v > 0.0 {
+                    (v * 0.85).floor().max(1.0)
+                } else {
+                    exact
+                }
+            } else {
+                let is_explicit_chase = text_lo.contains("level of")
+                    || text_lo.contains("additional arrow")
+                    || text_lo.contains("additional projectile")
+                    || text_lo.contains("additional bolt")
+                    || text_lo.contains("additional curse")
+                    || text_lo.contains("charm slot")
+                    || text_lo.contains("maximum summoned")
+                    || text_lo.contains("cooldown use")
+                    || text_lo.contains("sockets");
+                let is_small_discrete_chase = is_int
+                    && (1.0..=6.0).contains(&v)
+                    && (is_explicit_chase
+                        || text_lo.contains("additional")
+                        || text_lo.contains("maximum")
+                        || text_lo.contains("spirit")
+                        || text_lo.contains("socket"));
+                if (is_int && (1.0..=10.0).contains(&v) && is_explicit_chase)
+                    || is_small_discrete_chase
+                {
+                    v.round()
+                } else if v > 0.0 && v < 10.0 && !is_int {
+                    let r = ((v * 0.85) * 10.0).floor() / 10.0;
+                    if r > 0.0 {
+                        r
+                    } else {
+                        exact
+                    }
+                } else if v > 0.0 {
+                    (v * 0.85).floor().max(1.0)
+                } else if v < 0.0 {
+                    // Negative stat (e.g. `-10% to all Elemental Resistances`): relax 15% worse -> `-12` (C4!)
+                    (v * 1.15).floor()
+                } else {
+                    0.0
+                }
+            };
+            (Some(v), false, Some(exact), Some(relaxed), None, None)
+        }
+    }
+}
+
+fn is_elemental_resist_mod(m: &Trade2MatchedMod) -> bool {
+    if m.category.eq_ignore_ascii_case("rune") || m.category.eq_ignore_ascii_case("enchant") {
+        return false;
+    }
+    let lo = m.trade_text.to_ascii_lowercase();
+    if lo.contains("chaos resistance") && !lo.contains(" and ") {
+        return false;
+    }
+    lo.contains("to fire resistance")
+        || lo.contains("to cold resistance")
+        || lo.contains("to lightning resistance")
+        || lo.contains("to all elemental resistances")
+        || ((lo.contains("fire") || lo.contains("cold") || lo.contains("lightning"))
+            && lo.contains(" and ")
+            && lo.contains("resistance"))
+}
+
+fn default_mod_priority(m: &Trade2MatchedMod) -> i32 {
+    let lo = format!("{} {}", m.trade_text, m.raw_line).to_ascii_lowercase();
+    if lo.contains("level of") {
+        return 100;
+    }
+    if lo.contains("additional arrow")
+        || lo.contains("additional projectile")
+        || lo.contains("additional bolt")
+        || lo.contains("additional curse")
+        || lo.contains("charm slot")
+        || lo.contains("cooldown use")
+        || lo.contains("maximum summoned")
+        || (m.category.eq_ignore_ascii_case("enchant") && lo.contains("allocates "))
+    {
+        return 95;
+    }
+    if (lo.contains("movement speed") && !lo.contains("penalty"))
+        || lo.contains("more spell")
+        || lo.contains("spirit")
+    {
+        return 90;
+    }
+    if lo.contains("attack speed")
+        || lo.contains("cast speed")
+        || lo.contains("skill speed")
+        || lo.contains("as extra ")
+        || lo.contains("adds ")
+        || (lo.contains("physical damage") && m.is_local)
+    {
+        return 85;
+    }
+    if lo.contains("critical") || lo.contains("rarity of items found") {
+        return 80;
+    }
+    if lo.contains("maximum life")
+        || lo.contains("energy shield")
+        || lo.contains("runic ward")
+        || lo.contains("chaos resistance")
+    {
+        return 75;
+    }
+    if lo.contains("maximum mana")
+        || lo.contains("mana regeneration")
+        || lo.contains("spell damage")
+        || lo.contains("damage")
         || lo.contains("allies in your presence")
         || lo.contains("minion")
+    {
+        return 70;
+    }
+    if lo.contains("resistance")
+        || lo.contains("block chance")
+        || lo.contains("deflect")
+        || lo.contains("leech")
+    {
+        return 65;
+    }
+    if lo.contains("evasion")
+        || lo.contains("armour")
+        || lo.contains("cooldown recovery")
+        || lo.contains("area of effect")
+        || lo.contains("ailment")
+    {
+        return 60;
+    }
+    if lo.contains("all attributes")
+        || lo.contains("strength")
+        || lo.contains("dexterity")
+        || lo.contains("intelligence")
+    {
+        return 55;
+    }
+    50
+}
+
+static PSEUDO_RES_SINGLE_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+(fire|cold|lightning|chaos)\s+resistance$").unwrap()
+});
+static PSEUDO_RES_DUAL_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+(fire|cold|lightning|chaos)\s+and\s+(fire|cold|lightning|chaos)\s+resistances?$").unwrap()
+});
+static PSEUDO_RES_ALL_ELE_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+all\s+elemental\s+resistances$").unwrap()
+});
+
+fn count_item_ele_res_totals(parsed: &PobParsedItemInfo) -> (usize, f64) {
+    let mut ele_res = 0.0_f64;
+    let mut ele_res_sources = 0usize;
+    for ml in &parsed.mod_lines {
+        if ml.category.eq_ignore_ascii_case("rune") || ml.category.eq_ignore_ascii_case("enchant") {
+            continue;
+        }
+        let clean = ATTACHED_RANGE_RE.replace_all(ml.line.trim(), "$1");
+        let line = clean.trim();
+        if let Some(c) = PSEUDO_RES_ALL_ELE_RE.captures(line) {
+            if let Ok(v) = c[1].parse::<f64>() {
+                ele_res += v * 3.0;
+                ele_res_sources += 3;
+            }
+        } else if let Some(c) = PSEUDO_RES_DUAL_RE.captures(line) {
+            if let Ok(v) = c[1].parse::<f64>() {
+                for g in [&c[2], &c[3]] {
+                    if !g.eq_ignore_ascii_case("chaos") {
+                        ele_res += v;
+                        ele_res_sources += 1;
+                    }
+                }
+            }
+        } else if let Some(c) = PSEUDO_RES_SINGLE_RE.captures(line) {
+            if let Ok(v) = c[1].parse::<f64>() {
+                if !c[2].eq_ignore_ascii_case("chaos") {
+                    ele_res += v;
+                    ele_res_sources += 1;
+                }
+            }
+        }
+    }
+    (ele_res_sources, ele_res)
 }
 
 /// Placeholder-aligned scalar extractor (C2 fix!):
@@ -964,10 +1341,15 @@ pub fn is_invalid_1_0_explicit_mod_for_category(trade_api_category: &str, stat_i
 
 /// Exiled Exchange 2-style Mod Matcher: maps every PoB2-parsed item mod line
 /// against the full 9,497-entry official PoE 2 `trade2_stats.json` catalog!
+/// Sums duplicate Trade 2 `stat_id`s (e.g. Pure + Hybrid Physical Damage), preserves exact
+/// discrete chase integers & Movement Speed breakpoints, and guards against over-constraining
+/// rare searches (swapping 2+ elemental resists to `pseudo_total_elemental_resistance` & capping
+/// auto-checked mods to the top 5 highest-priority stats).
 pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2MatchedMod> {
     let catalog = Trade2StatCatalog::global();
-    let mut out = Vec::new();
-    let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut out: Vec<Trade2MatchedMod> = Vec::new();
+    let mut seen_idx: HashMap<String, usize> = HashMap::new();
+    let mut raw_totals: Vec<Option<f64>> = Vec::new();
     let item_qual = item_qualifier_hint(parsed);
     let trade_cat = item_type_to_trade_category(&parsed.item_type, &parsed.sub_type);
     let trade_cat_opt = (!trade_cat.is_empty()).then_some(trade_cat);
@@ -990,38 +1372,45 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
             item_qual,
             trade_cat_opt,
         ) {
-            if !seen_ids.insert(entry.id.clone()) {
+            let raw_val =
+                extract_mod_scalar_value_for_entry(&ml.line, &entry.text, &entry.fixed_nums);
+            if let Some(&idx) = seen_idx.get(&entry.id) {
+                // Accumulate Pure + Hybrid mods mapping to the same Trade 2 stat_id!
+                if let Some(add_v) = raw_val {
+                    let prev_signed = raw_totals[idx].unwrap_or(0.0);
+                    let add_signed = if inverted == out[idx].inverted {
+                        add_v
+                    } else {
+                        -add_v
+                    };
+                    let summed = prev_signed + add_signed;
+                    raw_totals[idx] = Some(summed);
+                    let (value, bound_is_max, min_exact, min_relaxed, max_exact, max_relaxed) =
+                        compute_mod_bounds(
+                            Some(summed),
+                            out[idx].inverted,
+                            &out[idx].trade_text,
+                            &out[idx].raw_line,
+                        );
+                    out[idx].value = value;
+                    out[idx].bound_is_max = bound_is_max;
+                    out[idx].min_exact = min_exact;
+                    out[idx].min_relaxed = min_relaxed;
+                    out[idx].max_exact = max_exact;
+                    out[idx].max_relaxed = max_relaxed;
+                    out[idx].raw_line = format!("{} + {}", out[idx].raw_line, ml.line);
+                    out[idx].default_checked = out[idx].default_checked
+                        || is_high_value_default_mod(&ml.line, effective_cat, Some(summed));
+                }
                 continue;
             }
-            let raw_val = extract_mod_scalar_value_for_entry(&ml.line, &entry.text, &entry.fixed_nums);
-            let (value, bound_is_max, min_exact, min_relaxed, max_exact, max_relaxed) =
-                match (raw_val, inverted) {
-                    (None, inv) => (None, inv, None, None, None, None),
-                    (Some(v), true) => {
-                        // Inverse stat (e.g. `20% reduced Attribute Requirements` -> `#% increased ...` with `max: -20`, relaxed `-17`, C4!)
-                        let neg = -v;
-                        let exact = (neg * 10.0).ceil() / 10.0;
-                        let relaxed = if v > 0.0 {
-                            -((v * 0.85).floor())
-                        } else {
-                            exact
-                        };
-                        (Some(neg), true, None, None, Some(exact), Some(relaxed))
-                    }
-                    (Some(v), false) => {
-                        let exact = (v * 10.0).floor() / 10.0;
-                        let relaxed = if v > 0.0 {
-                            (v * 0.85).floor()
-                        } else if v < 0.0 {
-                            // Negative stat (e.g. `-10% to all Elemental Resistances`): relax 15% worse -> `-12` (C4!)
-                            (v * 1.15).floor()
-                        } else {
-                            0.0
-                        };
-                        (Some(v), false, Some(exact), Some(relaxed), None, None)
-                    }
-                };
 
+            let (value, bound_is_max, min_exact, min_relaxed, max_exact, max_relaxed) =
+                compute_mod_bounds(raw_val, inverted, &entry.text, &ml.line);
+
+            let idx = out.len();
+            seen_idx.insert(entry.id.clone(), idx);
+            raw_totals.push(raw_val);
             out.push(Trade2MatchedMod {
                 stat_id: entry.id.clone(),
                 trade_text: entry.text.clone(),
@@ -1035,11 +1424,45 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
                 min_relaxed,
                 max_exact,
                 max_relaxed,
-                default_checked: is_high_value_default_mod(&ml.line, effective_cat),
+                default_checked: is_high_value_default_mod(&ml.line, effective_cat, raw_val),
                 mutated: ml.mutated,
             });
         }
     }
+
+    // Over-constraint guard:
+    // 1. If the item has >= 2 elemental resist sources (>= 20% total), defer to
+    //    `pseudo.pseudo_total_elemental_resistance` instead of checking 2-3 individual resist AND lines.
+    let (ele_sources, ele_total) = count_item_ele_res_totals(parsed);
+    let pseudo_ele_valid = catalog.valid_ids.is_empty()
+        || catalog.is_valid_stat_id("pseudo.pseudo_total_elemental_resistance");
+    let use_pseudo_ele_res = ele_sources >= 2 && ele_total >= 20.0 && pseudo_ele_valid;
+    if use_pseudo_ele_res {
+        for m in &mut out {
+            if m.default_checked && is_elemental_resist_mod(m) {
+                m.default_checked = false;
+            }
+        }
+    }
+
+    // 2. Cap auto-checked mods to the top 5 highest-priority stats total (leaving 1 slot if pseudo ele res is active).
+    let max_matched_checked = if use_pseudo_ele_res { 4 } else { 5 };
+    let mut checked_indices: Vec<usize> = out
+        .iter()
+        .enumerate()
+        .filter_map(|(i, m)| m.default_checked.then_some(i))
+        .collect();
+    if checked_indices.len() > max_matched_checked {
+        checked_indices.sort_by(|&a, &b| {
+            default_mod_priority(&out[b])
+                .cmp(&default_mod_priority(&out[a]))
+                .then_with(|| a.cmp(&b))
+        });
+        for &drop_idx in &checked_indices[max_matched_checked..] {
+            out[drop_idx].default_checked = false;
+        }
+    }
+
     out
 }
 
@@ -2460,13 +2883,50 @@ pub fn build_equipment_filter_defaults(parsed: &PobParsedItemInfo) -> Vec<Trade2
 
     if parsed.sockets >= 2 {
         let v = parsed.sockets as f64;
+        let is_two_socket_base = matches!(
+            parsed.item_type.as_str(),
+            "Body Armour"
+                | "Crossbow"
+                | "Bow"
+                | "Quarterstaff"
+                | "Warstaff"
+                | "Staff"
+                | "Staves"
+                | "Two Hand Mace"
+                | "Two Hand Sword"
+                | "Two Hand Axe"
+                | "Talisman"
+                | "Trap"
+        );
+        let is_one_socket_base = matches!(
+            parsed.item_type.as_str(),
+            "Helmet"
+                | "Gloves"
+                | "Boots"
+                | "Wand"
+                | "Wands"
+                | "Focus"
+                | "Foci"
+                | "Shield"
+                | "Buckler"
+                | "Sceptre"
+                | "Spear"
+                | "Flail"
+                | "One Hand Mace"
+                | "One Hand Sword"
+                | "One Hand Axe"
+                | "Dagger"
+                | "Claw"
+        );
+        let has_extra_corrupted_sockets = (is_two_socket_base && parsed.sockets >= 3)
+            || (is_one_socket_base && parsed.sockets >= 2);
         out.push(Trade2EquipmentFilterDefault {
             key: "rune_sockets".to_string(),
             label: "Sockets".to_string(),
             value: v,
             min_exact: v,
             min_relaxed: v,
-            default_checked: false,
+            default_checked: has_extra_corrupted_sockets,
         });
     }
 
@@ -2580,7 +3040,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
 
     let catalog = Trade2StatCatalog::global();
     let mut out = Vec::new();
-    let mut push_pseudo = |id: &str, text: &str, label: String, val: f64| {
+    let mut push_pseudo = |id: &str, text: &str, label: String, val: f64, checked: bool| {
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(id) {
             return;
         }
@@ -2599,7 +3059,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
             min_relaxed: Some(relaxed),
             max_exact: None,
             max_relaxed: None,
-            default_checked: false,
+            default_checked: checked,
             mutated: false,
         });
     };
@@ -2610,6 +3070,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
             "+#% total Elemental Resistance",
             format!("+{:.0}% total Elemental Resistance", ele_res),
             ele_res,
+            true,
         );
     }
     if chaos_res > 0.0 && ele_res > 0.0 {
@@ -2619,6 +3080,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
             "+#% total Resistance",
             format!("+{:.0}% total Resistance (incl. Chaos)", total_res),
             total_res,
+            false,
         );
     }
     // In PoE 2, Strength grants +2 maximum Life per point (GGG Trade 2 pseudo_total_life includes Str*2, incl. negative Str!)
@@ -2635,6 +3097,7 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
                 "+# total maximum Life",
                 label,
                 total_life,
+                false,
             );
         }
     }
@@ -2645,10 +3108,56 @@ pub fn build_pseudo_mods_for_item(parsed: &PobParsedItemInfo) -> Vec<Trade2Match
             "+# total to Attributes",
             format!("+{:.0} total to Attributes", total_attrs),
             total_attrs,
+            false,
         );
     }
 
     out
+}
+
+/// Assembles the default checked mod list (including `pseudo_total_elemental_resistance`, capped at 5)
+/// and default equipment filters (including extra corrupted `rune_sockets`) for an item's default price check.
+pub fn build_default_price_check_selection(
+    matched: &[Trade2MatchedMod],
+    pseudos: &[Trade2MatchedMod],
+    eq_defaults: &[Trade2EquipmentFilterDefault],
+) -> (Vec<Trade2SelectedMod>, Option<Trade2EquipmentFilters>) {
+    let mut selected: Vec<Trade2SelectedMod> = Vec::new();
+    for m in pseudos.iter().chain(matched.iter()) {
+        if !m.default_checked || selected.len() >= 5 {
+            continue;
+        }
+        if m.bound_is_max {
+            selected.push(Trade2SelectedMod {
+                stat_id: m.stat_id.clone(),
+                min: None,
+                max: m.max_relaxed.or(m.max_exact),
+            });
+        } else {
+            selected.push(Trade2SelectedMod {
+                stat_id: m.stat_id.clone(),
+                min: m.min_relaxed.or(m.min_exact),
+                max: None,
+            });
+        }
+    }
+
+    let mut eq = Trade2EquipmentFilters::default();
+    let mut has_eq = false;
+    for d in eq_defaults {
+        if !d.default_checked {
+            continue;
+        }
+        if d.key == "rune_sockets" {
+            eq.rune_sockets = Some(Trade2MinMax {
+                min: Some(d.min_exact),
+                max: None,
+            });
+            has_eq = true;
+        }
+    }
+
+    (selected, has_eq.then_some(eq))
 }
 
 /// Builds an Exiled Exchange 2-style `type: "and"` price-check query & URL
@@ -2660,6 +3169,27 @@ pub fn build_rare_price_check_query(
     equipment_filters: Option<&Trade2EquipmentFilters>,
     league: &str,
     include_base_type: bool,
+) -> Trade2GeneratedQuery {
+    build_rare_price_check_query_with_options(
+        parsed,
+        selected_mods,
+        equipment_filters,
+        league,
+        include_base_type,
+        &Trade2PriceCheckOptions::default(),
+    )
+}
+
+/// Extended price-check query builder supporting `statusMode` (`"securable"` default vs `"available"`),
+/// `misc_filters` (`corrupted`, `sanctified`, `ilvl`, `quality`), and `anyExplicit` rewriting of
+/// `fractured.*`/`desecrated.*` stat IDs to `explicit.*` for broader finished-rare comps.
+pub fn build_rare_price_check_query_with_options(
+    parsed: &PobParsedItemInfo,
+    selected_mods: &[Trade2SelectedMod],
+    equipment_filters: Option<&Trade2EquipmentFilters>,
+    league: &str,
+    include_base_type: bool,
+    opts: &Trade2PriceCheckOptions,
 ) -> Trade2GeneratedQuery {
     let catalog = Trade2StatCatalog::global();
     let trade_cat = item_type_to_trade_category(&parsed.item_type, &parsed.sub_type);
@@ -2695,16 +3225,65 @@ pub fn build_rare_price_check_query(
         }
     }
 
+    let mut misc_map = Map::new();
+    if let Some(corrupted) = opts.corrupted {
+        misc_map.insert(
+            "corrupted".to_string(),
+            json!({ "option": if corrupted { "true" } else { "false" } }),
+        );
+    }
+    if let Some(sanctified) = opts.sanctified {
+        misc_map.insert(
+            "sanctified".to_string(),
+            json!({ "option": if sanctified { "true" } else { "false" } }),
+        );
+    }
+    if let Some(ilvl_min) = opts.ilvl_min.filter(|&v| v > 0) {
+        misc_map.insert("ilvl".to_string(), json!({ "min": ilvl_min }));
+    }
+    if let Some(quality_min) = opts.quality_min.filter(|&v| v > 0) {
+        misc_map.insert("quality".to_string(), json!({ "min": quality_min }));
+    }
+    let misc_filter_count = misc_map.len();
+    if !misc_map.is_empty() {
+        filters.insert(
+            "misc_filters".to_string(),
+            json!({
+                "disabled": false,
+                "filters": Value::Object(misc_map)
+            }),
+        );
+    }
+
+    let any_explicit = opts.any_explicit.unwrap_or(false);
     let mut and_filters: Vec<Value> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for m in selected_mods {
         if and_filters.len() >= 12 {
             break;
         }
-        if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&m.stat_id) {
+        let eff_stat_id = if any_explicit {
+            if let Some(rest) = m
+                .stat_id
+                .strip_prefix("fractured.")
+                .or_else(|| m.stat_id.strip_prefix("desecrated."))
+            {
+                let rewritten = format!("explicit.{rest}");
+                if catalog.valid_ids.is_empty() || catalog.is_valid_stat_id(&rewritten) {
+                    rewritten
+                } else {
+                    m.stat_id.clone()
+                }
+            } else {
+                m.stat_id.clone()
+            }
+        } else {
+            m.stat_id.clone()
+        };
+        if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&eff_stat_id) {
             continue;
         }
-        if !seen.insert(m.stat_id.clone()) {
+        if !seen.insert(eff_stat_id.clone()) {
             continue;
         }
         let mut val_map = Map::new();
@@ -2715,13 +3294,27 @@ pub fn build_rare_price_check_query(
             val_map.insert("max".to_string(), json!(mx));
         }
         and_filters.push(json!({
-            "id": m.stat_id,
+            "id": eff_stat_id,
             "value": Value::Object(val_map)
         }));
     }
 
+    let status_opt = match opts
+        .status_mode
+        .as_deref()
+        .map(str::trim)
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("available") => "available",
+        Some("online") => "online",
+        Some("onlineleague") => "onlineleague",
+        Some("any") => "any",
+        _ => "securable",
+    };
+
     let mut query_body = Map::new();
-    query_body.insert("status".to_string(), json!({ "option": "available" }));
+    query_body.insert("status".to_string(), json!({ "option": status_opt }));
     if is_unique {
         let u_name = if !parsed.title.is_empty() {
             &parsed.title
@@ -2757,8 +3350,8 @@ pub fn build_rare_price_check_query(
     Trade2GeneratedQuery {
         url,
         query_json,
-        filter_count: and_filters.len() + eq_filter_count,
-        complexity_used: 8 + and_filters.len() * 4 + eq_filter_count * 3,
+        filter_count: and_filters.len() + eq_filter_count + misc_filter_count,
+        complexity_used: 8 + and_filters.len() * 4 + (eq_filter_count + misc_filter_count) * 3,
         trade_api_category: trade_cat.to_string(),
     }
 }
@@ -4332,5 +4925,271 @@ mod tests {
         };
         let solar_defs = build_equipment_filter_defaults(&parsed_solar);
         assert!(solar_defs.iter().any(|d| d.key == "spirit" && d.min_exact == 60.0));
+    }
+
+    #[test]
+    fn v800_duplicate_stat_sum_discrete_clamping_defaults_and_misc_filters() {
+        let catalog = Trade2StatCatalog::global();
+        assert!(catalog.total_entries >= 9000);
+
+        // 1. Pure + Hybrid same-stat_id summation (165% + 72% = 237% Physical Damage -> min_relaxed 201)
+        let phys_xbow = PobParsedItemInfo {
+            name: "Viper Siege".into(),
+            title: "Viper Siege".into(),
+            base_name: "Bombard Crossbow".into(),
+            rarity: "RARE".into(),
+            item_type: "Crossbow".into(),
+            item_level: 82,
+            sockets: 3,
+            weapon: Some(PobParsedWeaponInfo {
+                total_dps: 620.0,
+                phys_dps: 620.0,
+                ele_dps: 0.0,
+                chaos_dps: 0.0,
+                attack_rate: 1.7,
+                crit_chance: 7.5,
+            }),
+            mod_lines: vec![
+                PobParsedModLine {
+                    line: "165% increased Physical Damage".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "72% increased Physical Damage".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+5 to Level of all Projectile Skills".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "Leeches 5% of Physical Damage as Mana".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let xbow_matched = match_item_mods_to_trade2(&phys_xbow);
+        let phys_mod = xbow_matched
+            .iter()
+            .find(|m| m.stat_id == "explicit.stat_1509134228")
+            .expect("summed Physical Damage must match");
+        assert_eq!(phys_mod.value, Some(237.0), "165% + 72% must sum to 237%");
+        assert_eq!(phys_mod.min_exact, Some(237.0));
+        assert_eq!(phys_mod.min_relaxed, Some(201.0));
+        assert!(phys_mod.default_checked);
+
+        // +5 Projectile Skills must keep exact min = 5 (NEVER 4!)
+        let proj_mod = xbow_matched
+            .iter()
+            .find(|m| m.raw_line.contains("Projectile Skills"))
+            .expect("+5 Projectile Skills must match");
+        assert_eq!(proj_mod.min_relaxed, Some(5.0));
+        assert!(proj_mod.default_checked);
+
+        // Physical Damage leech must NOT force prefer_local = true
+        assert!(!should_prefer_local(&phys_xbow, "Leeches 5% of Physical Damage as Mana"));
+
+        // 3-socket 2H Crossbow auto-checks rune_sockets
+        let xbow_eq = build_equipment_filter_defaults(&phys_xbow);
+        let sock_def = xbow_eq
+            .iter()
+            .find(|d| d.key == "rune_sockets")
+            .expect("3-socket crossbow must expose rune_sockets");
+        assert!(sock_def.default_checked);
+
+        // 2. Discrete +1 Skills, 35%/30%/25%/20% Movement Speed breakpoints, and fractional < 10 crit
+        let boots_and_focus = PobParsedItemInfo {
+            name: "Windstep".into(),
+            title: "Windstep".into(),
+            base_name: "Embossed Boots".into(),
+            rarity: "RARE".into(),
+            item_type: "Boots".into(),
+            item_level: 80,
+            sockets: 2,
+            armour: Some(PobParsedArmourInfo {
+                armour: 0,
+                evasion: 180,
+                energy_shield: 0,
+                ward: 0,
+                block_chance: 0.0,
+            }),
+            mod_lines: vec![
+                PobParsedModLine {
+                    line: "35% increased Movement Speed".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+1 to Level of all Spell Skills".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+2.5% to Critical Hit Chance".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "12% increased Block chance".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "25% increased Energy Shield Recharge Rate".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let bf_matched = match_item_mods_to_trade2(&boots_and_focus);
+        let ms_mod = bf_matched.iter().find(|m| m.raw_line.contains("Movement Speed")).unwrap();
+        assert_eq!(ms_mod.min_relaxed, Some(35.0), "35% MS must snap to 35");
+        let plus1_mod = bf_matched.iter().find(|m| m.raw_line.contains("Level of all Spell Skills")).unwrap();
+        assert_eq!(plus1_mod.min_relaxed, Some(1.0), "+1 Skills must NEVER drop to 0");
+        let frac_crit = bf_matched.iter().find(|m| m.raw_line.contains("+2.5%")).unwrap();
+        assert_eq!(frac_crit.min_relaxed, Some(2.1), "+2.5% crit must round down to 2.1, not truncate to 2");
+
+        // Block chance on Boots & ES Recharge Rate must NOT force local
+        let blk_mod = bf_matched.iter().find(|m| m.raw_line.contains("Block chance")).unwrap();
+        assert_eq!(blk_mod.stat_id, "explicit.stat_4147897060", "Block chance on Boots must pick global stat");
+        assert!(!should_prefer_local(&boots_and_focus, "25% increased Energy Shield Recharge Rate"));
+        // 2-socket Boots (normal max 1) auto-checks rune_sockets
+        let boots_eq = build_equipment_filter_defaults(&boots_and_focus);
+        assert!(boots_eq.iter().any(|d| d.key == "rune_sockets" && d.default_checked));
+
+        // 3. High-value defaults: Rarity, Mana, Allocates enchant checked; +9 Life, low res, armour break, ally junk unchecked;
+        //    2+ ele resists swap to pseudo_total_elemental_resistance and cap total auto-checked <= 5!
+        let rich_amulet = PobParsedItemInfo {
+            name: "Doom Locket".into(),
+            title: "Doom Locket".into(),
+            base_name: "Stellar Amulet".into(),
+            rarity: "RARE".into(),
+            item_type: "Amulet".into(),
+            item_level: 81,
+            mod_lines: vec![
+                PobParsedModLine {
+                    line: "Allocates Doomsayer".into(),
+                    category: "enchant".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "26% increased Rarity of Items found".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+95 to maximum Mana".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+9 to maximum Life".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+32% to Fire Resistance".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "+30% to Cold Resistance".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "25% increased Armour Break Duration".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+                PobParsedModLine {
+                    line: "Allies in your Presence have +140 to Accuracy Rating".into(),
+                    category: "explicit".into(),
+                    parsed: true,
+                    ..Default::default()
+                },
+            ],
+            ..Default::default()
+        };
+        let amu_matched = match_item_mods_to_trade2(&rich_amulet);
+        let amu_pseudos = build_pseudo_mods_for_item(&rich_amulet);
+        assert!(amu_matched.iter().any(|m| m.raw_line == "Allocates Doomsayer" && m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("Rarity of Items found") && m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("maximum Mana") && m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line == "+9 to maximum Life" && !m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("Armour Break") && !m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("Accuracy Rating") && !m.default_checked));
+        // Individual Fire & Cold res must be unchecked in favor of pseudo_total_elemental_resistance!
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("Fire Resistance") && !m.default_checked));
+        assert!(amu_matched.iter().any(|m| m.raw_line.contains("Cold Resistance") && !m.default_checked));
+        assert!(amu_pseudos.iter().any(|p| p.stat_id == "pseudo.pseudo_total_elemental_resistance" && p.default_checked));
+
+        let (def_sel, _) = build_default_price_check_selection(&amu_matched, &amu_pseudos, &[]);
+        assert!(def_sel.len() <= 5, "Default selection must cap at <= 5 mods");
+        assert!(def_sel.iter().any(|s| s.stat_id == "pseudo.pseudo_total_elemental_resistance"));
+
+        // 4. misc_filters (corrupted, sanctified, ilvl, quality), statusMode ("securable" default), and anyExplicit rewrite!
+        let opts = Trade2PriceCheckOptions {
+            status_mode: None, // defaults to "securable"
+            corrupted: Some(false),
+            sanctified: Some(true),
+            ilvl_min: Some(80),
+            quality_min: Some(20),
+            any_explicit: Some(true),
+        };
+        let q = build_rare_price_check_query_with_options(
+            &rich_amulet,
+            &[
+                Trade2SelectedMod {
+                    stat_id: "fractured.stat_3917489142".into(),
+                    min: Some(22.0),
+                    max: None,
+                },
+                Trade2SelectedMod {
+                    stat_id: "desecrated.stat_1050105434".into(),
+                    min: Some(80.0),
+                    max: None,
+                },
+            ],
+            None,
+            "Conquerors of Wraeclast",
+            false,
+            &opts,
+        );
+        assert_eq!(q.query_json["query"]["status"]["option"], json!("securable"));
+        let misc = &q.query_json["query"]["filters"]["misc_filters"]["filters"];
+        assert_eq!(misc["corrupted"]["option"], json!("false"));
+        assert_eq!(misc["sanctified"]["option"], json!("true"));
+        assert_eq!(misc["ilvl"]["min"], json!(80));
+        assert_eq!(misc["quality"]["min"], json!(20));
+        let stat_ids: Vec<&str> = q.query_json["query"]["stats"][0]["filters"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|f| f["id"].as_str())
+            .collect();
+        assert_eq!(stat_ids, vec!["explicit.stat_3917489142", "explicit.stat_1050105434"]);
     }
 }

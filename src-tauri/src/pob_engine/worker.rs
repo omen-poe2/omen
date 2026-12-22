@@ -1108,7 +1108,7 @@ fn run_worker_loop(
                 let res: Result<Value, String> =
                     call_bridge(&pob, "import_character_json", &json_str);
                 match res {
-                    Ok(val) => {
+                    Ok(mut val) => {
                         let ok_flag = val.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
                         if ok_flag {
                             current_state_hash = stable_hash_tagged("import_json", &json_str);
@@ -1121,20 +1121,33 @@ fn run_worker_loop(
                                 &mut node_power_cache,
                                 &mut craft_cache,
                             );
-                            if let Some(sheet_val) = val.get("sheet") {
-                                if let Ok(sheet) =
-                                    serde_json::from_value::<PobCharacterSheet>(sheet_val.clone())
-                                {
-                                    if let Ok(mut g) = latest_sheet.write() {
-                                        *g = Some(sheet.clone());
+                            // Deserialize PobCharacterSheet directly via mlua::from_value so empty Lua tables
+                            // ({} -> JSON []) never break BTreeMap fields and stale latest_sheet never lingers!
+                            let fresh_sheet = call_bridge_noarg::<PobCharacterSheet>(
+                                &pob,
+                                "get_character_sheet",
+                            )
+                            .ok()
+                            .or_else(|| {
+                                val.get("sheet").and_then(|sv| {
+                                    serde_json::from_value::<PobCharacterSheet>(sv.clone()).ok()
+                                })
+                            });
+                            if let Some(sheet) = fresh_sheet {
+                                if let Ok(clean_sheet_val) = serde_json::to_value(&sheet) {
+                                    if let Some(obj) = val.as_object_mut() {
+                                        obj.insert("sheet".to_string(), clean_sheet_val);
                                     }
-                                    if let Ok(mut st) = status.write() {
-                                        st.state_hash = current_state_hash.clone();
-                                        st.tree_version = sheet.tree_version.clone();
-                                        st.total_calcs += 1;
-                                        st.compare_cache_entries = 0;
-                                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
-                                    }
+                                }
+                                if let Ok(mut g) = latest_sheet.write() {
+                                    *g = Some(sheet.clone());
+                                }
+                                if let Ok(mut st) = status.write() {
+                                    st.state_hash = current_state_hash.clone();
+                                    st.tree_version = sheet.tree_version.clone();
+                                    st.total_calcs += 1;
+                                    st.compare_cache_entries = 0;
+                                    st.last_calc_ms = t0.elapsed().as_millis() as u64;
                                 }
                             }
                         } else {
@@ -1774,8 +1787,8 @@ Item Level: 12
         let trash_best = cmp_trash_ring.best.as_ref().unwrap();
         assert_eq!(
             trash_best.verdict, "DOWNGRADE",
-            "R1: Trash ring replacing Death Rush / Blistering Bond MUST be DOWNGRADE (got {:?} on {})",
-            trash_best.verdict, trash_best.slot_name
+            "R1: Trash ring replacing Death Rush / Blistering Bond MUST be DOWNGRADE (got {:?} on {}, score={:+.2}, dps={:+.1}%, ehp={:+.1}%, maxHit={:+.1}%, fireRes={:+}, coldRes={:+}, unparsed={}, warnings={:?})",
+            trash_best.verdict, trash_best.slot_name, trash_best.composite_score, trash_best.clear_dps_pct, trash_best.ehp_pct, trash_best.worst_max_hit_pct, trash_best.fire_res_delta, trash_best.cold_res_delta, trash_best.unparsed_mod_count, trash_best.warnings
         );
         println!(
             "R1 Downgrade Ring check passed: slots={} best={} verdict={} score={:+.1}",

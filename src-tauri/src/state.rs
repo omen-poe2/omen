@@ -3,7 +3,7 @@ use chrono::{DateTime, Utc};
 use once_cell::sync::OnceCell;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize};
@@ -426,6 +426,44 @@ pub struct PriceItemRecord {
     pub source: String,
 }
 
+pub const PRICE_HISTORY_MAX_ENTRIES: usize = 40;
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PriceHistoryEntry {
+    pub id: String,
+    pub ts_ms: i64,
+    pub name: String,
+    pub base_name: String,
+    pub rarity: String,
+    #[serde(default)]
+    pub slot_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon_url: Option<String>,
+    #[serde(default)]
+    pub verdict: String,
+    #[serde(default)]
+    pub clear_dps_pct: f64,
+    #[serde(default)]
+    pub ehp_pct: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fast_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub high_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_display: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub confidence: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fair_tag: Option<String>,
+    #[serde(default)]
+    pub trade_url: String,
+    #[serde(default)]
+    pub listing_count: usize,
+}
+
 #[derive(Debug, Clone)]
 pub struct PriceCache {
     pub loaded: bool,
@@ -438,6 +476,8 @@ pub struct PriceCache {
     pub history_lru: HashMap<u64, (DateTime<Utc>, Vec<f64>, Option<f64>)>,
     pub item_count: usize,
     pub error: String,
+    /// Bounded in-memory session price-check history (max 40 entries, newest first).
+    pub price_history: Arc<Mutex<VecDeque<PriceHistoryEntry>>>,
 }
 
 impl Default for PriceCache {
@@ -453,6 +493,7 @@ impl Default for PriceCache {
             history_lru: HashMap::new(),
             item_count: 0,
             error: String::new(),
+            price_history: Arc::new(Mutex::new(VecDeque::new())),
         }
     }
 }
@@ -1013,6 +1054,81 @@ impl AppRuntime {
 
     pub fn now_ms() -> i64 {
         Utc::now().timestamp_millis()
+    }
+
+    /// Records or updates a session price-check history entry (bounded to 40 entries, newest first).
+    /// When an existing entry matches the same `(name, baseName, rarity)` key, non-empty valuation or
+    /// PoB2 compare fields are merged so compare + live price-check stay unified in a single card.
+    pub fn record_price_history(&self, mut entry: PriceHistoryEntry) {
+        let hist_arc = match self.price_cache.read() {
+            Ok(pc) => Arc::clone(&pc.price_history),
+            Err(_) => return,
+        };
+        let Ok(mut deque) = hist_arc.lock() else {
+            return;
+        };
+        if entry.ts_ms <= 0 {
+            entry.ts_ms = Self::now_ms();
+        }
+        let key_name = entry.name.trim().to_ascii_lowercase();
+        let key_base = entry.base_name.trim().to_ascii_lowercase();
+        let key_rar = entry.rarity.trim().to_ascii_lowercase();
+        if entry.id.trim().is_empty() {
+            entry.id = format!("ph-{}-{}", entry.ts_ms, deque.len() + 1);
+        }
+
+        if !key_name.is_empty() || !key_base.is_empty() {
+            if let Some(pos) = deque.iter().position(|e| {
+                e.name.trim().to_ascii_lowercase() == key_name
+                    && e.base_name.trim().to_ascii_lowercase() == key_base
+                    && e.rarity.trim().to_ascii_lowercase() == key_rar
+            }) {
+                if let Some(prev) = deque.remove(pos) {
+                    if entry.slot_name.is_empty() && !prev.slot_name.is_empty() {
+                        entry.slot_name = prev.slot_name;
+                    }
+                    if entry.icon_url.is_none() && prev.icon_url.is_some() {
+                        entry.icon_url = prev.icon_url;
+                    }
+                    if entry.verdict.is_empty() && !prev.verdict.is_empty() {
+                        entry.verdict = prev.verdict;
+                        entry.clear_dps_pct = prev.clear_dps_pct;
+                        entry.ehp_pct = prev.ehp_pct;
+                    }
+                    if entry.fair_ex.is_none() && prev.fair_ex.is_some() {
+                        entry.fast_ex = prev.fast_ex;
+                        entry.fair_ex = prev.fair_ex;
+                        entry.high_ex = prev.high_ex;
+                        entry.fair_display = prev.fair_display;
+                        entry.confidence = prev.confidence;
+                        entry.fair_tag = prev.fair_tag;
+                        entry.listing_count = prev.listing_count;
+                    } else if entry.fair_display.is_none() && prev.fair_display.is_some() {
+                        entry.fair_display = prev.fair_display;
+                    }
+                    if entry.trade_url.is_empty() && !prev.trade_url.is_empty() {
+                        entry.trade_url = prev.trade_url;
+                    }
+                }
+            }
+        }
+
+        deque.push_front(entry);
+        while deque.len() > PRICE_HISTORY_MAX_ENTRIES {
+            deque.pop_back();
+        }
+    }
+
+    /// Returns session price-check history newest-first (up to 40 entries).
+    pub fn get_price_history(&self) -> Vec<PriceHistoryEntry> {
+        let hist_arc = match self.price_cache.read() {
+            Ok(pc) => Arc::clone(&pc.price_history),
+            Err(_) => return Vec::new(),
+        };
+        hist_arc
+            .lock()
+            .map(|d| d.iter().cloned().collect())
+            .unwrap_or_default()
     }
 
     /// Builds a complete 34-field [`crate::waystone::WaystoneBuildSnapshot`] from live PoB2 metrics
