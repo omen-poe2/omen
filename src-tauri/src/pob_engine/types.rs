@@ -171,6 +171,12 @@ pub struct PobCharacterInput {
     /// Attribute overrides keyed by `.build` string passive ID (e.g. `"strength34"` -> `"Dexterity"`).
     #[serde(default)]
     pub passive_string_attr_overrides: BTreeMap<String, String>,
+    /// Hidden PoE 2 campaign quest reward passive nodes (`isQuestReward` / `isFreeAllocate`, e.g. Spirit Skulls, Tattoos, Venom Draught).
+    #[serde(default)]
+    pub quest_reward_node_ids: Vec<u32>,
+    /// Selected multiple-choice variant effect IDs (`nodeId` -> `variantEffectId`, e.g. Venom Draught / Clan Relics / Tattoos).
+    #[serde(default)]
+    pub variant_overrides: BTreeMap<String, u32>,
     /// Slot name (`"Weapon 1"`, `"Gloves"`, `"Ring 1"`, etc.) -> raw PoE 2 Ctrl+C item text.
     #[serde(default)]
     pub equipped_gear: BTreeMap<String, String>,
@@ -563,6 +569,10 @@ pub struct PobImportResult {
     pub passive_weapon_sets: BTreeMap<String, u32>,
     #[serde(default)]
     pub attribute_overrides: BTreeMap<String, String>,
+    #[serde(default)]
+    pub quest_reward_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub variant_overrides: BTreeMap<String, u32>,
     #[serde(default)]
     pub equipped_gear_raw: BTreeMap<String, String>,
     #[serde(default)]

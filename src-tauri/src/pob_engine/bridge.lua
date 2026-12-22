@@ -1589,6 +1589,15 @@ function ARC_BRIDGE.sync_character(req)
             end
         end
     end
+    if type(req.questRewardNodeIds) == "table" then
+        for _, nid in ipairs(req.questRewardNodeIds) do
+            local n = opt_num(nid)
+            if n and not seenNode[n] then
+                seenNode[n] = true
+                nodeIds[#nodeIds + 1] = n
+            end
+        end
+    end
     local strMap = nil
     if type(req.passiveStringIds) == "table" and #req.passiveStringIds > 0 then
         strMap = get_string_id_map(b.spec)
@@ -1620,8 +1629,19 @@ function ARC_BRIDGE.sync_character(req)
         end
     end
 
+    local variantOverrides = {}
+    if type(req.variantOverrides) == "table" then
+        for nidStr, effRaw in pairs(req.variantOverrides) do
+            local nid = tonumber(nidStr)
+            local effId = opt_num(effRaw)
+            if nid and effId and effId > 0 then
+                variantOverrides[nid] = { variantEffectId = effId }
+            end
+        end
+    end
+
     if #nodeIds > 0 then
-        b.spec:ImportFromNodeList(nil, classId, ascId, 0, nodeIds, weaponSets, {}, {})
+        b.spec:ImportFromNodeList(nil, classId, ascId, 0, nodeIds, weaponSets, variantOverrides, {})
         local anyAttrOverride = false
         if type(req.attributeOverrides) == "table" then
             for nidStr, attrRaw in pairs(req.attributeOverrides) do
@@ -2889,24 +2909,39 @@ function ARC_BRIDGE.import_pob_xml(req)
     ARC_BRIDGE.state.bossSkillIndex = nil
     refresh_warm_calculators()
 
-    -- Extract allocated passive nodes + Weapon Set I/II bindings (filtering hidden quest reward nodes!)
+    -- Extract allocated passive nodes + Weapon Set I/II bindings, and preserve hidden campaign
+    -- quest reward nodes + variant overrides separately so re-syncs keep +Spirit/+Res/+Life!
     local nodeIds = {}
+    local questRewardNodeIds = {}
     local passiveWeaponSets = {}
     for nid, node in pairs(b.spec.allocNodes or {}) do
-        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
-            nodeIds[#nodeIds + 1] = nid
-            if node.allocMode == 1 or node.allocMode == 2 then
-                passiveWeaponSets[tostring(nid)] = node.allocMode
+        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then
+            if is_exportable_tree_node(node) then
+                nodeIds[#nodeIds + 1] = nid
+                if node.allocMode == 1 or node.allocMode == 2 then
+                    passiveWeaponSets[tostring(nid)] = node.allocMode
+                end
+            elseif node.isQuestReward or (node.isFreeAllocate and not (node.ascendancyName and node.ascendancyName ~= "")) then
+                questRewardNodeIds[#questRewardNodeIds + 1] = nid
             end
         end
     end
     table.sort(nodeIds)
+    table.sort(questRewardNodeIds)
 
-    -- Extract Str/Dex/Int attribute node overrides
+    -- Extract Str/Dex/Int attribute node overrides + multiple-choice quest variant overrides
     local attrOverrides = {}
+    local variantOverrides = {}
     for nid, ov in pairs(b.spec.hashOverrides or {}) do
-        if type(ov) == "table" and ov.isAttribute and ov.dn then
-            attrOverrides[tostring(nid)] = tostring(ov.dn)
+        if type(ov) == "table" then
+            if ov.isAttribute and ov.dn then
+                attrOverrides[tostring(nid)] = tostring(ov.dn)
+            elseif ov.isMultipleChoiceVariant and ov.variantEffectId then
+                local effId = opt_num(ov.variantEffectId)
+                if effId and effId > 0 then
+                    variantOverrides[tostring(nid)] = math.floor(effId)
+                end
+            end
         end
     end
 
@@ -2950,6 +2985,8 @@ function ARC_BRIDGE.import_pob_xml(req)
         passiveNodeIds = nodeIds,
         passiveWeaponSets = passiveWeaponSets,
         attributeOverrides = attrOverrides,
+        questRewardNodeIds = questRewardNodeIds,
+        variantOverrides = variantOverrides,
         equippedGearRaw = itemsBySlot,
         skills = skillSummaries,
         specTitle = opt_str(b.spec and b.spec.title),
@@ -5059,26 +5096,40 @@ function ARC_BRIDGE.import_character_json(jsonStr)
 
     local allocatedNodeIds = {}
     local allocatedAscIds = {}
+    local questRewardNodeIds = {}
     local passiveWeaponSets = {}
     for nid, node in pairs(b.spec.allocNodes or {}) do
-        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
-            if node.ascendancyName and node.ascendancyName ~= "" then
-                allocatedAscIds[#allocatedAscIds + 1] = nid
-            else
-                allocatedNodeIds[#allocatedNodeIds + 1] = nid
-            end
-            if node.allocMode == 1 or node.allocMode == 2 then
-                passiveWeaponSets[tostring(nid)] = node.allocMode
+        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then
+            if is_exportable_tree_node(node) then
+                if node.ascendancyName and node.ascendancyName ~= "" then
+                    allocatedAscIds[#allocatedAscIds + 1] = nid
+                else
+                    allocatedNodeIds[#allocatedNodeIds + 1] = nid
+                end
+                if node.allocMode == 1 or node.allocMode == 2 then
+                    passiveWeaponSets[tostring(nid)] = node.allocMode
+                end
+            elseif node.isQuestReward or (node.isFreeAllocate and not (node.ascendancyName and node.ascendancyName ~= "")) then
+                questRewardNodeIds[#questRewardNodeIds + 1] = nid
             end
         end
     end
     table.sort(allocatedNodeIds)
     table.sort(allocatedAscIds)
+    table.sort(questRewardNodeIds)
 
     local attrOverrides = {}
+    local variantOverrides = {}
     for nid, ov in pairs(b.spec.hashOverrides or {}) do
-        if type(ov) == "table" and ov.isAttribute and ov.dn then
-            attrOverrides[tostring(nid)] = tostring(ov.dn)
+        if type(ov) == "table" then
+            if ov.isAttribute and ov.dn then
+                attrOverrides[tostring(nid)] = tostring(ov.dn)
+            elseif ov.isMultipleChoiceVariant and ov.variantEffectId then
+                local effId = opt_num(ov.variantEffectId)
+                if effId and effId > 0 then
+                    variantOverrides[tostring(nid)] = math.floor(effId)
+                end
+            end
         end
     end
 
@@ -5132,6 +5183,8 @@ function ARC_BRIDGE.import_character_json(jsonStr)
         allocatedAscIds = allocatedAscIds,
         passiveWeaponSets = passiveWeaponSets,
         attributeOverrides = attrOverrides,
+        questRewardNodeIds = questRewardNodeIds,
+        variantOverrides = variantOverrides,
         equippedGear = equippedGear,
         skills = skillSummaries,
         sheet = ARC_BRIDGE.get_character_sheet(),

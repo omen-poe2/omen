@@ -891,6 +891,8 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "nodeNames": Value::Object(resolved_names),
                     "attributeOverrides": imp.attribute_overrides,
                     "passiveWeaponSets": imp.passive_weapon_sets,
+                    "questRewardNodes": imp.quest_reward_node_ids,
+                    "variantOverrides": imp.variant_overrides,
                     "itemCount": item_count,
                     "equippedGearRaw": imp.equipped_gear_raw,
                     "skills": imp.skills,

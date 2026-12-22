@@ -575,6 +575,8 @@ pub fn build_character_input_from_live(
     let mut passive_weapon_sets: BTreeMap<String, u32> = BTreeMap::new();
     let mut attribute_overrides: BTreeMap<String, String> = BTreeMap::new();
     let mut passive_string_attr_overrides: BTreeMap<String, String> = BTreeMap::new();
+    let mut quest_reward_node_ids: Vec<u32> = Vec::new();
+    let mut variant_overrides: BTreeMap<String, u32> = BTreeMap::new();
 
     if let Some(imp) = live.pob_import.as_ref() {
         if let Some(arr) = imp.get("nodes").and_then(|v| v.as_array()) {
@@ -584,6 +586,25 @@ pub fn build_character_input_from_live(
                     .or_else(|| n.as_str().and_then(|s| s.parse::<u64>().ok()))
                 {
                     passive_node_ids.push(id as u32);
+                }
+            }
+        }
+        if let Some(qarr) = imp.get("questRewardNodes").and_then(|v| v.as_array()) {
+            for n in qarr {
+                if let Some(id) = n
+                    .as_u64()
+                    .or_else(|| n.as_str().and_then(|s| s.parse::<u64>().ok()))
+                {
+                    quest_reward_node_ids.push(id as u32);
+                }
+            }
+        }
+        if let Some(vmap) = imp.get("variantOverrides").and_then(|v| v.as_object()) {
+            for (k, v) in vmap {
+                if let Some(eff_id) = v.as_u64() {
+                    if eff_id > 0 {
+                        variant_overrides.insert(k.clone(), eff_id as u32);
+                    }
                 }
             }
         }
@@ -972,8 +993,14 @@ pub fn build_character_input_from_live(
     }
 
     // 5. Combat config: smart defaults when user_config is None; explicit respect (including 0%) when auto_resistance_penalty == false (C2!)
+    // When imported PoB2/Character JSON already carries authoritative campaign quest reward nodes (Skulls/Tattoos/Venom Draught),
+    // skip legacy custom-mod quest bonuses so +Spirit/+Res/+Life are NEVER double-counted AND NEVER lost!
     let auto_res_pen = compute_act_resistance_penalty(live);
-    let mut custom_mods = collect_quest_custom_mods(live);
+    let mut custom_mods = if quest_reward_node_ids.is_empty() {
+        collect_quest_custom_mods(live)
+    } else {
+        Vec::new()
+    };
     let area_lvl = live
         .location
         .last_combat_area_level
@@ -1033,6 +1060,8 @@ pub fn build_character_input_from_live(
         passive_weapon_sets,
         attribute_overrides,
         passive_string_attr_overrides,
+        quest_reward_node_ids,
+        variant_overrides,
         equipped_gear,
         skills,
         config: cfg,

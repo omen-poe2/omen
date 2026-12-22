@@ -3831,8 +3831,9 @@
       if (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length) {
         state.freeformNodeIds = [];
       }
-      // H1 fix + v7.0.3 PoB2 Rarity-only format fix: hydrate ALL imported PoB2 gear & runes into Paperdoll!
+      // H1 fix + v7.1.2: Hydrate ALL imported PoB2 gear & runes into Paperdoll AND replace stale scanned gear!
       if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
+        let importedCount = 0;
         for (const [rawSlot, rawTxt] of Object.entries(data.equippedGearRaw)) {
           if (!rawTxt || typeof rawTxt !== "string") continue;
           const uiKey = UI_SLOT_FROM_POB[rawSlot] || rawSlot;
@@ -3840,7 +3841,11 @@
           if (parsed) {
             parsed._fromPobImport = true;
             pobImportedGear[uiKey] = parsed;
+            importedCount++;
           }
+        }
+        if (importedCount > 0) {
+          state.equippedGear = { ...pobImportedGear };
         }
       }
       if (data.pobCalc) {
@@ -4136,6 +4141,16 @@
     if (liveTreeData && liveTreeData.mercStartKey) startKeys.add(liveTreeData.mercStartKey);
     if (liveTreeData && liveTreeData.gemlingStartKey) startKeys.add(liveTreeData.gemlingStartKey);
 
+    const liveLvlNow = Number((liveServerState && liveServerState.character && liveServerState.character.level) || state.level || 0);
+    const impLvlNow = Number(pobImportState.level || 0);
+    const staleLvlsBehind = (impLvlNow > 0 && liveLvlNow > impLvlNow) ? (liveLvlNow - impLvlNow) : 0;
+    const staleSnapPill = staleLvlsBehind > 0
+      ? `<span class="pill pill-amber pill-xs" title="The imported PoB2/JSON snapshot is Level ${impLvlNow}, while your live PoE 2 character is Level ${liveLvlNow}. Re-export fresh character JSON or PoB2 code to sync recent respecs &amp; level-ups.">Snapshot Lv ${impLvlNow} (Live Lv ${liveLvlNow})</span>`
+      : "";
+    const staleSnapNote = staleLvlsBehind > 0
+      ? `<div class="pob-warn-box" style="margin-top:6px;padding:5px 8px;font-size:11px;">${ico("warn")} Imported snapshot is <b>Lv ${impLvlNow}</b> (${staleLvlsBehind} lvl${staleLvlsBehind === 1 ? "" : "s"} behind your live <b>Lv ${liveLvlNow}</b> character) — re-import fresh GGG Character JSON or PoB2 export to sync recent respecs!</div>`
+      : "";
+
     // Non-matching imported builds (no guide pack for this class) show their active Gold build summary cleanly!
     if (!isPobImportMatchingActiveGuide()) {
       const validKeys = new Set(getActiveTreeNodes().filter(n => n.kind !== "classStart" && n.kind !== "ascStart").map(n => n.key));
@@ -4150,7 +4165,9 @@
           <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
             <span class="pill pill-amber pill-xs num">${allocatedCnt} Allocated</span>
             ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(clsTxt)}</span>` : ""}
+            ${staleSnapPill}
           </div>
+          ${staleSnapNote}
           <div style="margin-top:5px;font-size:11px;color:var(--gold-bright);">Full PoE 2 atlas active — your ${escHtml(clsTxt)} tree is highlighted in Gold.</div>
         `;
       }
@@ -4163,6 +4180,7 @@
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
               <span class="pill pill-amber pill-xs">PoB2 Import</span>
               <span style="color:var(--text);font-weight:600;">${escHtml(clsTxt)} · ${allocatedCnt} pts</span>
+              ${staleSnapPill}
               <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Dismiss pill">×</button>
             </div>
           `;
@@ -4193,7 +4211,9 @@
           <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} To Refund</span>
           <span class="pill pill-pink pill-xs num">${remaining.length} Left</span>
           ${pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${pobImportState.level} ${escHtml(pobImportState.ascendClassName || pobImportState.className)}</span>` : ""}
+          ${staleSnapPill}
         </div>
+        ${staleSnapNote}
         ${refunds.length ? `<div style="margin-top:6px;font-size:11px;color:#fecaca;"><b>Refund at The Hooded One:</b></div><div class="refund-list">${refundChips}</div>` : `<div style="margin-top:5px;font-size:11px;color:var(--green);">100% on-path! Zero off-build nodes to refund.</div>`}
       `;
       wireRefundChips(sumEl);
@@ -4210,6 +4230,7 @@
             <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
             <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
             <span class="num" style="color:#f9cef0;">${remaining.length} left</span>
+            ${staleSnapPill}
             ${refunds.length ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
             <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
             <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
@@ -6520,7 +6541,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.1";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.2";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -6644,10 +6665,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.1.1"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.1.2"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.1" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.2" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6702,7 +6723,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.1";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.2";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 

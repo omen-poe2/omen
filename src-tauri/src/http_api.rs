@@ -1113,6 +1113,39 @@ pub async fn apply_pob_import_code(
             .as_ref()
             .map(format_pob_weakness_note)
             .unwrap_or_default();
+        // v7.1.2: Hydrate live.equipped_gear from imported PoB2 gear when present so stale previously-scanned
+        // items (e.g. an old Staff) NEVER override a freshly imported Crossbow/Belt/Gloves and zero out DPS!
+        let mut new_gear: HashMap<String, Value> = HashMap::new();
+        let mut new_xbow: Option<Value> = None;
+        if let Some(eq_map) = decoded.get("equippedGearRaw").and_then(|v| v.as_object()) {
+            for (raw_slot, raw_val) in eq_map {
+                let Some(raw_txt) = raw_val.as_str() else {
+                    continue;
+                };
+                let cleaned = strip_unusable_warning(raw_txt);
+                if cleaned.trim().is_empty() {
+                    continue;
+                }
+                let canon_slot = canonical_equip_slot_key(raw_slot).unwrap_or_else(|| raw_slot.clone());
+                let meta = parse_item_header_meta(&cleaned);
+                let entry = json!({
+                    "slot": canon_slot,
+                    "raw": cleaned,
+                    "name": meta.name,
+                    "base": meta.base,
+                    "rarity": meta.rarity,
+                    "itemClass": meta.item_class,
+                    "itemLevel": meta.item_level,
+                    "source": source_label.unwrap_or("pob2-import"),
+                    "equippedAt": Utc::now().to_rfc3339(),
+                });
+                if canon_slot == "Weapon" && meta.item_class.to_ascii_lowercase().contains("crossbow") {
+                    new_xbow = Some(entry.clone());
+                }
+                new_gear.insert(canon_slot, entry);
+            }
+        }
+
         if let Ok(mut live) = rt.live.write() {
             // v7.0.7: Atomically replace character passive/class/level state on PoB2 import so stale
             // allocated_node_ids from prior sessions NEVER leak ghost nodes into the freshly imported tree!
@@ -1132,30 +1165,48 @@ pub async fn apply_pob_import_code(
                 })
                 .unwrap_or_default();
             live.character.allocated_node_ids = imp_nodes;
+            let prev_class_lo = live.character.class.trim().to_ascii_lowercase();
+            let prev_level = live.character.level;
             if let Some(ref sheet) = imported_sheet {
-                if sheet.level > 0 {
+                let next_cls = if !sheet.ascendancy_name.trim().is_empty() {
+                    sheet.ascendancy_name.trim().to_string()
+                } else if !sheet.class_name.trim().is_empty() {
+                    sheet.class_name.trim().to_string()
+                } else {
+                    live.character.class.clone()
+                };
+                let same_char_class = !prev_class_lo.is_empty()
+                    && (prev_class_lo == next_cls.to_ascii_lowercase()
+                        || prev_class_lo == sheet.class_name.trim().to_ascii_lowercase());
+                if sheet.level > 0 && !(same_char_class && prev_level > sheet.level as i32) {
                     live.character.level = sheet.level.clamp(1, 100) as i32;
                 }
-                if !sheet.ascendancy_name.trim().is_empty() {
-                    live.character.class = sheet.ascendancy_name.trim().to_string();
-                } else if !sheet.class_name.trim().is_empty() {
-                    live.character.class = sheet.class_name.trim().to_string();
-                }
+                live.character.class = next_cls;
                 live.character.allocated_count = Some(sheet.allocated_passives as i32);
                 live.character.asc_allocated_count = sheet.allocated_ascendancy as i32;
             } else {
                 let imp_lvl = decoded.get("level").and_then(|v| v.as_i64()).unwrap_or(0);
-                if imp_lvl > 0 {
-                    live.character.level = imp_lvl.clamp(1, 100) as i32;
-                }
                 let imp_asc = decoded.get("ascendClassName").and_then(|v| v.as_str()).unwrap_or("").trim();
                 let imp_cls = decoded.get("className").and_then(|v| v.as_str()).unwrap_or("").trim();
-                if !imp_asc.is_empty() {
-                    live.character.class = imp_asc.to_string();
+                let next_cls = if !imp_asc.is_empty() {
+                    imp_asc.to_string()
                 } else if !imp_cls.is_empty() {
-                    live.character.class = imp_cls.to_string();
+                    imp_cls.to_string()
+                } else {
+                    live.character.class.clone()
+                };
+                let same_char_class = !prev_class_lo.is_empty()
+                    && (prev_class_lo == next_cls.to_ascii_lowercase()
+                        || prev_class_lo == imp_cls.to_ascii_lowercase());
+                if imp_lvl > 0 && !(same_char_class && prev_level > imp_lvl as i32) {
+                    live.character.level = imp_lvl.clamp(1, 100) as i32;
                 }
+                live.character.class = next_cls;
                 live.character.allocated_count = Some(live.character.allocated_node_ids.len() as i32);
+            }
+            if !new_gear.is_empty() {
+                live.equipped_gear = new_gear;
+                live.equipped_xbow = new_xbow;
             }
             live.pob_import = Some(decoded.clone());
             // Clear stale manual skill overrides so the freshly imported PoB2 build's skills take effect cleanly
@@ -1342,6 +1393,8 @@ pub async fn apply_character_json_import(
         "nodeNames": Value::Object(resolved_names),
         "attributeOverrides": val.get("attributeOverrides").cloned().unwrap_or_else(|| json!({})),
         "passiveWeaponSets": val.get("passiveWeaponSets").cloned().unwrap_or_else(|| json!({})),
+        "questRewardNodes": val.get("questRewardNodeIds").cloned().unwrap_or_else(|| json!([])),
+        "variantOverrides": val.get("variantOverrides").cloned().unwrap_or_else(|| json!({})),
         "itemCount": gear_count,
         "equippedGearRaw": val.get("equippedGear").cloned().unwrap_or_else(|| json!({})),
         "skills": val.get("skills").cloned().unwrap_or_else(|| json!([])),

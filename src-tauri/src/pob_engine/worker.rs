@@ -1620,6 +1620,8 @@ Has 1 Charm Slot
             passive_weapon_sets: BTreeMap::new(),
             attribute_overrides: BTreeMap::new(),
             passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
             equipped_gear: gear,
             skills: vec![
                 PobSkillGroupInput {
@@ -2502,6 +2504,8 @@ Item Level: 30"#;
             passive_weapon_sets: BTreeMap::new(),
             attribute_overrides: BTreeMap::new(),
             passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
             equipped_gear: gear,
             skills: vec![
                 PobSkillGroupInput {
@@ -3420,6 +3424,8 @@ Minions have 32% increased maximum Life"#
             passive_weapon_sets: BTreeMap::new(),
             attribute_overrides: BTreeMap::new(),
             passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
             equipped_gear: gear,
             skills: vec![PobSkillGroupInput {
                 label: "Skeletal Arsonist".to_string(),
@@ -3502,6 +3508,8 @@ Minions have 32% increased maximum Life"#
             passive_weapon_sets: BTreeMap::new(),
             attribute_overrides: BTreeMap::new(),
             passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: Vec::new(),
+            variant_overrides: BTreeMap::new(),
             equipped_gear: BTreeMap::new(),
             skills: vec![PobSkillGroupInput {
                 label: "Skeletal Arsonist".to_string(),
