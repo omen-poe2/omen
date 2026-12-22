@@ -1506,7 +1506,7 @@
     const sourceCmd = document.getElementById('source-cmd');
     const copyShaBtn = document.getElementById('copy-sha-btn');
 
-    const FULL_SHA = '5654b364e39c0ec7f16528a906957643e510aa949cebff92f41ba615a1bd07c8';
+    const FULL_SHA = '1e5ab1d500e832d7965877cdeeefb9ead577a89892831a360c17ec197f602afd';
     const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v8.0.0/Omen_8.0.0_x64-setup.exe';
 
     if (dlBtn && dlLabel && dlFeedback) {
