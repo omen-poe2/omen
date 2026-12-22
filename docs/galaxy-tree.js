@@ -1,9 +1,9 @@
 /* ==========================================================================
    OMEN — 3D Path of Exile 2 Single-Starter Build Import & Passive Tree Galaxy
    HiDPI 60fps Canvas2D 3D perspective engine featuring:
-   - Real Path of Exile 2 1.0 passive icons (64-icon local WebP sprite atlas:
-     6 Keystones, 6 Class Starts, 18 Mastery Wheel Medallions replacing all '+',
-     24 Sector Notables, Jewel Sockets, +Str/+Dex/+Int & core passive icons)
+   - Crisp geometric PoE 2 astrolabe sockets (ornate octagonal Keystones,
+     Class-Start medallions, Notable crowns, diamond Jewel Sockets & sleek
+     concentric wheel rings — zero cluttered bitmap icons or '+' crosses)
    - Authentic PoE 2 single-starter build routing: every mock build branches
      exclusively from ONE Class-Start Medallion (never crossing other starts!)
    - Dynamic cinematic camera zoom-out: zooms IN tight on the active Starter
@@ -37,47 +37,6 @@
     };
   }
   const rng = createRng(20260209);
-
-  /* ------------------------------------------------------------------------
-     REAL POE 2 1.0 ICON SPRITE ATLAS (8x8 grid of 64x64 icons = 512x512 WebP)
-     Indices:
-       0..5   : 6 Outer Rim Keystones (Monk, Ranger, Merc, Warrior, Druid, Witch)
-       6..11  : 6 Class-Start Medallions
-       12..29 : 18 Real Mastery Wheel Center Medallions (zero '+' placeholders!)
-       30..53 : 24 Sector-Matched Main-Tree Notable Icons (4 per sector)
-       54     : Abyss Jewel Socket
-       55..58 : +Str, +Dex, +Int, +All Attributes
-       59..63 : Life, Mana, Energy Shield, Elemental Damage, Attack Damage
-     ------------------------------------------------------------------------ */
-  const iconAtlas = new Image();
-  let iconAtlasReady = false;
-  iconAtlas.onload = () => {
-    iconAtlasReady = true;
-    if (typeof renderFrame === 'function' && (isPaused || rafId === null)) {
-      renderFrame(0);
-    }
-  };
-  iconAtlas.src = 'assets/poe2-tree-icons.webp';
-
-  function drawAtlasIcon(iconIdx, cx, cy, drawSize, alpha) {
-    if (!iconAtlasReady || iconIdx < 0 || iconIdx > 63 || drawSize < 3) return;
-    const col = iconIdx % 8;
-    const row = Math.floor(iconIdx / 8);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.drawImage(
-      iconAtlas,
-      col * 64,
-      row * 64,
-      64,
-      64,
-      cx - drawSize * 0.5,
-      cy - drawSize * 0.5,
-      drawSize,
-      drawSize
-    );
-    ctx.restore();
-  }
 
   /* ------------------------------------------------------------------------
      RICH POE 2 MULTI-COLOR PALETTES
@@ -1833,8 +1792,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     18 CIRCULAR NOTABLE WHEEL CENTERS WITH REAL POE 2 1.0 MASTERY MEDALLIONS!
-     (Replaces every generic '+' crosshair with real PoE 2 1.0 Mastery art!)
+     18 CIRCULAR NOTABLE WHEEL CENTERS (Clean Geometric Astrolabe Rings — NO '+')
      ------------------------------------------------------------------------ */
   function drawMasteryWheelRings() {
     ctx.save();
@@ -1851,7 +1809,7 @@
             ? PALETTES.pink
             : (PALETTES[w.palette] || PALETTES.gold);
 
-      // Subtle projected circular mastery wheel bezel
+      // Outer circular mastery bezel ring
       ctx.beginPath();
       for (let s = 0; s <= 24; s++) {
         const a = (s / 24) * Math.PI * 2;
@@ -1863,28 +1821,27 @@
         energy > 0.25
           ? `rgba(${pal.rgb}, ${(0.28 + energy * 0.36).toFixed(3)})`
           : `rgba(${(PALETTES[w.palette] || PALETTES.gold).rgb}, 0.16)`;
-      ctx.lineWidth = energy > 0.25 ? 1.2 : 0.85;
+      ctx.lineWidth = energy > 0.25 ? 1.15 : 0.85;
       ctx.stroke();
 
-      // Real PoE 2 1.0 Mastery Medallion icon dead-center inside the wheel!
+      // Inner delicate geometric mastery diamond crest (replaces '+' and bitmaps!)
       project3D(w.x, w.y, w.z, tmpPt);
-      if (tmpPt.sx < -60 || tmpPt.sx > width + 60 || tmpPt.sy < -60 || tmpPt.sy > height + 60) continue;
+      if (tmpPt.sx < -40 || tmpPt.sx > width + 40 || tmpPt.sy < -40 || tmpPt.sy > height + 40) continue;
 
-      const iconSize = Math.max(22, w.radius * 1.46 * tmpPt.persp);
+      const rInner = Math.max(2.6, w.radius * 0.24 * tmpPt.persp);
+      drawDiamondPath(tmpPt.sx, tmpPt.sy, rInner);
+      ctx.strokeStyle =
+        energy > 0.25
+          ? `rgba(${pal.rgb}, ${(0.42 + energy * 0.42).toFixed(3)})`
+          : `rgba(${(PALETTES[w.palette] || PALETTES.gold).rgb}, 0.22)`;
+      ctx.lineWidth = 0.9;
+      ctx.stroke();
 
-      // Soft colored energy halo behind illuminated Mastery Medallions
-      if (energy > 0.22) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = Math.min(0.84, energy * 0.65);
-        const hr = iconSize * 1.05;
-        ctx.drawImage(SPRITES[pal.glowKey], tmpPt.sx - hr, tmpPt.sy - hr, hr * 2, hr * 2);
-        ctx.restore();
+      if (energy > 0.25) {
+        drawDiamondPath(tmpPt.sx, tmpPt.sy, rInner * 0.42);
+        ctx.fillStyle = pal.core;
+        ctx.fill();
       }
-
-      // Draw crisp real PoE 2 1.0 Mastery emblem (transparent circular medallion!)
-      const iconAlpha = energy > 0.22 ? 1.0 : 0.64;
-      drawAtlasIcon(w.masteryIconIdx, tmpPt.sx, tmpPt.sy, iconSize, iconAlpha);
     }
     ctx.restore();
   }
@@ -2283,7 +2240,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     RENDER ALL PASSIVE NODES WITH REAL POE 2 1.0 ICON ART CLIPPED IN BEZELS!
+     RENDER ALL PASSIVE NODES (Crisp Forged Obsidian & Jewel-Toned Geometry!)
      ------------------------------------------------------------------------ */
   function drawNodes() {
     const ordered = TREE.nodes.slice().sort((a, b) => b.sz - a.sz);
@@ -2298,218 +2255,172 @@
 
       const baseHalo =
         n.type === 'keystone'
-          ? 60
+          ? 56
           : n.type === 'start'
-            ? 54
+            ? 50
             : n.type === 'notable'
-              ? 42
+              ? 38
               : n.type === 'socket'
-                ? 36
-                : 19;
+                ? 32
+                : 18;
       const haloR = baseHalo * n.persp * (0.85 + energy * 0.36);
       ctx.globalAlpha = Math.min(0.96, energy * (n.type === 'small' ? 0.42 : 0.72));
       ctx.drawImage(SPRITES[pal.glowKey], n.sx - haloR, n.sy - haloR, haloR * 2, haloR * 2);
     }
     ctx.restore();
 
-    // Main pass: real PoE 2 1.0 icons clipped cleanly inside ornate bezels!
+    // Main pass: razor-crisp architectural PoE 2 sockets, notables, jewels & keystones
     ctx.save();
     for (let i = 0; i < ordered.length; i++) {
       const n = ordered[i];
-      if (n.sx < -60 || n.sx > width + 60 || n.sy < -60 || n.sy > height + 60) continue;
-      // Hide active starter crest only while blackhole event horizon fully eclipses it
+      if (n.sx < -44 || n.sx > width + 44 || n.sy < -44 || n.sy > height + 44) continue;
       if (n.id === activeStartId && blackholeIntensity > 0.45 && phase === 'blackhole') continue;
 
       const { pal, energy, isLit } = getActiveNodePaletteAndEnergy(n);
       const sectorPal = PALETTES[n.palette] || PALETTES.gold;
       const p = n.persp;
-      const hitPop = 1 + n.hitFlash * 0.24;
+      const hitPop = 1 + n.hitFlash * 0.25;
 
       if (n.type === 'core') {
-        // Subtle central PoE 2 Origin Astrolabe hub (decorative center compass)
-        const r = Math.max(9.0, 15.0 * p);
-        ctx.fillStyle = '#090B11';
+        const r = Math.max(8.5, 13.5 * p);
+        ctx.fillStyle = '#0A0C12';
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
         ctx.fill();
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 0.86, 0, Math.PI * 2);
-        ctx.clip();
-        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.9, 0.42);
-        ctx.restore();
         ctx.strokeStyle = 'rgba(218, 186, 122, 0.46)';
         ctx.lineWidth = Math.max(1.2, 1.8 * p);
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
         ctx.stroke();
+
         ctx.strokeStyle = 'rgba(218, 186, 122, 0.24)';
         ctx.lineWidth = Math.max(0.8, 1.0 * p);
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r * 1.48, 0, Math.PI * 2);
         ctx.stroke();
+
+        drawDiamondPath(n.sx, n.sy, r * 0.42);
+        ctx.fillStyle = 'rgba(229, 198, 135, 0.38)';
+        ctx.fill();
       } else if (n.type === 'keystone') {
-        // Ornate Octagonal PoE 2 1.0 Keystone Frame + Real Keystone Artwork!
-        const r = Math.max(13.0, 21.0 * p * hitPop);
-        const rot = Math.PI / 8;
+        const r = Math.max(8.5, 13.0 * p * hitPop);
+        const rot = Math.PI / 8 + simTime * 0.08;
 
-        drawOctagonPath(n.sx, n.sy, r * 1.30, rot);
+        drawOctagonPath(n.sx, n.sy, r * 1.40, rot);
         ctx.strokeStyle = isLit
-          ? `rgba(${pal.rgb}, ${(0.58 + Math.min(0.40, energy * 0.34)).toFixed(3)})`
-          : `rgba(${sectorPal.rgb}, 0.42)`;
-        ctx.lineWidth = Math.max(1.0, 1.45 * p);
-        ctx.stroke();
-
-        drawOctagonPath(n.sx, n.sy, r, rot);
-        ctx.fillStyle = '#090B12';
-        ctx.fill();
-
-        ctx.save();
-        drawOctagonPath(n.sx, n.sy, r * 0.92, rot);
-        ctx.clip();
-        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.04, isLit ? 1.0 : 0.58);
-        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
-          ctx.fillStyle = 'rgba(246, 98, 188, 0.16)';
-          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
-        } else if (!isLit) {
-          ctx.fillStyle = 'rgba(8, 10, 16, 0.28)';
-          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
-        }
-        ctx.restore();
-
-        drawOctagonPath(n.sx, n.sy, r, rot);
-        ctx.strokeStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.72)`;
-        ctx.lineWidth = Math.max(1.7, 2.5 * p);
-        ctx.stroke();
-      } else if (n.type === 'start') {
-        // Grand Circular Class-Start Medallion + Real Class Crest Artwork!
-        const isActiveStart = n.id === activeStartId;
-        const r = Math.max(11.5, (isActiveStart ? 20.5 : 16.0) * p * hitPop);
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 1.32, 0, Math.PI * 2);
-        ctx.strokeStyle = isLit
-          ? `rgba(${pal.rgb}, ${(0.58 + Math.min(0.40, energy * 0.35)).toFixed(3)})`
-          : `rgba(${sectorPal.rgb}, 0.38)`;
-        ctx.lineWidth = Math.max(1.0, (isActiveStart ? 1.55 : 1.15) * p);
-        ctx.stroke();
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#090B12';
-        ctx.fill();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 0.92, 0, Math.PI * 2);
-        ctx.clip();
-        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.02, isLit ? 1.0 : 0.56);
-        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
-          ctx.fillStyle = 'rgba(246, 98, 188, 0.15)';
-          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
-        }
-        ctx.restore();
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.strokeStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.68)`;
-        ctx.lineWidth = Math.max(1.6, (isActiveStart ? 2.6 : 1.8) * p);
-        ctx.stroke();
-      } else if (n.type === 'notable') {
-        // Ornate Circular Notable Bezel + Real PoE 2 1.0 Notable Icon!
-        const r = Math.max(9.2, 15.0 * p * hitPop);
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 1.28, 0, Math.PI * 2);
-        ctx.strokeStyle = isLit
-          ? `rgba(${pal.rgb}, ${(0.50 + Math.min(0.45, energy * 0.38)).toFixed(3)})`
+          ? `rgba(${pal.rgb}, ${(0.56 + Math.min(0.42, energy * 0.35)).toFixed(3)})`
           : `rgba(${sectorPal.rgb}, 0.36)`;
-        ctx.lineWidth = Math.max(0.9, 1.2 * p);
+        ctx.lineWidth = Math.max(0.95, 1.25 * p);
         ctx.stroke();
 
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#090B12';
+        drawOctagonPath(n.sx, n.sy, r, rot);
+        ctx.fillStyle = '#0B0D14';
         ctx.fill();
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r * 0.90, 0, Math.PI * 2);
-        ctx.clip();
-        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 2.0, isLit ? 0.98 : 0.56);
-        if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
-          ctx.fillStyle = 'rgba(246, 98, 188, 0.16)';
-          ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
-        }
-        ctx.restore();
-
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
         ctx.strokeStyle = isLit
           ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.66)`;
-        ctx.lineWidth = Math.max(1.4, 2.1 * p);
-        ctx.stroke();
-      } else if (n.type === 'socket') {
-        // Diamond Jewel Socket + Real PoE 2 1.0 Jewel Socket Icon!
-        const r = Math.max(8.5, 13.8 * p * hitPop);
-        drawDiamondPath(n.sx, n.sy, r);
-        ctx.fillStyle = '#090C14';
-        ctx.fill();
-
-        ctx.save();
-        drawDiamondPath(n.sx, n.sy, r * 0.88);
-        ctx.clip();
-        drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.92, isLit ? 0.98 : 0.56);
-        ctx.restore();
-
-        drawDiamondPath(n.sx, n.sy, r);
-        ctx.strokeStyle = isLit
-          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
-          : `rgba(${sectorPal.rgb}, 0.68)`;
+          : `rgba(${sectorPal.rgb}, 0.62)`;
         ctx.lineWidth = Math.max(1.4, 2.0 * p);
         ctx.stroke();
-      } else {
-        // Small & Highway Travel Nodes — render real +Str/+Dex/+Int/Passive icons!
-        const isJunction = n.type === 'highway';
-        const r = Math.max(4.0, (isJunction ? 8.8 : 6.5) * p * hitPop);
 
-        ctx.beginPath();
-        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = '#0A0C13';
+        drawDiamondPath(n.sx, n.sy, r * 0.56);
+        ctx.fillStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.core)
+          : `rgba(${sectorPal.rgb}, 0.30)`;
         ctx.fill();
+      } else if (n.type === 'start') {
+        const isActiveStart = n.id === activeStartId;
+        const r = Math.max(7.2, (isActiveStart ? 12.2 : 9.4) * p * hitPop);
 
-        if (r >= 4.2 && iconAtlasReady) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(n.sx, n.sy, r * 0.88, 0, Math.PI * 2);
-          ctx.clip();
-          drawAtlasIcon(n.iconIdx, n.sx, n.sy, r * 1.98, isLit ? 0.95 : 0.48);
-          if (isLit && n.pinkLevel > 0.3 && n.allocLevel < 0.3) {
-            ctx.fillStyle = 'rgba(246, 98, 188, 0.20)';
-            ctx.fillRect(n.sx - r, n.sy - r, r * 2, r * 2);
-          }
-          ctx.restore();
-        } else if (isLit) {
-          ctx.beginPath();
-          ctx.arc(n.sx, n.sy, r * 0.56, 0, Math.PI * 2);
-          ctx.fillStyle = n.hitFlash > 0.4 ? '#FFFFFF' : pal.core;
-          ctx.fill();
-        }
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 1.44, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? `rgba(${pal.rgb}, ${(0.54 + Math.min(0.42, energy * 0.36)).toFixed(3)})`
+          : `rgba(${sectorPal.rgb}, 0.32)`;
+        ctx.lineWidth = Math.max(0.9, (isActiveStart ? 1.35 : 1.0) * p);
+        ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#0B0D14';
+        ctx.fill();
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.60)`;
+        ctx.lineWidth = Math.max(1.35, (isActiveStart ? 2.1 : 1.55) * p);
+        ctx.stroke();
+
+        drawDiamondPath(n.sx, n.sy, r * (isLit ? 0.54 : 0.34));
+        ctx.fillStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.core)
+          : `rgba(${sectorPal.rgb}, 0.32)`;
+        ctx.fill();
+      } else if (n.type === 'notable') {
+        const r = Math.max(5.5, 8.6 * p * hitPop);
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * 1.36, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit
+          ? `rgba(${pal.rgb}, ${(0.44 + Math.min(0.46, energy * 0.38)).toFixed(3)})`
+          : `rgba(${sectorPal.rgb}, 0.30)`;
+        ctx.lineWidth = Math.max(0.8, 1.05 * p);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#0B0D14';
+        ctx.fill();
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.58)`;
+        ctx.lineWidth = Math.max(1.2, 1.7 * p);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r * (isLit ? 0.54 : 0.28), 0, Math.PI * 2);
+        ctx.fillStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.core)
+          : `rgba(${sectorPal.rgb}, 0.32)`;
+        ctx.fill();
+      } else if (n.type === 'socket') {
+        const r = Math.max(5.8, 9.4 * p * hitPop);
+        drawDiamondPath(n.sx, n.sy, r);
+        ctx.fillStyle = '#0B0E16';
+        ctx.fill();
+        ctx.strokeStyle = isLit
+          ? (n.hitFlash > 0.35 ? '#FFFFFF' : pal.bright)
+          : `rgba(${sectorPal.rgb}, 0.58)`;
+        ctx.lineWidth = Math.max(1.25, 1.8 * p);
+        ctx.stroke();
+
+        drawDiamondPath(n.sx, n.sy, r * 0.52);
+        if (isLit) {
+          ctx.fillStyle = n.hitFlash > 0.35 ? '#FFFFFF' : pal.core;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = `rgba(${sectorPal.rgb}, 0.38)`;
+          ctx.lineWidth = 0.85;
+          ctx.stroke();
+        }
+      } else {
+        const isJunction = n.type === 'highway';
+        const r = Math.max(2.3, (isJunction ? 4.8 : 3.4) * p * hitPop);
+
+        ctx.beginPath();
+        ctx.arc(n.sx, n.sy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#0B0D14';
+        ctx.fill();
         ctx.strokeStyle = isLit
           ? n.hitFlash > 0.4
             ? '#FFFFFF'
-            : `rgba(${pal.rgb}, ${(0.82 + Math.min(0.18, energy * 0.18)).toFixed(3)})`
-          : 'rgba(204, 174, 118, 0.52)';
-        ctx.lineWidth = Math.max(1.0, (isJunction ? 1.65 : 1.25) * p);
+            : `rgba(${pal.rgb}, ${(0.78 + Math.min(0.22, energy * 0.20)).toFixed(3)})`
+          : 'rgba(204, 174, 118, 0.44)';
+        ctx.lineWidth = Math.max(0.85, (isJunction ? 1.45 : 1.1) * p);
         ctx.stroke();
+
+        if (isLit) {
+          ctx.beginPath();
+          ctx.arc(n.sx, n.sy, r * 0.58, 0, Math.PI * 2);
+          ctx.fillStyle = n.hitFlash > 0.4 ? '#FFFFFF' : pal.core;
+          ctx.fill();
+        }
       }
     }
     ctx.restore();
@@ -2772,7 +2683,6 @@
         archetype: currentArchetype.name,
         starterArm: currentArchetype.startArm,
         camZoomMult: Number(camZoomMult.toFixed(2)),
-        iconAtlasReady,
         blackholeIntensity: Number(blackholeIntensity.toFixed(2)),
         planNodes: planNodeIds.length,
         pinkCompletedCount,
