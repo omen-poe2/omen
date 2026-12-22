@@ -524,6 +524,8 @@
   let roiError = "";
   let dumpStageActive = false;
   let activeGuidePack = null;
+  let activeGuideTargetSkills = [];
+  let skillsDiffOnlyChanges = false;
   let installedGuidePacks = [];
   let chatMacrosDraft = [];
   let chatMacrosLoading = false;
@@ -670,6 +672,7 @@
       imp.ascendClassName || "",
       imp.specTitle || "",
       imp.importedAt || imp.source || "",
+      Array.isArray(imp.skills) ? imp.skills.length : 0,
       gearKeys
     ].join("|");
   }
@@ -3905,6 +3908,7 @@
         nodeNames: data.nodeNames || {},
         passiveWeaponSets: cleanWs,
         attributeOverrides: cleanAttr,
+        skills: Array.isArray(data.skills) ? data.skills : [],
         level: Number(data.level) || 0,
         className: data.className || "",
         ascendClassName: data.ascendClassName || "",
@@ -3920,6 +3924,7 @@
     syncWeaponSetsUi(true);
     renderPobDiff();
     updateTreeDirective(true);
+    renderSkillsAndZone();
     if (shouldFit && targetBuildState && liveTreeData) {
       fitBuildNodes(true);
     } else {
@@ -4031,7 +4036,8 @@
         applyTargetBuildData(res, true);
         const td = computeUniversalTargetDiff();
         const refCnt = td ? td.refunds.length : 0;
-        showToast(`Target Build active: ${res.nodes.length} nodes${refCnt ? ` · ${refCnt} to refund (Red)` : " · 0 refunds"}!`);
+        const tSkCnt = Array.isArray(res.skills) ? res.skills.length : 0;
+        showToast(`Target Build active: ${res.nodes.length} nodes${refCnt ? ` · ${refCnt} to refund (Red)` : " · 0 refunds"}${tSkCnt ? ` · ${tSkCnt} target skills` : ""}!`);
       } else {
         targetBuildError = (res && res.error) || "Could not decode Target Build — paste a valid PoB2 link or share code.";
       }
@@ -5132,15 +5138,20 @@
   function lookupGemMeta(name) {
     const lo = String(name || "").trim().toLowerCase();
     if (!lo) return null;
-    return pobGemCatalog.find(g => g.name.toLowerCase() === lo) || null;
+    const exact = pobGemCatalog.find(g => g.name.toLowerCase() === lo);
+    if (exact) return exact;
+    if (lo.startsWith("spectre:") || lo === "bind spectre" || lo === "raise spectre") {
+      return pobGemCatalog.find(g => g.name.toLowerCase().startsWith("spectre:") || g.name.toLowerCase() === "bind spectre") || null;
+    }
+    return null;
   }
 
   function gemColorOrbClass(name) {
     const lo = String(name || "").toLowerCase();
     const hit = lookupGemMeta(lo);
     if (hit && hit.color) return `orb-${hit.color}`;
-    if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration/.test(lo)) return "orb-r";
-    if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|mana leech|oisin|arcane|energy|frost bomb/.test(lo)) return "orb-b";
+    if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration|meat shield|elemental army|loyalty|armour break|splinter|last gasp|flame wall|raging spirits|muster/.test(lo)) return "orb-r";
+    if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|mana leech|oisin|arcane|energy|frost bomb|spectre|skeletal|demon magus|pain offering|elemental weakness|despair|cursed ground|heightened curse|contagion|essence drain|dark effigy|convalescence|withering|feeding frenzy|controlled destruction|unleash|lightning exposure|orb of storms/.test(lo)) return "orb-b";
     return "orb-g";
   }
   let showGuideTargetsInGPanel = true;
@@ -6541,7 +6552,7 @@
     const hdrLbl = document.getElementById("headerUpdateLabel");
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.2";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.3";
 
     if (hdrBtn) {
       if (hasUpdate || appUpdateInstalling) {
@@ -6665,10 +6676,10 @@
             showToast(`Omen v${res.version} is ready to install!`);
           }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.1.2"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.1.3"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.2" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.3" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6723,7 +6734,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.2";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.3";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -9382,10 +9393,120 @@
     const curLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
     const arcMerc = isArcMercBuild();
 
-    // Build guide target map by canonical PoE 2 1.0 skill name (when ARC Mercenary build is active)
-    const guideTargetsByName = new Map();
+    const SKILL_NAME_ALIASES = {
+      "galvanic shards": "galvanic rounds",
+      "shockburst rounds": "shockburst shards",
+      "rapid clip": "fresh clip",
+      "elemental confluence": "elemental armament",
+      "primal armament": "elemental armament",
+      "scattershot": "multishot",
+      "concentrated effect": "concentrated area",
+      "persistence": "prolonged duration",
+      "splinter": "armour break",
+      "fire infusion": "fire attunement",
+      "cold infusion": "cold attunement",
+      "lightning infusion": "lightning attunement",
+      "summon demon magus": "demon magus",
+      "summon raging spirits": "raging spirits",
+      "bind spectre": "spectre",
+      "raise spectre": "spectre",
+      "spectre: {0}": "spectre",
+    };
+
+    const isSpectreSkillName = (nm) => {
+      const lo = String(nm || "").trim().toLowerCase();
+      return lo.startsWith("spectre:") || lo === "bind spectre" || lo === "raise spectre";
+    };
+
+    const canonicalSkillKey = (nm) => {
+      const lo = String(nm || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!lo) return "";
+      if (isSpectreSkillName(lo)) return "spectre";
+      return SKILL_NAME_ALIASES[lo] || lo;
+    };
+
+    const gemBaseFamily = (nm) => {
+      const lo = String(nm || "").trim().toLowerCase().replace(/\s+/g, " ");
+      if (!lo) return "";
+      const stripped = lo.replace(/\s+(i|ii|iii|iv|v)$/i, "").trim();
+      return SKILL_NAME_ALIASES[lo] || SKILL_NAME_ALIASES[stripped] || stripped;
+    };
+
+    const inferTargetSkillRole = (grp, leadName) => {
+      if (grp && grp.isMain) return "clear";
+      if (grp && grp.isBoss) return "boss";
+      const meta = lookupGemMeta(leadName);
+      if ((meta && meta.isSpirit) || getBaseSpiritCostForSkillName(leadName) > 0) return "buff";
+      return grp && grp.includeInFullDPS ? "clear" : "";
+    };
+
+    const convertRawTargetSkills = (rawList) => {
+      const out = [];
+      const seen = new Set();
+      for (const grp of (Array.isArray(rawList) ? rawList : [])) {
+        if (!grp || grp.enabled === false || !Array.isArray(grp.gems) || !grp.gems.length) continue;
+        const enabledGems = grp.gems.filter(g => g && g.enabled !== false && String(g.name || "").trim());
+        if (!enabledGems.length) continue;
+        const lead = enabledGems[0];
+        const cname = String(lead.name || "").trim();
+        const dedupKey = `${cname.toLowerCase()}|${enabledGems.slice(1).map(x => String(x.name || "").toLowerCase()).join(",")}`;
+        if (seen.has(dedupKey)) continue;
+        seen.add(dedupKey);
+        const targetSups = enabledGems.slice(1).map(sp => ({
+          name: String(sp.name || "").trim(),
+          level: Number(sp.level || 1),
+          quality: Number(sp.quality || 0),
+          minLevel: 1,
+          note: ""
+        }));
+        const role = inferTargetSkillRole(grp, cname);
+        const ws = Number(grp.weaponSet || 0);
+        const lbl = String(grp.label || "").trim();
+        out.push({
+          name: cname,
+          label: lbl && lbl.toLowerCase() !== cname.toLowerCase() ? lbl : "",
+          canonicalKey: canonicalSkillKey(cname),
+          keyHint: ws === 1 ? "Set I" : (ws === 2 ? "Set II" : ""),
+          role,
+          weaponSet: ws,
+          level: Number(lead.level || 0),
+          quality: Number(lead.quality || 0),
+          rank: grp.isMain ? 1 : (grp.includeInFullDPS ? 2 : (role === "buff" ? 8 : 5)),
+          supports: targetSups
+        });
+      }
+      out.sort((a, b) => a.rank - b.rank);
+      return out;
+    };
+
+    // Build universal Target Skill map from Priority 1: Custom Target Build, Priority 2: Active Guide Pack PoB, Priority 3: Bundled ARC Mercenary Guide
+    const guideTargetsByExact = new Map();
+    const guideTargetsByKey = new Map();
     const guideOrderedSkills = [];
-    if (arcMerc && liveBuildData && liveBuildData.ok && Array.isArray(liveBuildData.skills)) {
+    let targetPlanSourceLabel = "";
+    let isUniversalTargetPlan = false;
+
+    const registerTargetEntries = (entries) => {
+      for (const entry of entries) {
+        const ex = entry.name.toLowerCase();
+        if (!guideTargetsByExact.has(ex)) guideTargetsByExact.set(ex, entry);
+        if (entry.canonicalKey && !guideTargetsByKey.has(entry.canonicalKey)) {
+          guideTargetsByKey.set(entry.canonicalKey, entry);
+        }
+        guideOrderedSkills.push(entry);
+      }
+    };
+
+    if (targetBuildState && Array.isArray(targetBuildState.skills) && targetBuildState.skills.length > 0) {
+      isUniversalTargetPlan = true;
+      targetPlanSourceLabel = targetBuildState.specTitle || targetBuildState.ascendClassName || targetBuildState.className || "Target Build";
+      registerTargetEntries(convertRawTargetSkills(targetBuildState.skills));
+    } else if (activeGuidePack && Array.isArray(activeGuideTargetSkills) && activeGuideTargetSkills.length > 0) {
+      isUniversalTargetPlan = true;
+      targetPlanSourceLabel = activeGuidePack.name || "Active Guide Pack";
+      registerTargetEntries(convertRawTargetSkills(activeGuideTargetSkills));
+    } else if (arcMerc && liveBuildData && liveBuildData.ok && Array.isArray(liveBuildData.skills)) {
+      targetPlanSourceLabel = (activeGuidePack && activeGuidePack.name) || "ARC Overdrive v2.0";
       const SK_PRIO = {
         SkillGemRapidShot: { rank: 1, keyHint: "RMB", role: "clear" },
         SkillGemGalvanicShards: { rank: 2, keyHint: "E", role: "boss" },
@@ -9398,6 +9519,7 @@
         SkillGemChargeInfusion: { rank: 9, keyHint: "30 Sp", role: "buff" },
         SkillGemAscendancyVirtuousBarrier: { rank: 10, keyHint: "0 Sp", role: "buff" },
       };
+      const arcEntries = [];
       for (const sk of liveBuildData.skills) {
         if (curLvl < sk.minLevel || curLvl > sk.maxLevel) continue;
         const kid = String(sk.id || "").split("/").pop();
@@ -9406,25 +9528,42 @@
         const targetSups = (sk.supports || [])
           .filter(sp => curLvl >= sp.minLevel && curLvl <= sp.maxLevel)
           .map(sp => ({ name: prettyGemName(sp.id), minLevel: sp.minLevel, note: stripBuildMarkup(sp.text) }));
-        const entry = {
+        arcEntries.push({
           name: cname,
+          label: "",
+          canonicalKey: canonicalSkillKey(cname),
           keyHint: (SK_PRIO[kid] && SK_PRIO[kid].keyHint) || "",
           role: (SK_PRIO[kid] && SK_PRIO[kid].role) || "",
+          weaponSet: 0,
+          level: 0,
+          quality: 0,
           rank: (SK_PRIO[kid] && SK_PRIO[kid].rank) || 50,
           supports: targetSups
-        };
-        guideTargetsByName.set(cname.toLowerCase(), entry);
-        guideOrderedSkills.push(entry);
+        });
       }
-      guideOrderedSkills.sort((a, b) => a.rank - b.rank);
+      arcEntries.sort((a, b) => a.rank - b.rank);
+      registerTargetEntries(arcEntries);
     }
+
+    const hasTargetSkills = guideOrderedSkills.length > 0;
+    const findTargetForSkill = (leadName) => {
+      if (!hasTargetSkills || !showGuideTargetsInGPanel) return null;
+      const lo = String(leadName || "").trim().toLowerCase();
+      if (!lo) return null;
+      return guideTargetsByExact.get(lo) || guideTargetsByKey.get(canonicalSkillKey(lo)) || null;
+    };
 
     // Tally live equipped support colors (for Gemling Gem Studded / Integrated Efficiency)
     let cntG = 0, cntR = 0, cntB = 0;
     const equippedLeadNames = new Set();
+    const equippedLeadKeys = new Set();
     for (const grp of groups) {
       const gems = Array.isArray(grp.gems) ? grp.gems : [];
-      if (gems[0] && gems[0].name) equippedLeadNames.add(gems[0].name.toLowerCase());
+      if (gems[0] && gems[0].name) {
+        equippedLeadNames.add(gems[0].name.toLowerCase());
+        const ck = canonicalSkillKey(gems[0].name);
+        if (ck) equippedLeadKeys.add(ck);
+      }
       if (grp.enabled === false) continue;
       for (const sp of gems.slice(1)) {
         if (!sp || !sp.name || sp.enabled === false) continue;
@@ -9433,6 +9572,78 @@
         else if (oc === "orb-b") cntB++;
         else cntG++;
       }
+    }
+
+    // Precompute full target gem diff across every equipped skill row for banner + right rail!
+    let diffMatchedSkills = 0;
+    let diffOffTargetSkills = 0;
+    let diffWrongSupsTotal = 0;
+    let diffMissingSupsTotal = 0;
+    let diffUpgradeSupsTotal = 0;
+    let firstMismatchGi = -1;
+    let firstOffTargetGi = -1;
+    const mismatchSkillNames = [];
+    const offTargetSkillNames = [];
+    const rowDiffByGi = new Map();
+
+    if (hasTargetSkills && showGuideTargetsInGPanel) {
+      groups.forEach((grp, gi) => {
+        const allGems = Array.isArray(grp.gems) ? grp.gems : [];
+        const leadName = (allGems[0] && allGems[0].name) || "";
+        const sups = allGems.slice(1);
+        const guideMatch = findTargetForSkill(leadName);
+        if (!guideMatch) {
+          diffOffTargetSkills++;
+          if (firstOffTargetGi < 0) firstOffTargetGi = gi;
+          if (leadName) offTargetSkillNames.push(leadName);
+          rowDiffByGi.set(gi, { status: "off-target", guideMatch: null, missingTargetSups: [], wrongCount: 0, upgradeCount: 0, matchedSupCount: 0, targetSupCount: 0, spectreSwapNote: "" });
+          return;
+        }
+        diffMatchedSkills++;
+        const targetSups = guideMatch.supports || [];
+        const targetSupNames = new Set(targetSups.map(s => s.name.toLowerCase()));
+        const targetByFamily = new Map(targetSups.map(s => [gemBaseFamily(s.name), s]));
+        const equippedSupNames = new Set(sups.map(s => (s.name || "").toLowerCase()));
+        const equippedFamilies = new Set(sups.map(s => gemBaseFamily(s.name)));
+        const missingTargetSups = targetSups.filter(s => !equippedSupNames.has(s.name.toLowerCase()) && !equippedFamilies.has(gemBaseFamily(s.name)));
+        let wrongCount = 0;
+        let upgradeCount = 0;
+        let matchedSupCount = 0;
+        for (const gm of sups) {
+          const gLo = (gm.name || "").toLowerCase();
+          const fam = gemBaseFamily(gm.name);
+          const famTarget = targetByFamily.get(fam);
+          const isExact = targetSupNames.has(gLo) || (famTarget && famTarget.name.toLowerCase() === gLo);
+          const isUpgrade = !isExact && !!famTarget;
+          if (isExact) matchedSupCount++;
+          else if (isUpgrade) { upgradeCount++; matchedSupCount++; }
+          else wrongCount++;
+        }
+        const spectreSwapNote = (isSpectreSkillName(leadName) && isSpectreSkillName(guideMatch.name) && leadName.toLowerCase() !== guideMatch.name.toLowerCase())
+          ? guideMatch.name.replace(/^Spectre:\s*/i, "")
+          : "";
+        diffWrongSupsTotal += wrongCount;
+        diffMissingSupsTotal += missingTargetSups.length;
+        diffUpgradeSupsTotal += upgradeCount;
+        const needsWork = wrongCount > 0 || missingTargetSups.length > 0 || upgradeCount > 0 || !!spectreSwapNote;
+        if (needsWork) {
+          if (firstMismatchGi < 0) firstMismatchGi = gi;
+          if (leadName) mismatchSkillNames.push(leadName);
+        }
+        rowDiffByGi.set(gi, {
+          status: needsWork ? "needs-work" : "matched",
+          guideMatch,
+          targetSups,
+          targetSupNames,
+          targetByFamily,
+          missingTargetSups,
+          wrongCount,
+          upgradeCount,
+          matchedSupCount,
+          targetSupCount: targetSups.length,
+          spectreSwapNote
+        });
+      });
     }
 
     // Strict PoE 2 Spirit headroom + Real Mana/s sustain
@@ -9460,16 +9671,83 @@
     const hotIdx = groups.findIndex(g => g.gems && g.gems[0] && /herald of thunder/i.test(g.gems[0].name || ""));
     const hasClarityOnHot = hotIdx >= 0 && (groups[hotIdx].gems || []).some(gm => /clarity/i.test(gm.name || ""));
 
-    const gemBaseFamily = (nm) => {
-      const lo = String(nm || "").trim().toLowerCase();
-      if (lo === "rapid clip" || lo === "fresh clip") return "fresh clip";
-      if (lo === "elemental confluence" || lo.startsWith("elemental armament")) return "elemental armament";
-      return lo.replace(/\s+(i|ii|iii|iv|v)$/i, "").trim();
-    };
-
-    const missingGuideSkills = showGuideTargetsInGPanel
-      ? guideOrderedSkills.filter(g => !equippedLeadNames.has(g.name.toLowerCase()))
+    const missingGuideSkills = (hasTargetSkills && showGuideTargetsInGPanel)
+      ? guideOrderedSkills.filter(g => !equippedLeadNames.has(g.name.toLowerCase()) && (!g.canonicalKey || !equippedLeadKeys.has(g.canonicalKey)))
       : [];
+
+    const totalSupportChanges = diffWrongSupsTotal + diffMissingSupsTotal + diffUpgradeSupsTotal;
+    const targetDiffSummary = (hasTargetSkills && showGuideTargetsInGPanel) ? {
+      sourceLabel: targetPlanSourceLabel,
+      totalTargetSkills: guideOrderedSkills.length,
+      matchedSkills: diffMatchedSkills,
+      missingSkills: missingGuideSkills.length,
+      offTargetSkills: diffOffTargetSkills,
+      supportChanges: totalSupportChanges,
+      wrongSups: diffWrongSupsTotal,
+      missingSups: diffMissingSupsTotal,
+      upgradeSups: diffUpgradeSupsTotal,
+      firstMismatchGi,
+      firstOffTargetGi,
+      mismatchSkillNames,
+      offTargetSkillNames
+    } : null;
+
+    // Optional Guide Pack Gem & Spirit Notes for the player's current level
+    let guideGemNotesHtml = "";
+    const packGemAdv = activeGuidePack && activeGuidePack.gemAdvice;
+    if (packGemAdv && typeof packGemAdv === "object") {
+      const pickRule = (arr) => {
+        if (!Array.isArray(arr) || !arr.length) return null;
+        return arr.find(r => curLvl <= (Number(r.maxLevel) || 100)) || arr[arr.length - 1];
+      };
+      const advCards = [
+        { title: "Skill Gems", rule: pickRule(packGemAdv.skill) },
+        { title: "Spirit Budget", rule: pickRule(packGemAdv.spirit) },
+        { title: "Support Priority", rule: pickRule(packGemAdv.support) },
+        { title: "Boss & Defense Tip", rule: pickRule(packGemAdv.bossTip) }
+      ].filter(x => x.rule && (x.rule.text || x.rule.warning));
+      if (advCards.length) {
+        guideGemNotesHtml = `
+          <details class="poe2-guide-gem-notes">
+            <summary>
+              <span>Guide Gem &amp; Spirit Notes (Lv ${curLvl}) — ${escHtml(activeGuidePack.name || "Active Guide")}</span>
+              <span class="dim" style="font-size:10.5px;font-weight:500;">Expand</span>
+            </summary>
+            <div class="poe2-guide-gem-grid">
+              ${advCards.map(c => `
+                <div class="poe2-guide-gem-card">
+                  <div style="font-weight:700;color:var(--gold-bright);margin-bottom:3px;">${escHtml(c.title)}</div>
+                  ${c.rule.text ? `<div>${formatSafeGuideText(c.rule.text)}</div>` : ""}
+                  ${c.rule.warning ? `<div class="poe2-guide-gem-warn"><b>Watch out:</b> ${formatSafeGuideText(c.rule.warning)}</div>` : ""}
+                </div>
+              `).join("")}
+            </div>
+          </details>
+        `;
+      }
+    }
+
+    // Universal Target Gem Diff Summary Banner (matches Passive Tree Gold/Red/Pink mental model!)
+    let targetDiffBannerHtml = "";
+    if (targetDiffSummary) {
+      const allSynced = targetDiffSummary.missingSkills === 0 && targetDiffSummary.offTargetSkills === 0 && targetDiffSummary.supportChanges === 0;
+      targetDiffBannerHtml = `
+        <div class="poe2-target-diff-bar">
+          <div class="poe2-target-diff-left">
+            <span class="pill pill-pink pill-xs">Target Gems</span>
+            <b style="color:#f4efe3;">${escHtml(targetDiffSummary.sourceLabel)}</b>
+            <span class="pill ${targetDiffSummary.matchedSkills === targetDiffSummary.totalTargetSkills ? "pill-green" : "pill-amber"} pill-xs num">${targetDiffSummary.matchedSkills}/${targetDiffSummary.totalTargetSkills} Skills</span>
+            ${targetDiffSummary.missingSkills > 0 ? `<button id="jumpMissingSkillsBtn" type="button" class="pill pill-pink pill-xs num" style="cursor:pointer;" title="Scroll to missing target skills to add">${targetDiffSummary.missingSkills} to Add</button>` : ""}
+            ${targetDiffSummary.supportChanges > 0 ? `<span class="pill pill-amber pill-xs num" title="${targetDiffSummary.missingSups} missing · ${targetDiffSummary.wrongSups} to swap out · ${targetDiffSummary.upgradeSups} tier upgrades">${targetDiffSummary.supportChanges} Support Change${targetDiffSummary.supportChanges === 1 ? "" : "s"}</span>` : ""}
+            ${targetDiffSummary.offTargetSkills > 0 ? `<span class="pill pill-red pill-xs num" title="Equipped skills not used in target build">${targetDiffSummary.offTargetSkills} Off-Target</span>` : ""}
+            ${allSynced ? `<span class="pill pill-green pill-xs">${ico("check")} All Target Links Matched</span>` : ""}
+          </div>
+          <div class="poe2-target-diff-actions">
+            ${!allSynced ? `<button id="toggleSkillsOnlyChangesBtn" type="button" class="btn btn-sm ${skillsDiffOnlyChanges ? "btn-brass" : "btn-ghost"}" style="font-size:10.5px;padding:2px 8px;" title="Hide already-matched skills and show only gems that need changing">${skillsDiffOnlyChanges ? "Showing Changes Only" : "Only Changes"}</button>` : ""}
+          </div>
+        </div>
+      `;
+    }
 
     const renderTierBadge = (gemName) => {
       const meta = lookupGemMeta(gemName);
@@ -9528,11 +9806,13 @@
           <span class="ct-item" style="color:var(--cyan);"><span class="socket-orb orb-b"></span>${cntB}</span>
           ${arcMerc ? `<span class="pill ${cntG >= cntR && cntG >= cntB && cntG > 0 ? "pill-green" : "pill-amber"} pill-xs" style="font-size:9.5px;">${cntG >= cntR && cntG >= cntB && cntG > 0 ? `${ico("check")} Green Dominant` : "Add Green"}</span>` : ""}
         </div>
-        ${arcMerc ? `<label class="pob-cfg-inline" style="font-size:11px;cursor:pointer;" title="Overlay missing PoE 2 1.0 build guide supports as clickable ghost sockets right on each row">
-          <input type="checkbox" id="toggleGuideTargetsG" ${showGuideTargetsInGPanel ? "checked" : ""} /> Show 1.0 Guide Targets
+        ${hasTargetSkills ? `<label class="pob-cfg-inline" style="font-size:11px;cursor:pointer;" title="Overlay target build skills, off-target swaps, tier upgrades, and missing ghost sockets right on each row">
+          <input type="checkbox" id="toggleGuideTargetsG" ${showGuideTargetsInGPanel ? "checked" : ""} /> Show Target Diff
         </label>` : ""}
       </div>
 
+      ${targetDiffBannerHtml}
+      ${guideGemNotesHtml}
       ${manaHeaderHtml}
 
       <div class="gem-picker-bar">
@@ -9570,13 +9850,18 @@
               if (!matchLead && !matchSup) return "";
             }
             const baseBuffSp = isPersistentBuff ? getBaseSpiritCostForSkillName(lead.name) : 0;
-            const guideMatch = showGuideTargetsInGPanel ? guideTargetsByName.get((lead.name || "").toLowerCase()) : null;
-            const targetSups = (guideMatch && guideMatch.supports) || [];
-            const targetSupNames = new Set(targetSups.map(s => s.name.toLowerCase()));
-            const targetByFamily = new Map(targetSups.map(s => [gemBaseFamily(s.name), s]));
-            const equippedSupNames = new Set(sups.map(s => (s.name || "").toLowerCase()));
-            const equippedFamilies = new Set(sups.map(s => gemBaseFamily(s.name)));
-            const missingTargetSups = targetSups.filter(s => !equippedSupNames.has(s.name.toLowerCase()) && !equippedFamilies.has(gemBaseFamily(s.name)));
+            const rowDiff = rowDiffByGi.get(gi) || null;
+            const guideMatch = rowDiff ? rowDiff.guideMatch : null;
+            const isOffTargetSkill = !!(rowDiff && rowDiff.status === "off-target");
+            const isRowNeedsWork = !!(rowDiff && rowDiff.status === "needs-work");
+            const isRowMatchedExact = !!(rowDiff && rowDiff.status === "matched");
+            if (skillsDiffOnlyChanges && hasTargetSkills && showGuideTargetsInGPanel && isRowMatchedExact) {
+              return "";
+            }
+            const targetSups = (rowDiff && rowDiff.targetSups) || [];
+            const targetSupNames = (rowDiff && rowDiff.targetSupNames) || new Set();
+            const targetByFamily = (rowDiff && rowDiff.targetByFamily) || new Map();
+            const missingTargetSups = (rowDiff && rowDiff.missingTargetSups) || [];
             const wsNum = Number(grp.weaponSet || 0);
             const statChip = grp.role === "clear" && clearDpsVal > 0
               ? `<span class="pill pill-green pill-xs num">${Math.round(clearDpsVal).toLocaleString()} DPS · ${apsVal.toFixed(1)} APS</span>`
@@ -9594,23 +9879,37 @@
               const gmi = si + 1;
               const fam = gemBaseFamily(gm.name);
               const famTarget = targetByFamily.get(fam);
-              const isExactTarget = targetSupNames.has((gm.name || "").toLowerCase());
-              const isFamilyUpgrade = !isExactTarget && famTarget && famTarget.name.toLowerCase() !== (gm.name || "").toLowerCase();
+              const isExactTarget = !!guideMatch && (targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase()));
+              const isFamilyUpgrade = !!guideMatch && !isExactTarget && !!famTarget;
               const isTargetHit = isExactTarget || isFamilyUpgrade;
+              const isOffTargetSup = !!guideMatch && !isTargetHit;
               if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar"></span>`);
-              slotsHtml.push(`<span class="poe2-sup-slot filled ${isTargetHit ? "matched" : ""} ${gm.enabled === false ? "is-off" : ""}" title="${isExactTarget ? "Matches PoE 2 1.0 Guide Target" : (isFamilyUpgrade ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops (cannot equip both tiers at once)` : "Custom equipped support")} · Click × to unsocket">
+              const supTitle = isExactTarget
+                ? "Matches Target Build"
+                : (isFamilyUpgrade
+                  ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops`
+                  : (isOffTargetSup
+                    ? "Not in Target Build — swap this out (click × to remove)"
+                    : "Equipped support"));
+              slotsHtml.push(`<span class="poe2-sup-slot filled ${isTargetHit ? "matched" : (isOffTargetSup ? "off-target" : "")} ${gm.enabled === false ? "is-off" : ""}" title="${escHtml(supTitle)} · Click × to unsocket">
                 <span class="socket-orb ${gemColorOrbClass(gm.name)}"></span>
                 <span class="poe2-sup-name">${escHtml(gm.name)}</span>
                 ${renderTierBadge(gm.name)}
-                ${isExactTarget ? `<span class="poe2-sup-check" title="Matches build guide">${ico("check")}</span>` : ""}
+                ${isExactTarget ? `<span class="poe2-sup-check" title="Matches target build">${ico("check")}</span>` : ""}
                 ${isFamilyUpgrade ? `<button type="button" class="poe2-sup-tier late pg-upgrade-sup" data-gi="${gi}" data-gmi="${gmi}" data-gname="${escHtml(famTarget.name)}" style="cursor:pointer;" title="Replace ${escHtml(gm.name)} with ${escHtml(famTarget.name)} once you cut it in-game">↑ ${escHtml(famTarget.name)}</button>` : ""}
+                ${isOffTargetSup ? `<span class="poe2-sup-swap-tag" title="Not in target build — drop or replace">Swap Out</span>` : ""}
                 <button type="button" class="gem-sup-rm pg-del" data-gi="${gi}" data-gmi="${gmi}" aria-label="Remove ${escHtml(gm.name)}">×</button>
               </span>`);
             });
-            const maxShowSlots = Math.max(5, sups.length);
-            const ghostsToShow = missingTargetSups.slice(0, Math.max(0, maxShowSlots - sups.length));
-            ghostsToShow.forEach((gt) => {
-              if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
+            // Always show ALL missing target supports (never hide them behind wrong equipped supports!)
+            const ghostsToShow = missingTargetSups;
+            if (ghostsToShow.length > 0 && rowDiff && rowDiff.wrongCount > 0) {
+              slotsHtml.push(`<span class="poe2-swap-divider" title="Target supports to slot into ${escHtml(lead.name)}">Swap In</span>`);
+            }
+            ghostsToShow.forEach((gt, gti) => {
+              if (slotsHtml.length > 0 && !(gti === 0 && rowDiff && rowDiff.wrongCount > 0)) {
+                slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
+              }
               const extraSp = isPersistentBuff ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
               const spiritLocked = isPersistentBuff && extraSp.total > 0 && extraSp.total > spiritFree;
               if (spiritLocked) {
@@ -9620,7 +9919,7 @@
                   <span class="spirit-lock-tag">${ico("lockSm")} +${extraSp.total} Sp</span>
                 </button>`);
               } else {
-                slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${escHtml(gt.name)}" title="Guide target: ${escHtml(gt.note || gt.name)}${extraSp.total > 0 ? ` (+${extraSp.total} Spirit)` : ""} — Click to slot into ${escHtml(lead.name)} once you have it in-game!">
+                slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${escHtml(gt.name)}" title="Target link: ${escHtml(gt.note || gt.name)}${extraSp.total > 0 ? ` (+${extraSp.total} Spirit)` : ""} — Click to slot into ${escHtml(lead.name)}">
                   <span class="socket-orb ${gemColorOrbClass(gt.name)}" style="opacity:.75;"></span>
                   <span class="poe2-sup-name">+ ${escHtml(gt.name)}</span>
                   ${extraSp.total > 0 ? `<span class="poe2-sup-tier" title="Reserves +${extraSp.total} Spirit">+${extraSp.total}Sp</span>` : renderTierBadge(gt.name)}
@@ -9633,8 +9932,22 @@
               slotsHtml.push(`<span class="poe2-sup-slot empty" title="Open support socket — use the + Support search box">○</span>`);
             }
 
+            const rowTargetPill = isOffTargetSkill
+              ? `<span class="pill pill-red pill-xs" title="Not in ${escHtml(targetPlanSourceLabel)} — safe to drop once swapped">Drop / Off-Target</span>`
+              : (isRowMatchedExact
+                ? `<span class="pill pill-green pill-xs" title="All target links matched">${ico("check")} Target</span>`
+                : (isRowNeedsWork && rowDiff
+                  ? `<span class="pill pill-amber pill-xs num" title="Target links matched vs required">${rowDiff.matchedSupCount}/${rowDiff.targetSupCount} Target${rowDiff.wrongCount ? ` · ${rowDiff.wrongCount} drop` : ""}</span>`
+                  : ""));
+            const spectreBadge = (rowDiff && rowDiff.spectreSwapNote)
+              ? `<span class="pill pill-pink pill-xs" title="Target build binds Spectre: ${escHtml(rowDiff.spectreSwapNote)}">Bind: ${escHtml(rowDiff.spectreSwapNote)}</span>`
+              : "";
+            const syncRowBtn = (isRowNeedsWork && guideMatch && targetSups.length > 0)
+              ? `<button type="button" class="btn btn-sm btn-ghost pg-sync-row-target" data-gi="${gi}" data-tname="${escHtml(guideMatch.name)}" style="font-size:10px;padding:2px 7px;color:#f9cef0;border-color:rgba(232,121,200,0.34);" title="Replace this row's supports in PoB2 sim with all ${targetSups.length} target links">Sync Links</button>`
+              : "";
+
             return `
-            <div class="poe2-skill-row ${accentCls} ${grp.enabled === false ? "is-disabled" : ""}" data-skill-gi="${gi}" style="${pobSkillsLastGroup === gi ? "border-color:var(--sage);" : ""}">
+            <div class="poe2-skill-row ${accentCls} ${isOffTargetSkill ? "is-off-target" : (isRowMatchedExact ? "is-target-matched" : "")} ${grp.enabled === false ? "is-disabled" : ""}" data-skill-gi="${gi}" style="${pobSkillsLastGroup === gi ? "border-color:var(--sage);" : ""}">
               <div class="poe2-skill-left">
                 <input type="checkbox" class="psg-en" data-gi="${gi}" ${grp.enabled !== false ? "checked" : ""} title="Enable / toggle this skill" />
                 <div class="poe2-gem-medallion ${leadOrb}" title="${escHtml(lead.name)} (${escHtml((leadMeta && leadMeta.tags) || "Skill Gem")})">
@@ -9645,6 +9958,8 @@
                   <div class="poe2-skill-title-row">
                     <span class="poe2-skill-title" title="${escHtml(lead.name)}">${escHtml(lead.name || "Unnamed Skill")}</span>
                     ${guideMatch && guideMatch.keyHint ? `<span class="keycap" style="font-size:9px;padding:0 4px;">${escHtml(guideMatch.keyHint)}</span>` : ""}
+                    ${rowTargetPill}
+                    ${spectreBadge}
                   </div>
                   <div class="poe2-skill-sub">
                     <span>Lv <input type="number" min="0" max="40" class="poe2-mini-num pg-lvl" data-gi="${gi}" data-gmi="0" value="${Number(lead.level || 0)}" title="Gem level" /></span>
@@ -9674,6 +9989,7 @@
                   <div class="gem-picker-menu add-sup-picker-menu" data-gi="${gi}" style="display:none;" role="listbox"></div>
                 </div>` : ""}
                 <div class="poe2-row-actions">
+                  ${syncRowBtn}
                   <button type="button" class="btn btn-sm btn-ghost psg-del-grp" data-gi="${gi}" title="Remove entire skill row" aria-label="Remove skill group">×</button>
                 </div>
               </div>
@@ -9681,44 +9997,57 @@
           }).filter(Boolean);
           if (!rowHtmlArr.length) {
             return `<div class="subbox muted" style="text-align:center;font-size:12px;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;">
-              <span>No skills match the current filter${skillsSearchQuery ? ` ("${escHtml(skillsSearchQuery)}")` : ""}.</span>
+              <span>${skillsDiffOnlyChanges && !skillsSearchQuery && skillsViewFilter === "all" ? "All equipped skills match the target build!" : `No skills match the current filter${skillsSearchQuery ? ` ("${escHtml(skillsSearchQuery)}")` : ""}.`}</span>
               <button id="skillsResetFilterBtn" type="button" class="btn btn-sm btn-ghost">Show All Skills</button>
             </div>`;
           }
           return rowHtmlArr.join("");
         })()}
 
-        ${missingGuideSkills.map(ms => `
+        ${missingGuideSkills.length ? `
+          <div id="missingTargetSkillsSection" class="poe2-missing-skills-hdr">
+            <span>Missing Target Skills (${missingGuideSkills.length} to Cut / Add for ${escHtml(targetPlanSourceLabel)})</span>
+            <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--text-2);font-size:10.5px;">Click "+ Add w/ Links" to preview in PoB2 sim</span>
+          </div>
+        ` : ""}
+
+        ${missingGuideSkills.map(ms => {
+          const msIcons = window.ICONS || window.ARC_ICONS || {};
+          const msEmb = typeof msIcons.skillEmblem === "function" ? msIcons.skillEmblem(ms.name) : `<span>+</span>`;
+          const supListStr = (ms.supports || []).map(s => s.name).join("||");
+          return `
           <div class="poe2-skill-row is-ghost">
             <div class="poe2-skill-left">
-              <div class="poe2-gem-medallion ${gemColorOrbClass(ms.name)}" style="opacity:.6;">
-                <span>+</span>
+              <div class="poe2-gem-medallion ${gemColorOrbClass(ms.name)}" style="opacity:.82;">
+                ${msEmb}
               </div>
               <div class="poe2-skill-meta">
                 <div class="poe2-skill-title-row">
-                  <span class="poe2-skill-title" style="color:#b8a582;">${escHtml(ms.name)}</span>
-                  <span class="pill pill-xs">Guide Target</span>
+                  <span class="poe2-skill-title" style="color:#f9cef0;">${escHtml(ms.name)}</span>
+                  <span class="pill pill-pink pill-xs">Add Skill</span>
+                  ${ms.keyHint ? `<span class="keycap" style="font-size:9px;padding:0 4px;">${escHtml(ms.keyHint)}</span>` : ""}
                 </div>
                 <div class="poe2-skill-sub">
-                  <span>Unlocked for Lv ${curLvl} · Not in your live gems yet</span>
+                  <span>${ms.label ? `${escHtml(ms.label)} · ` : ""}${ms.supports.length ? `${ms.supports.length} target link${ms.supports.length === 1 ? "" : "s"}` : "Target build skill"}${ms.quality >= 20 ? " · 20%Q priority" : ""} · Not in your equipped gems yet</span>
                 </div>
               </div>
             </div>
             <div class="poe2-socket-strip">
-              ${ms.supports.slice(0, 4).map((sp, i) => `
+              ${ms.supports.slice(0, 6).map((sp, i) => `
                 ${i > 0 ? `<span class="poe2-link-bar dimmed"></span>` : ""}
-                <span class="poe2-sup-slot ghost" style="pointer-events:none;opacity:.75;">
+                <span class="poe2-sup-slot ghost" style="pointer-events:none;opacity:.88;">
                   <span class="socket-orb ${gemColorOrbClass(sp.name)}"></span>
                   <span class="poe2-sup-name">${escHtml(sp.name)}</span>
                   ${renderTierBadge(sp.name)}
                 </span>
               `).join("")}
               <div class="poe2-row-actions" style="margin-left:auto;">
-                <button type="button" class="btn btn-sm btn-brass pg-add-guide-skill" data-sname="${escHtml(ms.name)}" data-srole="${escHtml(ms.role)}">+ Add Skill</button>
+                ${ms.supports.length ? `<button type="button" class="btn btn-sm btn-brass pg-add-guide-skill" data-sname="${escHtml(ms.name)}" data-srole="${escHtml(ms.role)}" data-sws="${Number(ms.weaponSet || 0)}" data-ssups="${escHtml(supListStr)}" title="Add ${escHtml(ms.name)} with all ${ms.supports.length} target supports to your PoB2 sim">+ Add w/ Links</button>` : ""}
+                <button type="button" class="btn btn-sm ${ms.supports.length ? "btn-ghost" : "btn-brass"} pg-add-guide-skill" data-sname="${escHtml(ms.name)}" data-srole="${escHtml(ms.role)}" data-sws="${Number(ms.weaponSet || 0)}" data-ssups="" title="Add bare ${escHtml(ms.name)} gem">${ms.supports.length ? "+ Bare" : "+ Add Skill"}</button>
               </div>
             </div>
-          </div>
-        `).join("")}
+          </div>`;
+        }).join("")}
       </div>
 
       <details style="margin-top:10px;">
@@ -9876,6 +10205,19 @@
     if (pasteInp) pasteInp.oninput = () => { pobPasteGemDraft = pasteInp.value; };
     const tGuide = document.getElementById("toggleGuideTargetsG");
     if (tGuide) tGuide.onchange = () => { showGuideTargetsInGPanel = tGuide.checked; renderPobSkillsManager(true); };
+    const onlyChgBtn = document.getElementById("toggleSkillsOnlyChangesBtn");
+    if (onlyChgBtn) onlyChgBtn.onclick = () => { skillsDiffOnlyChanges = !skillsDiffOnlyChanges; renderPobSkillsManager(true); };
+    const jumpMissBtn = document.getElementById("jumpMissingSkillsBtn");
+    if (jumpMissBtn) {
+      jumpMissBtn.onclick = () => {
+        const el = document.getElementById("missingTargetSkillsSection");
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+    }
+    const resolveSubGemLevel = (nm) => {
+      const m = lookupGemMeta(nm);
+      return (m && m.isSupport === false) ? defaultGemLvl : 1;
+    };
     body.querySelectorAll(".psg-en").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].enabled = el.checked; applyDraftNow("Toggled skill group"); }; });
     body.querySelectorAll(".psg-role").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].role = el.value; applyDraftNow("Updated skill role"); }; });
     body.querySelectorAll(".psg-ws-pill").forEach(btn => {
@@ -9904,14 +10246,38 @@
         const grp = pobSkillsDraft[gi];
         if (!grp || !gname || grp.gems.length >= 10) return;
         if (grp.gems.some(x => (x.name || "").toLowerCase() === gname.toLowerCase())) return;
-        grp.gems.push({ name: gname, level: 1, quality: 0, enabled: true, count: 1 });
+        grp.gems.push({ name: gname, level: resolveSubGemLevel(gname), quality: 0, enabled: true, count: 1 });
         applyDraftNow(`Linked ${gname} → ${(grp.gems[0] && grp.gems[0].name) || grp.label}`);
+      };
+    });
+    body.querySelectorAll(".pg-sync-row-target").forEach(btn => {
+      btn.onclick = () => {
+        const gi = Number(btn.dataset.gi);
+        const tname = btn.dataset.tname || "";
+        const grp = pobSkillsDraft[gi];
+        const targetMatch = findTargetForSkill(tname || (grp && grp.gems && grp.gems[0] && grp.gems[0].name) || "");
+        if (!grp || !grp.gems || !grp.gems[0] || !targetMatch) return;
+        const leadGem = grp.gems[0];
+        grp.gems = [
+          leadGem,
+          ...(targetMatch.supports || []).map(sp => ({
+            name: sp.name,
+            level: resolveSubGemLevel(sp.name),
+            quality: 0,
+            enabled: true,
+            count: 1
+          }))
+        ];
+        applyDraftNow(`Synced ${leadGem.name} to ${(targetMatch.supports || []).length} target links`);
       };
     });
     body.querySelectorAll(".pg-add-guide-skill").forEach(btn => {
       btn.onclick = () => {
         const sname = btn.dataset.sname;
         const srole = btn.dataset.srole || "";
+        const sws = Number(btn.dataset.sws || 0);
+        const rawSups = String(btn.dataset.ssups || "").trim();
+        const extraSups = rawSups ? rawSups.split("||").map(x => x.trim()).filter(Boolean) : [];
         if (!sname) return;
         if (!Array.isArray(pobSkillsDraft)) pobSkillsDraft = [];
         if (pobSkillsDraft.length >= 20) { showToast("Maximum of 20 skill groups reached"); return; }
@@ -9920,10 +10286,13 @@
           role: srole,
           enabled: true,
           includeInFullDPS: srole === "clear",
-          weaponSet: 0,
-          gems: [{ name: sname, level: defaultGemLvl, quality: 0, enabled: true, count: 1 }]
+          weaponSet: sws,
+          gems: [
+            { name: sname, level: defaultGemLvl, quality: 0, enabled: true, count: 1 },
+            ...extraSups.map(spName => ({ name: spName, level: resolveSubGemLevel(spName), quality: 0, enabled: true, count: 1 }))
+          ]
         });
-        applyDraftNow(`Added ${sname} (Lv ${defaultGemLvl})`);
+        applyDraftNow(extraSups.length ? `Added ${sname} + ${extraSups.length} target links` : `Added ${sname} (Lv ${defaultGemLvl})`);
       };
     });
     body.querySelectorAll(".pg-lvl").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].level = Math.max(0, Math.min(40, Number(el.value) || 0)); applyDraftNow("Updated gem level"); }; });
@@ -9948,6 +10317,7 @@
       resetFilterBtn.onclick = () => {
         skillsViewFilter = "all";
         skillsSearchQuery = "";
+        skillsDiffOnlyChanges = false;
         const skInp = document.getElementById("skillsSearchInput");
         const skClr = document.getElementById("skillsSearchClear");
         const skKbd = document.getElementById("skillsSearchKbd");
@@ -10004,12 +10374,12 @@
     // Render Right Sticky Rail (Links / Spirit Sim · 132px Spirit Ring · Top 3 Fix Cards · Boss Rotation Dock)
     renderSkillsInspectorRail({
       groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot,
-      missingGuideSkills, cntG, cntR, cntB, arcMerc, applyDraftNow,
+      missingGuideSkills, targetDiffSummary, cntG, cntR, cntB, arcMerc, applyDraftNow,
       onSelectSkillRow: focusSkillRowInGMenu
     });
   }
 
-  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot, missingGuideSkills = [], cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
+  function renderSkillsInspectorRail({ groups, spInfo, manaInfo, clearNameForMana, curLvl, hasEff1, hasEff2, hotIdx, hasClarityOnHot, missingGuideSkills = [], targetDiffSummary = null, cntG = 0, cntR = 0, cntB = 0, arcMerc = false, applyDraftNow = null, onSelectSkillRow = null }) {
     const rail = document.getElementById("skillsInspectorRail");
     const simPill = document.getElementById("skillsPobSimPill");
     const simTxt = document.getElementById("skillsPobSimText");
@@ -10058,18 +10428,8 @@
     const isOom = !!(manaInfo && manaInfo.burn > 0 && manaInfo.net < 0);
     const effTier = curLvl >= 45 ? "Efficiency II" : "Efficiency I";
 
-    // Top 3 Actionable Fix Cards with PoE 2 skillEmblem icons
+    // Top 3 Actionable Fix Cards with PoE 2 skillEmblem icons (prioritizing Target Gem Changes + Critical Alerts!)
     const recs = [];
-    if (isOom && !hasEff2) {
-      recs.push({
-        title: `${effTier} Swap`,
-        sub: clearNameForMana,
-        pill: "Solves OOM",
-        pillCls: "is-crimson",
-        emblemKey: "efficiency",
-        action: "mana_fix"
-      });
-    }
     if (spInfo && spInfo.overcap) {
       recs.push({
         title: "Resolve Spirit Overcap",
@@ -10079,36 +10439,88 @@
         emblemKey: "clarity",
         action: "open_spirit_sim"
       });
-    } else if (hotIdx >= 0 && !hasClarityOnHot && spFree >= 10) {
+    }
+    if (isOom && !hasEff2 && (!targetDiffSummary || recs.length < 1)) {
       recs.push({
-        title: spFree >= 20 ? "Clarity II" : "Clarity I",
-        sub: "Herald / Spirit Buff",
-        pill: spFree >= 20 ? "+20 Sp" : "+10 Sp",
-        pillCls: "is-cyan",
-        emblemKey: "clarity",
-        action: "add_clarity"
-      });
-    } else {
-      recs.push({
-        title: spInfo && spInfo.zeroHeadroom ? "0 Spirit Headroom" : "Spirit Headroom OK",
-        sub: `${spFree} Sp available`,
-        pill: `${spUsed}/${spTot} Sp`,
-        pillCls: spInfo && spInfo.zeroHeadroom ? "is-gold" : "is-violet",
-        emblemKey: "wind dancer",
-        action: "open_spirit_sim"
+        title: `${effTier} Swap`,
+        sub: clearNameForMana,
+        pill: "Solves OOM",
+        pillCls: "is-crimson",
+        emblemKey: "efficiency",
+        action: "mana_fix"
       });
     }
-    const leadClear = (groups || []).find(g => g.enabled !== false && (g.role === "clear" || g.role === "boss")) || (groups || [])[0];
-    const supCount = leadClear && Array.isArray(leadClear.gems) ? Math.max(0, leadClear.gems.length - 1) : 0;
-    const leadName = (leadClear && leadClear.gems && leadClear.gems[0] && leadClear.gems[0].name) || clearNameForMana;
-    recs.push({
-      title: supCount < 4 ? "Open 5th Link" : "Gem Quality 20%",
-      sub: leadName,
-      pill: supCount < 4 ? `${supCount}/5 Links` : "Max DPS",
-      pillCls: "is-gold",
-      emblemKey: leadName,
-      action: "focus_active"
-    });
+    if (targetDiffSummary) {
+      if (targetDiffSummary.missingSkills > 0) {
+        const previewNames = (missingGuideSkills || []).slice(0, 2).map(s => s.name).join(", ");
+        recs.push({
+          title: `Add ${targetDiffSummary.missingSkills} Target Skill${targetDiffSummary.missingSkills === 1 ? "" : "s"}`,
+          sub: previewNames || targetDiffSummary.sourceLabel,
+          pill: "Cut / Add",
+          pillCls: "is-violet",
+          emblemKey: (missingGuideSkills && missingGuideSkills[0] && missingGuideSkills[0].name) || "default",
+          action: "jump_missing_skills"
+        });
+      }
+      if (targetDiffSummary.supportChanges > 0) {
+        const swNames = (targetDiffSummary.mismatchSkillNames || []).slice(0, 2).join(", ");
+        recs.push({
+          title: `${targetDiffSummary.supportChanges} Support Swap${targetDiffSummary.supportChanges === 1 ? "" : "s"}`,
+          sub: swNames || "Check Swap Out / Swap In tags",
+          pill: targetDiffSummary.wrongSups > 0 ? `${targetDiffSummary.wrongSups} Drop` : `${targetDiffSummary.missingSups} Add`,
+          pillCls: "is-gold",
+          emblemKey: (targetDiffSummary.mismatchSkillNames && targetDiffSummary.mismatchSkillNames[0]) || "default",
+          action: "jump_first_mismatch"
+        });
+      }
+      if (targetDiffSummary.offTargetSkills > 0 && recs.length < 3) {
+        const dropNames = (targetDiffSummary.offTargetSkillNames || []).slice(0, 2).join(", ");
+        recs.push({
+          title: `${targetDiffSummary.offTargetSkills} Off-Target Skill${targetDiffSummary.offTargetSkills === 1 ? "" : "s"}`,
+          sub: dropNames || "Not in target build",
+          pill: "Drop",
+          pillCls: "is-crimson",
+          emblemKey: (targetDiffSummary.offTargetSkillNames && targetDiffSummary.offTargetSkillNames[0]) || "default",
+          action: "jump_first_off_target"
+        });
+      }
+    }
+    if (recs.length < 3) {
+      if (!(spInfo && spInfo.overcap)) {
+        if (hotIdx >= 0 && !hasClarityOnHot && spFree >= 10) {
+          recs.push({
+            title: spFree >= 20 ? "Clarity II" : "Clarity I",
+            sub: "Herald / Spirit Buff",
+            pill: spFree >= 20 ? "+20 Sp" : "+10 Sp",
+            pillCls: "is-cyan",
+            emblemKey: "clarity",
+            action: "add_clarity"
+          });
+        } else {
+          recs.push({
+            title: spInfo && spInfo.zeroHeadroom ? "0 Spirit Headroom" : "Spirit Headroom OK",
+            sub: `${spFree} Sp available`,
+            pill: `${spUsed}/${spTot} Sp`,
+            pillCls: spInfo && spInfo.zeroHeadroom ? "is-gold" : "is-violet",
+            emblemKey: "wind dancer",
+            action: "open_spirit_sim"
+          });
+        }
+      }
+    }
+    if (recs.length < 3) {
+      const leadClear = (groups || []).find(g => g.enabled !== false && (g.role === "clear" || g.role === "boss")) || (groups || [])[0];
+      const supCount = leadClear && Array.isArray(leadClear.gems) ? Math.max(0, leadClear.gems.length - 1) : 0;
+      const leadName = (leadClear && leadClear.gems && leadClear.gems[0] && leadClear.gems[0].name) || clearNameForMana;
+      recs.push({
+        title: supCount < 4 ? "Open 5th Link" : "Gem Quality 20%",
+        sub: leadName,
+        pill: supCount < 4 ? `${supCount}/5 Links` : "Max DPS",
+        pillCls: "is-gold",
+        emblemKey: leadName,
+        action: "focus_active"
+      });
+    }
     if (recs.length < 3) {
       if (arcMerc && !(cntG >= cntR && cntG >= cntB && cntG > 0)) {
         recs.push({
@@ -10119,22 +10531,13 @@
           emblemKey: "wind dancer",
           action: "focus_all"
         });
-      } else if (Array.isArray(missingGuideSkills) && missingGuideSkills.length > 0) {
-        recs.push({
-          title: `Missing: ${missingGuideSkills[0].name}`,
-          sub: `Unlocked for Lv ${curLvl}`,
-          pill: "Guide Skill",
-          pillCls: "is-cyan",
-          emblemKey: missingGuideSkills[0].name,
-          action: "focus_all"
-        });
       } else {
         recs.push({
           title: `${activeLinksCnt} Active Skill Links`,
-          sub: "F6 + Ctrl+C scans gems live",
-          pill: "PoB2 Live",
+          sub: targetDiffSummary ? `All ${targetDiffSummary.totalTargetSkills} target skills matched` : "F6 + Ctrl+C scans gems live",
+          pill: targetDiffSummary ? "Synced" : "PoB2 Live",
           pillCls: "is-cyan",
-          emblemKey: leadName,
+          emblemKey: clearNameForMana,
           action: "focus_all"
         });
       }
@@ -10291,6 +10694,16 @@
         else if (act === "open_spirit_sim") { skillsRailTab = "spirit"; skillsViewFilter = "buffs"; renderPobSkillsManager(true); }
         else if (act === "focus_active") { skillsViewFilter = "active"; renderPobSkillsManager(true); }
         else if (act === "focus_all") { skillsViewFilter = "all"; renderPobSkillsManager(true); }
+        else if (act === "jump_missing_skills") {
+          const el = document.getElementById("missingTargetSkillsSection");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        else if (act === "jump_first_mismatch" && targetDiffSummary && targetDiffSummary.firstMismatchGi >= 0) {
+          if (typeof onSelectSkillRow === "function") onSelectSkillRow(targetDiffSummary.firstMismatchGi);
+        }
+        else if (act === "jump_first_off_target" && targetDiffSummary && targetDiffSummary.firstOffTargetGi >= 0) {
+          if (typeof onSelectSkillRow === "function") onSelectSkillRow(targetDiffSummary.firstOffTargetGi);
+        }
         else if (act === "add_clarity" && hotIdx >= 0 && pobSkillsDraft[hotIdx]) {
           const cname = spFree >= 20 ? "Clarity II" : "Clarity I";
           pobSkillsDraft[hotIdx].gems.push({ name: cname, level: 1, quality: 0, enabled: true, count: 1 });
@@ -10329,14 +10742,19 @@
     const playbookCard = document.getElementById("combatPlaybookCard");
     if (!hasGuidePlaybook) {
       const clsLbl = getActiveClassLabel();
+      const hasTgt = hasCustomTargetBuild();
       if (refBar) {
-        refBar.style.display = "block";
-        refBar.innerHTML = `<div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;border-color:var(--border-brass);">
-          <div style="font-size:12px;"><b style="color:var(--gold-bright);">${escHtml(clsLbl)}</b> active — showing your live Path of Building 2 G-Menu below (guide playbook &amp; roadmap hidden).</div>
-          <button id="toggleMercRefBtn" type="button" class="btn btn-sm btn-ghost">${showNonMercGuideRef ? "Hide Guide Reference" : "Show Guide Reference"}</button>
-        </div>`;
-        const trb = document.getElementById("toggleMercRefBtn");
-        if (trb) trb.onclick = () => { showNonMercGuideRef = !showNonMercGuideRef; renderSkillsAndZone(); };
+        if (hasTgt) {
+          refBar.style.display = "none";
+        } else {
+          refBar.style.display = "block";
+          refBar.innerHTML = `<div class="subbox" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;border-color:var(--border-brass);">
+            <div style="font-size:12px;"><b style="color:var(--gold-bright);">${escHtml(clsLbl)}</b> active — showing your live Path of Building 2 G-Menu below (set a Target Build on the Passive Tree or load a <code>.guide.json</code> to see gem &amp; support swaps).</div>
+            <button id="toggleMercRefBtn" type="button" class="btn btn-sm btn-ghost">${showNonMercGuideRef ? "Hide Guide Reference" : "Show Guide Reference"}</button>
+          </div>`;
+          const trb = document.getElementById("toggleMercRefBtn");
+          if (trb) trb.onclick = () => { showNonMercGuideRef = !showNonMercGuideRef; renderSkillsAndZone(); };
+        }
       }
       if (mercRoadmapCard) mercRoadmapCard.style.display = showNonMercGuideRef ? "block" : "none";
       if (playbookCard) playbookCard.style.display = showNonMercGuideRef ? "block" : "none";
@@ -13304,8 +13722,13 @@
   // =========================================================================
   // OMEN v7.0 — PORTABLE COMMUNITY GUIDE PACKS (*.guide.json, FEATURE #4A)
   // =========================================================================
-  function applyActiveGuidePack(pack) {
+  function applyActiveGuidePack(pack, targetSkills = undefined) {
     activeGuidePack = (pack && pack.id) ? pack : null;
+    if (!activeGuidePack) {
+      activeGuideTargetSkills = [];
+    } else if (Array.isArray(targetSkills)) {
+      activeGuideTargetSkills = targetSkills;
+    }
     if (activeGuidePack) {
       if (activeGuidePack.tree && Array.isArray(activeGuidePack.tree.mainSteps) && activeGuidePack.tree.mainSteps.length) {
         MAIN_TREE_STEPS = activeGuidePack.tree.mainSteps.map((s, i) => ({
@@ -13381,7 +13804,7 @@
         installedGuidePacks = listRes.guides;
       }
       if (actRes && actRes.ok) {
-        applyActiveGuidePack(actRes.guide || null);
+        applyActiveGuidePack(actRes.guide || null, Array.isArray(actRes.targetSkills) ? actRes.targetSkills : []);
         const nextId = activeGuidePack ? activeGuidePack.id : "";
         if (rerenderIfChanged && nextId !== prevId) {
           await refreshTreeAtlas(true);
@@ -13957,7 +14380,7 @@
         installedGuidePacks = guidesListRes.guides;
       }
       if (activeGuideRes && activeGuideRes.ok) {
-        applyActiveGuidePack(activeGuideRes.guide || null);
+        applyActiveGuidePack(activeGuideRes.guide || null, Array.isArray(activeGuideRes.targetSkills) ? activeGuideRes.targetSkills : []);
       } else {
         renderGuidePackPicker();
       }
@@ -15132,7 +15555,7 @@
           applyTargetBuildData(null, false);
         }
         treeState.selectedAscName = "";
-        applyActiveGuidePack(res.guide || null);
+        applyActiveGuidePack(res.guide || null, Array.isArray(res.targetSkills) ? res.targetSkills : []);
         await refreshTreeAtlas(false);
         fitBuildNodes(true);
         renderAll();

@@ -7640,13 +7640,25 @@ async fn api_guides_list(State(rt): State<SharedRuntime>) -> Json<Value> {
     }))
 }
 
+fn guide_target_skills(guide: Option<&GuidePack>) -> Vec<PobImportedSkillGroup> {
+    let Some(g) = guide else {
+        return Vec::new();
+    };
+    if g.pob_share_code.trim().is_empty() {
+        return Vec::new();
+    }
+    crate::pob::extract_skills_from_share_code_sync(&g.pob_share_code)
+}
+
 async fn api_guides_active(State(rt): State<SharedRuntime>) -> Json<Value> {
     let active_guide_id = rt.config.read().ok().and_then(|c| c.active_guide_id.clone());
     let guide = rt.active_guide_clone();
+    let target_skills = guide_target_skills(guide.as_ref());
     Json(json!({
         "ok": true,
         "activeGuideId": active_guide_id,
-        "guide": guide
+        "guide": guide,
+        "targetSkills": target_skills
     }))
 }
 
@@ -7696,12 +7708,14 @@ async fn api_guides_import(
             let rt_bg = rt.clone();
             let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true)).await;
         }
+        let target_skills = guide_target_skills(Some(&guide));
         return Json(json!({
             "ok": true,
             "selected": true,
             "activeGuideId": guide.id,
             "activeProfile": new_profile,
             "guide": guide,
+            "targetSkills": target_skills,
             "stateRev": rev
         }));
     }
@@ -7768,11 +7782,13 @@ async fn api_guides_select(
     }
 
     let guide = rt.active_guide_clone();
+    let target_skills = guide_target_skills(guide.as_ref());
     Json(json!({
         "ok": true,
         "activeGuideId": cleaned_id,
         "activeProfile": new_profile,
         "guide": guide,
+        "targetSkills": target_skills,
         "stateRev": rev
     }))
 }

@@ -955,6 +955,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "nodeNames": Value::Object(resolved_names),
                     "attributeOverrides": insp.attribute_overrides,
                     "passiveWeaponSets": insp.passive_weapon_sets,
+                    "skills": insp.skills,
                     "itemCount": insp.item_count,
                     "inspectMs": insp.inspect_ms,
                 });
@@ -1196,6 +1197,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
         }
     }
 
+    let fallback_skills = extract_skills_from_pob_xml(&xml_text);
     let mut out = json!({
         "ok": true,
         "engine": "quick-xml-fallback",
@@ -1210,6 +1212,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
         "nodeNames": Value::Object(resolved_names),
         "passiveWeaponSets": Value::Object(chosen_spec.weapon_sets.clone()),
         "attributeOverrides": Value::Object(chosen_spec.attr_overrides.clone()),
+        "skills": fallback_skills,
         "itemCount": item_count
     });
     if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut()) {
@@ -1324,6 +1327,341 @@ pub fn extract_nodes_from_share_code_sync(raw_code: &str) -> Vec<String> {
         .or_else(|| specs.iter().max_by_key(|ns| ns.len()))
         .cloned()
         .unwrap_or_default()
+}
+
+fn is_trivial_default_attack_name(name: &str) -> bool {
+    matches!(
+        name.trim().to_ascii_lowercase().as_str(),
+        "crossbow shot"
+            | "default attack"
+            | "bow shot"
+            | "staff strike"
+            | "mace strike"
+            | "quarterstaff strike"
+            | "spear stab"
+            | "unarmed strike"
+    )
+}
+
+/// Synchronously extracts structured target skill groups + support gems from raw `<PathOfBuilding2>` XML.
+/// Respects `<Skills activeSkillSet="...">`, `<Build mainSocketGroup="...">`, and `<Skill set1/set2>`.
+pub fn extract_skills_from_pob_xml(xml_text: &str) -> Vec<crate::pob_engine::PobImportedSkillGroup> {
+    use crate::pob_engine::{PobImportedGem, PobImportedSkillGroup};
+
+    let mut reader = Reader::from_str(xml_text);
+    reader.config_mut().trim_text(true);
+
+    struct RawSkill {
+        label: String,
+        enabled: bool,
+        include_in_full_dps: bool,
+        weapon_set: u32,
+        gems: Vec<PobImportedGem>,
+    }
+
+    let mut root_seen = false;
+    let mut main_socket_group: usize = 1;
+    let mut in_skills = false;
+    let mut active_skill_set_id = String::from("1");
+    let mut current_skill_set_id: Option<String> = None;
+    let mut skill_sets: Vec<(String, Vec<RawSkill>)> = Vec::new();
+    let mut direct_skills: Vec<RawSkill> = Vec::new();
+    let mut cur_skill: Option<RawSkill> = None;
+    let mut buf = Vec::new();
+
+    let push_cur_skill = |cur_skill: &mut Option<RawSkill>,
+                          current_skill_set_id: &Option<String>,
+                          skill_sets: &mut Vec<(String, Vec<RawSkill>)>,
+                          direct_skills: &mut Vec<RawSkill>| {
+        if let Some(sk) = cur_skill.take() {
+            if current_skill_set_id.is_some() {
+                if let Some((_, list)) = skill_sets.last_mut() {
+                    list.push(sk);
+                }
+            } else {
+                direct_skills.push(sk);
+            }
+        }
+    };
+
+    loop {
+        buf.clear();
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(ref e)) => {
+                let name = e.name();
+                if !root_seen {
+                    root_seen = true;
+                    if name.as_ref() != b"PathOfBuilding2" {
+                        return Vec::new();
+                    }
+                    continue;
+                }
+                match name.as_ref() {
+                    b"Build" => {
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"mainSocketGroup" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    if let Ok(n) = v.trim().parse::<usize>() {
+                                        if n >= 1 {
+                                            main_socket_group = n;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    b"Skills" => {
+                        in_skills = true;
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"activeSkillSet" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    let t = v.trim();
+                                    if !t.is_empty() {
+                                        active_skill_set_id = t.to_string();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    b"SkillSet" if in_skills => {
+                        let mut sid = (skill_sets.len() + 1).to_string();
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"id" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    let t = v.trim();
+                                    if !t.is_empty() {
+                                        sid = t.to_string();
+                                    }
+                                }
+                            }
+                        }
+                        current_skill_set_id = Some(sid.clone());
+                        skill_sets.push((sid, Vec::new()));
+                    }
+                    b"Skill" if in_skills => {
+                        let mut label = String::new();
+                        let mut enabled = true;
+                        let mut include_in_full_dps = false;
+                        let mut set1 = true;
+                        let mut set2 = true;
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            match k {
+                                b"label" => label = v.trim().to_string(),
+                                b"enabled" => enabled = v.trim() != "false",
+                                b"includeInFullDPS" => include_in_full_dps = v.trim() == "true",
+                                b"set1" => set1 = v.trim() != "false",
+                                b"set2" => set2 = v.trim() != "false",
+                                _ => {}
+                            }
+                        }
+                        let weapon_set = if set1 && !set2 {
+                            1
+                        } else if !set1 && set2 {
+                            2
+                        } else {
+                            0
+                        };
+                        cur_skill = Some(RawSkill {
+                            label,
+                            enabled,
+                            include_in_full_dps,
+                            weapon_set,
+                            gems: Vec::new(),
+                        });
+                    }
+                    b"Gem" if in_skills && cur_skill.is_some() => {
+                        let mut nm = String::new();
+                        let mut level: u32 = 1;
+                        let mut quality: u32 = 0;
+                        let mut enabled = true;
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            match k {
+                                b"nameSpec" => nm = v.trim().to_string(),
+                                b"level" => level = v.trim().parse::<u32>().unwrap_or(1),
+                                b"quality" => quality = v.trim().parse::<u32>().unwrap_or(0),
+                                b"enabled" => enabled = v.trim() != "false",
+                                _ => {}
+                            }
+                        }
+                        if !nm.is_empty() {
+                            if let Some(ref mut sk) = cur_skill {
+                                sk.gems.push(PobImportedGem {
+                                    name: nm,
+                                    level,
+                                    quality,
+                                    enabled,
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::Empty(ref e)) => {
+                let name = e.name();
+                if !root_seen {
+                    root_seen = true;
+                    if name.as_ref() != b"PathOfBuilding2" {
+                        return Vec::new();
+                    }
+                    continue;
+                }
+                match name.as_ref() {
+                    b"Build" => {
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"mainSocketGroup" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    if let Ok(n) = v.trim().parse::<usize>() {
+                                        if n >= 1 {
+                                            main_socket_group = n;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    b"Gem" if in_skills && cur_skill.is_some() => {
+                        let mut nm = String::new();
+                        let mut level: u32 = 1;
+                        let mut quality: u32 = 0;
+                        let mut enabled = true;
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            match k {
+                                b"nameSpec" => nm = v.trim().to_string(),
+                                b"level" => level = v.trim().parse::<u32>().unwrap_or(1),
+                                b"quality" => quality = v.trim().parse::<u32>().unwrap_or(0),
+                                b"enabled" => enabled = v.trim() != "false",
+                                _ => {}
+                            }
+                        }
+                        if !nm.is_empty() {
+                            if let Some(ref mut sk) = cur_skill {
+                                sk.gems.push(PobImportedGem {
+                                    name: nm,
+                                    level,
+                                    quality,
+                                    enabled,
+                                });
+                            }
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::End(ref e)) => match e.name().as_ref() {
+                b"Skill" if in_skills => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        &current_skill_set_id,
+                        &mut skill_sets,
+                        &mut direct_skills,
+                    );
+                }
+                b"SkillSet" if in_skills => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        &current_skill_set_id,
+                        &mut skill_sets,
+                        &mut direct_skills,
+                    );
+                    current_skill_set_id = None;
+                }
+                b"Skills" => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        &current_skill_set_id,
+                        &mut skill_sets,
+                        &mut direct_skills,
+                    );
+                    current_skill_set_id = None;
+                    in_skills = false;
+                }
+                _ => {}
+            },
+            Ok(Event::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+
+    let chosen_skills: Vec<RawSkill> = if !skill_sets.is_empty() {
+        skill_sets
+            .iter()
+            .position(|(id, _)| id == &active_skill_set_id)
+            .map(|idx| skill_sets.swap_remove(idx).1)
+            .unwrap_or_else(|| skill_sets.into_iter().next().map(|(_, v)| v).unwrap_or_default())
+    } else {
+        direct_skills
+    };
+
+    let mut out = Vec::new();
+    for (raw_i, sk) in chosen_skills.into_iter().enumerate() {
+        if sk.gems.is_empty() {
+            continue;
+        }
+        if sk.gems.len() == 1 && is_trivial_default_attack_name(&sk.gems[0].name) {
+            continue;
+        }
+        out.push(PobImportedSkillGroup {
+            index: (out.len() + 1) as u32,
+            label: sk.label,
+            enabled: sk.enabled,
+            is_main: (raw_i + 1) == main_socket_group,
+            is_boss: false,
+            include_in_full_dps: sk.include_in_full_dps,
+            weapon_set: sk.weapon_set,
+            gems: sk.gems,
+        });
+    }
+    out
+}
+
+/// Synchronously extracts structured target skill groups + support gems from a PoB2 share code or XML.
+/// Used for portable `.guide.json` packs with `pobShareCode` and fast read-only target diffs.
+pub fn extract_skills_from_share_code_sync(
+    raw_code: &str,
+) -> Vec<crate::pob_engine::PobImportedSkillGroup> {
+    let s = clean_input(raw_code);
+    if s.is_empty() {
+        return Vec::new();
+    }
+    let xml_text = if s.starts_with('<') {
+        if s.len() > MAX_DECOMPRESS_BYTES {
+            return Vec::new();
+        }
+        s.to_string()
+    } else {
+        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+        let Ok(raw_bytes) = decode_base64_flex(&compact) else {
+            return Vec::new();
+        };
+        if raw_bytes.len() < 4 {
+            return Vec::new();
+        }
+        match bounded_decompress_to_string(ZlibDecoder::new(&raw_bytes[..])) {
+            Ok(out) if !out.is_empty() => out,
+            _ => {
+                let offset = if raw_bytes.len() > 2
+                    && (raw_bytes[0] & 0x0F) == 8
+                    && (((raw_bytes[0] as usize) * 256 + (raw_bytes[1] as usize)) % 31) == 0
+                {
+                    2
+                } else {
+                    0
+                };
+                match bounded_decompress_to_string(DeflateDecoder::new(&raw_bytes[offset..])) {
+                    Ok(out) if !out.is_empty() => out,
+                    _ => return Vec::new(),
+                }
+            }
+        }
+    };
+    extract_skills_from_pob_xml(&xml_text)
 }
 
 #[cfg(test)]
@@ -1612,5 +1950,54 @@ mod tests {
             let parsed = reqwest::Url::parse(u).unwrap();
             assert!(!is_allowed_pob_redirect_url(&parsed), "MUST block SSRF target {u}");
         }
+    }
+
+    #[test]
+    fn extracts_target_skills_from_share_code_respecting_active_skill_set() {
+        let sample_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="85" className="Witch" ascendClassName="Infernalist" mainSocketGroup="3" />
+    <Tree activeSpec="1"><Spec title="Default" nodes="100,200,300" /></Tree>
+    <Skills activeSkillSet="1">
+        <SkillSet id="1">
+            <Skill enabled="true" label="" set1="true" set2="true" source="Tree:13174">
+                <Gem nameSpec="Demon Magus" level="19" quality="0" enabled="true" />
+                <Gem nameSpec="Flame Wall" level="20" quality="0" enabled="true" />
+                <Gem nameSpec="Loyalty" level="1" quality="0" enabled="true" />
+                <Gem nameSpec="Meat Shield II" level="1" quality="0" enabled="true" />
+            </Skill>
+            <Skill enabled="true" label="" set1="true" set2="false">
+                <Gem nameSpec="Crossbow Shot" level="1" quality="0" enabled="true" />
+            </Skill>
+            <Skill enabled="true" label="Vaal Guard (6L)" includeInFullDPS="true" set1="true" set2="true">
+                <Gem nameSpec="Spectre: Vaal Guard" level="20" quality="20" enabled="true" />
+                <Gem nameSpec="Multishot II" level="1" quality="0" enabled="true" />
+                <Gem nameSpec="Feeding Frenzy II" level="1" quality="0" enabled="true" />
+                <Gem nameSpec="Concentrated Area" level="1" quality="0" enabled="true" />
+                <Gem nameSpec="Muster" level="1" quality="0" enabled="true" />
+                <Gem nameSpec="Ballistics" level="1" quality="0" enabled="true" />
+            </Skill>
+        </SkillSet>
+        <SkillSet id="2">
+            <Skill enabled="true" label="Old Set">
+                <Gem nameSpec="Contagion" level="10" quality="0" enabled="true" />
+            </Skill>
+        </SkillSet>
+    </Skills>
+</PathOfBuilding2>"#;
+
+        let code = make_share_code(sample_xml, Compression::default());
+        let skills = extract_skills_from_share_code_sync(&code);
+        assert_eq!(skills.len(), 2, "Expected 2 real skill groups (trivial Crossbow Shot & inactive SkillSet 2 skipped): {:?}", skills);
+        assert_eq!(skills[0].gems[0].name, "Demon Magus");
+        assert_eq!(skills[0].gems[1].name, "Flame Wall");
+        assert_eq!(skills[0].gems.len(), 4);
+        assert_eq!(skills[1].label, "Vaal Guard (6L)");
+        assert!(skills[1].is_main);
+        assert!(skills[1].include_in_full_dps);
+        assert_eq!(skills[1].gems[0].name, "Spectre: Vaal Guard");
+        assert_eq!(skills[1].gems[0].quality, 20);
+        assert_eq!(skills[1].gems.len(), 6);
+        assert_eq!(skills[1].gems[5].name, "Ballistics");
     }
 }

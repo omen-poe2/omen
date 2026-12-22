@@ -611,6 +611,8 @@ pub struct PobInspectTreeResult {
     #[serde(default)]
     pub attribute_overrides: BTreeMap<String, String>,
     #[serde(default)]
+    pub skills: Vec<PobImportedSkillGroup>,
+    #[serde(default)]
     pub item_count: usize,
     #[serde(default)]
     pub inspect_ms: u64,

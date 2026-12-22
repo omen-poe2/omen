@@ -3009,9 +3009,11 @@ function ARC_BRIDGE.inspect_pob_tree(req)
     local level = 0
     local className = ""
     local ascendClassName = ""
+    local mainSocketGroup = 1
     local specs = {}
     local activeIdx = 1
     local itemCount = 0
+    local skillsXml = nil
 
     for _, child in ipairs(rootNode) do
         if type(child) == "table" then
@@ -3019,6 +3021,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 level = tonumber(child.attrib.level) or 0
                 className = opt_str(child.attrib.className) or ""
                 ascendClassName = opt_str(child.attrib.ascendClassName) or ""
+                mainSocketGroup = tonumber(child.attrib.mainSocketGroup) or 1
             elseif child.elem == "Tree" then
                 activeIdx = tonumber(child.attrib and child.attrib.activeSpec) or 1
                 for _, sp in ipairs(child) do
@@ -3032,6 +3035,8 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                         itemCount = itemCount + 1
                     end
                 end
+            elseif child.elem == "Skills" then
+                skillsXml = child
             end
         end
     end
@@ -3105,6 +3110,105 @@ function ARC_BRIDGE.inspect_pob_tree(req)
     if resolvedAsc == "" then resolvedAsc = ascendClassName end
     local specTitle = opt_str(spec.title) or (resolvedAsc ~= "" and (resolvedAsc .. " (" .. resolvedClass .. ")") or resolvedClass)
 
+    -- v7.1.3: Extract target skill groups + support gems read-only (respecting activeSkillSet
+    -- and normalizing legacy gemId names to live PoE 2 1.0 gem names while preserving Spectre names!)
+    local targetSkills = {}
+    if type(skillsXml) == "table" then
+        local activeSetId = tostring((skillsXml.attrib and skillsXml.attrib.activeSkillSet) or "1")
+        local skillNodes = {}
+        local fallbackSkillSet = nil
+        local matchedSkillSet = nil
+        for _, sc in ipairs(skillsXml) do
+            if type(sc) == "table" then
+                if sc.elem == "SkillSet" then
+                    if not fallbackSkillSet then fallbackSkillSet = sc end
+                    local sid = tostring((sc.attrib and sc.attrib.id) or "")
+                    if sid == activeSetId then
+                        matchedSkillSet = sc
+                    end
+                elseif sc.elem == "Skill" then
+                    skillNodes[#skillNodes + 1] = sc
+                end
+            end
+        end
+        local chosenSet = matchedSkillSet or fallbackSkillSet
+        if chosenSet then
+            skillNodes = {}
+            for _, sk in ipairs(chosenSet) do
+                if type(sk) == "table" and sk.elem == "Skill" then
+                    skillNodes[#skillNodes + 1] = sk
+                end
+            end
+        end
+
+        local dataRef = stubBuild.data
+        local function resolve_target_gem_name(gAttr)
+            local rawName = opt_str(gAttr.nameSpec) or ""
+            -- Preserve explicit bound Spectre names like "Spectre: Vaal Guard" (Gems.lua template is "Spectre: {0}")
+            if rawName:match("^Spectre:%s*%S") and not rawName:find("{0}", 1, true) then
+                return rawName
+            end
+            local gid = opt_str(gAttr.gemId)
+            if gid and dataRef then
+                local gd = lookup_gem_by_game_id({ data = dataRef }, gid)
+                if gd and type(gd.name) == "string" and gd.name ~= "" and not gd.name:find("{0}", 1, true) then
+                    return gd.name
+                end
+            end
+            return rawName
+        end
+
+        local SKIP_DEFAULT_ATTACKS = {
+            ["crossbow shot"] = true,
+            ["default attack"] = true,
+            ["bow shot"] = true,
+            ["staff strike"] = true,
+            ["mace strike"] = true,
+            ["quarterstaff strike"] = true,
+            ["spear stab"] = true,
+            ["unarmed strike"] = true,
+        }
+
+        local rawIdx = 0
+        for _, sk in ipairs(skillNodes) do
+            rawIdx = rawIdx + 1
+            local sa = type(sk.attrib) == "table" and sk.attrib or {}
+            local sgEnabled = (tostring(sa.enabled or "true") ~= "false")
+            local gems = {}
+            for _, gn in ipairs(sk) do
+                if type(gn) == "table" and gn.elem == "Gem" and type(gn.attrib) == "table" then
+                    local nm = resolve_target_gem_name(gn.attrib)
+                    if nm ~= "" then
+                        gems[#gems + 1] = {
+                            name = nm,
+                            level = safe_u32(tonumber(gn.attrib.level) or 1),
+                            quality = safe_u32(tonumber(gn.attrib.quality) or 0),
+                            enabled = (tostring(gn.attrib.enabled or "true") ~= "false"),
+                        }
+                    end
+                end
+            end
+            local isTrivialDefault = (#gems == 1 and SKIP_DEFAULT_ATTACKS[gems[1].name:lower()] == true)
+            if #gems > 0 and not isTrivialDefault then
+                local s1 = (tostring(sa.set1 or "true") ~= "false")
+                local s2 = (tostring(sa.set2 or "true") ~= "false")
+                local wSet = 0
+                if s1 and not s2 then wSet = 1
+                elseif not s1 and s2 then wSet = 2 end
+                targetSkills[#targetSkills + 1] = {
+                    index = #targetSkills + 1,
+                    label = opt_str(sa.label) or "",
+                    enabled = sgEnabled,
+                    isMain = (rawIdx == mainSocketGroup),
+                    isBoss = false,
+                    includeInFullDPS = (tostring(sa.includeInFullDPS or "false") == "true"),
+                    weaponSet = wSet,
+                    gems = gems,
+                }
+            end
+        end
+    end
+
     collectgarbage("step", 150)
     return {
         ok = true,
@@ -3117,6 +3221,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         passiveNodeIds = nodeIds,
         passiveWeaponSets = passiveWeaponSets,
         attributeOverrides = attrOverrides,
+        skills = targetSkills,
         itemCount = itemCount,
         inspectMs = safe_u32(GetTime() - t0),
     }
