@@ -71,7 +71,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     3. HERO NATIVE ELECTRON WINDOW TABS ([1] / [2] / [3])
+     3. HERO NATIVE TAURI V2 WINDOW TABS ([1] / [2] / [3])
      ------------------------------------------------------------------------ */
   function initHeroTabs() {
     const tabs = Array.from(document.querySelectorAll('[data-hero-tab]'));
@@ -82,9 +82,9 @@
     if (!tabs.length || !screens.length) return;
 
     const statusLines = [
-      'POB2 WORKER \u00B7 51/72 PASSIVES \u00B7 NEXT +4.8% DPS (FULL SALVO)',
-      'BOSS SIM \u00B7 BURN 93/S VS REGEN 30/S \u00B7 OOM @ 4.2S',
-      'SPIRIT 60/60 \u00B7 RAPID SHOT 4/5 LINKS \u00B7 EFFICIENCY READY'
+      'POB2 WORKER \u00B7 84/84 PTS \u00B7 5,009-NODE 1.0 TREE \u00B7 +53.9% ANOINT',
+      'SMART SHOPPER \u00B7 667 LISTINGS \u00B7 10 SIMULATED IN 175MS \u00B7 INSTANT BUY',
+      'POB2 LIVE \u00B7 46.4K DPS \u00B7 6,275 EHP \u00B7 OOM @ 16.2S \u00B7 1 DIV = 310 EX'
     ];
 
     function activate(idx) {
@@ -1412,33 +1412,33 @@
     const SURFACES = [
       {
         src: 'assets/screen-passive-tree.jpg',
-        alt: 'OMEN Passive Tree and PoB2 Power heatmap surface',
-        label: '01 / 06 \u00B7 PASSIVE TREE & POB2 POWER'
+        alt: 'OMEN v7.1.3 Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
+        label: '01 / 06 \u00B7 PASSIVE TREE, HEATMAP & TARGET DIFF'
       },
       {
-        src: 'assets/screen-telemetry.jpg',
-        alt: 'OMEN Combat Telemetry surface showing Boss Mana Burn and DPS scalers',
-        label: '02 / 06 \u00B7 COMBAT TELEMETRY'
+        src: 'assets/screen-overview.jpg',
+        alt: 'OMEN v7.1.3 Live Overview Command Center with PoB2 DPS, eHP, Next 3 Moves, and Waystone readiness',
+        label: '02 / 06 \u00B7 LIVE OVERVIEW COMMAND CENTER'
+      },
+      {
+        src: 'assets/screen-shopper.jpg',
+        alt: 'OMEN v7.1.3 Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms',
+        label: '03 / 06 \u00B7 SMART ITEM SHOPPER (TRADE 2)'
       },
       {
         src: 'assets/screen-skills.jpg',
-        alt: 'OMEN Skills, Links and Spirit Studio surface',
-        label: '03 / 06 \u00B7 SKILLS, LINKS & SPIRIT'
+        alt: 'OMEN v7.1.3 Skills, Links and Target Build Gem Diff Glass G-Menu surface',
+        label: '04 / 06 \u00B7 SKILLS, LINKS & TARGET GEM DIFF'
       },
       {
         src: 'assets/screen-gear.jpg',
-        alt: 'OMEN Gear Schematic and Craft Odds surface',
-        label: '04 / 06 \u00B7 GEAR & CRAFT ODDS'
+        alt: 'OMEN v7.1.3 Equipment Paperdoll and PoB2 Craft Lab with Whittling Brick Warning and EV Leaderboard',
+        label: '05 / 06 \u00B7 GEAR PAPERDOLL & CRAFT LAB'
       },
       {
         src: 'assets/screen-waystones.jpg',
-        alt: 'OMEN Waystone Danger Matrix and 50-char Regex surface',
-        label: '05 / 06 \u00B7 WAYSTONE MATRIX & REGEX'
-      },
-      {
-        src: 'assets/screen-overlay.jpg',
-        alt: 'OMEN In-Game Click-Through HUD overlay over Path of Exile 2',
-        label: '06 / 06 \u00B7 IN-GAME CLICK-THROUGH HUD'
+        alt: 'OMEN v7.1.3 Auto-PoB2 Waystone Danger Profile, 50-char Stash Regex Builder, and Chat Macros',
+        label: '06 / 06 \u00B7 WAYSTONE REGEX & CHAT MACROS'
       }
     ];
 

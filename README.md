@@ -5,8 +5,8 @@
 <h1 align="center">Omen — Path of Exile 2 Companion &amp; Overlay</h1>
 
 <p align="center">
-  <strong>Headless Path of Building 2 math, built directly into your native Windows overlay.</strong><br />
-  Live PoB2 DPS/eHP Swaps &middot; F6 Guided Gear Sync &middot; Ctrl+D Trade 2 Evaluator &middot; Weighted Craft Odds &middot; Waystone Stash Regex &middot; Signed Auto-Updates
+  <strong>Headless Path of Building 2 math, built directly into your native Windows companion.</strong><br />
+  All 12 Classes &middot; 5,009-Node 1.0 Tree &middot; Smart Item Shopper &middot; Target Build &amp; Gem Diff &middot; Weighted Craft Lab &middot; Waystone Stash Regex &middot; Signed Auto-Updates
 </p>
 
 <p align="center">
@@ -46,18 +46,55 @@
 
 ---
 
+## Live App Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screen-passive-tree.jpg" alt="Omen Passive Tree, Heatmap & Target Build Diff" width="100%" /><br />
+      <sub><strong>Passive Tree, Heatmap &amp; Target Diff</strong> — 5,009-node PoE 2 1.0 atlas, Weapon Set I/II paths, live DPS/eHP heatmap &amp; 1.0 Liquid Emotion anoints</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screen-shopper.jpg" alt="Omen Smart Item Shopper (Trade 2)" width="100%" /><br />
+      <sub><strong>Smart Item Shopper</strong> — plain-English Trade 2 prompts, Instant Buyout &amp; Equippable Now defaults, &lt;200ms PoB2 upgrade simulation &amp; Craft Lab handoff</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screen-overview.jpg" alt="Omen Live Overview Command Center" width="100%" /><br />
+      <sub><strong>Live Overview Command Center</strong> — real-time Clear DPS, eHP, Boss Mana OOM timer, Next 3 Moves &amp; Waystone readiness</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screen-skills.jpg" alt="Omen Skills, Links & Target Gem Diff" width="100%" /><br />
+      <sub><strong>Skills, Links &amp; Target Gem Diff</strong> — PoE 2 Glass G-Menu with 321 skills, 657 supports, Spirit headroom locks &amp; Swap In / Swap Out gem diffs</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="docs/assets/screen-gear.jpg" alt="Omen Gear Paperdoll & PoB2 Craft Lab" width="100%" /><br />
+      <sub><strong>Gear Paperdoll &amp; Craft Lab</strong> — F6 10-slot sync, live ModItem.lua affix filtering, Whittling Brick Warnings &amp; EV Craft Strategy Leaderboard</sub>
+    </td>
+    <td width="50%">
+      <img src="docs/assets/screen-waystones.jpg" alt="Omen Auto-PoB2 Waystone Regex & Chat Macros" width="100%" /><br />
+      <sub><strong>Waystone Regex &amp; Chat Macros</strong> — Auto-PoB2 danger profiling, strict 50/250-char stash negation regex &amp; foreground-only QoL chat macros</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
 ## What Makes Omen Different
 
-Most overlays either show generic trade prices divorced from your character or force you to alt-tab into three browser tabs. **Omen runs literal Path of Building 2 inside Rust** so every item drop, craft step, waystone mod, and market candidate is evaluated against *your actual build*.
+Most overlays either show generic trade prices divorced from your character or force you to alt-tab into three browser tabs. **Omen runs literal Path of Building 2 inside Rust** so every item drop, Trade 2 search, craft step, gem link, and waystone mod is evaluated against *your actual build*.
 
-| Pillar | What Omen Delivers in v7.0 |
+| Pillar | What Omen Delivers in v7.1 |
 | :--- | :--- |
-| **1. Embedded Path of Building 2 Engine** | Runs headless `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) inside a warm offline LuaJIT worker. Delivers **`<15ms` live gear swap DPS & EHP deltas**, exact **Boss Mana sustain / OOM timestamps** and **strict Spirit reservation math**, full **5,009-node / 26-ascendancy** PoE 2 1.0 passive tree atlas at 60 FPS, live Rune/Soul Core & Distilled Emotion Anoint rankings, and an on-demand **PoB2 Market Upgrade Scanner**. |
-| **2. `<92ms` PoB2-Weighted Craft & Currency Simulator** | Exact combinatorics and weighted hit-odds across **Exalted Orbs**, **Omens** (Dextral/Sinistral Exaltation, Homogenising, Greater 2-draw, Whittling with Brick Warning), **1-of-3 & 1-of-6 Desecrated Unveil**, **Essences**, and **Bloodvials / Liquid Emotions / Vaal** outcomes — every candidate mod is scored directly on your live PoB2 build so you know *before* clicking whether a craft is +EV. |
-| **3. Auto-PoB2 Waystone & Precursor Tablet Danger + 50-Char Stash Regex** | Reads your live PoB2 defenses and damage profile to flag Waystone & Precursor Tablet modifiers (`Safe`, `Caution`, `Dangerous`, `Brick`) right inside `Ctrl+D`, and compiles copy-ready PoE 2 stash search strings using strict **`!"a|b"` negation syntax** within PoE 2's **50-character** (default) or **250-character** (extended) search cap without ever truncating mid-token. |
-| **4. Live Economy 7-Day Sparklines & Zero-Scrape Map-Run Profit/ROI Ledger** | Dual-source live market pricing (**`poe2scout`** + **`poe.ninja`**) with **7-day trend sparklines** and an instant zero-Lua fast path for Currencies, Runes, Soul Cores, Omens, Distilled Emotions, Essences, Catalysts, Tablets, and Map Fragments. Tracks map runs automatically from `Client.txt` transitions with explicit `+ Log Drop`, quick chips, and manual dump-tab batch intake for per-map net profit and **Div/hr ROI** analytics. |
-| **5. Portable Community Guide Packs (`*.guide.json`) & Safe 1-Key Chat QoL Macros** | Share, import, export, and switch strictly data-only, zero-HTML **multi-class leveling & endgame guide packs** (`schemaVersion: 1`, `<=2 MiB`). Includes 8 PoE 2 foreground-only chat macros (`F5 /hideout` enabled by default; `F2 /remaining`, `F3 /deaths`, `F4 /kick {char}`, `Alt+1` / `Alt+2` trade replies, plus 2 custom slots). |
-| **6. 4-Layer Smart Intake** | Keep your character synced effortlessly via 4 ToS-safe layers: **(1)** Auto-discovered read-only `Client.txt` (Steam `libraryfolders.vdf`, GGG Standalone, Epic Games), **(2)** Universal **8-site PoB2 share URL/code** importer (`pobb.in`, `maxroll.gg`, `poe.ninja`/`poe2.ninja`, `pob.codes`, `poe2db.tw`, `pastebin.com`, `pastebinp.com`, `rentry.co`, plus `pob://`/`pob2://` URIs), **(3)** OneDrive-aware local PoB2 `.xml` & `poe_api_response.json` auto-watcher (250ms write-settle guard), and **(4)** **`F6` Guided Gear Sweep** + **Official GGG OAuth 2.1 PKCE** character sync. |
+| **1. Embedded PoB2 Engine &amp; Universal Target Build Diff** | Runs headless `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) across **all 12 PoE 2 classes &amp; 26 ascendancies**. Delivers **`<15ms` live gear swap DPS &amp; eHP deltas**, **Boss Mana OOM timers**, **5,009-node PoE 2 1.0 passive tree** (auto-converting 0.4/0.5 PoB2 codes, Weapon Set I/II paths, pink Target path + red refunds, 1.0 Liquid Emotion anoints), and full **Skill &amp; Support Gem Diff** (`Drop` / `Swap Out` / `Swap In` + 1-click `Sync Links`). |
+| **2. Smart Item Shopper &amp; `Ctrl+D` Trade 2 Evaluator** | Search Trade 2 in **plain English** (`"belt with lightning and chaos res under 15ex"`) with **Instant Buyout Only** &amp; **Equippable Now** enabled by default, build-gap Quick Shop chips, and Ally/Custom Shop mode. Simulates top live listings on your build in **`<200ms`**, writes plain-English Shopper Verdicts, and hands any candidate straight into **Craft Lab** in 1 click. |
+| **3. PoE 2 1.0 Weighted Craft Lab** | Live `ModItem.lua` (`weightVal > 0`) affix filtering, **Whittling Brick Warnings**, item-level unlock breakpoints, and exact PoB2-scored EV leaderboards across **Exalted Orbs**, **Omens** (Dextral/Sinistral, Homogenising, Greater 2-draw, Whittling), **1-of-3 &amp; 1-of-6 Desecrated Unveils**, **Essences**, and **Bloodvials / Liquid Emotions / Vaal** outcomes. |
+| **4. Auto-PoB2 Waystone Danger &amp; 50-Char Stash Regex** | Reads your live PoB2 defenses and damage profile to flag Waystone &amp; Precursor Tablet modifiers (`Safe`, `Caution`, `Dangerous`, `Brick`) right inside `Ctrl+D`, and compiles copy-ready PoE 2 stash search strings using strict **`!"a|b"` negation syntax** within PoE 2's **50-character** (default) or **250-character** (extended) cap without mid-token truncation. |
+| **5. Opt-In Click-Through HUD, Live Economy &amp; Map-Run ROI** | Keeps the Win32 click-through HUD **off by default** (`HUD: Off / On` topbar toggle &amp; `F9`) and exits cleanly on window close. Dual-source live pricing (**`poe2scout`** + **`poe.ninja`**) with 7-day sparklines plus `Client.txt` map-run profit &amp; **Div/hr ROI** ledger. |
+| **6. Portable Guide Packs, Chat Macros &amp; 4-Layer Intake** | Data-only multi-class **`*.guide.json`** packs, 8 foreground-only PoE 2 chat macros (`F5 /hideout` on by default), read-only `Client.txt` tailing, **8-site PoB2 share URL/code** import, OneDrive-aware local PoB2 `.xml` auto-watching, **`F6` 10-slot gear sweep**, and **Official GGG OAuth 2.1 PKCE**. |
 
 ---
 
@@ -103,7 +140,7 @@ Download the latest release from **[GitHub Releases](https://github.com/omen-poe
 
 ## Auto-Updates & PoB2 Runtime Updates
 
-- **Ed25519-Signed App Auto-Updates:** Omen checks `https://github.com/omen-poe2/omen/releases/latest/download/latest.json` via `tauri-plugin-updater`, verifies the minisign cryptographic signature against the embedded public key, and offers 1-click **Download & Restart** inside **Tools -> Diagnostics & Updates**. See [docs/RELEASE_AND_UPDATER_GUIDE.md](docs/RELEASE_AND_UPDATER_GUIDE.md).
+- **Ed25519-Signed App Auto-Updates:** Omen checks `https://github.com/omen-poe2/omen/releases/latest/download/latest.json` via `tauri-plugin-updater`, verifies the minisign cryptographic signature against the embedded public key, shows a prominent top **Update Ready** banner with a live MB/% download progress bar, and installs in 1 click via **Update & Restart**. See [docs/RELEASE_AND_UPDATER_GUIDE.md](docs/RELEASE_AND_UPDATER_GUIDE.md).
 - **1-Click In-App PoB2 Runtime & Trade 2 Catalog Updater:** Check upstream `PathOfBuildingCommunity/PathOfBuilding-PoE2` commits on demand, refresh official `pathofexile.com/api/trade2/data/{stats,items}` catalogs in ~2 seconds, or hot-update the offline PoB2 Lua engine with pre-flight LuaJIT boot verification and 1-click rollback.
 - **Official GGG OAuth 2.1 Setup:** Maintainers registering an official `client_id` can follow [docs/GGG_OAUTH_REGISTRATION.md](docs/GGG_OAUTH_REGISTRATION.md).
 
