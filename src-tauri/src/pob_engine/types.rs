@@ -18,6 +18,14 @@ pub struct PobGemInput {
     pub enabled: bool,
     #[serde(default = "default_count")]
     pub count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_minion: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_opt_u32"
+    )]
+    pub skill_minion_skill: Option<u32>,
 }
 
 fn default_gem_level() -> u32 {
@@ -28,6 +36,87 @@ fn default_true() -> bool {
 }
 fn default_count() -> u32 {
     1
+}
+fn default_one_u32() -> u32 {
+    1
+}
+
+fn deserialize_opt_u32<'de, D>(deserializer: D) -> Result<Option<u32>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Number(n)) => Ok(n.as_u64().and_then(|v| u32::try_from(v).ok())),
+        Some(serde_json::Value::String(s)) => Ok(s.trim().parse::<u32>().ok()),
+        _ => Ok(None),
+    }
+}
+
+fn deserialize_string_or_u64<'de, D>(deserializer: D) -> Result<String, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(String::new()),
+        Some(serde_json::Value::String(s)) => Ok(s),
+        Some(serde_json::Value::Number(n)) => Ok(n.to_string()),
+        _ => Ok(String::new()),
+    }
+}
+
+fn deserialize_custom_mods_vec<'de, D>(deserializer: D) -> Result<Vec<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(Vec::new()),
+        Some(serde_json::Value::String(s)) => Ok(s
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect()),
+        Some(serde_json::Value::Array(arr)) => Ok(arr
+            .into_iter()
+            .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+            .filter(|s| !s.is_empty())
+            .collect()),
+        _ => Ok(Vec::new()),
+    }
+}
+
+fn deserialize_opt_custom_mods_string<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let val = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match val {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) => {
+            if s.trim().is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(s))
+            }
+        }
+        Some(serde_json::Value::Array(arr)) => {
+            let lines: Vec<String> = arr
+                .into_iter()
+                .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty())
+                .collect();
+            if lines.is_empty() {
+                Ok(None)
+            } else {
+                Ok(Some(lines.join("\n")))
+            }
+        }
+        _ => Ok(None),
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -107,8 +196,11 @@ pub struct PobCombatConfig {
     #[serde(default)]
     pub arcane_surge: bool,
     /// Campaign quest bonuses & custom PoB2 mod lines (e.g. `"+10% to Cold Resistance"`).
-    #[serde(default)]
+    #[serde(default, deserialize_with = "deserialize_custom_mods_vec")]
     pub custom_mods: Vec<String>,
+    /// Imported PoB2 `<Config>` inputs preserved verbatim across live syncs.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub imported_config_inputs: BTreeMap<String, serde_json::Value>,
 }
 
 fn default_enemy_is_boss() -> String {
@@ -147,6 +239,7 @@ impl Default for PobCombatConfig {
             tailwind_stacks: None,
             arcane_surge: false,
             custom_mods: Vec::new(),
+            imported_config_inputs: BTreeMap::new(),
         }
     }
 }
@@ -573,13 +666,23 @@ pub struct PobImportRequest {
     pub name: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct PobImportedGem {
     pub name: String,
     pub level: u32,
     pub quality: u32,
     pub enabled: bool,
+    #[serde(default = "default_one_u32")]
+    pub count: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skill_minion: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_opt_u32"
+    )]
+    pub skill_minion_skill: Option<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -625,8 +728,80 @@ pub struct PobImportResult {
     pub spec_title: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub converted_from_tree_version: Option<String>,
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "deserialize_opt_custom_mods_string"
+    )]
+    pub custom_mods: Option<String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub imported_config_inputs: BTreeMap<String, serde_json::Value>,
     #[serde(default)]
     pub import_ms: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PobTargetItemSummary {
+    pub slot_name: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub base_name: String,
+    #[serde(default)]
+    pub rarity: String,
+    #[serde(default)]
+    pub item_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anoint: Option<String>,
+    #[serde(default)]
+    pub runes: Vec<String>,
+    #[serde(default)]
+    pub key_mods: Vec<String>,
+    #[serde(default)]
+    pub raw: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PobTargetSpecStage {
+    pub index: u32,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub tree_version: String,
+    #[serde(default)]
+    pub passive_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub passive_weapon_sets: BTreeMap<String, u32>,
+    #[serde(default)]
+    pub attribute_overrides: BTreeMap<String, String>,
+    #[serde(default)]
+    pub jewel_socket_items: BTreeMap<String, u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PobTargetSkillSetStage {
+    #[serde(default, deserialize_with = "deserialize_string_or_u64")]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub skills: Vec<PobImportedSkillGroup>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PobTargetItemSetStage {
+    #[serde(default, deserialize_with = "deserialize_string_or_u64")]
+    pub id: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub items: Vec<PobTargetItemSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anoint: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -658,6 +833,26 @@ pub struct PobInspectTreeResult {
     pub skills: Vec<PobImportedSkillGroup>,
     #[serde(default)]
     pub item_count: usize,
+    #[serde(default)]
+    pub active_spec_index: u32,
+    #[serde(default)]
+    pub specs: Vec<PobTargetSpecStage>,
+    #[serde(default, deserialize_with = "deserialize_string_or_u64")]
+    pub active_skill_set_id: String,
+    #[serde(default)]
+    pub skill_sets: Vec<PobTargetSkillSetStage>,
+    #[serde(default, deserialize_with = "deserialize_string_or_u64")]
+    pub active_item_set_id: String,
+    #[serde(default)]
+    pub item_sets: Vec<PobTargetItemSetStage>,
+    #[serde(default)]
+    pub target_items: Vec<PobTargetItemSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_anoint: Option<String>,
+    #[serde(default)]
+    pub target_jewels: BTreeMap<String, PobTargetItemSummary>,
+    #[serde(default)]
+    pub notes: String,
     #[serde(default)]
     pub inspect_ms: u64,
 }

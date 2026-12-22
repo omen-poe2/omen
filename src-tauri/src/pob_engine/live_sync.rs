@@ -250,7 +250,20 @@ pub fn normalize_gear_slot_key(k: &str) -> String {
         "prospero's coin 2" | "prosperos coin 2" | "prosperoscoin2" | "coin2" | "coin 2" => {
             "Prospero's Coin 2".to_string()
         }
-        _ => trimmed.to_string(),
+        _ => {
+            let lo = trimmed.to_ascii_lowercase();
+            if let Some(rest) = lo.strip_prefix("jewel") {
+                let digits = rest.trim();
+                if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+                    let has_space = rest.starts_with(char::is_whitespace);
+                    let is_node_id = digits.parse::<u32>().map(|n| n > 20).unwrap_or(false);
+                    if has_space || is_node_id {
+                        return format!("Jewel {}", digits);
+                    }
+                }
+            }
+            trimmed.to_string()
+        }
     }
 }
 
@@ -860,7 +873,26 @@ pub fn build_character_input_from_live(
                                     .get("enabled")
                                     .and_then(|v| v.as_bool())
                                     .unwrap_or(true),
-                                count: 1,
+                                count: g
+                                    .get("count")
+                                    .and_then(|v| v.as_u64())
+                                    .map(|n| (n as u32).clamp(1, 30))
+                                    .unwrap_or(1),
+                                skill_minion: g
+                                    .get("skillMinion")
+                                    .and_then(|v| v.as_str())
+                                    .map(str::trim)
+                                    .filter(|s| !s.is_empty())
+                                    .map(String::from),
+                                skill_minion_skill: g
+                                    .get("skillMinionSkill")
+                                    .and_then(|v| {
+                                        v.as_u64().or_else(|| {
+                                            v.as_str().and_then(|s| s.trim().parse::<u64>().ok())
+                                        })
+                                    })
+                                    .filter(|&n| n > 0)
+                                    .map(|n| n as u32),
                             });
                         }
                     }
@@ -933,6 +965,8 @@ pub fn build_character_input_from_live(
                         quality: 0,
                         enabled: true,
                         count: 1,
+                        skill_minion: None,
+                        skill_minion_skill: None,
                     }];
                     if let Some(sups) = sk.get("supports").and_then(|v| v.as_array()) {
                         for sp in sups {
@@ -950,6 +984,8 @@ pub fn build_character_input_from_live(
                                     quality: 0,
                                     enabled: true,
                                     count: 1,
+                                    skill_minion: None,
+                                    skill_minion_skill: None,
                                 });
                             }
                         }
@@ -1068,6 +1104,8 @@ pub fn build_character_input_from_live(
                 quality: 0,
                 enabled: true,
                 count: 1,
+                skill_minion: None,
+                skill_minion_skill: None,
             }],
         });
     }
@@ -1081,6 +1119,38 @@ pub fn build_character_input_from_live(
     } else {
         Vec::new()
     };
+    let mut imported_config_inputs: BTreeMap<String, Value> = BTreeMap::new();
+    if let Some(imp) = live.pob_import.as_ref() {
+        if let Some(cm_val) = imp.get("customMods") {
+            let push_unique = |list: &mut Vec<String>, line: &str| {
+                let trimmed = line.trim();
+                if !trimmed.is_empty() && !list.iter().any(|m| m.eq_ignore_ascii_case(trimmed)) {
+                    list.push(trimmed.to_string());
+                }
+            };
+            if let Some(cm_str) = cm_val.as_str() {
+                for line in cm_str.lines() {
+                    push_unique(&mut custom_mods, line);
+                }
+            } else if let Some(cm_arr) = cm_val.as_array() {
+                for entry in cm_arr {
+                    if let Some(s) = entry.as_str() {
+                        for line in s.lines() {
+                            push_unique(&mut custom_mods, line);
+                        }
+                    }
+                }
+            }
+        }
+        if let Some(cfg_map) = imp.get("importedConfigInputs").and_then(|v| v.as_object()) {
+            for (k, v) in cfg_map {
+                let key = k.trim();
+                if !key.is_empty() && !v.is_null() {
+                    imported_config_inputs.insert(key.to_string(), v.clone());
+                }
+            }
+        }
+    }
     let area_lvl = live
         .location
         .last_combat_area_level
@@ -1094,40 +1164,122 @@ pub fn build_character_input_from_live(
             c.resistance_penalty = auto_res_pen;
         }
         for extra in &u.custom_mods {
-            if !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(extra)) {
-                custom_mods.push(extra.clone());
+            for line in extra.lines() {
+                let trimmed = line.trim();
+                if !trimmed.is_empty()
+                    && !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(trimmed))
+                {
+                    custom_mods.push(trimmed.to_string());
+                }
             }
         }
         c.custom_mods = custom_mods;
+        for (k, v) in &u.imported_config_inputs {
+            if !k.trim().is_empty() && !v.is_null() {
+                imported_config_inputs.insert(k.clone(), v.clone());
+            }
+        }
+        c.imported_config_inputs = imported_config_inputs;
         if c.enemy_level.is_none() {
             c.enemy_level = area_lvl;
         }
         c
     } else {
+        let imp_bool = |k: &str| -> Option<bool> {
+            imported_config_inputs.get(k).and_then(|v| {
+                v.as_bool().or_else(|| match v.as_str() {
+                    Some("true") => Some(true),
+                    Some("false") => Some(false),
+                    _ => None,
+                })
+            })
+        };
+        let imp_u32 = |k: &str| -> Option<u32> {
+            imported_config_inputs
+                .get(k)
+                .and_then(|v| {
+                    v.as_u64()
+                        .or_else(|| v.as_f64().filter(|f| *f >= 0.0).map(|f| f.floor() as u64))
+                        .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+                })
+                .map(|n| n as u32)
+        };
+        let imp_i32 = |k: &str| -> Option<i32> {
+            imported_config_inputs
+                .get(k)
+                .and_then(|v| {
+                    v.as_i64()
+                        .or_else(|| v.as_f64().map(|f| f.round() as i64))
+                        .or_else(|| v.as_str().and_then(|s| s.trim().parse::<i64>().ok()))
+                })
+                .map(|n| n as i32)
+        };
+        let imp_str = |k: &str| -> Option<&str> {
+            imported_config_inputs
+                .get(k)
+                .and_then(|v| v.as_str())
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+        };
+
+        let (resistance_penalty, auto_resistance_penalty) = match imp_i32("resistancePenalty") {
+            Some(rp) => (rp.clamp(-60, 0), false),
+            None => (auto_res_pen, true),
+        };
+        let enemy_is_boss = match imp_str("enemyIsBoss") {
+            Some(b) => b.to_string(),
+            None => {
+                if level >= 80 {
+                    "Boss".to_string()
+                } else {
+                    "None".to_string()
+                }
+            }
+        };
+        let enemy_level = imp_u32("enemyLevel")
+            .filter(|&n| n > 0)
+            .map(|n| n.clamp(1, 100))
+            .or(area_lvl);
+        let enemy_distance = imp_u32("enemyDistance")
+            .map(|n| n.clamp(0, 200))
+            .unwrap_or(40);
+        let default_leeching = equipped_gear.values().any(|raw| {
+            let lo = raw.to_ascii_lowercase();
+            lo.contains("as life") && (lo.contains("leech") || lo.contains("leeched"))
+        });
+        let default_blinded = equipped_gear
+            .get("Body Armour")
+            .map(|r| r.contains("Blinded"))
+            .unwrap_or(false);
+
         PobCombatConfig {
-            resistance_penalty: auto_res_pen,
-            auto_resistance_penalty: true,
-            enemy_is_boss: if level >= 80 {
-                "Boss".to_string()
-            } else {
-                "None".to_string()
-            },
-            enemy_level: area_lvl,
-            enemy_distance: 40,
-            full_mana: false,
-            onslaught: false,
-            leeching: equipped_gear.values().any(|raw| {
-                let lo = raw.to_ascii_lowercase();
-                lo.contains("as life") && (lo.contains("leech") || lo.contains("leeched"))
-            }),
-            enemy_shocked: false,
-            enemy_blinded: equipped_gear
-                .get("Body Armour")
-                .map(|r| r.contains("Blinded"))
-                .unwrap_or(false),
-            moving: false,
+            resistance_penalty,
+            auto_resistance_penalty,
+            enemy_is_boss,
+            enemy_level,
+            enemy_distance,
+            full_mana: imp_bool("conditionFullMana").unwrap_or(false),
+            onslaught: imp_bool("buffOnslaught").unwrap_or(false),
+            leeching: imp_bool("conditionLeeching").unwrap_or(default_leeching),
+            enemy_shocked: imp_bool("conditionEnemyShocked").unwrap_or(false),
+            enemy_blinded: imp_bool("conditionEnemyBlinded").unwrap_or(default_blinded),
+            moving: imp_bool("conditionMoving").unwrap_or(false),
+            use_frenzy_charges: imp_bool("useFrenzyCharges").unwrap_or(false),
+            frenzy_charges: imp_u32("overrideFrenzyCharges").filter(|&n| n > 0),
+            use_power_charges: imp_bool("usePowerCharges").unwrap_or(false),
+            power_charges: imp_u32("overridePowerCharges").filter(|&n| n > 0),
+            use_endurance_charges: imp_bool("useEnduranceCharges").unwrap_or(false),
+            endurance_charges: imp_u32("overrideEnduranceCharges").filter(|&n| n > 0),
+            rage: imp_u32("multiplierRage").filter(|&n| n > 0),
+            shock_effect: imp_u32("conditionShockEffect").filter(|&n| n > 0),
+            enemy_fire_exposure: imp_bool("conditionEnemyFireExposure").unwrap_or(false),
+            enemy_cold_exposure: imp_bool("conditionEnemyColdExposure").unwrap_or(false),
+            enemy_lightning_exposure: imp_bool("conditionEnemyLightningExposure").unwrap_or(false),
+            enemy_armour_broken: imp_bool("conditionEnemyArmourBroken").unwrap_or(false),
+            tailwind_stacks: imp_u32("multiplierTailwind").filter(|&n| n > 0),
+            arcane_surge: imp_bool("buffArcaneSurge").unwrap_or(false),
             custom_mods,
-            ..Default::default()
+            imported_config_inputs,
         }
     };
 
@@ -1991,6 +2143,8 @@ mod tests {
                 quality: 20,
                 enabled: true,
                 count: 1,
+                skill_minion: None,
+                skill_minion_skill: None,
             }],
         }]);
         let witch_input = build_character_input_from_live(&witch, None, None);
@@ -2005,5 +2159,118 @@ mod tests {
         let merc_input = build_character_input_from_live(&merc, Some(&build), None);
         assert!(merc_input.passive_string_ids.len() >= 40);
         assert!(!merc_input.skills.is_empty());
+    }
+
+    #[test]
+    fn v730_preserves_custom_mods_config_inputs_minion_gems_and_tree_jewel_slots() {
+        assert_eq!(normalize_gear_slot_key("Jewel 26725"), "Jewel 26725");
+        assert_eq!(normalize_gear_slot_key("jewel 26725"), "Jewel 26725");
+        assert_eq!(normalize_gear_slot_key("Jewel26725"), "Jewel 26725");
+        assert_eq!(normalize_gear_slot_key("Jewel1"), "Jewel1");
+
+        let mut live = LiveState::default();
+        live.character.class = "Infernalist".into();
+        live.character.level = 88;
+        live.equipped_gear.insert(
+            "jewel 26725".into(),
+            json!({ "raw": "Rarity: Rare\nGhoul Eye\nRuby\n--------\n+12% to Fire Resistance" }),
+        );
+        live.pob_import = Some(json!({
+            "className": "Witch",
+            "ascendClassName": "Infernalist",
+            "level": 88,
+            "nodes": ["100", "200", "26725"],
+            "customMods": "Enemies are Intimidated\n+15% to Fire Resistance\nEnemies are Intimidated",
+            "importedConfigInputs": {
+                "conditionEnemyShocked": true,
+                "conditionShockEffect": 30,
+                "usePowerCharges": true,
+                "overridePowerCharges": 3,
+                "enemyIsBoss": "Pinnacle",
+                "enemyDistance": 15,
+                "resistancePenalty": -50,
+                "multiplierRage": 25,
+                "conditionEnemyLightningExposure": true,
+                "multiplierWitheredStackCountSelf": 10
+            },
+            "skills": [
+                {
+                    "index": 1,
+                    "label": "Spectres",
+                    "enabled": true,
+                    "isMain": true,
+                    "includeInFullDPS": true,
+                    "weaponSet": 0,
+                    "gems": [
+                        {
+                            "name": "Spectre: Vaal Guard",
+                            "level": 20,
+                            "quality": 20,
+                            "enabled": true,
+                            "count": 7,
+                            "skillMinion": "VaalGuard",
+                            "skillMinionSkill": 2
+                        }
+                    ]
+                }
+            ]
+        }));
+
+        let inp = build_character_input_from_live(&live, None, None);
+        assert!(inp.equipped_gear.contains_key("Jewel 26725"));
+        assert_eq!(
+            inp.config.custom_mods,
+            vec!["Enemies are Intimidated", "+15% to Fire Resistance"]
+        );
+        assert_eq!(
+            inp.config.imported_config_inputs.get("conditionEnemyShocked"),
+            Some(&json!(true))
+        );
+        assert_eq!(
+            inp.config.imported_config_inputs.get("multiplierWitheredStackCountSelf"),
+            Some(&json!(10))
+        );
+        // Critical #2: overlapping PobCombatConfig fields MUST be seeded from importedConfigInputs when user_config == None!
+        assert!(inp.config.enemy_shocked, "conditionEnemyShocked must seed enemy_shocked=true");
+        assert_eq!(inp.config.shock_effect, Some(30));
+        assert!(inp.config.use_power_charges, "usePowerCharges must seed use_power_charges=true");
+        assert_eq!(inp.config.power_charges, Some(3));
+        assert_eq!(inp.config.enemy_is_boss, "Pinnacle");
+        assert_eq!(inp.config.enemy_distance, 15);
+        assert_eq!(inp.config.resistance_penalty, -50);
+        assert!(!inp.config.auto_resistance_penalty, "explicit imported resistancePenalty must disable auto override");
+        assert_eq!(inp.config.rage, Some(25));
+        assert!(inp.config.enemy_lightning_exposure);
+        assert_eq!(inp.skills.len(), 1);
+        let gm = &inp.skills[0].gems[0];
+        assert_eq!(gm.count, 7);
+        assert_eq!(gm.skill_minion.as_deref(), Some("VaalGuard"));
+        assert_eq!(gm.skill_minion_skill, Some(2));
+
+        // Repeated sync with user_config containing overlapping custom_mods must NEVER duplicate lines
+        let user_cfg = PobCombatConfig {
+            custom_mods: vec!["enemies are intimidated".into(), "+20 to Spirit".into()],
+            ..Default::default()
+        };
+        let inp2 = build_character_input_from_live(&live, None, Some(&user_cfg));
+        assert_eq!(
+            inp2.config.custom_mods,
+            vec![
+                "Enemies are Intimidated",
+                "+15% to Fire Resistance",
+                "+20 to Spirit"
+            ]
+        );
+        assert_eq!(
+            inp2.config.imported_config_inputs.get("multiplierWitheredStackCountSelf"),
+            Some(&json!(10))
+        );
+
+        // custom_skills also preserves count / skill_minion / skill_minion_skill verbatim
+        live.custom_skills = Some(inp.skills.clone());
+        let inp3 = build_character_input_from_live(&live, None, None);
+        assert_eq!(inp3.skills[0].gems[0].count, 7);
+        assert_eq!(inp3.skills[0].gems[0].skill_minion.as_deref(), Some("VaalGuard"));
+        assert_eq!(inp3.skills[0].gems[0].skill_minion_skill, Some(2));
     }
 }

@@ -111,6 +111,9 @@
             <!-- Live Combat Telemetry Topbar + Telemetry Deck -->
             <div id="overviewVitals" class="omen-overview-stage"></div>
 
+            <!-- Unified Target Build Progress Strip (Target Build or Custom Guide Pack) -->
+            <div id="overviewTargetStrip" class="ov-target-strip" style="display:none;"></div>
+
             <!-- "Your Next 3 Moves" Side-by-Side Trio -->
             <div class="moves-section">
               <div class="section-kicker-row">
@@ -179,6 +182,7 @@
               <span><span class="legend-dot dot-pink"></span>Target Path</span>
               <span id="powerLegendSpan" style="display:none;"><span class="legend-dot dot-power"></span>Heatmap</span>
               <span id="refundLegendSpan" style="display:none;"><span class="legend-dot dot-red"></span>Refund</span>
+              <span id="attrSwapLegendSpan" style="display:none;"><span class="legend-dot dot-attr-swap"></span>Attr Swap</span>
               <span id="wsLegendSpan" style="display:none;">
                 <span class="legend-dot dot-ws1"></span>Set I &nbsp;
                 <span class="legend-dot dot-ws2"></span>Set II
@@ -354,6 +358,7 @@
             <div class="gear-vitals-bar">
               <div id="gearVitalsStrip" class="gear-vitals-main"></div>
               <div class="gear-vitals-actions">
+                <span id="pobImportedCfgPill" class="pill pill-green pill-xs" style="display:none;" title="Imported PoB2 combat assumptions and custom modifiers are active"></span>
                 <button id="pobConfigToggleBtn" class="btn btn-sm" type="button" aria-haspopup="true" aria-expanded="false" title="Configure PoB2 combat assumptions (Boss, Res Penalty, Charges, Distance in metres)">
                   PoB2 Config <span id="pobConfigCountBadge" class="pill pill-amber pill-xs" style="display:none;">0</span> ▾
                 </button>
@@ -375,6 +380,7 @@
                     <button id="clearAllGearBtn" class="btn btn-sm btn-ghost" type="button" title="Clear scanned gear slots (click twice to confirm)">Clear</button>
                   </div>
                 </div>
+                <div id="gearTargetSetBar" class="gear-target-set-bar" style="display:none;"></div>
                 <div id="paperdollGrid" class="paperdoll-board"></div>
               </div>
 
@@ -423,6 +429,9 @@
                 </details>
               </div>
             </div>
+
+            <!-- Target Jewels Blueprint Card (shown when Target Build / Guide Pack defines target jewels) -->
+            <div id="targetJewelsSection" class="card target-jewels-card" style="display:none;"></div>
 
             <!-- 4-Tab Upgrade Advisor: Slot Upgrades · Market Scan · Uniques · Runes & Anoints -->
             <div id="upgradeAdvisorCard" class="card advisor-card"></div>
@@ -820,6 +829,22 @@
       <div class="drop-overlay-title">Drop Build or Guide File to Import</div>
       <div class="drop-overlay-sub">Supports Path of Building 2 <code>.xml</code>, Community <code>*.guide.json</code>, <code>poe_api_response.json</code>, and <code>.build</code> files</div>
     </div>
+  </div>
+
+  <!-- Build Notes Modal (Target Build / Guide Pack plain-text notes) -->
+  <div id="buildNotesModalBackdrop" class="omen-modal-backdrop" style="display:none;"></div>
+  <div id="buildNotesModal" class="omen-notes-modal" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="buildNotesModalTitle">
+    <div class="omen-notes-modal-hdr">
+      <div>
+        <div id="buildNotesModalTitle" class="card-title" style="font-size:14px;">Build Notes</div>
+        <div id="buildNotesModalSub" class="dim" style="font-size:11px;">Target build notes &amp; progression tips</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button id="copyBuildNotesBtn" class="btn btn-sm btn-ghost" type="button">Copy</button>
+        <button id="closeBuildNotesBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Build Notes">×</button>
+      </div>
+    </div>
+    <div id="buildNotesModalBody" class="omen-notes-modal-body"></div>
   </div>
 
   <!-- Passive Node Tooltip -->

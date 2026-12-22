@@ -1,4 +1,4 @@
--- Omen v7.2 — Embedded Path of Building 2 Lua Bridge
+-- Omen v7.3 — Embedded Path of Building 2 Lua Bridge
 -- Runs inside the dedicated warm LuaJIT worker thread after Launch.lua boot.
 -- Provides deterministic, slot-validated, memory-safe, zero-ilvl-bias PoB2 calculations.
 
@@ -18,15 +18,17 @@ ARC_BRIDGE.state = {
     stringIdToNodeId = nil,
     autoResistancePenalty = true,
     mirroredSwapSlots = false,
+    importedConfigInputs = nil,
     lastSyncMs = 0,
     totalCalcs = 0,
 }
 
--- Ensure every fresh build reset clears stale mirroredSwapSlots state cleanly
+-- Ensure every fresh build reset clears stale mirroredSwapSlots & importedConfigInputs state cleanly
 if type(arc_new_build) == "function" and not ARC_BRIDGE._wrappedNewBuild then
     local orig_arc_new_build = arc_new_build
     arc_new_build = function(...)
         ARC_BRIDGE.state.mirroredSwapSlots = false
+        ARC_BRIDGE.state.importedConfigInputs = nil
         return orig_arc_new_build(...)
     end
     ARC_BRIDGE._wrappedNewBuild = true
@@ -1309,10 +1311,215 @@ local function get_active_skill_name(b, idx)
     return "Skill #" .. tostring(idx or 1)
 end
 
+local function truncate_utf8_bytes(s, maxBytes)
+    if type(s) ~= "string" or #s <= maxBytes then return s end
+    local cut = maxBytes
+    while cut > 0 do
+        local b = s:byte(cut)
+        if b < 0x80 then
+            break
+        elseif b >= 0xC0 then
+            local need = (b >= 0xF0) and 4 or ((b >= 0xE0) and 3 or 2)
+            if cut + need - 1 <= maxBytes then
+                return s:sub(1, cut + need - 1)
+            else
+                return s:sub(1, cut - 1)
+            end
+        end
+        cut = cut - 1
+    end
+    return s:sub(1, cut)
+end
+
+local function is_safe_config_key(k)
+    if type(k) ~= "string" or k == "" or #k > 96 then return false end
+    local lo = k:lower()
+    if lo == "custommods" or lo == "placeholder" then return false end
+    if lo:match("^show") or lo:match("^tab") or lo:match("^search") or lo:match("^sort") then
+        return false
+    end
+    return true
+end
+
+local function sanitize_config_scalar(v)
+    local tv = type(v)
+    if tv == "boolean" then
+        return v
+    elseif tv == "number" then
+        if v == v and v ~= math.huge and v ~= -math.huge then
+            return v
+        end
+    elseif tv == "string" then
+        if v ~= "" and #v <= 128 then
+            return v
+        end
+    end
+    return nil
+end
+
+local function extract_xml_config_keys(rootNode)
+    local keys = {}
+    if type(rootNode) ~= "table" then return keys end
+    for _, child in ipairs(rootNode) do
+        if type(child) == "table" and child.elem == "Config" then
+            local activeId = tostring((child.attrib and child.attrib.activeConfigSet) or "1")
+            local matchedSet = nil
+            local firstSet = nil
+            local directInputs = {}
+            for _, node in ipairs(child) do
+                if type(node) == "table" then
+                    if node.elem == "ConfigSet" then
+                        if not firstSet then firstSet = node end
+                        if tostring((node.attrib and node.attrib.id) or "") == activeId then
+                            matchedSet = node
+                        end
+                    elseif node.elem == "Input" and node.attrib and type(node.attrib.name) == "string" then
+                        directInputs[#directInputs + 1] = node.attrib.name
+                    end
+                end
+            end
+            local chosen = matchedSet or firstSet
+            if chosen then
+                for _, sub in ipairs(chosen) do
+                    if type(sub) == "table" and sub.elem == "Input" and sub.attrib and type(sub.attrib.name) == "string" then
+                        keys[sub.attrib.name] = true
+                    end
+                end
+            else
+                for _, nm in ipairs(directInputs) do
+                    keys[nm] = true
+                end
+            end
+            break
+        end
+    end
+    return keys
+end
+
+local function extract_imported_config_inputs(b, explicitXmlKeys)
+    local out = {}
+    if not b or not b.configTab then return out end
+    local activeCfgSet = b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
+    local inp = (activeCfgSet and activeCfgSet.input) or b.configTab.input
+    if type(inp) ~= "table" then return out end
+    local defaults = type(b.configTab.defaultState) == "table" and b.configTab.defaultState or {}
+
+    local primaryKeys = {}
+    local secondaryKeys = {}
+    for k, v in pairs(inp) do
+        if is_safe_config_key(k) then
+            local sv = sanitize_config_scalar(v)
+            if sv ~= nil then
+                local isExplicit = (type(explicitXmlKeys) == "table" and explicitXmlKeys[k] == true)
+                local def = defaults[k]
+                local isNonDefault = false
+                if def ~= nil then
+                    isNonDefault = (sv ~= def)
+                else
+                    if type(sv) == "boolean" then
+                        isNonDefault = (sv == true)
+                    elseif type(sv) == "number" then
+                        isNonDefault = (sv ~= 0)
+                    elseif type(sv) == "string" then
+                        isNonDefault = (sv ~= "")
+                    end
+                end
+                if isExplicit then
+                    primaryKeys[#primaryKeys + 1] = k
+                elseif isNonDefault then
+                    secondaryKeys[#secondaryKeys + 1] = k
+                end
+            end
+        end
+    end
+    table.sort(primaryKeys)
+    table.sort(secondaryKeys)
+
+    local count = 0
+    for _, k in ipairs(primaryKeys) do
+        if count >= 120 then break end
+        out[k] = sanitize_config_scalar(inp[k])
+        count = count + 1
+    end
+    for _, k in ipairs(secondaryKeys) do
+        if count >= 120 then break end
+        if out[k] == nil then
+            out[k] = sanitize_config_scalar(inp[k])
+            count = count + 1
+        end
+    end
+    return out
+end
+
+local function serialize_gem_obj(g)
+    local cnt = opt_num(g.count)
+    local entry = {
+        name = g.nameSpec or "",
+        level = safe_u32(opt_num(g.level) or 1),
+        quality = safe_u32(opt_num(g.quality) or 0),
+        enabled = g.enabled ~= false,
+        count = (cnt and cnt >= 1) and safe_u32(cnt) or 1,
+    }
+    local sm = opt_str(g.skillMinion) or opt_str(g.skillMinionCalcs)
+    if sm then
+        entry.skillMinion = sm
+    end
+    local sms = opt_num(g.skillMinionSkill) or opt_num(g.skillMinionSkillCalcs)
+    if sms and sms >= 1 then
+        entry.skillMinionSkill = math.floor(sms)
+    end
+    return entry
+end
+
 local function apply_combat_config(b, cfg)
     cfg = type(cfg) == "table" and cfg or {}
-    local inp = b.configTab.input
+    local activeCfgSet = b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
+    local inp = (activeCfgSet and activeCfgSet.input) or b.configTab.input
+    local defaults = type(b.configTab.defaultState) == "table" and b.configTab.defaultState or {}
 
+    -- Reset any previously-applied imported PoB2 config keys back to PoB2 defaults before re-applying
+    if type(ARC_BRIDGE.state.importedConfigInputs) == "table" then
+        for k in pairs(ARC_BRIDGE.state.importedConfigInputs) do
+            if is_safe_config_key(k) then
+                local def = defaults[k]
+                if def == false or def == 0 or def == "" then
+                    inp[k] = nil
+                else
+                    inp[k] = def
+                end
+            end
+        end
+    end
+
+    -- FIRST: apply preserved PoB2 XML combat config inputs (safe scalar bool/num/string, capped at 120 keys)
+    local appliedImported = nil
+    if type(cfg.importedConfigInputs) == "table" then
+        local keys = {}
+        for k in pairs(cfg.importedConfigInputs) do
+            if is_safe_config_key(k) then
+                keys[#keys + 1] = k
+            end
+        end
+        table.sort(keys)
+        local applied = {}
+        local count = 0
+        for _, k in ipairs(keys) do
+            if count >= 120 then break end
+            local sv = sanitize_config_scalar(cfg.importedConfigInputs[k])
+            if sv ~= nil then
+                inp[k] = sv
+                applied[k] = sv
+                count = count + 1
+            end
+        end
+        if count > 0 then
+            appliedImported = applied
+        end
+    end
+    ARC_BRIDGE.state.importedConfigInputs = appliedImported
+
+    -- THEN: apply explicit Omen PobCombatConfig overrides ON TOP so user toggles always win!
+    local isFullConfig = (cfg.enemyShocked ~= nil or cfg.autoResistancePenalty ~= nil or cfg.fullMana ~= nil)
     ARC_BRIDGE.state.autoResistancePenalty = (cfg.autoResistancePenalty ~= false)
     local rp = opt_num(cfg.resistancePenalty)
     if rp ~= nil then
@@ -1321,13 +1528,13 @@ local function apply_combat_config(b, cfg)
     local boss = opt_str(cfg.enemyIsBoss)
     if boss then
         inp["enemyIsBoss"] = boss
-    else
+    elseif not opt_str(inp["enemyIsBoss"]) then
         inp["enemyIsBoss"] = (b.characterLevel >= 80) and "Boss" or "None"
     end
     local elvl = opt_num(cfg.enemyLevel)
     if elvl and elvl > 0 then
         inp["enemyLevel"] = elvl
-    else
+    elseif isFullConfig then
         inp["enemyLevel"] = nil
     end
     local edist = opt_num(cfg.enemyDistance)
@@ -1335,66 +1542,113 @@ local function apply_combat_config(b, cfg)
         inp["enemyDistance"] = edist
     end
 
-    inp["conditionFullMana"] = cfg.fullMana == true or nil
-    inp["buffOnslaught"] = cfg.onslaught == true or nil
-    inp["conditionLeeching"] = cfg.leeching == true or nil
-    inp["conditionEnemyShocked"] = cfg.enemyShocked == true or nil
-    inp["conditionEnemyBlinded"] = cfg.enemyBlinded == true or nil
-    inp["conditionMoving"] = cfg.moving == true or nil
+    if cfg.fullMana ~= nil then inp["conditionFullMana"] = cfg.fullMana == true or nil end
+    if cfg.onslaught ~= nil then inp["buffOnslaught"] = cfg.onslaught == true or nil end
+    if cfg.leeching ~= nil then inp["conditionLeeching"] = cfg.leeching == true or nil end
+    if cfg.enemyShocked ~= nil then inp["conditionEnemyShocked"] = cfg.enemyShocked == true or nil end
+    if cfg.enemyBlinded ~= nil then inp["conditionEnemyBlinded"] = cfg.enemyBlinded == true or nil end
+    if cfg.moving ~= nil then inp["conditionMoving"] = cfg.moving == true or nil end
 
     -- Extended PoE 2 combat mechanics (verified ConfigOptions.lua var names!)
-    inp["useFrenzyCharges"] = cfg.useFrenzyCharges == true or nil
-    local fc = opt_num(cfg.frenzyCharges)
-    inp["overrideFrenzyCharges"] = (cfg.useFrenzyCharges == true and fc and fc > 0) and math.floor(fc) or nil
+    if cfg.useFrenzyCharges ~= nil then
+        inp["useFrenzyCharges"] = cfg.useFrenzyCharges == true or nil
+        local fc = opt_num(cfg.frenzyCharges)
+        inp["overrideFrenzyCharges"] = (cfg.useFrenzyCharges == true and fc and fc > 0) and math.floor(fc) or nil
+    elseif opt_num(cfg.frenzyCharges) and opt_num(cfg.frenzyCharges) > 0 then
+        inp["overrideFrenzyCharges"] = math.floor(opt_num(cfg.frenzyCharges))
+    end
 
-    inp["usePowerCharges"] = cfg.usePowerCharges == true or nil
-    local pc = opt_num(cfg.powerCharges)
-    inp["overridePowerCharges"] = (cfg.usePowerCharges == true and pc and pc > 0) and math.floor(pc) or nil
+    if cfg.usePowerCharges ~= nil then
+        inp["usePowerCharges"] = cfg.usePowerCharges == true or nil
+        local pc = opt_num(cfg.powerCharges)
+        inp["overridePowerCharges"] = (cfg.usePowerCharges == true and pc and pc > 0) and math.floor(pc) or nil
+    elseif opt_num(cfg.powerCharges) and opt_num(cfg.powerCharges) > 0 then
+        inp["overridePowerCharges"] = math.floor(opt_num(cfg.powerCharges))
+    end
 
-    inp["useEnduranceCharges"] = cfg.useEnduranceCharges == true or nil
-    local ec = opt_num(cfg.enduranceCharges)
-    inp["overrideEnduranceCharges"] = (cfg.useEnduranceCharges == true and ec and ec > 0) and math.floor(ec) or nil
+    if cfg.useEnduranceCharges ~= nil then
+        inp["useEnduranceCharges"] = cfg.useEnduranceCharges == true or nil
+        local ec = opt_num(cfg.enduranceCharges)
+        inp["overrideEnduranceCharges"] = (cfg.useEnduranceCharges == true and ec and ec > 0) and math.floor(ec) or nil
+    elseif opt_num(cfg.enduranceCharges) and opt_num(cfg.enduranceCharges) > 0 then
+        inp["overrideEnduranceCharges"] = math.floor(opt_num(cfg.enduranceCharges))
+    end
 
     local rage = opt_num(cfg.rage)
-    inp["multiplierRage"] = (rage and rage > 0) and math.floor(rage) or nil
+    if rage and rage > 0 then
+        inp["multiplierRage"] = math.floor(rage)
+    elseif isFullConfig then
+        inp["multiplierRage"] = nil
+    end
 
     local shockEff = opt_num(cfg.shockEffect)
-    inp["conditionShockEffect"] = (cfg.enemyShocked == true and shockEff and shockEff > 0) and math.floor(shockEff) or nil
+    if cfg.enemyShocked ~= nil then
+        inp["conditionShockEffect"] = (cfg.enemyShocked == true and shockEff and shockEff > 0) and math.floor(shockEff) or nil
+    elseif shockEff and shockEff > 0 then
+        inp["conditionShockEffect"] = math.floor(shockEff)
+    end
 
-    inp["conditionEnemyFireExposure"] = cfg.enemyFireExposure == true or nil
-    inp["conditionEnemyColdExposure"] = cfg.enemyColdExposure == true or nil
-    inp["conditionEnemyLightningExposure"] = cfg.enemyLightningExposure == true or nil
-    inp["conditionEnemyArmourBroken"] = cfg.enemyArmourBroken == true or nil
-    -- Clear stale partial armour break count from any imported PoB2 XML (C3)
-    inp["multiplierArmourBreak"] = nil
+    if cfg.enemyFireExposure ~= nil then inp["conditionEnemyFireExposure"] = cfg.enemyFireExposure == true or nil end
+    if cfg.enemyColdExposure ~= nil then inp["conditionEnemyColdExposure"] = cfg.enemyColdExposure == true or nil end
+    if cfg.enemyLightningExposure ~= nil then inp["conditionEnemyLightningExposure"] = cfg.enemyLightningExposure == true or nil end
+    if cfg.enemyArmourBroken ~= nil then inp["conditionEnemyArmourBroken"] = cfg.enemyArmourBroken == true or nil end
+    -- Clear stale partial armour break count from any imported PoB2 XML when full armour break is active or no explicit partial break is imported (C3)
+    if inp["conditionEnemyArmourBroken"] == true or not (appliedImported and opt_num(appliedImported["multiplierArmourBreak"])) then
+        inp["multiplierArmourBreak"] = nil
+    end
 
     local tw = opt_num(cfg.tailwindStacks)
-    inp["multiplierTailwind"] = (tw and tw > 0) and math.floor(tw) or nil
-    inp["buffArcaneSurge"] = cfg.arcaneSurge == true or nil
+    if tw and tw > 0 then
+        inp["multiplierTailwind"] = math.floor(tw)
+    elseif isFullConfig then
+        inp["multiplierTailwind"] = nil
+    end
+    if cfg.arcaneSurge ~= nil then inp["buffArcaneSurge"] = cfg.arcaneSurge == true or nil end
 
     -- Clear legacy input.customMods so ConfigTab:BuildModList never falls back to stale imported mods
     inp["customMods"] = nil
 
     local customLines = {}
-    if type(cfg.customMods) == "table" then
-        for _, line in ipairs(cfg.customMods) do
-            if type(line) == "string" and line:match("%S") then
-                customLines[#customLines + 1] = line
+    local seenFromCfg = {}
+    local function append_custom_text(txt, skipIfSeen)
+        if type(txt) ~= "string" then return end
+        for line in txt:gmatch("[^\r\n]+") do
+            local trimmed = line:match("^%s*(.-)%s*$")
+            if trimmed and trimmed ~= "" then
+                if not (skipIfSeen and seenFromCfg[trimmed]) then
+                    customLines[#customLines + 1] = trimmed
+                    if not skipIfSeen then
+                        seenFromCfg[trimmed] = true
+                    end
+                end
             end
         end
-    elseif type(cfg.customMods) == "string" and cfg.customMods:match("%S") then
-        customLines[#customLines + 1] = cfg.customMods
+    end
+    if type(cfg.customMods) == "table" then
+        for _, line in ipairs(cfg.customMods) do
+            append_custom_text(line, false)
+        end
+    elseif type(cfg.customMods) == "string" then
+        append_custom_text(cfg.customMods, false)
+    end
+    if type(cfg.importedCustomMods) == "string" then
+        append_custom_text(cfg.importedCustomMods, true)
     end
 
-    local activeCfgSet = b.configTab.configSets[b.configTab.activeConfigSetId]
+    local mergedCustomText = table.concat(customLines, "\n")
     if activeCfgSet then
         activeCfgSet.customModsList = {
             {
                 title = "Omen Quests & Custom",
                 enabled = true,
-                text = table.concat(customLines, "\n"),
+                text = mergedCustomText,
             }
         }
+    elseif mergedCustomText ~= "" then
+        inp["customMods"] = mergedCustomText
+    end
+    if b.configTab.input ~= inp then
+        b.configTab.input = inp
     end
     if b.configTab.UpdateControls then
         pcall(function() b.configTab:UpdateControls() end)
@@ -1409,17 +1663,32 @@ end
 
 local function extract_custom_mods(b)
     local out = {}
-    local activeCfgSet = b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
-    if activeCfgSet and activeCfgSet.customModsList then
-        for _, blk in ipairs(activeCfgSet.customModsList) do
-            if blk.enabled ~= false and type(blk.text) == "string" and blk.text ~= "" then
-                for line in blk.text:gmatch("[^\r\n]+") do
-                    if line:match("%S") then
-                        out[#out + 1] = line
+    local seenInBlocks = {}
+    local function push_text(txt, skipIfSeen)
+        if type(txt) ~= "string" or txt == "" then return end
+        for line in txt:gmatch("[^\r\n]+") do
+            local trimmed = line:match("^%s*(.-)%s*$")
+            if trimmed and trimmed ~= "" then
+                if not (skipIfSeen and seenInBlocks[trimmed]) then
+                    out[#out + 1] = trimmed
+                    if not skipIfSeen then
+                        seenInBlocks[trimmed] = true
                     end
                 end
             end
         end
+    end
+    local activeCfgSet = b.configTab and b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
+    if activeCfgSet and activeCfgSet.customModsList then
+        for _, blk in ipairs(activeCfgSet.customModsList) do
+            if blk.enabled ~= false and type(blk.text) == "string" and blk.text ~= "" then
+                push_text(blk.text, false)
+            end
+        end
+    end
+    local legacyTxt = opt_str(b.configTab and b.configTab.input and b.configTab.input.customMods)
+    if legacyTxt then
+        push_text(legacyTxt, true)
     end
     return out
 end
@@ -1589,12 +1858,7 @@ function ARC_BRIDGE.get_character_sheet()
         if not sg.source and not sg.sourceItem and not sg.sourceNode then
             local gems = {}
             for _, g in ipairs(sg.gemList or {}) do
-                gems[#gems + 1] = {
-                    name = g.nameSpec or "",
-                    level = safe_u32(g.level or 1),
-                    quality = safe_u32(g.quality or 0),
-                    enabled = g.enabled ~= false,
-                }
+                gems[#gems + 1] = serialize_gem_obj(g)
             end
             local wSet = 0
             if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
@@ -1660,6 +1924,7 @@ function ARC_BRIDGE.get_character_sheet()
             tailwindStacks = opt_num(inp["multiplierTailwind"]) and safe_u32(inp["multiplierTailwind"]) or nil,
             arcaneSurge = inp["buffArcaneSurge"] == true,
             customMods = extract_custom_mods(b),
+            importedConfigInputs = (type(ARC_BRIDGE.state.importedConfigInputs) == "table") and ARC_BRIDGE.state.importedConfigInputs or {},
         },
         syncMs = safe_u32(ARC_BRIDGE.state.lastSyncMs),
     }
@@ -2019,7 +2284,14 @@ function ARC_BRIDGE.sync_character(req)
                             local gName = opt_str(g.name)
                             local gemData = gGameId and lookup_gem_by_game_id(b, gGameId) or nil
                             if not gemData and gName and gName:match("%S") then
-                                gemData = resolve_gem_by_name_safe(b, gName, gIdx > 1)
+                                if gName:match("^Spectre:") then
+                                    gemData = lookup_gem_by_game_id(b, "Metadata/Items/Gems/SkillGemSummonSpectre")
+                                elseif gName:match("^Companion:") then
+                                    gemData = lookup_gem_by_game_id(b, "Metadata/Items/Gems/SkillGemSummonBeast")
+                                end
+                                if not gemData then
+                                    gemData = resolve_gem_by_name_safe(b, gName, gIdx > 1)
+                                end
                             end
                             local reqLvl = opt_num(g.level)
                             local gemLevel = 10
@@ -2029,28 +2301,70 @@ function ARC_BRIDGE.sync_character(req)
                                 local okLvl, autoLvl = pcall(function() return b.skillsTab:ProcessGemLevel(gemData) end)
                                 gemLevel = (okLvl and type(autoLvl) == "number" and autoLvl > 0) and autoLvl or (gemData.naturalMaxLevel or 10)
                             end
+                            local gemCount = math.max(1, math.min(30, math.floor(opt_num(g.count) or 1)))
+                            local gemEntry = nil
                             if gemData then
-                                sg.gemList[#sg.gemList + 1] = {
+                                local resolvedNameSpec = gemData.name
+                                if gName and (gName:match("^Spectre:") or gName:match("^Companion:")) and not gName:find("{0}", 1, true) then
+                                    resolvedNameSpec = gName
+                                end
+                                gemEntry = {
                                     gemId = gemData.id,
                                     skillId = gemData.grantedEffectId,
-                                    nameSpec = gemData.name,
+                                    nameSpec = resolvedNameSpec,
                                     level = gemLevel,
                                     quality = opt_num(g.quality) or 0,
                                     enabled = (g.enabled ~= false),
                                     enableGlobal1 = true,
                                     enableGlobal2 = true,
-                                    count = opt_num(g.count) or 1,
+                                    count = gemCount,
                                 }
                             elseif gName and gName:match("%S") then
-                                sg.gemList[#sg.gemList + 1] = {
+                                gemEntry = {
                                     nameSpec = gName,
                                     level = gemLevel,
                                     quality = opt_num(g.quality) or 0,
                                     enabled = (g.enabled ~= false),
                                     enableGlobal1 = true,
                                     enableGlobal2 = true,
-                                    count = opt_num(g.count) or 1,
+                                    count = gemCount,
                                 }
+                            end
+                            if gemEntry then
+                                local sm = opt_str(g.skillMinion)
+                                if sm then
+                                    gemEntry.skillMinion = sm
+                                    gemEntry.skillMinionCalcs = sm
+                                    local minionsTbl = (b.data and b.data.minions) or (data and data.minions)
+                                    if type(minionsTbl) ~= "table" or minionsTbl[sm] ~= nil then
+                                        local ns = gemEntry.nameSpec or ""
+                                        local geName = (gemData and gemData.grantedEffect and gemData.grantedEffect.name) or ""
+                                        local targetList = nil
+                                        if gemEntry.skillId == "SummonSpectrePlayer" or ns:match("^Spectre:") or geName:match("^Spectre") then
+                                            b.spectreList = b.spectreList or {}
+                                            targetList = b.spectreList
+                                        elseif gemEntry.skillId == "SummonBeastPlayer" or ns:match("^Companion:") or ns:match("^Tame Beast") or geName:match("^Companion") then
+                                            b.beastList = b.beastList or {}
+                                            targetList = b.beastList
+                                        end
+                                        if targetList then
+                                            local exists = false
+                                            for _, ex in ipairs(targetList) do
+                                                if ex == sm then exists = true; break end
+                                            end
+                                            if not exists then
+                                                targetList[#targetList + 1] = sm
+                                            end
+                                        end
+                                    end
+                                end
+                                local sms = opt_num(g.skillMinionSkill)
+                                if sms and sms >= 1 then
+                                    local smsInt = math.floor(sms)
+                                    gemEntry.skillMinionSkill = smsInt
+                                    gemEntry.skillMinionSkillCalcs = smsInt
+                                end
+                                sg.gemList[#sg.gemList + 1] = gemEntry
                             end
                         end
                     end
@@ -3746,32 +4060,92 @@ function ARC_BRIDGE.import_pob_xml(req)
     if decErr then
         return { error = decErr }
     end
+    local explicitXmlConfigKeys = extract_xml_config_keys(rootNode)
 
-    -- Pre-validate active spec treeVersion BEFORE mutating active build mode.
-    -- If a multi-spec build has a supported active spec (0_4/0_5/1_0) alongside an older inactive spec
-    -- (0_1..0_3), neutralize only the unbundled inactive spec treeVersion so TreeTab:Load never aborts!
+    -- Pre-validate active spec treeVersion AND ensure any <Gem skillMinion="..."/> referenced by a
+    -- Spectre or Companion gem is present in <Build>'s <Spectre>/<BeastCompanion> list so
+    -- CalcActiveSkill.lua never wipes skillMinion/skillMinionSkill on community XMLs that omit it.
     local needsXmlRewrite = false
+    local buildNode = nil
+    local skillsNode = nil
     for _, child in ipairs(rootNode) do
-        if type(child) == "table" and child.elem == "Tree" then
-            local specs = {}
-            for _, spec in ipairs(child) do
-                if type(spec) == "table" and spec.elem == "Spec" then
-                    specs[#specs + 1] = spec
+        if type(child) == "table" then
+            if child.elem == "Build" then
+                buildNode = child
+            elseif child.elem == "Skills" then
+                skillsNode = child
+            elseif child.elem == "Tree" then
+                local specs = {}
+                for _, spec in ipairs(child) do
+                    if type(spec) == "table" and spec.elem == "Spec" then
+                        specs[#specs + 1] = spec
+                    end
+                end
+                local activeIdx = math.max(1, math.min(#specs, tonumber(child.attrib and child.attrib.activeSpec) or 1))
+                for idx, spec in ipairs(specs) do
+                    local tv = tostring((spec.attrib and spec.attrib.treeVersion) or "0_1")
+                    if not tv:match("^[%w_]+$") then
+                        return { error = "Invalid PoB2 treeVersion '" .. tv .. "' in XML" }
+                    end
+                    if not is_bundled_tree_version(tv) then
+                        if idx == activeIdx then
+                            return { error = "Unsupported PoB2 treeVersion '" .. tv .. "' in XML (bundled: 0_4, 0_5, 1_0)" }
+                        else
+                            spec.attrib = spec.attrib or {}
+                            spec.attrib.treeVersion = latestTreeVersion or "1_0"
+                            needsXmlRewrite = true
+                        end
+                    end
                 end
             end
-            local activeIdx = math.max(1, math.min(#specs, tonumber(child.attrib and child.attrib.activeSpec) or 1))
-            for idx, spec in ipairs(specs) do
-                local tv = tostring((spec.attrib and spec.attrib.treeVersion) or "0_1")
-                if not tv:match("^[%w_]+$") then
-                    return { error = "Invalid PoB2 treeVersion '" .. tv .. "' in XML" }
+        end
+    end
+    if buildNode and skillsNode then
+        local knownSpectres = {}
+        local knownBeasts = {}
+        for _, ch in ipairs(buildNode) do
+            if type(ch) == "table" and ch.attrib and type(ch.attrib.id) == "string" then
+                if ch.elem == "Spectre" then
+                    knownSpectres[ch.attrib.id] = true
+                elseif ch.elem == "BeastCompanion" then
+                    knownBeasts[ch.attrib.id] = true
                 end
-                if not is_bundled_tree_version(tv) then
-                    if idx == activeIdx then
-                        return { error = "Unsupported PoB2 treeVersion '" .. tv .. "' in XML (bundled: 0_4, 0_5, 1_0)" }
-                    else
-                        spec.attrib = spec.attrib or {}
-                        spec.attrib.treeVersion = latestTreeVersion or "1_0"
-                        needsXmlRewrite = true
+            end
+        end
+        local function scan_skill_for_minions(sk)
+            if type(sk) ~= "table" then return end
+            for _, g in ipairs(sk) do
+                if type(g) == "table" and g.elem == "Gem" and g.attrib then
+                    local sm = opt_str(g.attrib.skillMinion) or opt_str(g.attrib.skillMinionCalcs)
+                    if sm then
+                        local sid = tostring(g.attrib.skillId or "")
+                        local ns = tostring(g.attrib.nameSpec or "")
+                        if sid == "SummonSpectrePlayer" or ns:match("^Spectre:") or ns:match("^Spectre$") then
+                            if not knownSpectres[sm] then
+                                knownSpectres[sm] = true
+                                buildNode[#buildNode + 1] = { elem = "Spectre", attrib = { id = sm } }
+                                needsXmlRewrite = true
+                            end
+                        elseif sid == "SummonBeastPlayer" or ns:match("^Companion:") or ns:match("^Tame Beast") then
+                            if not knownBeasts[sm] then
+                                knownBeasts[sm] = true
+                                buildNode[#buildNode + 1] = { elem = "BeastCompanion", attrib = { id = sm } }
+                                needsXmlRewrite = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        for _, ch in ipairs(skillsNode) do
+            if type(ch) == "table" then
+                if ch.elem == "Skill" then
+                    scan_skill_for_minions(ch)
+                elseif ch.elem == "SkillSet" then
+                    for _, sk in ipairs(ch) do
+                        if type(sk) == "table" and sk.elem == "Skill" then
+                            scan_skill_for_minions(sk)
+                        end
                     end
                 end
             end
@@ -3888,12 +4262,7 @@ function ARC_BRIDGE.import_pob_xml(req)
     for idx, sg in ipairs(b.skillsTab.socketGroupList or {}) do
         local gems = {}
         for _, g in ipairs(sg.gemList or {}) do
-            gems[#gems + 1] = {
-                name = g.nameSpec or "",
-                level = safe_u32(g.level or 1),
-                quality = safe_u32(g.quality or 0),
-                enabled = g.enabled ~= false,
-            }
+            gems[#gems + 1] = serialize_gem_obj(g)
         end
         local wSet = 0
         if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
@@ -3911,6 +4280,15 @@ function ARC_BRIDGE.import_pob_xml(req)
         }
     end
 
+    -- v7.3: Extract imported <Config> scalar combat inputs & customMods (from customModsList and/or input.customMods)
+    local importedConfigInputs = extract_imported_config_inputs(b, explicitXmlConfigKeys)
+    ARC_BRIDGE.state.importedConfigInputs = next(importedConfigInputs) and importedConfigInputs or nil
+    local customModLines = extract_custom_mods(b)
+    local importedCustomMods = nil
+    if #customModLines > 0 then
+        importedCustomMods = truncate_utf8_bytes(table.concat(customModLines, "\n"), 16384)
+    end
+
     ARC_BRIDGE.state.lastSyncMs = GetTime() - t0
     return {
         sheet = ARC_BRIDGE.get_character_sheet(),
@@ -3921,15 +4299,656 @@ function ARC_BRIDGE.import_pob_xml(req)
         variantOverrides = variantOverrides,
         equippedGearRaw = itemsBySlot,
         skills = skillSummaries,
+        customMods = importedCustomMods,
+        importedConfigInputs = importedConfigInputs,
         specTitle = opt_str(b.spec and b.spec.title),
         convertedFromTreeVersion = convertedFrom,
         importMs = safe_u32(GetTime() - t0),
     }
 end
 
--- v7.0.7: Pure read-only PoB2 XML / share code tree inspector for Target Builds.
--- Decodes activeSpec (including legacy <URL>, <WeaponSet1/2>, <AttributeOverride>) and auto-converts
--- 0_4 / 0_5 trees to latestTreeVersion (1_0) using a temporary PassiveSpec WITHOUT mutating live build!
+local TARGET_SLOT_ORDER = {
+    ["Weapon 1"] = 1,
+    ["Weapon 2"] = 2,
+    ["Weapon 1 Swap"] = 3,
+    ["Weapon 2 Swap"] = 4,
+    ["Weapon 1 Set 3"] = 5,
+    ["Weapon 2 Set 3"] = 6,
+    ["Helmet"] = 7,
+    ["Body Armour"] = 8,
+    ["Gloves"] = 9,
+    ["Boots"] = 10,
+    ["Amulet"] = 11,
+    ["Ring 1"] = 12,
+    ["Ring 2"] = 13,
+    ["Ring 3"] = 14,
+    ["Belt"] = 15,
+    ["Flask 1"] = 16,
+    ["Flask 2"] = 17,
+    ["Charm 1"] = 18,
+    ["Charm 2"] = 19,
+    ["Charm 3"] = 20,
+    ["Charm 4"] = 21,
+    ["Charm 5"] = 22,
+    ["Charm 6"] = 23,
+    ["Arm 1"] = 24,
+    ["Arm 2"] = 25,
+    ["Leg 1"] = 26,
+    ["Leg 2"] = 27,
+    ["Prospero's Coin 1"] = 28,
+    ["Prospero's Coin 2"] = 29,
+}
+
+local TARGET_STRIP_SPEC_NAMES = {
+    ["Unique ID"] = true,
+    ["Base Type Id"] = true,
+    ["Item Level"] = true,
+    ["LevelReq"] = true,
+    ["Level"] = true,
+    ["Str"] = true,
+    ["Dex"] = true,
+    ["Int"] = true,
+    ["Crafted"] = true,
+    ["Implicit"] = true,
+    ["Prefix"] = true,
+    ["Suffix"] = true,
+    ["Version"] = true,
+    ["Selected Version"] = true,
+    ["Base Variant"] = true,
+    ["Selected Base Variant"] = true,
+    ["Variant"] = true,
+    ["Selected Variant"] = true,
+    ["Selected Variant Group"] = true,
+    ["Has Alt Variant"] = true,
+    ["Has Alt Variant Two"] = true,
+    ["Has Alt Variant Three"] = true,
+    ["Has Alt Variant Four"] = true,
+    ["Has Alt Variant Five"] = true,
+    ["Selected Alt Variant"] = true,
+    ["Selected Alt Variant Two"] = true,
+    ["Selected Alt Variant Three"] = true,
+    ["Selected Alt Variant Four"] = true,
+    ["Selected Alt Variant Five"] = true,
+    ["Allow Duplicate Variants"] = true,
+    ["Has Variants"] = true,
+    ["Selected Variants"] = true,
+    ["League"] = true,
+    ["Source"] = true,
+    ["Upgrade"] = true,
+    ["Unreleased"] = true,
+    ["Note"] = true,
+    ["Item Class"] = true,
+    ["Rarity"] = true,
+    ["Armour"] = true,
+    ["Evasion"] = true,
+    ["Evasion Rating"] = true,
+    ["Energy Shield"] = true,
+    ["Ward"] = true,
+    ["Runic Ward"] = true,
+    ["Physical Damage"] = true,
+    ["Elemental Damage"] = true,
+    ["Chaos Damage"] = true,
+    ["Fire Damage"] = true,
+    ["Cold Damage"] = true,
+    ["Lightning Damage"] = true,
+    ["Critical Hit Chance"] = true,
+    ["Critical Strike Chance"] = true,
+    ["Critical Hit Range"] = true,
+    ["Attacks per Second"] = true,
+    ["Reload Time"] = true,
+    ["Weapon Range"] = true,
+    ["Chance to Block"] = true,
+    ["Block chance"] = true,
+    ["Block Chance"] = true,
+    ["Cluster Jewel Skill"] = true,
+    ["Cluster Jewel Node Count"] = true,
+    ["Requires"] = true,
+    ["Class"] = true,
+}
+
+local TARGET_STRIP_MOD_SUFFIXES = {
+    implicit = true,
+    enchant = true,
+    rune = true,
+    fractured = true,
+    crafted = true,
+    desecrated = true,
+    mutated = true,
+    unscalable = true,
+    custom = true,
+}
+
+local TARGET_PRESERVE_SPEC_NAMES = {
+    ["Quality"] = true,
+    ["Sockets"] = true,
+    ["Spirit"] = true,
+    ["Charm Slots"] = true,
+    ["Catalyst"] = true,
+    ["CatalystQuality"] = true,
+    ["Radius"] = true,
+    ["Limited to"] = true,
+    ["Talisman Tier"] = true,
+}
+
+local function apply_mod_range_fast(line, rangeSpec)
+    if not line:find("(", 1, true) then return line end
+    local r = 0.5
+    if type(rangeSpec) == "string" and rangeSpec ~= "" then
+        if rangeSpec:find(",", 1, true) then
+            local tbl = {}
+            for tok in rangeSpec:gmatch("[^,]+") do
+                tbl[#tbl + 1] = tonumber(tok) or 0.5
+            end
+            if #tbl > 0 then r = tbl end
+        else
+            r = tonumber(rangeSpec) or 0.5
+        end
+    elseif type(rangeSpec) == "number" then
+        r = rangeSpec
+    end
+    if itemLib and type(itemLib.applyRange) == "function" then
+        local ok, applied = pcall(itemLib.applyRange, line, r)
+        if ok and type(applied) == "string" then
+            return applied
+        end
+    end
+    local idx = 0
+    return (line:gsub("([%+-]?)%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)", function(sign, mn, mx)
+        idx = idx + 1
+        local rr = (type(r) == "table") and (r[idx] or 0.5) or r
+        local a, c = tonumber(mn), tonumber(mx)
+        if not a or not c then return sign .. "(" .. mn .. "-" .. mx .. ")" end
+        local val = a + rr * (c - a)
+        if math.abs(val - math.floor(val + 0.5)) < 1e-4 then
+            val = math.floor(val + 0.5)
+        else
+            val = math.floor(val * 100 + 0.5) / 100
+        end
+        if sign == "-" then val = -val end
+        return ((sign == "+" and val > 0) and "+" or "") .. tostring(val)
+    end))
+end
+
+local function lookup_item_base_fast(baseName, dataRef)
+    if not baseName or baseName == "" or not dataRef then return nil end
+    local byName = dataRef.itemBasesByName
+    if type(byName) ~= "table" then return nil end
+    local clean = baseName:gsub("^Superior ", "")
+    local list = byName[clean] or byName[clean:gsub(" %(.+%)$", "")]
+    if list and list[1] then return list[1] end
+    if type(dataRef.renamedBases) == "table" then
+        local renamed = dataRef.renamedBases[clean]
+        if renamed and byName[renamed] and byName[renamed][1] then
+            return byName[renamed][1]
+        end
+    end
+    return nil
+end
+
+local function infer_item_type_from_slot(slotName, itemClassHeader)
+    local s = opt_str(slotName) or ""
+    if s:find("^Jewel") or s:find("Abyssal Socket", 1, true) then return "Jewel" end
+    if s:find("^Ring") then return "Ring" end
+    if s:find("^Flask") then return "Flask" end
+    if s:find("^Charm") then return "Charm" end
+    if s == "Helmet" or s == "Body Armour" or s == "Gloves" or s == "Boots" or s == "Amulet" or s == "Belt" then
+        return s
+    end
+    if opt_str(itemClassHeader) then
+        local c = itemClassHeader
+        if c:sub(-1) == "s" and c ~= "Boots" and c ~= "Gloves" and c ~= "Focus" then
+            c = c:sub(1, -2)
+        end
+        return c
+    end
+    if s:find("^Weapon") then return "Weapon" end
+    return ""
+end
+
+local function score_target_key_mod(text)
+    local lo = text:lower()
+    local sc = 0
+    if lo:find("level of", 1, true) or lo:find("spirit", 1, true) or lo:find("additional arrow", 1, true)
+        or lo:find("additional projectile", 1, true) or lo:find("damage as extra", 1, true)
+        or lo:find("extra damage", 1, true) or lo:find("allocates ", 1, true) then
+        sc = sc + 30
+    end
+    if lo:find("physical damage", 1, true) or lo:find("fire damage", 1, true) or lo:find("cold damage", 1, true)
+        or lo:find("lightning damage", 1, true) or lo:find("chaos damage", 1, true) or lo:find("spell damage", 1, true)
+        or lo:find("attack speed", 1, true) or lo:find("cast speed", 1, true) or lo:find("movement speed", 1, true)
+        or lo:find("skill speed", 1, true) or lo:find("critical", 1, true) or lo:find("minion", 1, true) then
+        sc = sc + 25
+    end
+    if lo:find("maximum life", 1, true) or lo:find("energy shield", 1, true) or lo:find("maximum mana", 1, true)
+        or lo:find("resistance", 1, true) or lo:find("armour", 1, true) or lo:find("evasion", 1, true)
+        or lo:find("block", 1, true) or lo:find("deflect", 1, true) or lo:find("leech", 1, true)
+        or lo:find("regenerat", 1, true) or lo:find("damage taken", 1, true) then
+        sc = sc + 20
+    end
+    if lo:find("strength", 1, true) or lo:find("dexterity", 1, true) or lo:find("intelligence", 1, true)
+        or lo:find("attributes", 1, true) or lo:find("accuracy", 1, true) or lo:find("charm", 1, true)
+        or lo:find("aura", 1, true) or lo:find("presence", 1, true) or lo:find("grants skill", 1, true)
+        or lo:find("area of effect", 1, true) or lo:find("cooldown", 1, true) then
+        sc = sc + 15
+    end
+    if lo:find("light radius", 1, true) or lo:find("rarity of items", 1, true)
+        or lo:find("reduced attribute requirements", 1, true) or lo:find("stun threshold", 1, true)
+        or lo:find("thorns", 1, true) then
+        sc = sc - 15
+    end
+    return sc
+end
+
+-- Pure read-only fast PoB2 XML item summarizer & cleaner (zero new("Item") allocations!).
+local function summarize_target_item_raw(slotName, rawText, xmlAttrib, dataRef)
+    slotName = opt_str(slotName) or ""
+    rawText = type(rawText) == "string" and rawText or ""
+    local rawLines = {}
+    for ln in rawText:gmatch("[^\r\n]+") do
+        local t = ln:match("^%s*(.-)%s*$")
+        if t and t ~= "" then
+            rawLines[#rawLines + 1] = t
+        end
+    end
+
+    -- Pass 1: resolve active variant / alt variant / version / base selections
+    local selectedVariants = {}
+    local selectedVariantGroups = {}
+    local selectedVersion = nil
+    local selectedBase = nil
+    local hasVariants = false
+    if type(xmlAttrib) == "table" then
+        for _, attrKey in ipairs({ "variant", "variantAlt", "variantAlt2", "variantAlt3", "variantAlt4", "variantAlt5" }) do
+            local vn = tonumber(xmlAttrib[attrKey])
+            if vn and vn > 0 then
+                selectedVariants[math.floor(vn)] = true
+            end
+        end
+    end
+    for _, ln in ipairs(rawLines) do
+        if ln:match("^Variant:%s*") then
+            hasVariants = true
+        else
+            local sv = ln:match("^Selected Variant:%s*(%d+)")
+            if sv then
+                selectedVariants[tonumber(sv)] = true
+            else
+                local sav = ln:match("^Selected Alt Variant[^:]*:%s*(%d+)")
+                if sav then
+                    selectedVariants[tonumber(sav)] = true
+                else
+                    local sver = ln:match("^Selected Version:%s*(%d+)")
+                    if sver then
+                        selectedVersion = tonumber(sver)
+                    else
+                        local sb = ln:match("^Selected Base Variant:%s*(%d+)")
+                        if sb then
+                            selectedBase = tonumber(sb)
+                        else
+                            local grpId, grpVar = ln:match("^Selected Variant Group:%s*(%d+)%s*=%s*(%d+)")
+                            if grpId and grpVar then
+                                local gNum, vNum = tonumber(grpId), tonumber(grpVar)
+                                selectedVariantGroups[gNum] = vNum
+                                selectedVariants[vNum] = true
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if hasVariants and not next(selectedVariants) then
+        selectedVariants[1] = true
+    end
+
+    local function parse_id_set(spec)
+        local ids = {}
+        for tok in (spec or ""):gmatch("%d+") do
+            ids[tonumber(tok)] = true
+        end
+        return ids
+    end
+
+    local function line_matches_variants(ln)
+        local verSpec = ln:match("{version:([^}]*)}")
+        if verSpec and selectedVersion then
+            local set = parse_id_set(verSpec)
+            if not set[selectedVersion] then return false end
+        end
+        local baseSpec = ln:match("{base:([^}]*)}")
+        if baseSpec and selectedBase then
+            local set = parse_id_set(baseSpec)
+            if not set[selectedBase] then return false end
+        end
+        local varSpec = ln:match("{variant:([^}]*)}")
+        local grpSpec = ln:match("{group:([^}]*)}")
+        if grpSpec and varSpec and next(selectedVariantGroups) then
+            local gSet = parse_id_set(grpSpec)
+            local vSet = parse_id_set(varSpec)
+            local okGrp = false
+            for gId in pairs(gSet) do
+                local selV = selectedVariantGroups[gId]
+                if selV and vSet[selV] then
+                    okGrp = true
+                    break
+                end
+            end
+            if not okGrp then return false end
+        elseif varSpec and next(selectedVariants) then
+            local vSet = parse_id_set(varSpec)
+            local okVar = false
+            for vId in pairs(vSet) do
+                if selectedVariants[vId] then
+                    okVar = true
+                    break
+                end
+            end
+            if not okVar then return false end
+        end
+        return true
+    end
+
+    -- Pass 2: parse Item Class, Rarity, Title, Base Name
+    local l = 1
+    local itemClassHeader = nil
+    local rarity = "NORMAL"
+    while rawLines[l] do
+        local ln = rawLines[l]
+        local ic = ln:match("^Item Class:%s*(.+)$")
+        if ic then
+            itemClassHeader = ic:match("^%s*(.-)%s*$")
+            l = l + 1
+        else
+            local rar = ln:match("^Rarity:%s*(%a+)")
+            if rar then
+                rarity = rar:upper()
+                if rarity == "RELIC" or rarity == "FOIL" then rarity = "UNIQUE" end
+                if rarity ~= "UNIQUE" and rarity ~= "RARE" and rarity ~= "MAGIC" and rarity ~= "NORMAL" then
+                    rarity = "NORMAL"
+                end
+                l = l + 1
+            elseif ln == "--------" then
+                l = l + 1
+            else
+                break
+            end
+        end
+    end
+
+    local function looks_like_header_spec(ln)
+        if not ln or ln == "--------" then return true end
+        if ln:match("^Requires ") or ln:match("^Requirements:") then return true end
+        local sn = ln:match("^([%a %(%)]+):%s*")
+        if sn and (TARGET_STRIP_SPEC_NAMES[sn] or TARGET_PRESERVE_SPEC_NAMES[sn] or sn == "Implicits" or sn == "Rune" or sn:match("^Quality %(")) then
+            return true
+        end
+        return false
+    end
+
+    local title = ""
+    local baseName = ""
+    if rawLines[l] and not looks_like_header_spec(rawLines[l]) then
+        title = (rawLines[l]:gsub("%b{}", ""):match("^%s*(.-)%s*$")) or ""
+        l = l + 1
+        if rarity == "UNIQUE" or rarity == "RARE" then
+            if rawLines[l] and not looks_like_header_spec(rawLines[l]) then
+                local tagKind = rawLines[l]:match("^{(%a+):")
+                if tagKind == "base" or tagKind == "variant" or tagKind == "version" or tagKind == "group" then
+                    while rawLines[l] and rawLines[l]:match("^{") and not looks_like_header_spec(rawLines[l]) do
+                        local candBase = (rawLines[l]:gsub("%b{}", ""):match("^%s*(.-)%s*$")) or ""
+                        if line_matches_variants(rawLines[l]) and candBase ~= "" then
+                            baseName = candBase
+                        end
+                        l = l + 1
+                    end
+                else
+                    local candBase = (rawLines[l]:gsub("%b{}", ""):match("^%s*(.-)%s*$")) or ""
+                    local knownTitleBase = (rarity == "UNIQUE") and lookup_item_base_fast(title, dataRef) or nil
+                    local knownNextBase = lookup_item_base_fast(candBase, dataRef)
+                    if knownTitleBase and not knownNextBase then
+                        baseName = knownTitleBase.name
+                    else
+                        baseName = candBase
+                        l = l + 1
+                    end
+                end
+            end
+            if baseName == "" then
+                baseName = title
+            end
+        else
+            local foundBase = lookup_item_base_fast(title, dataRef)
+            if foundBase then
+                baseName = foundBase.name
+            elseif rarity == "MAGIC" and dataRef and type(dataRef.itemBasesByName) == "table" then
+                local noSuffix = title:gsub(" of .+$", "")
+                local noSup = noSuffix:gsub("^Superior ", "")
+                local b2 = lookup_item_base_fast(noSup, dataRef)
+                if b2 then
+                    baseName = b2.name
+                else
+                    local bestLen, bestName = -1, nil
+                    for bName in pairs(dataRef.itemBasesByName) do
+                        local sPos, ePos = title:find(bName, 1, true)
+                        if sPos and ePos and (ePos - sPos) > bestLen then
+                            bestLen = ePos - sPos
+                            bestName = bName
+                        end
+                    end
+                    baseName = bestName or title:gsub("^Superior ", "")
+                end
+            else
+                baseName = title:gsub("^Superior ", "")
+            end
+        end
+    end
+
+    -- Pass 3: classify remaining header lines, runes, anoint, implicits, explicits, footer flags
+    local preservedHeaders = {}
+    local runeHeaders = {}
+    local runeModLinesClean = {}
+    local anoint = nil
+    local implicitRawLines = {}
+    local explicitRawLines = {}
+    local keyModCandidates = {}
+    local footerFlags = {}
+    local seenFooter = {}
+    local implicitsRemaining = 0
+    local seenImplicitsHeader = false
+    local inReminder = false
+
+    while l <= #rawLines do
+        local ln = rawLines[l]
+        l = l + 1
+
+        if inReminder then
+            if ln:match("%)$") then inReminder = false end
+        elseif ln == "--------" or ln == "Requirements:" or ln == "Unidentified"
+            or ln == "Desecrated Prefix" or ln == "Desecrated Suffix"
+            or ln == "Prefixes:" or ln == "Suffixes:" or ln == "Foil Unique"
+            or ln:match("^{ ") then
+            -- Skip structural / advanced-copy metadata separators
+        elseif ln == "Corrupted" or ln == "Twice Corrupted" or ln == "Sanctified" or ln == "Mirrored" then
+            if not seenFooter[ln] then
+                seenFooter[ln] = true
+                footerFlags[#footerFlags + 1] = ln
+            end
+        elseif ln:match("^%(%a") then
+            if not ln:match("%)$") then inReminder = true end
+        elseif ln:match("^Recovers .+ over .+ Seconds?$")
+            or ln:match("^Consumes %d+.- of %d+.- Charges on use$")
+            or ln:match("^Currently has %d+ Charges$") then
+            -- Skip in-game flask state lines
+        elseif ln:match("^Requires Class%s+.+") then
+            preservedHeaders[#preservedHeaders + 1] = ln
+        elseif ln:match("^Requires:?%s+Level") or ln:match("^Requires:?%s+%d+") then
+            -- Skip requirement lines
+        else
+            local specName, specVal = ln:match("^([%a %(%)]+):%s*(.*)$")
+            if specName == "Implicits" then
+                implicitsRemaining = tonumber(specVal) or 0
+                seenImplicitsHeader = true
+            elseif specName == "Rune" then
+                local rn = (specVal or ""):match("^%s*(.-)%s*$") or ""
+                if rn ~= "" and rn ~= "None" then
+                    preservedHeaders[#preservedHeaders + 1] = "Rune: " .. rn
+                    if #runeHeaders < 6 then
+                        runeHeaders[#runeHeaders + 1] = rn
+                    end
+                end
+            elseif specName and (TARGET_PRESERVE_SPEC_NAMES[specName] or specName:match("^Quality %(%a+ Modifiers%)$")) then
+                preservedHeaders[#preservedHeaders + 1] = ln
+            elseif specName and TARGET_STRIP_SPEC_NAMES[specName] then
+                -- Strip PoB-only and recomputed display headers
+            else
+                -- Check for variant-tagged alternate base lines placed before Implicits
+                local isTaggedBaseLine = false
+                if not seenImplicitsHeader and ln:match("^{") then
+                    local strippedBase = (ln:gsub("%b{}", ""):match("^%s*(.-)%s*$")) or ""
+                    local matchedBase = lookup_item_base_fast(strippedBase, dataRef)
+                    if matchedBase then
+                        isTaggedBaseLine = true
+                        if line_matches_variants(ln) then
+                            baseName = matchedBase.name
+                        end
+                    end
+                end
+
+                if not isTaggedBaseLine then
+                    local inImplicitBlock = (implicitsRemaining > 0)
+                    if inImplicitBlock then
+                        implicitsRemaining = implicitsRemaining - 1
+                    end
+                    local isDisabled = (ln:find("{disabled}", 1, true) ~= nil)
+                    if not isDisabled and line_matches_variants(ln) then
+                        local rangeSpec = ln:match("{range:([^}]+)}")
+                        local isRune = (ln:find("{rune}", 1, true) ~= nil) or (ln:find("(rune)", 1, true) ~= nil)
+                        local isEnchant = (ln:find("{enchant}", 1, true) ~= nil) or (ln:find("(enchant)", 1, true) ~= nil)
+                        local isImplicitFlag = (ln:find("{implicit}", 1, true) ~= nil) or (ln:find("(implicit)", 1, true) ~= nil)
+                        local isFractured = (ln:find("{fractured}", 1, true) ~= nil) or (ln:find("(fractured)", 1, true) ~= nil)
+                        local isDesecrated = (ln:find("{desecrated}", 1, true) ~= nil) or (ln:find("(desecrated)", 1, true) ~= nil)
+                        local isMutated = (ln:find("{mutated}", 1, true) ~= nil) or (ln:find("(mutated)", 1, true) ~= nil)
+
+                        local clean = (ln:gsub("%b{}", ""):match("^%s*(.-)%s*$")) or ""
+                        local prev
+                        repeat
+                            prev = clean
+                            clean = clean:gsub("%s*%((%l+)%)%s*$", function(tag)
+                                if TARGET_STRIP_MOD_SUFFIXES[tag] then return "" end
+                                return false
+                            end)
+                        until clean == prev
+                        clean = clean:match("^%s*(.-)%s*$") or ""
+                        clean = apply_mod_range_fast(clean, rangeSpec)
+
+                        if clean ~= "" then
+                            local allocName = clean:match("^Allocates%s+(.+)$")
+                            if allocName and (isEnchant or inImplicitBlock or isImplicitFlag or slotName == "Amulet") then
+                                anoint = allocName:match("^%s*(.-)%s*$")
+                                implicitRawLines[#implicitRawLines + 1] = clean .. " (enchant)"
+                            elseif isRune then
+                                implicitRawLines[#implicitRawLines + 1] = "{rune}" .. clean
+                                if #runeModLinesClean < 6 then
+                                    runeModLinesClean[#runeModLinesClean + 1] = clean
+                                end
+                            elseif isEnchant then
+                                implicitRawLines[#implicitRawLines + 1] = clean .. " (enchant)"
+                                keyModCandidates[#keyModCandidates + 1] = {
+                                    text = clean,
+                                    score = score_target_key_mod(clean),
+                                    idx = #keyModCandidates + 1,
+                                }
+                            elseif isImplicitFlag or inImplicitBlock then
+                                implicitRawLines[#implicitRawLines + 1] = clean .. " (implicit)"
+                                keyModCandidates[#keyModCandidates + 1] = {
+                                    text = clean,
+                                    score = score_target_key_mod(clean),
+                                    idx = #keyModCandidates + 1,
+                                }
+                            else
+                                local rawLine = clean
+                                if isFractured then rawLine = rawLine .. " (fractured)" end
+                                if isDesecrated then rawLine = rawLine .. " (desecrated)" end
+                                if isMutated then rawLine = rawLine .. " (mutated)" end
+                                explicitRawLines[#explicitRawLines + 1] = rawLine
+                                keyModCandidates[#keyModCandidates + 1] = {
+                                    text = clean,
+                                    score = score_target_key_mod(clean),
+                                    idx = #keyModCandidates + 1,
+                                }
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    local resolvedBaseObj = lookup_item_base_fast(baseName, dataRef)
+    local itemType = (resolvedBaseObj and opt_str(resolvedBaseObj.type)) or infer_item_type_from_slot(slotName, itemClassHeader)
+    local runes = (#runeHeaders > 0) and runeHeaders or runeModLinesClean
+
+    local keyMods = {}
+    if #keyModCandidates <= 6 then
+        for _, c in ipairs(keyModCandidates) do
+            keyMods[#keyMods + 1] = c.text
+        end
+    else
+        table.sort(keyModCandidates, function(a, b2)
+            if a.score ~= b2.score then return a.score > b2.score end
+            return a.idx < b2.idx
+        end)
+        for i = 1, 6 do
+            keyMods[#keyMods + 1] = keyModCandidates[i].text
+        end
+    end
+
+    -- Assemble clean PoE 2 raw text with "--------" section separators matching pob.rs & app.js:parsePoE2Item
+    local rawSections = {}
+    local headerBlock = {}
+    if opt_str(itemClassHeader) then
+        headerBlock[#headerBlock + 1] = "Item Class: " .. itemClassHeader
+    end
+    headerBlock[#headerBlock + 1] = "Rarity: " .. rarity
+    if title ~= "" then
+        headerBlock[#headerBlock + 1] = title
+    end
+    if (rarity == "UNIQUE" or rarity == "RARE") and baseName ~= "" and baseName ~= title then
+        headerBlock[#headerBlock + 1] = baseName
+    end
+    if #headerBlock > 0 then
+        rawSections[#rawSections + 1] = table.concat(headerBlock, "\n")
+    end
+    if #preservedHeaders > 0 then
+        rawSections[#rawSections + 1] = table.concat(preservedHeaders, "\n")
+    end
+    if #implicitRawLines > 0 then
+        rawSections[#rawSections + 1] = table.concat(implicitRawLines, "\n")
+    end
+    if #explicitRawLines > 0 then
+        rawSections[#rawSections + 1] = table.concat(explicitRawLines, "\n")
+    end
+    if #footerFlags > 0 then
+        rawSections[#rawSections + 1] = table.concat(footerFlags, "\n")
+    end
+
+    return {
+        slotName = slotName,
+        title = title,
+        baseName = baseName,
+        rarity = rarity,
+        itemType = itemType,
+        anoint = opt_str(anoint),
+        runes = runes,
+        keyMods = keyMods,
+        raw = table.concat(rawSections, "\n--------\n"),
+    }
+end
+
+-- v7.3: Pure read-only PoB2 XML / share code full Target Build inspector.
+-- Extracts ALL tree specs (up to 12, auto-converted to 1_0), skillSets (up to 12, with count/skillMinion/skillMinionSkill),
+-- itemSets (up to 12, with fast clean summaries + compare-ready raw text), targetAnoint, targetJewels, and notes
+-- WITHOUT ever mutating the live build!
 function ARC_BRIDGE.inspect_pob_tree(req)
     local t0 = GetTime()
     req = type(req) == "table" and req or {}
@@ -3942,10 +4961,13 @@ function ARC_BRIDGE.inspect_pob_tree(req)
     local className = ""
     local ascendClassName = ""
     local mainSocketGroup = 1
-    local specs = {}
+    local rawSpecs = {}
     local activeIdx = 1
     local itemCount = 0
+    local itemsXml = nil
+    local itemsById = {}
     local skillsXml = nil
+    local notesText = nil
 
     for _, child in ipairs(rootNode) do
         if type(child) == "table" then
@@ -3958,153 +4980,236 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 activeIdx = tonumber(child.attrib and child.attrib.activeSpec) or 1
                 for _, sp in ipairs(child) do
                     if type(sp) == "table" and sp.elem == "Spec" then
-                        specs[#specs + 1] = sp
+                        rawSpecs[#rawSpecs + 1] = sp
                     end
                 end
             elseif child.elem == "Items" then
+                itemsXml = child
                 for _, it in ipairs(child) do
                     if type(it) == "table" and it.elem == "Item" then
                         itemCount = itemCount + 1
+                        local iid = tonumber(it.attrib and it.attrib.id)
+                        if iid and iid > 0 then
+                            local textParts = {}
+                            for _, sub in ipairs(it) do
+                                if type(sub) == "string" then
+                                    textParts[#textParts + 1] = sub
+                                end
+                            end
+                            local rawStr = table.concat(textParts, "\n")
+                            itemsById[math.floor(iid)] = {
+                                raw = rawStr,
+                                attrib = it.attrib,
+                            }
+                        end
                     end
                 end
             elseif child.elem == "Skills" then
                 skillsXml = child
+            elseif child.elem == "Notes" then
+                local parts = {}
+                for _, nc in ipairs(child) do
+                    if type(nc) == "string" then
+                        parts[#parts + 1] = nc
+                    end
+                end
+                if #parts > 0 then
+                    local rawNotes = table.concat(parts, "\n")
+                    local clean = rawNotes
+                        :gsub("%^x%x%x%x%x%x%x", "")
+                        :gsub("%^%d", "")
+                        :gsub("\r\n", "\n")
+                        :gsub("\r", "\n")
+                        :match("^%s*(.-)%s*$")
+                    if clean and clean ~= "" then
+                        notesText = truncate_utf8_bytes(clean, 32768)
+                    end
+                end
             end
         end
     end
 
-    if #specs == 0 then
+    if #rawSpecs == 0 then
         return { ok = false, error = "PoB2 XML contains no <Tree><Spec> elements" }
     end
-    activeIdx = math.max(1, math.min(#specs, activeIdx))
-    local chosenXml = specs[activeIdx]
-    local tv = tostring((chosenXml.attrib and chosenXml.attrib.treeVersion) or (latestTreeVersion or "1_0"))
-    if not is_bundled_tree_version(tv) then
-        return { ok = false, error = "Unsupported PoB2 treeVersion '" .. tv .. "' in Target Build (bundled: 0_4, 0_5, 1_0)" }
+    activeIdx = math.max(1, math.min(#rawSpecs, activeIdx))
+    local activeXml = rawSpecs[activeIdx]
+    local activeTv = tostring((activeXml.attrib and activeXml.attrib.treeVersion) or (latestTreeVersion or "1_0"))
+    if not is_bundled_tree_version(activeTv) then
+        return { ok = false, error = "Unsupported PoB2 treeVersion '" .. activeTv .. "' in Target Build (bundled: 0_4, 0_5, 1_0)" }
     end
 
     local liveBuild = (__mainObject__ and __mainObject__.main and __mainObject__.main.modes and __mainObject__.main.modes["BUILD"]) or build
+    local dataRef = (liveBuild and liveBuild.data) or data
     local stubBuild = {
         buildName = "TargetInspect",
         itemsTab = { items = {} },
         treeTab = { showConvert = false, viewer = { searchStrCached = "" } },
-        data = (liveBuild and liveBuild.data) or data,
+        data = dataRef,
     }
 
-    local okLoad, specOrErr = pcall(function()
-        local sp = new("PassiveSpec"):PassiveSpec(stubBuild, tv)
-        local loadErr = sp:Load(chosenXml, "TargetInspect")
-        if loadErr then error("Spec load failed") end
-        return sp
-    end)
-    if not okLoad or type(specOrErr) ~= "table" then
-        return { ok = false, error = "Failed to load Target Build passive spec: " .. tostring(specOrErr) }
-    end
-    local spec = specOrErr
-
-    local convertedFrom = nil
-    if latestTreeVersion and spec.treeVersion ~= latestTreeVersion then
-        local prevVer = tostring(spec.treeVersion)
-        local okConv, convSpec = pcall(function()
-            local nextSp = new("PassiveSpec"):PassiveSpec(stubBuild, latestTreeVersion)
-            nextSp.title = spec.title
-            nextSp:RestoreUndoState(spec:CreateUndoState(), latestTreeVersion)
-            return nextSp
+    local function extract_spec_xml(spXml, fallbackTitle)
+        local tv = tostring((spXml.attrib and spXml.attrib.treeVersion) or (latestTreeVersion or "1_0"))
+        if not is_bundled_tree_version(tv) then
+            return nil, "Unsupported PoB2 treeVersion '" .. tv .. "'"
+        end
+        local okLoad, specOrErr = pcall(function()
+            local sp = new("PassiveSpec"):PassiveSpec(stubBuild, tv)
+            local loadErr = sp:Load(spXml, "TargetInspect")
+            if loadErr then error("Spec load failed") end
+            return sp
         end)
-        if okConv and type(convSpec) == "table" then
-            spec = convSpec
-            convertedFrom = prevVer
+        if not okLoad or type(specOrErr) ~= "table" then
+            return nil, "Failed to load Target Build passive spec: " .. tostring(specOrErr)
         end
-    end
-
-    local nodeIds = {}
-    local passiveWeaponSets = {}
-    for nid, node in pairs(spec.allocNodes or {}) do
-        if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
-            nodeIds[#nodeIds + 1] = nid
-            if node.allocMode == 1 or node.allocMode == 2 then
-                passiveWeaponSets[tostring(nid)] = node.allocMode
+        local sp = specOrErr
+        local convFrom = nil
+        if latestTreeVersion and sp.treeVersion ~= latestTreeVersion then
+            local prevVer = tostring(sp.treeVersion)
+            local okConv, convSpec = pcall(function()
+                local nextSp = new("PassiveSpec"):PassiveSpec(stubBuild, latestTreeVersion)
+                nextSp.title = sp.title
+                nextSp:RestoreUndoState(sp:CreateUndoState(), latestTreeVersion)
+                return nextSp
+            end)
+            if okConv and type(convSpec) == "table" then
+                sp = convSpec
+                convFrom = prevVer
             end
         end
-    end
-    table.sort(nodeIds)
 
-    local attrOverrides = {}
-    for nid, ov in pairs(spec.hashOverrides or {}) do
-        if type(ov) == "table" and ov.isAttribute and ov.dn then
-            attrOverrides[tostring(nid)] = tostring(ov.dn)
+        local spNodeIds = {}
+        local spWs = {}
+        for nid, node in pairs(sp.allocNodes or {}) do
+            if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
+                spNodeIds[#spNodeIds + 1] = nid
+                if node.allocMode == 1 or node.allocMode == 2 then
+                    spWs[tostring(nid)] = node.allocMode
+                end
+            end
         end
-    end
+        table.sort(spNodeIds)
 
-    local resolvedClass = opt_str(spec.curClassName) or className
-    local resolvedAsc = opt_str(spec.curAscendClassName) or ""
-    if resolvedAsc == "None" then resolvedAsc = "" end
-    if resolvedAsc == "" then resolvedAsc = ascendClassName end
-    local specTitle = opt_str(spec.title) or (resolvedAsc ~= "" and (resolvedAsc .. " (" .. resolvedClass .. ")") or resolvedClass)
+        local spAttr = {}
+        for nid, ov in pairs(sp.hashOverrides or {}) do
+            if type(ov) == "table" and ov.isAttribute and ov.dn then
+                spAttr[tostring(nid)] = tostring(ov.dn)
+            end
+        end
 
-    -- v7.1.3: Extract target skill groups + support gems read-only (respecting activeSkillSet
-    -- and normalizing legacy gemId names to live PoE 2 1.0 gem names while preserving Spectre names!)
-    local targetSkills = {}
-    if type(skillsXml) == "table" then
-        local activeSetId = tostring((skillsXml.attrib and skillsXml.attrib.activeSkillSet) or "1")
-        local skillNodes = {}
-        local fallbackSkillSet = nil
-        local matchedSkillSet = nil
-        for _, sc in ipairs(skillsXml) do
-            if type(sc) == "table" then
-                if sc.elem == "SkillSet" then
-                    if not fallbackSkillSet then fallbackSkillSet = sc end
-                    local sid = tostring((sc.attrib and sc.attrib.id) or "")
-                    if sid == activeSetId then
-                        matchedSkillSet = sc
+        local jewelSocketItems = {}
+        for _, spChild in ipairs(spXml) do
+            if type(spChild) == "table" and spChild.elem == "Sockets" then
+                for _, sock in ipairs(spChild) do
+                    if type(sock) == "table" and sock.elem == "Socket" and type(sock.attrib) == "table" then
+                        local nid = tonumber(sock.attrib.nodeId)
+                        local iid = tonumber(sock.attrib.itemId)
+                        if nid and iid and iid > 0 and itemsById[math.floor(iid)] then
+                            jewelSocketItems[tostring(math.floor(nid))] = math.floor(iid)
+                        end
                     end
-                elseif sc.elem == "Skill" then
-                    skillNodes[#skillNodes + 1] = sc
-                end
-            end
-        end
-        local chosenSet = matchedSkillSet or fallbackSkillSet
-        if chosenSet then
-            skillNodes = {}
-            for _, sk in ipairs(chosenSet) do
-                if type(sk) == "table" and sk.elem == "Skill" then
-                    skillNodes[#skillNodes + 1] = sk
                 end
             end
         end
 
-        local dataRef = stubBuild.data
-        local function resolve_target_gem_name(gAttr)
-            local rawName = opt_str(gAttr.nameSpec) or ""
-            -- Preserve explicit bound Spectre names like "Spectre: Vaal Guard" (Gems.lua template is "Spectre: {0}")
-            if rawName:match("^Spectre:%s*%S") and not rawName:find("{0}", 1, true) then
-                return rawName
+        local resClass = opt_str(sp.curClassName) or className
+        local resAsc = opt_str(sp.curAscendClassName) or ""
+        if resAsc == "None" then resAsc = "" end
+        if resAsc == "" then resAsc = ascendClassName end
+        local spTitle = opt_str(sp.title)
+            or opt_str(spXml.attrib and spXml.attrib.title)
+            or (resAsc ~= "" and (resAsc .. " (" .. resClass .. ")") or resClass)
+        if not spTitle or spTitle == "" then
+            spTitle = fallbackTitle
+        end
+
+        return {
+            title = spTitle,
+            treeVersion = opt_str(sp.treeVersion) or (latestTreeVersion or "1_0"),
+            convertedFrom = convFrom,
+            className = resClass,
+            ascendClassName = resAsc,
+            passiveNodeIds = spNodeIds,
+            passiveWeaponSets = spWs,
+            attributeOverrides = spAttr,
+            jewelSocketItems = jewelSocketItems,
+        }, nil
+    end
+
+    -- Select up to 12 specs (always ensuring activeIdx is included)
+    local specIndicesToLoad = {}
+    if #rawSpecs <= 12 then
+        for i = 1, #rawSpecs do specIndicesToLoad[#specIndicesToLoad + 1] = i end
+    else
+        local limit = (activeIdx <= 12) and 12 or 11
+        for i = 1, limit do specIndicesToLoad[#specIndicesToLoad + 1] = i end
+        if activeIdx > 12 then specIndicesToLoad[#specIndicesToLoad + 1] = activeIdx end
+    end
+
+    local specsList = {}
+    local activeExtracted = nil
+    local resolvedActiveSpecIndex = 1
+    for _, xmlIdx in ipairs(specIndicesToLoad) do
+        local extracted, spErr = extract_spec_xml(rawSpecs[xmlIdx], "Tree " .. tostring(xmlIdx))
+        if not extracted then
+            if xmlIdx == activeIdx then
+                return { ok = false, error = spErr or "Failed to load active Target Build passive spec" }
             end
-            local gid = opt_str(gAttr.gemId)
-            if gid and dataRef then
-                local gd = lookup_gem_by_game_id({ data = dataRef }, gid)
-                if gd and type(gd.name) == "string" and gd.name ~= "" and not gd.name:find("{0}", 1, true) then
-                    return gd.name
-                end
+        else
+            local outIdx = #specsList + 1
+            specsList[outIdx] = {
+                index = outIdx,
+                title = extracted.title,
+                treeVersion = extracted.treeVersion,
+                passiveNodeIds = extracted.passiveNodeIds,
+                passiveWeaponSets = extracted.passiveWeaponSets,
+                attributeOverrides = extracted.attributeOverrides,
+                jewelSocketItems = extracted.jewelSocketItems,
+            }
+            if xmlIdx == activeIdx then
+                activeExtracted = extracted
+                resolvedActiveSpecIndex = outIdx
             end
+        end
+    end
+    if not activeExtracted then
+        return { ok = false, error = "Failed to load active Target Build passive spec" }
+    end
+
+    -- Extract ALL <Skills><SkillSet> stages (up to 12) + active skillSet
+    local SKIP_DEFAULT_ATTACKS = {
+        ["crossbow shot"] = true,
+        ["default attack"] = true,
+        ["bow shot"] = true,
+        ["staff strike"] = true,
+        ["mace strike"] = true,
+        ["quarterstaff strike"] = true,
+        ["spear stab"] = true,
+        ["spear throw"] = true,
+        ["sword slash"] = true,
+        ["dagger stab"] = true,
+        ["grenade"] = true,
+        ["unarmed strike"] = true,
+    }
+
+    local function resolve_target_gem_name(gAttr)
+        local rawName = opt_str(gAttr.nameSpec) or ""
+        -- Preserve explicit bound Spectre / Companion names (Gems.lua templates are "Spectre: {0}" / "Companion: {0}")
+        if (rawName:match("^Spectre:%s*%S") or rawName:match("^Companion:%s*%S")) and not rawName:find("{0}", 1, true) then
             return rawName
         end
+        local gid = opt_str(gAttr.gemId)
+        if gid and dataRef then
+            local gd = lookup_gem_by_game_id({ data = dataRef }, gid)
+            if gd and type(gd.name) == "string" and gd.name ~= "" and not gd.name:find("{0}", 1, true) then
+                return gd.name
+            end
+        end
+        return rawName
+    end
 
-        local SKIP_DEFAULT_ATTACKS = {
-            ["crossbow shot"] = true,
-            ["default attack"] = true,
-            ["bow shot"] = true,
-            ["staff strike"] = true,
-            ["mace strike"] = true,
-            ["quarterstaff strike"] = true,
-            ["spear stab"] = true,
-            ["spear throw"] = true,
-            ["sword slash"] = true,
-            ["dagger stab"] = true,
-            ["grenade"] = true,
-            ["unarmed strike"] = true,
-        }
-
+    local function extract_skills_from_nodes(skillNodes)
+        local out = {}
         local rawIdx = 0
         for _, sk in ipairs(skillNodes) do
             rawIdx = rawIdx + 1
@@ -4115,12 +5220,23 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 if type(gn) == "table" and gn.elem == "Gem" and type(gn.attrib) == "table" then
                     local nm = resolve_target_gem_name(gn.attrib)
                     if nm ~= "" then
-                        gems[#gems + 1] = {
+                        local cnt = opt_num(gn.attrib.count)
+                        local gemObj = {
                             name = nm,
-                            level = safe_u32(tonumber(gn.attrib.level) or 1),
-                            quality = safe_u32(tonumber(gn.attrib.quality) or 0),
+                            level = safe_u32(opt_num(gn.attrib.level) or 1),
+                            quality = safe_u32(opt_num(gn.attrib.quality) or 0),
                             enabled = (tostring(gn.attrib.enabled or "true") ~= "false"),
+                            count = (cnt and cnt >= 1) and safe_u32(cnt) or 1,
                         }
+                        local sm = opt_str(gn.attrib.skillMinion) or opt_str(gn.attrib.skillMinionCalcs)
+                        if sm then
+                            gemObj.skillMinion = sm
+                        end
+                        local sms = opt_num(gn.attrib.skillMinionSkill) or opt_num(gn.attrib.skillMinionSkillCalcs)
+                        if sms and sms >= 1 then
+                            gemObj.skillMinionSkill = math.floor(sms)
+                        end
+                        gems[#gems + 1] = gemObj
                     end
                 end
             end
@@ -4133,8 +5249,8 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 if s1 and not s2 and not s3 then wSet = 1
                 elseif not s1 and s2 and not s3 then wSet = 2
                 elseif not s1 and not s2 and s3 then wSet = 3 end
-                targetSkills[#targetSkills + 1] = {
-                    index = #targetSkills + 1,
+                out[#out + 1] = {
+                    index = #out + 1,
                     label = opt_str(sa.label) or "",
                     enabled = sgEnabled,
                     isMain = (rawIdx == mainSocketGroup),
@@ -4145,21 +5261,239 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 }
             end
         end
+        return out
+    end
+
+    local skillSetsList = {}
+    local activeSkillSetId = "1"
+    local targetSkills = {}
+    if type(skillsXml) == "table" then
+        local wantedSetId = tostring((skillsXml.attrib and skillsXml.attrib.activeSkillSet) or "1")
+        local rawSkillSets = {}
+        local directSkillNodes = {}
+        for _, sc in ipairs(skillsXml) do
+            if type(sc) == "table" then
+                if sc.elem == "SkillSet" then
+                    rawSkillSets[#rawSkillSets + 1] = sc
+                elseif sc.elem == "Skill" then
+                    directSkillNodes[#directSkillNodes + 1] = sc
+                end
+            end
+        end
+
+        if #rawSkillSets > 0 then
+            local wantedIdx = nil
+            for i, ss in ipairs(rawSkillSets) do
+                if tostring((ss.attrib and ss.attrib.id) or tostring(i)) == wantedSetId then
+                    wantedIdx = i
+                    break
+                end
+            end
+            local ssIndices = {}
+            if #rawSkillSets <= 12 then
+                for i = 1, #rawSkillSets do ssIndices[#ssIndices + 1] = i end
+            else
+                local lim = (wantedIdx and wantedIdx > 12) and 11 or 12
+                for i = 1, lim do ssIndices[#ssIndices + 1] = i end
+                if wantedIdx and wantedIdx > 12 then ssIndices[#ssIndices + 1] = wantedIdx end
+            end
+
+            local matchedActive = false
+            for _, i in ipairs(ssIndices) do
+                local ss = rawSkillSets[i]
+                local sid = opt_str(ss.attrib and ss.attrib.id) or tostring(i)
+                local stitle = opt_str(ss.attrib and ss.attrib.title) or ("Skill Set " .. sid)
+                local sNodes = {}
+                for _, sk in ipairs(ss) do
+                    if type(sk) == "table" and sk.elem == "Skill" then
+                        sNodes[#sNodes + 1] = sk
+                    end
+                end
+                local extracted = extract_skills_from_nodes(sNodes)
+                skillSetsList[#skillSetsList + 1] = {
+                    id = sid,
+                    title = stitle,
+                    skills = extracted,
+                }
+                if sid == wantedSetId then
+                    activeSkillSetId = sid
+                    targetSkills = extracted
+                    matchedActive = true
+                end
+            end
+            if not matchedActive and #skillSetsList > 0 then
+                activeSkillSetId = skillSetsList[1].id
+                targetSkills = skillSetsList[1].skills
+            end
+        elseif #directSkillNodes > 0 then
+            targetSkills = extract_skills_from_nodes(directSkillNodes)
+            activeSkillSetId = "1"
+            skillSetsList[1] = {
+                id = "1",
+                title = "Default",
+                skills = targetSkills,
+            }
+        end
+    end
+
+    -- Extract ALL <Items><ItemSet> stages (up to 12), targetItems, targetAnoint, and targetJewels
+    local summaryCache = {}
+    local function get_item_summary(slotName, iid)
+        local key = tostring(iid) .. "|" .. tostring(slotName)
+        if summaryCache[key] then return summaryCache[key] end
+        local entry = itemsById[iid]
+        if not entry then return nil end
+        local s = summarize_target_item_raw(slotName, entry.raw, entry.attrib, dataRef)
+        summaryCache[key] = s
+        return s
+    end
+
+    local itemSetsList = {}
+    local activeItemSetId = "1"
+    local targetItems = {}
+    local targetAnoint = nil
+    local activeItemSetSlots = {}
+
+    local function build_item_set(sid, title, slotElements)
+        local setItems = {}
+        local setAnoint = nil
+        local slotListForJewels = {}
+        for _, sl in ipairs(slotElements) do
+            if type(sl) == "table" and sl.elem == "Slot" and type(sl.attrib) == "table" then
+                local sName = opt_str(sl.attrib.name)
+                local iid = tonumber(sl.attrib.itemId) or 0
+                if sName and iid > 0 and itemsById[math.floor(iid)] then
+                    local iidInt = math.floor(iid)
+                    local summary = get_item_summary(sName, iidInt)
+                    if summary then
+                        if sName:match("^Jewel%s+%d+$") then
+                            slotListForJewels[#slotListForJewels + 1] = { slotName = sName, summary = summary }
+                        else
+                            setItems[#setItems + 1] = summary
+                            if sName == "Amulet" and summary.anoint then
+                                setAnoint = summary.anoint
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        table.sort(setItems, function(a, b2)
+            local oa = TARGET_SLOT_ORDER[a.slotName] or 999
+            local ob = TARGET_SLOT_ORDER[b2.slotName] or 999
+            if oa ~= ob then return oa < ob end
+            return tostring(a.slotName or "") < tostring(b2.slotName or "")
+        end)
+        return {
+            id = sid,
+            title = title,
+            items = setItems,
+            anoint = opt_str(setAnoint),
+        }, slotListForJewels
+    end
+
+    if type(itemsXml) == "table" then
+        local wantedItemSetId = tostring((itemsXml.attrib and itemsXml.attrib.activeItemSet) or "1")
+        local rawItemSets = {}
+        local directSlots = {}
+        for _, ic in ipairs(itemsXml) do
+            if type(ic) == "table" then
+                if ic.elem == "ItemSet" then
+                    rawItemSets[#rawItemSets + 1] = ic
+                elseif ic.elem == "Slot" then
+                    directSlots[#directSlots + 1] = ic
+                end
+            end
+        end
+
+        if #rawItemSets > 0 then
+            local wantedIdx = nil
+            for i, iset in ipairs(rawItemSets) do
+                if tostring((iset.attrib and iset.attrib.id) or tostring(i)) == wantedItemSetId then
+                    wantedIdx = i
+                    break
+                end
+            end
+            local isIndices = {}
+            if #rawItemSets <= 12 then
+                for i = 1, #rawItemSets do isIndices[#isIndices + 1] = i end
+            else
+                local lim = (wantedIdx and wantedIdx > 12) and 11 or 12
+                for i = 1, lim do isIndices[#isIndices + 1] = i end
+                if wantedIdx and wantedIdx > 12 then isIndices[#isIndices + 1] = wantedIdx end
+            end
+
+            local matchedActive = false
+            local firstSlotList = {}
+            for _, i in ipairs(isIndices) do
+                local iset = rawItemSets[i]
+                local sid = opt_str(iset.attrib and iset.attrib.id) or tostring(i)
+                local ititle = opt_str(iset.attrib and iset.attrib.title) or ("Item Set " .. sid)
+                local built, slotList = build_item_set(sid, ititle, iset)
+                itemSetsList[#itemSetsList + 1] = built
+                if #itemSetsList == 1 then firstSlotList = slotList end
+                if sid == wantedItemSetId then
+                    activeItemSetId = sid
+                    targetItems = built.items
+                    targetAnoint = built.anoint
+                    activeItemSetSlots = slotList
+                    matchedActive = true
+                end
+            end
+            if not matchedActive and #itemSetsList > 0 then
+                activeItemSetId = itemSetsList[1].id
+                targetItems = itemSetsList[1].items
+                targetAnoint = itemSetsList[1].anoint
+                activeItemSetSlots = firstSlotList
+            end
+        elseif #directSlots > 0 then
+            local built, slotList = build_item_set("1", "Default", directSlots)
+            itemSetsList[1] = built
+            activeItemSetId = "1"
+            targetItems = built.items
+            targetAnoint = built.anoint
+            activeItemSetSlots = slotList
+        end
+    end
+
+    -- Resolve targetJewels map (nodeId -> PobTargetItemSummary) from active spec's <Sockets> + active ItemSet's "Jewel <nodeId>" slots
+    local targetJewels = {}
+    for nidStr, iid in pairs(activeExtracted.jewelSocketItems or {}) do
+        local summary = get_item_summary("Jewel " .. nidStr, iid)
+        if summary then
+            targetJewels[nidStr] = summary
+        end
+    end
+    for _, slEntry in ipairs(activeItemSetSlots) do
+        local nidStr = type(slEntry.slotName) == "string" and slEntry.slotName:match("^Jewel%s+(%d+)$") or nil
+        if nidStr and not targetJewels[nidStr] then
+            targetJewels[nidStr] = slEntry.summary
+        end
     end
 
     collectgarbage("step", 150)
     return {
         ok = true,
         level = math.floor(level),
-        className = resolvedClass,
-        ascendClassName = resolvedAsc,
-        specTitle = specTitle,
-        treeVersion = opt_str(spec.treeVersion) or (latestTreeVersion or "1_0"),
-        convertedFromTreeVersion = convertedFrom,
-        passiveNodeIds = nodeIds,
-        passiveWeaponSets = passiveWeaponSets,
-        attributeOverrides = attrOverrides,
+        className = activeExtracted.className,
+        ascendClassName = activeExtracted.ascendClassName,
+        specTitle = activeExtracted.title,
+        treeVersion = activeExtracted.treeVersion,
+        convertedFromTreeVersion = activeExtracted.convertedFrom,
+        passiveNodeIds = activeExtracted.passiveNodeIds,
+        passiveWeaponSets = activeExtracted.passiveWeaponSets,
+        attributeOverrides = activeExtracted.attributeOverrides,
+        activeSpecIndex = resolvedActiveSpecIndex,
+        specs = specsList,
         skills = targetSkills,
+        activeSkillSetId = activeSkillSetId,
+        skillSets = skillSetsList,
+        activeItemSetId = activeItemSetId,
+        itemSets = itemSetsList,
+        targetItems = targetItems,
+        targetAnoint = targetAnoint,
+        targetJewels = targetJewels,
+        notes = notesText,
         itemCount = itemCount,
         inspectMs = safe_u32(GetTime() - t0),
     }
@@ -6577,12 +7911,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
         if not sg.source and not sg.sourceItem and not sg.sourceNode then
             local gems = {}
             for _, g in ipairs(sg.gemList or {}) do
-                gems[#gems + 1] = {
-                    name = g.nameSpec or "",
-                    level = safe_u32(g.level or 1),
-                    quality = safe_u32(g.quality or 0),
-                    enabled = g.enabled ~= false,
-                }
+                gems[#gems + 1] = serialize_gem_obj(g)
             end
             local wSet = 0
             local s1 = (sg.set1 ~= false)

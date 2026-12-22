@@ -3122,6 +3122,7 @@ mod tests {
                 quality: 0,
                 enabled: true,
                 count: 1,
+                ..Default::default()
             }],
         }]);
         live.equipped_gear.insert(
@@ -3454,6 +3455,7 @@ mod tests {
                 quality: 0,
                 enabled: true,
                 count: 1,
+                ..Default::default()
             }],
         }]);
         live.equipped_gear.insert(
@@ -3732,8 +3734,8 @@ mod tests {
                 include_in_full_dps: true,
                 weapon_set: 0,
                 gems: vec![
-                    PobGemInput { name: "Skeletal Sniper".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1 },
-                    PobGemInput { name: "Elemental Penetration".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1 },
+                    PobGemInput { name: "Skeletal Sniper".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1, ..Default::default() },
+                    PobGemInput { name: "Elemental Penetration".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1, ..Default::default() },
                 ],
             },
             PobSkillGroupInput {
@@ -3743,8 +3745,8 @@ mod tests {
                 include_in_full_dps: false,
                 weapon_set: 0,
                 gems: vec![
-                    PobGemInput { name: "Spark".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1 },
-                    PobGemInput { name: "Unleash".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1 },
+                    PobGemInput { name: "Spark".into(), game_id: None, level: 16, quality: 0, enabled: true, count: 1, ..Default::default() },
+                    PobGemInput { name: "Unleash".into(), game_id: None, level: 1, quality: 0, enabled: true, count: 1, ..Default::default() },
                 ],
             },
         ]);

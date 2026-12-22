@@ -1382,11 +1382,15 @@ pub async fn apply_pob_import_code(
                 live.equipped_xbow = new_xbow;
             }
             live.pob_import = Some(decoded.clone());
-            // Clear stale manual skill overrides so the freshly imported PoB2 build's skills take effect cleanly
+            // Clear stale manual skill & combat config overrides so the freshly imported PoB2 build takes effect cleanly
             live.custom_skills = None;
+            live.pob_config = None;
             if let Some(sheet) = imported_sheet {
                 live.pob_calc = Some(sheet);
             }
+        }
+        if let Ok(mut cfg) = rt.pob_config.write() {
+            *cfg = None;
         }
         invalidate_arc_guide_on_non_merc_class(rt, &imported_class_for_guard);
         if let Ok(mut cand) = rt.clipboard_pob_candidate.lock() {
@@ -1597,9 +1601,13 @@ pub async fn apply_character_json_import(
             Some(custom_skill_inputs)
         };
         live.pob_import = Some(pob_import_doc.clone());
+        live.pob_config = None;
         if let Some(sheet) = imported_sheet {
             live.pob_calc = Some(sheet);
         }
+    }
+    if let Ok(mut cfg) = rt.pob_config.write() {
+        *cfg = None;
     }
     invalidate_arc_guide_on_non_merc_class(
         rt,
@@ -1685,11 +1693,248 @@ async fn api_pob_target(State(rt): State<SharedRuntime>, Json(body): Json<Value>
         rt.save_live_state(true);
         return Json(json!({ "ok": true, "cleared": true, "stateRev": rev }));
     }
+
     let code = body
         .get("code")
         .or_else(|| body.get("raw"))
         .and_then(|v| v.as_str())
+        .map(str::trim)
         .unwrap_or("");
+
+    let select_spec_index = body.get("selectSpecIndex").and_then(|v| {
+        v.as_u64()
+            .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()))
+    }).map(|n| n as u32);
+    let select_skill_set_id = body
+        .get("selectSkillSetId")
+        .and_then(|v| {
+            v.as_str()
+                .map(|s| s.trim().to_string())
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        })
+        .filter(|s| !s.is_empty());
+    let select_item_set_id = body
+        .get("selectItemSetId")
+        .and_then(|v| {
+            v.as_str()
+                .map(|s| s.trim().to_string())
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        })
+        .filter(|s| !s.is_empty());
+
+    // Stage selection update against existing Target Build (Specs / SkillSets / ItemSets)
+    if code.is_empty()
+        && (select_spec_index.is_some()
+            || select_skill_set_id.is_some()
+            || select_item_set_id.is_some())
+    {
+        let existing_opt = rt
+            .live
+            .read()
+            .ok()
+            .and_then(|l| l.target_pob_import.clone());
+        let Some(mut target) = existing_opt else {
+            return Json(json!({
+                "ok": false,
+                "error": "No Target Build is currently loaded."
+            }));
+        };
+
+        if let Some(obj) = target.as_object_mut() {
+            if let Some(req_idx) = select_spec_index {
+                let matched_spec = obj
+                    .get("specs")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| {
+                        arr.iter()
+                            .find(|sp| sp.get("index").and_then(|v| v.as_u64()) == Some(req_idx as u64))
+                            .or_else(|| {
+                                req_idx
+                                    .checked_sub(1)
+                                    .and_then(|pos| arr.get(pos as usize))
+                            })
+                    })
+                    .cloned();
+
+                if let Some(sp) = matched_spec {
+                    let chosen_idx = sp
+                        .get("index")
+                        .and_then(|v| v.as_u64())
+                        .map(|n| n as u32)
+                        .unwrap_or(req_idx);
+                    let stage_nodes: Vec<String> = sp
+                        .get("nodes")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter()
+                                .filter_map(|n| {
+                                    n.as_str()
+                                        .map(str::trim)
+                                        .filter(|s| !s.is_empty())
+                                        .map(String::from)
+                                        .or_else(|| n.as_u64().map(|x| x.to_string()))
+                                })
+                                .collect()
+                        })
+                        .filter(|v: &Vec<String>| !v.is_empty())
+                        .unwrap_or_else(|| {
+                            sp.get("passiveNodeIds")
+                                .and_then(|v| v.as_array())
+                                .map(|arr| {
+                                    arr.iter()
+                                        .filter_map(|n| n.as_u64().map(|x| x.to_string()))
+                                        .collect()
+                                })
+                                .unwrap_or_default()
+                        });
+
+                    let name_map = rt.get_node_names();
+                    let mut resolved_names = serde_json::Map::new();
+                    for nk in &stage_nodes {
+                        if let Some(nm) = name_map.get(nk) {
+                            resolved_names.insert(nk.clone(), Value::String(nm.clone()));
+                        }
+                    }
+
+                    obj.insert("activeSpecIndex".to_string(), json!(chosen_idx));
+                    if let Some(title) = sp
+                        .get("title")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        obj.insert("specTitle".to_string(), Value::String(title.to_string()));
+                    }
+                    if let Some(tv) = sp
+                        .get("treeVersion")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                    {
+                        obj.insert("treeVersion".to_string(), Value::String(tv.to_string()));
+                    }
+                    obj.insert("nodeCount".to_string(), json!(stage_nodes.len()));
+                    obj.insert("nodes".to_string(), json!(stage_nodes));
+                    obj.insert("nodeNames".to_string(), Value::Object(resolved_names));
+                    obj.insert(
+                        "passiveWeaponSets".to_string(),
+                        sp.get("passiveWeaponSets")
+                            .cloned()
+                            .unwrap_or_else(|| json!({})),
+                    );
+                    obj.insert(
+                        "attributeOverrides".to_string(),
+                        sp.get("attributeOverrides")
+                            .cloned()
+                            .unwrap_or_else(|| json!({})),
+                    );
+
+                    if let Some(jewel_catalog) = obj
+                        .get("allJewelsByItemId")
+                        .and_then(|v| v.as_object())
+                        .cloned()
+                    {
+                        let mut next_jewels = serde_json::Map::new();
+                        if let Some(sock_map) =
+                            sp.get("jewelSocketItems").and_then(|v| v.as_object())
+                        {
+                            for (node_id, item_id_val) in sock_map {
+                                let iid_key = item_id_val
+                                    .as_u64()
+                                    .map(|n| n.to_string())
+                                    .or_else(|| item_id_val.as_str().map(String::from));
+                                if let Some(ref k) = iid_key {
+                                    if let Some(mut j_obj) = jewel_catalog.get(k).cloned() {
+                                        if let Some(jo) = j_obj.as_object_mut() {
+                                            jo.insert(
+                                                "slotName".to_string(),
+                                                Value::String(format!("Jewel {node_id}")),
+                                            );
+                                        }
+                                        next_jewels.insert(node_id.clone(), j_obj);
+                                    }
+                                }
+                            }
+                        }
+                        obj.insert("targetJewels".to_string(), Value::Object(next_jewels));
+                    }
+                }
+            }
+
+            if let Some(ref req_sid) = select_skill_set_id {
+                let matched_ss = obj
+                    .get("skillSets")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| {
+                        arr.iter().find(|ss| {
+                            ss.get("id")
+                                .and_then(|v| {
+                                    v.as_str()
+                                        .map(String::from)
+                                        .or_else(|| v.as_u64().map(|n| n.to_string()))
+                                })
+                                .as_deref()
+                                == Some(req_sid.as_str())
+                        })
+                    })
+                    .cloned();
+                if let Some(ss) = matched_ss {
+                    obj.insert(
+                        "activeSkillSetId".to_string(),
+                        Value::String(req_sid.clone()),
+                    );
+                    obj.insert(
+                        "skills".to_string(),
+                        ss.get("skills").cloned().unwrap_or_else(|| json!([])),
+                    );
+                }
+            }
+
+            if let Some(ref req_iid) = select_item_set_id {
+                let matched_is = obj
+                    .get("itemSets")
+                    .and_then(|v| v.as_array())
+                    .and_then(|arr| {
+                        arr.iter().find(|is| {
+                            is.get("id")
+                                .and_then(|v| {
+                                    v.as_str()
+                                        .map(String::from)
+                                        .or_else(|| v.as_u64().map(|n| n.to_string()))
+                                })
+                                .as_deref()
+                                == Some(req_iid.as_str())
+                        })
+                    })
+                    .cloned();
+                if let Some(is) = matched_is {
+                    obj.insert(
+                        "activeItemSetId".to_string(),
+                        Value::String(req_iid.clone()),
+                    );
+                    obj.insert(
+                        "targetItems".to_string(),
+                        is.get("items").cloned().unwrap_or_else(|| json!([])),
+                    );
+                    obj.insert(
+                        "targetAnoint".to_string(),
+                        is.get("anoint").cloned().unwrap_or(Value::Null),
+                    );
+                }
+            }
+        }
+
+        if let Ok(mut live) = rt.live.write() {
+            live.target_pob_import = Some(target.clone());
+        }
+        let rev = rt.bump_state_rev();
+        rt.save_live_state(true);
+        if let Some(obj) = target.as_object_mut() {
+            obj.insert("stateRev".to_string(), json!(rev));
+        }
+        return Json(target);
+    }
+
     let mut decoded = crate::pob::decode_pob2_target_readonly(&rt, code).await;
     if decoded.get("ok").and_then(|v| v.as_bool()).unwrap_or(false) {
         if let Ok(mut live) = rt.live.write() {
@@ -2578,6 +2823,7 @@ async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body): Json<Value
                     })
                     .unwrap_or_default();
                 base.custom_mods.clear();
+                base.imported_config_inputs.clear();
                 base.enemy_level = None;
                 base
             }
@@ -2694,13 +2940,22 @@ async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body): Json<Value
         if let Some(b) = body.get("arcaneSurge").and_then(|v| v.as_bool()) {
             next_cfg.arcane_surge = b;
         }
-        if let Some(arr) = body.get("customMods").and_then(|v| v.as_array()) {
-            next_cfg.custom_mods = arr
-                .iter()
-                .filter_map(|v| v.as_str().map(|s| s.trim().chars().take(200).collect::<String>()))
-                .filter(|s| !s.is_empty())
-                .take(64)
-                .collect();
+        if let Some(cm_val) = body.get("customMods") {
+            if let Some(arr) = cm_val.as_array() {
+                next_cfg.custom_mods = arr
+                    .iter()
+                    .filter_map(|v| v.as_str().map(|s| s.trim().chars().take(200).collect::<String>()))
+                    .filter(|s| !s.is_empty())
+                    .take(64)
+                    .collect();
+            } else if let Some(s) = cm_val.as_str() {
+                next_cfg.custom_mods = s
+                    .lines()
+                    .map(|l| l.trim().chars().take(200).collect::<String>())
+                    .filter(|l| !l.is_empty())
+                    .take(64)
+                    .collect();
+            }
         }
 
         if let Ok(mut cfg) = rt.pob_config.write() {
@@ -4982,7 +5237,14 @@ fn imported_skills_to_inputs(list: &[PobImportedSkillGroup]) -> Vec<PobSkillGrou
                         level: gm.level.clamp(0, 40),
                         quality: gm.quality.clamp(0, 30),
                         enabled: gm.enabled,
-                        count: 1,
+                        count: gm.count.clamp(1, 30),
+                        skill_minion: gm
+                            .skill_minion
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(|s| s.chars().take(200).collect()),
+                        skill_minion_skill: gm.skill_minion_skill.filter(|&n| n > 0),
                     })
                     .collect(),
             }
@@ -5015,7 +5277,14 @@ fn sanitize_skill_groups(groups: Vec<PobSkillGroupInput>) -> Vec<PobSkillGroupIn
                     }
                     gm.level = gm.level.clamp(0, 40);
                     gm.quality = gm.quality.clamp(0, 30);
-                    gm.count = gm.count.clamp(1, 20);
+                    gm.count = gm.count.clamp(1, 30);
+                    gm.skill_minion = gm
+                        .skill_minion
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.chars().take(200).collect());
+                    gm.skill_minion_skill = gm.skill_minion_skill.filter(|&n| n > 0);
                     Some(gm)
                 })
                 .collect();
@@ -5366,6 +5635,8 @@ pub fn ingest_gem_sync(
                     quality: parsed.quality,
                     enabled: true,
                     count: 1,
+                    skill_minion: None,
+                    skill_minion_skill: None,
                 });
             }
             updated_group = gi;
@@ -5395,6 +5666,8 @@ pub fn ingest_gem_sync(
                     quality: parsed.quality,
                     enabled: true,
                     count: 1,
+                    skill_minion: None,
+                    skill_minion_skill: None,
                 });
             }
             if replace_supports && grp.gems.len() > 1 {
@@ -5447,6 +5720,8 @@ pub fn ingest_gem_sync(
                     quality: parsed.quality,
                     enabled: true,
                     count: 1,
+                    skill_minion: None,
+                    skill_minion_skill: None,
                 }],
             });
             updated_group = groups.len() - 1;
@@ -6048,6 +6323,7 @@ pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
                     if (1..=20).contains(&n) {
                         return Some(format!("Jewel{n}"));
                     }
+                    return Some(format!("Jewel {n}"));
                 }
                 return Some(trimmed.to_string());
             }
@@ -8091,25 +8367,36 @@ async fn api_guides_list(State(rt): State<SharedRuntime>) -> Json<Value> {
     }))
 }
 
-fn guide_target_skills(guide: Option<&GuidePack>) -> Vec<PobImportedSkillGroup> {
+fn guide_target_skills_and_bundle(
+    guide: Option<&GuidePack>,
+) -> (Vec<PobImportedSkillGroup>, Value) {
     let Some(g) = guide else {
-        return Vec::new();
+        return (Vec::new(), Value::Null);
     };
     if g.pob_share_code.trim().is_empty() {
-        return Vec::new();
+        return (Vec::new(), Value::Null);
     }
-    crate::pob::extract_skills_from_share_code_sync(&g.pob_share_code)
+    let bundle = crate::pob::extract_target_bundle_from_share_code_sync(&g.pob_share_code);
+    if bundle.is_null() {
+        return (Vec::new(), Value::Null);
+    }
+    let skills = bundle
+        .get("skills")
+        .and_then(|v| serde_json::from_value::<Vec<PobImportedSkillGroup>>(v.clone()).ok())
+        .unwrap_or_default();
+    (skills, bundle)
 }
 
 async fn api_guides_active(State(rt): State<SharedRuntime>) -> Json<Value> {
     let active_guide_id = rt.config.read().ok().and_then(|c| c.active_guide_id.clone());
     let guide = rt.active_guide_clone();
-    let target_skills = guide_target_skills(guide.as_ref());
+    let (target_skills, target_bundle) = guide_target_skills_and_bundle(guide.as_ref());
     Json(json!({
         "ok": true,
         "activeGuideId": active_guide_id,
         "guide": guide,
-        "targetSkills": target_skills
+        "targetSkills": target_skills,
+        "targetBundle": target_bundle
     }))
 }
 
@@ -8159,7 +8446,7 @@ async fn api_guides_import(
             let rt_bg = rt.clone();
             let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, true)).await;
         }
-        let target_skills = guide_target_skills(Some(&guide));
+        let (target_skills, target_bundle) = guide_target_skills_and_bundle(Some(&guide));
         return Json(json!({
             "ok": true,
             "selected": true,
@@ -8167,6 +8454,7 @@ async fn api_guides_import(
             "activeProfile": new_profile,
             "guide": guide,
             "targetSkills": target_skills,
+            "targetBundle": target_bundle,
             "stateRev": rev
         }));
     }
@@ -8233,13 +8521,14 @@ async fn api_guides_select(
     }
 
     let guide = rt.active_guide_clone();
-    let target_skills = guide_target_skills(guide.as_ref());
+    let (target_skills, target_bundle) = guide_target_skills_and_bundle(guide.as_ref());
     Json(json!({
         "ok": true,
         "activeGuideId": cleaned_id,
         "activeProfile": new_profile,
         "guide": guide,
         "targetSkills": target_skills,
+        "targetBundle": target_bundle,
         "stateRev": rev
     }))
 }

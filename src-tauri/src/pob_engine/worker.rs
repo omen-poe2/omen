@@ -1637,6 +1637,7 @@ Has 1 Charm Slot
                         quality: 0,
                         enabled: true,
                         count: 1,
+                        ..Default::default()
                     }],
                 },
                 PobSkillGroupInput {
@@ -1652,6 +1653,7 @@ Has 1 Charm Slot
                         quality: 0,
                         enabled: true,
                         count: 1,
+                        ..Default::default()
                     }],
                 },
             ],
@@ -2113,6 +2115,7 @@ Item Level: 30"#;
                 quality: 0,
                 enabled: true,
                 count: 1,
+                ..Default::default()
             }],
         });
 
@@ -2368,6 +2371,7 @@ Item Level: 30"#;
                 quality: 0,
                 enabled: true,
                 count: 1,
+                ..Default::default()
             }],
         });
         let ws2_sheet = handle
@@ -2495,6 +2499,7 @@ Item Level: 30"#;
             quality,
             enabled: true,
             count: 1,
+            ..Default::default()
         };
 
         let base_input = PobCharacterInput {
@@ -3489,6 +3494,7 @@ Minions have 32% increased maximum Life"#
                         quality: 0,
                         enabled: true,
                         count: 4,
+                        ..Default::default()
                     },
                     PobGemInput {
                         name: "Martial Tempo".to_string(),
@@ -3497,6 +3503,7 @@ Minions have 32% increased maximum Life"#
                         quality: 0,
                         enabled: true,
                         count: 1,
+                        ..Default::default()
                     },
                 ],
             }],
@@ -3572,6 +3579,7 @@ Minions have 32% increased maximum Life"#
                     quality: 0,
                     enabled: true,
                     count: 4,
+                    ..Default::default()
                 }],
             }],
             config: PobCombatConfig::default(),
@@ -3727,6 +3735,7 @@ Minions have 32% increased maximum Life"#
             quality: 0,
             enabled: true,
             count,
+            ..Default::default()
         };
 
         // ------------------------------------------------------------------
@@ -4110,6 +4119,354 @@ Minions have 32% increased maximum Life"#
             (find_weakness.reservation_mult - 1.2).abs() < 0.01,
             "Find Weakness reservation_mult expected ~1.2, got {}",
             find_weakness.reservation_mult
+        );
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v730_import_fidelity_and_full_target_extraction() {
+        let handle = PoBEngineHandle::spawn(None);
+        let st = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 worker must boot");
+        assert!(st.ready);
+
+        // (a) Realistic Lv 65 Witch (Infernalist) XML with Spectre count=7, skillMinion, skillMinionSkill=2,
+        //     Raging Spirits count=12, and <Config> scalar inputs + customMods.
+        const VAAL_GUARD_ID: &str = "Metadata/Monsters/VaalMonsters/Living/VaalGuardMortarLiving";
+        let witch_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="65" targetVersion="0_1" className="Witch" ascendClassName="Infernalist" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="Infernalist Spectres" treeVersion="1_0" classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Witch1" secondaryAscendClassId="0" nodes="4739,18845,44871"/>
+  </Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1" title="Endgame">
+      <Skill enabled="true" label="Vaal Guards" includeInFullDPS="true" set1="true" set2="true">
+        <Gem gemId="Metadata/Items/Gems/SkillGemSummonSpectre" skillId="SummonSpectrePlayer" variantId="SummonSpectre" nameSpec="Spectre: Vaal Guard" level="16" quality="20" enabled="true" count="7" skillMinion="{VAAL_GUARD_ID}" skillMinionSkill="2"/>
+      </Skill>
+      <Skill enabled="true" label="SRS" includeInFullDPS="false" set1="true" set2="true">
+        <Gem gemId="Metadata/Items/Gems/SkillGemRagingSpirits" skillId="RagingSpiritsPlayer" variantId="RagingSpirits" nameSpec="Raging Spirits" level="16" quality="0" enabled="true" count="12"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="1">
+    <Item id="1">
+Rarity: RARE
+Ash Rod
+Rattling Sceptre
+Item Level: 65
+Implicits: 0
+40% increased Spirit
++2 to Level of all Minion Skills
+    </Item>
+    <ItemSet id="1" title="Default">
+      <Slot name="Weapon 1" itemId="1"/>
+    </ItemSet>
+  </Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1" title="Default">
+      <Input name="conditionEnemyShocked" boolean="true"/>
+      <Input name="usePowerCharges" boolean="true"/>
+      <Input name="conditionEnemyIgnited" boolean="true"/>
+      <Input name="customMods" string="10% increased Attack and Cast Speed"/>
+    </ConfigSet>
+  </Config>
+</PathOfBuilding2>"#
+        );
+
+        // (b) Import build and verify full gem / Spectre / Config / customMods fidelity
+        let imp = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: witch_xml,
+                    name: Some("v730 Spectre Import".to_string()),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("import_build must succeed");
+        assert!(imp.error.is_none(), "import_build error: {:?}", imp.error);
+
+        let spectre_gem = imp
+            .skills
+            .iter()
+            .flat_map(|sg| sg.gems.iter())
+            .find(|g| g.name.contains("Vaal Guard"))
+            .expect("Spectre: Vaal Guard gem must be present after import_build");
+        assert_eq!(spectre_gem.count, 7, "Spectre count must be preserved as 7");
+        assert_eq!(
+            spectre_gem.skill_minion.as_deref(),
+            Some(VAAL_GUARD_ID),
+            "skillMinion metadata path must be preserved verbatim"
+        );
+        assert_eq!(
+            spectre_gem.skill_minion_skill,
+            Some(2),
+            "skillMinionSkill must be preserved as 2"
+        );
+
+        let srs_gem = imp
+            .skills
+            .iter()
+            .flat_map(|sg| sg.gems.iter())
+            .find(|g| g.name == "Raging Spirits")
+            .expect("Raging Spirits gem must be present");
+        assert_eq!(srs_gem.count, 12, "Raging Spirits count must be preserved as 12");
+
+        let imp_custom_mods = imp
+            .custom_mods
+            .as_deref()
+            .expect("custom_mods must be extracted from imported <Config>");
+        assert!(
+            imp_custom_mods.contains("10% increased Attack and Cast Speed"),
+            "custom_mods must contain imported custom mod line, got: {imp_custom_mods}"
+        );
+        assert_eq!(
+            imp.imported_config_inputs
+                .get("conditionEnemyShocked")
+                .and_then(|v| v.as_bool()),
+            Some(true),
+            "imported_config_inputs must preserve conditionEnemyShocked=true"
+        );
+        assert_eq!(
+            imp.imported_config_inputs
+                .get("usePowerCharges")
+                .and_then(|v| v.as_bool()),
+            Some(true),
+            "imported_config_inputs must preserve usePowerCharges=true"
+        );
+        assert_eq!(
+            imp.imported_config_inputs
+                .get("conditionEnemyIgnited")
+                .and_then(|v| v.as_bool()),
+            Some(true),
+            "imported_config_inputs must preserve non-overlapping conditionEnemyIgnited=true"
+        );
+
+        // (c) Feed imported skills + custom_mods + imported_config_inputs back through sync_character (live re-sync!)
+        let skill_inputs: Vec<PobSkillGroupInput> = imp
+            .skills
+            .iter()
+            .map(|sg| PobSkillGroupInput {
+                label: sg.label.clone(),
+                role: if sg.is_main {
+                    "clear".to_string()
+                } else {
+                    String::new()
+                },
+                enabled: sg.enabled,
+                include_in_full_dps: sg.include_in_full_dps,
+                weapon_set: sg.weapon_set,
+                gems: sg
+                    .gems
+                    .iter()
+                    .map(|g| PobGemInput {
+                        name: g.name.clone(),
+                        game_id: None,
+                        level: g.level,
+                        quality: g.quality,
+                        enabled: g.enabled,
+                        count: g.count,
+                        skill_minion: g.skill_minion.clone(),
+                        skill_minion_skill: g.skill_minion_skill,
+                    })
+                    .collect(),
+            })
+            .collect();
+
+        let custom_mod_lines: Vec<String> = imp_custom_mods
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .map(String::from)
+            .collect();
+
+        let sync_input = PobCharacterInput {
+            class_name: "Witch".to_string(),
+            ascendancy_name: "Infernalist".to_string(),
+            level: 65,
+            passive_node_ids: imp.passive_node_ids.clone(),
+            passive_string_ids: Vec::new(),
+            passive_weapon_sets: imp.passive_weapon_sets.clone(),
+            attribute_overrides: imp.attribute_overrides.clone(),
+            passive_string_attr_overrides: BTreeMap::new(),
+            quest_reward_node_ids: imp.quest_reward_node_ids.clone(),
+            variant_overrides: imp.variant_overrides.clone(),
+            equipped_gear: imp.equipped_gear_raw.clone(),
+            skills: skill_inputs,
+            config: PobCombatConfig {
+                enemy_shocked: true,
+                use_power_charges: true,
+                custom_mods: custom_mod_lines,
+                imported_config_inputs: imp.imported_config_inputs.clone(),
+                ..Default::default()
+            },
+        };
+
+        let synced_1 = handle
+            .sync_character(sync_input.clone(), true, Duration::from_secs(20))
+            .expect("first live sync_character after import must succeed");
+        let synced_spectre = synced_1
+            .skills
+            .iter()
+            .flat_map(|sg| sg.gems.iter())
+            .find(|g| g.name.contains("Vaal Guard"))
+            .expect("Spectre: Vaal Guard must survive sync_character");
+        assert_eq!(synced_spectre.count, 7, "Spectre count must stay 7 after sync_character");
+        assert_eq!(
+            synced_spectre.skill_minion.as_deref(),
+            Some(VAAL_GUARD_ID),
+            "Spectre skillMinion must stay intact after sync_character"
+        );
+        assert_eq!(
+            synced_spectre.skill_minion_skill,
+            Some(2),
+            "Spectre skillMinionSkill must stay 2 after sync_character"
+        );
+        assert!(
+            synced_1.metrics.full_dps > 0.0 || synced_1.metrics.combined_dps > 0.0,
+            "Spectre DPS must remain > 0 after live re-sync (b.spectreList repopulated): full_dps={}, combined_dps={}, total_dps={}",
+            synced_1.metrics.full_dps,
+            synced_1.metrics.combined_dps,
+            synced_1.metrics.total_dps
+        );
+
+        // Second sync_character MUST NOT duplicate custom_mods!
+        let synced_2 = handle
+            .sync_character(sync_input, true, Duration::from_secs(20))
+            .expect("second live sync_character must succeed");
+        let custom_matches = synced_2
+            .config
+            .custom_mods
+            .iter()
+            .filter(|m| m.eq_ignore_ascii_case("10% increased Attack and Cast Speed"))
+            .count();
+        assert_eq!(
+            custom_matches, 1,
+            "custom_mods must NOT duplicate across repeated sync_character calls: {:?}",
+            synced_2.config.custom_mods
+        );
+
+        // (d) Read-only inspect_pob_tree on multi-stage XML (2 Specs, 2 SkillSets, 2 ItemSets, Anoint, Runes, Jewel, Notes)
+        let multi_stage_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="90" targetVersion="0_1" className="Mercenary" ascendClassName="Gemling Legionnaire" mainSocketGroup="1"/>
+  <Tree activeSpec="2">
+    <Spec title="Act 1-3 Leveling" treeVersion="1_0" classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Witch1" secondaryAscendClassId="0" nodes="4739,18845"/>
+    <Spec title="Endgame Tree" treeVersion="1_0" classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Witch1" secondaryAscendClassId="0" nodes="4739,18845,44871,344">
+      <Sockets>
+        <Socket nodeId="344" itemId="3"/>
+      </Sockets>
+    </Spec>
+  </Tree>
+  <Skills activeSkillSet="2">
+    <SkillSet id="1" title="Leveling Skills">
+      <Skill enabled="true" label="Early Clear" set1="true" set2="true">
+        <Gem nameSpec="Spark" level="8" quality="0" enabled="true" count="1"/>
+      </Skill>
+    </SkillSet>
+    <SkillSet id="2" title="Endgame Skills">
+      <Skill enabled="true" label="Main Boss" includeInFullDPS="true" set1="true" set2="true">
+        <Gem nameSpec="Rapid Shot" level="20" quality="20" enabled="true" count="1"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="2">
+    <Item id="1">
+Rarity: UNIQUE
+Astramentis
+Stellar Amulet
+Item Level: 84
+Implicits: 2
+{enchant}Allocates Overzealous
++7 to all Attributes
++95 to all Attributes
+    </Item>
+    <Item id="2">
+Rarity: RARE
+Storm Sovereign
+Bombard Crossbow
+Item Level: 82
+Quality: 20
+Sockets: S S
+Rune: Greater Iron Rune
+Rune: Greater Iron Rune
+Implicits: 2
+{rune}25% increased Physical Damage
+{rune}25% increased Physical Damage
+155% increased Physical Damage
+    </Item>
+    <Item id="3">
+Rarity: RARE
+Commanding Prism
+Sapphire
+Item Level: 82
+Implicits: 0
+Minions deal 15% increased Damage
++12% to Fire Resistance
+    </Item>
+    <ItemSet id="1" title="Campaign">
+      <Slot name="Weapon 1" itemId="2"/>
+    </ItemSet>
+    <ItemSet id="2" title="Endgame">
+      <Slot name="Amulet" itemId="1"/>
+      <Slot name="Weapon 1" itemId="2"/>
+      <Slot name="Jewel 344" itemId="3"/>
+    </ItemSet>
+  </Items>
+  <Notes>^xFFAA00Line 1
+https://omen-poe2.github.io/omen/</Notes>
+</PathOfBuilding2>"#;
+
+        let insp = handle
+            .inspect_pob_tree(
+                PobImportRequest {
+                    code_or_xml: multi_stage_xml.to_string(),
+                    name: None,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("read-only inspect_pob_tree must succeed");
+        assert!(insp.ok, "inspect_pob_tree error: {:?}", insp.error);
+        assert_eq!(insp.specs.len(), 2, "Expected 2 tree specs");
+        assert_eq!(insp.skill_sets.len(), 2, "Expected 2 skillSets");
+        assert_eq!(insp.item_sets.len(), 2, "Expected 2 itemSets");
+        assert_eq!(
+            insp.target_anoint.as_deref(),
+            Some("Overzealous"),
+            "Amulet anoint must be extracted as Overzealous"
+        );
+        assert!(!insp.target_items.is_empty(), "target_items must be populated");
+        assert!(
+            insp.target_items
+                .iter()
+                .all(|it| !it.slot_name.starts_with("Jewel ")),
+            "target_items must NOT contain passive-tree 'Jewel <id>' entries: {:?}",
+            insp.target_items
+        );
+        assert!(
+            !insp.target_jewels.is_empty(),
+            "target_jewels must contain socketed tree jewel"
+        );
+        assert!(
+            insp.notes.contains("Line 1")
+                && insp.notes.contains("https://omen-poe2.github.io/omen/")
+                && !insp.notes.contains("^xFFAA00"),
+            "notes must strip PoB color codes while preserving text & URL: {:?}",
+            insp.notes
+        );
+
+        // Live build must NOT have been mutated by read-only inspect_pob_tree!
+        let live_after = handle
+            .get_character_sheet(Duration::from_secs(10))
+            .expect("get_character_sheet after inspect must succeed");
+        assert_eq!(live_after.level, 65, "Read-only inspect must NOT mutate live level");
+        assert_eq!(live_after.class_name, "Witch", "Read-only inspect must NOT mutate live class");
+        assert_eq!(
+            live_after.ascendancy_name, "Infernalist",
+            "Read-only inspect must NOT mutate live ascendancy"
         );
 
         handle.shutdown();

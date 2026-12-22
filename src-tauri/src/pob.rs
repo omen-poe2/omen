@@ -1,24 +1,34 @@
-use crate::pob_engine::PobImportRequest;
+use crate::pob_engine::{
+    PobImportRequest, PobImportedGem, PobImportedSkillGroup, PobTargetItemSetStage,
+    PobTargetItemSummary, PobTargetSkillSetStage, PobTargetSpecStage,
+};
 use crate::state::AppRuntime;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD};
 use base64::Engine;
 use chrono::Utc;
 use flate2::read::{DeflateDecoder, ZlibDecoder};
 use once_cell::sync::Lazy;
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::io::Read;
 use std::time::Duration;
 
 const MAX_DECOMPRESS_BYTES: usize = 64 * 1024 * 1024;
 const MAX_FETCH_BYTES: usize = 4 * 1024 * 1024;
 const MAX_CLIPBOARD_CANDIDATE_BYTES: usize = 512 * 1024;
+const MAX_NOTES_BYTES: usize = 32 * 1024;
 const CLIPBOARD_PEEK_BYTES: usize = 4096;
 const MIN_SHARE_CODE_LEN: usize = 80;
+
+static POB_COLOR_CODE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\^(?:x[0-9A-Fa-f]{6}|[0-9])").unwrap());
+static POB_VARIANT_TAG_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\{variant:([0-9,\s]+)\}").unwrap());
+static POB_BRACE_TAG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{[^}]*\}").unwrap());
 
 static POBBIN_USER_RE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?i)^https?://(?:www\.)?pobb\.in/u/([A-Za-z0-9_.-]{1,64})/([A-Za-z0-9_-]{2,128})(?:/raw)?/?(?:[?#].*)?$").unwrap()
@@ -896,6 +906,8 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "itemCount": item_count,
                     "equippedGearRaw": imp.equipped_gear_raw,
                     "skills": imp.skills,
+                    "customMods": imp.custom_mods,
+                    "importedConfigInputs": imp.imported_config_inputs,
                     "pobCalc": sheet,
                     "importMs": imp.import_ms,
                 });
@@ -940,6 +952,30 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                         ns
                     })
                     .collect();
+                let specs_json: Vec<Value> = insp
+                    .specs
+                    .iter()
+                    .map(spec_stage_to_json)
+                    .collect();
+                let active_spec_idx = if insp.active_spec_index > 0 {
+                    insp.active_spec_index
+                } else if !insp.specs.is_empty() {
+                    1
+                } else {
+                    0
+                };
+                // If multi-spec build carries tree jewel sockets, extract the lightweight itemId->jewel map
+                // synchronously so switching Spec stages in /api/pob-target also swaps targetJewels cleanly!
+                let all_jewels_by_id = if insp.specs.len() > 1
+                    && insp.specs.iter().any(|sp| !sp.jewel_socket_items.is_empty())
+                {
+                    decompress_share_code_to_xml(&s)
+                        .and_then(|xml| extract_target_bundle_from_pob_xml(&xml).ok())
+                        .map(|b| b.all_jewels_by_item_id)
+                        .unwrap_or_default()
+                } else {
+                    BTreeMap::new()
+                };
                 let mut out = json!({
                     "ok": true,
                     "engine": "pob2-luajit-readonly",
@@ -957,8 +993,26 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "passiveWeaponSets": insp.passive_weapon_sets,
                     "skills": insp.skills,
                     "itemCount": insp.item_count,
+                    "activeSpecIndex": active_spec_idx,
+                    "specs": specs_json,
+                    "activeSkillSetId": insp.active_skill_set_id,
+                    "skillSets": insp.skill_sets,
+                    "activeItemSetId": insp.active_item_set_id,
+                    "itemSets": insp.item_sets,
+                    "targetItems": insp.target_items,
+                    "targetAnoint": insp.target_anoint,
+                    "targetJewels": insp.target_jewels,
+                    "notes": insp.notes,
                     "inspectMs": insp.inspect_ms,
                 });
+                if !all_jewels_by_id.is_empty() {
+                    if let Some(obj) = out.as_object_mut() {
+                        obj.insert(
+                            "allJewelsByItemId".to_string(),
+                            json!(all_jewels_by_id),
+                        );
+                    }
+                }
                 if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut())
                 {
                     obj.insert("sourceSite".to_string(), Value::String(site_name));
@@ -1021,200 +1075,62 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
     };
 
     // Parse PoB2 XML with quick-xml — strictly require `<PathOfBuilding2>` root element (C3!)
-    let mut reader = Reader::from_str(&xml_text);
-    reader.config_mut().trim_text(true);
-
-    struct ParsedXmlSpec {
-        title: String,
-        tree_version: String,
-        nodes: Vec<String>,
-        weapon_sets: Map<String, Value>,
-        attr_overrides: Map<String, Value>,
-    }
-
-    let mut root_seen = false;
-    let mut level: i32 = 0;
-    let mut class_name = String::new();
-    let mut ascend_class_name = String::new();
-    let mut active_spec_1based: usize = 1;
-    let mut specs: Vec<ParsedXmlSpec> = Vec::new();
-    let mut item_count: usize = 0;
-    let mut in_tree = false;
-    let mut in_spec = false;
-    let mut in_items = false;
-
-    loop {
-        match reader.read_event() {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-                let tag = String::from_utf8_lossy(e.name().as_ref()).into_owned();
-                if !root_seen {
-                    root_seen = true;
-                    if tag != "PathOfBuilding2" {
-                        return json!({
-                            "ok": false,
-                            "error": format!("Unsupported XML root <{}> — expected a Path of Building 2 (<PathOfBuilding2>) export.", tag)
-                        });
-                    }
-                }
-                match tag.as_str() {
-                    "Build" => {
-                        for attr in e.attributes().flatten() {
-                            let k = String::from_utf8_lossy(attr.key.as_ref());
-                            let v = attr.unescape_value().unwrap_or_default();
-                            match k.as_ref() {
-                                "level" => level = v.parse::<i32>().unwrap_or(0),
-                                "className" => class_name = v.into_owned(),
-                                "ascendClassName" => ascend_class_name = v.into_owned(),
-                                _ => {}
-                            }
-                        }
-                    }
-                    "Tree" => {
-                        in_tree = true;
-                        for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"activeSpec" {
-                                if let Ok(v) = attr.unescape_value() {
-                                    active_spec_1based = v.parse::<usize>().unwrap_or(1).max(1);
-                                }
-                            }
-                        }
-                    }
-                    "Spec" if in_tree => {
-                        let mut title = String::new();
-                        let mut tree_version = String::new();
-                        let mut nodes_str = String::new();
-                        for attr in e.attributes().flatten() {
-                            let k = String::from_utf8_lossy(attr.key.as_ref());
-                            let v = attr.unescape_value().unwrap_or_default();
-                            if k == "title" {
-                                title = v.into_owned();
-                            } else if k == "treeVersion" {
-                                tree_version = v.into_owned();
-                            } else if k == "nodes" {
-                                nodes_str = v.into_owned();
-                            }
-                        }
-                        let mut seen = HashSet::new();
-                        let nodes: Vec<String> = nodes_str
-                            .split(',')
-                            .map(|n| n.trim())
-                            .filter(|n| !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()))
-                            .filter(|n| seen.insert(n.to_string()))
-                            .map(|n| n.to_string())
-                            .collect();
-                        specs.push(ParsedXmlSpec {
-                            title,
-                            tree_version,
-                            nodes,
-                            weapon_sets: Map::new(),
-                            attr_overrides: Map::new(),
-                        });
-                        in_spec = true;
-                    }
-                    "WeaponSet1" | "WeaponSet2" if in_tree && in_spec => {
-                        let ws_num: u64 = if tag == "WeaponSet1" { 1 } else { 2 };
-                        if let Some(cur_spec) = specs.last_mut() {
-                            for attr in e.attributes().flatten() {
-                                if attr.key.as_ref() == b"nodes" {
-                                    let v = attr.unescape_value().unwrap_or_default();
-                                    for nid in v.split(',').map(|s| s.trim()).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())) {
-                                        cur_spec.weapon_sets.insert(nid.to_string(), json!(ws_num));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    "AttributeOverride" if in_tree && in_spec => {
-                        if let Some(cur_spec) = specs.last_mut() {
-                            for attr in e.attributes().flatten() {
-                                let k = String::from_utf8_lossy(attr.key.as_ref());
-                                let v = attr.unescape_value().unwrap_or_default();
-                                let attr_lbl = match k.as_ref() {
-                                    "strNodes" => Some("Strength"),
-                                    "dexNodes" => Some("Dexterity"),
-                                    "intNodes" => Some("Intelligence"),
-                                    _ => None,
-                                };
-                                if let Some(lbl) = attr_lbl {
-                                    for nid in v.split(',').map(|s| s.trim()).filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())) {
-                                        cur_spec.attr_overrides.insert(nid.to_string(), Value::String(lbl.to_string()));
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    "Items" => {
-                        in_items = true;
-                    }
-                    "Item" if in_items => {
-                        item_count += 1;
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::End(ref e)) => match e.name().as_ref() {
-                b"Tree" => {
-                    in_tree = false;
-                    in_spec = false;
-                }
-                b"Spec" => in_spec = false,
-                b"Items" => in_items = false,
-                _ => {}
-            },
-            Ok(Event::Eof) => break,
-            Err(e) => {
-                return json!({
-                    "ok": false,
-                    "error": format!("Failed to parse PoB2 XML: {}", e)
-                });
-            }
-            _ => {}
-        }
-    }
-
-    let chosen = specs
-        .get(active_spec_1based.saturating_sub(1))
-        .filter(|sp| !sp.nodes.is_empty())
-        .or_else(|| specs.iter().max_by_key(|sp| sp.nodes.len()));
-
-    let chosen_spec = match chosen {
-        Some(sp) if !sp.nodes.is_empty() => sp,
-        _ => {
-            return json!({
-                "ok": false,
-                "error": "PoB2 code decoded cleanly, but no allocated passive nodes were found in <Tree><Spec nodes='...'>."
-            });
-        }
+    let bundle = match extract_target_bundle_from_pob_xml(&xml_text) {
+        Ok(b) => b,
+        Err(err_msg) => return json!({ "ok": false, "error": err_msg }),
     };
-    let spec_title = chosen_spec.title.clone();
-    let spec_nodes = chosen_spec.nodes.clone();
+
+    if bundle.nodes.is_empty() {
+        return json!({
+            "ok": false,
+            "error": "PoB2 code decoded cleanly, but no allocated passive nodes were found in <Tree><Spec nodes='...'>."
+        });
+    }
 
     let name_map = rt.get_node_names();
     let mut resolved_names = Map::new();
-    for nk in &spec_nodes {
+    for nk in &bundle.nodes {
         if let Some(nm) = name_map.get(nk) {
             resolved_names.insert(nk.clone(), Value::String(nm.clone()));
         }
     }
 
-    let fallback_skills = extract_skills_from_pob_xml(&xml_text);
+    let specs_json: Vec<Value> = bundle.specs.iter().map(spec_stage_to_json).collect();
     let mut out = json!({
         "ok": true,
         "engine": "quick-xml-fallback",
         "importedAt": Utc::now().to_rfc3339(),
-        "level": level,
-        "className": class_name,
-        "ascendClassName": ascend_class_name,
-        "treeVersion": chosen_spec.tree_version,
-        "specTitle": spec_title,
-        "nodeCount": spec_nodes.len(),
-        "nodes": spec_nodes,
+        "level": bundle.level,
+        "className": bundle.class_name,
+        "ascendClassName": bundle.ascend_class_name,
+        "treeVersion": bundle.tree_version,
+        "specTitle": bundle.spec_title,
+        "nodeCount": bundle.nodes.len(),
+        "nodes": bundle.nodes,
         "nodeNames": Value::Object(resolved_names),
-        "passiveWeaponSets": Value::Object(chosen_spec.weapon_sets.clone()),
-        "attributeOverrides": Value::Object(chosen_spec.attr_overrides.clone()),
-        "skills": fallback_skills,
-        "itemCount": item_count
+        "passiveWeaponSets": bundle.passive_weapon_sets,
+        "attributeOverrides": bundle.attribute_overrides,
+        "skills": bundle.skills,
+        "itemCount": bundle.item_count,
+        "activeSpecIndex": bundle.active_spec_index,
+        "specs": specs_json,
+        "activeSkillSetId": bundle.active_skill_set_id,
+        "skillSets": bundle.skill_sets,
+        "activeItemSetId": bundle.active_item_set_id,
+        "itemSets": bundle.item_sets,
+        "targetItems": bundle.target_items,
+        "targetAnoint": bundle.target_anoint,
+        "targetJewels": bundle.target_jewels,
+        "notes": bundle.notes,
     });
+    if !bundle.all_jewels_by_item_id.is_empty() {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert(
+                "allJewelsByItemId".to_string(),
+                json!(bundle.all_jewels_by_item_id),
+            );
+        }
+    }
     if let (Some((site_name, site_url)), Some(obj)) = (fetched_site, out.as_object_mut()) {
         obj.insert("sourceSite".to_string(), Value::String(site_name));
         obj.insert("sourceUrl".to_string(), Value::String(site_url));
@@ -1222,110 +1138,1590 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
     out
 }
 
-/// Synchronously extracts passive node IDs from a PoB2 share code or raw `<PathOfBuilding2>` XML.
-/// Used as a safe fallback when a community `.guide.json` provides `pobShareCode` without explicit `tree.passives`.
-pub fn extract_nodes_from_share_code_sync(raw_code: &str) -> Vec<String> {
+fn decompress_share_code_to_xml(raw_code: &str) -> Option<String> {
     let s = clean_input(raw_code);
     if s.is_empty() {
-        return Vec::new();
+        return None;
     }
-    let xml_text = if s.starts_with('<') {
+    if s.starts_with('<') {
         if s.len() > MAX_DECOMPRESS_BYTES {
-            return Vec::new();
+            return None;
         }
-        s.to_string()
+        return Some(s.to_string());
+    }
+    let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
+    let raw_bytes = decode_base64_flex(&compact).ok()?;
+    if raw_bytes.len() < 4 {
+        return None;
+    }
+    match bounded_decompress_to_string(ZlibDecoder::new(&raw_bytes[..])) {
+        Ok(out) if !out.is_empty() => Some(out),
+        _ => {
+            let offset = if raw_bytes.len() > 2
+                && (raw_bytes[0] & 0x0F) == 8
+                && (((raw_bytes[0] as usize) * 256 + (raw_bytes[1] as usize)) % 31) == 0
+            {
+                2
+            } else {
+                0
+            };
+            match bounded_decompress_to_string(DeflateDecoder::new(&raw_bytes[offset..])) {
+                Ok(out) if !out.is_empty() => Some(out),
+                _ => None,
+            }
+        }
+    }
+}
+
+fn spec_stage_to_json(sp: &PobTargetSpecStage) -> Value {
+    let stage_nodes: Vec<String> = sp.passive_node_ids.iter().map(|n| n.to_string()).collect();
+    json!({
+        "index": sp.index,
+        "title": sp.title,
+        "treeVersion": sp.tree_version,
+        "nodes": stage_nodes,
+        "passiveNodeIds": sp.passive_node_ids,
+        "nodeCount": stage_nodes.len(),
+        "passiveWeaponSets": sp.passive_weapon_sets,
+        "attributeOverrides": sp.attribute_overrides,
+        "jewelSocketItems": sp.jewel_socket_items,
+    })
+}
+
+fn parse_gem_element(e: &BytesStart<'_>) -> Option<PobImportedGem> {
+    let mut nm = String::new();
+    let mut level: u32 = 1;
+    let mut quality: u32 = 0;
+    let mut enabled = true;
+    let mut count: u32 = 1;
+    let mut skill_minion: Option<String> = None;
+    let mut skill_minion_skill: Option<u32> = None;
+
+    for attr in e.attributes().flatten() {
+        let k = attr.key.as_ref();
+        let v = attr.unescape_value().unwrap_or_default();
+        let vt = v.trim();
+        match k {
+            b"nameSpec" => nm = vt.to_string(),
+            b"level" => level = vt.parse::<u32>().unwrap_or(1),
+            b"quality" => quality = vt.parse::<u32>().unwrap_or(0),
+            b"enabled" => enabled = vt != "false",
+            b"count" => count = vt.parse::<u32>().unwrap_or(1).clamp(1, 30),
+            b"skillMinion" => {
+                if !vt.is_empty() {
+                    skill_minion = Some(vt.to_string());
+                }
+            }
+            b"skillMinionSkill" => {
+                if let Ok(n) = vt.parse::<u32>() {
+                    if n > 0 {
+                        skill_minion_skill = Some(n);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    if nm.is_empty() {
+        return None;
+    }
+    Some(PobImportedGem {
+        name: nm,
+        level,
+        quality,
+        enabled,
+        count,
+        skill_minion,
+        skill_minion_skill,
+    })
+}
+
+fn clean_pob_notes(raw: &str) -> String {
+    let normalized = raw.replace("\r\n", "\n").replace('\r', "\n");
+    let stripped = POB_COLOR_CODE_RE.replace_all(&normalized, "");
+    let trimmed = stripped.trim();
+    if trimmed.len() <= MAX_NOTES_BYTES {
+        return trimmed.to_string();
+    }
+    let mut end = MAX_NOTES_BYTES;
+    while end > 0 && !trimmed.is_char_boundary(end) {
+        end -= 1;
+    }
+    trimmed[..end].to_string()
+}
+
+fn normalize_pob_rarity(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "unique" => "Unique".to_string(),
+        "rare" => "Rare".to_string(),
+        "magic" => "Magic".to_string(),
+        "normal" => "Normal".to_string(),
+        "relic" => "Relic".to_string(),
+        other if !other.is_empty() => {
+            let mut chars = other.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        }
+        _ => String::new(),
+    }
+}
+
+fn infer_item_type(slot_name: &str, base_name: &str, explicit_class: Option<&str>) -> String {
+    if let Some(cls) = explicit_class {
+        let t = cls.trim();
+        if !t.is_empty() {
+            return t.to_string();
+        }
+    }
+    let slot_lo = slot_name.trim().to_ascii_lowercase();
+    if slot_lo.starts_with("jewel") {
+        return "Jewel".to_string();
+    }
+    if slot_lo == "amulet" {
+        return "Amulet".to_string();
+    }
+    if slot_lo.starts_with("ring") {
+        return "Ring".to_string();
+    }
+    if slot_lo == "belt" {
+        return "Belt".to_string();
+    }
+    if slot_lo == "helmet" || slot_lo == "helm" {
+        return "Helmet".to_string();
+    }
+    if slot_lo == "body armour" || slot_lo == "bodyarmour" {
+        return "Body Armour".to_string();
+    }
+    if slot_lo == "gloves" {
+        return "Gloves".to_string();
+    }
+    if slot_lo == "boots" {
+        return "Boots".to_string();
+    }
+    if slot_lo.starts_with("flask") {
+        return "Flask".to_string();
+    }
+    if slot_lo.starts_with("charm") {
+        return "Charm".to_string();
+    }
+    let base_lo = base_name.to_ascii_lowercase();
+    for (needle, label) in [
+        ("crossbow", "Crossbow"),
+        ("quarterstaff", "Quarterstaff"),
+        ("warstaff", "Quarterstaff"),
+        ("staff", "Staff"),
+        ("bow", "Bow"),
+        ("quiver", "Quiver"),
+        ("wand", "Wand"),
+        ("sceptre", "Sceptre"),
+        ("focus", "Focus"),
+        ("buckler", "Buckler"),
+        ("shield", "Shield"),
+        ("targe", "Shield"),
+        ("spear", "Spear"),
+        ("mace", "Mace"),
+        ("hammer", "Mace"),
+        ("maul", "Mace"),
+        ("club", "Mace"),
+        ("flail", "Flail"),
+        ("sword", "Sword"),
+        ("axe", "Axe"),
+        ("dagger", "Dagger"),
+        ("claw", "Claw"),
+        ("talisman", "Talisman"),
+        ("jewel", "Jewel"),
+        ("diamond", "Jewel"),
+        ("ruby", "Jewel"),
+        ("emerald", "Jewel"),
+        ("sapphire", "Jewel"),
+        ("amulet", "Amulet"),
+        ("ring", "Ring"),
+        ("belt", "Belt"),
+        ("sash", "Belt"),
+    ] {
+        if base_lo.contains(needle) {
+            return label.to_string();
+        }
+    }
+    if slot_lo.starts_with("weapon 2") {
+        "Offhand".to_string()
+    } else if slot_lo.starts_with("weapon") {
+        "Weapon".to_string()
     } else {
-        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-        let Ok(raw_bytes) = decode_base64_flex(&compact) else {
-            return Vec::new();
-        };
-        if raw_bytes.len() < 4 {
-            return Vec::new();
+        slot_name.trim().to_string()
+    }
+}
+
+fn is_pob_only_item_header_line(line: &str) -> bool {
+    let lo = line.to_ascii_lowercase();
+    lo.starts_with("unique id:")
+        || lo.starts_with("crafted:")
+        || lo.starts_with("prefix:")
+        || lo.starts_with("suffix:")
+        || lo.starts_with("variant:")
+        || lo.starts_with("base variant:")
+        || lo.starts_with("selected base variant:")
+        || lo.starts_with("selected variant:")
+        || lo.starts_with("selected variant group:")
+        || lo.starts_with("has alt variant")
+        || lo.starts_with("selected alt variant")
+        || lo.starts_with("has variants:")
+        || lo.starts_with("selected variants:")
+        || lo.starts_with("armourdata:")
+        || lo.starts_with("league:")
+        || lo.starts_with("source:")
+        || lo.starts_with("levelreq:")
+        || lo.starts_with("catalyst:")
+        || lo.starts_with("catalystquality:")
+        || lo.starts_with("itemid:")
+        || lo.starts_with("radius:")
+        || lo.starts_with("limited to:")
+        || lo.starts_with("note:")
+        || lo.starts_with("shaper item")
+        || lo.starts_with("elder item")
+        || lo.starts_with("fractured item")
+        || lo.starts_with("synthesised item")
+}
+
+fn is_game_item_meta_line(line: &str) -> bool {
+    let lo = line.to_ascii_lowercase();
+    lo.starts_with("quality:")
+        || lo.starts_with("sockets:")
+        || lo.starts_with("item level:")
+        || lo.starts_with("requires:")
+        || lo.starts_with("requirements:")
+        || lo.starts_with("level:")
+        || lo.starts_with("str:")
+        || lo.starts_with("dex:")
+        || lo.starts_with("int:")
+        || lo.starts_with("spirit:")
+        || lo.starts_with("armour:")
+        || lo.starts_with("evasion:")
+        || lo.starts_with("evasion rating:")
+        || lo.starts_with("energy shield:")
+        || lo.starts_with("block chance:")
+        || lo.starts_with("chance to block:")
+        || lo.starts_with("physical damage:")
+        || lo.starts_with("elemental damage:")
+        || lo.starts_with("chaos damage:")
+        || lo.starts_with("critical hit chance:")
+        || lo.starts_with("critical strike chance:")
+        || lo.starts_with("attacks per second:")
+        || lo.starts_with("reload time:")
+        || lo.starts_with("weapon range:")
+        || lo.starts_with("charms:")
+        || lo.starts_with("charm slots:")
+        || lo.starts_with("charm limit:")
+}
+
+fn is_item_footer_line(line: &str) -> bool {
+    matches!(
+        line.to_ascii_lowercase().as_str(),
+        "corrupted" | "mirrored" | "sanctified" | "twice corrupted" | "unidentified"
+    )
+}
+
+fn strip_mod_parenthetical_suffix(s: &str) -> &str {
+    let mut cur = s.trim();
+    loop {
+        let lo = cur.to_ascii_lowercase();
+        let mut stripped = None;
+        for suf in [
+            "(enchant)",
+            "(implicit)",
+            "(crafted)",
+            "(fractured)",
+            "(desecrated)",
+            "(mutated)",
+            "(rune)",
+        ] {
+            if lo.ends_with(suf) {
+                stripped = Some(cur[..cur.len() - suf.len()].trim_end());
+                break;
+            }
         }
-        match bounded_decompress_to_string(ZlibDecoder::new(&raw_bytes[..])) {
-            Ok(out) if !out.is_empty() => out,
-            _ => {
-                let offset = if raw_bytes.len() > 2
-                    && (raw_bytes[0] & 0x0F) == 8
-                    && (((raw_bytes[0] as usize) * 256 + (raw_bytes[1] as usize)) % 31) == 0
+        if let Some(next) = stripped {
+            cur = next;
+        } else {
+            break;
+        }
+    }
+    cur
+}
+
+fn ensure_mod_suffix(clean_mod: &str, suffix: &str) -> String {
+    if clean_mod
+        .to_ascii_lowercase()
+        .ends_with(&suffix.to_ascii_lowercase())
+    {
+        clean_mod.to_string()
+    } else {
+        format!("{clean_mod} {suffix}")
+    }
+}
+
+fn parse_pob_item_to_summary(
+    slot_name: &str,
+    raw_text: &str,
+    xml_variants: &[u32],
+) -> PobTargetItemSummary {
+    let lines: Vec<&str> = raw_text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+
+    let mut selected_variants: BTreeSet<u32> = xml_variants.iter().copied().collect();
+    let mut explicit_item_class: Option<String> = None;
+    let mut rarity = String::new();
+    let mut runes: Vec<String> = Vec::new();
+
+    // Pass 1: collect selected variant numbers, rarity, item class, and Rune: lines
+    for &line in &lines {
+        let lo = line.to_ascii_lowercase();
+        if let Some(rest) = line
+            .strip_prefix("Item Class:")
+            .or_else(|| line.strip_prefix("Item class:"))
+        {
+            let v = rest.trim();
+            if !v.is_empty() {
+                explicit_item_class = Some(v.to_string());
+            }
+        } else if lo.starts_with("rarity:") {
+            if let Some((_, val)) = line.split_once(':') {
+                rarity = normalize_pob_rarity(val);
+            }
+        } else if lo.starts_with("selected variant:")
+            || lo.starts_with("selected alt variant")
+            || lo.starts_with("selected variants:")
+        {
+            if let Some((_, val)) = line.split_once(':') {
+                for tok in val.split([',', ' ']) {
+                    if let Ok(n) = tok.trim().parse::<u32>() {
+                        if n > 0 {
+                            selected_variants.insert(n);
+                        }
+                    }
+                }
+            }
+        } else if lo.starts_with("selected variant group:") {
+            if let Some((_, val)) = line.split_once(':') {
+                if let Some((_, rhs)) = val.split_once('=') {
+                    if let Ok(n) = rhs.trim().parse::<u32>() {
+                        if n > 0 {
+                            selected_variants.insert(n);
+                        }
+                    }
+                }
+            }
+        } else if lo.starts_with("rune:") {
+            if let Some((_, val)) = line.split_once(':') {
+                let r = val.trim();
+                if !r.is_empty() && !r.eq_ignore_ascii_case("none") {
+                    runes.push(r.to_string());
+                }
+            }
+        }
+    }
+
+    // Pass 2: walk lines to capture title, base_name, clean meta, filtered mods, anoint & clean raw
+    let mut title = String::new();
+    let mut base_name = String::new();
+    let mut header_done = false;
+    let mut implicits_remaining: usize = 0;
+    let mut meta_raw_lines: Vec<String> = Vec::new();
+    let mut implicit_raw_lines: Vec<String> = Vec::new();
+    let mut explicit_raw_lines: Vec<String> = Vec::new();
+    let mut footer_raw_lines: Vec<String> = Vec::new();
+    let mut key_mods: Vec<String> = Vec::new();
+    let mut anoint: Option<String> = None;
+
+    let expects_two_name_lines = matches!(rarity.as_str(), "Rare" | "Unique" | "Relic");
+
+    for &line in &lines {
+        let lo = line.to_ascii_lowercase();
+        if lo.starts_with("item class:") || lo.starts_with("rarity:") {
+            continue;
+        }
+        if line == "--------" {
+            if !title.is_empty() {
+                header_done = true;
+            }
+            continue;
+        }
+        if lo.starts_with("implicits:") {
+            header_done = true;
+            if let Some((_, val)) = line.split_once(':') {
+                implicits_remaining = val.trim().parse::<usize>().unwrap_or(0);
+            }
+            continue;
+        }
+        if lo.starts_with("rune:") {
+            header_done = true;
+            if let Some((_, val)) = line.split_once(':') {
+                let r = val.trim();
+                if !r.is_empty() && !r.eq_ignore_ascii_case("none") {
+                    meta_raw_lines.push(format!("Rune: {r}"));
+                }
+            }
+            continue;
+        }
+        if is_pob_only_item_header_line(line) {
+            header_done = true;
+            continue;
+        }
+        if is_game_item_meta_line(line) {
+            header_done = true;
+            if lo.starts_with("quality:") {
+                if let Some((_, val)) = line.split_once(':') {
+                    let vt = val.trim();
+                    if vt.chars().all(|c| c.is_ascii_digit()) && !vt.is_empty() {
+                        meta_raw_lines.push(format!("Quality: +{vt}%"));
+                    } else {
+                        meta_raw_lines.push(line.to_string());
+                    }
+                }
+            } else {
+                meta_raw_lines.push(line.to_string());
+            }
+            continue;
+        }
+        if is_item_footer_line(line) {
+            header_done = true;
+            footer_raw_lines.push(line.to_string());
+            continue;
+        }
+
+        // Capture title / baseName lines right after Rarity:
+        if !header_done {
+            if title.is_empty() {
+                title = line.to_string();
+                if !expects_two_name_lines {
+                    base_name = title.clone();
+                    header_done = true;
+                }
+                continue;
+            } else if base_name.is_empty() {
+                base_name = line.to_string();
+                header_done = true;
+                continue;
+            }
+        }
+
+        // Modifier line
+        let in_implicit_slot = if implicits_remaining > 0 {
+            implicits_remaining -= 1;
+            true
+        } else {
+            false
+        };
+
+        // Resolve {variant:...} when Selected Variant is specified
+        if !selected_variants.is_empty() {
+            if let Some(caps) = POB_VARIANT_TAG_RE.captures(line) {
+                let matches_selected = caps[1]
+                    .split(',')
+                    .filter_map(|tok| tok.trim().parse::<u32>().ok())
+                    .any(|v| selected_variants.contains(&v));
+                if !matches_selected {
+                    continue;
+                }
+            }
+        }
+
+        let is_enchant = lo.contains("{enchant}") || lo.ends_with("(enchant)");
+        let is_rune = lo.contains("{rune}") || lo.ends_with("(rune)");
+        let is_crafted = lo.contains("{crafted}") || lo.ends_with("(crafted)");
+        let is_fractured = lo.contains("{fractured}") || lo.ends_with("(fractured)");
+        let is_desecrated = lo.contains("{desecrated}") || lo.ends_with("(desecrated)");
+        let has_implicit_suffix = lo.ends_with("(implicit)");
+
+        let stripped_braces = POB_BRACE_TAG_RE.replace_all(line, "");
+        let clean_mod_with_suf = stripped_braces.trim();
+        if clean_mod_with_suf.is_empty()
+            || (clean_mod_with_suf.starts_with('(') && clean_mod_with_suf.ends_with(')'))
+        {
+            continue;
+        }
+
+        let clean_mod = strip_mod_parenthetical_suffix(clean_mod_with_suf).trim();
+        if clean_mod.is_empty() {
+            continue;
+        }
+
+        // Extract Amulet / item Anoint (`Allocates <Notable>`) using UTF-8-safe prefix check
+        if clean_mod
+            .get(..10)
+            .map(|p| p.eq_ignore_ascii_case("allocates "))
+            .unwrap_or(false)
+        {
+            let notable = clean_mod[10..].trim();
+            if !notable.is_empty() {
+                anoint = Some(notable.to_string());
+            }
+        }
+
+        key_mods.push(clean_mod.to_string());
+
+        if is_enchant {
+            implicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(enchant)"));
+        } else if is_rune {
+            implicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(rune)"));
+        } else if in_implicit_slot || has_implicit_suffix {
+            implicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(implicit)"));
+        } else if is_crafted {
+            explicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(crafted)"));
+        } else if is_fractured {
+            explicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(fractured)"));
+        } else if is_desecrated {
+            explicit_raw_lines.push(ensure_mod_suffix(clean_mod, "(desecrated)"));
+        } else {
+            explicit_raw_lines.push(clean_mod.to_string());
+        }
+    }
+
+    if base_name.is_empty() {
+        base_name = title.clone();
+    }
+
+    let item_type = infer_item_type(slot_name, &base_name, explicit_item_class.as_deref());
+
+    // Assemble clean Ctrl+C / PoB2-compatible raw item text for Compare / Trade2 Shop
+    let mut raw_sections: Vec<String> = Vec::new();
+    let mut header_block = Vec::new();
+    if let Some(ref cls) = explicit_item_class {
+        header_block.push(format!("Item Class: {cls}"));
+    }
+    if !rarity.is_empty() {
+        header_block.push(format!("Rarity: {rarity}"));
+    }
+    if !title.is_empty() {
+        header_block.push(title.clone());
+    }
+    if !base_name.is_empty() && base_name != title {
+        header_block.push(base_name.clone());
+    }
+    if !header_block.is_empty() {
+        raw_sections.push(header_block.join("\n"));
+    }
+    if !meta_raw_lines.is_empty() {
+        raw_sections.push(meta_raw_lines.join("\n"));
+    }
+    if !implicit_raw_lines.is_empty() {
+        raw_sections.push(implicit_raw_lines.join("\n"));
+    }
+    if !explicit_raw_lines.is_empty() {
+        raw_sections.push(explicit_raw_lines.join("\n"));
+    }
+    if !footer_raw_lines.is_empty() {
+        raw_sections.push(footer_raw_lines.join("\n"));
+    }
+    let clean_raw = raw_sections.join("\n--------\n");
+
+    PobTargetItemSummary {
+        slot_name: slot_name.to_string(),
+        title,
+        base_name,
+        rarity,
+        item_type,
+        anoint,
+        runes,
+        key_mods,
+        raw: clean_raw,
+    }
+}
+
+fn slot_sort_order(slot_name: &str) -> (u32, String) {
+    let rank = match slot_name {
+        "Weapon 1" => 1,
+        "Weapon 2" => 2,
+        "Weapon 1 Swap" => 3,
+        "Weapon 2 Swap" => 4,
+        "Helmet" => 10,
+        "Body Armour" => 11,
+        "Gloves" => 12,
+        "Boots" => 13,
+        "Amulet" => 14,
+        "Ring 1" => 15,
+        "Ring 2" => 16,
+        "Ring 3" => 17,
+        "Belt" => 18,
+        "Flask 1" => 20,
+        "Flask 2" => 21,
+        "Charm 1" => 30,
+        "Charm 2" => 31,
+        "Charm 3" => 32,
+        "Charm 4" => 33,
+        "Charm 5" => 34,
+        "Charm 6" => 35,
+        "Arm 1" => 40,
+        "Arm 2" => 41,
+        "Leg 1" => 42,
+        "Leg 2" => 43,
+        "Prospero's Coin 1" => 44,
+        "Prospero's Coin 2" => 45,
+        _ => 100,
+    };
+    (rank, slot_name.to_string())
+}
+
+fn extract_tree_jewel_node_id(slot_name: &str) -> Option<String> {
+    let trimmed = slot_name.trim();
+    let rest = trimmed.to_ascii_lowercase();
+    let rest = rest.strip_prefix("jewel ")?;
+    let digits = rest.trim();
+    if !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit()) {
+        Some(digits.to_string())
+    } else {
+        None
+    }
+}
+
+struct ParsedTargetBundle {
+    level: i32,
+    class_name: String,
+    ascend_class_name: String,
+    tree_version: String,
+    spec_title: String,
+    nodes: Vec<String>,
+    passive_weapon_sets: BTreeMap<String, u32>,
+    attribute_overrides: BTreeMap<String, String>,
+    active_spec_index: u32,
+    specs: Vec<PobTargetSpecStage>,
+    skills: Vec<PobImportedSkillGroup>,
+    active_skill_set_id: String,
+    skill_sets: Vec<PobTargetSkillSetStage>,
+    active_item_set_id: String,
+    item_sets: Vec<PobTargetItemSetStage>,
+    target_items: Vec<PobTargetItemSummary>,
+    target_anoint: Option<String>,
+    target_jewels: BTreeMap<String, PobTargetItemSummary>,
+    all_jewels_by_item_id: BTreeMap<String, PobTargetItemSummary>,
+    item_count: usize,
+    notes: String,
+}
+
+fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBundle, String> {
+    let mut reader = Reader::from_str(xml_text);
+    reader.config_mut().trim_text(false);
+
+    struct RawSkill {
+        label: String,
+        enabled: bool,
+        include_in_full_dps: bool,
+        weapon_set: u32,
+        gems: Vec<PobImportedGem>,
+    }
+    struct RawSkillSet {
+        id: String,
+        title: String,
+        skills: Vec<RawSkill>,
+    }
+    struct RawItem {
+        raw_text: String,
+        xml_variants: Vec<u32>,
+    }
+    struct RawItemSet {
+        id: String,
+        title: String,
+        slots: Vec<(String, u32)>,
+    }
+
+    let mut root_seen = false;
+    let mut level: i32 = 0;
+    let mut class_name = String::new();
+    let mut ascend_class_name = String::new();
+    let mut main_socket_group: usize = 1;
+
+    // Tree / Specs
+    let mut in_tree = false;
+    let mut in_spec = false;
+    let mut in_sockets = false;
+    let mut active_spec_1based: usize = 1;
+    let mut specs: Vec<PobTargetSpecStage> = Vec::new();
+
+    // Skills / SkillSets
+    let mut in_skills = false;
+    let mut active_skill_set_id = String::from("1");
+    let mut current_skill_set_idx: Option<usize> = None;
+    let mut raw_skill_sets: Vec<RawSkillSet> = Vec::new();
+    let mut direct_skills: Vec<RawSkill> = Vec::new();
+    let mut cur_skill: Option<RawSkill> = None;
+
+    // Items / ItemSets
+    let mut in_items = false;
+    let mut active_item_set_id = String::from("1");
+    let mut items_by_id: BTreeMap<u32, RawItem> = BTreeMap::new();
+    let mut cur_item: Option<(u32, Vec<u32>, String)> = None;
+    let mut raw_item_sets: Vec<RawItemSet> = Vec::new();
+    let mut current_item_set_idx: Option<usize> = None;
+    let mut direct_item_slots: Vec<(String, u32)> = Vec::new();
+
+    // Notes
+    let mut in_notes = false;
+    let mut notes_buf = String::new();
+
+    let mut buf = Vec::new();
+
+    let push_cur_skill = |cur_skill: &mut Option<RawSkill>,
+                          current_skill_set_idx: Option<usize>,
+                          raw_skill_sets: &mut Vec<RawSkillSet>,
+                          direct_skills: &mut Vec<RawSkill>| {
+        if let Some(sk) = cur_skill.take() {
+            if let Some(idx) = current_skill_set_idx {
+                if let Some(ss) = raw_skill_sets.get_mut(idx) {
+                    ss.skills.push(sk);
+                }
+            } else {
+                direct_skills.push(sk);
+            }
+        }
+    };
+
+    let parse_spec = |e: &BytesStart<'_>, next_index: u32| -> PobTargetSpecStage {
+        let mut title = String::new();
+        let mut tree_version = String::new();
+        let mut nodes_str = String::new();
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            match k {
+                b"title" => title = v.trim().to_string(),
+                b"treeVersion" => tree_version = v.trim().to_string(),
+                b"nodes" => nodes_str = v.into_owned(),
+                _ => {}
+            }
+        }
+        let mut seen = HashSet::new();
+        let passive_node_ids: Vec<u32> = nodes_str
+            .split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty() && n.chars().all(|ch| ch.is_ascii_digit()))
+            .filter_map(|n| n.parse::<u32>().ok())
+            .filter(|n| seen.insert(*n))
+            .collect();
+        PobTargetSpecStage {
+            index: next_index,
+            title,
+            tree_version,
+            passive_node_ids,
+            passive_weapon_sets: BTreeMap::new(),
+            attribute_overrides: BTreeMap::new(),
+            jewel_socket_items: BTreeMap::new(),
+        }
+    };
+
+    let apply_build_attrs = |e: &BytesStart<'_>,
+                             level: &mut i32,
+                             class_name: &mut String,
+                             ascend_class_name: &mut String,
+                             main_socket_group: &mut usize| {
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
+            match k {
+                b"level" => *level = vt.parse::<i32>().unwrap_or(0),
+                b"className" => *class_name = vt.to_string(),
+                b"ascendClassName" => *ascend_class_name = vt.to_string(),
+                b"mainSocketGroup" => {
+                    if let Ok(n) = vt.parse::<usize>() {
+                        if n >= 1 {
+                            *main_socket_group = n;
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    };
+
+    let apply_weapon_set_attrs = |e: &BytesStart<'_>, ws_num: u32, cur_spec: &mut PobTargetSpecStage| {
+        for attr in e.attributes().flatten() {
+            if attr.key.as_ref() == b"nodes" {
+                let v = attr.unescape_value().unwrap_or_default();
+                for nid in v
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
                 {
-                    2
-                } else {
-                    0
-                };
-                match bounded_decompress_to_string(DeflateDecoder::new(&raw_bytes[offset..])) {
-                    Ok(out) if !out.is_empty() => out,
-                    _ => return Vec::new(),
+                    cur_spec.passive_weapon_sets.insert(nid.to_string(), ws_num);
                 }
             }
         }
     };
 
-    let mut reader = Reader::from_str(&xml_text);
-    reader.config_mut().trim_text(true);
-    let mut root_seen = false;
-    let mut in_tree = false;
-    let mut active_spec_1based: usize = 1;
-    let mut specs: Vec<Vec<String>> = Vec::new();
-    let mut buf = Vec::new();
+    let apply_attr_override_attrs = |e: &BytesStart<'_>, cur_spec: &mut PobTargetSpecStage| {
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let attr_lbl = match k {
+                b"strNodes" => Some("Strength"),
+                b"dexNodes" => Some("Dexterity"),
+                b"intNodes" => Some("Intelligence"),
+                _ => None,
+            };
+            if let Some(lbl) = attr_lbl {
+                for nid in v
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
+                {
+                    cur_spec
+                        .attribute_overrides
+                        .insert(nid.to_string(), lbl.to_string());
+                }
+            }
+        }
+    };
+
+    let apply_socket_attrs = |e: &BytesStart<'_>, cur_spec: &mut PobTargetSpecStage| {
+        let mut node_id = String::new();
+        let mut item_id: u32 = 0;
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
+            match k {
+                b"nodeId" => node_id = vt.to_string(),
+                b"itemId" => item_id = vt.parse::<u32>().unwrap_or(0),
+                _ => {}
+            }
+        }
+        if !node_id.is_empty()
+            && node_id.chars().all(|c| c.is_ascii_digit())
+            && item_id > 0
+        {
+            cur_spec.jewel_socket_items.insert(node_id, item_id);
+        }
+    };
+
+    let parse_slot_attrs = |e: &BytesStart<'_>| -> Option<(String, u32)> {
+        let mut slot_name = String::new();
+        let mut item_id: u32 = 0;
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
+            match k {
+                b"name" => slot_name = vt.to_string(),
+                b"itemId" => item_id = vt.parse::<u32>().unwrap_or(0),
+                _ => {}
+            }
+        }
+        if !slot_name.is_empty() && item_id > 0 {
+            Some((slot_name, item_id))
+        } else {
+            None
+        }
+    };
+
     loop {
         buf.clear();
         match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) | Ok(Event::Empty(ref e)) => {
-                let name = e.name();
+            Ok(Event::Start(ref e)) => {
+                let name_bytes = e.name().as_ref().to_vec();
                 if !root_seen {
                     root_seen = true;
-                    if name.as_ref() != b"PathOfBuilding2" {
-                        return Vec::new();
+                    if name_bytes.as_slice() != b"PathOfBuilding2" {
+                        let tag = String::from_utf8_lossy(&name_bytes);
+                        return Err(format!(
+                            "Unsupported XML root <{tag}> — expected a Path of Building 2 (<PathOfBuilding2>) export."
+                        ));
                     }
                     continue;
                 }
-                match name.as_ref() {
+                match name_bytes.as_slice() {
+                    b"Build" => apply_build_attrs(
+                        e,
+                        &mut level,
+                        &mut class_name,
+                        &mut ascend_class_name,
+                        &mut main_socket_group,
+                    ),
                     b"Tree" => {
                         in_tree = true;
                         for attr in e.attributes().flatten() {
                             if attr.key.as_ref() == b"activeSpec" {
                                 if let Ok(v) = attr.unescape_value() {
-                                    if let Ok(n) = v.trim().parse::<usize>() {
-                                        if n >= 1 {
-                                            active_spec_1based = n;
-                                        }
-                                    }
+                                    active_spec_1based = v.trim().parse::<usize>().unwrap_or(1).max(1);
                                 }
                             }
                         }
                     }
                     b"Spec" if in_tree => {
-                        let mut nodes: Vec<String> = Vec::new();
+                        let idx = (specs.len() + 1) as u32;
+                        specs.push(parse_spec(e, idx));
+                        in_spec = true;
+                    }
+                    b"Sockets" if in_tree && in_spec => {
+                        in_sockets = true;
+                    }
+                    b"Socket" if in_tree && in_spec && in_sockets => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_socket_attrs(e, cur_spec);
+                        }
+                    }
+                    b"WeaponSet1" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 1, cur_spec);
+                        }
+                    }
+                    b"WeaponSet2" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 2, cur_spec);
+                        }
+                    }
+                    b"AttributeOverride" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_attr_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"Skills" => {
+                        in_skills = true;
                         for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"nodes" {
+                            if attr.key.as_ref() == b"activeSkillSet" {
                                 if let Ok(v) = attr.unescape_value() {
-                                    for tok in v.split(',') {
-                                        let t = tok.trim();
-                                        if !t.is_empty() && t.chars().all(|c| c.is_ascii_digit()) {
-                                            nodes.push(t.to_string());
-                                        }
+                                    let t = v.trim();
+                                    if !t.is_empty() {
+                                        active_skill_set_id = t.to_string();
                                     }
                                 }
                             }
                         }
-                        if !nodes.is_empty() {
-                            specs.push(nodes);
+                    }
+                    b"SkillSet" if in_skills => {
+                        let mut sid = (raw_skill_sets.len() + 1).to_string();
+                        let mut title = String::new();
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"id" if !vt.is_empty() => sid = vt.to_string(),
+                                b"title" => title = vt.to_string(),
+                                _ => {}
+                            }
+                        }
+                        raw_skill_sets.push(RawSkillSet {
+                            id: sid,
+                            title,
+                            skills: Vec::new(),
+                        });
+                        current_skill_set_idx = Some(raw_skill_sets.len() - 1);
+                    }
+                    b"Skill" if in_skills => {
+                        let mut label = String::new();
+                        let mut enabled = true;
+                        let mut include_in_full_dps = false;
+                        let mut set1 = true;
+                        let mut set2 = true;
+                        let mut set3 = false;
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"label" => label = vt.to_string(),
+                                b"enabled" => enabled = vt != "false",
+                                b"includeInFullDPS" => include_in_full_dps = vt == "true",
+                                b"set1" => set1 = vt != "false",
+                                b"set2" => set2 = vt != "false",
+                                b"set3" => set3 = vt == "true",
+                                _ => {}
+                            }
+                        }
+                        let weapon_set = if set1 && !set2 && !set3 {
+                            1
+                        } else if !set1 && set2 && !set3 {
+                            2
+                        } else if !set1 && !set2 && set3 {
+                            3
+                        } else {
+                            0
+                        };
+                        cur_skill = Some(RawSkill {
+                            label,
+                            enabled,
+                            include_in_full_dps,
+                            weapon_set,
+                            gems: Vec::new(),
+                        });
+                    }
+                    b"Gem" if in_skills && cur_skill.is_some() => {
+                        if let Some(gm) = parse_gem_element(e) {
+                            if let Some(ref mut sk) = cur_skill {
+                                sk.gems.push(gm);
+                            }
+                        }
+                    }
+                    b"Items" => {
+                        in_items = true;
+                        for attr in e.attributes().flatten() {
+                            if attr.key.as_ref() == b"activeItemSet" {
+                                if let Ok(v) = attr.unescape_value() {
+                                    let t = v.trim();
+                                    if !t.is_empty() {
+                                        active_item_set_id = t.to_string();
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    b"Item" if in_items => {
+                        let mut item_id: u32 = 0;
+                        let mut variants: Vec<u32> = Vec::new();
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"id" => item_id = vt.parse::<u32>().unwrap_or(0),
+                                b"variant"
+                                | b"variantAlt"
+                                | b"variantAlt2"
+                                | b"variantAlt3"
+                                | b"variantAlt4"
+                                | b"variantAlt5" => {
+                                    if let Ok(n) = vt.parse::<u32>() {
+                                        if n > 0 {
+                                            variants.push(n);
+                                        }
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        if item_id > 0 {
+                            cur_item = Some((item_id, variants, String::new()));
+                        }
+                    }
+                    b"ItemSet" if in_items => {
+                        let mut iid = (raw_item_sets.len() + 1).to_string();
+                        let mut title = String::new();
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"id" if !vt.is_empty() => iid = vt.to_string(),
+                                b"title" => title = vt.to_string(),
+                                _ => {}
+                            }
+                        }
+                        raw_item_sets.push(RawItemSet {
+                            id: iid,
+                            title,
+                            slots: Vec::new(),
+                        });
+                        current_item_set_idx = Some(raw_item_sets.len() - 1);
+                    }
+                    b"Slot" if in_items => {
+                        if let Some(pair) = parse_slot_attrs(e) {
+                            if let Some(idx) = current_item_set_idx {
+                                if let Some(iset) = raw_item_sets.get_mut(idx) {
+                                    iset.slots.push(pair);
+                                }
+                            } else {
+                                direct_item_slots.push(pair);
+                            }
+                        }
+                    }
+                    b"Notes" if !in_tree && !in_skills && !in_items => {
+                        in_notes = true;
+                    }
+                    _ => {}
+                }
+            }
+            Ok(Event::Empty(ref e)) => {
+                let name_bytes = e.name().as_ref().to_vec();
+                if !root_seen {
+                    root_seen = true;
+                    if name_bytes.as_slice() != b"PathOfBuilding2" {
+                        let tag = String::from_utf8_lossy(&name_bytes);
+                        return Err(format!(
+                            "Unsupported XML root <{tag}> — expected a Path of Building 2 (<PathOfBuilding2>) export."
+                        ));
+                    }
+                    continue;
+                }
+                match name_bytes.as_slice() {
+                    b"Build" => apply_build_attrs(
+                        e,
+                        &mut level,
+                        &mut class_name,
+                        &mut ascend_class_name,
+                        &mut main_socket_group,
+                    ),
+                    b"Spec" if in_tree => {
+                        let idx = (specs.len() + 1) as u32;
+                        specs.push(parse_spec(e, idx));
+                    }
+                    b"Socket" if in_tree && in_spec && in_sockets => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_socket_attrs(e, cur_spec);
+                        }
+                    }
+                    b"WeaponSet1" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 1, cur_spec);
+                        }
+                    }
+                    b"WeaponSet2" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 2, cur_spec);
+                        }
+                    }
+                    b"AttributeOverride" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_attr_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"SkillSet" if in_skills => {
+                        let mut sid = (raw_skill_sets.len() + 1).to_string();
+                        let mut title = String::new();
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"id" if !vt.is_empty() => sid = vt.to_string(),
+                                b"title" => title = vt.to_string(),
+                                _ => {}
+                            }
+                        }
+                        raw_skill_sets.push(RawSkillSet {
+                            id: sid,
+                            title,
+                            skills: Vec::new(),
+                        });
+                    }
+                    b"Gem" if in_skills && cur_skill.is_some() => {
+                        if let Some(gm) = parse_gem_element(e) {
+                            if let Some(ref mut sk) = cur_skill {
+                                sk.gems.push(gm);
+                            }
+                        }
+                    }
+                    b"ItemSet" if in_items => {
+                        let mut iid = (raw_item_sets.len() + 1).to_string();
+                        let mut title = String::new();
+                        for attr in e.attributes().flatten() {
+                            let k = attr.key.as_ref();
+                            let v = attr.unescape_value().unwrap_or_default();
+                            let vt = v.trim();
+                            match k {
+                                b"id" if !vt.is_empty() => iid = vt.to_string(),
+                                b"title" => title = vt.to_string(),
+                                _ => {}
+                            }
+                        }
+                        raw_item_sets.push(RawItemSet {
+                            id: iid,
+                            title,
+                            slots: Vec::new(),
+                        });
+                    }
+                    b"Slot" if in_items => {
+                        if let Some(pair) = parse_slot_attrs(e) {
+                            if let Some(idx) = current_item_set_idx {
+                                if let Some(iset) = raw_item_sets.get_mut(idx) {
+                                    iset.slots.push(pair);
+                                }
+                            } else {
+                                direct_item_slots.push(pair);
+                            }
                         }
                     }
                     _ => {}
                 }
             }
-            Ok(Event::End(ref e)) if e.name().as_ref() == b"Tree" => in_tree = false,
-            Ok(Event::Eof) | Err(_) => break,
+            Ok(Event::Text(ref e)) => {
+                if let Some((_, _, ref mut text_buf)) = cur_item {
+                    if let Ok(t) = e.unescape() {
+                        text_buf.push_str(&t);
+                    }
+                } else if in_notes && notes_buf.len() < MAX_NOTES_BYTES * 2 {
+                    if let Ok(t) = e.unescape() {
+                        notes_buf.push_str(&t);
+                    }
+                }
+            }
+            Ok(Event::CData(ref e)) => {
+                if let Some((_, _, ref mut text_buf)) = cur_item {
+                    text_buf.push_str(&String::from_utf8_lossy(e.as_ref()));
+                } else if in_notes && notes_buf.len() < MAX_NOTES_BYTES * 2 {
+                    notes_buf.push_str(&String::from_utf8_lossy(e.as_ref()));
+                }
+            }
+            Ok(Event::End(ref e)) => match e.name().as_ref() {
+                b"Tree" => {
+                    in_tree = false;
+                    in_spec = false;
+                    in_sockets = false;
+                }
+                b"Spec" => {
+                    in_spec = false;
+                    in_sockets = false;
+                }
+                b"Sockets" => in_sockets = false,
+                b"Skill" if in_skills => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        current_skill_set_idx,
+                        &mut raw_skill_sets,
+                        &mut direct_skills,
+                    );
+                }
+                b"SkillSet" if in_skills => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        current_skill_set_idx,
+                        &mut raw_skill_sets,
+                        &mut direct_skills,
+                    );
+                    current_skill_set_idx = None;
+                }
+                b"Skills" => {
+                    push_cur_skill(
+                        &mut cur_skill,
+                        current_skill_set_idx,
+                        &mut raw_skill_sets,
+                        &mut direct_skills,
+                    );
+                    current_skill_set_idx = None;
+                    in_skills = false;
+                }
+                b"Item" if in_items => {
+                    if let Some((item_id, xml_variants, raw_text)) = cur_item.take() {
+                        items_by_id.insert(
+                            item_id,
+                            RawItem {
+                                raw_text,
+                                xml_variants,
+                            },
+                        );
+                    }
+                }
+                b"ItemSet" if in_items => {
+                    current_item_set_idx = None;
+                }
+                b"Items" => {
+                    cur_item = None;
+                    current_item_set_idx = None;
+                    in_items = false;
+                }
+                b"Notes" if !in_tree && !in_skills && !in_items => {
+                    in_notes = false;
+                }
+                _ => {}
+            },
+            Ok(Event::Eof) => break,
+            Err(e) => return Err(format!("Failed to parse PoB2 XML: {e}")),
             _ => {}
         }
     }
-    specs
+
+    if !root_seen {
+        return Err("Empty or invalid PoB2 XML document.".to_string());
+    }
+
+    // Fill fallback titles for unnamed specs
+    let multi_specs = specs.len() > 1;
+    for sp in &mut specs {
+        if sp.title.is_empty() {
+            sp.title = if multi_specs {
+                format!("Tree {}", sp.index)
+            } else {
+                "Default".to_string()
+            };
+        }
+    }
+
+    // Resolve active spec
+    let chosen_spec_pos = specs
         .get(active_spec_1based.saturating_sub(1))
-        .filter(|ns| !ns.is_empty())
-        .or_else(|| specs.iter().max_by_key(|ns| ns.len()))
-        .cloned()
+        .filter(|sp| !sp.passive_node_ids.is_empty())
+        .map(|_| active_spec_1based.saturating_sub(1))
+        .or_else(|| {
+            specs
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, sp)| sp.passive_node_ids.len())
+                .map(|(i, _)| i)
+        });
+    let (active_spec_index, spec_title, tree_version, nodes, passive_weapon_sets, attribute_overrides, active_spec_sockets) =
+        if let Some(pos) = chosen_spec_pos {
+            let sp = &specs[pos];
+            (
+                sp.index,
+                sp.title.clone(),
+                sp.tree_version.clone(),
+                sp.passive_node_ids.iter().map(|n| n.to_string()).collect(),
+                sp.passive_weapon_sets.clone(),
+                sp.attribute_overrides.clone(),
+                sp.jewel_socket_items.clone(),
+            )
+        } else {
+            (
+                0,
+                String::new(),
+                String::new(),
+                Vec::new(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+                BTreeMap::new(),
+            )
+        };
+
+    // Convert raw skill groups to PobImportedSkillGroup list
+    let finalize_skills = |raw_list: Vec<RawSkill>| -> Vec<PobImportedSkillGroup> {
+        let mut out = Vec::new();
+        for (raw_i, sk) in raw_list.into_iter().enumerate() {
+            if sk.gems.is_empty() {
+                continue;
+            }
+            if sk.gems.len() == 1 && is_trivial_default_attack_name(&sk.gems[0].name) {
+                continue;
+            }
+            out.push(PobImportedSkillGroup {
+                index: (out.len() + 1) as u32,
+                label: sk.label,
+                enabled: sk.enabled,
+                is_main: (raw_i + 1) == main_socket_group,
+                is_boss: false,
+                include_in_full_dps: sk.include_in_full_dps,
+                weapon_set: sk.weapon_set,
+                gems: sk.gems,
+            });
+        }
+        out
+    };
+
+    let mut skill_sets: Vec<PobTargetSkillSetStage> = Vec::new();
+    if !raw_skill_sets.is_empty() {
+        let multi = raw_skill_sets.len() > 1;
+        for ss in raw_skill_sets {
+            let title = if !ss.title.is_empty() {
+                ss.title
+            } else if multi {
+                format!("Skill Set {}", ss.id)
+            } else {
+                "Default".to_string()
+            };
+            skill_sets.push(PobTargetSkillSetStage {
+                id: ss.id,
+                title,
+                skills: finalize_skills(ss.skills),
+            });
+        }
+    } else if !direct_skills.is_empty() {
+        skill_sets.push(PobTargetSkillSetStage {
+            id: "1".to_string(),
+            title: "Default".to_string(),
+            skills: finalize_skills(direct_skills),
+        });
+    }
+
+    let chosen_skill_set = skill_sets
+        .iter()
+        .find(|ss| ss.id == active_skill_set_id)
+        .or_else(|| skill_sets.first());
+    let (resolved_skill_set_id, active_skills) = match chosen_skill_set {
+        Some(ss) => (ss.id.clone(), ss.skills.clone()),
+        None => (String::new(), Vec::new()),
+    };
+
+    // Convert raw item sets -> PobTargetItemSetStage + capture any ItemSet tree jewel slots
+    if raw_item_sets.is_empty() && !direct_item_slots.is_empty() {
+        raw_item_sets.push(RawItemSet {
+            id: "1".to_string(),
+            title: "Default".to_string(),
+            slots: direct_item_slots,
+        });
+    }
+
+    let mut item_sets: Vec<PobTargetItemSetStage> = Vec::new();
+    let mut item_set_jewels_by_set: BTreeMap<String, BTreeMap<String, PobTargetItemSummary>> =
+        BTreeMap::new();
+    let multi_items = raw_item_sets.len() > 1;
+
+    for raw_set in raw_item_sets {
+        let mut seen_slots: BTreeMap<String, PobTargetItemSummary> = BTreeMap::new();
+        let mut set_jewels: BTreeMap<String, PobTargetItemSummary> = BTreeMap::new();
+        for (slot_name, item_id) in raw_set.slots {
+            let Some(raw_item) = items_by_id.get(&item_id) else {
+                continue;
+            };
+            if let Some(node_id) = extract_tree_jewel_node_id(&slot_name) {
+                let mut summary = parse_pob_item_to_summary(
+                    &format!("Jewel {node_id}"),
+                    &raw_item.raw_text,
+                    &raw_item.xml_variants,
+                );
+                summary.item_type = "Jewel".to_string();
+                set_jewels.insert(node_id, summary);
+                continue;
+            }
+            let summary =
+                parse_pob_item_to_summary(&slot_name, &raw_item.raw_text, &raw_item.xml_variants);
+            seen_slots.insert(slot_name, summary);
+        }
+        let mut items_vec: Vec<PobTargetItemSummary> = seen_slots.into_values().collect();
+        items_vec.sort_by_key(|it| slot_sort_order(&it.slot_name));
+
+        let set_anoint = items_vec
+            .iter()
+            .find(|it| it.slot_name.eq_ignore_ascii_case("Amulet"))
+            .and_then(|it| it.anoint.clone())
+            .or_else(|| items_vec.iter().find_map(|it| it.anoint.clone()));
+
+        let title = if !raw_set.title.is_empty() {
+            raw_set.title
+        } else if multi_items {
+            format!("Item Set {}", raw_set.id)
+        } else {
+            "Default".to_string()
+        };
+        if !set_jewels.is_empty() {
+            item_set_jewels_by_set.insert(raw_set.id.clone(), set_jewels);
+        }
+        item_sets.push(PobTargetItemSetStage {
+            id: raw_set.id,
+            title,
+            items: items_vec,
+            anoint: set_anoint,
+        });
+    }
+
+    let chosen_item_set = item_sets
+        .iter()
+        .find(|is| is.id == active_item_set_id)
+        .or_else(|| item_sets.first());
+    let (resolved_item_set_id, target_items, target_anoint) = match chosen_item_set {
+        Some(is) => (is.id.clone(), is.items.clone(), is.anoint.clone()),
+        None => (String::new(), Vec::new(), None),
+    };
+
+    // Build all_jewels_by_item_id across ALL specs + target_jewels for the active spec
+    let mut all_jewels_by_item_id: BTreeMap<String, PobTargetItemSummary> = BTreeMap::new();
+    for sp in &specs {
+        for (node_id, &item_id) in &sp.jewel_socket_items {
+            if let Some(raw_item) = items_by_id.get(&item_id) {
+                let mut summary = parse_pob_item_to_summary(
+                    &format!("Jewel {node_id}"),
+                    &raw_item.raw_text,
+                    &raw_item.xml_variants,
+                );
+                summary.item_type = "Jewel".to_string();
+                all_jewels_by_item_id.insert(item_id.to_string(), summary);
+            }
+        }
+    }
+
+    let mut target_jewels: BTreeMap<String, PobTargetItemSummary> = BTreeMap::new();
+    for (node_id, item_id) in &active_spec_sockets {
+        if let Some(raw_item) = items_by_id.get(item_id) {
+            let mut summary = parse_pob_item_to_summary(
+                &format!("Jewel {node_id}"),
+                &raw_item.raw_text,
+                &raw_item.xml_variants,
+            );
+            summary.item_type = "Jewel".to_string();
+            target_jewels.insert(node_id.clone(), summary);
+        }
+    }
+    if let Some(extra_jewels) = item_set_jewels_by_set.get(&resolved_item_set_id) {
+        for (node_id, summary) in extra_jewels {
+            target_jewels
+                .entry(node_id.clone())
+                .or_insert_with(|| summary.clone());
+        }
+    }
+
+    let notes = clean_pob_notes(&notes_buf);
+
+    Ok(ParsedTargetBundle {
+        level,
+        class_name,
+        ascend_class_name,
+        tree_version,
+        spec_title,
+        nodes,
+        passive_weapon_sets,
+        attribute_overrides,
+        active_spec_index,
+        specs,
+        skills: active_skills,
+        active_skill_set_id: resolved_skill_set_id,
+        skill_sets,
+        active_item_set_id: resolved_item_set_id,
+        item_sets,
+        target_items,
+        target_anoint,
+        target_jewels,
+        all_jewels_by_item_id,
+        item_count: items_by_id.len(),
+        notes,
+    })
+}
+
+/// Fast (<2ms), pure-Rust synchronous extractor for Target Build intelligence from ANY PoB2 share code
+/// or raw `<PathOfBuilding2>` XML (zero Lua mutation!). Used by `.guide.json` packs with `pobShareCode`
+/// and by `quick-xml-fallback` parity.
+pub fn extract_target_bundle_from_share_code_sync(raw_code: &str) -> Value {
+    let Some(xml_text) = decompress_share_code_to_xml(raw_code) else {
+        return Value::Null;
+    };
+    let Ok(bundle) = extract_target_bundle_from_pob_xml(&xml_text) else {
+        return Value::Null;
+    };
+    let specs_json: Vec<Value> = bundle.specs.iter().map(spec_stage_to_json).collect();
+    let mut out = json!({
+        "ok": true,
+        "level": bundle.level,
+        "className": bundle.class_name,
+        "ascendClassName": bundle.ascend_class_name,
+        "treeVersion": bundle.tree_version,
+        "specTitle": bundle.spec_title,
+        "nodes": bundle.nodes,
+        "nodeCount": bundle.nodes.len(),
+        "passiveWeaponSets": bundle.passive_weapon_sets,
+        "attributeOverrides": bundle.attribute_overrides,
+        "activeSpecIndex": bundle.active_spec_index,
+        "specs": specs_json,
+        "skills": bundle.skills,
+        "activeSkillSetId": bundle.active_skill_set_id,
+        "skillSets": bundle.skill_sets,
+        "activeItemSetId": bundle.active_item_set_id,
+        "itemSets": bundle.item_sets,
+        "targetItems": bundle.target_items,
+        "targetAnoint": bundle.target_anoint,
+        "targetJewels": bundle.target_jewels,
+        "itemCount": bundle.item_count,
+        "notes": bundle.notes,
+    });
+    if !bundle.all_jewels_by_item_id.is_empty() {
+        if let Some(obj) = out.as_object_mut() {
+            obj.insert(
+                "allJewelsByItemId".to_string(),
+                json!(bundle.all_jewels_by_item_id),
+            );
+        }
+    }
+    out
+}
+
+/// Synchronously extracts passive node IDs from a PoB2 share code or raw `<PathOfBuilding2>` XML.
+/// Used as a safe fallback when a community `.guide.json` provides `pobShareCode` without explicit `tree.passives`.
+pub fn extract_nodes_from_share_code_sync(raw_code: &str) -> Vec<String> {
+    let Some(xml_text) = decompress_share_code_to_xml(raw_code) else {
+        return Vec::new();
+    };
+    extract_target_bundle_from_pob_xml(&xml_text)
+        .map(|b| b.nodes)
         .unwrap_or_default()
 }
 
@@ -1348,281 +2744,12 @@ pub fn is_trivial_default_attack_name(name: &str) -> bool {
 }
 
 /// Synchronously extracts structured target skill groups + support gems from raw `<PathOfBuilding2>` XML.
-/// Respects `<Skills activeSkillSet="...">`, `<Build mainSocketGroup="...">`, and `<Skill set1/set2>`.
+/// Respects `<Skills activeSkillSet="...">`, `<Build mainSocketGroup="...">`, `<Skill set1/set2/set3>`,
+/// and preserves gem `count`, `skillMinion`, and `skillMinionSkill`.
 pub fn extract_skills_from_pob_xml(xml_text: &str) -> Vec<crate::pob_engine::PobImportedSkillGroup> {
-    use crate::pob_engine::{PobImportedGem, PobImportedSkillGroup};
-
-    let mut reader = Reader::from_str(xml_text);
-    reader.config_mut().trim_text(true);
-
-    struct RawSkill {
-        label: String,
-        enabled: bool,
-        include_in_full_dps: bool,
-        weapon_set: u32,
-        gems: Vec<PobImportedGem>,
-    }
-
-    let mut root_seen = false;
-    let mut main_socket_group: usize = 1;
-    let mut in_skills = false;
-    let mut active_skill_set_id = String::from("1");
-    let mut current_skill_set_id: Option<String> = None;
-    let mut skill_sets: Vec<(String, Vec<RawSkill>)> = Vec::new();
-    let mut direct_skills: Vec<RawSkill> = Vec::new();
-    let mut cur_skill: Option<RawSkill> = None;
-    let mut buf = Vec::new();
-
-    let push_cur_skill = |cur_skill: &mut Option<RawSkill>,
-                          current_skill_set_id: &Option<String>,
-                          skill_sets: &mut Vec<(String, Vec<RawSkill>)>,
-                          direct_skills: &mut Vec<RawSkill>| {
-        if let Some(sk) = cur_skill.take() {
-            if current_skill_set_id.is_some() {
-                if let Some((_, list)) = skill_sets.last_mut() {
-                    list.push(sk);
-                }
-            } else {
-                direct_skills.push(sk);
-            }
-        }
-    };
-
-    loop {
-        buf.clear();
-        match reader.read_event_into(&mut buf) {
-            Ok(Event::Start(ref e)) => {
-                let name = e.name();
-                if !root_seen {
-                    root_seen = true;
-                    if name.as_ref() != b"PathOfBuilding2" {
-                        return Vec::new();
-                    }
-                    continue;
-                }
-                match name.as_ref() {
-                    b"Build" => {
-                        for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"mainSocketGroup" {
-                                if let Ok(v) = attr.unescape_value() {
-                                    if let Ok(n) = v.trim().parse::<usize>() {
-                                        if n >= 1 {
-                                            main_socket_group = n;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    b"Skills" => {
-                        in_skills = true;
-                        for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"activeSkillSet" {
-                                if let Ok(v) = attr.unescape_value() {
-                                    let t = v.trim();
-                                    if !t.is_empty() {
-                                        active_skill_set_id = t.to_string();
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    b"SkillSet" if in_skills => {
-                        let mut sid = (skill_sets.len() + 1).to_string();
-                        for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"id" {
-                                if let Ok(v) = attr.unescape_value() {
-                                    let t = v.trim();
-                                    if !t.is_empty() {
-                                        sid = t.to_string();
-                                    }
-                                }
-                            }
-                        }
-                        current_skill_set_id = Some(sid.clone());
-                        skill_sets.push((sid, Vec::new()));
-                    }
-                    b"Skill" if in_skills => {
-                        let mut label = String::new();
-                        let mut enabled = true;
-                        let mut include_in_full_dps = false;
-                        let mut set1 = true;
-                        let mut set2 = true;
-                        for attr in e.attributes().flatten() {
-                            let k = attr.key.as_ref();
-                            let v = attr.unescape_value().unwrap_or_default();
-                            match k {
-                                b"label" => label = v.trim().to_string(),
-                                b"enabled" => enabled = v.trim() != "false",
-                                b"includeInFullDPS" => include_in_full_dps = v.trim() == "true",
-                                b"set1" => set1 = v.trim() != "false",
-                                b"set2" => set2 = v.trim() != "false",
-                                _ => {}
-                            }
-                        }
-                        let weapon_set = if set1 && !set2 {
-                            1
-                        } else if !set1 && set2 {
-                            2
-                        } else {
-                            0
-                        };
-                        cur_skill = Some(RawSkill {
-                            label,
-                            enabled,
-                            include_in_full_dps,
-                            weapon_set,
-                            gems: Vec::new(),
-                        });
-                    }
-                    b"Gem" if in_skills && cur_skill.is_some() => {
-                        let mut nm = String::new();
-                        let mut level: u32 = 1;
-                        let mut quality: u32 = 0;
-                        let mut enabled = true;
-                        for attr in e.attributes().flatten() {
-                            let k = attr.key.as_ref();
-                            let v = attr.unescape_value().unwrap_or_default();
-                            match k {
-                                b"nameSpec" => nm = v.trim().to_string(),
-                                b"level" => level = v.trim().parse::<u32>().unwrap_or(1),
-                                b"quality" => quality = v.trim().parse::<u32>().unwrap_or(0),
-                                b"enabled" => enabled = v.trim() != "false",
-                                _ => {}
-                            }
-                        }
-                        if !nm.is_empty() {
-                            if let Some(ref mut sk) = cur_skill {
-                                sk.gems.push(PobImportedGem {
-                                    name: nm,
-                                    level,
-                                    quality,
-                                    enabled,
-                                });
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::Empty(ref e)) => {
-                let name = e.name();
-                if !root_seen {
-                    root_seen = true;
-                    if name.as_ref() != b"PathOfBuilding2" {
-                        return Vec::new();
-                    }
-                    continue;
-                }
-                match name.as_ref() {
-                    b"Build" => {
-                        for attr in e.attributes().flatten() {
-                            if attr.key.as_ref() == b"mainSocketGroup" {
-                                if let Ok(v) = attr.unescape_value() {
-                                    if let Ok(n) = v.trim().parse::<usize>() {
-                                        if n >= 1 {
-                                            main_socket_group = n;
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    b"Gem" if in_skills && cur_skill.is_some() => {
-                        let mut nm = String::new();
-                        let mut level: u32 = 1;
-                        let mut quality: u32 = 0;
-                        let mut enabled = true;
-                        for attr in e.attributes().flatten() {
-                            let k = attr.key.as_ref();
-                            let v = attr.unescape_value().unwrap_or_default();
-                            match k {
-                                b"nameSpec" => nm = v.trim().to_string(),
-                                b"level" => level = v.trim().parse::<u32>().unwrap_or(1),
-                                b"quality" => quality = v.trim().parse::<u32>().unwrap_or(0),
-                                b"enabled" => enabled = v.trim() != "false",
-                                _ => {}
-                            }
-                        }
-                        if !nm.is_empty() {
-                            if let Some(ref mut sk) = cur_skill {
-                                sk.gems.push(PobImportedGem {
-                                    name: nm,
-                                    level,
-                                    quality,
-                                    enabled,
-                                });
-                            }
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Ok(Event::End(ref e)) => match e.name().as_ref() {
-                b"Skill" if in_skills => {
-                    push_cur_skill(
-                        &mut cur_skill,
-                        &current_skill_set_id,
-                        &mut skill_sets,
-                        &mut direct_skills,
-                    );
-                }
-                b"SkillSet" if in_skills => {
-                    push_cur_skill(
-                        &mut cur_skill,
-                        &current_skill_set_id,
-                        &mut skill_sets,
-                        &mut direct_skills,
-                    );
-                    current_skill_set_id = None;
-                }
-                b"Skills" => {
-                    push_cur_skill(
-                        &mut cur_skill,
-                        &current_skill_set_id,
-                        &mut skill_sets,
-                        &mut direct_skills,
-                    );
-                    current_skill_set_id = None;
-                    in_skills = false;
-                }
-                _ => {}
-            },
-            Ok(Event::Eof) | Err(_) => break,
-            _ => {}
-        }
-    }
-
-    let chosen_skills: Vec<RawSkill> = if !skill_sets.is_empty() {
-        skill_sets
-            .iter()
-            .position(|(id, _)| id == &active_skill_set_id)
-            .map(|idx| skill_sets.swap_remove(idx).1)
-            .unwrap_or_else(|| skill_sets.into_iter().next().map(|(_, v)| v).unwrap_or_default())
-    } else {
-        direct_skills
-    };
-
-    let mut out = Vec::new();
-    for (raw_i, sk) in chosen_skills.into_iter().enumerate() {
-        if sk.gems.is_empty() {
-            continue;
-        }
-        if sk.gems.len() == 1 && is_trivial_default_attack_name(&sk.gems[0].name) {
-            continue;
-        }
-        out.push(PobImportedSkillGroup {
-            index: (out.len() + 1) as u32,
-            label: sk.label,
-            enabled: sk.enabled,
-            is_main: (raw_i + 1) == main_socket_group,
-            is_boss: false,
-            include_in_full_dps: sk.include_in_full_dps,
-            weapon_set: sk.weapon_set,
-            gems: sk.gems,
-        });
-    }
-    out
+    extract_target_bundle_from_pob_xml(xml_text)
+        .map(|b| b.skills)
+        .unwrap_or_default()
 }
 
 /// Synchronously extracts structured target skill groups + support gems from a PoB2 share code or XML.
@@ -1630,40 +2757,8 @@ pub fn extract_skills_from_pob_xml(xml_text: &str) -> Vec<crate::pob_engine::Pob
 pub fn extract_skills_from_share_code_sync(
     raw_code: &str,
 ) -> Vec<crate::pob_engine::PobImportedSkillGroup> {
-    let s = clean_input(raw_code);
-    if s.is_empty() {
+    let Some(xml_text) = decompress_share_code_to_xml(raw_code) else {
         return Vec::new();
-    }
-    let xml_text = if s.starts_with('<') {
-        if s.len() > MAX_DECOMPRESS_BYTES {
-            return Vec::new();
-        }
-        s.to_string()
-    } else {
-        let compact: String = s.chars().filter(|c| !c.is_whitespace()).collect();
-        let Ok(raw_bytes) = decode_base64_flex(&compact) else {
-            return Vec::new();
-        };
-        if raw_bytes.len() < 4 {
-            return Vec::new();
-        }
-        match bounded_decompress_to_string(ZlibDecoder::new(&raw_bytes[..])) {
-            Ok(out) if !out.is_empty() => out,
-            _ => {
-                let offset = if raw_bytes.len() > 2
-                    && (raw_bytes[0] & 0x0F) == 8
-                    && (((raw_bytes[0] as usize) * 256 + (raw_bytes[1] as usize)) % 31) == 0
-                {
-                    2
-                } else {
-                    0
-                };
-                match bounded_decompress_to_string(DeflateDecoder::new(&raw_bytes[offset..])) {
-                    Ok(out) if !out.is_empty() => out,
-                    _ => return Vec::new(),
-                }
-            }
-        }
     };
     extract_skills_from_pob_xml(&xml_text)
 }
@@ -2003,5 +3098,232 @@ mod tests {
         assert_eq!(skills[1].gems[0].quality, 20);
         assert_eq!(skills[1].gems.len(), 6);
         assert_eq!(skills[1].gems[5].name, "Ballistics");
+    }
+
+    #[test]
+    fn extracts_full_target_bundle_multi_stage_items_jewels_gems_and_notes() {
+        let sample_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="92" className="Witch" ascendClassName="Infernalist" mainSocketGroup="2" />
+    <Tree activeSpec="2">
+        <Spec title="Act 1-3 Leveling" treeVersion="1_0" nodes="101,102,103">
+            <Sockets>
+                <Socket nodeId="10101" itemId="10" />
+            </Sockets>
+        </Spec>
+        <Spec title="Endgame Minions" treeVersion="1_0" nodes="201,202,203,26725">
+            <WeaponSet1 nodes="202" />
+            <WeaponSet2 nodes="203" />
+            <AttributeOverride strNodes="201" intNodes="202" />
+            <Sockets>
+                <Socket nodeId="26725" itemId="11" />
+                <Socket nodeId="99999" itemId="0" />
+            </Sockets>
+            <Notes>
+                <Note nodeId="201">Per-node tree comment MUST NOT pollute build Notes</Note>
+            </Notes>
+        </Spec>
+    </Tree>
+    <Skills activeSkillSet="2">
+        <SkillSet id="1" title="Leveling">
+            <Skill enabled="true" label="Early Contagion" set1="true" set2="true">
+                <Gem nameSpec="Contagion" level="6" quality="0" enabled="true" count="1" />
+            </Skill>
+        </SkillSet>
+        <SkillSet id="2" title="Endgame">
+            <Skill enabled="true" label="" set1="true" set2="false">
+                <Gem nameSpec="Default Attack" level="1" quality="0" enabled="true" />
+            </Skill>
+            <Skill enabled="true" label="Vaal Guards" includeInFullDPS="true" set1="true" set2="true">
+                <Gem nameSpec="Spectre: Vaal Guard" level="20" quality="20" enabled="true" count="7" skillMinion="VaalGuard" skillMinionSkill="2" />
+                <Gem nameSpec="Feeding Frenzy II" level="1" quality="0" enabled="true" />
+            </Skill>
+        </SkillSet>
+    </Skills>
+    <Items activeItemSet="2">
+        <Item id="1">
+Rarity: RARE
+Starter Amulet
+Amber Amulet
+Unique ID: deadbeef01
+Item Level: 40
+Implicits: 1
++12 to Strength
++35 to maximum Life
+        </Item>
+        <Item id="2">
+Rarity: UNIQUE
+Astramentis
+Stellar Amulet
+Unique ID: deadbeef02
+Item Level: 84
+Quality: 20
+Variant: Pre 0.2
+Variant: Current
+Selected Variant: 2
+Implicits: 2
+{enchant}Allocates Warlord Leader
+{tags:attribute}+7 to all Attributes
+{variant:1}{tags:attribute}+120 to all Attributes
+{variant:2}{tags:attribute}+98 to all Attributes
+-4 Physical Damage taken from Attack Hits
+Corrupted
+        </Item>
+        <Item id="3">
+Rarity: RARE
+Storm Sovereign
+Bombard Crossbow
+Unique ID: deadbeef03
+Crafted: true
+Prefix: LocalIncreasedPhysicalDamagePercent5
+Item Level: 82
+Quality: 20
+Sockets: S S
+Rune: Greater Iron Rune
+Rune: Greater Iron Rune
+Implicits: 2
+{rune}25% increased Physical Damage
+{rune}25% increased Physical Damage
+{tags:damage,physical,attack}155% increased Physical Damage
+{tags:gem}+5 to Level of all Projectile Skills
+        </Item>
+        <Item id="10">
+Rarity: RARE
+Leveling Eye
+Ruby
+Unique ID: deadbeef10
+Item Level: 45
+Implicits: 0
+{tags:elemental,fire,resistance}+12% to Fire Resistance
+        </Item>
+        <Item id="11">
+Rarity: RARE
+Commanding Prism
+Sapphire
+Unique ID: deadbeef11
+Item Level: 82
+Implicits: 0
+{tags:minion,damage}Minions deal 15% increased Damage
+{tags:life}Minions have 14% increased maximum Life
+        </Item>
+        <ItemSet id="1" title="Budget">
+            <Slot name="Amulet" itemId="1" />
+        </ItemSet>
+        <ItemSet id="2" title="Endgame Gear">
+            <Slot name="Amulet" itemId="2" />
+            <Slot name="Weapon 1" itemId="3" />
+            <Slot name="Helmet" itemId="0" />
+        </ItemSet>
+    </Items>
+    <Notes>^xFF9900Endgame Plan:
+^7Swap to ^1Vaal Guards^7 once you hit 300 Spirit &amp; allocate ^x34D399Warlord Leader^7.</Notes>
+</PathOfBuilding2>"#;
+
+        let code = make_share_code(sample_xml, Compression::default());
+        let bundle = extract_target_bundle_from_share_code_sync(&code);
+        assert_eq!(bundle["ok"], true);
+        assert_eq!(bundle["level"], 92);
+        assert_eq!(bundle["className"], "Witch");
+        assert_eq!(bundle["ascendClassName"], "Infernalist");
+
+        // Multi-Spec verification
+        assert_eq!(bundle["activeSpecIndex"], 2);
+        assert_eq!(bundle["specTitle"], "Endgame Minions");
+        assert_eq!(bundle["specs"].as_array().unwrap().len(), 2);
+        assert_eq!(bundle["nodes"], json!(["201", "202", "203", "26725"]));
+        assert_eq!(bundle["specs"][1]["nodes"], json!(["201", "202", "203", "26725"]));
+        assert_eq!(bundle["specs"][1]["passiveNodeIds"], json!([201, 202, 203, 26725]));
+        assert_eq!(bundle["passiveWeaponSets"]["202"], 1);
+        assert_eq!(bundle["passiveWeaponSets"]["203"], 2);
+        assert_eq!(bundle["attributeOverrides"]["201"], "Strength");
+        assert_eq!(bundle["attributeOverrides"]["202"], "Intelligence");
+        assert_eq!(bundle["specs"][0]["jewelSocketItems"]["10101"], 10);
+        assert_eq!(bundle["specs"][1]["jewelSocketItems"]["26725"], 11);
+
+        // Multi-SkillSet + count/skillMinion/skillMinionSkill verification
+        assert_eq!(bundle["activeSkillSetId"], "2");
+        assert_eq!(bundle["skillSets"].as_array().unwrap().len(), 2);
+        assert_eq!(bundle["skillSets"][0]["title"], "Leveling");
+        assert_eq!(bundle["skillSets"][1]["title"], "Endgame");
+        let active_skills = bundle["skills"].as_array().unwrap();
+        assert_eq!(active_skills.len(), 1, "Trivial Default Attack must be skipped");
+        assert_eq!(active_skills[0]["isMain"], true);
+        let spectre = &active_skills[0]["gems"][0];
+        assert_eq!(spectre["name"], "Spectre: Vaal Guard");
+        assert_eq!(spectre["count"], 7);
+        assert_eq!(spectre["skillMinion"], "VaalGuard");
+        assert_eq!(spectre["skillMinionSkill"], 2);
+
+        // Multi-ItemSet + Amulet Anoint + Variant resolution + Runes + Clean raw/keyMods
+        assert_eq!(bundle["activeItemSetId"], "2");
+        assert_eq!(bundle["itemSets"].as_array().unwrap().len(), 2);
+        assert_eq!(bundle["itemSets"][0]["title"], "Budget");
+        assert_eq!(bundle["itemSets"][1]["title"], "Endgame Gear");
+        assert_eq!(bundle["targetAnoint"], "Warlord Leader");
+        assert_eq!(bundle["itemSets"][1]["anoint"], "Warlord Leader");
+
+        let target_items = bundle["targetItems"].as_array().unwrap();
+        assert_eq!(target_items.len(), 2, "Expected Weapon 1 + Amulet (empty Helmet itemId=0 skipped)");
+        let xbow = target_items.iter().find(|it| it["slotName"] == "Weapon 1").unwrap();
+        assert_eq!(xbow["title"], "Storm Sovereign");
+        assert_eq!(xbow["baseName"], "Bombard Crossbow");
+        assert_eq!(xbow["rarity"], "Rare");
+        assert_eq!(xbow["runes"], json!(["Greater Iron Rune", "Greater Iron Rune"]));
+        let xbow_mods = xbow["keyMods"].as_array().unwrap();
+        assert!(xbow_mods.iter().any(|m| m == "155% increased Physical Damage"));
+        assert!(xbow_mods.iter().any(|m| m == "+5 to Level of all Projectile Skills"));
+        assert!(!xbow["raw"].as_str().unwrap().contains("Unique ID:"));
+        assert!(!xbow["raw"].as_str().unwrap().contains("Crafted: true"));
+        assert!(!xbow["raw"].as_str().unwrap().contains("{tags:"));
+
+        let amulet = target_items.iter().find(|it| it["slotName"] == "Amulet").unwrap();
+        assert_eq!(amulet["title"], "Astramentis");
+        assert_eq!(amulet["anoint"], "Warlord Leader");
+        let amu_mods = amulet["keyMods"].as_array().unwrap();
+        assert!(amu_mods.iter().any(|m| m == "+98 to all Attributes"), "Selected Variant 2 must be kept");
+        assert!(!amu_mods.iter().any(|m| m == "+120 to all Attributes"), "Non-selected Variant 1 must be stripped");
+        assert!(!amulet["raw"].as_str().unwrap().contains("Selected Variant:"));
+        assert!(!amulet["raw"].as_str().unwrap().contains("+120 to all Attributes"));
+        assert!(amulet["raw"].as_str().unwrap().contains("Allocates Warlord Leader (enchant)"));
+        assert!(amulet["raw"].as_str().unwrap().contains("Corrupted"));
+
+        // <Sockets> Jewels verification
+        let jewel = &bundle["targetJewels"]["26725"];
+        assert_eq!(jewel["title"], "Commanding Prism");
+        assert_eq!(jewel["itemType"], "Jewel");
+        assert_eq!(jewel["slotName"], "Jewel 26725");
+        assert!(jewel["keyMods"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|m| m == "Minions deal 15% increased Damage"));
+        assert!(bundle["allJewelsByItemId"]["10"].is_object());
+        assert!(bundle["allJewelsByItemId"]["11"].is_object());
+
+        // <Notes> PoB color code stripping, entity unescaping, and <Tree><Spec><Notes> isolation
+        assert_eq!(
+            bundle["notes"],
+            "Endgame Plan:\nSwap to Vaal Guards once you hit 300 Spirit & allocate Warlord Leader."
+        );
+        assert!(
+            !bundle["notes"]
+                .as_str()
+                .unwrap()
+                .contains("Per-node tree comment"),
+            "<Tree><Spec><Notes> must NEVER leak into top-level build Notes"
+        );
+
+        // Multi-byte UTF-8 mod line starting near byte 10 must NEVER panic in Anoint check
+        let utf8_item = parse_pob_item_to_summary(
+            "Amulet",
+            "Rarity: Rare\nUTF8 Test\nAmber Amulet\n--------\n+10% — multi-byte em-dash at byte 7\nAllocates Overzealous (enchant)",
+            &[],
+        );
+        assert_eq!(utf8_item.anoint.as_deref(), Some("Overzealous"));
+
+        // Verify 32 KiB Notes cap on UTF-8 boundary
+        let giant_note = format!("^x123456{}", "A".repeat(40_000));
+        let cleaned_giant = clean_pob_notes(&giant_note);
+        assert_eq!(cleaned_giant.len(), MAX_NOTES_BYTES);
     }
 }
