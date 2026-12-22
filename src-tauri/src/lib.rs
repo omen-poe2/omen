@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, WindowEvent};
+use tauri::{AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WindowEvent};
 use tower::ServiceExt;
 
 struct ManagedRuntime(SharedRuntime);
@@ -95,10 +95,66 @@ async fn install_app_update(
         }));
     };
     let next_ver = update.version.clone();
+    let _ = app.emit(
+        "omen-update-progress",
+        json!({
+            "phase": "downloading",
+            "version": next_ver,
+            "downloaded": 0u64,
+            "total": serde_json::Value::Null,
+            "pct": 0u8,
+        }),
+    );
+    let app_prog = app.clone();
+    let ver_prog = next_ver.clone();
+    let app_inst = app.clone();
+    let ver_inst = next_ver.clone();
+    let mut downloaded_bytes: u64 = 0;
+    let mut last_emitted_bytes: u64 = 0;
     update
-        .download_and_install(|_chunk, _total| {}, || {})
+        .download_and_install(
+            move |chunk_len, content_len| {
+                downloaded_bytes = downloaded_bytes.saturating_add(chunk_len as u64);
+                let total_opt = content_len;
+                let pct = total_opt
+                    .filter(|&t| t > 0)
+                    .map(|t| ((downloaded_bytes.saturating_mul(100)) / t).min(100) as u8);
+                let finished = total_opt.map(|t| downloaded_bytes >= t).unwrap_or(false);
+                if finished || downloaded_bytes.saturating_sub(last_emitted_bytes) >= 48 * 1024 {
+                    last_emitted_bytes = downloaded_bytes;
+                    let _ = app_prog.emit(
+                        "omen-update-progress",
+                        json!({
+                            "phase": "downloading",
+                            "version": ver_prog,
+                            "downloaded": downloaded_bytes,
+                            "total": total_opt,
+                            "pct": pct,
+                        }),
+                    );
+                }
+            },
+            move || {
+                let _ = app_inst.emit(
+                    "omen-update-progress",
+                    json!({
+                        "phase": "installing",
+                        "version": ver_inst,
+                        "pct": 100u8,
+                    }),
+                );
+            },
+        )
         .await
         .map_err(|e| e.to_string())?;
+    let _ = app.emit(
+        "omen-update-progress",
+        json!({
+            "phase": "restarting",
+            "version": next_ver,
+            "pct": 100u8,
+        }),
+    );
     rt_arc.pob_engine.shutdown();
     rt_arc.save_session_ledger();
     rt_arc.save_live_state(true);

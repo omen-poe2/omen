@@ -5056,13 +5056,18 @@
   let marketScanError = "";
   let marketScanLastSig = "";
   let marketScanSeq = 0;
-  // v7.0 Signed Desktop App Auto-Updater (Tauri v2 Ed25519 + GitHub Releases)
+  // v7.1 Signed Desktop App Auto-Updater (Tauri v2 Ed25519 + GitHub Releases)
   const OMEN_RELEASES_URL = "https://github.com/omen-poe2/omen/releases/latest";
   let appUpdateInfo = null;
   let appUpdateBusy = false;
   let appUpdateInstalling = false;
   let appUpdateCheckedAt = "";
+  let appUpdateLastCheckedMs = 0;
   let appUpdateError = "";
+  let appUpdateDismissedVer = "";
+  let appUpdateNotifiedVer = "";
+  let appUpdateShowNotes = false;
+  let appUpdateProgress = null;
   // v5.2 Pass 2/4: 1-Click PoB2 Runtime & Trade 2 Data Updater state
   let pobUpdateStatus = null;
   let pobUpdateBusy = false;
@@ -6487,10 +6492,127 @@
 
   function syncToolsUpdateDot() {
     const updDot = document.getElementById("toolsUpdateDot");
-    if (!updDot) return;
     const hasPobUpd = Boolean(pobUpdateStatus && pobUpdateStatus.remote && pobUpdateStatus.remote.updateAvailable);
-    const hasAppUpd = Boolean(appUpdateInfo && appUpdateInfo.available);
-    updDot.style.display = (hasPobUpd || hasAppUpd) ? "block" : "none";
+    const hasAppUpd = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
+    if (updDot) updDot.style.display = (hasPobUpd || hasAppUpd) ? "block" : "none";
+    renderAppUpdateBanner();
+  }
+
+  function formatUpdateProgressText() {
+    const p = appUpdateProgress;
+    const ver = (p && p.version) || (appUpdateInfo && appUpdateInfo.version) || "";
+    const verTag = ver ? `v${ver}` : "update";
+    if (!p) return `Downloading signed ${verTag}…`;
+    if (p.phase === "restarting") return `Installed ${verTag} — restarting Omen…`;
+    if (p.phase === "installing") return `Verifying Ed25519 signature & installing ${verTag}…`;
+    const dlMb = p.downloaded ? (Number(p.downloaded) / (1024 * 1024)).toFixed(1) : "0.0";
+    if (p.total && Number(p.total) > 0) {
+      const totMb = (Number(p.total) / (1024 * 1024)).toFixed(1);
+      const pct = Math.max(0, Math.min(100, Number(p.pct || 0)));
+      return `Downloading ${verTag} — ${pct}% (${dlMb} / ${totMb} MB)…`;
+    }
+    return `Downloading ${verTag} (${dlMb} MB)…`;
+  }
+
+  function renderAppUpdateBanner() {
+    const banner = document.getElementById("appUpdateBanner");
+    const hdrBtn = document.getElementById("headerUpdateBtn");
+    const hdrLbl = document.getElementById("headerUpdateLabel");
+    const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
+    const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.1";
+
+    if (hdrBtn) {
+      if (hasUpdate || appUpdateInstalling) {
+        hdrBtn.style.display = "inline-flex";
+        hdrBtn.classList.toggle("installing", appUpdateInstalling);
+        if (hdrLbl) {
+          hdrLbl.textContent = appUpdateInstalling
+            ? "Updating…"
+            : `Update v${nextVer}`;
+        }
+        hdrBtn.onclick = () => {
+          if (appUpdateInstalling) return;
+          if (appUpdateDismissedVer === nextVer) {
+            appUpdateDismissedVer = "";
+          } else {
+            appUpdateShowNotes = !appUpdateShowNotes;
+          }
+          renderAppUpdateBanner();
+        };
+      } else {
+        hdrBtn.style.display = "none";
+      }
+    }
+
+    if (!banner) return;
+    const showBanner = appUpdateInstalling || (hasUpdate && appUpdateDismissedVer !== nextVer);
+    if (!showBanner) {
+      banner.style.display = "none";
+      banner.innerHTML = "";
+      return;
+    }
+
+    banner.style.display = "block";
+    if (appUpdateInstalling) {
+      const pct = (appUpdateProgress && typeof appUpdateProgress.pct === "number")
+        ? Math.max(4, Math.min(100, appUpdateProgress.pct))
+        : 12;
+      banner.innerHTML = `
+        <div class="app-update-inner">
+          <div class="app-update-left">
+            <span class="pill pill-amber pill-xs">Updating</span>
+            <span class="app-update-msg">${escHtml(formatUpdateProgressText())}</span>
+          </div>
+          <div class="app-update-progress-wrap" aria-label="Update download progress">
+            <div class="app-update-progress-track">
+              <div class="app-update-progress-fill" style="width:${pct}%;"></div>
+            </div>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const rawNotes = String((appUpdateInfo && appUpdateInfo.body) || "").trim();
+    const firstLine = rawNotes
+      ? rawNotes.split(/\r?\n/).map(s => s.trim()).find(Boolean) || ""
+      : "";
+    const shortNote = firstLine.length > 135 ? `${firstLine.slice(0, 132)}…` : firstLine;
+    const errLine = appUpdateError
+      ? `<div class="app-update-err">${ico("warn")} ${escHtml(appUpdateError)}</div>`
+      : "";
+    const notesBlock = (appUpdateShowNotes && rawNotes)
+      ? `<div class="app-update-notes-box">${escHtml(rawNotes.slice(0, 900))}</div>`
+      : "";
+
+    banner.innerHTML = `
+      <div class="app-update-inner">
+        <div class="app-update-left">
+          <span class="pill pill-brass pill-xs">Update Ready</span>
+          <span class="app-update-msg">
+            <b>Omen v${escHtml(nextVer)}</b> is available <span class="dim num">(current v${escHtml(curVer)})</span>${shortNote ? ` — <span class="app-update-preview">${escHtml(shortNote)}</span>` : ""}
+          </span>
+        </div>
+        <div class="app-update-actions">
+          <button id="bannerInstallUpdateBtn" class="btn btn-sm btn-brass" type="button">${ico("arrowUp")} Update &amp; Restart</button>
+          ${rawNotes ? `<button id="bannerNotesToggleBtn" class="btn btn-sm btn-ghost" type="button">${appUpdateShowNotes ? "Hide Notes" : "What's New"}</button>` : ""}
+          ${appUpdateError ? `<button id="bannerReleasesBtn" class="btn btn-sm btn-ghost" type="button">Download Installer ↗</button>` : ""}
+          <button id="bannerDismissUpdateBtn" class="btn btn-sm btn-ghost" type="button" title="Hide banner for now — Update button stays in the top bar">Later</button>
+        </div>
+      </div>
+      ${errLine}
+      ${notesBlock}
+    `;
+
+    const instBtn = document.getElementById("bannerInstallUpdateBtn");
+    if (instBtn) instBtn.onclick = () => installAppUpdate();
+    const notesBtn = document.getElementById("bannerNotesToggleBtn");
+    if (notesBtn) notesBtn.onclick = () => { appUpdateShowNotes = !appUpdateShowNotes; renderAppUpdateBanner(); };
+    const relBtn = document.getElementById("bannerReleasesBtn");
+    if (relBtn) relBtn.onclick = () => openExternalUrl(OMEN_RELEASES_URL);
+    const disBtn = document.getElementById("bannerDismissUpdateBtn");
+    if (disBtn) disBtn.onclick = () => { appUpdateDismissedVer = nextVer; renderAppUpdateBanner(); };
   }
 
   async function checkAppUpdate(silent = false) {
@@ -6500,6 +6622,7 @@
       return;
     }
     appUpdateBusy = true;
+    appUpdateLastCheckedMs = Date.now();
     if (!silent) appUpdateError = "";
     renderAppUpdaterCard();
     try {
@@ -6508,13 +6631,23 @@
       if (res && res.ok) {
         appUpdateInfo = res;
         appUpdateError = "";
-        if (res.available && !silent) {
-          showToast(`Omen v${res.version} is ready to install!`);
+        if (res.available && res.version) {
+          const isFirstNotice = appUpdateNotifiedVer !== String(res.version);
+          if (isFirstNotice) {
+            appUpdateNotifiedVer = String(res.version);
+            if (appUpdateDismissedVer && appUpdateDismissedVer !== String(res.version)) {
+              appUpdateDismissedVer = "";
+            }
+            showToast(`Omen v${res.version} is ready — click Update & Restart in the top bar!`);
+          } else if (!silent) {
+            appUpdateDismissedVer = "";
+            showToast(`Omen v${res.version} is ready to install!`);
+          }
         } else if (!res.available && !silent) {
-          showToast(`Omen v${res.currentVersion || "7.1.0"} is up to date.`);
+          showToast(`Omen v${res.currentVersion || "7.1.1"} is up to date.`);
         }
       } else {
-        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.0" };
+        appUpdateInfo = res || { ok: false, available: false, currentVersion: "7.1.1" };
         const rawErr = String((res && res.error) || "Update manifest unavailable");
         appUpdateError = silent ? "" : rawErr;
       }
@@ -6532,21 +6665,36 @@
     if (!inv || appUpdateInstalling) return;
     appUpdateInstalling = true;
     appUpdateError = "";
+    appUpdateProgress = {
+      phase: "downloading",
+      version: (appUpdateInfo && appUpdateInfo.version) || "",
+      downloaded: 0,
+      total: null,
+      pct: 5
+    };
     renderAppUpdaterCard();
+    renderAppUpdateBanner();
     try {
       const res = await inv("install_app_update");
       if (res && res.installed) {
+        appUpdateProgress = { phase: "restarting", version: res.version, pct: 100 };
+        renderAppUpdaterCard();
+        renderAppUpdateBanner();
         showToast(`Installing Omen v${res.version} — restarting…`);
       } else {
         showToast((res && res.message) || "Omen is already up to date.");
         appUpdateInstalling = false;
+        appUpdateProgress = null;
         renderAppUpdaterCard();
+        renderAppUpdateBanner();
       }
     } catch (e) {
       appUpdateInstalling = false;
-      appUpdateError = String(e || "Auto-update install failed — use GitHub Releases link below.");
-      showToast("App update failed — see Diagnostics for details.");
+      appUpdateProgress = null;
+      appUpdateError = String(e || "Auto-update install failed — use Download Installer link.");
+      showToast("App update failed — click Download Installer or check Tools.");
       renderAppUpdaterCard();
+      renderAppUpdateBanner();
     }
   }
 
@@ -6554,7 +6702,7 @@
     const card = document.getElementById("appUpdaterCard");
     if (!card) return;
     const inv = getTauriInvoke();
-    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.0";
+    const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "7.1.1";
     const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
     const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -6581,7 +6729,7 @@
 
     let statusHtml = "";
     if (appUpdateInstalling) {
-      statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} Downloading signed update &amp; restarting Omen…</div>`;
+      statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} ${escHtml(formatUpdateProgressText())}</div>`;
     } else if (appUpdateBusy) {
       statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ico("clock")} Checking GitHub Releases for signed updates…</div>`;
     } else if (hasUpdate) {
@@ -15135,6 +15283,20 @@
   renderAll();
   connectBridge();
   if (isTauriApp) {
-    setTimeout(() => { checkAppUpdate(true); }, 12000);
+    if (window.__TAURI__ && window.__TAURI__.event && typeof window.__TAURI__.event.listen === "function") {
+      window.__TAURI__.event.listen("omen-update-progress", (ev) => {
+        if (!ev || !ev.payload) return;
+        appUpdateProgress = ev.payload;
+        renderAppUpdateBanner();
+        renderAppUpdaterCard();
+      }).catch(() => {});
+    }
+    setTimeout(() => { checkAppUpdate(true); }, 3500);
+    setInterval(() => { checkAppUpdate(true); }, 15 * 60 * 1000);
+    window.addEventListener("focus", () => {
+      if (Date.now() - appUpdateLastCheckedMs > 10 * 60 * 1000) {
+        checkAppUpdate(true);
+      }
+    });
   }
 })();
