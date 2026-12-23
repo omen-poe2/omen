@@ -24,6 +24,7 @@ const TOWN_PATTERNS: &[&str] = &[
     "the hideaway",
     "hideout",
     "ziggurat refuge",
+    "all that remains",
 ];
 
 const VENDOR_SPEAKERS: &[&str] = &[
@@ -72,25 +73,31 @@ static RE_TS: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d{4}/\d{2}/\d{2}\s+\d{2
 static RE_TILE: Lazy<Regex> = Lazy::new(|| Regex::new(r"Tile hash:\s*(\d+)").unwrap());
 static RE_DOODAD: Lazy<Regex> = Lazy::new(|| Regex::new(r"Doodad hash:\s*(\d+)").unwrap());
 static RE_GEN_AREA: Lazy<Regex> = Lazy::new(|| Regex::new(r#"Generating level (\d+) area "([^"]+)""#).unwrap());
-static RE_ENTERED: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+You have entered ([^.\r\n]+)\.").unwrap());
+static RE_ENTERED: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s*:\s+You have entered ([^.\r\n]+)\.").unwrap());
 static RE_LOADING: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[LOADING SCREEN\]\s*\(([^)]+)\)").unwrap());
 static RE_SCENE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[SCENE\]\s+Set Source \[([^\]]+)\]").unwrap());
 static RE_IGNORE_ZONE: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^(login|character|loading|splash|\(null\)|\(unknown\)|act\s*\d+|world\s*map)$").unwrap());
-static RE_LEVEL: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+([^\s:(]+)\s*\(([^)]+)\)\s+is now level (\d+)").unwrap());
+static RE_LEVEL: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s*:\s+([^\s:(]+)\s*\(([^)]+)\)\s+is now level (\d+)").unwrap());
 static RE_ACH: Lazy<Regex> = Lazy::new(|| Regex::new(r"Achi(?:e)?vement stored:\s*([^\r\n]+)").unwrap());
-static RE_RECV: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+(?:You have|([^\s:]+) has)\s+received ([^.\r\n]+)").unwrap());
+static RE_RECV: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s*:\s+(?:You have|([^\s:]+) has)\s+received ([^.\r\n]+)").unwrap());
 static RE_RECV_PASSIVES: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d+)\s+Passive Skill Points?").unwrap());
 static RE_RECV_WS: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d+)\s+Weapon Set Passive Skill Points?").unwrap());
-static RE_JOIN_LEAVE: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+([^\s:]+)\s+has (joined|left) the area\.").unwrap());
-static RE_SLAIN: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+([^\s:]+)\s+has been slain\.").unwrap());
-static RE_WHISPER: Lazy<Regex> = Lazy::new(|| Regex::new(r"@From\s+(?:<[^>]+>\s*)?([^:]+):\s*(.+)$").unwrap());
+static RE_JOIN_LEAVE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s*:\s+([^\s:]+)\s+has (joined|left) the area\.").unwrap());
+static RE_SLAIN: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s*:\s+([^\s:]+)\s+has been slain\.").unwrap());
+static RE_WHISPER: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s+@From\s+(?:<[^>]+>\s*)?([^:]+):\s*(.+)$").unwrap());
 static RE_TRADE_WORDS: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)buy your|listed for|stash tab|whisper").unwrap());
 static RE_AFK: Lazy<Regex> = Lazy::new(|| Regex::new(r":\s+AFK mode is now (ON|OFF)\.").unwrap());
 static RE_DIALOGUE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\[INFO Client \d+\]\s+([A-Z][A-Za-z0-9 ',\-]{2,44}):\s+(.+)$").unwrap());
 
 pub fn is_town_zone(zone: &str) -> bool {
-    let zl = zone.to_lowercase();
-    TOWN_PATTERNS.iter().any(|t| zl == *t || zl.contains(t))
+    let zl = zone.trim().to_ascii_lowercase();
+    TOWN_PATTERNS.iter().any(|&t| {
+        if t == "kingsmarch" {
+            zl == t
+        } else {
+            zl == t || zl.contains(t)
+        }
+    })
 }
 
 /// Detects whether a PoE 2 zone transition represents an Endgame Map / Pinnacle instance
@@ -100,8 +107,14 @@ pub fn is_endgame_map_area(zone: &str, area_code: &str, area_level: Option<i32>)
     if z.is_empty() || is_town_zone(z) {
         return false;
     }
+    let zl = z.to_ascii_lowercase();
     let code_lo = area_code.trim().to_ascii_lowercase();
-    if code_lo.ends_with("_town") || code_lo.starts_with("hideout") {
+    if code_lo.ends_with("_town")
+        || code_lo.contains("hideout")
+        || code_lo.contains("mapleagueportal")
+        || zl == "the realmgate"
+        || zl.contains("realmgate")
+    {
         return false;
     }
     if code_lo.starts_with("map")
@@ -348,7 +361,11 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 let code = c[2].to_string();
                 live.location.area_level = Some(lvl_num);
                 live.location.area_code = code.clone();
-                if !code.ends_with("_town") && !code.starts_with("Hideout") {
+                let code_lo = code.to_ascii_lowercase();
+                if !code_lo.ends_with("_town")
+                    && !code_lo.contains("hideout")
+                    && !code_lo.contains("mapleagueportal")
+                {
                     live.location.last_combat_area_level = Some(lvl_num);
                     live.location.last_combat_area_code = code.clone();
                 }
@@ -382,8 +399,9 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
             if zn != live.location.zone {
                 let now_utc = Utc::now();
                 let entering_town = is_town_zone(&zn);
+                let was_active_combat = !ctx.active_combat_paused;
 
-                if !ctx.active_combat_paused && !ctx.active_combat_zone.is_empty() {
+                if was_active_combat && !ctx.active_combat_zone.is_empty() {
                     let elapsed = (now_utc - ctx.instance_resumed_at).num_seconds().max(0);
                     if !is_backfill {
                         ctx.active_combat_accum_sec += elapsed;
@@ -444,12 +462,14 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         {
                             let mut meta: Option<(u64, bool, Option<u8>, f64, f64)> = None;
                             if let Ok(mut ledger) = rt.session_ledger.write() {
-                                if ledger.on_map_ended(
-                                    &ctx.active_combat_tile_hash,
-                                    ctx.active_combat_accum_sec,
-                                    ctx.active_combat_deaths,
-                                    now_ms,
-                                ) {
+                                if was_active_combat
+                                    && ledger.on_map_ended(
+                                        &ctx.active_combat_tile_hash,
+                                        ctx.active_combat_accum_sec,
+                                        ctx.active_combat_deaths,
+                                        now_ms,
+                                    )
+                                {
                                     ledger_dirty = true;
                                 }
                                 if let Some(run) = ledger.runs.iter().rev().find(|r| {
@@ -1315,10 +1335,19 @@ pub fn process_clipboard_text(rt: &AppRuntime, raw_text: &str) -> bool {
 /// Lock-free Win32 clipboard sequence check — captures PoE 2 items/gems AND PoB2 URLs/share codes.
 /// Suppresses clipboard writes triggered by Ctrl+D PricePopup (H4 fix) so F6 Scan Mode never auto-equips ground drops!
 pub fn poll_clipboard(rt: &AppRuntime) -> bool {
-    if rt.ctrl_d_in_flight.load(std::sync::atomic::Ordering::SeqCst) {
+    if rt.ctrl_d_in_flight.load(std::sync::atomic::Ordering::SeqCst)
+        || win32_bridge::is_chat_clipboard_suppressed()
+    {
         return false;
     }
     let seq = win32_bridge::clipboard_sequence_number();
+    let chat_seq = win32_bridge::chat_clipboard_last_seq();
+    if chat_seq != 0 && seq == chat_seq {
+        if let Ok(mut ctx) = rt.parser_ctx.lock() {
+            ctx.last_clip_seq = seq;
+        }
+        return false;
+    }
     let ctrl_d_seq = rt.last_ctrl_d_clip_seq.load(std::sync::atomic::Ordering::SeqCst);
     if ctrl_d_seq != 0 && seq == ctrl_d_seq {
         if let Ok(mut ctx) = rt.parser_ctx.lock() {
@@ -1587,6 +1616,64 @@ mod tests {
         assert!(rt.config.read().unwrap().active_guide_id.is_none());
         assert!(rt.active_guide_clone().is_none());
         assert!(!rt.hud.read().unwrap().milestone_body.to_lowercase().contains("rapid shot"));
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn v840_poe2_1_0_zones_anchored_chat_spoof_guard_and_single_map_end() {
+        // P4 P1-6: Town & 1.0 endgame hub classification
+        assert!(is_town_zone("All That Remains"));
+        assert!(is_town_zone("Kingsmarch"));
+        assert!(!is_town_zone("Ruins of Kingsmarch"));
+        assert!(!is_endgame_map_area("All That Remains", "EndgameHub", Some(68)));
+        assert!(!is_endgame_map_area("The Realmgate", "MapLeaguePortal", Some(68)));
+        assert!(!is_endgame_map_area("Limestone Hideout", "MapHideoutLimestone", Some(68)));
+        assert!(is_endgame_map_area("Ruins of Kingsmarch", "MapKingsmarchRuins", Some(79)));
+
+        // P4 P1-7: Global chat spoofing must NEVER match anchored Client.txt regexes!
+        let (rt, tmp) = make_test_runtime("spoof-guard");
+        rt.live.write().unwrap().character.name = "HeroName".to_string();
+        let spoof_lines = concat!(
+            "2026/12/23 12:00:00 100 [INFO Client 1] #Troll: You have entered FakeZone.\n",
+            "2026/12/23 12:00:01 101 [INFO Client 1] #Troll: HeroName has been slain.\n",
+            "2026/12/23 12:00:02 102 [INFO Client 1] #Troll: HeroName (Monk) is now level 99\n",
+            "2026/12/23 12:00:03 103 [INFO Client 1] #Troll: FakeBuddy has joined the area.\n",
+            "2026/12/23 12:00:04 104 [INFO Client 1] #Troll: You have received 2 Passive Skill Points.\n",
+            "2026/12/23 12:00:05 105 [INFO Client 1] #Troll: @From FakeBuyer: Hi, I would like to buy your ring\n",
+        );
+        assert!(!update_state_from_log_text(&rt, spoof_lines, false));
+        {
+            let lv = rt.live.read().unwrap();
+            assert!(lv.location.zone.is_empty());
+            assert_eq!(lv.session_stats.total_deaths, 0);
+            assert_eq!(lv.character.level, 1);
+            assert!(lv.recent_whispers.is_empty());
+        }
+
+        // P4 P1-9: Map A -> Hideout -> Map B does NOT overwrite Map A's ended_at_ms!
+        let log_a = concat!(
+            "2026/12/23 12:10:00 100 [INFO Client 1] Generating level 79 area \"MapCrypt\" with seed 1\n",
+            "2026/12/23 12:10:00 101 [INFO Client 1] Tile hash: 111222\n",
+            "2026/12/23 12:10:01 102 [INFO Client 1] : You have entered Crypt.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_a, false));
+        let log_ho = concat!(
+            "2026/12/23 12:12:00 200 [INFO Client 1] Generating level 65 area \"HideoutShoreline\" with seed 2\n",
+            "2026/12/23 12:12:01 201 [INFO Client 1] : You have entered Shoreline Hideout.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_ho, false));
+        let ended_at_hideout = rt.session_ledger.read().unwrap().runs[0].ended_at_ms;
+        assert!(ended_at_hideout.is_some());
+        std::thread::sleep(std::time::Duration::from_millis(15));
+        let log_b = concat!(
+            "2026/12/23 12:15:00 300 [INFO Client 1] Generating level 80 area \"MapSavannah\" with seed 3\n",
+            "2026/12/23 12:15:00 301 [INFO Client 1] Tile hash: 333444\n",
+            "2026/12/23 12:15:01 302 [INFO Client 1] : You have entered Savannah.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_b, false));
+        assert_eq!(rt.session_ledger.read().unwrap().runs[0].ended_at_ms, ended_at_hideout);
 
         rt.pob_engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

@@ -3,7 +3,7 @@ use crate::pob_engine::{
     format_pob_weakness_note, get_pob_update_status, rollback_pob_runtime, run_pob_runtime_update,
     sync_live_to_pob, PobGemInput, PobImportedSkillGroup, PobSkillGroupInput,
 };
-use crate::state::{AppRuntime, SharedRuntime};
+use crate::state::{AppRuntime, LiveState, SharedRuntime};
 use axum::extract::{Query, State};
 use axum::Json;
 use chrono::Utc;
@@ -180,19 +180,31 @@ pub(super) fn parse_poe2_gem_clipboard(raw: &str) -> Result<ParsedGemClipboard, 
     let mut level: u32 = 0;
     let mut quality: u32 = 0;
     let mut socket_count: u32 = 0;
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum TagParseState {
+        Idle,
+        AfterName,
+        ExpectTags,
+        Done,
+    }
     let mut expect_name = false;
-    let mut expect_tags = false;
+    let mut tag_state = TagParseState::Idle;
     let mut in_requirements = false;
 
     for line in &lines {
         let lo = line.to_ascii_lowercase();
         if line.starts_with("----") {
             in_requirements = false;
-            expect_tags = false;
+            tag_state = match tag_state {
+                TagParseState::AfterName => TagParseState::ExpectTags,
+                TagParseState::ExpectTags => TagParseState::Done,
+                other => other,
+            };
             continue;
         }
         if lo == "requirements:" {
             in_requirements = true;
+            tag_state = TagParseState::Done;
             continue;
         }
         if lo.starts_with("item class:") {
@@ -218,25 +230,36 @@ pub(super) fn parse_poe2_gem_clipboard(raw: &str) -> Result<ParsedGemClipboard, 
         if expect_name {
             name = (*line).to_string();
             expect_name = false;
-            expect_tags = true;
+            tag_state = TagParseState::AfterName;
             continue;
         }
-        if expect_tags {
-            expect_tags = false;
-            // v5.2.8: PoE 2 1.0 Persistent/Spirit/Buff gems (Wind Dancer, Herald of Thunder,
-            // Combat Frenzy, Emergency Reload) copy with `Item Class: Skill Gems` and a tag line
-            // directly under the name — mark them as buff/spirit so they never steal `clear` role!
-            let tags: Vec<&str> = lo.split(',').map(|t| t.trim()).collect();
-            if tags.iter().any(|t| *t == "support") {
-                is_support = true;
-            }
-            let has_persistent_or_herald = tags
-                .iter()
-                .any(|t| *t == "persistent" || *t == "herald" || *t == "aura" || *t == "mark" || *t == "curse");
-            let is_pure_buff = tags.iter().any(|t| *t == "buff")
-                && !tags.iter().any(|t| matches!(*t, "ammunition" | "projectile" | "strike" | "slam" | "spell" | "channelling"));
-            if has_persistent_or_herald || is_pure_buff {
-                is_spirit = true;
+        if matches!(tag_state, TagParseState::AfterName | TagParseState::ExpectTags) {
+            tag_state = TagParseState::Done;
+            if !line.contains(':') {
+                // PoE 2 1.0 Persistent/Spirit/Buff/Mark/Curse gems copy with `Item Class: Skill Gems`
+                // and a tag line after the first `--------` separator under the gem name — mark them
+                // as buff/spirit so they never steal the `clear` role!
+                let tags: Vec<&str> = lo.split(',').map(|t| t.trim()).collect();
+                if tags.iter().any(|t| *t == "support") {
+                    is_support = true;
+                }
+                let has_persistent_or_herald = tags.iter().any(|t| {
+                    *t == "persistent"
+                        || *t == "herald"
+                        || *t == "aura"
+                        || *t == "mark"
+                        || *t == "curse"
+                });
+                let is_pure_buff = tags.iter().any(|t| *t == "buff")
+                    && !tags.iter().any(|t| {
+                        matches!(
+                            *t,
+                            "ammunition" | "projectile" | "strike" | "slam" | "spell" | "channelling"
+                        )
+                    });
+                if has_persistent_or_herald || is_pure_buff {
+                    is_spirit = true;
+                }
             }
         }
         if in_requirements {
@@ -529,8 +552,76 @@ pub fn ingest_gem_sync(
             updated_group = groups.len() - 1;
         }
 
+        // Track the true post-sanitization group index so dropping an earlier default-attack or
+        // empty group never shifts `last_scanned_skill_group` onto the wrong skill!
+        let dropped_before = groups
+            .iter()
+            .take(updated_group.min(20))
+            .filter(|g| {
+                let mut valid_gems = g
+                    .gems
+                    .iter()
+                    .take(10)
+                    .map(|gm| gm.name.trim())
+                    .filter(|nm| !nm.is_empty());
+                match (valid_gems.next(), valid_gems.next()) {
+                    (None, _) => true,
+                    (Some(only), None) => crate::pob::is_trivial_default_attack_name(only),
+                    _ => false,
+                }
+            })
+            .count();
+        let expected_lead_name = groups
+            .get(updated_group)
+            .and_then(|g| g.gems.iter().find(|gm| !gm.name.trim().is_empty()))
+            .map(|gm| gm.name.trim().to_string())
+            .unwrap_or_default();
+        let expected_label = groups
+            .get(updated_group)
+            .map(|g| g.label.trim().to_string())
+            .unwrap_or_default();
+
         let sanitized = sanitize_skill_groups(groups);
-        let final_gi = updated_group.min(sanitized.len().saturating_sub(1));
+        let shifted_gi = updated_group.saturating_sub(dropped_before);
+        let group_matches_expected = |g: &PobSkillGroupInput| -> bool {
+            if !expected_lead_name.is_empty()
+                && g.gems
+                    .first()
+                    .map(|gm| gm.name.eq_ignore_ascii_case(&expected_lead_name))
+                    .unwrap_or(false)
+            {
+                return true;
+            }
+            if !expected_label.is_empty() && g.label.eq_ignore_ascii_case(&expected_label) {
+                return true;
+            }
+            g.gems
+                .iter()
+                .any(|gm| gm.name.eq_ignore_ascii_case(&parsed.name))
+        };
+        let final_gi = if sanitized
+            .get(shifted_gi)
+            .map(group_matches_expected)
+            .unwrap_or(false)
+        {
+            shifted_gi
+        } else if !expected_lead_name.is_empty() {
+            sanitized
+                .iter()
+                .position(|g| {
+                    g.gems
+                        .first()
+                        .map(|gm| gm.name.eq_ignore_ascii_case(&expected_lead_name))
+                        .unwrap_or(false)
+                })
+                .or_else(|| sanitized.iter().position(group_matches_expected))
+                .unwrap_or_else(|| shifted_gi.min(sanitized.len().saturating_sub(1)))
+        } else {
+            sanitized
+                .iter()
+                .position(group_matches_expected)
+                .unwrap_or_else(|| shifted_gi.min(sanitized.len().saturating_sub(1)))
+        };
         let target_group_name = sanitized
             .get(final_gi)
             .map(|g| {
@@ -549,7 +640,11 @@ pub fn ingest_gem_sync(
     rt.fresh_skill_scan.store(false, Ordering::Relaxed);
     if !parsed.is_support {
         if let Ok(mut lg) = rt.last_scanned_skill_group.write() {
-            *lg = Some(updated_group);
+            *lg = if group_gem_count > 0 {
+                Some(updated_group)
+            } else {
+                None
+            };
         }
         rt.last_scanned_skill_sockets
             .store(parsed.socket_count, Ordering::Relaxed);
@@ -618,23 +713,139 @@ fn skills_with_sheet_metadata(
 ) -> Value {
     let mut groups_val = serde_json::to_value(inputs).unwrap_or_else(|_| json!([]));
     if let Some(groups_arr) = groups_val.as_array_mut() {
+        let mut used_sheet_groups = vec![false; sheet_skills.len()];
         for (gi, g_val) in groups_arr.iter_mut().enumerate() {
-            let Some(sheet_g) = sheet_skills.get(gi) else {
+            let lead_name = inputs
+                .get(gi)
+                .and_then(|g| g.gems.first())
+                .map(|gm| gm.name.trim())
+                .unwrap_or("");
+            let g_label = inputs.get(gi).map(|g| g.label.trim()).unwrap_or("");
+
+            let matched_sgi = if !lead_name.is_empty() {
+                if sheet_skills
+                    .get(gi)
+                    .filter(|_| !used_sheet_groups[gi])
+                    .and_then(|sg| sg.gems.first())
+                    .map(|gm| gm.name.trim().eq_ignore_ascii_case(lead_name))
+                    .unwrap_or(false)
+                {
+                    Some(gi)
+                } else {
+                    sheet_skills
+                        .iter()
+                        .enumerate()
+                        .find(|(idx, sg)| {
+                            !used_sheet_groups[*idx]
+                                && sg
+                                    .gems
+                                    .first()
+                                    .map(|gm| gm.name.trim().eq_ignore_ascii_case(lead_name))
+                                    .unwrap_or(false)
+                        })
+                        .map(|(idx, _)| idx)
+                }
+            } else {
+                None
+            }
+            .or_else(|| {
+                if !g_label.is_empty() {
+                    sheet_skills
+                        .iter()
+                        .enumerate()
+                        .find(|(idx, sg)| {
+                            !used_sheet_groups[*idx]
+                                && sg.label.trim().eq_ignore_ascii_case(g_label)
+                        })
+                        .map(|(idx, _)| idx)
+                } else {
+                    None
+                }
+            })
+            .or_else(|| {
+                sheet_skills.get(gi).and_then(|sg| {
+                    if used_sheet_groups[gi] {
+                        return None;
+                    }
+                    let sg_lead = sg.gems.first().map(|gm| gm.name.trim()).unwrap_or("");
+                    let sg_is_default_attack = sg.gems.len() == 1
+                        && crate::pob::is_trivial_default_attack_name(sg_lead);
+                    if sg_is_default_attack && !lead_name.is_empty() && !sg_lead.eq_ignore_ascii_case(lead_name) {
+                        return None;
+                    }
+                    if lead_name.is_empty()
+                        || sg_lead.eq_ignore_ascii_case(lead_name)
+                        || inputs.len() == sheet_skills.len()
+                    {
+                        Some(gi)
+                    } else {
+                        None
+                    }
+                })
+            });
+
+            let Some(sgi) = matched_sgi else {
                 continue;
             };
+            used_sheet_groups[sgi] = true;
+            let sheet_g = &sheet_skills[sgi];
+
             if let Some(gems_arr) = g_val.get_mut("gems").and_then(|v| v.as_array_mut()) {
+                let mut used_sheet_gems = vec![false; sheet_g.gems.len()];
                 for (mi, gem_val) in gems_arr.iter_mut().enumerate() {
                     let Some(obj) = gem_val.as_object_mut() else {
                         continue;
                     };
-                    let sheet_gem = sheet_g.gems.get(mi).or_else(|| {
-                        let nm = obj.get("name").and_then(|v| v.as_str()).unwrap_or("");
-                        sheet_g
+                    let nm = obj
+                        .get("name")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .unwrap_or("");
+                    let matched_mi = if !nm.is_empty() {
+                        if sheet_g
                             .gems
-                            .iter()
-                            .find(|sg| sg.name.eq_ignore_ascii_case(nm))
+                            .get(mi)
+                            .filter(|_| !used_sheet_gems[mi])
+                            .map(|sg| sg.name.trim().eq_ignore_ascii_case(nm))
+                            .unwrap_or(false)
+                        {
+                            Some(mi)
+                        } else {
+                            let fam = gem_base_family(nm);
+                            sheet_g
+                                .gems
+                                .iter()
+                                .enumerate()
+                                .find(|(idx, sg)| {
+                                    !used_sheet_gems[*idx]
+                                        && sg.name.trim().eq_ignore_ascii_case(nm)
+                                })
+                                .or_else(|| {
+                                    if fam.is_empty() {
+                                        None
+                                    } else {
+                                        sheet_g.gems.iter().enumerate().find(|(idx, sg)| {
+                                            !used_sheet_gems[*idx]
+                                                && gem_base_family(&sg.name) == fam
+                                        })
+                                    }
+                                })
+                                .map(|(idx, _)| idx)
+                        }
+                    } else {
+                        None
+                    }
+                    .or_else(|| {
+                        if mi < sheet_g.gems.len() && !used_sheet_gems[mi] {
+                            Some(mi)
+                        } else {
+                            None
+                        }
                     });
-                    if let Some(sg) = sheet_gem {
+
+                    if let Some(sg_idx) = matched_mi {
+                        used_sheet_gems[sg_idx] = true;
+                        let sg = &sheet_g.gems[sg_idx];
                         if let Some(ref c) = sg.color {
                             obj.insert("color".to_string(), json!(c));
                         }
@@ -741,6 +952,7 @@ pub(super) async fn api_calc_skills_post(
     Json(body): Json<CalcSkillsPostBody>,
 ) -> Json<Value> {
     let mut parsed_gem_info: Option<Value> = None;
+    let rev: u64;
 
     if body.clear_for_scan {
         rt.fresh_skill_scan.store(true, Ordering::Relaxed);
@@ -758,7 +970,7 @@ pub(super) async fn api_calc_skills_post(
             hud.toast_expires_at = now_ms + 4500;
             hud.force_visible_until = hud.force_visible_until.max(now_ms + 4500);
         }
-        let rev = rt.bump_state_rev();
+        rev = rt.bump_state_rev();
         rt.save_live_state(true);
         return Json(json!({
             "ok": true,
@@ -778,7 +990,7 @@ pub(super) async fn api_calc_skills_post(
         if let Ok(mut live) = rt.live.write() {
             live.custom_skills = None;
         }
-        rt.bump_state_rev();
+        rev = rt.bump_state_rev();
     } else if let Some(ref raw_gem) = body.parse_gem_raw {
         let out = match ingest_gem_sync(
             &rt,
@@ -790,6 +1002,7 @@ pub(super) async fn api_calc_skills_post(
             Ok(o) => o,
             Err(e) => return Json(json!({ "ok": false, "error": e })),
         };
+        rev = out.state_rev;
         parsed_gem_info = Some(json!({
             "name": out.name,
             "level": out.level,
@@ -811,7 +1024,7 @@ pub(super) async fn api_calc_skills_post(
         if let Ok(mut live) = rt.live.write() {
             live.custom_skills = Some(sanitized);
         }
-        rt.bump_state_rev();
+        rev = rt.bump_state_rev();
     } else {
         return Json(json!({ "ok": false, "error": "Expected skills, parseGemRaw, clearForScan=true, or reset=true" }));
     }
@@ -824,6 +1037,7 @@ pub(super) async fn api_calc_skills_post(
             "ready": false,
             "reset": body.reset,
             "customActive": cur.is_some(),
+            "stateRev": rev,
             "skills": cur.unwrap_or_default(),
             "parsedGem": parsed_gem_info
         }));
@@ -858,6 +1072,7 @@ pub(super) async fn api_calc_skills_post(
                 "freshScan": false,
                 "lastScannedGroup": last_group,
                 "customActive": custom_active,
+                "stateRev": rev,
                 "skills": enriched,
                 "rawSheetSkills": sheet.skills,
                 "parsedGem": parsed_gem_info,
@@ -1290,6 +1505,130 @@ fn equipped_offhand_info(gear: &HashMap<String, Value>) -> Option<(String, Strin
     })
 }
 
+fn purge_pob_import_equipped_gear_raw(pob_import: &mut Option<Value>, canonical_slot: &str) {
+    let Some(raw_map) = pob_import
+        .as_mut()
+        .and_then(|v| v.as_object_mut())
+        .and_then(|obj| obj.get_mut("equippedGearRaw"))
+        .and_then(|v| v.as_object_mut())
+    else {
+        return;
+    };
+    let canon_lo = canonical_slot.trim().to_ascii_lowercase();
+    let aliases = slot_aliases_for_canonical(canonical_slot);
+    let keys_to_remove: Vec<String> = raw_map
+        .keys()
+        .filter(|k| {
+            let kl = k.trim().to_ascii_lowercase();
+            if kl == canon_lo || aliases.iter().any(|a| a == &kl) {
+                return true;
+            }
+            canonical_equip_slot_key(k)
+                .map(|ck| ck.eq_ignore_ascii_case(canonical_slot))
+                .unwrap_or(false)
+        })
+        .cloned()
+        .collect();
+    for k in keys_to_remove {
+        raw_map.remove(&k);
+    }
+}
+
+fn sheet_w1_is_non_bow_2h(sheet: &crate::pob_engine::PobCharacterSheet) -> bool {
+    let Some(w1) = sheet.equipped_slots.get("Weapon 1") else {
+        return false;
+    };
+    let ty = w1.item_type.trim().to_ascii_lowercase();
+    let sub = w1.sub_type.trim().to_ascii_lowercase();
+    matches!(
+        ty.as_str(),
+        "staff"
+            | "staves"
+            | "quarterstaff"
+            | "quarterstaves"
+            | "warstaff"
+            | "warstaves"
+            | "talisman"
+            | "talismans"
+            | "crossbow"
+            | "crossbows"
+            | "two hand mace"
+            | "two hand maces"
+            | "two hand axe"
+            | "two hand axes"
+            | "two hand sword"
+            | "two hand swords"
+            | "trap"
+            | "traps"
+    ) || sub == "warstaff"
+}
+
+fn character_has_keystone(rt: &AppRuntime, live: &LiveState, keystone_name: &str) -> bool {
+    let want_lo = keystone_name.trim().to_ascii_lowercase();
+    let want_slug: String = want_lo
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    let name_map = rt.get_node_names();
+    let imp_node_names = live
+        .pob_import
+        .as_ref()
+        .and_then(|v| v.get("nodeNames"))
+        .and_then(|v| v.as_object());
+
+    let matches_id = |raw_id: &str| -> bool {
+        let id = raw_id.trim();
+        if id.is_empty() {
+            return false;
+        }
+        if let Some(nm) = name_map.get(id) {
+            if nm.eq_ignore_ascii_case(&want_lo) {
+                return true;
+            }
+        }
+        if let Some(nm) = imp_node_names
+            .and_then(|m| m.get(id))
+            .and_then(|v| v.as_str())
+        {
+            if nm.eq_ignore_ascii_case(&want_lo) {
+                return true;
+            }
+        }
+        let id_slug: String = id
+            .chars()
+            .filter(|c| c.is_ascii_alphanumeric())
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        !want_slug.is_empty() && id_slug == want_slug
+    };
+
+    if let Some(arr) = live
+        .pob_import
+        .as_ref()
+        .and_then(|v| v.get("nodes"))
+        .and_then(|v| v.as_array())
+        .filter(|a| !a.is_empty())
+    {
+        for n in arr {
+            if let Some(s) = n.as_str() {
+                if matches_id(s) {
+                    return true;
+                }
+            } else if let Some(u) = n.as_u64() {
+                if matches_id(&u.to_string()) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    live.character
+        .allocated_node_ids
+        .iter()
+        .any(|id| matches_id(id))
+}
+
 pub struct EquipGearOutcome {
     pub slot: String,
     pub prev_raw: String,
@@ -1475,15 +1814,30 @@ pub fn equip_gear_sync(
             } else {
                 live.equipped_xbow = None;
             }
-            // P2-3 + Pass-3: When equipping a 2H weapon into Weapon 1, preserve valid PoE 2 offhand pairings:
-            // Bow + Quiver always, plus keystone-unlocked offhands when `!weapon_2_locked`
-            // (Staves + Focus, Talismans + Sceptre, Bows + Wand, 2H Martial + Shield/Buckler/Focus/Sceptre/1H/2H).
+            // When equipping a 2H weapon into Weapon 1, preserve valid PoE 2 offhand pairings ONLY
+            // when Bow + Quiver OR the character explicitly has the unlocking keystone allocated
+            // (Giant's Blood, Instruments of Power for Spell Staff only, Lord of the Wilds, Arcane Archery).
+            // Never trust a previous 1H weapon's `weapon_2_locked == false` to retain an illegal offhand!
             let (is_2h, is_bow, is_staff, is_talisman, is_2h_martial) =
                 classify_2h_weapon_item_class(&ic_lo);
+            let base_lo = meta.base.to_ascii_lowercase();
+            let is_spell_staff = is_staff
+                && !base_lo.contains("quarterstaff")
+                && !base_lo.contains("warstaff");
             if is_2h {
                 let sheet_ref = rt.pob_engine.cached_sheet();
                 let sheet_opt = sheet_ref.as_ref().or(live.pob_calc.as_ref());
-                let weapon_2_unlocked = sheet_opt.map(|s| !s.weapon_2_locked).unwrap_or(false);
+                let sheet_2h_unlocked = sheet_opt
+                    .map(|s| !s.weapon_2_locked && sheet_w1_is_non_bow_2h(s))
+                    .unwrap_or(false);
+                let has_giants_blood =
+                    character_has_keystone(rt, &live, "Giant's Blood") || sheet_2h_unlocked;
+                let has_instruments_of_power =
+                    character_has_keystone(rt, &live, "Instruments of Power") || sheet_2h_unlocked;
+                let has_lord_of_the_wilds =
+                    character_has_keystone(rt, &live, "Lord of the Wilds") || sheet_2h_unlocked;
+                let has_arcane_archery =
+                    character_has_keystone(rt, &live, "Arcane Archery") || sheet_2h_unlocked;
                 let keep_offhand = if let Some((off_ic, off_base, off_raw)) =
                     equipped_offhand_info(&live.equipped_gear)
                 {
@@ -1518,22 +1872,19 @@ pub fn equip_gear_sync(
                         || off_raw.contains("item class: two hand ");
 
                     if is_bow {
-                        off_is_quiver || (weapon_2_unlocked && off_is_wand)
-                    } else if weapon_2_unlocked {
-                        if is_staff {
-                            off_is_focus
-                        } else if is_talisman {
-                            off_is_sceptre
-                        } else if is_2h_martial {
-                            !off_is_quiver
-                                && (off_is_shield_or_buckler
-                                    || off_is_focus
-                                    || off_is_sceptre
-                                    || off_is_1h_weapon
-                                    || off_is_2h_martial)
-                        } else {
-                            false
-                        }
+                        off_is_quiver || (has_arcane_archery && off_is_wand)
+                    } else if is_spell_staff {
+                        has_instruments_of_power && off_is_focus
+                    } else if is_talisman {
+                        has_lord_of_the_wilds && off_is_sceptre
+                    } else if is_2h_martial {
+                        has_giants_blood
+                            && !off_is_quiver
+                            && (off_is_shield_or_buckler
+                                || off_is_focus
+                                || off_is_sceptre
+                                || off_is_1h_weapon
+                                || off_is_2h_martial)
                     } else {
                         false
                     }
@@ -1554,16 +1905,19 @@ pub fn equip_gear_sync(
                     for k in w2_keys {
                         live.equipped_gear.remove(&k);
                     }
+                    purge_pob_import_equipped_gear_raw(&mut live.pob_import, "Weapon2");
                 }
             }
         }
         live.equipped_gear.insert(target_slot.clone(), entry);
         (meta.name, false)
     } else {
-        // Undo to previously empty slot (or explicit clear)
+        // Undo to previously empty slot (or explicit clear) — purge imported raw gear too so
+        // deleted items never ghost-resurrect on the next `sync_live_to_pob`!
         if target_slot == "Weapon" {
             live.equipped_xbow = None;
         }
+        purge_pob_import_equipped_gear_raw(&mut live.pob_import, &target_slot);
         let _ = undo;
         (String::new(), true)
     };

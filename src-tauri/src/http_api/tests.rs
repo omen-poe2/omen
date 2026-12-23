@@ -2422,6 +2422,7 @@ async fn v740_market_slots_advisor_pricing_f10_unpin_and_league_override() {
         }],
         calc_ms: 5,
         cached: false,
+        ..Default::default()
     };
     enrich_anoint_recommendations(&mut anoint_adv, &pc, "Conquerors of Wraeclast");
     let ar = &anoint_adv.recommendations[0];
@@ -3111,4 +3112,114 @@ fn v830_trade_mod_extract_shopper_prompts_and_fit_guards() {
     assert!(is_market_fit_ok(&delta, false));
     delta.has_mana_blocker = true;
     assert!(!is_market_fit_ok(&delta, false), "has_mana_blocker must fail is_market_fit_ok!");
+}
+
+#[test]
+fn v840_persistence_gem_tags_and_buy_vs_craft_regression_guards() {
+    // 1. P0-1: load_persisted_state preserves target_pob_import & character.level across restart
+    let tmp = std::env::temp_dir().join(format!(
+        "omen-v840-persist-test-{}",
+        std::process::id()
+    ));
+    let _ = std::fs::create_dir_all(&tmp);
+    let state_path = tmp.join("arc_live_state.json");
+    let mut ls = LiveState::default();
+    ls.character.level = 77;
+    ls.target_pob_import = Some(json!({
+        "ok": true,
+        "className": "Mercenary",
+        "ascendClassName": "Gemling Legionnaire",
+        "nodes": ["50986", "55536"]
+    }));
+    std::fs::write(&state_path, serde_json::to_string_pretty(&ls).unwrap()).unwrap();
+    let paths = AppPaths {
+        app_data_dir: tmp.clone(),
+        config_path: tmp.join("config.json"),
+        state_path: state_path.clone(),
+        poe2_docs_dir: tmp.clone(),
+        build_planner_dir: tmp.clone(),
+        ini_path: tmp.join("poe2_production_Config.ini"),
+        overrides_path: tmp.join("overrides.filter"),
+        resource_dir: tmp.clone(),
+    };
+    let restored = crate::paths::load_persisted_state(&paths);
+    assert_eq!(restored.character.level, 77, "character.level must survive app restart!");
+    assert!(
+        restored.target_pob_import.is_some(),
+        "target_pob_import must survive app restart!"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+
+    // 2. P0-3: parse_poe2_gem_clipboard parses tags AFTER the post-name `--------` separator
+    let mark_raw = "Item Class: Skill Gems\nRarity: Gem\nVoltaic Mark\n--------\nMark, Lightning, Duration\nLevel: 14\n--------\nRequirements:\nLevel: 58\n";
+    let parsed_mark = parse_poe2_gem_clipboard(mark_raw).expect("parse Voltaic Mark");
+    assert_eq!(parsed_mark.name, "Voltaic Mark");
+    assert_eq!(parsed_mark.level, 14);
+    assert!(
+        parsed_mark.is_spirit,
+        "Mark tag after `--------` separator must be parsed (not skipped by dead expect_tags branch)!"
+    );
+
+    // 3. P1-2: compute_buy_vs_craft_verdict uses 1.0 attempts on deterministic Essences & never leaks Whittling brickWarning onto Exalt slams
+    let mut craft = crate::pob_engine::PobCraftAnalysisResult::default();
+    craft.ok = true;
+    craft.craftable = true;
+    craft.whittling_target = Some(crate::pob_engine::CraftWhittlingTarget {
+        kind: "Suffix".to_string(),
+        text: "+3 to Level of all Projectile Skills".to_string(),
+        level: 36,
+        brick_warning: true,
+        brick_reason: Some("Low-ilvl +3 Proj would be whittled".to_string()),
+        ..Default::default()
+    });
+    craft.actions = vec![crate::pob_engine::CraftActionEv {
+        id: "exalt_slam".to_string(),
+        name: "Exalted Orb".to_string(),
+        category: "currency".to_string(),
+        currency_items: vec!["Exalted Orb".to_string()],
+        ev_dps_pct: 4.5,
+        ev_ehp_pct: 1.5,
+        ev_score: 5.0,
+        hit_chance_pct: 35.0,
+        cost_ex: Some(1.0),
+        cost_div: Some(0.003),
+        ev_per_exalt: Some(5.0),
+        ..Default::default()
+    }];
+    let mkt = crate::http_api::calc::MarketCompSnapshot {
+        fair_ex: 30.0,
+        fast_ex: Some(25.0),
+        high_ex: Some(40.0),
+        confidence: "high".to_string(),
+        listing_count: 6,
+        trade_url: None,
+    };
+    let v_exalt = crate::http_api::calc::compute_buy_vs_craft_verdict(&craft, Some(&mkt), None, 300.0);
+    assert_eq!(
+        v_exalt["brickWarning"], false,
+        "Safe additive Exalt slam must NOT inherit Whittling brickWarning! got {v_exalt}"
+    );
+    assert_eq!(v_exalt["verdict"], "CRAFT", "Safe +EV Exalt slam must remain CRAFT, got {v_exalt}");
+
+    craft.actions = vec![crate::pob_engine::CraftActionEv {
+        id: "essence_haste".to_string(),
+        name: "Greater Essence of Haste".to_string(),
+        category: "essence".to_string(),
+        currency_items: vec!["Greater Essence of Haste".to_string()],
+        ev_dps_pct: 2.0,
+        ev_ehp_pct: 0.0,
+        ev_score: 0.8,
+        hit_chance_pct: 0.0,
+        pool_size: 1,
+        cost_ex: Some(3.0),
+        cost_div: Some(0.01),
+        ev_per_exalt: Some(0.267),
+        ..Default::default()
+    }];
+    let v_ess = crate::http_api::calc::compute_buy_vs_craft_verdict(&craft, Some(&mkt), None, 300.0);
+    assert_eq!(
+        v_ess["expectedAttempts"].as_f64(),
+        Some(1.0),
+        "Deterministic 1-shot Essence must NEVER blow up to 200 attempts! got {v_ess}"
+    );
 }

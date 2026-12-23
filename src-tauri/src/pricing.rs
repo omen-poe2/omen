@@ -55,19 +55,30 @@ fn round_unit_ex(v: f64) -> f64 {
     }
 }
 
+#[inline]
+fn round_price(v: f64) -> f64 {
+    if !v.is_finite() {
+        0.0
+    } else if v.abs() < 1.0 && v != 0.0 {
+        round4(v)
+    } else {
+        round2(v)
+    }
+}
+
 fn normalize_sparkline_7d(raw: &[f64]) -> Vec<f64> {
     let clean: Vec<f64> = raw.iter().copied().filter(|v| v.is_finite()).collect();
     if clean.is_empty() {
         return Vec::new();
     }
     if clean.len() <= 7 {
-        return clean.into_iter().map(round2).collect();
+        return clean.into_iter().map(round_price).collect();
     }
     let last_idx = clean.len() - 1;
     let mut out = Vec::with_capacity(7);
     for i in 0..7 {
         let idx = (i * last_idx + 3) / 6;
-        out.push(round2(clean[idx.min(last_idx)]));
+        out.push(round_price(clean[idx.min(last_idx)]));
     }
     out
 }
@@ -763,7 +774,12 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         .await
     {
         if let Ok(leagues) = resp.json::<Vec<Value>>().await {
-            if let Some(cur) = leagues.iter().find(|l| l["Value"].as_str() == Some(&league)) {
+            if let Some(cur) = leagues.iter().find(|l| {
+                l["Value"]
+                    .as_str()
+                    .map(|v| v.eq_ignore_ascii_case(&league))
+                    .unwrap_or(false)
+            }) {
                 if let Some(dp) = cur["DivinePrice"].as_f64().filter(|v| v.is_finite() && *v > 0.0) {
                     divine_price = round1(dp);
                 }
@@ -1060,7 +1076,7 @@ pub fn build_trade2_url(
 ) -> String {
     let lg_esc = urlencoding::encode(league);
     let mut query = serde_json::Map::new();
-    query.insert("status".to_string(), json!({ "option": "available" }));
+    query.insert("status".to_string(), json!({ "option": "securable" }));
 
     let rar_low = rarity.to_lowercase();
     let cls_low = item_class.to_lowercase();
@@ -1227,7 +1243,17 @@ pub async fn lookup_item_price_with_stack(
             {
                 cache.by_text.get(&b_key).cloned()
             } else {
-                None
+                extract_emotion_base(&n_key)
+                    .or_else(|| extract_emotion_base(&b_key))
+                    .and_then(|base| {
+                        emotion_cache_aliases(base).into_iter().find_map(|cand| {
+                            cache
+                                .by_name
+                                .get(&cand)
+                                .or_else(|| cache.by_text.get(&cand))
+                                .cloned()
+                        })
+                    })
             }
         } else {
             None
@@ -1499,12 +1525,14 @@ pub async fn get_economy_rates_with_force(
     let req_cat = normalize_economy_category_filter(category);
     let active_league = rt.active_league();
 
-    let (league, divine_price, chaos_divine_price, updated_at, item_count, records) = {
+    let (league, divine_price, chaos_divine_price, updated_at, item_count, stale, cache_error, records) = {
         let cache = match rt.price_cache.read() {
             Ok(g) => g,
             Err(_) => {
                 return json!({
                     "ok": false,
+                    "stale": true,
+                    "error": "Price cache unavailable",
                     "league": "",
                     "divinePrice": 306.0,
                     "chaosPerDiv": 20.0,
@@ -1564,6 +1592,8 @@ pub async fn get_economy_rates_with_force(
             cache.chaos_divine_price,
             cache.loaded_at.map(|dt| dt.to_rfc3339()),
             cache.item_count,
+            !cache.loaded,
+            cache.error.clone(),
             list,
         )
     };
@@ -1646,6 +1676,8 @@ pub async fn get_economy_rates_with_force(
 
     json!({
         "ok": true,
+        "stale": stale,
+        "error": cache_error,
         "league": if !league.is_empty() { league } else { active_league },
         "divinePrice": divine_price,
         "chaosPerDiv": chaos_per_div,
@@ -1881,5 +1913,18 @@ mod tests {
         assert_eq!(canonical_emotion_display_name("Distilled Greed"), "Diluted Liquid Greed");
         assert_eq!(canonical_emotion_display_name("Liquid Despair"), "Liquid Despair");
         assert_eq!(canonical_emotion_display_name("Melancholy"), "Potent Liquid Melancholy");
+
+        // v8.4.0 P4 P2-1/P2-2: sub-1 Ex sparkline precision & securable Trade 2 URL
+        let sub_ex_spark = normalize_sparkline_7d(&[0.004, 0.0045, 0.005, -0.0025, 1.256]);
+        assert_eq!(sub_ex_spark, vec![0.004, 0.0045, 0.005, -0.0025, 1.26]);
+
+        let t_url = build_trade2_url(
+            "Conquerors of Wraeclast",
+            "Headhunter",
+            "Heavy Belt",
+            "Unique",
+            "Belts",
+        );
+        assert!(t_url.contains("securable"), "Trade 2 URL must default to securable: {t_url}");
     }
 }

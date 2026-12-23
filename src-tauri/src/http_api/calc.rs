@@ -286,8 +286,10 @@ pub(super) async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body):
         if let Some(b) = body.get("arcaneSurge").and_then(|v| v.as_bool()) {
             next_cfg.arcane_surge = b;
         }
+        let mut edited_custom_mods = false;
         if let Some(cm_val) = body.get("customMods") {
             if let Some(arr) = cm_val.as_array() {
+                edited_custom_mods = true;
                 next_cfg.custom_mods = arr
                     .iter()
                     .filter_map(|v| v.as_str().map(|s| s.trim().chars().take(200).collect::<String>()))
@@ -295,6 +297,7 @@ pub(super) async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body):
                     .take(64)
                     .collect();
             } else if let Some(s) = cm_val.as_str() {
+                edited_custom_mods = true;
                 next_cfg.custom_mods = s
                     .lines()
                     .map(|l| l.trim().chars().take(200).collect::<String>())
@@ -308,6 +311,18 @@ pub(super) async fn api_calc_config(State(rt): State<SharedRuntime>, Json(body):
             *cfg = Some(next_cfg.clone());
         }
         if let Ok(mut live) = rt.live.write() {
+            if edited_custom_mods {
+                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                    if next_cfg.custom_mods.is_empty() {
+                        imp_obj.remove("customMods");
+                    } else {
+                        imp_obj.insert(
+                            "customMods".to_string(),
+                            json!(next_cfg.custom_mods.join("\n")),
+                        );
+                    }
+                }
+            }
             live.pob_config = Some(next_cfg);
         }
     }
@@ -586,9 +601,11 @@ pub(super) async fn api_calc_compare(
                         .map(str::trim)
                         .filter(|s| s.starts_with("https://"))
                         .map(String::from);
+                    let now_ms = AppRuntime::now_ms();
+                    let fp = item_mod_fingerprint(&raw_for_price);
                     rt.record_price_history(PriceHistoryEntry {
-                        id: String::new(),
-                        ts_ms: AppRuntime::now_ms(),
+                        id: format!("fp:{fp}:{now_ms}"),
+                        ts_ms: now_ms,
                         name: h_name,
                         base_name: h_base,
                         rarity: h_rarity,
@@ -736,7 +753,7 @@ pub(super) fn enrich_craft_analysis_prices(
             }
         }
 
-        // Also enrich full-mode essence/bloodvial/emotion detail lists with live Exalt costs
+        // Also enrich full-mode essence/bloodvial/emotion detail lists with live Exalt & Divine costs
         for list in [
             &mut result.essences,
             &mut result.bloodvials,
@@ -747,8 +764,10 @@ pub(super) fn enrich_craft_analysis_prices(
                     if let Some(px) = lookup_currency_ex_sync(&cache, &nm) {
                         if px.is_finite() && px >= 0.0 {
                             let cost_ex = (px * 100.0).round() / 100.0;
+                            let cost_div = ((cost_ex / div_rate) * 1000.0).round() / 1000.0;
                             if let Some(obj) = entry.as_object_mut() {
                                 obj.insert("costEx".to_string(), json!(cost_ex));
+                                obj.insert("costDiv".to_string(), json!(cost_div));
                                 if let Some(ev) = obj
                                     .get("evScore")
                                     .or_else(|| obj.get("deltaScore"))
@@ -831,12 +850,27 @@ pub(super) fn compute_buy_vs_craft_verdict(
     let hit_chance_pct = best_action
         .map(|a| finite_f64(a.hit_chance_pct, 0.0).clamp(0.0, 100.0))
         .unwrap_or(0.0);
-    let expected_attempts = if best_action.is_some() {
-        (100.0 / hit_chance_pct.clamp(0.5, 100.0)).min(200.0)
-    } else {
+    let is_deterministic_action = best_action
+        .map(|a| {
+            a.pool_size == 1
+                || a.category.eq_ignore_ascii_case("essence")
+                || a.category.eq_ignore_ascii_case("emotion")
+        })
+        .unwrap_or(false);
+    let expected_attempts = if best_action.is_none() {
         0.0
+    } else if is_deterministic_action {
+        1.0
+    } else if hit_chance_pct <= 0.0 {
+        0.0
+    } else {
+        (100.0 / hit_chance_pct.clamp(0.5, 100.0)).min(200.0)
     };
-    let expected_hit_cost_ex = finite_f64(single_step_cost_ex * expected_attempts, 0.0).max(0.0);
+    let expected_hit_cost_ex = if expected_attempts <= 0.0 {
+        0.0
+    } else {
+        finite_f64(single_step_cost_ex * expected_attempts, 0.0).max(0.0)
+    };
     let ev_dps_pct = best_action
         .map(|a| finite_f64(a.ev_dps_pct, 0.0))
         .unwrap_or(0.0);
@@ -857,19 +891,29 @@ pub(super) fn compute_buy_vs_craft_verdict(
             }
         });
 
+    let is_whittling_or_chaos = best_action
+        .map(|a| {
+            a.category.eq_ignore_ascii_case("chaos") || a.id.starts_with("whittling_")
+        })
+        .unwrap_or(false);
     let brick_warning = best_action.map(|a| a.brick_warning).unwrap_or(false)
-        || craft
-            .whittling_target
-            .as_ref()
-            .map(|w| w.brick_warning)
-            .unwrap_or(false);
+        || (is_whittling_or_chaos
+            && craft
+                .whittling_target
+                .as_ref()
+                .map(|w| w.brick_warning)
+                .unwrap_or(false));
     let brick_reason = best_action
         .and_then(|a| a.warning.clone())
         .or_else(|| {
-            craft
-                .whittling_target
-                .as_ref()
-                .and_then(|w| w.brick_reason.clone())
+            if is_whittling_or_chaos {
+                craft
+                    .whittling_target
+                    .as_ref()
+                    .and_then(|w| w.brick_reason.clone())
+            } else {
+                None
+            }
         });
 
     let clean_market: Option<MarketCompSnapshot> = current_market
@@ -1114,6 +1158,26 @@ pub(super) fn compute_buy_vs_craft_verdict(
     })
 }
 
+/// Computes a deterministic 64-bit FNV-1a fingerprint over normalized lines of a raw PoE 2 item
+/// so post-craft Rare items with the same name/base never collide with stale pre-craft market comps.
+pub(super) fn item_mod_fingerprint(raw_text: &str) -> String {
+    let cleaned = strip_unusable_warning(raw_text);
+    let mut hash: u64 = 0xcbf29ce484222325;
+    for line in cleaned.lines() {
+        let t = line.trim();
+        if t.is_empty() {
+            continue;
+        }
+        for b in t.as_bytes() {
+            hash ^= u64::from(b.to_ascii_lowercase());
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+        hash ^= u64::from(b'\n');
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    format!("{hash:016x}")
+}
+
 fn lookup_recent_price_history_comp(
     rt: &AppRuntime,
     raw_text: &str,
@@ -1135,6 +1199,7 @@ fn lookup_recent_price_history_comp(
         return None;
     }
 
+    let cur_fp = item_mod_fingerprint(raw_text);
     let now_ms = AppRuntime::now_ms();
     const MAX_AGE_MS: i64 = 30 * 60 * 1000;
     for entry in rt.get_price_history() {
@@ -1159,7 +1224,13 @@ fn lookup_recent_price_history_comp(
         let unique_match = key_rar == "unique"
             && !key_name.is_empty()
             && (e_name == key_name || e_base == key_name);
-        if exact_match || unique_match {
+        let matched = if key_rar == "unique" {
+            exact_match || unique_match
+        } else {
+            exact_match
+                && AppRuntime::extract_price_history_fp(&entry.id) == Some(cur_fp.as_str())
+        };
+        if matched {
             return Some(MarketCompSnapshot {
                 fair_ex,
                 fast_ex: entry.fast_ex.filter(|v| v.is_finite() && *v > 0.0),
@@ -1484,9 +1555,11 @@ pub(super) async fn api_calc_buy_vs_craft(
                 };
                 if !hist_name.trim().is_empty() || !parsed_item.base_name.trim().is_empty() {
                     let first_icon = live_res.listings.iter().find_map(|l| l.icon_url.clone());
+                    let now_ms = AppRuntime::now_ms();
+                    let fp = item_mod_fingerprint(&cleaned_raw);
                     rt.record_price_history(PriceHistoryEntry {
-                        id: String::new(),
-                        ts_ms: AppRuntime::now_ms(),
+                        id: format!("fp:{fp}:{now_ms}"),
+                        ts_ms: now_ms,
                         name: hist_name,
                         base_name: parsed_item.base_name.clone(),
                         rarity: parsed_item.rarity.clone(),
@@ -1859,10 +1932,18 @@ pub(super) fn enrich_rune_recommendations(
     } else {
         300.0
     };
+    let artificer_ex = lookup_currency_ex_sync(price_cache, "Artificer's Orb")
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .unwrap_or(0.0);
     for rec in &mut advisor.recommendations {
-        if let Some(ex) = lookup_currency_ex_sync(price_cache, &rec.rune_name)
+        if let Some(rune_ex) = lookup_currency_ex_sync(price_cache, &rec.rune_name)
             .filter(|v| v.is_finite() && *v > 0.0)
         {
+            let ex = if rec.needs_artificer_orb {
+                rune_ex + artificer_ex
+            } else {
+                rune_ex
+            };
             let ex_r = if ex < 1.0 {
                 (ex * 10000.0).round() / 10000.0
             } else {

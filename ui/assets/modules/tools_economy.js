@@ -126,7 +126,7 @@
       try {
         const res = await (await ctx.apiFetch(`/api/economy/rates?category=${encodeURIComponent(cat)}${force ? "&force=1" : ""}`, { cache: "no-store" })).json();
         if (res && res.ok) {
-          res._fetchedAt = Date.now();
+          res._fetchedAt = res.stale ? (Date.now() - 105000) : Date.now();
           economyRatesCache[cat] = res;
           economyError = "";
           if (res.divinePrice > 0) {
@@ -147,6 +147,15 @@
         renderEconomyPopover();
         renderDiagEconomyTicker();
       }
+    }
+
+    function renderEconomyStaleBanner(data) {
+      if (!data || !data.stale) return "";
+      const detail = data.error ? ` (${data.error})` : "";
+      return `<div class="subbox" style="padding:6px 8px;margin-bottom:6px;border-color:rgba(214,158,69,0.45);background:rgba(214,158,69,0.08);display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:#e8cfa0;">
+        <span>${ctx.ico("warn")} Offline fallback rates — live economy sources unavailable${ctx.escHtml(detail)}.</span>
+        <button type="button" class="btn btn-sm btn-ghost econ-retry-btn" style="flex-shrink:0;">Retry</button>
+      </div>`;
     }
 
     function renderEconomyItemsHtml(data) {
@@ -203,13 +212,14 @@
         if (data) {
           const divEx = Math.round(Number(data.divinePrice || ctx.liveDivinePrice || 300));
           const cpd = Math.round(Number(data.chaosPerDiv || 20));
-          ratioEl.textContent = `${data.league || "PoE 2"} · 1 Div = ${divEx} Ex = ${cpd} Chaos${data.updatedAt ? ` · ${ctx.shortTime(data.updatedAt)}` : ""}`;
+          const staleNote = data.stale ? " · Offline Fallback" : "";
+          ratioEl.textContent = `${data.league || "PoE 2"} · 1 Div = ${divEx} Ex = ${cpd} Chaos${data.updatedAt ? ` · ${ctx.shortTime(data.updatedAt)}` : ""}${staleNote}`;
         } else {
           ratioEl.textContent = `1 Div = ${Math.round(ctx.liveDivinePrice || 300)} Ex · Loading rates…`;
         }
       }
       if (listEl) {
-        listEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px;">${renderEconomyItemsHtml(data)}</div>`;
+        listEl.innerHTML = `${renderEconomyStaleBanner(data)}<div style="display:flex;flex-direction:column;gap:5px;">${renderEconomyItemsHtml(data)}</div>`;
         listEl.querySelectorAll(".econ-retry-btn").forEach(b => { b.onclick = () => fetchEconomyRates(economyActiveCat, true); });
       }
     }
@@ -232,6 +242,7 @@
           </div>
           <button id="diagEconRefBtn" type="button" class="btn btn-sm btn-ghost">${ctx.ico("refresh")} Refresh</button>
         </div>
+        ${renderEconomyStaleBanner(data)}
         <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:260px;overflow-y:auto;">${renderEconomyItemsHtml(data)}</div>
       `;
       root.querySelectorAll("[data-decat]").forEach(b => {

@@ -38,13 +38,16 @@
     tradeBudget: "15ex", advisorView: "slots", advisorShowAllSlots: false, inspectorTab: "compare",
     buildProfile: "freeform", coopArchetype: "minion_witch", onboardingDismissed: false,
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
-    allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0, freeformNodeIds: [],
+    allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0, freeformNodeIds: [], freeformAttrOverrides: {},
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
     zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
   };
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
   if (!Array.isArray(state.freeformNodeIds)) state.freeformNodeIds = [];
   state.freeformNodeIds = [...new Set(state.freeformNodeIds.map(String).filter(Boolean))];
+  if (!state.freeformAttrOverrides || typeof state.freeformAttrOverrides !== "object" || Array.isArray(state.freeformAttrOverrides)) {
+    state.freeformAttrOverrides = {};
+  }
   if (!state.checkedUpgrades || typeof state.checkedUpgrades !== "object") state.checkedUpgrades = {};
   if (!["due", "all", "upcoming"].includes(state.upgradeFilter)) state.upgradeFilter = "due";
   if (!["any", "5ex", "15ex", "50ex", "1div"].includes(state.tradeBudget)) state.tradeBudget = "15ex";
@@ -323,6 +326,8 @@
     fetchGuidePacksList: { get: () => fetchGuidePacksList },
     hydrateEquippedGearFromServer: { get: () => hydrateEquippedGearFromServer },
     maybeApplyBackgroundPobImport: { get: () => maybeApplyBackgroundPobImport },
+    persistPobImportNodes: { get: () => persistPobImportNodes },
+    deletePobImportedGearSlot: { get: () => deletePobImportedGearSlot },
     advanceServerStateRev: { get: () => advanceServerStateRev },
     importBuildPayload: { get: () => importBuildPayload },
     openBuildNotesModal: { get: () => openBuildNotesModal },
@@ -530,6 +535,7 @@
 
   // Omen v7.0 Runtime State (Craft Lab, Waystone Builder, Economy Popover, ROI Ledger, Guide Packs, Chat Macros)
   let lastAppliedPobImportHash = "";
+  let lastAppliedPobImportIdentity = "";
   let lastMirroredItemSig = "";
   let lastSyncCompletedAt = Date.now();
   let activeGuidePack = null;
@@ -585,7 +591,7 @@
     if (raw && typeof raw === "object") {
       for (const [k, v] of Object.entries(raw)) {
         const vn = Number(v);
-        if (vn === 1 || vn === 2) out[String(k)] = vn;
+        if (vn === 1 || vn === 2 || vn === 3) out[String(k)] = vn;
       }
     }
     return out;
@@ -1351,21 +1357,51 @@
     </div>`;
   }
 
+  function computePobImportIdentity(imp, includeGear = true) {
+    if (!imp || typeof imp !== "object" || (!imp.ok && (!Array.isArray(imp.nodes) || !imp.nodes.length))) return "";
+    const gearKeys = includeGear && imp.equippedGearRaw && typeof imp.equippedGearRaw === "object"
+      ? Object.keys(imp.equippedGearRaw).sort().map(k => `${k}:${String(imp.equippedGearRaw[k] || "").length}`).join(",")
+      : "";
+    const impCfgCnt = imp.importedConfigInputs && typeof imp.importedConfigInputs === "object"
+      ? Object.keys(imp.importedConfigInputs).length : 0;
+    const jewelCnt = imp.targetJewels && typeof imp.targetJewels === "object"
+      ? Object.keys(imp.targetJewels).length : 0;
+    const parts = [
+      imp.importedAt || imp.source || "",
+      imp.level || 0,
+      imp.className || "",
+      imp.ascendClassName || "",
+      imp.specTitle || "",
+      Array.isArray(imp.skills) ? imp.skills.length : 0,
+      imp.activeSpecIndex ?? "",
+      imp.activeSkillSetId ?? "",
+      imp.activeItemSetId ?? "",
+      Array.isArray(imp.targetItems) ? imp.targetItems.length : 0,
+      imp.targetAnoint || "",
+      jewelCnt,
+      typeof imp.notes === "string" ? imp.notes.length : 0,
+      typeof imp.customMods === "string" ? imp.customMods.length : 0,
+      impCfgCnt
+    ];
+    if (includeGear) parts.push(gearKeys);
+    return parts.join("|");
+  }
+
   function computePobImportHash(imp) {
-    if (!imp || !Array.isArray(imp.nodes) || !imp.nodes.length) return "";
+    if (!imp || !Array.isArray(imp.nodes) || (!imp.ok && !imp.nodes.length)) return "";
     const gearKeys = imp.equippedGearRaw && typeof imp.equippedGearRaw === "object"
       ? Object.keys(imp.equippedGearRaw).sort().map(k => `${k}:${String(imp.equippedGearRaw[k] || "").length}`).join(",")
       : "";
-    const attrCnt = imp.attributeOverrides && typeof imp.attributeOverrides === "object"
-      ? Object.keys(imp.attributeOverrides).length : 0;
+    const attrSig = imp.attributeOverrides && typeof imp.attributeOverrides === "object"
+      ? Object.keys(imp.attributeOverrides).sort().map(k => `${k}:${imp.attributeOverrides[k]}`).join(",")
+      : "";
     const impCfgCnt = imp.importedConfigInputs && typeof imp.importedConfigInputs === "object"
       ? Object.keys(imp.importedConfigInputs).length : 0;
     const jewelCnt = imp.targetJewels && typeof imp.targetJewels === "object"
       ? Object.keys(imp.targetJewels).length : 0;
     return [
       imp.nodes.length,
-      imp.nodes.slice(0, 12).join(","),
-      imp.nodes.slice(-6).join(","),
+      imp.nodes.join(","),
       imp.level || 0,
       imp.className || "",
       imp.ascendClassName || "",
@@ -1381,20 +1417,148 @@
       typeof imp.notes === "string" ? imp.notes.length : 0,
       typeof imp.customMods === "string" ? imp.customMods.length : 0,
       impCfgCnt,
-      attrCnt,
+      attrSig,
       gearKeys
     ].join("|");
+  }
+
+  function deletePobImportedGearSlot(key) {
+    if (!key) return;
+    if (pobImportedGear && Object.prototype.hasOwnProperty.call(pobImportedGear, key)) {
+      delete pobImportedGear[key];
+    }
+    if (liveServerState && liveServerState.pobImport && liveServerState.pobImport.equippedGearRaw && typeof liveServerState.pobImport.equippedGearRaw === "object") {
+      const pobKey = POB_SLOT_FROM_UI[key] || key;
+      delete liveServerState.pobImport.equippedGearRaw[pobKey];
+      delete liveServerState.pobImport.equippedGearRaw[key];
+      lastAppliedPobImportHash = computePobImportHash(liveServerState.pobImport);
+      lastAppliedPobImportIdentity = computePobImportIdentity(liveServerState.pobImport, true);
+    }
+  }
+
+  async function persistPobImportNodes(nodesArr, attrOverrides = null) {
+    if (!isLocalBridge || !Array.isArray(nodesArr)) return null;
+    const cleanNodes = [...new Set(nodesArr.map(String).filter(Boolean))];
+    const cleanAttr = (attrOverrides && typeof attrOverrides === "object")
+      ? cleanAttrOverrideMap(attrOverrides)
+      : undefined;
+    const payload = cleanAttr
+      ? { nodes: cleanNodes, attributeOverrides: cleanAttr }
+      : { nodes: cleanNodes };
+    try {
+      const res = await (await apiFetch("/api/pob-import/nodes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      })).json();
+      if (res && res.ok) {
+        if (typeof res.stateRev === "number") {
+          advanceServerStateRev(res.stateRev);
+          lastHudPostBody = "";
+        }
+        const srvImp = (res.pobImport && typeof res.pobImport === "object")
+          ? res.pobImport
+          : (liveServerState && liveServerState.pobImport && typeof liveServerState.pobImport === "object"
+            ? {
+              ...liveServerState.pobImport,
+              nodes: cleanNodes,
+              attributeOverrides: cleanAttr || liveServerState.pobImport.attributeOverrides || {}
+            }
+            : null);
+        if (srvImp) {
+          if (liveServerState && typeof liveServerState === "object") {
+            liveServerState.pobImport = srvImp;
+          }
+          lastAppliedPobImportHash = computePobImportHash(srvImp);
+          lastAppliedPobImportIdentity = computePobImportIdentity(srvImp, true);
+        }
+        pobImportDirty = false;
+      }
+      return res;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function pruneStalePobImportedGear(stObj) {
+    if (!stObj || typeof stObj !== "object") return false;
+    const imp = stObj.pobImport;
+    if (!imp || !imp.ok) {
+      if (Object.keys(pobImportedGear).length > 0) {
+        pobImportedGear = {};
+        return true;
+      }
+      return false;
+    }
+    if (!imp.equippedGearRaw || typeof imp.equippedGearRaw !== "object") return false;
+    const serverUiKeys = new Set();
+    for (const [rawSlot, rawTxt] of Object.entries(imp.equippedGearRaw)) {
+      if (!rawTxt || typeof rawTxt !== "string") continue;
+      serverUiKeys.add(UI_SLOT_FROM_POB[rawSlot] || rawSlot);
+    }
+    let pruned = false;
+    for (const k of Object.keys(pobImportedGear)) {
+      if (!serverUiKeys.has(k)) {
+        delete pobImportedGear[k];
+        pruned = true;
+      }
+    }
+    return pruned;
   }
 
   function maybeApplyBackgroundPobImport(stObj) {
     if (!stObj) return false;
     let changed = false;
-    const imp = (stObj.pobImport && stObj.pobImport.ok && Array.isArray(stObj.pobImport.nodes) && stObj.pobImport.nodes.length)
+    const imp = (stObj.pobImport && stObj.pobImport.ok && Array.isArray(stObj.pobImport.nodes))
       ? stObj.pobImport : null;
     const nextHash = computePobImportHash(imp);
     if (nextHash !== lastAppliedPobImportHash) {
-      lastAppliedPobImportHash = nextHash;
-      applyPobImportData(imp);
+      const nextIdentity = computePobImportIdentity(imp, true);
+      const nextIdentityNoGear = computePobImportIdentity(imp, false);
+      const prevIdentityNoGear = lastAppliedPobImportIdentity
+        ? lastAppliedPobImportIdentity.slice(0, lastAppliedPobImportIdentity.lastIndexOf("|"))
+        : "";
+      const isNodesOnlyUpdate = Boolean(imp && pobImportState && nextIdentity && nextIdentity === lastAppliedPobImportIdentity);
+      let isGearPruneOnlyUpdate = false;
+      if (!isNodesOnlyUpdate && imp && pobImportState && nextIdentityNoGear && nextIdentityNoGear === prevIdentityNoGear) {
+        // Check if equippedGearRaw only had slots pruned (subset of existing pobImportedGear)
+        const rawMap = (imp.equippedGearRaw && typeof imp.equippedGearRaw === "object") ? imp.equippedGearRaw : {};
+        const allPresentInLocal = Object.entries(rawMap).every(([rawSlot, rawTxt]) => {
+          if (!rawTxt || typeof rawTxt !== "string") return true;
+          const uiKey = UI_SLOT_FROM_POB[rawSlot] || rawSlot;
+          return Boolean(pobImportedGear[uiKey] && pobImportedGear[uiKey].raw === rawTxt);
+        });
+        if (allPresentInLocal) isGearPruneOnlyUpdate = true;
+      }
+
+      if (isNodesOnlyUpdate || isGearPruneOnlyUpdate) {
+        pobImportState.nodes = new Set(imp.nodes.map(String));
+        if (imp.attributeOverrides && typeof imp.attributeOverrides === "object") {
+          pobImportState.attributeOverrides = cleanAttrOverrideMap(imp.attributeOverrides);
+        } else if (imp.attributeOverrides === null) {
+          pobImportState.attributeOverrides = {};
+        }
+        if (imp.passiveWeaponSets && typeof imp.passiveWeaponSets === "object") {
+          pobImportState.passiveWeaponSets = cleanWeaponSetMap(imp.passiveWeaponSets);
+        }
+        if (isGearPruneOnlyUpdate) {
+          pruneStalePobImportedGear(stObj);
+        }
+        lastAppliedPobImportHash = nextHash;
+        lastAppliedPobImportIdentity = nextIdentity;
+        treeTabMod.resetDirectiveSig();
+        syncWeaponSetsUi(false);
+        renderPobDiff();
+        updateTreeDirective(true);
+        drawTree();
+        if (isGearPruneOnlyUpdate) renderGear();
+        renderOverview();
+        renderSyncCenter();
+      } else {
+        lastAppliedPobImportHash = nextHash;
+        lastAppliedPobImportIdentity = nextIdentity;
+        applyPobImportData(imp);
+      }
       changed = true;
     }
     const tImp = (stObj.targetPobImport && stObj.targetPobImport.ok && Array.isArray(stObj.targetPobImport.nodes) && stObj.targetPobImport.nodes.length)
@@ -1768,6 +1932,7 @@
   }
   function hydrateEquippedGearFromServer(stObj, force = false) {
     if (!stObj || typeof stObj !== "object") return false;
+    const pobGearPruned = pruneStalePobImportedGear(stObj);
     const rev = typeof stObj.stateRev === "number" ? stObj.stateRev : -1;
     const rawMap = (stObj.equippedGear && typeof stObj.equippedGear === "object") ? stObj.equippedGear : {};
     const keys = Object.keys(rawMap).sort();
@@ -1775,11 +1940,11 @@
     const revAdvanced = rev >= 0 && rev > lastServerStateRev;
     if (!force && !revAdvanced && sig === lastServerGearSig) {
       if (rev >= 0) advanceServerStateRev(rev);
-      return false;
+      return pobGearPruned;
     }
     if (keys.length === 0 && !revAdvanced && !force) {
       if (rev >= 0) advanceServerStateRev(rev);
-      return false;
+      return pobGearPruned;
     }
     // On initial load, only adopt server gear when server actually has items (or rev > 0);
     // once server rev advances (Ctrl+D Equip / Rust FIFO F6 Sweep), Rust is 100% authoritative!
@@ -1794,6 +1959,9 @@
         if (parsed) {
           if (entry && entry.price) parsed.price = entry.price;
           if (entry && entry.iconUrl) parsed.iconUrl = entry.iconUrl;
+          if (pobImportedGear[uiKey] && pobImportedGear[uiKey].raw === rawTxt) {
+            parsed._fromPobImport = true;
+          }
           nextGear[uiKey] = parsed;
         }
       }
@@ -1805,7 +1973,7 @@
       return true;
     }
     if (rev >= 0) advanceServerStateRev(rev);
-    return false;
+    return pobGearPruned;
   }
   function getEffectiveGearSlot(key) {
     return (state.equippedGear && state.equippedGear[key]) || pobImportedGear[key] || null;
@@ -1987,8 +2155,9 @@
     pobImportedGear = {};
     pobImportDirty = false;
     lastAppliedPobImportHash = computePobImportHash(data);
+    lastAppliedPobImportIdentity = computePobImportIdentity(data, true);
     lastSyncCompletedAt = Date.now();
-    if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
+    if (!data || !Array.isArray(data.nodes) || (!data.ok && !data.nodes.length)) {
       pobImportState = null;
     } else {
       const cleanWs = cleanWeaponSetMap(data.passiveWeaponSets);
@@ -2007,16 +2176,30 @@
         activeItemSetId: charBundle.activeItemSetId || "",
         customMods: typeof data.customMods === "string" ? data.customMods : "",
         importedConfigInputs: (data.importedConfigInputs && typeof data.importedConfigInputs === "object") ? { ...data.importedConfigInputs } : null,
-        level: Number(data.level) || 0,
+        level: Number(data.level || (data.pobCalc && data.pobCalc.level) || 0),
         className: data.className || "",
         ascendClassName: data.ascendClassName || "",
         specTitle: data.specTitle || "",
         treeVersion: data.treeVersion || "",
         convertedFromTreeVersion: data.convertedFromTreeVersion || ""
       };
+      // Sync live character level & name from import so stale localStorage never clobbers imports or starters
+      const rawImpLvl = Number(data.level || (data.pobCalc && data.pobCalc.level) || 0);
+      if (Number.isFinite(rawImpLvl) && rawImpLvl > 0) {
+        state.level = Math.max(1, Math.min(100, Math.round(rawImpLvl)));
+      }
+      const rawImpName = String(data.charName || data.characterName || data.name || "").trim();
+      if (rawImpName) {
+        state.charName = rawImpName;
+        const ciEl = document.getElementById("charNameInput");
+        if (ciEl && ciEl.value !== state.charName) ciEl.value = state.charName;
+      }
       // Clear stale freeform nodes so previous clicks never bleed into a freshly imported character
       if (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length) {
         state.freeformNodeIds = [];
+      }
+      if (state.freeformAttrOverrides && Object.keys(state.freeformAttrOverrides).length) {
+        state.freeformAttrOverrides = {};
       }
       // H1 fix + v7.1.2: Hydrate ALL imported PoB2 gear & runes into Paperdoll AND replace stale scanned gear!
       if (data.equippedGearRaw && typeof data.equippedGearRaw === "object") {
@@ -2042,6 +2225,11 @@
       if (data.pobCalc) {
         pobSheet = data.pobCalc;
       }
+      saveState();
+      const chEl = document.getElementById("charLabel");
+      if (chEl) chEl.textContent = state.charName || "Auto-Detect";
+      const lvEl = document.getElementById("lvlDisplay");
+      if (lvEl) lvEl.textContent = `Lv ${state.level}`;
     }
     invalidatePobCaches();
     skillsTabMod.setPobSkillsDirty(false);
@@ -2145,6 +2333,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: rawCode })
       })).json();
+      if (res && typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
       if (res && res.ok && Array.isArray(res.nodes) && res.nodes.length) {
         targetBuildInputOpen = false;
         targetBuildError = "";
@@ -2172,11 +2361,12 @@
     targetBuildError = "";
     if (isLocalBridge) {
       try {
-        await apiFetch("/api/pob-target", {
+        const clrRes = await apiFetch("/api/pob-target", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ clear: true })
-        });
+        }).then(r => r.json()).catch(() => null);
+        if (clrRes && typeof clrRes.stateRev === "number") advanceServerStateRev(clrRes.stateRev);
       } catch (_) {}
     }
     applyTargetBuildData(null, false);
@@ -2200,6 +2390,17 @@
         : ((hasActiveGuidePack() && activeGuidePack.id === "arc_overdrive_v2_gemling") ? "arc_v2" : "freeform");
       await persistActiveProfile(state.buildProfile);
     }
+    if (state.equippedGear && typeof state.equippedGear === "object") {
+      for (const k of Object.keys(state.equippedGear)) {
+        const it = state.equippedGear[k];
+        const impIt = pobImportedGear && pobImportedGear[k];
+        if (it && (it._fromPobImport || (impIt && impIt.raw && it.raw === impIt.raw))) {
+          delete state.equippedGear[k];
+        }
+      }
+      state.equippedXbow = state.equippedGear.Weapon || null;
+    }
+    pobImportedGear = {};
     saveState();
     applyPobImportData(null);
     showToast("Cleared imported character build.");
@@ -3831,7 +4032,7 @@
     const allocSet = getAllocatedOrderSet();
     let allocatedNodeIds = [];
     let effectiveAllocCount = getAllocatedCount();
-    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
+    if (pobImportState && pobImportState.nodes) {
       allocatedNodeIds = [...pobImportState.nodes];
       effectiveAllocCount = pobImportState.nodes.size;
     } else if (!hasActiveTreeGuide()) {
@@ -3885,13 +4086,26 @@
       lastEvaluatedItem: compactItemForState(state.lastEvaluated)
     });
     if (bodyStr === lastHudPostBody) return;
+    const sentPobDirty = pobImportDirty;
+    const sentNodesSnap = (sentPobDirty && pobImportState && pobImportState.nodes) ? [...pobImportState.nodes].join(",") : "";
     lastHudPostBody = bodyStr;
-    pobImportDirty = false;
     apiFetch("/api/hud", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: bodyStr
-    }).catch(() => {});
+    }).then(r => r.json()).then(res => {
+      if (res && res.ok && !res.staleRejected) {
+        if (sentPobDirty) {
+          const curSnap = (pobImportState && pobImportState.nodes) ? [...pobImportState.nodes].join(",") : "";
+          if (curSnap === sentNodesSnap) pobImportDirty = false;
+        }
+        if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
+      } else if (res && res.staleRejected) {
+        lastHudPostBody = "";
+      }
+    }).catch(() => {
+      lastHudPostBody = "";
+    });
   }
 
   function renderAll() {
@@ -4084,7 +4298,7 @@
         liveServerState = stRes;
         if (stRes.character) {
           if (stRes.character.name) state.charName = stRes.character.name;
-          if (stRes.character.level > 1) state.level = stRes.character.level;
+          if (Number(stRes.character.level) > 0) state.level = Math.max(1, Math.min(100, Math.round(Number(stRes.character.level))));
           // Sync persisted allocatedCount / ascAllocatedCount from server ONLY if local has never been initialized
           if (typeof stRes.character.allocatedCount === "number" && !hasLocalAllocated) {
             const n = Math.max(0, Math.min(getMainTargetCount(), stRes.character.allocatedCount));
@@ -4315,6 +4529,11 @@
                   if (stObj) {
                     liveServerState = stObj;
                     if (typeof stObj.stateRev !== "number") stObj.stateRev = targetRev;
+                    if (stObj.character) {
+                      if (stObj.character.name) state.charName = stObj.character.name;
+                      if (Number(stObj.character.level) > 0) state.level = Math.max(1, Math.min(100, Math.round(Number(stObj.character.level))));
+                      saveState();
+                    }
                     const hbGearHydrated = hydrateEquippedGearFromServer(stObj, true);
                     if (stObj.pobCalc) pobSheet = stObj.pobCalc;
                     maybeApplyBackgroundPobImport(stObj);
@@ -4614,7 +4833,7 @@
             liveServerState = r.state;
             if (r.state.character) {
               if (r.state.character.name) state.charName = r.state.character.name;
-              if (r.state.character.level > 1) state.level = r.state.character.level;
+              if (Number(r.state.character.level) > 0) state.level = Math.max(1, Math.min(100, Math.round(Number(r.state.character.level))));
             }
             if (r.state.location && r.state.location.zone) state.currentZone = r.state.location.zone;
             if (r.state.location && r.state.location.areaLevel) state.currentAreaLevel = r.state.location.areaLevel;
@@ -4857,6 +5076,7 @@
       if (fresh) {
         fresh.price = it.price || null;
         if (it.iconUrl) fresh.iconUrl = it.iconUrl;
+        if (it._fromPobImport) fresh._fromPobImport = true;
         state.equippedGear[k] = fresh;
         if (k === "Weapon") state.equippedXbow = fresh;
       }
@@ -4962,11 +5182,12 @@
         saveState();
         if (res.guide && hasCustomTargetBuild()) {
           try {
-            await apiFetch("/api/pob-target", {
+            const clrTgtRes = await apiFetch("/api/pob-target", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ clear: true })
-            });
+            }).then(r => r.json()).catch(() => null);
+            if (clrTgtRes && typeof clrTgtRes.stateRev === "number") advanceServerStateRev(clrTgtRes.stateRev);
           } catch (_) {}
           applyTargetBuildData(null, false);
         }
@@ -5003,6 +5224,7 @@
       confirmTwice(ev.currentTarget, "Delete", async () => {
         const res = await apiFetch(`/api/guides/${encodeURIComponent(id)}`, { method: "DELETE" }).then(r => r.json()).catch(() => null);
         if (res && res.ok) {
+          if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
           await fetchGuidePacksList();
           await refreshTreeAtlas(true);
           renderAll();

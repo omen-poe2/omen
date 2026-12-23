@@ -234,7 +234,7 @@ function ARC_BRIDGE.import_pob_xml(req)
         if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" then
             if is_exportable_tree_node(node) then
                 nodeIds[#nodeIds + 1] = nid
-                if node.allocMode == 1 or node.allocMode == 2 then
+                if node.allocMode == 1 or node.allocMode == 2 or node.allocMode == 3 then
                     passiveWeaponSets[tostring(nid)] = node.allocMode
                 end
             elseif node.isQuestReward or (node.isFreeAllocate and not (node.ascendancyName and node.ascendancyName ~= "")) then
@@ -344,24 +344,26 @@ function ARC_BRIDGE.import_pob_xml(req)
 
     local skillSummaries = {}
     for idx, sg in ipairs(b.skillsTab.socketGroupList or {}) do
-        local gems = {}
-        for _, g in ipairs(sg.gemList or {}) do
-            gems[#gems + 1] = serialize_gem_obj(g)
+        if not sg.source and not sg.sourceItem and not sg.sourceNode then
+            local gems = {}
+            for _, g in ipairs(sg.gemList or {}) do
+                gems[#gems + 1] = serialize_gem_obj(g)
+            end
+            local wSet = 0
+            if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
+            elseif sg.set1 == false and sg.set2 == true and sg.set3 ~= true then wSet = 2
+            elseif sg.set1 == false and sg.set2 == false and sg.set3 == true then wSet = 3 end
+            skillSummaries[#skillSummaries + 1] = {
+                index = idx,
+                label = sg.label or "",
+                enabled = sg.enabled ~= false,
+                isMain = (idx == (b.mainSocketGroup or 1)),
+                isBoss = (bossIdxXml ~= nil and idx == bossIdxXml),
+                includeInFullDPS = (sg.includeInFullDPS == true),
+                weaponSet = wSet,
+                gems = gems,
+            }
         end
-        local wSet = 0
-        if sg.set1 == true and sg.set2 == false and sg.set3 ~= true then wSet = 1
-        elseif sg.set1 == false and sg.set2 == true and sg.set3 ~= true then wSet = 2
-        elseif sg.set1 == false and sg.set2 == false and sg.set3 == true then wSet = 3 end
-        skillSummaries[#skillSummaries + 1] = {
-            index = idx,
-            label = sg.label or "",
-            enabled = sg.enabled ~= false,
-            isMain = (idx == (b.mainSocketGroup or 1)),
-            isBoss = (bossIdxXml ~= nil and idx == bossIdxXml),
-            includeInFullDPS = (sg.includeInFullDPS == true),
-            weaponSet = wSet,
-            gems = gems,
-        }
     end
 
     -- v7.3: Extract imported <Config> scalar combat inputs & customMods (from customModsList and/or input.customMods)
@@ -1167,7 +1169,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         for nid, node in pairs(sp.allocNodes or {}) do
             if type(node) == "table" and node.type ~= "ClassStart" and node.type ~= "AscendClassStart" and is_exportable_tree_node(node) then
                 spNodeIds[#spNodeIds + 1] = nid
-                if node.allocMode == 1 or node.allocMode == 2 then
+                if node.allocMode == 1 or node.allocMode == 2 or node.allocMode == 3 then
                     spWs[tostring(nid)] = node.allocMode
                 end
             end
@@ -1189,7 +1191,11 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                         local nid = tonumber(sock.attrib.nodeId)
                         local iid = tonumber(sock.attrib.itemId)
                         if nid and iid and iid > 0 and itemsById[math.floor(iid)] then
-                            jewelSocketItems[tostring(math.floor(nid))] = math.floor(iid)
+                            local nidInt = math.floor(nid)
+                            local sn = sp.nodes and sp.nodes[nidInt]
+                            if sn and (sn.type == "Socket" or sn.containJewelSocket) then
+                                jewelSocketItems[tostring(nidInt)] = math.floor(iid)
+                            end
                         end
                     end
                 end
@@ -1242,7 +1248,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         else
             local outIdx = #specsList + 1
             specsList[outIdx] = {
-                index = outIdx,
+                index = xmlIdx,
                 title = extracted.title,
                 treeVersion = extracted.treeVersion,
                 passiveNodeIds = extracted.passiveNodeIds,
@@ -1252,7 +1258,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
             }
             if xmlIdx == activeIdx then
                 activeExtracted = extracted
-                resolvedActiveSpecIndex = outIdx
+                resolvedActiveSpecIndex = xmlIdx
             end
         end
     end
@@ -2131,7 +2137,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
                 else
                     allocatedNodeIds[#allocatedNodeIds + 1] = nid
                 end
-                if node.allocMode == 1 or node.allocMode == 2 then
+                if node.allocMode == 1 or node.allocMode == 2 or node.allocMode == 3 then
                     passiveWeaponSets[tostring(nid)] = node.allocMode
                 end
             elseif node.isQuestReward or (node.isFreeAllocate and not (node.ascendancyName and node.ascendancyName ~= "")) then

@@ -104,7 +104,7 @@
           body: JSON.stringify({
             rawText: target.item.raw,
             slotName: target.slotName || undefined,
-            mode: "quick",
+            mode: "full",
             includeUpgradeComp: false
           })
         })).json();

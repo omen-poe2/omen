@@ -246,7 +246,7 @@
       const hdrLbl = document.getElementById("headerUpdateLabel");
       const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
       const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.3.0";
+      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || (ctx.liveStatusInfo && ctx.liveStatusInfo.version) || "—";
 
       if (hdrBtn) {
         if (hasUpdate || appUpdateInstalling) {
@@ -370,10 +370,10 @@
               ctx.showToast(`Omen v${res.version} is ready to install!`);
             }
           } else if (!res.available && !silent) {
-            ctx.showToast(`Omen v${res.currentVersion || "8.3.0"} is up to date.`);
+            ctx.showToast(`Omen v${res.currentVersion || (ctx.liveStatusInfo && ctx.liveStatusInfo.version) || "—"} is up to date.`);
           }
         } else {
-          appUpdateInfo = res || { ok: false, available: false, currentVersion: "8.3.0" };
+          appUpdateInfo = res || { ok: false, available: false, currentVersion: (ctx.liveStatusInfo && ctx.liveStatusInfo.version) || "—" };
           const rawErr = String((res && res.error) || "Update manifest unavailable");
           appUpdateError = silent ? "" : rawErr;
         }
@@ -428,7 +428,7 @@
       const card = document.getElementById("appUpdaterCard");
       if (!card) return;
       const inv = ctx.getTauriInvoke();
-      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.3.0";
+      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || (ctx.liveStatusInfo && ctx.liveStatusInfo.version) || "—";
       const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
       const isBusy = appUpdateBusy || appUpdateInstalling;
 
@@ -460,15 +460,18 @@
         statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--border-brass);color:var(--gold-bright);">${ctx.ico("clock")} Checking GitHub Releases for signed updates…</div>`;
       } else if (hasUpdate) {
         const notes = String(appUpdateInfo.body || "").trim().slice(0, 260);
+        const errCallout = appUpdateError
+          ? `<div class="subbox" style="margin-bottom:10px;border-color:var(--crimson,#c24b4b);background:rgba(194,75,75,0.10);color:var(--crimson-bright,#f87171);font-size:11.5px;">${ctx.ico("warn")} ${ctx.escHtml(appUpdateError)}</div>`
+          : "";
         statusHtml = `<div class="updater-remote-box has-update">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
             <span><b>New Release Ready:</b> <code>v${ctx.escHtml(appUpdateInfo.version)}</code>${appUpdateInfo.date ? ` · ${ctx.escHtml(String(appUpdateInfo.date).slice(0, 10))}` : ""}</span>
             <span class="pill pill-amber pill-xs">Ed25519 Verified</span>
           </div>
           ${notes ? `<div class="dim" style="font-size:11px;margin-top:6px;white-space:pre-line;">${ctx.escHtml(notes)}</div>` : ""}
-        </div>`;
+        </div>${errCallout}`;
       } else if (appUpdateError) {
-        statusHtml = `<div class="subbox" style="margin-bottom:10px;font-size:11.5px;color:var(--text-muted);">${ctx.ico("warn")} ${ctx.escHtml(appUpdateError)}</div>`;
+        statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--crimson,#c24b4b);background:rgba(194,75,75,0.10);color:var(--crimson-bright,#f87171);font-size:11.5px;">${ctx.ico("warn")} ${ctx.escHtml(appUpdateError)}</div>`;
       } else if (appUpdateInfo && appUpdateInfo.ok) {
         statusHtml = `<div class="subbox" style="margin-bottom:10px;border-color:var(--sage);color:var(--sage-bright);">${ctx.ico("check")} Omen v${ctx.escHtml(curVer)} is up to date${appUpdateCheckedAt ? ` (checked ${ctx.escHtml(appUpdateCheckedAt)})` : ""}.</div>`;
       }
@@ -484,7 +487,7 @@
         ${statusHtml}
         <div class="updater-actions-row">
           <button id="appCheckUpdateBtn" class="btn btn-sm" type="button" ${isBusy ? "disabled" : ""}>Check App Updates</button>
-          ${hasUpdate ? `<button id="appInstallUpdateBtn" class="btn btn-sm btn-brass" type="button" ${isBusy ? "disabled" : ""}>Download &amp; Restart (v${ctx.escHtml(appUpdateInfo.version)})</button>` : ""}
+          ${hasUpdate ? `<button id="appInstallUpdateBtn" class="btn btn-sm btn-brass" type="button" ${isBusy ? "disabled" : ""}>${appUpdateError ? "Retry Update" : "Download &amp; Restart"} (v${ctx.escHtml(appUpdateInfo.version)})</button>` : ""}
           <button id="appOpenReleasesBtn" class="btn btn-sm btn-ghost" type="button">GitHub Releases</button>
         </div>
       `;

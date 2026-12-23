@@ -1,5 +1,33 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, RwLock};
+
+static CHAT_CLIP_IN_FLIGHT_COUNT: AtomicUsize = AtomicUsize::new(0);
+static CHAT_CLIP_SUPPRESS_UNTIL_MS: AtomicU64 = AtomicU64::new(0);
+static CHAT_CLIP_LAST_SEQ: AtomicU32 = AtomicU32::new(0);
+
+fn now_unix_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
+}
+
+/// Returns `true` while `send_poe2_chat_command` is swapping/restoring the clipboard
+/// (plus a brief post-restore settling window) so background `poll_clipboard` never
+/// contends for `OpenClipboard` or re-triggers PoB2 clipboard import banners.
+pub fn is_chat_clipboard_suppressed() -> bool {
+    if CHAT_CLIP_IN_FLIGHT_COUNT.load(Ordering::SeqCst) > 0 {
+        return true;
+    }
+    let until = CHAT_CLIP_SUPPRESS_UNTIL_MS.load(Ordering::SeqCst);
+    until != 0 && now_unix_ms() < until
+}
+
+/// Returns the Win32 clipboard sequence number captured right after `send_poe2_chat_command`
+/// restored the user's previous clipboard contents.
+pub fn chat_clipboard_last_seq() -> u32 {
+    CHAT_CLIP_LAST_SEQ.load(Ordering::SeqCst)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HotkeyAction {
@@ -42,7 +70,8 @@ pub fn update_dynamic_macros(
 #[cfg(windows)]
 mod imp {
     use super::{
-        new_dynamic_macro_registry, DynamicMacroBinding, DynamicMacroRegistry, HotkeyAction,
+        new_dynamic_macro_registry, now_unix_ms, DynamicMacroBinding, DynamicMacroRegistry,
+        HotkeyAction, CHAT_CLIP_IN_FLIGHT_COUNT, CHAT_CLIP_LAST_SEQ, CHAT_CLIP_SUPPRESS_UNTIL_MS,
     };
     use std::collections::HashSet;
     use std::ffi::OsStr;
@@ -50,7 +79,9 @@ mod imp {
     use std::path::{Path, PathBuf};
     use std::ptr::{null, null_mut};
     use std::sync::atomic::Ordering;
-    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, HWND, POINT, RECT};
+    use windows_sys::Win32::Foundation::{
+        GetLastError, GlobalFree, ERROR_ALREADY_EXISTS, HWND, POINT, RECT,
+    };
     use windows_sys::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, GetClipboardData, GetClipboardSequenceNumber,
         IsClipboardFormatAvailable, OpenClipboard, SetClipboardData,
@@ -175,7 +206,17 @@ mod imp {
         let wide = to_wide_null(text);
         let byte_len = wide.len() * std::mem::size_of::<u16>();
         unsafe {
-            if OpenClipboard(null_mut()) == 0 {
+            let mut opened = false;
+            for attempt in 0..3 {
+                if OpenClipboard(null_mut()) != 0 {
+                    opened = true;
+                    break;
+                }
+                if attempt < 2 {
+                    std::thread::sleep(std::time::Duration::from_millis(10));
+                }
+            }
+            if !opened {
                 return false;
             }
             EmptyClipboard();
@@ -186,12 +227,16 @@ mod imp {
             }
             let ptr = GlobalLock(hmem) as *mut u16;
             if ptr.is_null() {
+                GlobalFree(hmem);
                 CloseClipboard();
                 return false;
             }
             std::ptr::copy_nonoverlapping(wide.as_ptr(), ptr, wide.len());
             GlobalUnlock(hmem);
             let ok = !SetClipboardData(CF_UNICODETEXT, hmem).is_null();
+            if !ok {
+                GlobalFree(hmem);
+            }
             CloseClipboard();
             ok
         }
@@ -212,8 +257,27 @@ mod imp {
         }
     }
 
+    unsafe fn find_poe2_window() -> HWND {
+        let poe_class = to_wide_null("POEWindowClass");
+        let poe_title = to_wide_null("Path of Exile 2");
+        let hwnd = FindWindowW(poe_class.as_ptr(), poe_title.as_ptr());
+        if !hwnd.is_null() {
+            return hwnd;
+        }
+        FindWindowW(null(), poe_title.as_ptr())
+    }
+
     pub fn is_poe2_focused() -> bool {
-        get_foreground_window_title().contains("Path of Exile 2")
+        unsafe {
+            let fg: HWND = GetForegroundWindow();
+            if fg.is_null() {
+                return false;
+            }
+            let poe_hwnd = find_poe2_window();
+            !poe_hwnd.is_null()
+                && fg == poe_hwnd
+                && get_foreground_window_title().trim() == "Path of Exile 2"
+        }
     }
 
     pub fn get_cursor_pos() -> (i32, i32) {
@@ -278,6 +342,23 @@ mod imp {
         send_inputs(&seq);
     }
 
+    struct ChatClipSuppressGuard;
+
+    impl ChatClipSuppressGuard {
+        fn enter() -> Self {
+            CHAT_CLIP_IN_FLIGHT_COUNT.fetch_add(1, Ordering::SeqCst);
+            Self
+        }
+    }
+
+    impl Drop for ChatClipSuppressGuard {
+        fn drop(&mut self) {
+            CHAT_CLIP_LAST_SEQ.store(clipboard_sequence_number(), Ordering::SeqCst);
+            CHAT_CLIP_SUPPRESS_UNTIL_MS.store(now_unix_ms().saturating_add(450), Ordering::SeqCst);
+            CHAT_CLIP_IN_FLIGHT_COUNT.fetch_sub(1, Ordering::SeqCst);
+        }
+    }
+
     /// 100% GGG ToS-compliant single-action chat macro (1 manual click/key = 1 single chat command).
     /// Used ONLY for enabled chat macros or clicking [Invite] / [Trade] / [TY] on the Trade Whisper Bar.
     pub fn send_poe2_chat_command(cmd: &str) -> bool {
@@ -293,8 +374,7 @@ mod imp {
             return false;
         }
         unsafe {
-            let poe_title = to_wide_null("Path of Exile 2");
-            let poe_hwnd = FindWindowW(null(), poe_title.as_ptr());
+            let poe_hwnd = find_poe2_window();
             if poe_hwnd.is_null() {
                 return false;
             }
@@ -310,6 +390,7 @@ mod imp {
                 }
             }
         }
+        let _clip_guard = ChatClipSuppressGuard::enter();
         let prev_clip = try_get_clipboard_text();
         if !set_clipboard_text(clean) {
             return false;

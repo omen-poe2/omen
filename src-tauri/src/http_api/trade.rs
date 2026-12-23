@@ -175,6 +175,8 @@ pub(super) async fn api_league_post(
         pc.loaded = false;
         pc.loaded_at = None;
         pc.league = effective_league.clone();
+        pc.divine_price = 0.0;
+        pc.chaos_divine_price = 0.0;
         pc.by_name.clear();
         pc.by_text.clear();
         pc.history_lru.clear();
@@ -466,9 +468,17 @@ pub(super) async fn api_calc_trade_listings(
 
     if res.ok && (!hist_name.trim().is_empty() || !hist_base.trim().is_empty()) {
         let first_icon = res.listings.iter().find_map(|l| l.icon_url.clone());
+        let now_ms = AppRuntime::now_ms();
+        let entry_id = body
+            .raw_text
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|raw| format!("fp:{}:{now_ms}", super::calc::item_mod_fingerprint(raw)))
+            .unwrap_or_default();
         rt.record_price_history(PriceHistoryEntry {
-            id: String::new(),
-            ts_ms: AppRuntime::now_ms(),
+            id: entry_id,
+            ts_ms: now_ms,
             name: hist_name,
             base_name: hist_base,
             rarity: hist_rarity,

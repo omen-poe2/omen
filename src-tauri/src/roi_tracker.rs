@@ -79,7 +79,8 @@ pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
         || code_up.starts_with("C2_")
         || code_up.starts_with("C3_")
         || code_up.ends_with("_TOWN")
-        || code_up.starts_with("HIDEOUT")
+        || code_up.contains("HIDEOUT")
+        || code_up.contains("MAPLEAGUEPORTAL")
         || code_up.contains("SANCTUM")
         || code_up.contains("ULTIMATUM")
         || code_up.contains("TRIAL")
@@ -94,6 +95,9 @@ pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
         || zl.contains("refuge")
         || zl == "kingsmarch"
         || zl == "the hideaway"
+        || zl.contains("all that remains")
+        || zl == "the realmgate"
+        || zl.contains("realmgate")
         || zl.contains("trial of the sekhemas")
         || zl.contains("trial of chaos")
         || zl.contains("temple of chaos")
@@ -462,12 +466,15 @@ impl SessionLedger {
 
         let in_campaign_zone = is_campaign_or_non_map_zone(zone, area_code);
         let code_lo = area_code.trim().to_ascii_lowercase();
-        let is_map_area_code = code_lo.starts_with("map")
-            || code_lo.starts_with("endgame")
-            || code_lo.starts_with("tower")
-            || code_lo.starts_with("citadel")
-            || code_lo.starts_with("breach")
-            || code_lo.starts_with("simulacrum");
+        let is_map_area_code = !in_campaign_zone
+            && !code_lo.contains("hideout")
+            && !code_lo.contains("mapleagueportal")
+            && (code_lo.starts_with("map")
+                || code_lo.starts_with("endgame")
+                || code_lo.starts_with("tower")
+                || code_lo.starts_with("citadel")
+                || code_lo.starts_with("breach")
+                || code_lo.starts_with("simulacrum"));
 
         let safe_default_cost = round2(clean_nonneg(default_cost_ex));
         let derived_tier = area_level.and_then(|al| {
@@ -581,9 +588,12 @@ impl SessionLedger {
         };
 
         let run = &mut self.runs[idx];
+        let was_active = run.active;
         run.duration_sec = duration_sec.max(0);
         run.deaths = deaths.max(0);
-        run.ended_at_ms = Some(now_ms);
+        if was_active || run.ended_at_ms.is_none() {
+            run.ended_at_ms = Some(now_ms);
+        }
         run.active = false;
         run.resumed_at_ms = None;
         let run_id = run.id;
@@ -1247,5 +1257,19 @@ mod tests {
         assert!(real_map.is_endgame_map);
         assert_eq!(real_map.waystone_tier, Some(15));
         assert_eq!(real_map.cost_ex, 4.0);
+
+        // v8.4.0 P4 P1-6 & P1-9: Realmgate / All That Remains / *Hideout* are NOT billed as maps,
+        // and repeated on_map_ended preserves the original ended_at_ms!
+        assert!(ledger.on_map_ended("hm1", 120, 0, t0 + 150_000));
+        assert_eq!(ledger.runs.last().unwrap().ended_at_ms, Some(t0 + 150_000));
+        assert!(ledger.on_map_ended("hm1", 120, 0, t0 + 999_000));
+        assert_eq!(ledger.runs.last().unwrap().ended_at_ms, Some(t0 + 150_000));
+
+        let realmgate = ledger.on_map_entered("The Realmgate", "MapLeaguePortal", Some(68), "h_rg", 4.0, t0 + 200_000);
+        assert!(!realmgate.is_endgame_map);
+        assert_eq!(realmgate.cost_ex, 0.0);
+        let atr = ledger.on_map_entered("All That Remains", "EndgameHub", Some(68), "h_atr", 4.0, t0 + 210_000);
+        assert!(!atr.is_endgame_map);
+        assert_eq!(atr.cost_ex, 0.0);
     }
 }

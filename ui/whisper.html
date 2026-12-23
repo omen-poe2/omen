@@ -339,13 +339,18 @@
     return true;
   }
 
-  function sendChat(command) {
-    if (!command) return;
-    apiCall("/api/send-chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ command })
-    }).catch(() => {});
+  async function sendChat(command) {
+    if (!command) return false;
+    try {
+      const r = await apiCall("/api/send-chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ command })
+      });
+      return Boolean(r && r.ok);
+    } catch (_) {
+      return false;
+    }
   }
 
   function dismissActive() {
@@ -373,9 +378,24 @@
     apiCall("/api/whisper-bar", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(removed && removed.seq ? { seq: removed.seq, clearAll: true } : {})
-    }).catch(() => {});
-    if (inv) inv("hide_whisper").catch(() => {});
+      body: JSON.stringify(removed && removed.seq ? { seq: removed.seq } : {})
+    }).then((res) => {
+      if (res && Array.isArray(res.whispers) && res.whispers.length > 0) {
+        let changed = false;
+        res.whispers.forEach(entry => {
+          if (!entry) return;
+          const payload = entry.whisper ? { ...entry.whisper, seq: entry.seq || entry.whisper.seq || 0 } : entry;
+          if (enqueueWhisper(payload)) changed = true;
+        });
+        if (changed) {
+          renderActive();
+          return;
+        }
+      }
+      if (inv) inv("hide_whisper").catch(() => {});
+    }).catch(() => {
+      if (inv) inv("hide_whisper").catch(() => {});
+    });
   }
 
   function stepWhisper(delta) {
@@ -395,11 +415,16 @@
     const cur = activeWhisper();
     if (cur && cur.from) sendChat(`/tradewith ${cur.from}`);
   };
-  document.getElementById("btn1m").onclick = () => {
+  let replyInFlight = false;
+  document.getElementById("btn1m").onclick = async () => {
     const cur = activeWhisper();
-    if (!cur || !cur.from) return;
+    if (!cur || !cur.from || replyInFlight) return;
     const msg = buildWhisperReply(replyTemplates.reply_1m, cur.from, DEFAULT_TEMPLATES.reply_1m);
-    if (msg) sendChat(msg);
+    if (!msg) return;
+    replyInFlight = true;
+    const sent = await sendChat(msg);
+    replyInFlight = false;
+    if (!sent) return;
     const btn1m = document.getElementById("btn1m");
     btn1m.classList.add("sent");
     btn1m.textContent = "Sent";
@@ -409,19 +434,31 @@
       btn1m.textContent = "1m";
     }, 1400);
   };
-  document.getElementById("btnTy").onclick = () => {
+  document.getElementById("btnTy").onclick = async () => {
+    if (replyInFlight) return;
     const cur = activeWhisper();
     if (cur && cur.from) {
       const msg = buildWhisperReply(replyTemplates.reply_ty, cur.from, DEFAULT_TEMPLATES.reply_ty);
-      if (msg) sendChat(msg);
+      if (msg) {
+        replyInFlight = true;
+        const sent = await sendChat(msg);
+        replyInFlight = false;
+        if (!sent) return;
+      }
     }
     dismissActive();
   };
-  document.getElementById("btnSold").onclick = () => {
+  document.getElementById("btnSold").onclick = async () => {
+    if (replyInFlight) return;
     const cur = activeWhisper();
     if (cur && cur.from) {
       const msg = buildWhisperReply(replyTemplates.reply_sold, cur.from, DEFAULT_TEMPLATES.reply_sold);
-      if (msg) sendChat(msg);
+      if (msg) {
+        replyInFlight = true;
+        const sent = await sendChat(msg);
+        replyInFlight = false;
+        if (!sent) return;
+      }
     }
     dismissActive();
   };

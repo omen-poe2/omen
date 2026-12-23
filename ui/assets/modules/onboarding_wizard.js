@@ -149,7 +149,7 @@
       if (sig === lastRenderSig && el.innerHTML.trim().length > 0) {
         return;
       }
-      if (currentStep === 2 && document.activeElement && document.activeElement.id === "onbInlinePobInput" && el.innerHTML.trim().length > 0) {
+      if (currentStep === 2 && !importBusy && document.activeElement && document.activeElement.id === "onbInlinePobInput" && el.innerHTML.trim().length > 0) {
         return;
       }
       lastRenderSig = sig;
@@ -357,6 +357,7 @@
           return;
         }
         if (importBusy || typeof ctx.importBuildPayload !== "function") return;
+        if (pobInp && typeof pobInp.blur === "function") pobInp.blur();
         importBusy = true;
         inlinePobDraft = val;
         lastRenderSig = "";

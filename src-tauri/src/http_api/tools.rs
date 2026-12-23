@@ -824,7 +824,11 @@ pub(super) async fn api_roi_map_cost(
     let now_ms = AppRuntime::now_ms();
     let (updated, summary) = {
         let mut ledger = rt.session_ledger.write().unwrap();
-        let upd = ledger.set_run_cost(body.run_id, clean_cost);
+        let upd = if body.run_id.is_some() || !body.set_default {
+            ledger.set_run_cost(body.run_id, clean_cost)
+        } else {
+            false
+        };
         let sum = ledger.compute_summary(divine_price, now_ms);
         (upd, sum)
     };
@@ -952,6 +956,14 @@ pub(super) async fn api_roi_reset_session(State(rt): State<SharedRuntime>) -> Js
         ledger.reset_session();
         ledger.compute_summary(divine_price, AppRuntime::now_ms())
     };
+    if let Ok(mut ctx) = rt.parser_ctx.lock() {
+        ctx.active_combat_accum_sec = 0;
+        ctx.active_combat_deaths = 0;
+        ctx.instance_resumed_at = chrono::Utc::now();
+        if ctx.active_combat_paused {
+            ctx.active_combat_tile_hash.clear();
+        }
+    }
     rt.save_session_ledger();
 
     Json(json!({
@@ -1395,19 +1407,22 @@ pub(super) async fn api_guides_delete(
             was_active = true;
         }
     }
-    if was_active {
+    let state_rev = if was_active {
         rt.save_config();
         rt.reload_active_guide();
         if let Ok(mut tc) = rt.tree_atlas_cache.write() {
             *tc = None;
         }
-        rt.bump_state_rev();
-    }
+        rt.bump_state_rev()
+    } else {
+        rt.current_state_rev()
+    };
 
     Json(json!({
         "ok": true,
         "deletedId": id,
-        "wasActive": was_active
+        "wasActive": was_active,
+        "stateRev": state_rev
     }))
 }
 

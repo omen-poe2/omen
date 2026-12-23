@@ -530,6 +530,8 @@ pub struct Trade2EquipmentFilters {
     pub ev: Option<Trade2MinMax>,
     #[serde(default)]
     pub es: Option<Trade2MinMax>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ward: Option<Trade2MinMax>,
     #[serde(default)]
     pub block: Option<Trade2MinMax>,
     #[serde(default)]
@@ -541,7 +543,7 @@ pub struct Trade2EquipmentFilters {
 impl Trade2EquipmentFilters {
     pub fn to_filter_map(&self) -> Map<String, Value> {
         let mut out = Map::new();
-        let pairs: [(&str, &Option<Trade2MinMax>); 11] = [
+        let pairs: [(&str, &Option<Trade2MinMax>); 12] = [
             ("dps", &self.dps),
             ("pdps", &self.pdps),
             ("edps", &self.edps),
@@ -550,6 +552,7 @@ impl Trade2EquipmentFilters {
             ("ar", &self.ar),
             ("ev", &self.ev),
             ("es", &self.es),
+            ("ward", &self.ward),
             ("block", &self.block),
             ("spirit", &self.spirit),
             ("rune_sockets", &self.rune_sockets),
@@ -821,10 +824,15 @@ fn should_prefer_local(parsed: &PobParsedItemInfo, mod_line: &str) -> bool {
             return parsed.item_type.eq_ignore_ascii_case("Shield")
                 || parsed.item_type.eq_ignore_ascii_case("Buckler");
         }
+        if lo.contains("runic ward") {
+            // Rare Verisium/Alloy explicit Runic Ward uses global explicit.stat_3336230913;
+            // explicit.stat_774059442 is Unique-only (rune lookups use group="rune" -> rune.stat_774059442).
+            return parsed.rarity.eq_ignore_ascii_case("UNIQUE")
+                || parsed.rarity.eq_ignore_ascii_case("RELIC");
+        }
         return lo.contains("armour")
             || lo.contains("evasion")
-            || lo.contains("energy shield")
-            || lo.contains("runic ward");
+            || lo.contains("energy shield");
     }
     false
 }
@@ -1323,6 +1331,7 @@ pub fn is_invalid_1_0_explicit_mod_for_category(trade_api_category: &str, stat_i
                         | "stat_3291658075" // #% increased Cold Damage (weight=0 on Wand/Staff/Focus)
                         | "stat_2231156303" // #% increased Lightning Damage (weight=0 on Wand/Staff/Focus)
                         | "stat_736967255"  // #% increased Chaos Damage (weight=0 on Wand/Staff/Focus)
+                        | "stat_2768835289" // #% increased Spell Physical Damage (weight=0 on Wand/Staff/Focus)
                 ) {
                     return true;
                 }
@@ -1911,6 +1920,9 @@ pub fn parse_shopper_prompt(
     static BUDGET_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)(?:(?:under|below|max|<=|<|up\s+to|budget|for)\s*)?(\d+(?:\.\d+)?)\s*(divines?|divs?|div|exalteds?|exalts?|ex|chaos)\b").unwrap()
     });
+    static CHAOS_NON_CURRENCY_TAIL_RE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\s*(?:res|resist|resistance|damage|dmg|spell|skill|hit|dot|attack|to\b)").unwrap()
+    });
     static BUDGET_SHORT_C_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)(?:under|below|max|<=|<|up\s+to|budget|for)\s*(\d+(?:\.\d+)?)\s*c\b").unwrap()
     });
@@ -1918,10 +1930,17 @@ pub fn parse_shopper_prompt(
     let eff_chaos_per_div = if chaos_per_div > 0.5 { chaos_per_div } else { 20.0 };
 
     let mut max_price_ex: Option<f64> = None;
-    if let Some(caps) = BUDGET_RE.captures(&lo) {
+    for caps in BUDGET_RE.captures_iter(&lo) {
+        let unit = caps[2].to_ascii_lowercase();
+        if unit.starts_with("chaos") {
+            if let Some(m) = caps.get(0) {
+                if CHAOS_NON_CURRENCY_TAIL_RE.is_match(&lo[m.end()..]) {
+                    continue;
+                }
+            }
+        }
         if let Ok(v) = caps[1].parse::<f64>() {
             if v.is_finite() && v > 0.0 {
-                let unit = caps[2].to_ascii_lowercase();
                 let ex_v = if unit.starts_with("div") {
                     v * eff_div_ex
                 } else if unit.starts_with("chaos") {
@@ -1930,13 +1949,17 @@ pub fn parse_shopper_prompt(
                     v
                 };
                 max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
+                break;
             }
         }
-    } else if let Some(caps) = BUDGET_SHORT_C_RE.captures(&lo) {
-        if let Ok(v) = caps[1].parse::<f64>() {
-            if v.is_finite() && v > 0.0 {
-                let ex_v = v * (eff_div_ex / eff_chaos_per_div);
-                max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
+    }
+    if max_price_ex.is_none() {
+        if let Some(caps) = BUDGET_SHORT_C_RE.captures(&lo) {
+            if let Ok(v) = caps[1].parse::<f64>() {
+                if v.is_finite() && v > 0.0 {
+                    let ex_v = v * (eff_div_ex / eff_chaos_per_div);
+                    max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
+                }
             }
         }
     }
@@ -1948,17 +1971,27 @@ pub fn parse_shopper_prompt(
     static LVL_PLUS_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\+(\d)\s*(?:lv|lvl|levels?)\b").unwrap()
     });
+    static LVL_PLUS_SKILL_TAIL_RE: Lazy<Regex> = Lazy::new(|| {
+        Regex::new(r"(?i)^\s*(?:(?:to|of)\s+)*(?:skills?|gems?|spells?|minions?|proj(?:ectile)?|melee|fire|cold|light(?:ning)?|chaos|phys(?:ical)?|all)\b").unwrap()
+    });
     static LVL_ANY_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b(?:any\s+level|no\s+level\s*cap|ignore\s+level)\b").unwrap()
+    });
+    let plus_lvl_cap = LVL_PLUS_RE.captures_iter(&lo).find_map(|caps| {
+        let m = caps.get(0)?;
+        if LVL_PLUS_SKILL_TAIL_RE.is_match(&lo[m.end()..]) {
+            return None;
+        }
+        let d = caps[1].parse::<u32>().unwrap_or(0).min(20);
+        Some(char_level.saturating_add(d).clamp(1, 100))
     });
     let (max_req_level, level_explicit) = if LVL_ANY_RE.is_match(&lo) {
         (None, true)
     } else if let Some(caps) = LVL_EXPLICIT_RE.captures(&lo) {
         let l = caps[1].parse::<u32>().unwrap_or(char_level).clamp(1, 100);
         (Some(l), true)
-    } else if let Some(caps) = LVL_PLUS_RE.captures(&lo) {
-        let d = caps[1].parse::<u32>().unwrap_or(0).min(20);
-        (Some(char_level.saturating_add(d).clamp(1, 100)), true)
+    } else if let Some(l) = plus_lvl_cap {
+        (Some(l), true)
     } else {
         (None, false)
     };
@@ -2048,6 +2081,11 @@ pub fn parse_shopper_prompt(
 
     // 7. Category / Slot keyword detection (if not already matched via base type)
     if !slot_explicit {
+        // Strip "energy shield" before slot keyword matching so "belt/helmet/boots with energy shield"
+        // never gets hijacked by the `Shield` offhand rule!
+        static ENERGY_SHIELD_SLOT_STRIP_RE: Lazy<Regex> =
+            Lazy::new(|| Regex::new(r"(?i)\benergy\s+shields?\b").unwrap());
+        let lo_for_slot = ENERGY_SHIELD_SLOT_STRIP_RE.replace_all(&lo, " ");
         let slot_rules: &[(&str, &str, Option<&str>, Option<&str>)] = &[
             (r"(?i)\b(?:quartersta(?:ffs?|ves)|warsta(?:ffs?|ves)|qstaffs?)\b", "Weapon 1", Some("Quarterstaff"), Some("weapon.warstaff")),
             (r"(?i)\b(?:crossbow|xbow)\b", "Weapon 1", Some("Crossbow"), Some("weapon.crossbow")),
@@ -2092,7 +2130,7 @@ pub fn parse_shopper_prompt(
         ];
         for (pat, sname, icat, tcat) in slot_rules {
             if let Ok(re) = Regex::new(pat) {
-                if re.is_match(&lo) {
+                if re.is_match(&lo_for_slot) {
                     slot = (*sname).to_string();
                     slot_explicit = true;
                     item_category = icat.map(|s| s.to_string());
@@ -2233,7 +2271,31 @@ pub fn parse_shopper_prompt(
         };
     }
 
-    // 9a. Compound resistances like "cold and chaos res", "fire, cold and lightning res"
+    // 9a. Minion & Ally Sceptre mods (1.0 accurate — run BEFORE player resistances & cast speed to prevent cross-contamination!)
+    for (pat, stat_id, lbl, term) in [
+        (r"(?i)\b(?:level\s+of\s+(?:all\s+)?)?minion(?:\s+(?:skill|gem|lvl|level)s?)?\b", "explicit.stat_2162097452", "+Minion Skills", "minion skills"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:in\s+your\s+presence\s+)?(?:deal\s+)?(?:increased\s+)?(?:damage|dmg)\b", "explicit.stat_1798257884", "Allies % Damage", "ally damage"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:attack\s+speed|as)\b", "explicit.stat_1998951374", "Allies Attack Speed", "ally attack speed"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:cast\s+speed)\b", "explicit.stat_289128254", "Allies Cast Speed", "ally cast speed"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:crit(?:ical)?\s*(?:damage|dmg|bonus))\b", "explicit.stat_3057012405", "Allies Crit Bonus", "ally crit bonus"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:crit(?:ical)?(?:\s*chance)?)\b", "explicit.stat_1250712710", "Allies Crit Chance", "ally crit"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:life\s+)?regen(?:eration)?\b", "explicit.stat_4010677958", "Allies Life Regen", "ally regen"),
+        (r"(?i)\b(?:ally|allies|presence)\s+(?:ele(?:mental)?\s+)?res(?:ist(?:ance)?s?)?\b", "explicit.stat_3850614073", "Allies Ele Res", "ally res"),
+        (r"(?i)\bminions?\s+(?:have\s+)?(?:max(?:imum)?\s+)?life\b", "explicit.stat_770672621", "Minion Max Life", "minion life"),
+    ] {
+        // Avoid matching "minion life" as "+Minion Skills"
+        if term == "minion skills" && Regex::new(r"(?i)\bminions?\s+(?:have\s+)?(?:max(?:imum)?\s+)?life\b").unwrap().is_match(&lo) {
+            if !Regex::new(r"(?i)(?:\+\d+\s*minion|minion\s+(?:skill|gem|lvl|level)s?)").unwrap().is_match(&lo) {
+                continue;
+            }
+        }
+        if let Some(m) = Regex::new(pat).unwrap().find(&lo) {
+            let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
+            push_mod!(stat_id, lbl, num, None, term);
+        }
+    }
+
+    // 9b. Compound resistances like "cold and chaos res", "fire, cold and lightning res"
     static COMPOUND_RES_RE: Lazy<Regex> = Lazy::new(|| {
         Regex::new(r"(?i)\b((?:fire|cold|lightning|light|chaos)(?:\s*(?:,|/|&|\band\b)\s*(?:fire|cold|lightning|light|chaos))+)\s+(?:res|resist|resists|resistance|resistances)\b").unwrap()
     });
@@ -2255,41 +2317,32 @@ pub fn parse_shopper_prompt(
         }
     }
 
-    // 9b. Individual resistances & total elemental res
+    // 9c. Individual resistances & total elemental res
     for (pat, stat_id, lbl, term) in [
         (r"(?i)\bcold\s+(?:res|resist|resistance)\b", "explicit.stat_4220027924", "Cold Res", "cold res"),
         (r"(?i)\bfire\s+(?:res|resist|resistance)\b", "explicit.stat_3372524247", "Fire Res", "fire res"),
         (r"(?i)\b(?:lightning|light)\s+(?:res|resist|resistance)\b", "explicit.stat_1671376347", "Lightning Res", "lightning res"),
         (r"(?i)\bchaos\s+(?:res|resist|resistance)\b", "explicit.stat_2923486259", "Chaos Res", "chaos res"),
-        (r"(?i)\b(?:all\s+(?:ele(?:mental)?\s+)?res(?:ist(?:ance)?s?)?|ele(?:mental)?\s+res(?:ist(?:ance)?s?)?|total\s+res(?:ist(?:ance)?s?)?|resistances|resists)\b", "pseudo.pseudo_total_elemental_resistance", "Total Ele Res", "ele res"),
     ] {
         if let Some(m) = Regex::new(pat).unwrap().find(&lo) {
             let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
             push_mod!(stat_id, lbl, num, None, term);
         }
     }
-
-    // 9c. Minion & Ally Sceptre mods (1.0 accurate)
-    for (pat, stat_id, lbl, term) in [
-        (r"(?i)\b(?:level\s+of\s+(?:all\s+)?)?minion(?:\s+(?:skill|gem|lvl|level)s?)?\b", "explicit.stat_2162097452", "+Minion Skills", "minion skills"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:in\s+your\s+presence\s+)?(?:deal\s+)?(?:increased\s+)?(?:damage|dmg)\b", "explicit.stat_1798257884", "Allies % Damage", "ally damage"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:attack\s+speed|as)\b", "explicit.stat_1998951374", "Allies Attack Speed", "ally attack speed"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:cast\s+speed)\b", "explicit.stat_289128254", "Allies Cast Speed", "ally cast speed"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:crit(?:ical)?\s*(?:damage|dmg|bonus))\b", "explicit.stat_3057012405", "Allies Crit Bonus", "ally crit bonus"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:crit(?:ical)?(?:\s*chance)?)\b", "explicit.stat_1250712710", "Allies Crit Chance", "ally crit"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:life\s+)?regen(?:eration)?\b", "explicit.stat_4010677958", "Allies Life Regen", "ally regen"),
-        (r"(?i)\b(?:ally|allies|presence)\s+(?:ele(?:mental)?\s+)?res(?:ist(?:ance)?s?)?\b", "explicit.stat_3850614073", "Allies Ele Res", "ally res"),
-        (r"(?i)\bminions?\s+(?:have\s+)?(?:max(?:imum)?\s+)?life\b", "explicit.stat_770672621", "Minion Max Life", "minion life"),
-    ] {
-        // Avoid matching "minion life" as "+Minion Skills"
-        if term == "minion skills" && Regex::new(r"(?i)\bminions?\s+(?:have\s+)?(?:max(?:imum)?\s+)?life\b").unwrap().is_match(&lo) {
-            if !Regex::new(r"(?i)(?:\+\d+\s*minion|minion\s+(?:skill|gem|lvl|level)s?)").unwrap().is_match(&lo) {
-                continue;
-            }
-        }
-        if let Some(m) = Regex::new(pat).unwrap().find(&lo) {
+    let has_ally_res = seen_stat_ids.contains("explicit.stat_3850614073");
+    let has_specific_res = seen_stat_ids.contains("explicit.stat_4220027924")
+        || seen_stat_ids.contains("explicit.stat_3372524247")
+        || seen_stat_ids.contains("explicit.stat_1671376347")
+        || seen_stat_ids.contains("explicit.stat_2923486259");
+    if !has_ally_res {
+        if let Some(m) = Regex::new(r"(?i)\b(?:all\s+(?:ele(?:mental)?\s+)?res(?:ist(?:ance)?s?)?|ele(?:mental)?\s+res(?:ist(?:ance)?s?)?|total\s+res(?:ist(?:ance)?s?)?)\b").unwrap().find(&lo) {
             let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
-            push_mod!(stat_id, lbl, num, None, term);
+            push_mod!("pseudo.pseudo_total_elemental_resistance", "Total Ele Res", num, None, "ele res");
+        } else if !has_specific_res {
+            if let Some(m) = Regex::new(r"(?i)\b(?:resistances|resists)\b").unwrap().find(&lo) {
+                let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
+                push_mod!("pseudo.pseudo_total_elemental_resistance", "Total Ele Res", num, None, "ele res");
+            }
         }
     }
 
@@ -2327,6 +2380,10 @@ pub fn parse_shopper_prompt(
                     || seen_stat_ids.contains("explicit.stat_4226189338")
                     || seen_stat_ids.contains("explicit.stat_1600707273"))
             {
+                continue;
+            }
+            // Skip player Cast Speed if already captured as "ally cast speed"
+            if term == "cast speed" && seen_stat_ids.contains("explicit.stat_289128254") {
                 continue;
             }
             let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
@@ -2426,21 +2483,25 @@ pub fn parse_shopper_prompt(
             push_mod!("explicit.stat_3981240776", "+Spirit", num, None, "spirit");
         }
     }
-    if let Some(m) = Regex::new(r"(?i)\b(?:max(?:imum)?\s+)?(?:life|hp)\b").unwrap().find(&lo) {
-        let prefix = &lo[..m.start()];
-        let is_minion_or_regen = prefix.trim_end().ends_with("minion")
-            || prefix.trim_end().ends_with("minions")
-            || lo[m.end()..].trim_start().starts_with("regen");
-        if !is_minion_or_regen {
-            let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
-            push_mod!("explicit.stat_3299347043", "+Max Life", num, None, "life");
+    if !eff_cat.starts_with("flask") {
+        if let Some(m) = Regex::new(r"(?i)\b(?:max(?:imum)?\s+)?(?:life|hp)\b").unwrap().find(&lo) {
+            let prefix = &lo[..m.start()];
+            let is_minion_or_regen = prefix.trim_end().ends_with("minion")
+                || prefix.trim_end().ends_with("minions")
+                || lo[m.end()..].trim_start().starts_with("regen");
+            if !is_minion_or_regen {
+                let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
+                push_mod!("explicit.stat_3299347043", "+Max Life", num, None, "life");
+            }
         }
     }
     if eff_cat != "accessory.ring" {
         if let Some(m) = Regex::new(r"(?i)\b(?:energy\s+shield|\bes\b)\b").unwrap().find(&lo) {
             let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
-            let sid = if eff_cat == "accessory.amulet" {
+            let sid = if eff_cat == "accessory.amulet" || eff_cat == "accessory.belt" {
                 "explicit.stat_3489782002"
+            } else if eff_cat == "jewel" {
+                "explicit.stat_2482852589"
             } else {
                 "explicit.stat_4052037485"
             };
@@ -2449,7 +2510,10 @@ pub fn parse_shopper_prompt(
     }
     if let Some(m) = Regex::new(r"(?i)\b(?:runic\s+ward|ward)\b").unwrap().find(&lo) {
         let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
-        let sid = if eff_cat == "accessory.amulet" || eff_cat.starts_with("weapon.") {
+        let sid = if non_unique_only
+            || eff_cat == "accessory.amulet"
+            || eff_cat.starts_with("weapon.")
+        {
             "explicit.stat_3336230913"
         } else {
             "explicit.stat_774059442"
@@ -2468,7 +2532,10 @@ pub fn parse_shopper_prompt(
     if let Some(m) = Regex::new(r"(?i)\bmana\s+regen(?:eration)?\b").unwrap().find(&lo) {
         let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
         push_mod!("explicit.stat_789117908", "Mana Regen", num, None, "mana regen");
-    } else if !seen_stat_ids.contains("explicit.stat_669069897") && !seen_stat_ids.contains("explicit.stat_707457662") {
+    } else if !eff_cat.starts_with("flask")
+        && !seen_stat_ids.contains("explicit.stat_669069897")
+        && !seen_stat_ids.contains("explicit.stat_707457662")
+    {
         if let Some(m) = Regex::new(r"(?i)\b(?:max(?:imum)?\s+)?mana\b").unwrap().find(&lo) {
             let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
             push_mod!("explicit.stat_1050105434", "+Max Mana", num, None, "mana");
@@ -2825,6 +2892,17 @@ pub fn build_equipment_filter_defaults(parsed: &PobParsedItemInfo) -> Vec<Trade2
             out.push(Trade2EquipmentFilterDefault {
                 key: "es".to_string(),
                 label: "Energy Shield".to_string(),
+                value: v,
+                min_exact: v,
+                min_relaxed: relax_int(v),
+                default_checked: false,
+            });
+        }
+        if a.ward > 0 {
+            let v = a.ward as f64;
+            out.push(Trade2EquipmentFilterDefault {
+                key: "ward".to_string(),
+                label: "Runic Ward".to_string(),
                 value: v,
                 min_exact: v,
                 min_relaxed: relax_int(v),
@@ -3258,12 +3336,9 @@ pub fn build_rare_price_check_query_with_options(
     }
 
     let any_explicit = opts.any_explicit.unwrap_or(false);
-    let mut and_filters: Vec<Value> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
+    let mut merged_mods: Vec<(String, Option<f64>, Option<f64>)> = Vec::new();
+    let mut seen_idx: HashMap<String, usize> = HashMap::new();
     for m in selected_mods {
-        if and_filters.len() >= 12 {
-            break;
-        }
         let eff_stat_id = if any_explicit {
             if let Some(rest) = m
                 .stat_id
@@ -3285,21 +3360,42 @@ pub fn build_rare_price_check_query_with_options(
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&eff_stat_id) {
             continue;
         }
-        if !seen.insert(eff_stat_id.clone()) {
+        let add_min = m.min.filter(|v| v.is_finite());
+        let add_max = m.max.filter(|v| v.is_finite());
+        if let Some(&idx) = seen_idx.get(&eff_stat_id) {
+            if let Some(mn) = add_min {
+                let prev = merged_mods[idx].1.unwrap_or(0.0);
+                merged_mods[idx].1 = Some(((prev + mn) * 100.0).round() / 100.0);
+            }
+            if let Some(mx) = add_max {
+                let prev = merged_mods[idx].2.unwrap_or(0.0);
+                merged_mods[idx].2 = Some(((prev + mx) * 100.0).round() / 100.0);
+            }
             continue;
         }
-        let mut val_map = Map::new();
-        if let Some(mn) = m.min.filter(|v| v.is_finite()) {
-            val_map.insert("min".to_string(), json!(mn));
+        if merged_mods.len() >= 12 {
+            continue;
         }
-        if let Some(mx) = m.max.filter(|v| v.is_finite()) {
-            val_map.insert("max".to_string(), json!(mx));
-        }
-        and_filters.push(json!({
-            "id": eff_stat_id,
-            "value": Value::Object(val_map)
-        }));
+        seen_idx.insert(eff_stat_id.clone(), merged_mods.len());
+        merged_mods.push((eff_stat_id, add_min, add_max));
     }
+
+    let and_filters: Vec<Value> = merged_mods
+        .into_iter()
+        .map(|(eff_stat_id, min_opt, max_opt)| {
+            let mut val_map = Map::new();
+            if let Some(mn) = min_opt {
+                val_map.insert("min".to_string(), json!(mn));
+            }
+            if let Some(mx) = max_opt {
+                val_map.insert("max".to_string(), json!(mx));
+            }
+            json!({
+                "id": eff_stat_id,
+                "value": Value::Object(val_map)
+            })
+        })
+        .collect();
 
     let status_opt = match opts
         .status_mode
@@ -3361,7 +3457,7 @@ pub fn build_rare_price_check_query_with_options(
 /// Builds an official PoE 2 Trade 2 search URL for a specific Unique item sorted by price ascending.
 pub fn build_unique_search_url(name: &str, base_name: &str, league: &str) -> String {
     let mut query_body = Map::new();
-    query_body.insert("status".to_string(), json!({ "option": "available" }));
+    query_body.insert("status".to_string(), json!({ "option": "securable" }));
     query_body.insert("name".to_string(), json!(name));
     if !base_name.is_empty() {
         query_body.insert("type".to_string(), json!(base_name));
@@ -4406,10 +4502,14 @@ mod tests {
             ..Default::default()
         };
 
-        // 1. Runic Ward Local (Body Armour) vs Global (Amulet)
+        // 1. Runic Ward: Rare Verisium Armour & Amulet use explicit.stat_3336230913 (AlloyMaximumRunicWard);
+        //    Unique Armour uses explicit.stat_774059442; Runes use rune.stat_774059442.
         let ward_chest = mk_item("Body Armour", "Waxed Jacket", true, vec![("+120 to maximum Runic Ward", "explicit", false)]);
+        let mut ward_unique_chest = ward_chest.clone();
+        ward_unique_chest.rarity = "UNIQUE".into();
         let ward_amu = mk_item("Amulet", "Lunar Amulet", false, vec![("+42 to maximum Runic Ward", "explicit", false)]);
-        assert_eq!(match_item_mods_to_trade2(&ward_chest)[0].stat_id, "explicit.stat_774059442");
+        assert_eq!(match_item_mods_to_trade2(&ward_chest)[0].stat_id, "explicit.stat_3336230913");
+        assert_eq!(match_item_mods_to_trade2(&ward_unique_chest)[0].stat_id, "explicit.stat_774059442");
         assert_eq!(match_item_mods_to_trade2(&ward_amu)[0].stat_id, "explicit.stat_3336230913");
 
         // 2. #% more Spell Fire Damage: Wand (1727490735) vs Staff (2819922232)
@@ -5193,5 +5293,123 @@ mod tests {
             .filter_map(|f| f["id"].as_str())
             .collect();
         assert_eq!(stat_ids, vec!["explicit.stat_3917489142", "explicit.stat_1050105434"]);
+    }
+
+    #[test]
+    fn v840_trade2_shopper_budget_flask_ally_ward_and_any_explicit_summation() {
+        let catalog = Trade2StatCatalog::global();
+        assert!(catalog.total_entries >= 9000);
+
+        // P4 P1-1: "30 chaos res under 15ex" picks 15ex, NOT 30 chaos!
+        let p_chaos = parse_shopper_prompt(
+            "ring with 30 chaos res under 15ex",
+            "Ring 1",
+            80,
+            300.0,
+            20.0,
+            None,
+            None,
+        );
+        assert_eq!(p_chaos.max_price_ex, Some(15.0));
+        assert!(p_chaos.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_2923486259"));
+
+        // P4 P1-2: Life/Mana flasks must NOT inject +Max Life or +Max Mana explicit mods!
+        let p_lflask = parse_shopper_prompt("life flask under 10ex", "Flask 1", 70, 300.0, 20.0, None, None);
+        assert!(!p_lflask.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3299347043"));
+        let p_mflask = parse_shopper_prompt("mana flask under 10ex", "Flask 2", 70, 300.0, 20.0, None, None);
+        assert!(!p_mflask.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_1050105434"));
+
+        // P4 P1-3: Belt ES uses global stat_3489782002; Jewel ES uses stat_2482852589; Rare Runic Ward uses stat_3336230913
+        let p_belt_es = parse_shopper_prompt("belt with 40 energy shield", "Belt", 80, 300.0, 20.0, None, None);
+        assert!(p_belt_es.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3489782002"));
+        let p_jewel_es = parse_shopper_prompt("jewel with 15 es", "Jewel 1", 80, 300.0, 20.0, None, None);
+        assert!(p_jewel_es.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_2482852589"));
+        let p_ward_chest = parse_shopper_prompt("chest with 120 runic ward", "Body Armour", 80, 300.0, 20.0, None, None);
+        assert!(p_ward_chest.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3336230913"));
+
+        // P4 P1-4: Sceptre ally cast speed & ally ele res must NOT contaminate player cast speed / total ele res;
+        //          "+3 lvl minion skills" must NOT set max_req_level = char_level + 3!
+        let p_sceptre = parse_shopper_prompt(
+            "sceptre with +3 lvl minion skills, ally cast speed and ally ele res under 20ex",
+            "Weapon 2",
+            80,
+            300.0,
+            20.0,
+            None,
+            None,
+        );
+        assert_eq!(p_sceptre.max_req_level, None);
+        assert!(p_sceptre.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_289128254"));
+        assert!(!p_sceptre.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_2891184298"));
+        assert!(p_sceptre.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3850614073"));
+        assert!(!p_sceptre.wanted_mods.iter().any(|m| m.stat_id == "pseudo.pseudo_total_elemental_resistance"));
+
+        // P4 P1-5: anyExplicit sums fractured + explicit into same explicit.stat_* bound
+        let dummy_xbow = PobParsedItemInfo {
+            name: "Fractured Bow".into(),
+            title: "Fractured Bow".into(),
+            base_name: "Bombard Crossbow".into(),
+            rarity: "RARE".into(),
+            item_type: "Crossbow".into(),
+            ..Default::default()
+        };
+        let q_sum = build_rare_price_check_query_with_options(
+            &dummy_xbow,
+            &[
+                Trade2SelectedMod {
+                    stat_id: "fractured.stat_1509134228".into(),
+                    min: Some(140.0),
+                    max: None,
+                },
+                Trade2SelectedMod {
+                    stat_id: "explicit.stat_1509134228".into(),
+                    min: Some(55.0),
+                    max: None,
+                },
+            ],
+            None,
+            "Conquerors of Wraeclast",
+            false,
+            &Trade2PriceCheckOptions {
+                any_explicit: Some(true),
+                ..Default::default()
+            },
+        );
+        let filters = q_sum.query_json["query"]["stats"][0]["filters"].as_array().unwrap();
+        assert_eq!(filters.len(), 1);
+        assert_eq!(filters[0]["id"], json!("explicit.stat_1509134228"));
+        assert_eq!(filters[0]["value"]["min"], json!(195.0));
+
+        // P4 P2-5: Dead 1.0 stat_2768835289, securable unique URL, and Runic Ward equipment filter
+        assert!(is_invalid_1_0_explicit_mod_for_category("weapon.wand", "explicit.stat_2768835289"));
+        assert!(is_invalid_1_0_explicit_mod_for_category("weapon.staff", "explicit.stat_2768835289"));
+        assert!(is_invalid_1_0_explicit_mod_for_category("armour.focus", "explicit.stat_2768835289"));
+
+        let u_url = build_unique_search_url("Headhunter", "Heavy Belt", "Conquerors of Wraeclast");
+        assert!(u_url.contains("securable"), "Unique search URL must default to securable: {u_url}");
+
+        let ward_item = PobParsedItemInfo {
+            name: "Verisium Plate".into(),
+            title: "Verisium Plate".into(),
+            base_name: "Verisium Plate".into(),
+            rarity: "RARE".into(),
+            item_type: "Body Armour".into(),
+            armour: Some(PobParsedArmourInfo {
+                armour: 200,
+                evasion: 0,
+                energy_shield: 0,
+                ward: 140,
+                block_chance: 0.0,
+            }),
+            ..Default::default()
+        };
+        let eq_defs = build_equipment_filter_defaults(&ward_item);
+        assert!(eq_defs.iter().any(|d| d.key == "ward" && d.min_exact == 140.0));
+        let eq_w = Trade2EquipmentFilters {
+            ward: Some(Trade2MinMax { min: Some(120.0), max: None }),
+            ..Default::default()
+        };
+        let q_w = build_rare_price_check_query(&ward_item, &[], Some(&eq_w), "Conquerors of Wraeclast", false);
+        assert_eq!(q_w.query_json["query"]["filters"]["equipment_filters"]["filters"]["ward"]["min"], json!(120.0));
     }
 }

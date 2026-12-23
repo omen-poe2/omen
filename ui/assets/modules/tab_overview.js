@@ -7,6 +7,7 @@
 
   window.OmenModules.createOverviewTab = function createOverviewTab(ctx) {
     let overviewZoneOverrideKey = null;
+    let overviewEndgameBonusesOpen = false;
 
     function countEmptyRuneSockets() {
       const sheet = ctx.pobSheet;
@@ -16,8 +17,10 @@
           : Object.entries(sheet.equippedSlots);
         if (entries.length > 0) {
           let empty = 0;
-          for (const [, sl] of entries) {
+          for (const [slotKey, sl] of entries) {
             if (!sl || !sl.name) continue;
+            const slotLabel = String(sl.slot || sl.slotName || slotKey || "");
+            if (/\b(?:swap|set\s*3)\b/i.test(slotLabel)) continue;
             const tot = Number(sl.sockets || sl.runeSockets || 0);
             const filled = Number(sl.runesFilled || (Array.isArray(sl.runes) ? sl.runes.length : 0));
             if (tot > filled) empty += (tot - filled);
@@ -27,12 +30,13 @@
       }
       const eff = ctx.getEffectiveGearMap();
       let emptyRaw = 0;
-      for (const k of ["Weapon", "BodyArmour", "Helm", "Gloves", "Boots"]) {
+      for (const k of ["Weapon", "Weapon2", "BodyArmour", "Helm", "Gloves", "Boots", "Belt"]) {
         const it = eff[k];
         if (!it || !it.raw) continue;
         const sm = it.raw.match(/^Sockets:\s*([^\r\n]+)/im);
         if (!sm) continue;
-        const sCount = (sm[1].match(/[SRGBW]/gi) || []).length;
+        const cleanedSockets = sm[1].replace(/\([^)]*\)/g, " ");
+        const sCount = (cleanedSockets.match(/\b[SRGBW]\b/gi) || []).length;
         const runeLines = (it.raw.match(/^\s*Rune:\s*(?!None\b).+/gim) || []).length;
         const filledCnt = runeLines > 0
           ? Math.min(sCount, runeLines)
@@ -1013,7 +1017,7 @@
             </div>
           </div>
 
-          <details class="clean-details mt-12">
+          <details id="ovEndgameBonusesDetails" class="clean-details mt-12"${overviewEndgameBonusesOpen ? " open" : ""}>
             <summary>
               <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span>Act 1–6 Permanent Bonuses</span>
@@ -1026,6 +1030,12 @@
             <div class="mt-10">${bonusesInnerHtml}</div>
           </details>
         `;
+        const egBonDet = document.getElementById("ovEndgameBonusesDetails");
+        if (egBonDet) {
+          egBonDet.addEventListener("toggle", () => {
+            overviewEndgameBonusesOpen = egBonDet.open;
+          });
+        }
         const wsRxBtn = document.getElementById("ovCopyWaystoneRxBtn");
         if (wsRxBtn) wsRxBtn.onclick = () => ctx.copyText(waystoneRx, "Copied Auto-PoB2 Safe Waystone Regex!");
         const tuneWsBtn = document.getElementById("ovTuneWaystoneModsBtn");

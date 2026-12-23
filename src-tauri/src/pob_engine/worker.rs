@@ -5128,4 +5128,153 @@ Unidentified"#;
 
         handle.shutdown();
     }
+
+    #[test]
+    fn v840_advisors_refund_runes_slot_weights_and_craft_guards() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("pob2-runtime")
+            .join("bundle");
+        let handle = PoBEngineHandle::spawn(Some(dir));
+        let _ = handle.wait_until_ready(Duration::from_secs(30)).expect("worker ready");
+
+        // Sync endgame Lv 75 character with real allocated passive branches + 5 campaign Quest Reward nodes (46213, 14354, 55625, 34570, 17386)
+        let mut input = sample_cnvert_input();
+        input.level = 75;
+        let _seed_sheet = handle
+            .sync_character(input.clone(), false, Duration::from_secs(15))
+            .expect("seed sync_character must succeed");
+        let np_seed = handle
+            .compute_node_power(
+                PobNodePowerRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(10),
+                    node_ids: vec![],
+                    string_ids: vec![],
+                },
+                Duration::from_secs(15),
+            )
+            .expect("seed compute_node_power");
+        let mut alloc_branch: Vec<u32> = Vec::new();
+        for n in np_seed.nodes.iter().take(4) {
+            for &pid in &n.path_node_ids {
+                if !alloc_branch.contains(&pid) {
+                    alloc_branch.push(pid);
+                }
+            }
+        }
+        input.passive_node_ids = alloc_branch;
+        input.quest_reward_node_ids = vec![46213, 14354, 55625, 34570, 17386];
+        let _sheet = handle
+            .sync_character(input, false, Duration::from_secs(15))
+            .expect("sync_character must succeed");
+
+        // 1. P2 P0-1: compute_node_power refundCandidates MUST NOT be empty with >= 4 Quest Rewards, and MUST NEVER include quest reward IDs!
+        let np = handle
+            .compute_node_power(
+                PobNodePowerRequest {
+                    mode: "balanced".to_string(),
+                    limit: Some(10),
+                    node_ids: vec![],
+                    string_ids: vec![],
+                },
+                Duration::from_secs(15),
+            )
+            .expect("compute_node_power must succeed");
+        assert!(
+            !np.refund_candidates.is_empty(),
+            "Endgame build with 5 Quest Reward nodes MUST still produce refundCandidates!"
+        );
+        let quest_ids: [u32; 5] = [46213, 14354, 55625, 34570, 17386];
+        for rc in &np.refund_candidates {
+            assert!(
+                !quest_ids.contains(&rc.node_id),
+                "Quest reward node {} must NEVER be proposed as a refund candidate!",
+                rc.node_id
+            );
+            for rid in &rc.removed_node_ids {
+                assert!(
+                    !quest_ids.contains(rid),
+                    "Quest reward node {} must NEVER leak into removedNodeIds of refund {}!",
+                    rid,
+                    rc.name
+                );
+            }
+        }
+
+        // 2. P2 P0-2: recommend_runes MUST NEVER recommend socket-bound (`Legacy of *`, `Aldur`, `Atziri's Soul Core`) or crafting (`Masterwork Rune`) runes!
+        let rune_adv = handle
+            .recommend_runes(
+                PobRuneAdvisorRequest {
+                    slot_name: None,
+                    mode: "balanced".to_string(),
+                    limit: Some(15),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("recommend_runes must succeed");
+        for r in &rune_adv.recommendations {
+            assert!(
+                !r.rune_name.contains("Legacy of ")
+                    && !r.rune_name.contains("Aldur")
+                    && !r.rune_name.contains("Atziri's Soul Core")
+                    && r.rune_name != "Masterwork Rune",
+                "recommend_runes must NEVER recommend unobtainable socket-bound/crafting rune: {}",
+                r.rune_name
+            );
+        }
+
+        // 3. P2 P0-4: compute_slot_weights for Jewel must return tested_mods > 0 (not 0)!
+        let jewel_sw = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Jewel 1".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: Some(10),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("compute_slot_weights for Jewel");
+        if jewel_sw.error.is_none() {
+            assert!(
+                jewel_sw.tested_mods > 0,
+                "Jewel slot weights must resolve BaseJewel/AnyJewel and test > 0 mods!"
+            );
+        }
+
+        // 4. P2 P1-1 & P2-3: Dusk Ring gets 4P/2S dynamic limits, and preview_craft_mod rejects Unidentified items cleanly
+        let dusk_ring = "Item Class: Rings\nRarity: Rare\nTwilight Coil\nDusk Ring\n--------\nItem Level: 78\n--------\n+1 Prefix Modifier allowed (implicit)\n-1 Suffix Modifier allowed (implicit)\n--------\n+70 to maximum Life\nAdds 12 to 24 Lightning Damage to Attacks\n+30% to Fire Resistance\n+32% to Cold Resistance";
+        let dusk_craft = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: dusk_ring.to_string(),
+                    slot_name: Some("Ring 1".to_string()),
+                    mode: "quick".to_string(),
+                },
+                Duration::from_secs(15),
+            )
+            .expect("Dusk Ring craft analysis");
+        assert!(dusk_craft.ok, "Dusk Ring craft analysis must succeed: {:?}", dusk_craft.error);
+        assert_eq!(dusk_craft.max_prefixes, 4, "Dusk Ring must have 4 maxPrefixes!");
+        assert_eq!(dusk_craft.max_suffixes, 2, "Dusk Ring must have 2 maxSuffixes!");
+
+        let unid_preview = handle
+            .preview_craft_mod(
+                PobCraftPreviewRequest {
+                    raw_text: "Item Class: Crossbows\nRarity: Rare\nDyad Crossbow\n--------\nItem Level: 78\n--------\nUnidentified".to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    mod_id: String::new(),
+                    mod_text: "+50 to maximum Life".to_string(),
+                },
+                Duration::from_secs(10),
+            )
+            .expect("Unidentified preview must return structured error");
+        assert!(
+            !unid_preview.ok,
+            "preview_craft_mod MUST reject Unidentified items cleanly!"
+        );
+
+        handle.shutdown();
+    }
 }

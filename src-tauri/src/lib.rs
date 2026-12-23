@@ -273,13 +273,7 @@ fn hide_popup(app: AppHandle) {
 }
 
 #[tauri::command]
-fn hide_whisper(app: AppHandle, rt: tauri::State<'_, ManagedRuntime>) {
-    if let Ok(mut w) = rt.0.active_whisper.write() {
-        *w = None;
-    }
-    if let Ok(mut wq) = rt.0.whisper_queue.lock() {
-        wq.clear();
-    }
+fn hide_whisper(app: AppHandle) {
     if let Some(win) = app.get_webview_window("whisper") {
         let _ = win.hide();
     }
@@ -587,7 +581,7 @@ pub fn run() {
                             .read()
                             .map(|c| (c.pob_auto_watch, c.custom_pob_watch_path.clone()))
                             .unwrap_or((false, None));
-                        if watch_on {
+                        if watch_on && rt_bg.pob_engine.status().ready {
                             let rt_poll = rt_bg.clone();
                             let ev_opt = tokio::task::spawn_blocking(move || {
                                 rt_poll.pob_watcher.lock().ok().and_then(|mut w| {
@@ -601,22 +595,28 @@ pub fn run() {
                             .flatten();
 
                             if let Some(ev) = ev_opt {
-                                match ev.kind {
+                                let res = match ev.kind {
                                     crate::pob_watcher::WatchedBuildKind::PobXml => {
-                                        let _ = crate::http_api::apply_pob_import_code(
+                                        crate::http_api::apply_pob_import_code(
                                             &rt_bg,
                                             &ev.content,
                                             Some(&ev.file_name),
                                         )
-                                        .await;
+                                        .await
                                     }
                                     crate::pob_watcher::WatchedBuildKind::PoeApiCharacterJson => {
-                                        let _ = crate::http_api::apply_character_json_import(
+                                        crate::http_api::apply_character_json_import(
                                             &rt_bg,
                                             ev.content,
                                             Some(&ev.file_name),
                                         )
-                                        .await;
+                                        .await
+                                    }
+                                };
+                                let import_ok = res.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+                                if !import_ok {
+                                    if let Ok(mut w) = rt_bg.pob_watcher.lock() {
+                                        w.unmark_path(&ev.path);
                                     }
                                 }
                             }
@@ -633,7 +633,7 @@ pub fn run() {
                 loop {
                     std::thread::sleep(Duration::from_millis(150));
                     tick += 1;
-                    if poll_clipboard(&rt_log) {
+                    if !win32_bridge::is_chat_clipboard_suppressed() && poll_clipboard(&rt_log) {
                         rt_log.save_live_state(false);
                     }
                     if tick % 4 == 0 {
@@ -858,7 +858,7 @@ pub fn run() {
                     }
 
                     let active_title = win32_bridge::get_foreground_window_title();
-                    let poe2_focused = active_title.contains("Path of Exile 2")
+                    let poe2_focused = win32_bridge::is_poe2_focused()
                         || active_title == "Omen — PoB2 Item Check"
                         || active_title == "Omen Trade Whisper"
                         || active_title == "ARC Overdrive — PoB2 Item Check"

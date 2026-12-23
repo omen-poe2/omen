@@ -139,6 +139,9 @@ pub fn load_persisted_state(paths: &AppPaths) -> LiveState {
             if !prev.character.class.is_empty() {
                 fresh.character.class = prev.character.class;
             }
+            if prev.character.level > 1 {
+                fresh.character.level = prev.character.level.clamp(1, 100);
+            }
             fresh.character.allocated_count = prev.character.allocated_count;
             fresh.character.allocated_node_ids = prev.character.allocated_node_ids;
             fresh.character.asc_allocated_count = prev.character.asc_allocated_count;
@@ -151,6 +154,7 @@ pub fn load_persisted_state(paths: &AppPaths) -> LiveState {
             fresh.checked_bonuses = prev.checked_bonuses;
             fresh.auto_checked_bonuses = prev.auto_checked_bonuses;
             fresh.pob_import = prev.pob_import;
+            fresh.target_pob_import = prev.target_pob_import;
             fresh.pob_config = prev.pob_config;
             fresh.pob_calc = prev.pob_calc;
             fresh.custom_skills = prev.custom_skills;

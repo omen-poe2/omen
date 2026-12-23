@@ -61,8 +61,8 @@
       if (!ctx.isLocalBridge || !raw) return;
       const item = ctx.parsePoE2Item(raw);
       if (!item || !item.name) return;
-      const sm = raw.match(/^Stack Size:\s*(\d+)/im);
-      const qty = sm ? Math.max(1, Number(sm[1]) || 1) : 1;
+      const sm = raw.match(/^Stack Size:\s*([\d,]+)/im);
+      const qty = sm ? Math.max(1, Number(String(sm[1]).replace(/,/g, "")) || 1) : 1;
       const key = `${item.name.toLowerCase()}|${qty}|${raw.length}`;
       try {
         const res = await (await ctx.apiFetch("/api/roi/dump-stage", {

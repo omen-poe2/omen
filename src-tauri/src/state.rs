@@ -5,9 +5,48 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::hash::{Hash, Hasher};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU16, AtomicU32, AtomicU64, AtomicUsize};
 use std::sync::{Arc, Mutex, RwLock};
+
+static FILE_WRITE_LOCK: OnceCell<Mutex<()>> = OnceCell::new();
+static ATOMIC_WRITE_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Serialized atomic file write (unique sibling `.tmp` + rename, with safe Windows overwrite fallback).
+pub(crate) fn write_file_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let lock = FILE_WRITE_LOCK.get_or_init(|| Mutex::new(()));
+    let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(parent) = path.parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent)?;
+        }
+    }
+    let seq = ATOMIC_WRITE_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("omen_state");
+    let tmp_name = format!(".{}.{}.{}.tmp", file_name, std::process::id(), seq);
+    let tmp_path = path.with_file_name(tmp_name);
+    std::fs::write(&tmp_path, bytes)?;
+    if let Err(err) = std::fs::rename(&tmp_path, path) {
+        if path.exists() {
+            if std::fs::remove_file(path).is_ok() {
+                if let Err(err2) = std::fs::rename(&tmp_path, path) {
+                    let _ = std::fs::remove_file(&tmp_path);
+                    return Err(err2);
+                }
+            } else {
+                let _ = std::fs::remove_file(&tmp_path);
+                std::fs::write(path, bytes)?;
+            }
+        } else {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err);
+        }
+    }
+    Ok(())
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -92,7 +131,7 @@ impl Default for AppConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct CharacterState {
     pub name: String,
     pub class: String,
@@ -139,7 +178,7 @@ pub struct CoopPartner {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct LocationState {
     pub zone: String,
     pub area_code: String,
@@ -177,7 +216,7 @@ pub struct BossEncounter {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct SessionStats {
     pub trades_accepted: i32,
     pub trades_cancelled: i32,
@@ -186,7 +225,7 @@ pub struct SessionStats {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct HudMirror {
     pub alert_title: String,
     pub alert_body: String,
@@ -250,7 +289,7 @@ pub struct LiveEvent {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct LiveState {
     pub updated_at: String,
     pub version: String,
@@ -882,11 +921,13 @@ impl AppRuntime {
     }
 
     pub fn save_config(&self) {
-        if let Ok(cfg) = self.config.read() {
-            if let Ok(json) = serde_json::to_string_pretty(&*cfg) {
-                let _ = std::fs::create_dir_all(&self.paths.app_data_dir);
-                let _ = std::fs::write(&self.paths.config_path, json);
-            }
+        let json_opt = self
+            .config
+            .read()
+            .ok()
+            .and_then(|cfg| serde_json::to_string_pretty(&*cfg).ok());
+        if let Some(json) = json_opt {
+            let _ = write_file_atomic(&self.paths.config_path, json.as_bytes());
         }
     }
 
@@ -900,7 +941,7 @@ impl AppRuntime {
             .unwrap_or(0);
         let league = self.active_league();
 
-        let snapshot = {
+        let (sig, snapshot) = {
             let mut live = match self.live.write() {
                 Ok(g) => g,
                 Err(_) => return,
@@ -908,18 +949,44 @@ impl AppRuntime {
             live.client_log_size = client_log_size;
             live.league = league;
 
-            // Defect #10 + M3 + M6 fix: deterministic content hash covering equipped gear, bonuses,
-            // pob_import, pob_calc (with sync_ms zeroed), pob_config, clipboard, gear summary, and capped logs.
+            // Defect #10 + M3 + M6 + v8.4 fix: deterministic content hash covering league, character,
+            // equipped gear, bonuses, pob_import, target_pob_import, pob_calc (sync_ms zeroed),
+            // pob_config, custom_skills, runs, splits, coop partners, clipboard, gear summary, and capped logs.
             let mut content_hasher = std::collections::hash_map::DefaultHasher::new();
+            live.league.hash(&mut content_hasher);
             live.character.class.hash(&mut content_hasher);
             live.character.weapon_set_points.hash(&mut content_hasher);
             live.character.allocated_node_ids.hash(&mut content_hasher);
+            live.character.vendor_check_pending.hash(&mut content_hasher);
             live.location.area_code.hash(&mut content_hasher);
             live.location.area_level.hash(&mut content_hasher);
             live.session_stats.trades_accepted.hash(&mut content_hasher);
             live.session_stats.trades_cancelled.hash(&mut content_hasher);
             live.session_stats.total_deaths.hash(&mut content_hasher);
             live.session_stats.instances_cleared.hash(&mut content_hasher);
+            live.recent_runs.len().hash(&mut content_hasher);
+            if let Some(run) = live.recent_runs.first() {
+                run.id.hash(&mut content_hasher);
+                run.ended_at.hash(&mut content_hasher);
+                run.zone.hash(&mut content_hasher);
+                run.duration_sec.hash(&mut content_hasher);
+                run.deaths.hash(&mut content_hasher);
+                run.cost_ex.to_bits().hash(&mut content_hasher);
+                run.loot_ex.to_bits().hash(&mut content_hasher);
+            }
+            live.campaign_splits.len().hash(&mut content_hasher);
+            let mut split_keys: Vec<&String> = live.campaign_splits.keys().collect();
+            split_keys.sort();
+            for k in split_keys {
+                k.hash(&mut content_hasher);
+                if let Some(sp) = live.campaign_splits.get(k) {
+                    sp.first_seen.hash(&mut content_hasher);
+                    sp.last_seen.hash(&mut content_hasher);
+                    sp.deaths.hash(&mut content_hasher);
+                    sp.max_level.hash(&mut content_hasher);
+                }
+            }
+            live.coop_partners.len().hash(&mut content_hasher);
             if let Some(ev) = live.recent_events.first() {
                 ev.ts.hash(&mut content_hasher);
                 ev.text.hash(&mut content_hasher);
@@ -1024,15 +1091,15 @@ impl AppRuntime {
                 }
             }
             live.updated_at = Utc::now().to_rfc3339();
-            if let Ok(mut prev_sig) = self.last_written_sig.lock() {
-                *prev_sig = sig;
-            }
-            live.clone()
+            (sig, live.clone())
         };
 
         if let Ok(json) = serde_json::to_string_pretty(&snapshot) {
-            let _ = std::fs::create_dir_all(&self.paths.app_data_dir);
-            let _ = std::fs::write(&self.paths.state_path, json);
+            if write_file_atomic(&self.paths.state_path, json.as_bytes()).is_ok() {
+                if let Ok(mut prev_sig) = self.last_written_sig.lock() {
+                    *prev_sig = sig;
+                }
+            }
         }
     }
 
@@ -1056,9 +1123,19 @@ impl AppRuntime {
         Utc::now().timestamp_millis()
     }
 
+    pub(crate) fn extract_price_history_fp(id: &str) -> Option<&str> {
+        let rest = id.strip_prefix("fp:")?;
+        let fp = rest.split(':').next()?;
+        if fp.is_empty() {
+            None
+        } else {
+            Some(fp)
+        }
+    }
+
     /// Records or updates a session price-check history entry (bounded to 40 entries, newest first).
-    /// When an existing entry matches the same `(name, baseName, rarity)` key, non-empty valuation or
-    /// PoB2 compare fields are merged so compare + live price-check stay unified in a single card.
+    /// When an existing entry matches the same `(name, baseName, rarity)` key (and compatible mod fingerprint
+    /// for non-Unique items), non-empty valuation or PoB2 compare fields are merged cleanly.
     pub fn record_price_history(&self, mut entry: PriceHistoryEntry) {
         let hist_arc = match self.price_cache.read() {
             Ok(pc) => Arc::clone(&pc.price_history),
@@ -1073,17 +1150,37 @@ impl AppRuntime {
         let key_name = entry.name.trim().to_ascii_lowercase();
         let key_base = entry.base_name.trim().to_ascii_lowercase();
         let key_rar = entry.rarity.trim().to_ascii_lowercase();
-        if entry.id.trim().is_empty() {
+        let is_unique = key_rar == "unique";
+        let incoming_id_empty = entry.id.trim().is_empty();
+        let entry_fp = Self::extract_price_history_fp(&entry.id).map(str::to_string);
+        if incoming_id_empty {
             entry.id = format!("ph-{}-{}", entry.ts_ms, deque.len() + 1);
         }
 
         if !key_name.is_empty() || !key_base.is_empty() {
             if let Some(pos) = deque.iter().position(|e| {
-                e.name.trim().to_ascii_lowercase() == key_name
+                let same_key = e.name.trim().to_ascii_lowercase() == key_name
                     && e.base_name.trim().to_ascii_lowercase() == key_base
-                    && e.rarity.trim().to_ascii_lowercase() == key_rar
+                    && e.rarity.trim().to_ascii_lowercase() == key_rar;
+                if !same_key {
+                    return false;
+                }
+                let e_fp = Self::extract_price_history_fp(&e.id);
+                match (entry_fp.as_deref(), e_fp) {
+                    (Some(a), Some(b)) => a == b,
+                    (Some(_), None) => is_unique || e.fair_ex.is_none(),
+                    (None, Some(_)) => is_unique || e.fair_ex.is_none(),
+                    (None, None) => true,
+                }
             }) {
                 if let Some(prev) = deque.remove(pos) {
+                    if incoming_id_empty
+                        && entry_fp.is_none()
+                        && prev.fair_ex.is_none()
+                        && Self::extract_price_history_fp(&prev.id).is_some()
+                    {
+                        entry.id = prev.id;
+                    }
                     if entry.slot_name.is_empty() && !prev.slot_name.is_empty() {
                         entry.slot_name = prev.slot_name;
                     }

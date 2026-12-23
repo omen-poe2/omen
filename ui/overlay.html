@@ -1278,7 +1278,7 @@
         hintFooter.classList.toggle("show", !hidden && hintsOpen);
       }
 
-      const structSig = `${isUnlocked}|${hidden}|${compact}|${hintsOpen}|${scanMode}|${hasToast}|${hasPas}|${hasBoss}|${hasMs}|${hasAlert}|${tel.available}|${hasItem}|${d.alertBody || ""}|${d.itemDetail || ""}|${sweep ? `${sweep.totalSlots}|${sweep.filledCount}|${!!(sweep.lastEvent && (sweep.lastEvent.message || sweep.lastEvent.label))}` : ""}`;
+      const structSig = `${isUnlocked}|${hidden}|${compact}|${hintsOpen}|${scanMode}|${hasToast}|${hasPas}|${hasBoss}|${hasMs}|${hasAlert}|${tel.available}|${hasItem}|${d.toastText || ""}|${d.bossTip || ""}|${d.milestoneBody || ""}|${d.passiveHint || ""}|${d.alertBody || ""}|${d.itemDetail || ""}|${sweep ? `${sweep.totalSlots}|${sweep.filledCount}|${!!(sweep.lastEvent && (sweep.lastEvent.message || sweep.lastEvent.label))}` : ""}`;
       if (structSig !== lastStructSig) {
         lastStructSig = structSig;
         syncHeight();

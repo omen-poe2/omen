@@ -55,6 +55,15 @@
       return 0;
     }
 
+    function getEffectiveBaseSpiritCost(lead) {
+      if (lead && typeof lead === "object") {
+        const exact = Number(lead.spiritCost);
+        if (Number.isFinite(exact) && exact > 0) return Math.round(exact);
+        return getBaseSpiritCostForSkillName(lead.name);
+      }
+      return getBaseSpiritCostForSkillName(lead);
+    }
+
     function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30) {
       const lo = String(gemName || "").toLowerCase().trim();
       if (!lo) return { flat: 0, mult: 1.0, total: 0 };
@@ -63,9 +72,9 @@
         if (m < 1.0) return -Math.floor(baseBuffSpirit * (1.0 - m) + 1e-6);
         return 0;
       };
-      // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) first
+      // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) is always authoritative when meta is found
       const meta = lookupGemMeta(gemName);
-      if (meta && (Number(meta.supportSpiritFlat || 0) !== 0 || (meta.reservationMult != null && Math.abs(Number(meta.reservationMult) - 1.0) > 1e-6))) {
+      if (meta) {
         const flat = Number(meta.supportSpiritFlat || 0);
         const mult = (meta.reservationMult != null && Number.isFinite(Number(meta.reservationMult))) ? Number(meta.reservationMult) : 1.0;
         return { flat, mult, total: flat + calcMultDelta(mult) };
@@ -88,8 +97,8 @@
       if (lo.includes("heightened curse")) return { flat: 0, mult: 1.40, total: calcMultDelta(1.40) };
       if (lo.includes("hulking minions")) return { flat: 0, mult: 1.30, total: calcMultDelta(1.30) };
       if (lo.includes("catha's brilliance") || lo.includes("cathas brilliance")) return { flat: 0, mult: 1.25, total: calcMultDelta(1.25) };
-      if (lo.includes("charge profusion") || lo.includes("profusion") || lo.includes("find weakness") || lo.includes("khatal's rejuvenation") || lo.includes("khatals rejuvenation")) return { flat: 0, mult: 1.20, total: calcMultDelta(1.20) };
-      if (lo.includes("surprise attack") || lo.includes("blinding potency") || lo.includes("durability") || lo.includes("essence harvest") || lo.includes("energy retention")) return { flat: 0, mult: 1.10, total: calcMultDelta(1.10) };
+      if (lo.includes("find weakness") || lo.includes("khatal's rejuvenation") || lo.includes("khatals rejuvenation")) return { flat: 0, mult: 1.20, total: calcMultDelta(1.20) };
+      if (lo.includes("durability") || lo.includes("essence harvest")) return { flat: 0, mult: 1.10, total: calcMultDelta(1.10) };
       if (lo.includes("dialla's desire") || lo.includes("diallas desire")) return { flat: 0, mult: 0.90, total: calcMultDelta(0.90) };
       return { flat: 0, mult: 1.0, total: 0 };
     }
@@ -134,10 +143,18 @@
       if (rawCol === "R" || rawCol === "RED") return "orb-r";
       if (rawCol === "G" || rawCol === "GREEN") return "orb-g";
       if (rawCol === "B" || rawCol === "BLUE") return "orb-b";
+      if (rawCol === "W" || rawCol === "WHITE") return "orb-w";
       const name = (nameOrGem && typeof nameOrGem === "object") ? nameOrGem.name : nameOrGem;
       const lo = String(name || "").toLowerCase();
       const hit = lookupGemMeta(lo);
-      if (hit && hit.color) return `orb-${hit.color}`;
+      if (hit && hit.color) {
+        const hc = String(hit.color).trim().toUpperCase();
+        if (hc === "R" || hc === "RED") return "orb-r";
+        if (hc === "G" || hc === "GREEN") return "orb-g";
+        if (hc === "B" || hc === "BLUE") return "orb-b";
+        if (hc === "W" || hc === "WHITE") return "orb-w";
+        return `orb-${hc.toLowerCase()}`;
+      }
       if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration|meat shield|elemental army|loyalty|armour break|splinter|last gasp|flame wall|raging spirits|muster|\bexecute\b|\bstun\b|knockback|overpower|bludgeon/.test(lo)) return "orb-r";
       if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|potent exposure|eternal mark|reprieve|mana leech|oisin|arcane|energy|frost bomb|spectre|skeletal|demon magus|pain offering|elemental weakness|despair|cursed ground|heightened curse|contagion|essence drain|dark effigy|convalescence|withering|feeding frenzy|controlled destruction|unleash|orb of storms/.test(lo)) return "orb-b";
       return "orb-g";
@@ -172,6 +189,11 @@
         })).json();
         if (res && res.ok) {
           ok = true;
+          const nextRev = res.stateRev ?? (res.parsedGem && res.parsedGem.stateRev);
+          if (typeof nextRev === "number" && typeof ctx.advanceServerStateRev === "function") {
+            ctx.advanceServerStateRev(nextRev);
+            if (typeof ctx.resetHudPostCache === "function") ctx.resetHudPostCache();
+          }
           if (payload && payload.parseGemRaw) pobPasteGemDraft = "";
           if (Array.isArray(res.skills)) pobSkillsDraft = JSON.parse(JSON.stringify(res.skills));
           pobSkillsCustomActive = !!res.customActive;
@@ -437,7 +459,13 @@
       return { idx: candidateIdx, hasClarityAnywhere, buffName: candidateName };
     }
 
-    function swapEleArmamentToEfficiency(tierName = null) {
+    async function swapEleArmamentToEfficiency(tierName = null) {
+      if (!Array.isArray(pobSkillsDraft) || !pobSkillsDraft.length) {
+        await fetchPobSkills(true);
+      }
+      if ((!Array.isArray(pobSkillsDraft) || !pobSkillsDraft.length) && ctx.pobSheet && Array.isArray(ctx.pobSheet.skills) && ctx.pobSheet.skills.length) {
+        pobSkillsDraft = JSON.parse(JSON.stringify(ctx.pobSheet.skills));
+      }
       const groups = Array.isArray(pobSkillsDraft) ? pobSkillsDraft : [];
       if (!groups.length) {
         ctx.showToast("Wait for PoB2 skills to load before swapping supports.");
@@ -492,6 +520,9 @@
       "galvanic shards": "galvanic rounds",
       "shockburst rounds": "shockburst shards",
       "rapid clip": "fresh clip",
+      "martial tempo": "rapid attacks",
+      "inspiration": "efficiency",
+      "arcane tempo": "rapid casting",
       "elemental confluence": "elemental armament",
       "primal armament": "elemental armament",
       "scattershot": "multishot",
@@ -508,13 +539,25 @@
       "spectre: {0}": "spectre",
     };
 
+    const ROMAN_TIER_VALUES = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
+
+    function normGemNameGlobal(nm) {
+      return String(nm || "").trim().replace(/[\u2018\u2019]/g, "'").toLowerCase().replace(/\s+/g, " ");
+    }
+
+    function parseGemRomanTierGlobal(nm) {
+      const lo = normGemNameGlobal(nm);
+      const m = lo.match(/\s+(i|ii|iii|iv|v)$/);
+      return m ? (ROMAN_TIER_VALUES[m[1]] || 0) : 0;
+    }
+
     function isSpectreSkillNameGlobal(nm) {
-      const lo = String(nm || "").trim().toLowerCase();
+      const lo = normGemNameGlobal(nm);
       return lo.startsWith("spectre:") || lo === "bind spectre" || lo === "raise spectre";
     }
 
     function isActiveMinionSkillNameGlobal(nm, meta = null) {
-      const lo = String(nm || "").trim().toLowerCase();
+      const lo = normGemNameGlobal(nm);
       if (!lo || /^cast on\b/.test(lo)) return false;
       if (isSpectreSkillNameGlobal(lo)) return true;
       if (/\b(skeleton|skeletal|spectre|zombie|raging spirits?|golem|companion|unearth|wolf pack|cackling companions?|demon magus)\b/i.test(lo)) return true;
@@ -522,7 +565,7 @@
     }
 
     function isCountableSkillNameGlobal(nm, lead = null, meta = null) {
-      const lo = String(nm || "").trim().toLowerCase();
+      const lo = normGemNameGlobal(nm);
       if (!lo || /^cast on\b/.test(lo)) return false;
       if (isActiveMinionSkillNameGlobal(lo, meta)) return true;
       if (lead && lead.skillMinion) return true;
@@ -531,17 +574,29 @@
     }
 
     function canonicalSkillKeyGlobal(nm) {
-      const lo = String(nm || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const lo = normGemNameGlobal(nm);
       if (!lo) return "";
       if (isSpectreSkillNameGlobal(lo)) return "spectre";
       return SKILL_NAME_ALIASES_GLOBAL[lo] || lo;
     }
 
     function gemBaseFamilyGlobal(nm) {
-      const lo = String(nm || "").trim().toLowerCase().replace(/\s+/g, " ");
+      const lo = normGemNameGlobal(nm);
       if (!lo) return "";
       const stripped = lo.replace(/\s+(i|ii|iii|iv|v)$/i, "").trim();
       return SKILL_NAME_ALIASES_GLOBAL[lo] || SKILL_NAME_ALIASES_GLOBAL[stripped] || stripped;
+    }
+
+    function isSupportSatisfyingTargetGlobal(equippedName, targetName) {
+      const eqNorm = normGemNameGlobal(equippedName);
+      const tgNorm = normGemNameGlobal(targetName);
+      if (!eqNorm || !tgNorm) return false;
+      if (eqNorm === tgNorm) return true;
+      if (gemBaseFamilyGlobal(eqNorm) !== gemBaseFamilyGlobal(tgNorm)) return false;
+      const eqTier = parseGemRomanTierGlobal(eqNorm);
+      const tgTier = parseGemRomanTierGlobal(tgNorm);
+      if (tgTier === 0) return true;
+      return eqTier >= tgTier;
     }
 
     function sanitizeGemForSave(gm) {
@@ -642,60 +697,90 @@
       const targetEntries = convertRawTargetSkillsGlobal(rawTargetList);
       if (!targetEntries.length) return null;
 
-      const byExact = new Map();
-      const byKey = new Map();
-      for (const entry of targetEntries) {
-        const ex = entry.name.toLowerCase();
-        if (!byExact.has(ex)) byExact.set(ex, entry);
-        if (entry.canonicalKey && !byKey.has(entry.canonicalKey)) byKey.set(entry.canonicalKey, entry);
-      }
+      const byExactList = new Map();
+      const byKeyList = new Map();
+      targetEntries.forEach((entry, idx) => {
+        entry._tIdx = idx;
+        const ex = normGemNameGlobal(entry.name);
+        if (!byExactList.has(ex)) byExactList.set(ex, []);
+        byExactList.get(ex).push(entry);
+        if (entry.canonicalKey) {
+          if (!byKeyList.has(entry.canonicalKey)) byKeyList.set(entry.canonicalKey, []);
+          byKeyList.get(entry.canonicalKey).push(entry);
+        }
+      });
 
       const groups = Array.isArray(pobSkillsDraft) && pobSkillsDraft.length
         ? pobSkillsDraft
         : ((ctx.pobSheet && Array.isArray(ctx.pobSheet.skills)) ? ctx.pobSheet.skills : []);
-      const eqNames = new Set();
-      const eqKeys = new Set();
-      let matchedSkills = 0;
+      const matchedTargetIndices = new Set();
+      const matchByGi = new Map();
+
+      // Pass 1: Exact normalized name matches first (keeps multi-Spectres distinct!)
+      groups.forEach((grp, gi) => {
+        const allGems = Array.isArray(grp && grp.gems) ? grp.gems : [];
+        const leadName = (allGems[0] && allGems[0].name) ? String(allGems[0].name).trim() : "";
+        if (!leadName) return;
+        const exList = byExactList.get(normGemNameGlobal(leadName));
+        if (exList && exList.length) {
+          const picked = exList.find(e => !matchedTargetIndices.has(e._tIdx)) || exList[0];
+          matchedTargetIndices.add(picked._tIdx);
+          matchByGi.set(gi, picked);
+        }
+      });
+
+      // Pass 2: Canonical key fallback (aliases / alternate Spectre species)
+      groups.forEach((grp, gi) => {
+        if (matchByGi.has(gi)) return;
+        const allGems = Array.isArray(grp && grp.gems) ? grp.gems : [];
+        const leadName = (allGems[0] && allGems[0].name) ? String(allGems[0].name).trim() : "";
+        if (!leadName) return;
+        const ck = canonicalSkillKeyGlobal(leadName);
+        const kList = ck ? byKeyList.get(ck) : null;
+        if (kList && kList.length) {
+          const picked = kList.find(e => !matchedTargetIndices.has(e._tIdx)) || kList[0];
+          matchedTargetIndices.add(picked._tIdx);
+          matchByGi.set(gi, picked);
+        }
+      });
+
       let supportChanges = 0;
       let offTargetSkills = 0;
 
-      for (const grp of groups) {
+      groups.forEach((grp, gi) => {
         const allGems = Array.isArray(grp && grp.gems) ? grp.gems : [];
         const leadName = (allGems[0] && allGems[0].name) ? String(allGems[0].name).trim() : "";
-        if (!leadName) continue;
-        eqNames.add(leadName.toLowerCase());
-        const ck = canonicalSkillKeyGlobal(leadName);
-        if (ck) eqKeys.add(ck);
-        const gm = byExact.get(leadName.toLowerCase()) || (ck ? byKey.get(ck) : null) || null;
+        if (!leadName) return;
+        const gm = matchByGi.get(gi) || null;
         if (!gm) {
           offTargetSkills++;
-          continue;
+          return;
         }
-        matchedSkills++;
-        const sups = allGems.slice(1);
+        const activeSups = allGems.slice(1).filter(s => s && s.name && s.enabled !== false);
         const targetSups = gm.supports || [];
-        const targetSupNames = new Set(targetSups.map(s => s.name.toLowerCase()));
+        const targetSupNames = new Set(targetSups.map(s => normGemNameGlobal(s.name)));
         const targetByFam = new Map(targetSups.map(s => [gemBaseFamilyGlobal(s.name), s]));
-        const eqSupNames = new Set(sups.map(s => String(s.name || "").toLowerCase()));
-        const eqFams = new Set(sups.map(s => gemBaseFamilyGlobal(s.name)));
-        const missingSups = targetSups.filter(s => !eqSupNames.has(s.name.toLowerCase()) && !eqFams.has(gemBaseFamilyGlobal(s.name))).length;
+        const eqSupNames = new Set(activeSups.map(s => normGemNameGlobal(s.name)));
+        const eqFams = new Set(activeSups.map(s => gemBaseFamilyGlobal(s.name)));
+        const missingSups = targetSups.filter(s => !eqSupNames.has(normGemNameGlobal(s.name)) && !eqFams.has(gemBaseFamilyGlobal(s.name))).length;
         let wrongSups = 0, upgSups = 0;
-        for (const s of sups) {
-          const sLo = String(s.name || "").toLowerCase();
+        for (const s of activeSups) {
+          const sLo = normGemNameGlobal(s.name);
           const famT = targetByFam.get(gemBaseFamilyGlobal(s.name));
-          const isEx = targetSupNames.has(sLo) || (famT && famT.name.toLowerCase() === sLo);
-          if (!isEx) {
+          const isSat = targetSupNames.has(sLo) || (famT && isSupportSatisfyingTargetGlobal(s.name, famT.name));
+          if (!isSat) {
             if (famT) upgSups++;
             else wrongSups++;
           }
         }
         supportChanges += missingSups + wrongSups + upgSups;
-      }
+      });
 
-      const missingSkills = targetEntries.filter(g => !eqNames.has(g.name.toLowerCase()) && (!g.canonicalKey || !eqKeys.has(g.canonicalKey))).length;
+      const matchedSkills = Math.min(targetEntries.length, matchedTargetIndices.size);
+      const missingSkills = Math.max(0, targetEntries.length - matchedSkills);
       return {
         totalTargetSkills: targetEntries.length,
-        matchedSkills: Math.min(targetEntries.length, targetEntries.length - missingSkills),
+        matchedSkills,
         missingSkills,
         supportChanges,
         offTargetSkills
@@ -840,10 +925,13 @@
 
       const registerTargetEntries = (entries) => {
         for (const entry of entries) {
-          const ex = entry.name.toLowerCase();
-          if (!guideTargetsByExact.has(ex)) guideTargetsByExact.set(ex, entry);
-          if (entry.canonicalKey && !guideTargetsByKey.has(entry.canonicalKey)) {
-            guideTargetsByKey.set(entry.canonicalKey, entry);
+          entry._targetIdx = guideOrderedSkills.length;
+          const ex = normGemNameGlobal(entry.name);
+          if (!guideTargetsByExact.has(ex)) guideTargetsByExact.set(ex, []);
+          guideTargetsByExact.get(ex).push(entry);
+          if (entry.canonicalKey) {
+            if (!guideTargetsByKey.has(entry.canonicalKey)) guideTargetsByKey.set(entry.canonicalKey, []);
+            guideTargetsByKey.get(entry.canonicalKey).push(entry);
           }
           guideOrderedSkills.push(entry);
         }
@@ -917,9 +1005,12 @@
       const hasTargetSkills = guideOrderedSkills.length > 0;
       const findTargetForSkill = (leadName) => {
         if (!hasTargetSkills || !showGuideTargetsInGPanel) return null;
-        const lo = String(leadName || "").trim().toLowerCase();
+        const lo = normGemNameGlobal(leadName);
         if (!lo) return null;
-        return guideTargetsByExact.get(lo) || guideTargetsByKey.get(canonicalSkillKey(lo)) || null;
+        const exList = guideTargetsByExact.get(lo);
+        if (exList && exList.length) return exList[0];
+        const kList = guideTargetsByKey.get(canonicalSkillKey(lo));
+        return (kList && kList.length) ? kList[0] : null;
       };
 
       // Tally live equipped support colors using authoritative PoB2 gem.color (for Gemling Gem Studded / Gem Enthusiast)
@@ -936,7 +1027,7 @@
         const gems = Array.isArray(grp.gems) ? grp.gems : [];
         const leadNm = (gems[0] && gems[0].name) || "";
         if (leadNm) {
-          const leadLo = leadNm.toLowerCase();
+          const leadLo = normGemNameGlobal(leadNm);
           equippedLeadNames.add(leadLo);
           const ck = canonicalSkillKey(leadNm);
           if (ck) equippedLeadKeys.add(ck);
@@ -950,13 +1041,15 @@
         if (grp.enabled === false) continue;
         for (const sp of gems.slice(1)) {
           if (!sp || !sp.name || sp.enabled === false) continue;
+          const spMeta = lookupGemMeta(sp.name);
+          if (sp.isSupport === false || (spMeta && spMeta.isSupport === false)) continue;
           const spLo = sp.name.toLowerCase();
           if (spLo.startsWith("clarity")) hasClarityOn = true;
           if (spLo.startsWith("cannibalism")) hasCannibalismOn = true;
           const oc = gemColorOrbClass(sp);
           if (oc === "orb-r") cntR++;
           else if (oc === "orb-b") cntB++;
-          else cntG++;
+          else if (oc === "orb-g") cntG++;
         }
       }
 
@@ -971,13 +1064,44 @@
       const mismatchSkillNames = [];
       const offTargetSkillNames = [];
       const rowDiffByGi = new Map();
+      const matchedTargetIndices = new Set();
 
       if (hasTargetSkills && showGuideTargetsInGPanel) {
+        // Two-pass target assignment: exact normalized name first (distinct multi-Spectres), then canonical fallback!
+        const assignedTargetByGi = new Map();
+        groups.forEach((grp, gi) => {
+          const allGems = Array.isArray(grp.gems) ? grp.gems : [];
+          const leadName = (allGems[0] && allGems[0].name) || "";
+          const exKey = normGemNameGlobal(leadName);
+          if (!exKey) return;
+          const exList = guideTargetsByExact.get(exKey);
+          if (exList && exList.length) {
+            const picked = exList.find(e => !matchedTargetIndices.has(e._targetIdx)) || exList[0];
+            matchedTargetIndices.add(picked._targetIdx);
+            assignedTargetByGi.set(gi, picked);
+          }
+        });
+        groups.forEach((grp, gi) => {
+          if (assignedTargetByGi.has(gi)) return;
+          const allGems = Array.isArray(grp.gems) ? grp.gems : [];
+          const leadName = (allGems[0] && allGems[0].name) || "";
+          const ck = canonicalSkillKey(leadName);
+          if (!ck) return;
+          const kList = guideTargetsByKey.get(ck);
+          if (kList && kList.length) {
+            const picked = kList.find(e => !matchedTargetIndices.has(e._targetIdx)) || kList[0];
+            matchedTargetIndices.add(picked._targetIdx);
+            assignedTargetByGi.set(gi, picked);
+          }
+        });
+        diffMatchedSkills = matchedTargetIndices.size;
+
         groups.forEach((grp, gi) => {
           const allGems = Array.isArray(grp.gems) ? grp.gems : [];
           const leadName = (allGems[0] && allGems[0].name) || "";
           const sups = allGems.slice(1);
-          const guideMatch = findTargetForSkill(leadName);
+          const activeSups = sups.filter(gm => gm && gm.name && gm.enabled !== false);
+          const guideMatch = assignedTargetByGi.get(gi) || null;
           if (!guideMatch) {
             diffOffTargetSkills++;
             if (firstOffTargetGi < 0) firstOffTargetGi = gi;
@@ -985,27 +1109,26 @@
             rowDiffByGi.set(gi, { status: "off-target", guideMatch: null, missingTargetSups: [], wrongCount: 0, upgradeCount: 0, matchedSupCount: 0, targetSupCount: 0, spectreSwapNote: "" });
             return;
           }
-          diffMatchedSkills++;
           const targetSups = guideMatch.supports || [];
-          const targetSupNames = new Set(targetSups.map(s => s.name.toLowerCase()));
+          const targetSupNames = new Set(targetSups.map(s => normGemNameGlobal(s.name)));
           const targetByFamily = new Map(targetSups.map(s => [gemBaseFamily(s.name), s]));
-          const equippedSupNames = new Set(sups.map(s => (s.name || "").toLowerCase()));
-          const equippedFamilies = new Set(sups.map(s => gemBaseFamily(s.name)));
-          const missingTargetSups = targetSups.filter(s => !equippedSupNames.has(s.name.toLowerCase()) && !equippedFamilies.has(gemBaseFamily(s.name)));
+          const equippedSupNames = new Set(activeSups.map(s => normGemNameGlobal(s.name)));
+          const equippedFamilies = new Set(activeSups.map(s => gemBaseFamily(s.name)));
+          const missingTargetSups = targetSups.filter(s => !equippedSupNames.has(normGemNameGlobal(s.name)) && !equippedFamilies.has(gemBaseFamily(s.name)));
           let wrongCount = 0;
           let upgradeCount = 0;
           let matchedSupCount = 0;
-          for (const gm of sups) {
-            const gLo = (gm.name || "").toLowerCase();
+          for (const gm of activeSups) {
+            const gLo = normGemNameGlobal(gm.name);
             const fam = gemBaseFamily(gm.name);
             const famTarget = targetByFamily.get(fam);
-            const isExact = targetSupNames.has(gLo) || (famTarget && famTarget.name.toLowerCase() === gLo);
+            const isExact = targetSupNames.has(gLo) || (famTarget && isSupportSatisfyingTargetGlobal(gm.name, famTarget.name));
             const isUpgrade = !isExact && !!famTarget;
             if (isExact) matchedSupCount++;
             else if (isUpgrade) { upgradeCount++; matchedSupCount++; }
             else wrongCount++;
           }
-          const spectreSwapNote = (isSpectreSkillName(leadName) && isSpectreSkillName(guideMatch.name) && leadName.toLowerCase() !== guideMatch.name.toLowerCase())
+          const spectreSwapNote = (isSpectreSkillName(leadName) && isSpectreSkillName(guideMatch.name) && normGemNameGlobal(leadName) !== normGemNameGlobal(guideMatch.name))
             ? guideMatch.name.replace(/^Spectre:\s*/i, "")
             : "";
           diffWrongSupsTotal += wrongCount;
@@ -1050,7 +1173,7 @@
       const clarityTarget = findSpiritBuffForClarity(groups);
 
       const missingGuideSkills = (hasTargetSkills && showGuideTargetsInGPanel)
-        ? guideOrderedSkills.filter(g => !equippedLeadNames.has(g.name.toLowerCase()) && (!g.canonicalKey || !equippedLeadKeys.has(g.canonicalKey)))
+        ? guideOrderedSkills.filter(g => !matchedTargetIndices.has(g._targetIdx))
         : [];
 
       const totalSupportChanges = diffWrongSupsTotal + diffMissingSupsTotal + diffUpgradeSupsTotal;
@@ -1441,15 +1564,18 @@
           const lead = (grp.gems && grp.gems[0]) || { name: "" };
           const sups = (grp.gems || []).slice(1);
           const slotRank = getSkillSlotPriorityRank(lead.name, grp.role, rDiff.guideMatch);
-          const isBuffRow = getBaseSpiritCostForSkillName(lead.name) > 0;
-          const baseBuffSp = isBuffRow ? getBaseSpiritCostForSkillName(lead.name) : 0;
+          const baseBuffSp = getEffectiveBaseSpiritCost(lead);
+          const isBuffRow = baseBuffSp > 0;
+          const isMinionRow = isActiveMinionSkillNameGlobal(lead.name);
+          const spiritCountMul = isMinionRow ? Math.max(1, Number(lead.count) || 1) : 1;
 
-          // Tier upgrades (e.g., Cooldown Recovery I -> II)
+          // Tier upgrades (e.g., Cooldown Recovery I -> II; never downgrade II/III -> I!)
           sups.forEach((gm, si) => {
+            if (!gm || !gm.name || gm.enabled === false) return;
             const gmi = si + 1;
             const fam = gemBaseFamily(gm.name);
             const famTarget = rDiff.targetByFamily.get(fam);
-            const isExact = rDiff.targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase());
+            const isExact = rDiff.targetSupNames.has(normGemNameGlobal(gm.name)) || (famTarget && isSupportSatisfyingTargetGlobal(gm.name, famTarget.name));
             if (!isExact && famTarget) {
               const tm = lookupGemMeta(famTarget.name);
               missingGemActions.push({
@@ -1472,48 +1598,51 @@
           // Missing target supports
           (rDiff.missingTargetSups || []).forEach((gt, idx) => {
             const tm = lookupGemMeta(gt.name);
-            const extraSp = isBuffRow ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+            const rawExtraSp = isBuffRow ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+            const extraSpTotal = rawExtraSp.total * spiritCountMul;
             const needLinkNum = sups.length + idx + 2; // 2 = active + 1st sup -> 5L/6L
             const jewellerTag = needLinkNum === 5 ? " · Needs 5L (Greater Jeweller's)" : (needLinkNum >= 6 ? " · Needs 6L (Perfect Jeweller's)" : "");
             const colOrb = gemColorOrbClass(gt.name);
-            const colLabel = colOrb === "orb-r" ? "Red" : (colOrb === "orb-b" ? "Blue" : "Green");
+            const colLabel = colOrb === "orb-r" ? "Red" : (colOrb === "orb-b" ? "Blue" : (colOrb === "orb-w" ? "White" : "Green"));
             const colorTieHint = isGemlingAsc && !isTripleTie10 && ((colOrb === "orb-r" && cntR < 10) || (colOrb === "orb-b" && cntB < 10))
               ? ` · Builds 10R=10G=10B (${colLabel})`
               : "";
             missingGemActions.push({
               prio: slotRank * 10 + 2 + idx * 0.1,
               kind: "missing-sup",
-              actionLabel: extraSp.total > 0 ? `+${extraSp.total} Sp` : "Cut & Link",
-              pillCls: extraSp.total > 0 ? "pill-blue" : "pill-gold",
+              actionLabel: extraSpTotal > 0 ? `+${extraSpTotal} Sp` : "Cut & Link",
+              pillCls: extraSpTotal > 0 ? "pill-blue" : "pill-gold",
               gemName: gt.name,
               tier: tm && tm.tier ? tm.tier : 0,
               isSupport: true,
               slotName: lead.name,
               detail: `${colLabel}${tm && tm.tier ? ` T${tm.tier}` : ""}${colorTieHint}${jewellerTag}`,
               gi,
-              spiritLocked: isBuffRow && extraSp.total > 0 && extraSp.total > spiritFree
+              spiritLocked: isBuffRow && extraSpTotal > 0 && extraSpTotal > spiritFree
             });
           });
 
           // Off-target supports equipped (swap out)
           sups.forEach((gm, si) => {
+            if (!gm || !gm.name || gm.enabled === false) return;
             const gmi = si + 1;
             const fam = gemBaseFamily(gm.name);
             const famTarget = rDiff.targetByFamily.get(fam);
-            const isExact = rDiff.targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase());
+            const isExact = rDiff.targetSupNames.has(normGemNameGlobal(gm.name)) || (famTarget && isSupportSatisfyingTargetGlobal(gm.name, famTarget.name));
             const isUpgrade = !isExact && !!famTarget;
             if (!isExact && !isUpgrade) {
-              const extraSp = isBuffRow ? getSpiritSupportExtraCost(gm.name, baseBuffSp) : { total: 0 };
+              const rawExtraSp = isBuffRow ? getSpiritSupportExtraCost(gm.name, baseBuffSp) : { total: 0 };
+              const extraSpTotal = rawExtraSp.total * spiritCountMul;
               missingGemActions.push({
-                prio: extraSp.total > 0 ? 5 : (slotRank * 10 + 6),
+                prio: extraSpTotal > 0 ? 5 : (slotRank * 10 + 6),
                 kind: "swap-out",
-                actionLabel: extraSp.total > 0 ? `Drop (+${extraSp.total}Sp)` : "Swap Out",
+                actionLabel: extraSpTotal > 0 ? `Drop (+${extraSpTotal}Sp)` : "Swap Out",
                 pillCls: "pill-red",
                 gemName: gm.name,
                 isSupport: true,
                 slotName: lead.name,
-                detail: extraSp.total > 0
-                  ? `Stealing +${extraSp.total} Spirit on ${lead.name}`
+                detail: extraSpTotal > 0
+                  ? `Stealing +${extraSpTotal} Spirit on ${lead.name}`
                   : (isGemlingAsc && gemColorOrbClass(gm) === "orb-g" && cntG > 10
                     ? `Excess Green breaking 10R=10G=10B tie on ${lead.name}`
                     : `Not in ${targetPlanSourceLabel} for ${lead.name}`),
@@ -1735,7 +1864,8 @@
               const leadMeta = lookupGemMeta(lead.name);
               const isMinionActive = isActiveMinionSkillNameGlobal(lead.name, leadMeta);
               const isCountableSkill = isCountableSkillNameGlobal(lead.name, lead, leadMeta);
-              const isSpiritSkill = !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(lead.name) > 0;
+              const effLeadSp = getEffectiveBaseSpiritCost(lead);
+              const isSpiritSkill = !!(leadMeta && leadMeta.isSpirit) || effLeadSp > 0;
               const isPersistentBuff = isSpiritSkill && !isMinionActive;
               if (skillsViewFilter === "active" && isPersistentBuff) return "";
               if (skillsViewFilter === "buffs" && !isSpiritSkill) return "";
@@ -1745,7 +1875,7 @@
                 const matchSup = sups.some(s => (s.name || "").toLowerCase().includes(sq));
                 if (!matchLead && !matchSup) return "";
               }
-              const baseBuffSp = isSpiritSkill ? getBaseSpiritCostForSkillName(lead.name) : 0;
+              const baseBuffSp = isSpiritSkill ? effLeadSp : 0;
               const rowDiff = rowDiffByGi.get(gi) || null;
               const guideMatch = rowDiff ? rowDiff.guideMatch : null;
               const isOffTargetSkill = !!(rowDiff && rowDiff.status === "off-target");
@@ -1771,21 +1901,23 @@
               const slotsHtml = [];
               sups.forEach((gm, si) => {
                 const gmi = si + 1;
+                const isSupDisabled = gm.enabled === false;
                 const fam = gemBaseFamily(gm.name);
                 const famTarget = targetByFamily.get(fam);
-                const isExactTarget = !!guideMatch && (targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase()));
-                const isFamilyUpgrade = !!guideMatch && !isExactTarget && !!famTarget;
+                const isExactTarget = !isSupDisabled && !!guideMatch && (targetSupNames.has(normGemNameGlobal(gm.name)) || (famTarget && isSupportSatisfyingTargetGlobal(gm.name, famTarget.name)));
+                const isFamilyUpgrade = !isSupDisabled && !!guideMatch && !isExactTarget && !!famTarget;
                 const isTargetHit = isExactTarget || isFamilyUpgrade;
-                const isOffTargetSup = !!guideMatch && !isTargetHit;
+                const isOffTargetSup = !isSupDisabled && !!guideMatch && !isTargetHit;
                 if (slotsHtml.length > 0) slotsHtml.push(`<span class="poe2-link-bar"></span>`);
-                const supTitle = isExactTarget
-                  ? "Matches Target Build"
-                  : (isFamilyUpgrade
-                    ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops`
-                    : (isOffTargetSup
-                      ? "Not in Target Build — swap this out"
-                      : "Equipped support"));
-                const isSupDisabled = gm.enabled === false;
+                const supTitle = isSupDisabled
+                  ? "Support disabled"
+                  : (isExactTarget
+                    ? "Matches Target Build"
+                    : (isFamilyUpgrade
+                      ? `Lower-tier version equipped · Upgrade to ${famTarget.name} once it drops`
+                      : (isOffTargetSup
+                        ? "Not in Target Build — swap this out"
+                        : "Equipped support")));
                 slotsHtml.push(`<span class="poe2-sup-slot filled pg-sup-toggle ${isTargetHit ? "matched" : (isOffTargetSup ? "off-target" : "")} ${isSupDisabled ? "is-off" : ""}" data-gi="${gi}" data-gmi="${gmi}" role="button" tabindex="0" title="${ctx.escHtml(supTitle)} · Click to ${isSupDisabled ? "enable" : "disable"} · Click × to unsocket">
                   ${ctx.renderSupportGemVisual(gm.name, 18)}
                   <span class="poe2-sup-name">${ctx.escHtml(gm.name)}</span>
@@ -1801,23 +1933,25 @@
               if (ghostsToShow.length > 0 && rowDiff && rowDiff.wrongCount > 0) {
                 slotsHtml.push(`<span class="poe2-swap-divider" title="Target supports to slot into ${ctx.escHtml(lead.name)}">Swap In</span>`);
               }
+              const ghostCountMul = isMinionActive ? Math.max(1, Number(lead.count) || 1) : 1;
               ghostsToShow.forEach((gt, gti) => {
                 if (slotsHtml.length > 0 && !(gti === 0 && rowDiff && rowDiff.wrongCount > 0)) {
                   slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
                 }
-                const extraSp = isPersistentBuff ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
-                const spiritLocked = isPersistentBuff && extraSp.total > 0 && extraSp.total > spiritFree;
+                const rawExtraSp = isSpiritSkill ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+                const extraSpTotal = rawExtraSp.total * ghostCountMul;
+                const spiritLocked = isSpiritSkill && extraSpTotal > 0 && extraSpTotal > spiritFree;
                 if (spiritLocked) {
-                  slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost spirit-locked" disabled title="Needs +${extraSp.total} Spirit headroom — socketing at ${spiritFree} headroom disables this buff!">
+                  slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost spirit-locked" disabled title="Needs +${extraSpTotal} Spirit headroom — socketing at ${spiritFree} headroom exceeds available Spirit!">
                     ${ctx.renderSupportGemVisual(gt.name, 18, "opacity:.45;")}
                     <span class="poe2-sup-name">${ctx.escHtml(gt.name)}</span>
-                    <span class="spirit-lock-tag">${ctx.ico("lockSm")} +${extraSp.total} Sp</span>
+                    <span class="spirit-lock-tag">${ctx.ico("lockSm")} +${extraSpTotal} Sp</span>
                   </button>`);
                 } else {
-                  slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${ctx.escHtml(gt.name)}" title="Target link: ${ctx.escHtml(gt.note || gt.name)}${extraSp.total > 0 ? ` (+${extraSp.total} Spirit)` : ""} — Click to slot into ${ctx.escHtml(lead.name)}">
+                  slotsHtml.push(`<button type="button" class="poe2-sup-slot ghost pg-add-ghost" data-gi="${gi}" data-gname="${ctx.escHtml(gt.name)}" title="Target link: ${ctx.escHtml(gt.note || gt.name)}${extraSpTotal > 0 ? ` (+${extraSpTotal} Spirit)` : ""} — Click to slot into ${ctx.escHtml(lead.name)}">
                     ${ctx.renderSupportGemVisual(gt.name, 18, "opacity:.75;")}
                     <span class="poe2-sup-name">+ ${ctx.escHtml(gt.name)}</span>
-                    ${extraSp.total > 0 ? `<span class="poe2-sup-tier" title="Reserves +${extraSp.total} Spirit">+${extraSp.total}Sp</span>` : renderTierBadge(gt.name)}
+                    ${extraSpTotal > 0 ? `<span class="poe2-sup-tier" title="Reserves +${extraSpTotal} Spirit">+${extraSpTotal}Sp</span>` : renderTierBadge(gt.name)}
                   </button>`);
                 }
               });
@@ -2186,15 +2320,23 @@
           const gi = Number(btn.dataset.gi);
           const tname = btn.dataset.tname || "";
           const grp = pobSkillsDraft[gi];
-          const targetMatch = findTargetForSkill(tname || (grp && grp.gems && grp.gems[0] && grp.gems[0].name) || "");
+          const rDiffRow = rowDiffByGi.get(gi);
+          const targetMatch = (rDiffRow && rDiffRow.guideMatch) || findTargetForSkill(tname || (grp && grp.gems && grp.gems[0] && grp.gems[0].name) || "");
           if (!grp || !grp.gems || !grp.gems[0] || !targetMatch) return;
           const leadBase = grp.gems[0];
+          const isTgtSpectre = isSpectreSkillName(targetMatch.name);
           const leadGem = sanitizeGemForSave({
             ...leadBase,
+            ...(isTgtSpectre ? { name: targetMatch.name } : {}),
             count: Math.max(1, Number(leadBase.count || 1) > 1 ? Number(leadBase.count) : Number(targetMatch.count || 1)),
-            ...(leadBase.skillMinion || targetMatch.skillMinion ? { skillMinion: leadBase.skillMinion || targetMatch.skillMinion } : {}),
-            ...(leadBase.skillMinionSkill != null ? { skillMinionSkill: leadBase.skillMinionSkill } : (targetMatch.skillMinionSkill != null ? { skillMinionSkill: targetMatch.skillMinionSkill } : {}))
+            ...((isTgtSpectre && targetMatch.skillMinion)
+              ? { skillMinion: targetMatch.skillMinion }
+              : (leadBase.skillMinion || targetMatch.skillMinion ? { skillMinion: leadBase.skillMinion || targetMatch.skillMinion } : {})),
+            ...((isTgtSpectre && targetMatch.skillMinionSkill != null)
+              ? { skillMinionSkill: targetMatch.skillMinionSkill }
+              : (leadBase.skillMinionSkill != null ? { skillMinionSkill: leadBase.skillMinionSkill } : (targetMatch.skillMinionSkill != null ? { skillMinionSkill: targetMatch.skillMinionSkill } : {})))
           });
+          if (isTgtSpectre) grp.label = targetMatch.name;
           grp.gems = [
             leadGem,
             ...(targetMatch.supports || []).map(sp => sanitizeGemForSave({
@@ -2404,12 +2546,19 @@
           if (!grp || !grp.gems || !grp.gems[0]) continue;
           const tm = rDiff.guideMatch;
           const leadBase = grp.gems[0];
+          const isTgtSpectre = isSpectreSkillName(tm.name);
           const leadGem = sanitizeGemForSave({
             ...leadBase,
+            ...(isTgtSpectre ? { name: tm.name } : {}),
             count: Math.max(1, Number(leadBase.count || 1) > 1 ? Number(leadBase.count) : Number(tm.count || 1)),
-            ...(leadBase.skillMinion || tm.skillMinion ? { skillMinion: leadBase.skillMinion || tm.skillMinion } : {}),
-            ...(leadBase.skillMinionSkill != null ? { skillMinionSkill: leadBase.skillMinionSkill } : (tm.skillMinionSkill != null ? { skillMinionSkill: tm.skillMinionSkill } : {}))
+            ...((isTgtSpectre && tm.skillMinion)
+              ? { skillMinion: tm.skillMinion }
+              : (leadBase.skillMinion || tm.skillMinion ? { skillMinion: leadBase.skillMinion || tm.skillMinion } : {})),
+            ...((isTgtSpectre && tm.skillMinionSkill != null)
+              ? { skillMinionSkill: tm.skillMinionSkill }
+              : (leadBase.skillMinionSkill != null ? { skillMinionSkill: leadBase.skillMinionSkill } : (tm.skillMinionSkill != null ? { skillMinionSkill: tm.skillMinionSkill } : {})))
           });
+          if (isTgtSpectre) grp.label = tm.name;
           grp.gems = [
             leadGem,
             ...(tm.supports || []).map(sp => sanitizeGemForSave({
@@ -2666,7 +2815,7 @@
           if (!g || !g.gems || !g.gems[0]) return false;
           const nm = g.gems[0].name || "";
           const leadMeta = lookupGemMeta(nm);
-          return g.role === "buff" || !!(leadMeta && leadMeta.isSpirit) || getBaseSpiritCostForSkillName(nm) > 0 || /virtuous barrier|blasphemy/i.test(nm);
+          return g.role === "buff" || !!(leadMeta && leadMeta.isSpirit) || getEffectiveBaseSpiritCost(g.gems[0]) > 0 || /virtuous barrier|blasphemy/i.test(nm);
         });
         middleHtml = `
           <div class="omen-rec-list">
@@ -2676,13 +2825,22 @@
             </div>
             ${buffGroups.length ? buffGroups.map(({ g, gi }) => {
               const lead = g.gems[0];
-              const baseSp = getBaseSpiritCostForSkillName(lead.name);
-              let extraSp = 0;
+              const baseSp = getEffectiveBaseSpiritCost(lead);
+              let flatSum = 0;
+              let multProd = 1.0;
               for (const sp of g.gems.slice(1)) {
-                if (sp && sp.enabled !== false) extraSp += getSpiritSupportExtraCost(sp.name, baseSp).total;
+                if (sp && sp.enabled !== false) {
+                  const sc = getSpiritSupportExtraCost(sp.name, baseSp);
+                  flatSum += Number(sc.flat || 0);
+                  const m = Number(sc.mult);
+                  if (Number.isFinite(m) && m > 0) multProd *= m;
+                }
               }
               const countN = Math.max(1, Number(lead.count || 1));
-              const perUnitSp = Math.max(0, baseSp + extraSp);
+              const perUnitSp = (baseSp > 0 || flatSum > 0)
+                ? Math.max(0, Math.round((baseSp + flatSum) * multProd))
+                : 0;
+              const extraSp = perUnitSp - baseSp;
               const totSp = perUnitSp * countN;
               const isOn = g.enabled !== false;
               const unitDesc = extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup` : (extraSp < 0 ? `Base ${baseSp} ${extraSp} sup` : `Base ${baseSp}`);
@@ -2946,7 +3104,7 @@
             "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute (procs Voltaic Mark + Innervate).",
             "<b>Tap R — Emergency Reload</b>, then <b>keep holding 5L Rapid Shot</b> on bosses! Do NOT swap to 3L–4L Shockburst Shards until it is <b>5L + 20% Quality + Weapon Set II</b>."
           ];
-          jwNote = "<b>Honest Lv 31–64 Order:</b> 5L <b>Rapid Shot</b> out-DPSes 3L–4L Shockburst during campaign! Put your <b>1st 20% Quality</b> into <b>Shockburst Shards</b> (+2 fragments) so it is ready at Lv 65+ maps. At <b>120/120 Spirit</b> (0 headroom), NEVER socket multiplier supports like Charge Profusion (+6 Sp) or Surprise Attack (+3 Sp)!";
+          jwNote = "<b>Honest Lv 31–64 Order:</b> 5L <b>Rapid Shot</b> out-DPSes 3L–4L Shockburst during campaign! Put your <b>1st 20% Quality</b> into <b>Shockburst Shards</b> (+2 fragments) so it is ready at Lv 65+ maps. At <b>120/120 Spirit</b> (0 headroom), avoid flat/reservation Spirit supports like Clarity (+10–20 Sp) or Cannibalism (+15–30 Sp) unless you have extra +Spirit on gear!";
         } else {
           clearSteps = [
             "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Human Rhoa sprint-shooting! (Rapid Attacks II + Elemental Armament II / Efficiency II + Fresh Clip + 5L Mobility — NEVER Streamlined/Momentum/Close Combat!).",

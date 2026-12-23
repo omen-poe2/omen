@@ -2528,6 +2528,7 @@
           const clrKey = b.dataset.clearSlot;
           const clearedRaw = ctx.state.equippedGear[clrKey] && ctx.state.equippedGear[clrKey].raw;
           delete ctx.state.equippedGear[clrKey];
+          if (typeof ctx.deletePobImportedGearSlot === "function") ctx.deletePobImportedGearSlot(clrKey);
           if (clrKey === "Weapon") ctx.state.equippedXbow = null;
           if (selectedPaperdollSlot === clrKey) selectedPaperdollSlot = null;
           if (ctx.state.lastEvaluated && clearedRaw && ctx.state.lastEvaluated.raw === clearedRaw) ctx.state.lastEvaluated = null;
@@ -3257,6 +3258,7 @@
         });
         const includeBaseType = !!(document.getElementById("inspExactBaseChk") && document.getElementById("inspExactBaseChk").checked);
         return {
+          rawText: item.raw || null,
           parsedItem: cmp.parsedItem,
           selectedMods,
           equipmentFilters: eqAny ? equipmentFilters : null,

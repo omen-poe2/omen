@@ -1144,6 +1144,9 @@ static RE_TABLET_USES: Lazy<Regex> = Lazy::new(|| {
 static RE_TABLET_MAPS_IN_RANGE: Lazy<Regex> = Lazy::new(|| {
     Regex::new(r"(?im)(?:Affects\s+)?(\d+)\s+Maps in Range").expect("valid regex")
 });
+static RE_ATTACHED_ROLL_RANGE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(\d)\(\s*-?\d+(?:\.\d+)?(?:\s*-\s*-?\d+(?:\.\d+)?)?\s*\)").expect("valid regex")
+});
 
 // ---------------------------------------------------------------------------
 // Profile Resolution & Waystone/Precursor Tablet Evaluation
@@ -1481,7 +1484,11 @@ pub fn evaluate_waystone_or_tablet(
     snap: &WaystoneBuildSnapshot,
     profile: &WaystoneProfileConfig,
 ) -> WaystoneEvalResult {
-    let lines: Vec<&str> = raw_text
+    // Strip PoE 2 Ctrl+Alt+C attached roll ranges (e.g. `300(260-320)%` -> `300%`)
+    // before stat-header and mod-catalog regexes, while keeping `raw_text` for Prefix/Suffix counts.
+    let clean_cow = RE_ATTACHED_ROLL_RANGE.replace_all(raw_text, "$1");
+    let clean_text = clean_cow.as_ref();
+    let lines: Vec<&str> = clean_text
         .lines()
         .map(str::trim)
         .filter(|l| !l.is_empty())
@@ -1517,7 +1524,7 @@ pub fn evaluate_waystone_or_tablet(
 
     let is_waystone = ic_lo.contains("waystone")
         || header_lo.contains("waystone (tier")
-        || RE_WAYSTONE_TIER.is_match(raw_text);
+        || RE_WAYSTONE_TIER.is_match(clean_text);
     let is_tablet = !is_waystone
         && (ic_lo.contains("tablet")
             || header_lo.contains("precursor tablet")
@@ -1532,14 +1539,14 @@ pub fn evaluate_waystone_or_tablet(
     }
     .to_string();
 
-    let tier = first_capture_u8(&RE_WAYSTONE_TIER, raw_text)
-        .or_else(|| first_capture_u8(&RE_TIER_IN_NAME, raw_text))
+    let tier = first_capture_u8(&RE_WAYSTONE_TIER, clean_text)
+        .or_else(|| first_capture_u8(&RE_TIER_IN_NAME, clean_text))
         .unwrap_or(0);
-    let waystone_drop_pct = first_capture_i32(&RE_WAYSTONE_DROP, raw_text);
-    let pack_size_pct = first_capture_i32(&RE_PACK_SIZE, raw_text);
-    let item_rarity_pct = first_capture_i32(&RE_ITEM_RARITY, raw_text);
-    let item_quantity_pct = first_capture_i32(&RE_ITEM_QUANTITY, raw_text);
-    let revives_available = first_capture_u8(&RE_REVIVES, raw_text);
+    let waystone_drop_pct = first_capture_i32(&RE_WAYSTONE_DROP, clean_text);
+    let pack_size_pct = first_capture_i32(&RE_PACK_SIZE, clean_text);
+    let item_rarity_pct = first_capture_i32(&RE_ITEM_RARITY, clean_text);
+    let item_quantity_pct = first_capture_i32(&RE_ITEM_QUANTITY, clean_text);
+    let revives_available = first_capture_u8(&RE_REVIVES, clean_text);
 
     let p_cnt = RE_PREFIX_ADV.find_iter(raw_text).count();
     let s_cnt = RE_SUFFIX_ADV.find_iter(raw_text).count();
@@ -1558,14 +1565,14 @@ pub fn evaluate_waystone_or_tablet(
         .iter()
         .any(|l| l.eq_ignore_ascii_case("unidentified"));
 
-    let tablet_type = is_tablet.then(|| detect_tablet_type(&format!("{} {}", header_lo, raw_text)));
+    let tablet_type = is_tablet.then(|| detect_tablet_type(&format!("{} {}", header_lo, clean_text)));
     let tablet_uses = if is_tablet {
-        first_capture_u8(&RE_TABLET_USES, raw_text)
+        first_capture_u8(&RE_TABLET_USES, clean_text)
     } else {
         None
     };
     let tablet_maps_in_range = if is_tablet {
-        first_capture_u8(&RE_TABLET_MAPS_IN_RANGE, raw_text)
+        first_capture_u8(&RE_TABLET_MAPS_IN_RANGE, clean_text)
     } else {
         None
     };
@@ -4170,5 +4177,51 @@ Can be used in a Completed Tower on your Atlas."#;
         assert_eq!(capped.summary.total, MAX_BATCH_ITEMS);
         assert_eq!(capped.items.len(), MAX_BATCH_ITEMS);
         assert_eq!(capped.items.last().unwrap().index, MAX_BATCH_ITEMS - 1);
+    }
+
+    #[test]
+    fn v840_ctrl_alt_c_attached_roll_ranges_strip_cleanly_while_keeping_affix_counts() {
+        let gemling = high_evasion_gemling_snapshot();
+        let profile = WaystoneProfileConfig::default();
+        let ctrl_alt_c_ws = concat!(
+            "Item Class: Waystones\n",
+            "Rarity: Rare\n",
+            "Dread Spire\n",
+            "Waystone (Tier 15)\n",
+            "--------\n",
+            "Waystone Tier: 15\n",
+            "Waystone Drop Chance: +185(160-200)%\n",
+            "Monster Pack Size: +32(25-35)%\n",
+            "Item Rarity: +74(60-85)%\n",
+            "Item Quantity: +24(20-30)%\n",
+            "--------\n",
+            "{ Prefix Modifier \"Chaotic\" (Tier: 1) }\n",
+            "Monsters deal 28(26-30)% of Damage as Extra Chaos\n",
+            "{ Suffix Modifier \"Precision\" (Tier: 1) }\n",
+            "Monsters have 300(260-320)% increased Critical Hit Chance\n",
+            "{ Suffix Modifier \"Vulnerable\" (Tier: 1) }\n",
+            "Players have -12(-15--10)% to all Maximum Resistances\n",
+        );
+
+        let ev = evaluate_waystone_or_tablet(ctrl_alt_c_ws, &gemling, &profile);
+        assert!(ev.is_waystone);
+        assert_eq!(ev.tier, 15);
+        assert_eq!(ev.waystone_drop_pct, 185);
+        assert_eq!(ev.pack_size_pct, 32);
+        assert_eq!(ev.item_rarity_pct, 74);
+        assert_eq!(ev.item_quantity_pct, 24);
+        assert_eq!(ev.prefix_count, Some(1));
+        assert_eq!(ev.suffix_count, Some(2));
+        assert_eq!(ev.total_mod_count, 3);
+        let all_ids: Vec<&str> = ev
+            .brick_mods
+            .iter()
+            .chain(ev.warn_mods.iter())
+            .chain(ev.safe_mods.iter())
+            .map(|m| m.id.as_str())
+            .collect();
+        assert!(all_ids.contains(&"extra_chaos"), "Ctrl+Alt+C extra chaos must match: {:?}", all_ids);
+        assert!(all_ids.contains(&"monster_crit"), "Ctrl+Alt+C monster crit must match: {:?}", all_ids);
+        assert!(all_ids.contains(&"minus_max_res"), "Ctrl+Alt+C negative range -max res must match: {:?}", all_ids);
     }
 }

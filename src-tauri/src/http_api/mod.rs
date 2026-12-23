@@ -77,6 +77,7 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/build", get(state_hud::api_build))
         .route("/api/tree", get(state_hud::api_tree))
         .route("/api/pob-import", post(imports::api_pob_import))
+        .route("/api/pob-import/nodes", post(state_hud::api_post_pob_import_nodes))
         .route("/api/pob-target", post(imports::api_pob_target))
         .route("/api/starter-builds", get(imports::api_starter_builds))
         .route("/api/starter-builds/apply", post(imports::api_starter_builds_apply))

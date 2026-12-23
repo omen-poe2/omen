@@ -89,21 +89,41 @@
     return "HOLD_OR_CRAFT";
   }
 
-  function parseDisplayEx(displayStr, divRate) {
+  function resolveChaosRate(rawChaosRate, divRate) {
+    const c = Number(rawChaosRate);
+    if (Number.isFinite(c) && c > 0) return c;
+    return resolveDivineRate(divRate) / 20;
+  }
+
+  function parseDisplayEx(displayStr, divRate, chaosRate = null) {
     const s = String(displayStr || "").trim();
     if (!s) return null;
-    const m = s.match(/([\d,.]+)\s*(div|divine|ex|exalted)\b/i);
+    const m = s.match(/([\d,.]+)\s*(div|divine|ex|exalted|chaos|c)\b/i);
     if (!m) return null;
     const num = Number(m[1].replace(/,/g, ""));
     if (!Number.isFinite(num) || num <= 0) return null;
-    return /^div/i.test(m[2]) ? num * divRate : num;
+    const unit = m[2].toLowerCase();
+    if (unit.startsWith("div")) return num * divRate;
+    if (unit === "chaos" || unit === "c") return num * resolveChaosRate(chaosRate, divRate);
+    return num;
   }
 
-  function extractMarketInfo(livePriceResult, divRate) {
+  function extractMarketInfo(livePriceResult, divRate, fallbackChaosRate = null) {
     const empty = { fairEx: null, hasMarket: false, confidence: "", listingCount: 0, tradeUrl: "" };
     if (!livePriceResult || typeof livePriceResult !== "object" || livePriceResult.ok === false) {
       return empty;
     }
+
+    const chaosRate = resolveChaosRate(
+      firstPositiveNum(
+        livePriceResult.chaosRate,
+        livePriceResult.chaosEx,
+        livePriceResult.chaosToEx,
+        livePriceResult.exPerChaos,
+        fallbackChaosRate
+      ),
+      divRate
+    );
 
     let fairEx = firstPositiveNum(
       livePriceResult.fairEx,
@@ -122,11 +142,14 @@
         if (!l || typeof l !== "object") continue;
         let ex = firstPositiveNum(l.exaltedEquiv);
         if (ex == null && Number.isFinite(Number(l.price)) && Number(l.price) > 0) {
-          const cur = String(l.currency || "").toLowerCase();
-          if (cur === "exalted" || cur === "ex") ex = Number(l.price);
-          else if (cur === "divine" || cur === "div") ex = Number(l.price) * divRate;
+          const cur = String(l.currency || "").toLowerCase().trim();
+          if (cur === "exalted" || cur === "ex" || cur === "exa" || cur === "exalted orb") ex = Number(l.price);
+          else if (cur === "divine" || cur === "div" || cur === "divine orb") ex = Number(l.price) * divRate;
+          else if (cur === "chaos" || cur === "c" || cur === "chaos orb") {
+            ex = Number(l.price) * resolveChaosRate(firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate), divRate);
+          }
         }
-        if (ex == null && l.display) ex = parseDisplayEx(l.display, divRate);
+        if (ex == null && l.display) ex = parseDisplayEx(l.display, divRate, firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate));
         if (ex != null && ex > 0) vals.push(ex);
       }
       if (vals.length > 0) {
@@ -139,7 +162,8 @@
     if (fairEx == null) {
       fairEx = parseDisplayEx(
         livePriceResult.fairDisplay || livePriceResult.medianPriceDisplay || livePriceResult.fastDisplay || livePriceResult.minPriceDisplay,
-        divRate
+        divRate,
+        chaosRate
       );
     }
 
@@ -170,28 +194,86 @@
     return null;
   }
 
-  function clampHitChance(rawHit) {
-    const n = Number(rawHit);
-    if (!Number.isFinite(n) || n <= 0) return 0.5;
-    return Math.max(0.5, Math.min(100, n));
+  function isDeterministicAction(act) {
+    if (!act || typeof act !== "object") return false;
+    if (Number(act.poolSize) === 1) return true;
+    const cat = String(act.category || "").trim().toLowerCase();
+    const id = String(act.id || "").trim().toLowerCase();
+    return cat === "essence" || cat === "emotion" || id.startsWith("essence_") || id.startsWith("emotion_");
   }
 
-  function computeExpectedAttempts(hitChancePct) {
+  function clampHitChance(rawHit) {
+    const n = Number(rawHit);
+    if (!Number.isFinite(n) || n <= 0) return 0;
+    return Math.max(0, Math.min(100, n));
+  }
+
+  function computeExpectedAttempts(hitChancePct, act = null) {
+    if (isDeterministicAction(act)) return 1;
     const safeHit = clampHitChance(hitChancePct);
+    if (safeHit <= 0) return 0;
     return Math.min(200, Math.max(1, 100 / safeHit));
+  }
+
+  function pickBestCraftAction(actions) {
+    if (!Array.isArray(actions) || !actions.length) return null;
+    let bestPos = null;
+    for (let i = 0; i < actions.length; i++) {
+      const a = actions[i];
+      if (!a || typeof a !== "object") continue;
+      const epe = Number(a.evPerExalt);
+      if (!Number.isFinite(epe) || epe <= 0) continue;
+      if (!bestPos) {
+        bestPos = a;
+      } else {
+        const bEpe = Number(bestPos.evPerExalt);
+        const aEv = fin(a.evScore, -Infinity);
+        const bEv = fin(bestPos.evScore, -Infinity);
+        const aHit = fin(a.hitChancePct, 0);
+        const bHit = fin(bestPos.hitChancePct, 0);
+        if (epe > bEpe || (epe === bEpe && (aEv > bEv || (aEv === bEv && aHit > bHit)))) {
+          bestPos = a;
+        }
+      }
+    }
+    if (bestPos) return bestPos;
+    let bestEv = null;
+    for (let i = 0; i < actions.length; i++) {
+      const a = actions[i];
+      if (!a || typeof a !== "object") continue;
+      const aEv = Number(a.evScore);
+      if (!Number.isFinite(aEv)) continue;
+      if (!bestEv) {
+        bestEv = a;
+      } else {
+        const bEv = Number(bestEv.evScore);
+        const aHit = fin(a.hitChancePct, 0);
+        const bHit = fin(bestEv.hitChancePct, 0);
+        if (aEv > bEv || (aEv === bEv && aHit > bHit)) {
+          bestEv = a;
+        }
+      }
+    }
+    return bestEv || actions[0] || null;
   }
 
   function computeVerdict(craftData, livePriceResult, divineRate) {
     const divRate = resolveDivineRate(divineRate);
-    const liveMarket = extractMarketInfo(livePriceResult, divRate);
+    const fallbackChaosRate = firstPositiveNum(
+      craftData && craftData.chaosRate,
+      craftData && craftData.chaosEx,
+      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosRate,
+      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosEx
+    );
+    const liveMarket = extractMarketInfo(livePriceResult, divRate, fallbackChaosRate);
 
     const actions = (craftData && Array.isArray(craftData.actions)) ? craftData.actions : [];
-    const bestAct = actions[0] || null;
+    const bestAct = pickBestCraftAction(actions);
     const bestActionLabelFromCraft = (bestAct && String(bestAct.label || bestAct.name || "").trim()) || "";
 
     const rawStepCost = resolveActionCostEx(bestAct, divRate);
     const rawHit = bestAct ? clampHitChance(bestAct.hitChancePct) : 0;
-    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit) : 0;
+    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit, bestAct) : 0;
     const rawExpectedHitCost = (rawStepCost != null && rawAttempts > 0) ? (rawStepCost * rawAttempts) : null;
     const rawEvDps = bestAct ? fin(bestAct.evDpsPct, 0) : 0;
     const rawEvEhp = bestAct ? fin(bestAct.evEhpPct, 0) : 0;
@@ -229,12 +311,16 @@
       if (!liveIsFresher) {
         const verdict = normalizeVerdictCode(be.verdict);
         const meta = VERDICT_META[verdict] || VERDICT_META.HOLD_OR_CRAFT;
-        const hitChancePct = (be.hitChancePct != null && Number.isFinite(Number(be.hitChancePct)) && Number(be.hitChancePct) > 0)
+        const effBeAct = beBestAct || bestAct;
+        const beDet = isDeterministicAction(effBeAct);
+        const hitChancePct = (be.hitChancePct != null && Number.isFinite(Number(be.hitChancePct)))
           ? clampHitChance(be.hitChancePct)
-          : (beBestAct && Number(beBestAct.hitChancePct) > 0 ? clampHitChance(beBestAct.hitChancePct) : rawHit);
-        const expectedAttempts = (be.expectedAttempts != null && Number.isFinite(Number(be.expectedAttempts)) && Number(be.expectedAttempts) > 0)
-          ? Math.min(200, Math.max(1, Number(be.expectedAttempts)))
-          : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct) : rawAttempts);
+          : (beBestAct && Number.isFinite(Number(beBestAct.hitChancePct)) ? clampHitChance(beBestAct.hitChancePct) : rawHit);
+        const expectedAttempts = beDet
+          ? 1
+          : ((be.expectedAttempts != null && Number.isFinite(Number(be.expectedAttempts)) && Number(be.expectedAttempts) > 0)
+            ? (hitChancePct > 0 ? Math.min(200, Math.max(1, Number(be.expectedAttempts))) : 0)
+            : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct, effBeAct) : 0));
         const singleStepCostEx = firstPositiveNum(
           be.singleStepCostEx,
           be.craftStepCostEx,
@@ -242,12 +328,15 @@
           beBestAct && beBestAct.costEx,
           rawStepCost
         );
-        const expectedHitCostEx = firstPositiveNum(
-          be.expectedHitCostEx,
-          be.expectedCostEx,
-          (singleStepCostEx != null && expectedAttempts > 0) ? (singleStepCostEx * expectedAttempts) : null,
-          rawExpectedHitCost
-        );
+        const expectedHitCostEx = expectedAttempts > 0
+          ? firstPositiveNum(
+            beDet ? singleStepCostEx : null,
+            be.expectedHitCostEx,
+            be.expectedCostEx,
+            (singleStepCostEx != null ? (singleStepCostEx * expectedAttempts) : null),
+            rawExpectedHitCost
+          )
+          : null;
         const marketFairEx = beMarketFair != null ? beMarketFair : (liveMarket.hasMarket ? liveMarket.fairEx : null);
         const hasMarketComp = marketFairEx != null && marketFairEx > 0;
         const bestActionLabel = String(
@@ -335,9 +424,12 @@
     const evPerExalt = (bestAct && bestAct.evPerExalt != null && Number.isFinite(Number(bestAct.evPerExalt)))
       ? Number(bestAct.evPerExalt)
       : ((rawStepCost != null && rawStepCost > 0) ? (evScore / rawStepCost) : null);
+    const bestActCat = bestAct ? String(bestAct.category || "").trim().toLowerCase() : "";
+    const bestActId = bestAct ? String(bestAct.id || "").trim().toLowerCase() : "";
+    const isChaosOrWhittling = bestActCat === "chaos" || bestActId.startsWith("whittling_");
     const brickWarning = Boolean(
       (bestAct && bestAct.brickWarning) ||
-      (craftData && craftData.whittlingTarget && craftData.whittlingTarget.brickWarning)
+      (isChaosOrWhittling && craftData && craftData.whittlingTarget && craftData.whittlingTarget.brickWarning)
     );
 
     let verdict = "HOLD_OR_CRAFT";

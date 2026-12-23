@@ -445,6 +445,20 @@ impl PobWatcherState {
         self.pending.clear();
     }
 
+    /// Removes `path` from committed and pending tracking so callers can rollback if an import fails.
+    pub fn unmark_path(&mut self, path: &Path) {
+        if self.committed.remove(path).is_none() {
+            let target = path.to_string_lossy().to_ascii_lowercase();
+            self.committed
+                .retain(|k, _| k.to_string_lossy().to_ascii_lowercase() != target);
+        }
+        if self.pending.remove(path).is_none() {
+            let target = path.to_string_lossy().to_ascii_lowercase();
+            self.pending
+                .retain(|k, _| k.to_string_lossy().to_ascii_lowercase() != target);
+        }
+    }
+
     /// Probes default Windows + OneDrive PoB2 build directories and `poe_api_response.json` paths.
     pub fn discover_pob_paths() -> Value {
         Self::discover_pob_paths_with_custom(None)

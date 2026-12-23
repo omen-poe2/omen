@@ -26,6 +26,24 @@ local item_uses_soul_core = B.item_uses_soul_core
 local rune_limit_key = B.rune_limit_key
 local collect_equipped_augment_limits = B.collect_equipped_augment_limits
 local list_applicable_runes = B.list_applicable_runes
+local compute_effective_ehp_delta = B.compute_effective_ehp_delta
+local check_item_limit_blocker = B.check_item_limit_blocker
+
+local function safe_dps_pct_delta(baseDps, newDps)
+    if safe_num(baseDps, 0) <= 0.001 then
+        return 0.0
+    end
+    return compute_pct_delta(baseDps, newDps)
+end
+
+local function safe_ehp_pct_delta(baseOut, newOut, baseM, newM, worstPct)
+    local fn = compute_effective_ehp_delta or B.compute_effective_ehp_delta
+    if fn then
+        local _, ehpPct, fallbackPct = fn(baseOut, newOut, baseM, newM, worstPct)
+        return ehpPct, fallbackPct
+    end
+    return compute_pct_delta(baseM and baseM.totalEhp, newM and newM.totalEhp), nil
+end
 
 -- Verbatim PoB2 TradeQueryGenerator.lua:160-175 antonym swap for invertOnNegative mods
 local function swap_inverse(modLine)
@@ -355,7 +373,19 @@ local function get_natural_explicit_hashes(b, category)
     local hashes = {}
     local count = 0
     local itemBases = b and b.data and b.data.itemBases
-    local itemMods = b and b.data and b.data.itemMods and b.data.itemMods.Item
+    local itemModsRoot = b and b.data and b.data.itemMods
+    local itemMods = nil
+    if type(itemModsRoot) == "table" then
+        if category == "Jewel" or category == "BaseJewel" or category == "RadiusJewel" or category == "AnyJewel" then
+            itemMods = itemModsRoot.Jewel
+        elseif category == "LifeFlask" or category == "ManaFlask" or category == "Flask" then
+            itemMods = itemModsRoot.Flask
+        elseif category == "Charm" then
+            itemMods = itemModsRoot.Charm
+        else
+            itemMods = itemModsRoot.Item
+        end
+    end
     if type(itemBases) ~= "table" or type(itemMods) ~= "table" then
         ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = 0 }
         return hashes, 0
@@ -374,6 +404,18 @@ local function get_natural_explicit_hashes(b, category)
                 matches = (base.type == "Staff" and base.subType ~= "Warstaff")
             elseif category == "Buckler" then
                 matches = (base.type == "Shield" and (base.subType == "Evasion" or base.tags.buckler == true))
+            elseif category == "BaseJewel" then
+                matches = (base.type == "Jewel" and not (base.subType and base.subType:match("Radius")) and base.subType ~= "Timeless")
+            elseif category == "RadiusJewel" then
+                matches = (base.type == "Jewel" and base.subType ~= nil and base.subType:match("Radius") ~= nil)
+            elseif category == "Jewel" or category == "AnyJewel" then
+                matches = (base.type == "Jewel")
+            elseif category == "LifeFlask" then
+                matches = (base.type == "Flask" and (base.subType == "Life" or base.tags.life_flask == true))
+            elseif category == "ManaFlask" then
+                matches = (base.type == "Flask" and (base.subType == "Mana" or base.tags.mana_flask == true))
+            elseif category == "Charm" then
+                matches = (base.type == "Charm")
             elseif multiMap then
                 matches = (multiMap[base.type] == true)
             else
@@ -543,28 +585,46 @@ function ARC_BRIDGE.compute_slot_weights(req)
 
     local qMods = load_query_mods()
     local explicitTable = qMods and qMods["Explicit"] or {}
-    -- v7.0.8: Cross-check explicit QueryMods against live Data/ModItem.lua natural weightVal > 0 rolls
-    -- so dead 1.0 mods (weight=0) and non-natural Bloodmarked/GenesisTree/Essence traps never hijack slots.
-    local activeNatural, activeNaturalCount = get_natural_explicit_hashes(b, category)
-    local useNaturalFilter = (activeNaturalCount >= 5)
-    local candidates = {}
-    for hashKey, entry in pairs(explicitTable) do
-        local range = entry[category]
-        if range and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
-            local hashStr = tostring(hashKey)
-            local allowed = (not useNaturalFilter) or (activeNatural[hashStr] == true)
-            if allowed then
-                local _, hashCount = entry.tradeMod.text:gsub("#", "")
-                if (hashCount == 1 or hashCount == 2) and range.max ~= nil and range.min ~= nil and (range.max ~= 0 or range.min ~= 0) then
-                    local effRange = range
-                    -- PoE 2 1.0: Natural Focus +Spell Skills caps at +1 (GlobalSpellGemsLevelFociPrefix1, ilvl 33); +2 is Essence-only ilvl 72+.
-                    if category == "Focus" and hashStr == "124131830" and effRange.max > 1 then
-                        effRange = { min = math.min(effRange.min, 1), max = 1 }
+    -- Map Trade categories that use different QueryMods keys (Buckler -> Shield, Jewel -> RadiusJewel/BaseJewel/AnyJewel)
+    local queryCategory = category
+    if category == "Buckler" then
+        queryCategory = "Shield"
+    elseif category == "Jewel" then
+        local jewelSub = (curItem and curItem.base and curItem.base.subType)
+            or (blankItem and blankItem.base and blankItem.base.subType)
+            or ""
+        queryCategory = jewelSub:match("Radius") and "RadiusJewel" or "BaseJewel"
+    end
+    local function collect_explicit_candidates(qCat, natCat)
+        local natHashes, natCount = get_natural_explicit_hashes(b, natCat)
+        local useNat = (natCount >= 5)
+        local outList = {}
+        for hashKey, entry in pairs(explicitTable) do
+            local range = entry[qCat]
+            if range and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
+                local hashStr = tostring(hashKey)
+                local allowed = (not useNat) or (natHashes[hashStr] == true)
+                if allowed then
+                    local _, hashCount = entry.tradeMod.text:gsub("#", "")
+                    if (hashCount == 1 or hashCount == 2) and range.max ~= nil and range.min ~= nil and (range.max ~= 0 or range.min ~= 0) then
+                        local effRange = range
+                        -- PoE 2 1.0: Natural Focus +Spell Skills caps at +1 (GlobalSpellGemsLevelFociPrefix1, ilvl 33); +2 is Essence-only ilvl 72+.
+                        if category == "Focus" and hashStr == "124131830" and effRange.max > 1 then
+                            effRange = { min = math.min(effRange.min, 1), max = 1 }
+                        end
+                        outList[#outList + 1] = { entry = entry, range = effRange }
                     end
-                    candidates[#candidates + 1] = { entry = entry, range = effRange }
                 end
             end
         end
+        return outList
+    end
+    -- v7.0.8: Cross-check explicit QueryMods against live Data/Mod*.lua natural weightVal > 0 rolls
+    -- so dead 1.0 mods (weight=0) and non-natural Bloodmarked/GenesisTree/Essence traps never hijack slots.
+    local naturalCat = (category == "Jewel") and queryCategory or category
+    local candidates = collect_explicit_candidates(queryCategory, naturalCat)
+    if #candidates == 0 and category == "Jewel" and queryCategory ~= "AnyJewel" then
+        candidates = collect_explicit_candidates("AnyJewel", "AnyJewel")
     end
 
     table.sort(candidates, function(a, b2)
@@ -627,9 +687,9 @@ function ARC_BRIDGE.compute_slot_weights(req)
                 end)
                 if okCalc and out then
                     local m = extract_output_metrics(out, false)
-                    local dpsPct = compute_pct_delta(baseM.combinedDps, m.combinedDps)
-                    local ehpPct = compute_pct_delta(baseM.totalEhp, m.totalEhp)
+                    local dpsPct = safe_dps_pct_delta(baseM.combinedDps, m.combinedDps)
                     local maxPct = compute_pct_delta(baseM.worstMaxHit, m.worstMaxHit)
+                    local ehpPct = safe_ehp_pct_delta(baseOut, out, baseM, m, maxPct)
                     local gain = (dpsPct * wDps) + (ehpPct * wEhp) + (maxPct * wMaxHit)
                     if gain > 0.05 then
                         -- Signed division preserves negative weights for negative-is-better Trade 2 stats!
@@ -652,12 +712,14 @@ function ARC_BRIDGE.compute_slot_weights(req)
 
     table.sort(results, function(a, b2) return a.totalGainPct > b2.totalGainPct end)
 
-    local curDpsLoss = compute_pct_delta(equippedM.combinedDps, baseM.combinedDps)
-    local curEhpLoss = compute_pct_delta(equippedM.totalEhp, baseM.totalEhp)
+    local equippedOut = ARC_BRIDGE.state.calcBase
+    local curDpsLoss = safe_dps_pct_delta(equippedM.combinedDps, baseM.combinedDps)
+    local curMaxLoss = compute_pct_delta(equippedM.worstMaxHit, baseM.worstMaxHit)
+    local curEhpLoss = safe_ehp_pct_delta(equippedOut, baseOut, equippedM, baseM, curMaxLoss)
     -- Symmetric denominator (% gain of currently equipped item over blank base) for fair Slot Priority headroom (C1!)
     local eqOverBlankDps = compute_pct_delta(baseM.combinedDps, equippedM.combinedDps)
-    local eqOverBlankEhp = compute_pct_delta(baseM.totalEhp, equippedM.totalEhp)
     local eqOverBlankMax = compute_pct_delta(baseM.worstMaxHit, equippedM.worstMaxHit)
+    local eqOverBlankEhp = safe_ehp_pct_delta(baseOut, equippedOut, baseM, equippedM, eqOverBlankMax)
 
     collectgarbage("step", 200)
     return {
@@ -695,13 +757,12 @@ function ARC_BRIDGE.simulate_uniques(req)
         return { error = "PoB2 uniqueDB not loaded" }
     end
 
-    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local baseOut = ARC_BRIDGE.state.calcBase
+    local baseM = extract_output_metrics(baseOut)
     local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
-    local curWep = b.itemsTab.slots["Weapon 1"] and b.itemsTab.slots["Weapon 1"].selItemId
-        and b.itemsTab.items[b.itemsTab.slots["Weapon 1"].selItemId]
 
-    -- Precompute currently equipped unique titles for limit == 1 enforcement across ring slots
+    -- Precompute currently equipped unique titles for limit == 1 fallback & same-slot skip
     local equippedTitlesBySlot = {}
     local equippedTitlesAll = {}
     for sName, slot in pairs(b.itemsTab.slots or {}) do
@@ -722,17 +783,27 @@ function ARC_BRIDGE.simulate_uniques(req)
                 if reqLvl <= maxLevel then
                     local candSlots = get_valid_candidate_slots(b, item, slotFilter)
                     if #candSlots > 0 then
-                        local keep = true
-                        -- For Weapon 1, match equipped weapon type & Staff/Warstaff subtype
-                        if candSlots[1] == "Weapon 1" and curWep and curWep.base then
-                            if item.type ~= curWep.type then
-                                keep = false
-                            elseif item.type == "Staff" and (item.base.subType or "") ~= (curWep.base.subType or "") then
-                                keep = false
+                        -- Match weapon type & Staff/Warstaff subtype per candidate main-hand slot (Set I/II/III)
+                        local filteredSlots = {}
+                        for _, sName in ipairs(candSlots) do
+                            local keepSlot = true
+                            if type(sName) == "string" and sName:match("^Weapon 1") then
+                                local w1Slot = b.itemsTab.slots[sName]
+                                local curSlotWep = w1Slot and w1Slot.selItemId and b.itemsTab.items[w1Slot.selItemId]
+                                if curSlotWep and curSlotWep.base then
+                                    if item.type ~= curSlotWep.type then
+                                        keepSlot = false
+                                    elseif item.type == "Staff" and (item.base.subType or "") ~= (curSlotWep.base.subType or "") then
+                                        keepSlot = false
+                                    end
+                                end
+                            end
+                            if keepSlot then
+                                filteredSlots[#filteredSlots + 1] = sName
                             end
                         end
-                        if keep then
-                            uniqueList[#uniqueList + 1] = { name = name, item = item, slots = candSlots, reqLvl = reqLvl }
+                        if #filteredSlots > 0 then
+                            uniqueList[#uniqueList + 1] = { name = name, item = item, slots = filteredSlots, reqLvl = reqLvl }
                         end
                     end
                 end
@@ -741,24 +812,32 @@ function ARC_BRIDGE.simulate_uniques(req)
     end
     table.sort(uniqueList, function(a, b2) return a.name < b2.name end)
 
+    local limitCheckFn = check_item_limit_blocker or B.check_item_limit_blocker
+    local baseDefStr = math.max(0, (baseM.reqStr or 0) - (baseM.str or 0))
+    local baseDefDex = math.max(0, (baseM.reqDex or 0) - (baseM.dex or 0))
+    local baseDefInt = math.max(0, (baseM.reqInt or 0) - (baseM.intel or 0))
+    local baseLifeUnres = safe_num(baseOut and baseOut.LifeUnreserved, baseM.life)
+
     local ranked = {}
     for _, u in ipairs(uniqueList) do
         local bestScore, bestEntry = -1e9, nil
         for _, sName in ipairs(u.slots) do
             local title = u.item.title or u.name
             local alreadyInThisSlot = (equippedTitlesBySlot[sName] == title)
-            local limitBlocked = (u.item.limit == 1) and (equippedTitlesAll[title] ~= nil) and (not alreadyInThisSlot)
+            local limitBlockerSlot = limitCheckFn and limitCheckFn(b, u.item, sName) or nil
+            local limitBlocked = (limitBlockerSlot ~= nil)
+                or ((u.item.limit == 1) and (equippedTitlesAll[title] ~= nil) and (not alreadyInThisSlot))
             if not alreadyInThisSlot and not limitBlocked then
                 local okCalc, newOut = pcall(function()
                     return ARC_BRIDGE.state.calcFunc({ repSlotName = sName, repItem = u.item }, false)
                 end)
                 if okCalc and newOut then
                     local nm = extract_output_metrics(newOut, false)
-                    local dpsPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
-                    local ehpPct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                    local dpsPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
                     local worstPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                    local ehpPct, effEhpFallbackPct = safe_ehp_pct_delta(baseOut, newOut, baseM, nm, worstPct)
                     local bossPct = nil
-                    if bossBaseDps and bossIdx then
+                    if bossBaseDps and bossBaseDps > 0.001 and bossIdx then
                         local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
                         if shouldEvalBoss and bossRepSlot then
                             local bEval = eval_boss_skill(b, { repSlotName = bossRepSlot, repItem = u.item })
@@ -767,13 +846,36 @@ function ARC_BRIDGE.simulate_uniques(req)
                             end
                         end
                     end
+
+                    local newDefStr = math.max(0, (nm.reqStr or 0) - (nm.str or 0))
+                    local newDefDex = math.max(0, (nm.reqDex or 0) - (nm.dex or 0))
+                    local newDefInt = math.max(0, (nm.reqInt or 0) - (nm.intel or 0))
+                    local hasAttrBlocker = (newDefStr > 0 and newDefStr > baseDefStr)
+                        or (newDefDex > 0 and newDefDex > baseDefDex)
+                        or (newDefInt > 0 and newDefInt > baseDefInt)
+                    local hasSpiritBlocker = (nm.spiritUnreserved < 0 and nm.spiritUnreserved < baseM.spiritUnreserved)
+                        or ((nm.spiritUnreservedStrict or 0) < 0 and (nm.spiritUnreservedStrict or 0) < (baseM.spiritUnreservedStrict or 0))
+                    local disablesMainSkill = (baseM.combinedDps > 0.001 and nm.combinedDps <= 0.001)
+                    local unreservedLifeZero = (newOut.LifeUnreserved ~= nil
+                        and safe_num(newOut.LifeUnreserved, nm.life) <= 0
+                        and baseLifeUnres > 0)
+                    local breaksResistCap = (baseM.fireRes >= baseM.fireResMax and nm.fireRes < nm.fireResMax)
+                        or (baseM.coldRes >= baseM.coldResMax and nm.coldRes < nm.coldResMax)
+                        or (baseM.lightRes >= baseM.lightResMax and nm.lightRes < nm.lightResMax)
+
                     local uType = u.item.type or (u.item.base and u.item.base.type) or ""
                     local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
                         isDefensiveOffhand = (uType == "Shield" or uType == "Buckler" or uType == "Focus" or uType == "Sceptre"),
                         isBoots = (sName == "Boots"),
                         moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                        effEhpFallbackPct = effEhpFallbackPct,
+                        hasAttrBlocker = hasAttrBlocker,
+                        hasSpiritBlocker = hasSpiritBlocker,
+                        disablesMainSkill = disablesMainSkill,
+                        unreservedLifeZero = unreservedLifeZero,
+                        breaksResistCap = breaksResistCap,
                     })
-                    if score > bestScore then
+                    if verdict ~= "BLOCKED" and verdict ~= "UNUSABLE" and score > bestScore then
                         bestScore = score
                         bestEntry = {
                             name = title,
@@ -836,7 +938,8 @@ function ARC_BRIDGE.recommend_runes(req)
     local limit = opt_num(req.limit) or 20
     local charLvl = safe_u32(b.characterLevel or 1)
 
-    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local baseOut = ARC_BRIDGE.state.calcBase
+    local baseM = extract_output_metrics(baseOut)
     local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
 
@@ -921,10 +1024,10 @@ function ARC_BRIDGE.recommend_runes(req)
                                         end)
                                         if okC and out then
                                             local nm = extract_output_metrics(out, false)
-                                            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
-                                            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                                            local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
                                             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
                                             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                                            local ePct = safe_ehp_pct_delta(baseOut, out, baseM, nm, wPct)
                                             local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
                                             if sc > 0.25 then
                                                 slotBest[#slotBest + 1] = {
@@ -958,7 +1061,7 @@ function ARC_BRIDGE.recommend_runes(req)
                             if not seenBestRune[rec.runeName] then
                                 seenBestRune[rec.runeName] = true
                                 taken = taken + 1
-                                if bossBaseDps and bossIdx then
+                                if bossBaseDps and bossBaseDps > 0.001 and bossIdx then
                                     local bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, sName, bossIdx)
                                     if shouldEvalBoss and bossRepSlot then
                                         simItem.itemSocketCount = rec._targetSockets
@@ -1011,7 +1114,8 @@ function ARC_BRIDGE.rank_anoints(req)
     local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
     local limit = opt_num(req.limit) or 20
 
-    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase, ARC_BRIDGE.state.mainEnv)
+    local baseOut = ARC_BRIDGE.state.calcBase
+    local baseM = extract_output_metrics(baseOut, ARC_BRIDGE.state.mainEnv)
     local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
     local clearSkillName = get_active_skill_name(b, ARC_BRIDGE.state.clearSkillIndex)
@@ -1024,21 +1128,40 @@ function ARC_BRIDGE.rank_anoints(req)
     local removeCurrentAnoint = nil
     local amuSlot = b.itemsTab.slots["Amulet"]
     local amuItem = amuSlot and amuSlot.selItemId and b.itemsTab.items[amuSlot.selItemId]
+    local amuletLocked = false
+    local amuletLockReason = nil
+    if amuItem then
+        if amuItem.mirrored == true then
+            amuletLocked = true
+            amuletLockReason = "Equipped Amulet is Mirrored and cannot be instilled"
+        elseif amuItem.sanctified == true then
+            amuletLocked = true
+            amuletLockReason = "Equipped Amulet is Sanctified and cannot be instilled"
+        elseif amuItem.corrupted == true then
+            amuletLocked = true
+            amuletLockReason = "Equipped Amulet is Corrupted and cannot be instilled"
+        end
+    end
+    local existingAnointNids = {}
     if amuItem and type(amuItem.enchantModLines) == "table" then
         for _, ml in ipairs(amuItem.enchantModLines) do
             if ml and type(ml.line) == "string" then
-                local allocName = ml.line:match("^Allocates (.+)$")
+                local cleanLine = ml.line:gsub("%b{}", ""):gsub("%s*%(enchant%)%s*$", ""):match("^%s*(.-)%s*$") or ml.line
+                local allocName = cleanLine:match("^Allocates (.+)$")
                 if allocName then
                     for nid, node in pairs(b.spec.nodes or {}) do
                         if type(node) == "table" and node.dn == allocName and granted[nid] and not b.spec.allocNodes[nid] then
-                            removeCurrentAnoint = removeCurrentAnoint or {}
-                            removeCurrentAnoint[nid] = true
+                            existingAnointNids[#existingAnointNids + 1] = nid
                             break
                         end
                     end
                 end
             end
         end
+    end
+    -- On multi-instill Amulets ("Can have an additional Instilled Modifier"), only replace 1 existing anoint (the last one)
+    if #existingAnointNids > 0 then
+        removeCurrentAnoint = { [existingAnointNids[#existingAnointNids]] = true }
     end
 
     local candidates = {}
@@ -1069,10 +1192,10 @@ function ARC_BRIDGE.rank_anoints(req)
         end
         if okC and out then
             local nm = extract_output_metrics(out, false)
-            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
-            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+            local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+            local ePct = safe_ehp_pct_delta(baseOut, out, baseM, nm, wPct)
             local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
 
             local stats = {}
@@ -1138,7 +1261,7 @@ function ARC_BRIDGE.rank_anoints(req)
     local top = {}
     for i = 1, math.min(#ranked, limit) do
         local rec = ranked[i]
-        if bossBaseDps and bossIdx and rec._node then
+        if bossBaseDps and bossBaseDps > 0.001 and bossIdx and rec._node then
             local ovB = { addNodes = { [rec._node] = true } }
             if removeCurrentAnoint then ovB.removeNodes = removeCurrentAnoint end
             local bEval = eval_boss_skill(b, ovB)
@@ -1155,6 +1278,8 @@ function ARC_BRIDGE.rank_anoints(req)
         mode = mode,
         evaluatedCount = #candidates,
         recommendations = top,
+        amuletLocked = amuletLocked,
+        amuletLockReason = amuletLockReason,
         calcMs = safe_u32(GetTime() - t0),
     }
 end
@@ -1170,7 +1295,8 @@ function ARC_BRIDGE.compute_node_power(req)
     local mode = (opt_str(req.mode) or "balanced"):lower()
     local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
     local limit = opt_num(req.limit) or 120
-    local baseM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local baseOut = ARC_BRIDGE.state.calcBase
+    local baseM = extract_output_metrics(baseOut)
     local curAsc = b.spec.curAscendClassName or ""
     local granted = (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.grantedPassives) or {}
     local allocNodes = b.spec.allocNodes or {}
@@ -1309,10 +1435,10 @@ function ARC_BRIDGE.compute_node_power(req)
         end
         if okC and out then
             local nm = extract_output_metrics(out, false)
-            local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
-            local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+            local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+            local ePct = safe_ehp_pct_delta(baseOut, out, baseM, nm, wPct)
             local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
             local hops = t.hops
             local scPerPt = sc / hops
@@ -1326,6 +1452,7 @@ function ARC_BRIDGE.compute_node_power(req)
                 stringId = tostring(t.node.stringId or ""),
                 name = t.node.dn or ("Node " .. tostring(t.nid)),
                 nodeType = tostring(t.node.type or "Normal"),
+                isAsc = (t.node.ascendancyName ~= nil and t.node.ascendancyName ~= ""),
                 clearDpsPct = dPct,
                 ehpPct = ePct,
                 worstMaxHitDelta = wDelta,
@@ -1358,11 +1485,19 @@ function ARC_BRIDGE.compute_node_power(req)
     if not hasExplicit then
         local startIds = {}
         local allocIds = {}
+        local allocSet = {}
         for nid, node in pairs(allocNodes) do
-            if not granted[nid] then
-                allocIds[#allocIds + 1] = nid
+            if type(node) == "table" and not granted[nid] then
                 if node.type == "ClassStart" or node.type == "AscendClassStart" then
+                    allocIds[#allocIds + 1] = nid
+                    allocSet[nid] = true
                     startIds[#startIds + 1] = nid
+                elseif not node.isQuestReward
+                    and not node.isFreeAllocate
+                    and node.type ~= "OnlyImage"
+                then
+                    allocIds[#allocIds + 1] = nid
+                    allocSet[nid] = true
                 end
             end
         end
@@ -1384,7 +1519,7 @@ function ARC_BRIDGE.compute_node_power(req)
                     if cNode and cNode.linked then
                         for _, linked in ipairs(cNode.linked) do
                             local lnid = linked and linked.id
-                            if lnid and lnid ~= skipId and allocNodes[lnid] and not seen[lnid] then
+                            if lnid and lnid ~= skipId and allocSet[lnid] and not seen[lnid] then
                                 seen[lnid] = true
                                 queue[#queue + 1] = lnid
                             end
@@ -1408,17 +1543,26 @@ function ARC_BRIDGE.compute_node_power(req)
                 if n and n.type ~= "ClassStart" and n.type ~= "AscendClassStart" and n.type ~= "Socket" then
                     local removed = disconnected_if_removed(aid)
                     if #removed >= 1 and #removed <= 4 then
-                        table.sort(removed)
-                        local sig = table.concat(removed, ",")
-                        if not seenSig[sig] then
-                            seenSig[sig] = true
-                            local isMajor = (n.type == "Notable" or n.type == "Keystone") and 0 or 1
-                            refWork[#refWork + 1] = {
-                                nid = aid,
-                                node = n,
-                                removed = removed,
-                                majorRank = isMajor,
-                            }
+                        local hasSocket = false
+                        for _, rid in ipairs(removed) do
+                            if allocNodes[rid] and allocNodes[rid].type == "Socket" then
+                                hasSocket = true
+                                break
+                            end
+                        end
+                        if not hasSocket then
+                            table.sort(removed)
+                            local sig = table.concat(removed, ",")
+                            if not seenSig[sig] then
+                                seenSig[sig] = true
+                                local isMajor = (n.type == "Notable" or n.type == "Keystone") and 0 or 1
+                                refWork[#refWork + 1] = {
+                                    nid = aid,
+                                    node = n,
+                                    removed = removed,
+                                    majorRank = isMajor,
+                                }
+                            end
                         end
                     end
                 end
@@ -1446,9 +1590,9 @@ function ARC_BRIDGE.compute_node_power(req)
                 end)
                 if okR and outR then
                     local nm = extract_output_metrics(outR, false)
-                    local dPct = compute_pct_delta(baseM.combinedDps, nm.combinedDps)
-                    local ePct = compute_pct_delta(baseM.totalEhp, nm.totalEhp)
+                    local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
                     local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                    local ePct = safe_ehp_pct_delta(baseOut, outR, baseM, nm, wPct)
                     -- Loss is positive when removing hurts DPS/eHP; <= 0 means free/beneficial refund!
                     local loss = -((dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit))
                     local pts = math.max(1, #rw.removed)

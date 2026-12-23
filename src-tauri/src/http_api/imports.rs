@@ -372,6 +372,14 @@ pub async fn apply_character_json_import(
         "importMs": val.get("importMs").cloned().unwrap_or_else(|| json!(0)),
     });
 
+    let (authoritative_alloc_count, authoritative_asc_count) = match imported_sheet.as_ref() {
+        Some(sheet) => (
+            sheet.allocated_passives as i32,
+            sheet.allocated_ascendancy as i32,
+        ),
+        None => (reg_node_ids.len() as i32, asc_node_ids.len() as i32),
+    };
+
     if let Ok(mut live) = rt.live.write() {
         if !char_name.is_empty() {
             live.character.name = char_name.clone();
@@ -382,9 +390,9 @@ pub async fn apply_character_json_import(
             class_name.clone()
         };
         live.character.level = level;
-        live.character.allocated_node_ids = reg_node_ids.clone();
-        live.character.allocated_count = Some(reg_node_ids.len() as i32);
-        live.character.asc_allocated_count = asc_node_ids.len() as i32;
+        live.character.allocated_node_ids = all_nodes;
+        live.character.allocated_count = Some(authoritative_alloc_count);
+        live.character.asc_allocated_count = authoritative_asc_count;
         live.equipped_gear = new_gear;
         live.equipped_xbow = new_xbow;
         live.custom_skills = if custom_skill_inputs.is_empty() {
@@ -446,8 +454,8 @@ pub async fn apply_character_json_import(
         "level": level,
         "gearCount": gear_count,
         "skillCount": skill_count,
-        "allocatedCount": reg_node_ids.len(),
-        "ascAllocatedCount": asc_node_ids.len(),
+        "allocatedCount": authoritative_alloc_count,
+        "ascAllocatedCount": authoritative_asc_count,
         "stateRev": rev,
         "sheet": val.get("sheet").cloned().unwrap_or(Value::Null),
         "pobImport": pob_import_doc,
@@ -680,10 +688,43 @@ pub(super) fn apply_target_stage_selection(
     changed
 }
 
+fn is_imported_gear_source(v: &Value) -> bool {
+    let Some(src) = v.get("source").and_then(|s| s.as_str()) else {
+        return false;
+    };
+    let lo = src.trim().to_ascii_lowercase();
+    lo == "pob2-import"
+        || lo == "starter"
+        || lo == "ggg-oauth"
+        || lo == "ggg-character-json"
+        || lo.starts_with("starter:")
+        || lo.starts_with("pob2-")
+        || lo.starts_with("ggg-")
+        || lo.starts_with("ggg ")
+        || lo.ends_with(".xml")
+}
+
 pub(super) async fn api_pob_import(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
     if body.get("clear").and_then(|v| v.as_bool()).unwrap_or(false) {
         if let Ok(mut live) = rt.live.write() {
             live.pob_import = None;
+            live.custom_skills = None;
+            live.pob_config = None;
+            live.equipped_gear.retain(|_, v| !is_imported_gear_source(v));
+            if live
+                .equipped_xbow
+                .as_ref()
+                .map(is_imported_gear_source)
+                .unwrap_or(false)
+            {
+                live.equipped_xbow = None;
+            }
+            live.character.allocated_node_ids.clear();
+            live.character.allocated_count = None;
+            live.character.asc_allocated_count = 0;
+        }
+        if let Ok(mut cfg) = rt.pob_config.write() {
+            *cfg = None;
         }
         let rev = rt.bump_state_rev();
         rt.save_live_state(true);

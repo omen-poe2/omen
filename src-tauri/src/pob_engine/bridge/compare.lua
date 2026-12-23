@@ -1420,11 +1420,11 @@ local function effective_rune_level_req(runeName, rawLvl, augType, lim)
     if type(runeName) == "string" then
         if runeName:match("^Perfect ") then return 50 end
         if runeName:match("^Greater ") then return 30 end
-        if ((augType == "Idol") or runeName:find("Idol", 1, true)) and (not lim or lim <= 0) then
-            return 30
+        if augType == "Idol" or runeName:find("Idol", 1, true) then
+            return (lim and lim > 0) and 50 or 30
         end
-    elseif augType == "Idol" and (not lim or lim <= 0) then
-        return 30
+    elseif augType == "Idol" then
+        return (lim and lim > 0) and 50 or 30
     end
     return lv
 end
@@ -1530,10 +1530,12 @@ local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, 
 
             reqLvl = effective_rune_level_req(runeName, reqLvl, augType, lim)
             local isEquippedMatch = (eqRuneSet ~= nil and eqRuneSet[runeName] == true)
-            if fairOpts ~= nil and not isEquippedMatch then
-                -- True apples-to-apples Fair Compare: forbid limit > 0 pinnacle/boss runes, socket-bound Aldur runes,
-                -- non-combat crafting runes, and cap tier!
-                if lim > 0 or isSocketBound or runeName == "Masterwork Rune" or runeName == "Aldur's Legacy" then
+            if not isEquippedMatch and (isSocketBound or runeName == "Masterwork Rune" or runeName == "Aldur's Legacy") then
+                -- Never recommend unobtainable socket-bound Aldur runes or non-combat crafting runes
+                eligible = false
+            elseif fairOpts ~= nil and not isEquippedMatch then
+                -- True apples-to-apples Fair Compare: forbid limit > 0 pinnacle/boss runes and cap tier!
+                if lim > 0 then
                     eligible = false
                 elseif augType == "SoulCore" and onlyAugType ~= "SoulCore" and not fairAllowSoulCores then
                     eligible = false
@@ -3506,3 +3508,5 @@ B.rune_limit_key = rune_limit_key
 B.collect_equipped_augment_limits = collect_equipped_augment_limits
 B.list_applicable_runes = list_applicable_runes
 B.run_calc_with_env = run_calc_with_env
+B.compute_effective_ehp_delta = compute_effective_ehp_delta
+B.check_item_limit_blocker = check_item_limit_blocker

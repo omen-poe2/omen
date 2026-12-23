@@ -50,9 +50,13 @@ function ARC_BRIDGE.get_character_sheet()
         bossSkillName = get_active_skill_name(b, ARC_BRIDGE.state.bossSkillIndex)
     end
 
-    local usedPassives, ascPassives, _, _, ws1Used, ws2Used = b.spec:CountAllocNodes()
-    -- C2 fix: subtract shared weapon set points (matches Build.lua:1022, 1051!)
-    local normalPassives = math.max(0, (usedPassives or 0) - math.min(ws1Used or 0, ws2Used or 0))
+    local usedPassives, ascPassives, _, _, ws1Used, ws2Used, ws3Used = b.spec:CountAllocNodes()
+    -- Match PoB2 Build.lua:1018-1025, 1051: subtract shared weapon set points across Sets I/II/III
+    local ws1 = ws1Used or 0
+    local ws2 = ws2Used or 0
+    local ws3 = ws3Used or 0
+    local wsShared = (ws1 + ws2 + ws3) - math.max(ws1, ws2, ws3)
+    local normalPassives = math.max(0, (usedPassives or 0) - wsShared)
     local equippedSlots = {}
     local activeSlots = {}
     local slotOrder = {
@@ -428,7 +432,7 @@ function ARC_BRIDGE.sync_character(req)
     if type(req.passiveWeaponSets) == "table" then
         for k, wsVal in pairs(req.passiveWeaponSets) do
             local wsNum = opt_num(wsVal)
-            if wsNum and (wsNum == 1 or wsNum == 2) then
+            if wsNum and (wsNum == 1 or wsNum == 2 or wsNum == 3) then
                 local nid = tonumber(k)
                 if nid and altIdMap[nid] then nid = altIdMap[nid] end
                 if not nid then
@@ -480,6 +484,23 @@ function ARC_BRIDGE.sync_character(req)
                         b.spec:SwitchAttributeNode(nid, attrIdx)
                         anyAttrOverride = true
                     end
+                end
+            end
+        end
+        -- Default any allocated Attribute travel node missing from hashOverrides to option 1 (Strength)
+        -- matching PassiveSpec.lua:1126 so manually allocated Attribute nodes never evaluate as +0!
+        if b.spec.SwitchAttributeNode then
+            local hashOv = b.spec.hashOverrides or {}
+            local missingAttrNids = {}
+            for nid, node in pairs(b.spec.allocNodes or {}) do
+                if type(node) == "table" and node.isAttribute and not hashOv[nid] then
+                    missingAttrNids[#missingAttrNids + 1] = nid
+                end
+            end
+            for _, nid in ipairs(missingAttrNids) do
+                local okSw = pcall(function() b.spec:SwitchAttributeNode(nid, 1) end)
+                if okSw then
+                    anyAttrOverride = true
                 end
             end
         end

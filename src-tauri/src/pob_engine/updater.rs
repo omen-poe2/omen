@@ -761,6 +761,7 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
     struct Frame {
         kind: Kind,
         label: Option<String>,
+        repeat_body_start: Option<usize>,
     }
 
     let r_chars: Vec<char> = text.chars().collect();
@@ -792,6 +793,7 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
                 stack.push(Frame {
                     kind: Kind::Loop,
                     label: None,
+                    repeat_body_start: None,
                 });
                 expect_loop_do = true;
             }
@@ -799,6 +801,7 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
                 stack.push(Frame {
                     kind: Kind::Repeat,
                     label: None,
+                    repeat_body_start: Some(ec),
                 });
                 expect_loop_do = false;
             }
@@ -809,6 +812,7 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
                     stack.push(Frame {
                         kind: Kind::Block,
                         label: None,
+                        repeat_body_start: None,
                     });
                 }
             }
@@ -816,12 +820,14 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
                 stack.push(Frame {
                     kind: Kind::Block,
                     label: None,
+                    repeat_body_start: None,
                 });
             }
             "function" => {
                 stack.push(Frame {
                     kind: Kind::Function,
                     label: None,
+                    repeat_body_start: None,
                 });
             }
             "continue" => {
@@ -859,9 +865,54 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
             }
             "end" | "until" => {
                 if let Some(popped) = stack.pop() {
-                    if matches!(popped.kind, Kind::Loop | Kind::Repeat) {
-                        if let Some(lbl) = popped.label {
-                            edits.push((sc, sc, format!("::{lbl}:: ")));
+                    if let Some(lbl) = popped.label {
+                        match popped.kind {
+                            Kind::Loop => {
+                                edits.push((sc, sc, format!("::{lbl}:: ")));
+                            }
+                            Kind::Repeat => {
+                                // Only wrap `repeat` body in `do ... end` if a `local` was declared in the
+                                // body AND none of the body's `local` identifiers are referenced by the `until`
+                                // condition (LuaJIT keeps `repeat` locals in scope inside `until cond`).
+                                let mut wrap_do = false;
+                                if let Some(body_start) = popped.repeat_body_start {
+                                    let body_str: String = m_chars[body_start..sc].iter().collect();
+                                    let until_end = (ec + 256).min(m_chars.len());
+                                    let until_tail: String = m_chars[ec..until_end]
+                                        .iter()
+                                        .take_while(|&&c| c != '\n' && c != '\r')
+                                        .collect();
+                                    let mut body_locals: Vec<String> = Vec::new();
+                                    let mut prev_local = false;
+                                    for bm in LUA_TOK_RE.find_iter(&body_str) {
+                                        let w = bm.as_str();
+                                        if w == "local" {
+                                            prev_local = true;
+                                        } else if prev_local {
+                                            if w != "function" {
+                                                body_locals.push(w.to_string());
+                                            }
+                                            prev_local = false;
+                                        }
+                                    }
+                                    let has_body_local = body_str.contains("local ");
+                                    let used_in_until = body_locals.iter().any(|nm| {
+                                        until_tail
+                                            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                                            .any(|t| t == nm)
+                                    });
+                                    if has_body_local && !used_in_until {
+                                        wrap_do = true;
+                                        edits.push((body_start, body_start, " do".to_string()));
+                                    }
+                                }
+                                if wrap_do {
+                                    edits.push((sc, sc, format!("::{lbl}:: end ")));
+                                } else {
+                                    edits.push((sc, sc, format!("::{lbl}:: ")));
+                                }
+                            }
+                            Kind::Block | Kind::Function => {}
                         }
                     }
                 }
@@ -1286,8 +1337,21 @@ pub async fn try_refresh_craft_weights(
     let Some(remote_url) = url else {
         return Ok(None);
     };
-    if !(remote_url.starts_with("https://") || remote_url.starts_with("http://")) {
-        return Err("craft_weights URL must use http(s)://".to_string());
+    let is_allowed_scheme = if remote_url.starts_with("https://") {
+        true
+    } else {
+        #[cfg(test)]
+        {
+            remote_url.starts_with("http://127.0.0.1")
+                || remote_url.starts_with("http://localhost")
+        }
+        #[cfg(not(test))]
+        {
+            false
+        }
+    };
+    if !is_allowed_scheme {
+        return Err("craft_weights URL must use https://".to_string());
     }
     let bytes = download_bounded_bytes(client, &remote_url, MAX_CRAFT_WEIGHTS_BYTES, 15).await?;
     let count = validate_craft_weights_json(&bytes)?;

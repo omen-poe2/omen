@@ -46,15 +46,19 @@
       const seen = new Set(existing.map(normalizeClipboardBlock));
       const next = existing.slice();
       let addedCount = 0;
+      let capReached = false;
       for (let i = 0; i < incoming.length; i++) {
         const blk = normalizeClipboardBlock(incoming[i]);
         if (!blk || seen.has(blk)) continue;
+        if (next.length >= 60) {
+          capReached = true;
+          break;
+        }
         seen.add(blk);
         next.push(blk);
         addedCount++;
-        if (next.length >= 60) break;
       }
-      return { next, addedCount };
+      return { next, addedCount, capReached };
     }
 
     function normalizeBatchVerdict(v) {
@@ -185,12 +189,21 @@
         return;
       }
 
-      const { next, addedCount } = mergeUniqueRawBlocks(batchRawItems, detected);
+      const { next, addedCount, capReached } = mergeUniqueRawBlocks(batchRawItems, detected);
+      if (addedCount === 0 && capReached) {
+        if (typeof ctx.showToast === "function") {
+          ctx.showToast("Batch queue is full (60/60 max)");
+        }
+        return;
+      }
       if (addedCount === 0 && batchResult) {
         if (typeof ctx.showToast === "function") {
           ctx.showToast("Clipboard item is already in the Batch Scan queue");
         }
         return;
+      }
+      if (capReached && typeof ctx.showToast === "function") {
+        ctx.showToast("Batch queue reached 60/60 max — extra items skipped");
       }
       await evaluateBatchItems(next, true);
     }
@@ -339,6 +352,7 @@
 
       let batchBodyHtml = "";
       let activeBatchRegexText = "";
+      let activeBatchPart2 = "";
       let activeBatchRegexIsBatchOnly = false;
       if (mode === "batch") {
         let safeCnt = 0;
@@ -385,8 +399,14 @@
         if (avgDrop != null) avgParts.push(`Avg +${avgDrop}% Drop`);
         if (avgPack != null) avgParts.push(`+${avgPack}% Pack`);
 
-        const batchOnlyObj = batchResult && (batchResult.batchOnlyRegex50 || batchResult.batchOnlyRegex);
-        const fallbackRegObj = (batchResult && batchResult.regex50) || prof.waystoneRegex || null;
+        const use250 = budget >= 250;
+        const batchOnlyObj = batchResult
+          && (use250
+            ? (batchResult.batchOnlyRegex250 || batchResult.batchOnlyRegex50 || batchResult.batchOnlyRegex)
+            : (batchResult.batchOnlyRegex50 || batchResult.batchOnlyRegex));
+        const fallbackRegObj = (batchResult && (use250 ? (batchResult.regex250 || batchResult.regex50) : batchResult.regex50))
+          || prof.waystoneRegex
+          || null;
         if (brickCnt > 0 && batchOnlyObj && batchOnlyObj.part1) {
           activeBatchRegexText = String(batchOnlyObj.part1);
           activeBatchRegexIsBatchOnly = true;
@@ -395,8 +415,9 @@
           activeBatchRegexIsBatchOnly = false;
         }
         const activeRegObj = activeBatchRegexIsBatchOnly ? batchOnlyObj : fallbackRegObj;
+        activeBatchPart2 = (activeRegObj && activeRegObj.part2) ? String(activeRegObj.part2) : "";
         const batchRegChars = Number((activeRegObj && activeRegObj.charCount) || activeBatchRegexText.length);
-        const batchRegBudget = Number((activeRegObj && activeRegObj.budget) || 50);
+        const batchRegBudget = Number((activeRegObj && activeRegObj.budget) || (use250 ? 250 : 50));
         const batchRegOverflow = Number((activeRegObj && activeRegObj.overflowCount) || 0);
 
         const filteredRows = decorated.filter(entry => batchFilter === "all" || entry.vKey === batchFilter);
@@ -490,6 +511,7 @@
               <code class="ws-batch-regex-code">${ctx.escHtml(activeBatchRegexText || "(No bricked exclusions active)")}</code>
               <div class="ws-batch-regex-actions">
                 <button id="wsBatchCopyRegexBtn" type="button" class="btn btn-sm btn-brass" ${!activeBatchRegexText ? "disabled" : ""}>Copy Bricked Regex</button>
+                ${activeBatchPart2 ? `<button id="wsBatchCopyPart2Btn" type="button" class="btn btn-sm btn-blue" title="${ctx.escHtml(activeBatchPart2)}">Copy Part 2 (+${batchRegOverflow} overflow)</button>` : ""}
                 <button id="wsBatchPinF10Btn" type="button" class="btn btn-sm btn-ghost" ${(!activeBatchRegexText || batchPinning) ? "disabled" : ""} title="Pin to F10 quick-cycle regex ring">${batchPinning ? "Pinning..." : "Pin to F10"}</button>
               </div>
             </div>
@@ -524,10 +546,10 @@
               <option value="boss_rush" ${preset === "boss_rush" ? "selected" : ""}>Boss Rush</option>
               <option value="custom" ${preset === "custom" ? "selected" : ""}>Custom</option>
             </select>
-            ${mode !== "batch" ? `<div class="seg-group" id="wsBudgetGroup" title="PoE 2 search box cap is 50 chars">
+            <div class="seg-group" id="wsBudgetGroup" title="PoE 2 search box cap is 50 chars">
               <button type="button" class="seg-btn ${budget <= 50 ? "active" : ""}" data-wsbudget="50">50 (PoE 2)</button>
               <button type="button" class="seg-btn ${budget >= 250 ? "active" : ""}" data-wsbudget="250">250</button>
-            </div>` : ""}
+            </div>
           </div>
         </div>
 
@@ -625,7 +647,16 @@
               renderWaystoneRegexBuilder();
               return;
             }
-            const { next } = mergeUniqueRawBlocks(batchRawItems, parsedBlocks);
+            const { next, addedCount, capReached } = mergeUniqueRawBlocks(batchRawItems, parsedBlocks);
+            if (addedCount === 0 && capReached) {
+              if (typeof ctx.showToast === "function") {
+                ctx.showToast("Batch queue is full (60/60 max)");
+              }
+              return;
+            }
+            if (capReached && typeof ctx.showToast === "function") {
+              ctx.showToast("Batch queue reached 60/60 max — extra items skipped");
+            }
             batchInputDraft = "";
             await evaluateBatchItems(next, true);
           };
@@ -654,6 +685,13 @@
             if (!activeBatchRegexText) return;
             const lbl = activeBatchRegexIsBatchOnly ? "Bricked-only stash regex" : "Profile exclusion regex";
             ctx.copyText(activeBatchRegexText, `Copied ${lbl} (${activeBatchRegexText.length} chars)`);
+          };
+        }
+        const copyBatchPart2Btn = document.getElementById("wsBatchCopyPart2Btn");
+        if (copyBatchPart2Btn) {
+          copyBatchPart2Btn.onclick = () => {
+            if (!activeBatchPart2) return;
+            ctx.copyText(activeBatchPart2, `Copied Part 2 overflow regex (${activeBatchPart2.length} chars)`);
           };
         }
         const pinBatchF10Btn = document.getElementById("wsBatchPinF10Btn");

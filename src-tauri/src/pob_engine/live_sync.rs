@@ -592,7 +592,8 @@ pub fn support_spirit_cost_for_id(game_id_or_name: &str) -> (i32, f64) {
         return (10, 1.0);
     }
 
-    // Multiplier supports on persistent Spirit buffs (PoE 2 1.0 `reservationMultiplier` / `manaMultiplier`)
+    // Multiplier supports on persistent Spirit buffs (PoE 2 1.0 true Spirit reservation multipliers only;
+    // manaMultiplier-only supports like Charge Profusion, Energy Retention, Surprise Attack, and Blind cost 0 Spirit)
     if norm.contains("heightenedcurse") || norm.contains("curseeffect") {
         return (0, 1.40);
     }
@@ -602,21 +603,13 @@ pub fn support_spirit_cost_for_id(game_id_or_name: &str) -> (i32, f64) {
     if norm.contains("cathasbrilliance") {
         return (0, 1.25);
     }
-    if norm.contains("profusion")
-        || norm.contains("findweakness")
+    if norm.contains("findweakness")
         || norm.contains("ambush")
         || norm.contains("khatalsrejuvenation")
     {
         return (0, 1.20);
     }
-    if norm.contains("durability")
-        || norm.contains("essenceharvest")
-        || norm.contains("energyretention")
-        || norm.contains("surpriseattack")
-        || norm.contains("blindingpotency")
-        || (norm.contains("supportgemblind") && !norm.contains("blindside"))
-        || (norm.contains("supportblindplayer") && !norm.contains("blindside"))
-    {
+    if norm.contains("durability") || norm.contains("essenceharvest") {
         return (0, 1.10);
     }
     if norm.contains("diallasdesire") {
@@ -788,7 +781,7 @@ pub fn build_character_input_from_live(
         if let Some(ws_map) = imp.get("passiveWeaponSets").and_then(|v| v.as_object()) {
             for (k, v) in ws_map {
                 if let Some(ws_n) = v.as_u64() {
-                    if ws_n == 1 || ws_n == 2 {
+                    if ws_n == 1 || ws_n == 2 || ws_n == 3 {
                         passive_weapon_sets.insert(k.clone(), ws_n as u32);
                     }
                 }
@@ -796,7 +789,14 @@ pub fn build_character_input_from_live(
         }
     }
 
-    if active_build.is_none() && passive_node_ids.is_empty() {
+    let has_pob_import_nodes = live
+        .pob_import
+        .as_ref()
+        .and_then(|imp| imp.get("nodes"))
+        .and_then(|v| v.as_array())
+        .is_some();
+
+    if !has_pob_import_nodes && active_build.is_none() && passive_node_ids.is_empty() {
         // Non-ARC / Freeform profile (no active PoB2 import): NEVER inject Mercenary .build passives,
         // and NEVER union stale `allocated_node_ids` on top of an active PoB2 import!
         for raw_id in &live.character.allocated_node_ids {
@@ -812,7 +812,7 @@ pub fn build_character_input_from_live(
                 passive_string_ids.push(trimmed.to_string());
             }
         }
-    } else if passive_node_ids.is_empty() {
+    } else if !has_pob_import_nodes && passive_node_ids.is_empty() {
         if let Some(build) = active_build {
             if let Some(passives) = build.get("passives").and_then(|v| v.as_array()) {
                 let target_regular = live
@@ -1157,9 +1157,9 @@ pub fn build_character_input_from_live(
                     });
                 }
 
-                // Pass 2 (v6.0 Deliverable 2): Budget flat Spirit supports (Clarity/Cannibalism/Vitality/Precision)
-                // AND multiplier supports (Surprise Attack 1.10x, Charge Profusion I/II 1.20x) against remaining Spirit
-                // so over-budget supports are individually disabled rather than bricking the whole buff or overcapping!
+                // Pass 2 (v6.0 Deliverable 2 + v8.4 fix): Budget flat Spirit supports (Clarity/Cannibalism/Vitality/Precision)
+                // AND true Spirit reservation multiplier supports (Hulking Minions 1.30x, Heightened Curse 1.40x)
+                // using PoB2's `(base + flat) * mult` formula so over-budget supports are individually disabled.
                 for (sk_idx, base_cost) in enabled_spirit_groups {
                     let mut cur_mult = 1.0_f64;
                     let mut cur_flat = 0_i32;
@@ -1178,7 +1178,7 @@ pub fn build_character_input_from_live(
                             let next_mult = cur_mult * mult;
                             let next_flat = cur_flat + flat;
                             let next_group_cost =
-                                ((base_cost as f64) * next_mult).round() as i32 + next_flat;
+                                ((base_cost + next_flat) as f64 * next_mult).round() as i32;
                             let delta = next_group_cost - cur_group_cost;
                             if used_spirit + delta <= avail_spirit {
                                 used_spirit += delta;
@@ -1261,18 +1261,19 @@ pub fn build_character_input_from_live(
     }
 
     let mut custom_mods: Vec<String> = Vec::new();
+    let mut covered_quest_counts_base: BTreeMap<String, usize> = BTreeMap::new();
     if !quest_reward_node_ids.is_empty() {
-        let mut covered_quest_counts: BTreeMap<String, usize> = BTreeMap::new();
         let mut seen_qnodes: BTreeSet<u32> = BTreeSet::new();
         for &nid in &quest_reward_node_ids {
             if seen_qnodes.insert(nid) {
                 for &stat in quest_reward_node_stat_lines(nid) {
-                    *covered_quest_counts
+                    *covered_quest_counts_base
                         .entry(stat.to_ascii_lowercase())
                         .or_insert(0) += 1;
                 }
             }
         }
+        let mut covered_quest_counts = covered_quest_counts_base.clone();
         for line in imported_custom_lines {
             let lo = line.to_ascii_lowercase();
             if let Some(rem) = covered_quest_counts.get_mut(&lo) {
@@ -1322,12 +1323,37 @@ pub fn build_character_input_from_live(
         if c.auto_resistance_penalty {
             c.resistance_penalty = auto_res_pen;
         }
+        let mut already_counts: BTreeMap<String, usize> = BTreeMap::new();
+        for existing in &custom_mods {
+            *already_counts
+                .entry(existing.to_ascii_lowercase())
+                .or_insert(0) += 1;
+        }
+        let mut user_covered_rem = covered_quest_counts_base;
+        let mut user_additive_seen: BTreeMap<String, usize> = BTreeMap::new();
         for extra in &u.custom_mods {
             for line in extra.lines() {
                 let trimmed = line.trim();
-                if !trimmed.is_empty()
-                    && !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(trimmed))
-                {
+                if trimmed.is_empty() {
+                    continue;
+                }
+                let lo = trimmed.to_ascii_lowercase();
+                if !quest_reward_node_ids.is_empty() {
+                    if let Some(rem) = user_covered_rem.get_mut(&lo) {
+                        if *rem > 0 {
+                            *rem -= 1;
+                            continue;
+                        }
+                    }
+                }
+                if is_additive_quest_mod_line(&lo) {
+                    let seen_u = user_additive_seen.entry(lo.clone()).or_insert(0);
+                    *seen_u += 1;
+                    let have_existing = already_counts.get(&lo).copied().unwrap_or(0);
+                    if *seen_u > have_existing {
+                        custom_mods.push(trimmed.to_string());
+                    }
+                } else if !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(trimmed)) {
                     custom_mods.push(trimmed.to_string());
                 }
             }
@@ -2058,10 +2084,16 @@ mod tests {
         assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemVitalityTwo"), (40, 1.0));
         assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemPrecision"), (10, 1.0));
         assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemPrecisionTwo"), (20, 1.0));
-        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemBlind"), (0, 1.10));
-        assert_eq!(support_spirit_cost_for_id("Surprise Attack"), (0, 1.10));
-        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemProfusion"), (0, 1.20));
-        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemProfusionTwo"), (0, 1.20));
+        // PoE 2 1.0 manaMultiplier-only supports cost 0 Spirit
+        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemBlind"), (0, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Surprise Attack"), (0, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemProfusion"), (0, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SupportGemProfusionTwo"), (0, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Charge Profusion"), (0, 1.0));
+        assert_eq!(support_spirit_cost_for_id("Energy Retention"), (0, 1.0));
+        // Real PoE 2 1.0 Spirit reservation multiplier supports
+        assert_eq!(support_spirit_cost_for_id("Hulking Minions"), (0, 1.30));
+        assert_eq!(support_spirit_cost_for_id("Heightened Curse"), (0, 1.40));
 
         // Cnvert Lv 39 has 30 Spirit -> Herald of Thunder (30) stays ON, but Clarity I (+10) & Cannibalism I (+15) MUST be disabled!
         let hot = inp39
@@ -2134,26 +2166,35 @@ mod tests {
         assert!(find_group("combatfrenzy").enabled, "Combat Frenzy must stay ON at 120 Spirit");
         assert!(find_group("chargeinfusion").enabled, "Charge Regulation must stay ON at 120 Spirit");
 
-        // Also verify Pass 2 multiplier-support budgeting (Surprise Attack 1.10x, Charge Profusion II 1.20x) on an explicit `.build` fixture
+        // Also verify Pass 2 real multiplier-support budgeting (Hulking Minions 1.30x, Heightened Curse 1.40x)
+        // AND confirm manaMultiplier-only Charge Profusion II / Energy Retention stay enabled (0 Spirit) at exact 120 Spirit
         let mult_build = json!({
             "skills": [
-                { "id": "Metadata/Items/Gems/SkillGemHeraldOfThunder", "minLevel": 1, "maxLevel": 100, "supports": [] },
+                { "id": "Metadata/Items/Gems/SkillGemHeraldOfThunder", "minLevel": 1, "maxLevel": 100, "supports": [
+                    { "id": "Metadata/Items/Gems/SupportGemProfusionTwo", "minLevel": 1, "maxLevel": 100 }
+                ]},
                 { "id": "Metadata/Items/Gem/SkillGemWindDancer", "minLevel": 1, "maxLevel": 100, "supports": [
-                    { "id": "Metadata/Items/Gems/SupportGemBlind", "minLevel": 1, "maxLevel": 100 }
+                    { "id": "Hulking Minions", "minLevel": 1, "maxLevel": 100 }
                 ]},
                 { "id": "Metadata/Items/Gem/SkillGemCombatFrenzy", "minLevel": 1, "maxLevel": 100, "supports": [
-                    { "id": "Metadata/Items/Gems/SupportGemProfusionTwo", "minLevel": 1, "maxLevel": 100 }
+                    { "id": "Heightened Curse", "minLevel": 1, "maxLevel": 100 },
+                    { "id": "Energy Retention", "minLevel": 1, "maxLevel": 100 }
                 ]},
                 { "id": "Metadata/Items/Gem/SkillGemChargeInfusion", "minLevel": 1, "maxLevel": 100, "supports": [] }
             ]
         });
         let inp_mult = build_character_input_from_live(&live120, Some(&mult_build), None);
+        let hot_m = inp_mult.skills.iter().find(|g| g.gems[0].game_id.as_deref().unwrap_or("").contains("HeraldOfThunder")).unwrap();
         let wd_m = inp_mult.skills.iter().find(|g| g.gems[0].game_id.as_deref().unwrap_or("").contains("WindDancer")).unwrap();
         let cf_m = inp_mult.skills.iter().find(|g| g.gems[0].game_id.as_deref().unwrap_or("").contains("CombatFrenzy")).unwrap();
-        assert!(wd_m.enabled && wd_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("SupportGemBlind") && !gm.enabled),
-            "Surprise Attack (1.10x = +3 Spirit) must be disabled at exact 120 Spirit");
-        assert!(cf_m.enabled && cf_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("ProfusionTwo") && !gm.enabled),
-            "Charge Profusion II (1.20x = +6 Spirit) must be disabled at exact 120 Spirit");
+        assert!(hot_m.enabled && hot_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("ProfusionTwo") && gm.enabled),
+            "Charge Profusion II costs 0 Spirit and must stay enabled at exact 120 Spirit");
+        assert!(wd_m.enabled && wd_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Hulking Minions") && !gm.enabled),
+            "Hulking Minions (1.30x = +9 Spirit) must be disabled at exact 120 Spirit");
+        assert!(cf_m.enabled && cf_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Heightened Curse") && !gm.enabled),
+            "Heightened Curse (1.40x = +12 Spirit) must be disabled at exact 120 Spirit");
+        assert!(cf_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Energy Retention") && gm.enabled),
+            "Energy Retention costs 0 Spirit and must stay enabled at exact 120 Spirit");
 
         // Verify weakness banner flags BOTH strict Spirit overcap AND Boss Mana starvation
         let fake_sheet = PobCharacterSheet {
@@ -2271,7 +2312,7 @@ mod tests {
         assert_eq!(support_spirit_cost_for_id("Durability"), (0, 1.10));
         assert_eq!(support_spirit_cost_for_id("Durability II"), (0, 1.10));
         assert_eq!(support_spirit_cost_for_id("Essence Harvest"), (0, 1.10));
-        assert_eq!(support_spirit_cost_for_id("Energy Retention"), (0, 1.10));
+        assert_eq!(support_spirit_cost_for_id("Energy Retention"), (0, 1.0));
         assert_eq!(support_spirit_cost_for_id("Find Weakness"), (0, 1.20));
         assert_eq!(support_spirit_cost_for_id("Metadata/Items/Gems/SkillGemAmbushSupport"), (0, 1.20));
         assert_eq!(support_spirit_cost_for_id("Khatal's Rejuvenation"), (0, 1.20));

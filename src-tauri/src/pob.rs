@@ -703,6 +703,57 @@ pub async fn decode_pob2_code(rt: &AppRuntime, raw_input: &str) -> Value {
     decode_pob2_code_inner(rt, raw_input, true).await
 }
 
+/// Maps any PoE 2 1.0 base class or ascendancy name (as returned by GGG `"class"` field)
+/// into `(base_class_name, ascendancy_name)`.
+fn resolve_poe2_class_and_ascendancy(raw: &str) -> (String, String) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return (String::new(), String::new());
+    }
+    match trimmed.to_ascii_lowercase().as_str() {
+        // 10 PoE 2 1.0 Base Classes
+        "ranger" => ("Ranger".to_string(), String::new()),
+        "huntress" => ("Huntress".to_string(), String::new()),
+        "warrior" => ("Warrior".to_string(), String::new()),
+        "duelist" => ("Duelist".to_string(), String::new()),
+        "mercenary" => ("Mercenary".to_string(), String::new()),
+        "druid" => ("Druid".to_string(), String::new()),
+        "witch" => ("Witch".to_string(), String::new()),
+        "sorceress" => ("Sorceress".to_string(), String::new()),
+        "shadow" => ("Shadow".to_string(), String::new()),
+        "monk" => ("Monk".to_string(), String::new()),
+        // 27 PoE 2 1.0 Ascendancies -> Parent Base Class
+        "deadeye" => ("Ranger".to_string(), "Deadeye".to_string()),
+        "pathfinder" => ("Ranger".to_string(), "Pathfinder".to_string()),
+        "amazon" => ("Huntress".to_string(), "Amazon".to_string()),
+        "spirit walker" => ("Huntress".to_string(), "Spirit Walker".to_string()),
+        "ritualist" => ("Huntress".to_string(), "Ritualist".to_string()),
+        "titan" => ("Warrior".to_string(), "Titan".to_string()),
+        "warbringer" => ("Warrior".to_string(), "Warbringer".to_string()),
+        "smith of kitava" => ("Warrior".to_string(), "Smith of Kitava".to_string()),
+        "master at arms" => ("Duelist".to_string(), "Master at Arms".to_string()),
+        "knight" => ("Duelist".to_string(), "Knight".to_string()),
+        "tactician" => ("Mercenary".to_string(), "Tactician".to_string()),
+        "witchhunter" => ("Mercenary".to_string(), "Witchhunter".to_string()),
+        "gemling legionnaire" => ("Mercenary".to_string(), "Gemling Legionnaire".to_string()),
+        "oracle" => ("Druid".to_string(), "Oracle".to_string()),
+        "shaman" => ("Druid".to_string(), "Shaman".to_string()),
+        "infernalist" => ("Witch".to_string(), "Infernalist".to_string()),
+        "blood mage" => ("Witch".to_string(), "Blood Mage".to_string()),
+        "lich" => ("Witch".to_string(), "Lich".to_string()),
+        "abyssal lich" => ("Witch".to_string(), "Abyssal Lich".to_string()),
+        "stormweaver" => ("Sorceress".to_string(), "Stormweaver".to_string()),
+        "chronomancer" => ("Sorceress".to_string(), "Chronomancer".to_string()),
+        "disciple of varashta" => ("Sorceress".to_string(), "Disciple of Varashta".to_string()),
+        "assassin" => ("Shadow".to_string(), "Assassin".to_string()),
+        "infiltrator" => ("Shadow".to_string(), "Infiltrator".to_string()),
+        "martial artist" => ("Monk".to_string(), "Martial Artist".to_string()),
+        "invoker" => ("Monk".to_string(), "Invoker".to_string()),
+        "acolyte of chayula" => ("Monk".to_string(), "Acolyte of Chayula".to_string()),
+        _ => (trimmed.to_string(), String::new()),
+    }
+}
+
 /// Pure read-only PoB2 share code / URL / XML / GGG Character JSON decoder for Target Build diffing.
 /// NEVER mutates the live embedded PoB2 engine or overwrites the user's current gear/skills/tree.
 pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Value {
@@ -725,7 +776,7 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                         }
                     }
                 }
-                // Include Weapon Set I / II specialisation passives (`specialisations.set1` / `set2`)
+                // Include Weapon Set I / II / III specialisation passives (`specialisations.set1`..`set3`)
                 if let Some(specs) = passives.get("specialisations").and_then(|s| s.as_object()) {
                     for (set_name, arr_val) in specs {
                         let ws_num = set_name
@@ -739,7 +790,7 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                                     if seen.insert(s.clone()) {
                                         nodes.push(s.clone());
                                     }
-                                    if ws == 1 || ws == 2 {
+                                    if ws == 1 || ws == 2 || ws == 3 {
                                         weapon_sets.insert(s, json!(ws));
                                     }
                                 }
@@ -765,7 +816,8 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                         resolved_names.insert(nk.clone(), Value::String(nm.clone()));
                     }
                 }
-                let cls = ch.get("class").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                let raw_cls = ch.get("class").and_then(|v| v.as_str()).unwrap_or("");
+                let (class_name, ascend_class_name) = resolve_poe2_class_and_ascendancy(raw_cls);
                 let lvl = ch.get("level").and_then(|v| v.as_i64()).unwrap_or(0);
                 let char_name = ch.get("name").and_then(|v| v.as_str()).unwrap_or("Target Character");
                 return json!({
@@ -773,8 +825,8 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                     "engine": "target-character-json",
                     "importedAt": Utc::now().to_rfc3339(),
                     "level": lvl,
-                    "className": cls,
-                    "ascendClassName": cls,
+                    "className": class_name,
+                    "ascendClassName": ascend_class_name,
                     "specTitle": format!("{} (Lv {})", char_name, lvl),
                     "nodeCount": nodes.len(),
                     "nodes": nodes,
@@ -889,6 +941,8 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("Default"))
                     .map(String::from)
                     .unwrap_or(default_title);
+                let sheet_tree_version = sheet.tree_version.clone();
+                let converted_from_old_tree = imp.converted_from_tree_version.is_some();
                 let mut out = json!({
                     "ok": true,
                     "engine": "pob2-luajit",
@@ -915,6 +969,56 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "importMs": imp.import_ms,
                 });
                 let stage_bundle = extract_target_bundle_from_share_code_sync(&s);
+                let needs_luajit_specs = converted_from_old_tree
+                    || stage_bundle.is_null()
+                    || stage_bundle
+                        .get("specs")
+                        .and_then(|v| v.as_array())
+                        .map(|arr| {
+                            arr.iter().any(|sp| {
+                                let tv = sp
+                                    .get("treeVersion")
+                                    .and_then(|v| v.as_str())
+                                    .unwrap_or("");
+                                let empty_nodes = sp
+                                    .get("nodes")
+                                    .and_then(|v| v.as_array())
+                                    .map(|n| n.is_empty())
+                                    .unwrap_or(true);
+                                empty_nodes || (!tv.is_empty() && tv != sheet_tree_version)
+                            })
+                        })
+                        .unwrap_or(false);
+                let luajit_stage_specs = if needs_luajit_specs {
+                    let eng_insp = rt.pob_engine.clone();
+                    let code_insp = s.clone();
+                    tokio::task::spawn_blocking(move || {
+                        eng_insp.inspect_pob_tree(
+                            PobImportRequest {
+                                code_or_xml: code_insp,
+                                name: None,
+                            },
+                            Duration::from_secs(12),
+                        )
+                    })
+                    .await
+                    .ok()
+                    .and_then(|r| r.ok())
+                    .filter(|insp| insp.ok && !insp.specs.is_empty())
+                    .map(|insp| {
+                        let specs_json: Vec<Value> =
+                            insp.specs.iter().map(spec_stage_to_json).collect();
+                        let active_idx = if insp.active_spec_index > 0 {
+                            insp.active_spec_index
+                        } else {
+                            1
+                        };
+                        (active_idx, specs_json)
+                    })
+                } else {
+                    None
+                };
+
                 if let Some(obj) = out.as_object_mut() {
                     if let Some(b_obj) = stage_bundle.as_object() {
                         for key in [
@@ -937,6 +1041,11 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                         {
                             obj.insert("notes".to_string(), Value::String(notes_str.to_string()));
                         }
+                    }
+                    // Prefer LuaJIT-converted specs & activeSpecIndex over raw pure-Rust 0_4/0_5 or <URL> specs
+                    if let Some((active_idx, specs_json)) = luajit_stage_specs {
+                        obj.insert("activeSpecIndex".to_string(), json!(active_idx));
+                        obj.insert("specs".to_string(), Value::Array(specs_json));
                     }
                     if s.len() <= MAX_STORED_SOURCE_CODE_BYTES {
                         obj.insert("sourceCode".to_string(), Value::String(s.clone()));
@@ -1885,8 +1994,10 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
     let mut in_tree = false;
     let mut in_spec = false;
     let mut in_sockets = false;
+    let mut in_attr_override = false;
     let mut active_spec_1based: usize = 1;
     let mut specs: Vec<PobTargetSpecStage> = Vec::new();
+    let mut specs_has_url: Vec<bool> = Vec::new();
 
     // Skills / SkillSets
     let mut in_skills = false;
@@ -2023,6 +2134,27 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
         }
     };
 
+    let apply_other_override_attrs = |e: &BytesStart<'_>, cur_spec: &mut PobTargetSpecStage| {
+        let mut node_id = String::new();
+        let mut dn = String::new();
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
+            match k {
+                b"id" => node_id = vt.to_string(),
+                b"dn" => dn = vt.to_string(),
+                _ => {}
+            }
+        }
+        if !node_id.is_empty()
+            && node_id.chars().all(|c| c.is_ascii_digit())
+            && !dn.is_empty()
+        {
+            cur_spec.attribute_overrides.insert(node_id, dn);
+        }
+    };
+
     let apply_socket_attrs = |e: &BytesStart<'_>, cur_spec: &mut PobTargetSpecStage| {
         let mut node_id = String::new();
         let mut item_id: u32 = 0;
@@ -2100,7 +2232,14 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     b"Spec" if in_tree => {
                         let idx = (specs.len() + 1) as u32;
                         specs.push(parse_spec(e, idx));
+                        specs_has_url.push(false);
                         in_spec = true;
+                        in_attr_override = false;
+                    }
+                    b"URL" if in_tree && in_spec => {
+                        if let Some(flag) = specs_has_url.last_mut() {
+                            *flag = true;
+                        }
                     }
                     b"Sockets" if in_tree && in_spec => {
                         in_sockets = true;
@@ -2120,9 +2259,20 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                             apply_weapon_set_attrs(e, 2, cur_spec);
                         }
                     }
+                    b"WeaponSet3" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 3, cur_spec);
+                        }
+                    }
                     b"AttributeOverride" if in_tree && in_spec => {
+                        in_attr_override = true;
                         if let Some(cur_spec) = specs.last_mut() {
                             apply_attr_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"other" if in_tree && in_spec && in_attr_override => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_other_override_attrs(e, cur_spec);
                         }
                     }
                     b"Skills" => {
@@ -2304,6 +2454,12 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     b"Spec" if in_tree => {
                         let idx = (specs.len() + 1) as u32;
                         specs.push(parse_spec(e, idx));
+                        specs_has_url.push(false);
+                    }
+                    b"URL" if in_tree && in_spec => {
+                        if let Some(flag) = specs_has_url.last_mut() {
+                            *flag = true;
+                        }
                     }
                     b"Socket" if in_tree && in_spec && in_sockets => {
                         if let Some(cur_spec) = specs.last_mut() {
@@ -2320,9 +2476,19 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                             apply_weapon_set_attrs(e, 2, cur_spec);
                         }
                     }
+                    b"WeaponSet3" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_weapon_set_attrs(e, 3, cur_spec);
+                        }
+                    }
                     b"AttributeOverride" if in_tree && in_spec => {
                         if let Some(cur_spec) = specs.last_mut() {
                             apply_attr_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"other" if in_tree && in_spec && in_attr_override => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_other_override_attrs(e, cur_spec);
                         }
                     }
                     b"SkillSet" if in_skills => {
@@ -2407,12 +2573,15 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     in_tree = false;
                     in_spec = false;
                     in_sockets = false;
+                    in_attr_override = false;
                 }
                 b"Spec" => {
                     in_spec = false;
                     in_sockets = false;
+                    in_attr_override = false;
                 }
                 b"Sockets" => in_sockets = false,
+                b"AttributeOverride" => in_attr_override = false,
                 b"Skill" if in_skills => {
                     push_cur_skill(
                         &mut cur_skill,
@@ -2486,16 +2655,25 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
         }
     }
 
-    // Resolve active spec
+    // Resolve active spec (never override activeSpecIndex when the chosen spec carries a <URL> child!)
+    let req_pos = active_spec_1based.saturating_sub(1);
     let chosen_spec_pos = specs
-        .get(active_spec_1based.saturating_sub(1))
-        .filter(|sp| !sp.passive_node_ids.is_empty())
-        .map(|_| active_spec_1based.saturating_sub(1))
+        .get(req_pos)
+        .filter(|sp| {
+            !sp.passive_node_ids.is_empty()
+                || specs_has_url.get(req_pos).copied().unwrap_or(false)
+        })
+        .map(|_| req_pos)
         .or_else(|| {
             specs
                 .iter()
                 .enumerate()
-                .max_by_key(|(_, sp)| sp.passive_node_ids.len())
+                .max_by_key(|(i, sp)| {
+                    (
+                        sp.passive_node_ids.len(),
+                        usize::from(specs_has_url.get(*i).copied().unwrap_or(false)),
+                    )
+                })
                 .map(|(i, _)| i)
         });
     let (active_spec_index, spec_title, tree_version, nodes, passive_weapon_sets, attribute_overrides, active_spec_sockets) =

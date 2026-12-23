@@ -1346,6 +1346,84 @@ pub(super) async fn api_get_hud(State(rt): State<SharedRuntime>) -> Json<Value> 
     Json(val)
 }
 
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct PostPobImportNodesBody {
+    #[serde(default)]
+    nodes: Vec<Value>,
+    #[serde(default)]
+    attribute_overrides: Option<HashMap<String, String>>,
+}
+
+pub(super) async fn api_post_pob_import_nodes(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<PostPobImportNodesBody>,
+) -> Json<Value> {
+    let mut seen = std::collections::HashSet::new();
+    let edited_nodes: Vec<String> = body
+        .nodes
+        .into_iter()
+        .filter_map(|v| {
+            v.as_str()
+                .map(|s| s.trim().to_string())
+                .or_else(|| v.as_u64().map(|n| n.to_string()))
+        })
+        .filter(|s| !s.is_empty() && seen.insert(s.clone()))
+        .collect();
+    let node_count = edited_nodes.len();
+    let name_map = rt.get_node_names();
+    let mut resolved_names = serde_json::Map::new();
+    for nk in &edited_nodes {
+        if let Some(nm) = name_map.get(nk) {
+            resolved_names.insert(nk.clone(), Value::String(nm.clone()));
+        }
+    }
+
+    if let Ok(mut live) = rt.live.write() {
+        live.character.allocated_node_ids = edited_nodes.clone();
+        live.character.allocated_count = Some(node_count as i32);
+
+        let keep_set: std::collections::HashSet<&str> =
+            edited_nodes.iter().map(|s| s.as_str()).collect();
+        if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+            imp_obj.insert("ok".to_string(), json!(true));
+            if let Some(ws_obj) = imp_obj
+                .get_mut("passiveWeaponSets")
+                .and_then(|v| v.as_object_mut())
+            {
+                ws_obj.retain(|k, _| keep_set.contains(k.as_str()));
+            }
+            if let Some(ref ov_map) = body.attribute_overrides {
+                let mut clean_ov = serde_json::Map::new();
+                for (k, v) in ov_map {
+                    let kt = k.trim();
+                    let vt = v.trim();
+                    if !kt.is_empty() && !vt.is_empty() && keep_set.contains(kt) {
+                        clean_ov.insert(kt.to_string(), Value::String(vt.to_string()));
+                    }
+                }
+                imp_obj.insert("attributeOverrides".to_string(), Value::Object(clean_ov));
+            } else if let Some(ov_obj) = imp_obj
+                .get_mut("attributeOverrides")
+                .and_then(|v| v.as_object_mut())
+            {
+                ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
+            }
+            imp_obj.insert("nodeCount".to_string(), json!(node_count));
+            imp_obj.insert("nodes".to_string(), json!(edited_nodes));
+            imp_obj.insert("nodeNames".to_string(), Value::Object(resolved_names));
+        }
+    }
+
+    let rev = rt.bump_state_rev();
+    rt.save_live_state(true);
+    Json(json!({
+        "ok": true,
+        "stateRev": rev,
+        "nodeCount": node_count
+    }))
+}
+
 pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Json<Value>) -> Json<Value> {
     rt.last_browser_hud_ms
         .store(AppRuntime::now_ms(), Ordering::Relaxed);
@@ -1355,10 +1433,18 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
         .ok()
         .map(|l| l.pob_calc.is_some())
         .unwrap_or(false);
+    let base_state_rev = body.get("baseStateRev").and_then(|v| v.as_u64());
+    let initial_cur_rev = rt.current_state_rev();
+    let mut allow_gear_overwrite = match base_state_rev {
+        Some(br) => br >= initial_cur_rev,
+        None => initial_cur_rev == 0,
+    };
 
     if let Ok(mut hud) = rt.hud.write() {
         if let Some(s) = body["zone"].as_str() { hud.zone = s.to_string(); }
-        if let Some(n) = body["level"].as_i64() { hud.level = n as i32; }
+        if allow_gear_overwrite {
+            if let Some(n) = body["level"].as_i64() { hud.level = n as i32; }
+        }
         if let Some(s) = body["xpTag"].as_str() { hud.xp_tag = s.to_string(); }
         if let Some(s) = body["alertTitle"].as_str() { hud.alert_title = s.to_string(); }
         if let Some(s) = body["alertBody"].as_str() { hud.alert_body = s.to_string(); }
@@ -1378,8 +1464,7 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
 
     if let Ok(mut live) = rt.live.write() {
         let cur_rev = rt.current_state_rev();
-        let base_state_rev = body.get("baseStateRev").and_then(|v| v.as_u64());
-        let allow_gear_overwrite = match base_state_rev {
+        allow_gear_overwrite = match base_state_rev {
             Some(br) => br >= cur_rev,
             None => cur_rev == 0,
         };
@@ -1435,24 +1520,27 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
                 live.location.zone = s.to_string();
             }
         }
-        if let Some(n) = body["areaLevel"].as_i64() {
-            live.location.area_level = Some(n as i32);
+        let location_uninitialized = live.location.area_level.unwrap_or(0) == 0;
+        if allow_gear_overwrite && location_uninitialized {
+            if let Some(n) = body["areaLevel"].as_i64() {
+                live.location.area_level = Some(n as i32);
+            }
+            if let Some(n) = body["zoneDeaths"].as_i64() {
+                live.location.zone_deaths = n as i32;
+            }
         }
         if let Some(s) = body["zoneTimer"].as_str() {
             if !s.is_empty() { live.location.zone_timer = s.to_string(); }
-        }
-        if let Some(n) = body["zoneDeaths"].as_i64() {
-            live.location.zone_deaths = n as i32;
         }
         if let Some(s) = body["alertTitle"].as_str() { live.hud.alert_title = s.to_string(); }
         if let Some(s) = body["alertBody"].as_str() { live.hud.alert_body = s.to_string(); }
         if let Some(s) = body["itemHeadline"].as_str() { live.hud.item_headline = s.to_string(); }
         if let Some(s) = body["itemDetail"].as_str() { live.hud.item_detail = s.to_string(); }
         if let Some(s) = body["itemPrice"].as_str() { live.hud.item_price = s.to_string(); }
-        if let Some(arr) = body["checkedBonuses"].as_array() {
-            live.checked_bonuses = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-        }
         if allow_gear_overwrite {
+            if let Some(arr) = body["checkedBonuses"].as_array() {
+                live.checked_bonuses = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
+            }
             if let Some(v) = body.get("equippedXbow") {
                 live.equipped_xbow = if v.is_null() { None } else { Some(v.clone()) };
             }
@@ -1462,6 +1550,9 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
                     eg.insert(k.clone(), v.clone());
                 }
                 live.equipped_gear = eg;
+            }
+            if let Some(v) = body.get("gearSummary") {
+                if !v.is_null() { live.gear_summary = Some(v.clone()); }
             }
         }
         if let Some(v) = body.get("lastEvaluatedItem") {
@@ -1479,13 +1570,14 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
                 }
             }
         }
-        if let Some(v) = body.get("gearSummary") {
-            if !v.is_null() { live.gear_summary = Some(v.clone()); }
-        }
     }
 
     rt.save_live_state(false);
-    Json(json!({ "ok": true }))
+    Json(json!({
+        "ok": true,
+        "staleRejected": !allow_gear_overwrite,
+        "stateRev": rt.current_state_rev()
+    }))
 }
 
 pub(super) async fn api_open_url(Json(body): Json<Value>) -> Json<Value> {

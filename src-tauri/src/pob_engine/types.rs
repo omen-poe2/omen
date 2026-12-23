@@ -1136,7 +1136,7 @@ pub struct PobAnointRecommendation {
     pub trade_url: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PobAnointRankResult {
     #[serde(default)]
@@ -1145,6 +1145,10 @@ pub struct PobAnointRankResult {
     pub mode: String,
     #[serde(default)]
     pub evaluated_count: u32,
+    #[serde(default)]
+    pub amulet_locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub amulet_lock_reason: Option<String>,
     #[serde(default)]
     pub recommendations: Vec<PobAnointRecommendation>,
     #[serde(default)]
@@ -1189,6 +1193,8 @@ pub struct PobNodePowerEntry {
     pub score_per_point: f64,
     #[serde(default)]
     pub path_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub is_asc: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1844,6 +1850,8 @@ pub struct PobCraftAnalysisResult {
     pub existing_mods: Vec<CraftExistingMod>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub whittling_target: Option<CraftWhittlingTarget>,
+    #[serde(default)]
+    pub whittling_uncertain: bool,
     #[serde(default)]
     pub ilvl_breakpoints: Vec<CraftIlvlBreakpoint>,
     #[serde(default)]

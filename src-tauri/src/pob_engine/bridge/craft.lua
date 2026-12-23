@@ -15,6 +15,155 @@ local compute_pct_delta = B.compute_pct_delta
 local get_valid_candidate_slots = B.get_valid_candidate_slots
 local resolve_boss_rep_slot = B.resolve_boss_rep_slot
 local run_calc_with_env = B.run_calc_with_env
+local compute_effective_ehp_delta = B.compute_effective_ehp_delta
+
+local function first_positive(...)
+    for i = 1, select("#", ...) do
+        local v = safe_num(select(i, ...), 0)
+        if v > 0 then
+            return v
+        end
+    end
+    return 0
+end
+
+local function resolve_raw_primary_dps(out, fallbackMetrics)
+    if type(out) == "table" then
+        local playerDps = first_positive(out.CombinedDPS, out.TotalDPS)
+        local minionTbl = type(out.Minion) == "table" and out.Minion or nil
+        local statSrc = out
+        local baseComb = playerDps
+        local baseTotal = safe_num(out.TotalDPS, 0)
+        if minionTbl then
+            local mTotal = safe_num(minionTbl.TotalDPS, 0)
+            local mComb = first_positive(minionTbl.CombinedDPS, mTotal, minionTbl.TotalDotDPS, minionTbl.AverageDamage)
+            if mComb > 0 and (baseComb <= 0 or mComb > baseComb) then
+                statSrc = minionTbl
+                baseComb = mComb
+                baseTotal = (mTotal > 0) and mTotal or mComb
+            end
+        end
+
+        if type(B.resolve_show_avg_combined_dps) == "function" then
+            local resolved = B.resolve_show_avg_combined_dps(out, statSrc, baseComb, baseTotal, nil)
+            if safe_num(resolved, 0) > 0 then
+                return resolved
+            end
+        else
+            local dotVal = first_positive(statSrc.TotalDotDPS, out.TotalDotDPS)
+            local avgVal = first_positive(statSrc.AverageDamage, out.AverageDamage)
+            local cullM = math.max(1.0, safe_num(statSrc.CullMultiplier, safe_num(out.CullMultiplier, 1.0)))
+            local resM = safe_num(statSrc.ReservationDpsMultiplier, safe_num(out.ReservationDpsMultiplier, 1.0))
+            if resM <= 0 then resM = 1.0 end
+            if baseComb > 0 and dotVal > 0 and avgVal > 0 then
+                local impaleVal = safe_num(statSrc.ImpaleDPS, 0)
+                local combNoImpale = baseComb - (impaleVal * cullM * resM)
+                local avgScaled = avgVal * cullM * resM
+                local withDotScaled = (baseTotal + dotVal) * cullM * resM
+                if math.abs(combNoImpale - avgScaled) < math.max(1.0, avgScaled * 0.01)
+                    and (math.abs(combNoImpale - withDotScaled) > math.max(1.0, withDotScaled * 0.01)
+                        or safe_num(statSrc.CombinedAvg, 0) > (avgVal + impaleVal + 1.0))
+                then
+                    local combinedAvgVal = safe_num(statSrc.CombinedAvg, 0)
+                    if combinedAvgVal > 0 then
+                        return combinedAvgVal * cullM * resM
+                    end
+                    return baseComb + (dotVal * cullM * resM)
+                end
+            end
+            if baseComb > 0 then
+                return baseComb
+            end
+            if dotVal > 0 then
+                return dotVal * cullM * resM
+            end
+            if avgVal > 0 then
+                return avgVal * cullM * resM
+            end
+        end
+
+        local direct = first_positive(baseComb, statSrc.TotalDotDPS, out.TotalDotDPS, statSrc.AverageDamage, out.AverageDamage)
+        if direct > 0 then
+            return direct
+        end
+    end
+    if type(fallbackMetrics) == "table" then
+        local fb = first_positive(fallbackMetrics.combinedDps, fallbackMetrics.totalDps, fallbackMetrics.totalDotDps, fallbackMetrics.averageHit)
+        if fb > 0 then
+            return fb
+        end
+    end
+    return 0
+end
+
+local function extract_light_def_metrics(o, baseHasMoM)
+    o = type(o) == "table" and o or {}
+    local pMax = safe_max_hit(o.PhysicalMaximumHitTaken)
+    local fMax = safe_max_hit(o.FireMaximumHitTaken)
+    local cMax = safe_max_hit(o.ColdMaximumHitTaken)
+    local lMax = safe_max_hit(o.LightningMaximumHitTaken)
+    local chMax = safe_max_hit(o.ChaosMaximumHitTaken)
+    local worst = math.min(pMax, fMax, cMax, lMax, chMax)
+    return {
+        totalEhp = safe_max_hit(o.TotalEHP),
+        worstMaxHit = worst,
+        life = math.floor(safe_num(o.Life, 0) + 0.5),
+        energyShield = math.floor(safe_num(o.EnergyShield, 0) + 0.5),
+        mana = math.floor(safe_num(o.Mana, 0) + 0.5),
+        manaUnreserved = math.floor(safe_num(o.ManaUnreserved, safe_num(o.Mana, 0)) + 0.5),
+        ward = math.floor(safe_num(o.Ward, 0) + 0.5),
+        hasMoM = (baseHasMoM == true)
+            or (safe_num(o.sharedMindOverMatter, 0) > 0)
+            or (o.AnySpecificMindOverMatter == true)
+            or (o.OnlySharedMindOverMatter == true),
+    }
+end
+
+local function compute_craft_ehp_pct_delta(baseOut, newOut, baseM, newM, baseEhp)
+    local fn = compute_effective_ehp_delta or B.compute_effective_ehp_delta
+    if fn and baseM and newM then
+        local wPct = compute_pct_delta(baseM.worstMaxHit, newM.worstMaxHit)
+        local _, ep = fn(baseOut, newOut, baseM, newM, wPct)
+        return safe_num(ep, 0)
+    end
+    local bEhp = baseEhp or safe_max_hit((baseOut and baseOut.TotalEHP) or (baseM and baseM.totalEhp))
+    local nEhp = safe_max_hit((newOut and newOut.TotalEHP) or (newM and newM.totalEhp))
+    return (bEhp > 0.001) and compute_pct_delta(bEhp, nEhp) or 0
+end
+
+local function compute_dynamic_affix_limits(item, baseType, rarity)
+    local isFlaskOrCharm = (baseType == "Flask" or baseType == "Charm")
+    local isProsperosCoin = (baseType == "Prospero's Coin")
+    local isJewel = (baseType == "Jewel")
+    local maxP, maxS = 3, 3
+    if isFlaskOrCharm or isProsperosCoin or rarity == "MAGIC" then
+        maxP, maxS = 1, 1
+    elseif isJewel then
+        maxP, maxS = 2, 2
+    end
+    if rarity ~= "UNIQUE" and rarity ~= "RELIC" and type(item) == "table" then
+        local dP, dS = 0, 0
+        for _, list in ipairs({ item.implicitModLines, item.explicitModLines, item.runeModLines }) do
+            if type(list) == "table" then
+                for _, ml in ipairs(list) do
+                    local ln = type(ml) == "table" and ml.line or nil
+                    if type(ln) == "string" and ln ~= "" and ml.disabled ~= true then
+                        local clean = ln:gsub("%b{}", ""):gsub("(%d+)%(%-?%d+%-?%d*%)", "%1")
+                        for pDelta in clean:gmatch("([%+%-]%d+)%s+Prefix%s+Modifiers?") do
+                            dP = dP + (tonumber(pDelta) or 0)
+                        end
+                        for sDelta in clean:gmatch("([%+%-]%d+)%s+Suffix%s+Modifiers?") do
+                            dS = dS + (tonumber(sDelta) or 0)
+                        end
+                    end
+                end
+            end
+        end
+        maxP = math.max(0, maxP + dP)
+        maxS = math.max(0, maxS + dS)
+    end
+    return maxP, maxS
+end
 
 -- ============================================================================
 -- Omen v7.0 — PoB2-Weighted Craft & Currency Simulator
@@ -221,6 +370,7 @@ local function get_craft_mod_indices(b)
         { name = "Jewel", tbl = b.data and b.data.itemMods and b.data.itemMods.Jewel },
         { name = "Flask", tbl = b.data and b.data.itemMods and b.data.itemMods.Flask },
         { name = "Charm", tbl = b.data and b.data.itemMods and b.data.itemMods.Charm },
+        { name = "Prospero's Coin", tbl = b.data and b.data.itemMods and b.data.itemMods["Prospero's Coin"] },
         { name = "Desecrated", tbl = b.data and b.data.itemMods and b.data.itemMods.Desecrated },
         { name = "Bloodmarked", tbl = b.data and b.data.itemMods and b.data.itemMods.Bloodmarked },
         { name = "Exclusive", tbl = b.data and b.data.itemMods and b.data.itemMods.Exclusive },
@@ -272,6 +422,7 @@ local function primary_affix_table_name(item)
     if t == "Jewel" then return "Jewel" end
     if t == "Flask" then return "Flask" end
     if t == "Charm" then return "Charm" end
+    if t == "Prospero's Coin" then return "Prospero's Coin" end
     return "Item"
 end
 
@@ -530,7 +681,7 @@ local function resolve_existing_affixes(b, item, rawText, effectiveIlvl)
                             affix = (matched and matched.mod.affix ~= "" and matched.mod.affix) or affixName,
                             text = table.concat(cleanTextLines, " / "),
                             group = (matched and matched.mod.group) or "",
-                            level = matched and safe_u32(matched.mod.level) or 1,
+                            level = matched and safe_u32(matched.mod.level) or nil,
                             tier = tierNum,
                             sourceTable = matched and matched.sourceTable or "Custom",
                             fractured = isFractured,
@@ -606,7 +757,7 @@ local function resolve_existing_affixes(b, item, rawText, effectiveIlvl)
                     affix = (matched and matched.mod.affix) or "",
                     text = table.concat(usedLines, " / "),
                     group = (matched and matched.mod.group) or "",
-                    level = matched and safe_u32(matched.mod.level) or 1,
+                    level = matched and safe_u32(matched.mod.level) or nil,
                     tier = nil,
                     sourceTable = matched and matched.sourceTable or "Custom",
                     fractured = isFractured,
@@ -940,6 +1091,30 @@ local function apply_pool_weights(groupsList, weightsOverlay)
         g.groupWeight = gw
     end
     return "weighted"
+end
+
+local function rescale_desecrated_weights_to_normal(rawDes, normalGroups)
+    local normWeights = {}
+    for _, ng in ipairs(normalGroups or {}) do
+        for _, nt in ipairs(ng.tiers or {}) do
+            if nt.weight and nt.weight > 0 then
+                normWeights[#normWeights + 1] = nt.weight
+            end
+        end
+    end
+    local normMed = median_number(normWeights)
+    if normMed and normMed > 1.0 then
+        for _, dg in ipairs(rawDes or {}) do
+            local gw = 0
+            for _, dt in ipairs(dg.tiers or {}) do
+                if dt.weightEstimated and dt.weight == 1.0 then
+                    dt.weight = normMed
+                end
+                gw = gw + (dt.weight or 0)
+            end
+            dg.groupWeight = gw
+        end
+    end
 end
 
 local function build_top_hits(tiers, totalW)
@@ -1430,7 +1605,7 @@ local function classify_mod_eval_flags(modTags, modText)
     return needsEhp, needsSkills
 end
 
-local function make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState)
+local function make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState, baseOut, baseDefM)
     local cFunc = ARC_BRIDGE.state.calcFunc
     local canEval = (cFunc ~= nil) and (slotName ~= nil or useSyntheticJewel)
     local origLen = #(simItem.explicitModLines or {})
@@ -1463,13 +1638,13 @@ local function make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, bas
 
     local function score_output(out, skipEhpUsed)
         if not out then return 0, 0, 0 end
-        local newDps = safe_num(out.CombinedDPS, safe_num(out.TotalDPS, 0))
-        if newDps <= 0 then newDps = safe_num(out.TotalDPS, 0) end
+        local newDps = resolve_raw_primary_dps(out, nil)
         local dDps = (baseDps > 0.001) and compute_pct_delta(baseDps, newDps) or 0
         local dEhp = 0
         if not skipEhpUsed then
-            local newEhp = safe_max_hit(out.TotalEHP)
-            dEhp = (baseEhp > 0.001) and compute_pct_delta(baseEhp, newEhp) or 0
+            local bM = baseDefM or extract_light_def_metrics(baseOut)
+            local nM = extract_light_def_metrics(out, bM and bM.hasMoM)
+            dEhp = compute_craft_ehp_pct_delta(baseOut, out, bM, nM, baseEhp)
         end
         local dScore = (baseDps > 0.001) and (dDps + 0.35 * dEhp) or dEhp
         return safe_num(dDps, 0), safe_num(dEhp, 0), safe_num(dScore, 0)
@@ -1504,16 +1679,16 @@ local function make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, bas
         for _, idx in ipairs(indices) do
             local ml = simItem.explicitModLines[idx]
             if ml then
-                saved[idx] = ml.disabled
+                saved[#saved + 1] = { idx = idx, orig = ml.disabled }
                 ml.disabled = true
             end
         end
         reset_sim_scalars()
         local okB = pcall(function() simItem:BuildModList() end)
         local out = okB and run_calc_sim(true) or nil
-        for idx, origDis in pairs(saved) do
-            if simItem.explicitModLines[idx] then
-                simItem.explicitModLines[idx].disabled = origDis
+        for _, entry in ipairs(saved) do
+            if simItem.explicitModLines[entry.idx] then
+                simItem.explicitModLines[entry.idx].disabled = entry.orig
             end
         end
         reset_sim_scalars()
@@ -1770,6 +1945,8 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
             avgRemD = remD / removableCount
             avgRemE = remE / removableCount
             avgRemS = remS / removableCount
+        else
+            return out, bestActions
         end
     end
 
@@ -1787,8 +1964,8 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
                     local modData = (item.affixes and item.affixes[modId])
                         or (b.data.itemMods and b.data.itemMods.Exclusive and b.data.itemMods.Exclusive[modId])
                     if modData and type(modData[1]) == "string" and modData[1] ~= "" then
-                        local blocked = (rarity == "MAGIC" and modData.group and occupiedGroups[modData.group])
-                            or (rarity == "RARE" and modData.group and fracturedGroups[modData.group])
+                        local blocked = (modData.group ~= nil and modData.group ~= "" and occupiedGroups[modData.group] == true)
+                            or (rarity == "RARE" and (removableCount == 0 or (modData.group and fracturedGroups[modData.group])))
                         if not blocked then
                             candidates[#candidates + 1] = { ess = ess, modId = modId, modData = modData }
                         end
@@ -1864,7 +2041,7 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
                 evDpsPct = e.evDpsPct,
                 evEhpPct = e.evEhpPct,
                 evScore = e.evScore,
-                hitChancePct = (e.evScore >= 1.0) and 100.0 or 0.0,
+                hitChancePct = (e.evScore > 0.05) and 100.0 or 0.0,
                 bigHitChancePct = (e.evScore >= 3.0) and 100.0 or 0.0,
                 brickWarning = (rarity == "RARE" and (avgRemD < -3.0 or avgRemE < -3.0)),
                 warning = (rarity == "RARE") and "Removes 1 random non-fractured modifier" or nil,
@@ -1952,7 +2129,7 @@ local function compute_emotions_full(b, item, occupiedGroups, evaluator, tClockS
             evDpsPct = top.deltaDpsPct,
             evEhpPct = top.deltaEhpPct,
             evScore = top.deltaScore,
-            hitChancePct = (top.deltaScore >= 1.0) and 100.0 or 0.0,
+            hitChancePct = (top.deltaScore > 0.05) and 100.0 or 0.0,
             bigHitChancePct = (top.deltaScore >= 3.0) and 100.0 or 0.0,
             brickWarning = false,
             warning = nil,
@@ -2118,15 +2295,10 @@ function ARC_BRIDGE.analyze_craft(req)
     for lt in pairs(lockoutTagsSet) do lockoutTagsList[#lockoutTagsList + 1] = lt end
     table.sort(lockoutTagsList)
 
-    -- Determine max Prefixes / Suffixes
+    -- Determine dynamic max Prefixes / Suffixes (honoring Dusk/Gloam/Penumbra/Tenebrous Rings, +1P/+1S mods, etc.)
     local isFlaskOrCharm = (baseType == "Flask" or baseType == "Charm")
     local isJewel = (baseType == "Jewel")
-    local maxPrefixes, maxSuffixes = 3, 3
-    if isFlaskOrCharm or rarity == "MAGIC" then
-        maxPrefixes, maxSuffixes = 1, 1
-    elseif isJewel then
-        maxPrefixes, maxSuffixes = 2, 2
-    end
+    local maxPrefixes, maxSuffixes = compute_dynamic_affix_limits(item, baseType, rarity)
 
     local openPrefixes = math.max(0, maxPrefixes - prefixCount)
     local openSuffixes = math.max(0, maxSuffixes - suffixCount)
@@ -2143,6 +2315,12 @@ function ARC_BRIDGE.analyze_craft(req)
     elseif sanctified then
         craftable = false
         lockReason = "Sanctified — all crafting and corruption locked"
+    elseif baseType == "Transcendent Limb" then
+        craftable = false
+        lockReason = "Transcendent Limb — limb prosthetics cannot be modified or corrupted"
+    elseif baseType == "Prospero's Coin" then
+        craftable = false
+        lockReason = "Prospero's Coin — Assassin coins cannot be modified with standard currency orbs"
     elseif corrupted or doubleCorrupted then
         craftable = false
         lockReason = doubleCorrupted
@@ -2179,15 +2357,15 @@ function ARC_BRIDGE.analyze_craft(req)
     baseOut = baseOut or ARC_BRIDGE.state.calcBase or {}
     local baseM = extract_output_metrics(baseOut, false)
     -- Keep unrounded baseDps & baseEhp matching score_output(out) so unchanged stats yield exact 0.00% (zero rounding jitter!)
-    local baseDps = safe_num(baseOut.CombinedDPS, safe_num(baseOut.TotalDPS, 0))
-    if baseDps <= 0 then baseDps = safe_num(baseOut.TotalDPS, 0) end
+    local baseDps = resolve_raw_primary_dps(baseOut, baseM)
     local baseEhp = safe_max_hit(baseOut.TotalEHP)
+    local baseDefM = extract_light_def_metrics(baseOut, baseM.hasMoM)
 
     local bossRepSlot, shouldEvalBoss = nil, false
     if slotName then
         bossRepSlot, shouldEvalBoss = resolve_boss_rep_slot(b, slotName, ARC_BRIDGE.state.bossSkillIndex)
     end
-    local evaluator = make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState)
+    local evaluator = make_craft_evaluator(b, simItem, slotName, useSyntheticJewel, baseDps, baseEhp, origItemState, baseOut, baseDefM)
 
     -- Serialize clean existingMods output
     local existingModsOut = {}
@@ -2198,7 +2376,7 @@ function ARC_BRIDGE.analyze_craft(req)
             affix = em.affix,
             text = em.text,
             group = em.group,
-            level = em.level,
+            level = em.level or 0,
             tier = em.tier,
             sourceTable = em.sourceTable,
             fractured = em.fractured,
@@ -2216,7 +2394,9 @@ function ARC_BRIDGE.analyze_craft(req)
     local evaluatedGroupsCount = 0
 
     local function build_corrupted_outcomes(evalImpact)
-        if corrupted or sanctified or mirrored or isFlaskOrCharm then return {} end
+        if corrupted or sanctified or mirrored or isFlaskOrCharm or baseType == "Transcendent Limb" or baseType == "Prospero's Coin" then
+            return {}
+        end
         local cGroups = collect_pool_groups(item, b.data.itemMods.Corruption, "corrupted", effectiveTags, {}, 999, nil, existingModTagsSet, nil)
         apply_pool_weights(cGroups, weightsOverlay)
         local cTotalW = 0
@@ -2284,6 +2464,7 @@ function ARC_BRIDGE.analyze_craft(req)
             lockoutTags = lockoutTagsList,
             existingMods = existingModsOut,
             whittlingTarget = nil,
+            whittlingUncertain = false,
             ilvlBreakpoints = {},
             weightMode = (weightsOverlay.count > 0) and "weighted" or "estimated_pool",
             weightSource = weightsOverlay.source,
@@ -2308,17 +2489,22 @@ function ARC_BRIDGE.analyze_craft(req)
     -- Determine Omen of Whittling target (lowest-level non-fractured, non-bloodmarked explicit mod on Rare)
     local whittlingTarget = nil
     local whittlingTargetOut = nil
+    local whittlingUncertain = false
     if rarity == "RARE" then
         local minLvl = 1e9
         local tied = {}
         for _, em in ipairs(existingMods) do
             if not em.fractured and not em.bloodmarked then
-                local ml = safe_u32(em.level)
-                if ml < minLvl then
-                    minLvl = ml
-                    tied = { em }
-                elseif ml == minLvl then
-                    tied[#tied + 1] = em
+                if em.level == nil or em.kind == "Unknown" then
+                    whittlingUncertain = true
+                else
+                    local ml = safe_u32(em.level)
+                    if ml < minLvl then
+                        minLvl = ml
+                        tied = { em }
+                    elseif ml == minLvl then
+                        tied[#tied + 1] = em
+                    end
                 end
             end
         end
@@ -2384,7 +2570,7 @@ function ARC_BRIDGE.analyze_craft(req)
                 name = (primaryT.affix ~= "" and primaryT.affix) or primaryT.text,
                 text = primaryT.text,
                 kind = primaryT.kind,
-                level = primaryT.level,
+                level = primaryT.level or 0,
                 group = primaryT.group,
                 dpsLossPct = round_n(dpsLoss, 2),
                 ehpLossPct = round_n(ehpLoss, 2),
@@ -2438,7 +2624,8 @@ function ARC_BRIDGE.analyze_craft(req)
         return a.group < c.group
     end)
 
-    local weightMode = apply_pool_weights(normalGroups, weightsOverlay)
+    local normalWeightMode = apply_pool_weights(normalGroups, weightsOverlay)
+    local weightMode = normalWeightMode
 
     -- Evaluate normal groups with direct PoB2 calcFunc + wall-clock budget slices
     -- Measure eval budget from Stage 1 start (never starve normalGroups if Stage 0 warmed caches!)
@@ -2463,6 +2650,7 @@ function ARC_BRIDGE.analyze_craft(req)
         and (not desecrated or hasUnrevealedDesecrated)
         and (hasUnrevealedDesecrated or (openPrefixes + openSuffixes) >= 1)
     local desecratedGroups = {}
+    local lordRawCount = { Amanamu = 0, Ulaman = 0, Kurgal = 0 }
     if canDesecrate and b.data.itemMods and b.data.itemMods.Desecrated then
         local allowP = (hasUnrevealedDesecrated and unrevP > 0) or (not hasUnrevealedDesecrated and openPrefixes > 0)
         local allowS = (hasUnrevealedDesecrated and unrevS > 0) or (not hasUnrevealedDesecrated and openSuffixes > 0)
@@ -2482,21 +2670,32 @@ function ARC_BRIDGE.analyze_craft(req)
             end
         )
         local dm = apply_pool_weights(rawDes, weightsOverlay)
-        if dm == "weighted" then weightMode = "weighted" end
+        if dm == "weighted" then
+            weightMode = "weighted"
+        elseif normalWeightMode == "weighted" then
+            rescale_desecrated_weights_to_normal(rawDes, normalGroups)
+        end
         table.sort(rawDes, function(a, c)
             local pa, pc = group_priority_score(a), group_priority_score(c)
             if pa ~= pc then return pa > pc end
             return a.group < c.group
         end)
-        -- Promote top group for each present Lord tag so Lord Omens (Liege/Sovereign/Blackblooded) always get evaluated!
+        for _, grp in ipairs(rawDes) do
+            if grp.lordTag and lordRawCount[grp.lordTag] ~= nil then
+                lordRawCount[grp.lordTag] = lordRawCount[grp.lordTag] + 1
+            end
+        end
+        -- Promote up to 3 groups per present Lord tag so Lord Omens (Liege/Sovereign/Blackblooded) never truncate to 1 group!
         local desEvalOrder = {}
         local pickedDes = {}
-        for _, lordName in ipairs({ "Amanamu", "Ulaman", "Kurgal" }) do
-            for idxR, grp in ipairs(rawDes) do
-                if not pickedDes[idxR] and grp.lordTag == lordName then
-                    desEvalOrder[#desEvalOrder + 1] = grp
-                    pickedDes[idxR] = true
-                    break
+        for _ = 1, 3 do
+            for _, lordName in ipairs({ "Amanamu", "Ulaman", "Kurgal" }) do
+                for idxR, grp in ipairs(rawDes) do
+                    if not pickedDes[idxR] and grp.lordTag == lordName then
+                        desEvalOrder[#desEvalOrder + 1] = grp
+                        pickedDes[idxR] = true
+                        break
+                    end
                 end
             end
         end
@@ -2505,10 +2704,15 @@ function ARC_BRIDGE.analyze_craft(req)
                 desEvalOrder[#desEvalOrder + 1] = grp
             end
         end
+        local lordPromoted = math.min(3, lordRawCount.Amanamu)
+            + math.min(3, lordRawCount.Ulaman)
+            + math.min(3, lordRawCount.Kurgal)
         local tDesStart = os.clock()
-        local desBudgetSec = (mode == "full") and 0.075 or 0.045
-        local maxDesEval = (mode == "full") and math.min(12, #desEvalOrder) or math.min(6, #desEvalOrder)
-        local minDesGuaranteed = math.min(4, #desEvalOrder)
+        local desBudgetSec = (mode == "full") and 0.075 or 0.050
+        local maxDesEval = (mode == "full")
+            and math.min(math.max(12, lordPromoted), #desEvalOrder)
+            or math.min(math.max(9, lordPromoted), #desEvalOrder)
+        local minDesGuaranteed = math.min(math.max(4, lordPromoted), #desEvalOrder)
         for idxD, grp in ipairs(desEvalOrder) do
             grp.canExalt = false
             if idxD <= minDesGuaranteed or (idxD <= maxDesEval and (os.clock() - tDesStart) < desBudgetSec) then
@@ -2759,8 +2963,12 @@ function ARC_BRIDGE.analyze_craft(req)
                 end
             end
             local amanamuPool, ulamanPool, kurgalPool = {}, {}, {}
+            local lordEvalCount = { Amanamu = 0, Ulaman = 0, Kurgal = 0 }
             for _, grp in ipairs(desecratedGroups) do
                 if grp._evaluated then
+                    if grp.lordTag and lordEvalCount[grp.lordTag] ~= nil then
+                        lordEvalCount[grp.lordTag] = lordEvalCount[grp.lordTag] + 1
+                    end
                     for _, t in ipairs(grp.tiers) do
                         bonePool[#bonePool + 1] = t
                         if grp.lordTag == "Amanamu" then amanamuPool[#amanamuPool + 1] = t
@@ -2775,13 +2983,13 @@ function ARC_BRIDGE.analyze_craft(req)
                 push_action(eval_order_stat_ev("ancient_bone", ancientBone .. " (1-of-3, 40+)", "desecrate", { ancientBone }, 40, bonePool, 3))
             end
             push_action(eval_order_stat_ev("abyssal_echoes", "Abyssal Echoes + " .. boneLabel .. " (1-of-6)", "desecrate", { "Omen of Abyssal Echoes", boneLabel }, 1, bonePool, 6))
-            if #amanamuPool > 0 then
+            if #amanamuPool > 0 and lordEvalCount.Amanamu >= math.min(3, lordRawCount.Amanamu) then
                 push_action(eval_order_stat_ev("omen_liege", "Omen of the Liege (Amanamu)", "desecrate", { "Omen of the Liege", boneLabel }, 1, amanamuPool, 3))
             end
-            if #ulamanPool > 0 then
+            if #ulamanPool > 0 and lordEvalCount.Ulaman >= math.min(3, lordRawCount.Ulaman) then
                 push_action(eval_order_stat_ev("omen_sovereign", "Omen of the Sovereign (Ulaman)", "desecrate", { "Omen of the Sovereign", boneLabel }, 1, ulamanPool, 3))
             end
-            if #kurgalPool > 0 then
+            if #kurgalPool > 0 and lordEvalCount.Kurgal >= math.min(3, lordRawCount.Kurgal) then
                 push_action(eval_order_stat_ev("omen_blackblooded", "Omen of the Blackblooded (Kurgal)", "desecrate", { "Omen of the Blackblooded", boneLabel }, 1, kurgalPool, 3))
             end
         end
@@ -2815,12 +3023,14 @@ function ARC_BRIDGE.analyze_craft(req)
                 else
                     budgetCapped = true
                 end
-                for _, mt in ipairs(grp.modTags or {}) do
-                    local vName = CRAFT_BLOODVIAL_BY_TAG[mt]
-                    if vName then
-                        byVial[vName] = byVial[vName] or {}
-                        for _, t in ipairs(grp.tiers) do
-                            byVial[vName][#byVial[vName] + 1] = t
+                if grp._evaluated then
+                    for _, mt in ipairs(grp.modTags or {}) do
+                        local vName = CRAFT_BLOODVIAL_BY_TAG[mt]
+                        if vName then
+                            byVial[vName] = byVial[vName] or {}
+                            for _, t in ipairs(grp.tiers) do
+                                byVial[vName][#byVial[vName] + 1] = t
+                            end
                         end
                     end
                 end
@@ -2953,6 +3163,7 @@ function ARC_BRIDGE.analyze_craft(req)
         lockoutTags = lockoutTagsList,
         existingMods = existingModsOut,
         whittlingTarget = whittlingTargetOut,
+        whittlingUncertain = whittlingUncertain,
         ilvlBreakpoints = ilvlBreakpoints,
         weightMode = weightMode,
         weightSource = weightsOverlay.source,
@@ -2978,6 +3189,11 @@ function ARC_BRIDGE.preview_craft_mod(req)
     local rawText = opt_str(req.rawText)
     if not rawText then
         return { ok = false, error = "Empty item text" }
+    end
+    for ln in rawText:gmatch("[^\r\n]+") do
+        if ln:match("^%s*(.-)%s*$") == "Unidentified" then
+            return { ok = false, error = "Item is Unidentified — identify it in-game before previewing craft mods" }
+        end
     end
     local modId = opt_str(req.modId) or ""
     local modText = opt_str(req.modText) or ""
@@ -3029,6 +3245,7 @@ function ARC_BRIDGE.preview_craft_mod(req)
             or b.data.itemMods.Jewel[modId]
             or b.data.itemMods.Flask[modId]
             or b.data.itemMods.Charm[modId]
+            or (b.data.itemMods["Prospero's Coin"] and b.data.itemMods["Prospero's Coin"][modId])
     end
 
     local expandedCandidates = nil
@@ -3099,8 +3316,7 @@ function ARC_BRIDGE.preview_craft_mod(req)
         baseOut, baseEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
     end
     local baseM = extract_output_metrics(baseOut or {}, baseEnv)
-    local baseDps = safe_num((baseOut and baseOut.CombinedDPS) or baseM.combinedDps, safe_num((baseOut and baseOut.TotalDPS) or baseM.totalDps, 0))
-    if baseDps <= 0 then baseDps = safe_num((baseOut and baseOut.TotalDPS) or baseM.totalDps, 0) end
+    local baseDps = resolve_raw_primary_dps(baseOut, baseM)
     local baseEhp = safe_max_hit((baseOut and baseOut.TotalEHP) or baseM.totalEhp)
 
     local bossRepSlot, shouldEvalBoss = nil, false
@@ -3134,11 +3350,9 @@ function ARC_BRIDGE.preview_craft_mod(req)
                 cOut, cEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
             end
             local cM = extract_output_metrics(cOut or {}, cEnv)
-            local cDps = safe_num((cOut and cOut.CombinedDPS) or cM.combinedDps, safe_num((cOut and cOut.TotalDPS) or cM.totalDps, 0))
-            if cDps <= 0 then cDps = safe_num((cOut and cOut.TotalDPS) or cM.totalDps, 0) end
-            local cEhp = safe_max_hit((cOut and cOut.TotalEHP) or cM.totalEhp)
+            local cDps = resolve_raw_primary_dps(cOut, cM)
             local dD = (baseDps > 0.001) and compute_pct_delta(baseDps, cDps) or 0
-            local dE = (baseEhp > 0.001) and compute_pct_delta(baseEhp, cEhp) or 0
+            local dE = compute_craft_ehp_pct_delta(baseOut, cOut, baseM, cM, baseEhp)
             local sc = (baseDps > 0.001) and (dD + 0.35 * dE) or dE
             if sc > bestScore then
                 bestScore = sc
@@ -3167,11 +3381,10 @@ function ARC_BRIDGE.preview_craft_mod(req)
         newOut, newEnv = run_calc_with_env(b, { repSlotName = slotName, repItem = simItem }, false, false)
     end
     local newM = extract_output_metrics(newOut or {}, newEnv)
-    local newDps = safe_num((newOut and newOut.CombinedDPS) or newM.combinedDps, safe_num((newOut and newOut.TotalDPS) or newM.totalDps, 0))
-    if newDps <= 0 then newDps = safe_num((newOut and newOut.TotalDPS) or newM.totalDps, 0) end
+    local newDps = resolve_raw_primary_dps(newOut, newM)
     local newEhp = safe_max_hit((newOut and newOut.TotalEHP) or newM.totalEhp)
     local deltaDpsPct = (baseDps > 0.001) and compute_pct_delta(baseDps, newDps) or 0
-    local deltaEhpPct = (baseEhp > 0.001) and compute_pct_delta(baseEhp, newEhp) or 0
+    local deltaEhpPct = compute_craft_ehp_pct_delta(baseOut, newOut, baseM, newM, baseEhp)
 
     local deltaBossDpsPct = nil
     if baseBossDps and baseBossDps > 0.001 and not useSyntheticJewel then

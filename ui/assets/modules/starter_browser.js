@@ -116,7 +116,20 @@
       level: Number(raw.level || 0),
       nodeCount: Number(raw.nodeCount || 0),
       anoint: raw.anoint ? String(raw.anoint).trim() : "",
-      stages: { specs, skillSets, itemSets }
+      stages: {
+        specs,
+        skillSets,
+        itemSets,
+        activeSpecIndex: stagesRaw.activeSpecIndex != null
+          ? Number(stagesRaw.activeSpecIndex)
+          : (raw.activeSpecIndex != null ? Number(raw.activeSpecIndex) : null),
+        activeSkillSetId: stagesRaw.activeSkillSetId != null
+          ? String(stagesRaw.activeSkillSetId)
+          : (raw.activeSkillSetId != null ? String(raw.activeSkillSetId) : ""),
+        activeItemSetId: stagesRaw.activeItemSetId != null
+          ? String(stagesRaw.activeItemSetId)
+          : (raw.activeItemSetId != null ? String(raw.activeItemSetId) : "")
+      }
     };
   }
 
@@ -365,7 +378,13 @@
         }
 
         const activeSpec = (build.stages.specs || []).find(s => Number(s.index) === Number(sel.specIndex));
-        const stageTag = activeSpec && build.stages.specs.length > 1 ? ` (${activeSpec.title})` : "";
+        const activeSkillSet = (build.stages.skillSets || []).find(s => String(s.id) === String(sel.skillSetId));
+        const activeItemSet = (build.stages.itemSets || []).find(s => String(s.id) === String(sel.itemSetId));
+        const stageTag = (activeSpec && build.stages.specs.length > 1)
+          ? ` (${activeSpec.title})`
+          : ((activeSkillSet && build.stages.skillSets.length > 1)
+            ? ` (${activeSkillSet.title})`
+            : ((activeItemSet && build.stages.itemSets.length > 1) ? ` (${activeItemSet.title})` : ""));
 
         if (mode === "target") {
           const targetObj = res.targetPobImport || res.targetBuild || res.target || (freshSt && freshSt.targetPobImport) || (Array.isArray(res.nodes) ? res : null);
@@ -377,6 +396,7 @@
           if (res.guide && typeof ctx.applyActiveGuidePack === "function") {
             ctx.applyActiveGuidePack(res.guide, res.targetSkills, res.targetBundle);
           }
+          if (ctx.onboardingWizardMod) ctx.onboardingWizardMod.dismiss(false);
           close();
           if (ctx.state.activeTab === "overview") {
             ctx.setTab("tree");
@@ -392,6 +412,15 @@
           if (res.sheet) ctx.pobSheet = res.sheet;
           else if (charObj && charObj.pobCalc) ctx.pobSheet = charObj.pobCalc;
           else if (freshSt && freshSt.pobCalc) ctx.pobSheet = freshSt.pobCalc;
+          const starterLvl = Number(
+            res.level ||
+            (res.sheet && res.sheet.level) ||
+            (charObj && (charObj.level || (charObj.pobCalc && charObj.pobCalc.level))) ||
+            build.level || 0
+          );
+          if (Number.isFinite(starterLvl) && starterLvl > 0) {
+            ctx.state.level = Math.max(1, Math.min(100, Math.round(starterLvl)));
+          }
           if (freshSt && typeof ctx.hydrateEquippedGearFromServer === "function") {
             ctx.hydrateEquippedGearFromServer(freshSt, true);
           }
@@ -403,7 +432,8 @@
           if (charObj && typeof ctx.applyPobImportData === "function") {
             ctx.applyPobImportData(charObj);
           }
-          ctx.state.onboardingDismissed = true;
+          if (ctx.onboardingWizardMod) ctx.onboardingWizardMod.dismiss(false);
+          else ctx.state.onboardingDismissed = true;
           ctx.saveState();
           if (typeof ctx.refreshTreeAtlas === "function") {
             await ctx.refreshTreeAtlas(false);
@@ -502,26 +532,55 @@
 
       const sel = getOrInitStageSelection(build);
       const specs = build.stages.specs || [];
+      const skillSets = build.stages.skillSets || [];
+      const itemSets = build.stages.itemSets || [];
       const activeSpec = specs.find(s => Number(s.index) === Number(sel.specIndex)) || specs[0] || null;
       const effNodeCount = (activeSpec && activeSpec.nodeCount > 0) ? activeSpec.nodeCount : build.nodeCount;
       const mainSkill = build.mainSkills[0] || build.name;
       const sw = getStageSwitcher();
 
       let stageSelectorHtml = "";
-      if (sw && specs.length > 1) {
-        const stageItems = specs.map(sp => ({
-          value: String(sp.index),
-          label: sp.title,
-          title: sp.nodeCount > 0 ? `${sp.title} (${sp.nodeCount} passives)` : sp.title
-        }));
+      if (sw && (specs.length > 1 || skillSets.length > 1 || itemSets.length > 1)) {
+        let stageKind = "spec";
+        let stageItems = [];
+        let activeVal = "";
+        let kickerTitle = "";
+        if (specs.length > 1) {
+          stageKind = "spec";
+          stageItems = specs.map(sp => ({
+            value: String(sp.index),
+            label: sp.title,
+            title: sp.nodeCount > 0 ? `${sp.title} (${sp.nodeCount} passives)` : sp.title
+          }));
+          activeVal = String(sel.specIndex != null ? sel.specIndex : specs[0].index);
+          kickerTitle = `Build Stage (${specs.length} Stages Synced)`;
+        } else if (skillSets.length > 1) {
+          stageKind = "skillSet";
+          stageItems = skillSets.map(ss => ({
+            value: String(ss.id),
+            label: ss.title,
+            title: ss.title
+          }));
+          activeVal = String(sel.skillSetId != null ? sel.skillSetId : skillSets[0].id);
+          kickerTitle = `Skill Stage (${skillSets.length} Skill Sets)`;
+        } else {
+          stageKind = "itemSet";
+          stageItems = itemSets.map(is => ({
+            value: String(is.id),
+            label: is.title,
+            title: is.title
+          }));
+          activeVal = String(sel.itemSetId != null ? sel.itemSetId : itemSets[0].id);
+          kickerTitle = `Gear Stage (${itemSets.length} Gear Sets)`;
+        }
         stageSelectorHtml = `
           <div class="starter-preview-section">
-            <div class="starter-preview-kicker">Build Stage (${specs.length} Stages Synced)</div>
+            <div class="starter-preview-kicker">${ctx.escHtml(kickerTitle)}</div>
             ${sw.renderControlHtml({
               scope: "target",
-              kind: "spec",
+              kind: stageKind,
               items: stageItems,
-              activeValue: String(sel.specIndex != null ? sel.specIndex : specs[0].index),
+              activeValue: activeVal,
               ariaLabel: "Preview starter build stage",
               compact: false
             }, ctx.escHtml)}
@@ -700,7 +759,9 @@
       listEl.innerHTML = list.map(b => {
         const isSel = b.id === selectedBuildId;
         const leadSkill = b.mainSkills[0] || b.name;
-        const stageCnt = (b.stages && Array.isArray(b.stages.specs)) ? b.stages.specs.length : 0;
+        const stageCnt = b.stages
+          ? Math.max((b.stages.specs || []).length, (b.stages.skillSets || []).length, (b.stages.itemSets || []).length)
+          : 0;
         return `
           <div class="starter-card${isSel ? " is-selected" : ""}" tabindex="0" role="option" aria-selected="${isSel ? "true" : "false"}" data-starter-id="${ctx.escHtml(b.id)}">
             <div class="starter-card-art">${renderSkillIconHtml(leadSkill, 32)}</div>
