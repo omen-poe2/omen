@@ -184,6 +184,7 @@
           if (st && st.ok) ctx.pobEngineStatus = st;
           ctx.invalidatePobCaches();
           ctx.renderAll();
+          if (typeof ctx.refreshActiveCompareIfNeeded === "function") ctx.refreshActiveCompareIfNeeded();
           if (ctx.treeState && ctx.treeState.showNodePower) ctx.ensurePobNodePower(true);
           const dpsTxt = (res.sheet && res.sheet.metrics) ? ` · ${ctx.fmtPobNum(res.sheet.metrics.combinedDps)} DPS` : "";
           let msg = toastLabel || "Updated PoB2 skills";

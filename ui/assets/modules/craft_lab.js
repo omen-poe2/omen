@@ -6,7 +6,7 @@
   window.OmenModules = window.OmenModules || {};
 
   window.OmenModules.createCraftLab = function createCraftLab(ctx) {
-    let craftLabCache = { key: "", data: null, loading: false, error: "" };
+    let craftLabCache = { key: "", pendingKey: "", data: null, loading: false, error: "", errorKey: "" };
     let craftBvcCache = { key: "", pendingKey: "", buyVsCraft: null, currentMarket: null, loading: false, error: "" };
     let craftLabUi = {
       pool: "all",
@@ -25,7 +25,13 @@
       const st = ctx.state;
       const selSlot = ctx.selectedPaperdollSlot;
       if (st.lastEvaluated && st.lastEvaluated.raw) {
-        const slKey = st.lastEvaluated._equippedSlotKey || selSlot || st.lastEvaluated.slot || null;
+        const activeCmpSlot = (typeof ctx.getActiveCompareSlotName === "function") ? ctx.getActiveCompareSlotName() : "";
+        const slKey = st.lastEvaluated._equippedSlotKey
+          || st.lastEvaluated._targetSlotName
+          || activeCmpSlot
+          || selSlot
+          || st.lastEvaluated.slot
+          || null;
         return { item: st.lastEvaluated, slotName: slKey ? ctx.toPobSlotName(slKey) : null };
       }
       if (selSlot && effGear[selSlot] && effGear[selSlot].raw) {
@@ -48,6 +54,7 @@
       craftLabCache.pendingKey = key;
       craftLabCache.loading = true;
       craftLabCache.error = "";
+      craftLabCache.errorKey = "";
       renderCraftLabPane();
       try {
         const res = await (await ctx.apiFetch("/api/calc/craft-analysis", {
@@ -64,13 +71,16 @@
           craftLabCache.key = key;
           craftLabCache.data = res;
           craftLabCache.error = "";
+          craftLabCache.errorKey = "";
           craftLabUi.preview = null;
         } else {
           craftLabCache.error = (res && res.error) || "Could not analyze craft pool for this item.";
+          craftLabCache.errorKey = key;
         }
       } catch (err) {
         if (craftLabCache.pendingKey === key) {
           craftLabCache.error = `Craft analysis error: ${err}`;
+          craftLabCache.errorKey = key;
         }
       } finally {
         if (craftLabCache.pendingKey === key) {
@@ -135,7 +145,30 @@
       }
     }
 
-    function openMarketUpgradeShopper() {
+    function normalizeMarketShopperSlot(slotName) {
+      const raw = String(slotName || "").trim();
+      if (!raw) return "";
+      if (/^jewel/i.test(raw)) return "Jewel";
+      if (/^flask\s*1$/i.test(raw)) return "Flask 1";
+      if (/^flask\s*2$/i.test(raw)) return "Flask 2";
+      if (/^charm\s*([1-3])$/i.test(raw)) return `Charm ${raw.match(/([1-3])/)[1]}`;
+      if (/^charms?$/i.test(raw)) return "Charm 1";
+      if (/^weapon\s*1\s*swap$/i.test(raw)) return "Weapon 1 Swap";
+      if (/^weapon\s*2\s*swap$/i.test(raw)) return "Weapon 2 Swap";
+      const uiKey = (ctx.UI_SLOT_FROM_POB && ctx.UI_SLOT_FROM_POB[raw]) || raw;
+      const pobSlot = (typeof ctx.toPobSlotName === "function") ? ctx.toPobSlotName(uiKey) : raw;
+      if (/^ring$/i.test(pobSlot)) return "Ring 1";
+      if (/^onehandweapon$/i.test(pobSlot)) return "Weapon 1";
+      if (/^flask$/i.test(pobSlot)) return "Flask 1";
+      return pobSlot || raw;
+    }
+
+    function openMarketUpgradeShopper(slotName) {
+      const targetSlot = slotName || (getCraftLabTargetItem().slotName);
+      const normSlot = normalizeMarketShopperSlot(targetSlot);
+      if (normSlot && typeof ctx.setMarketScanSlot === "function") {
+        ctx.setMarketScanSlot(normSlot);
+      }
       const advCard = document.getElementById("upgradeAdvisorCard");
       if (!advCard) return;
       const marketTabBtn = advCard.querySelector('[data-adv-view="market"], [data-adv-tab="market"], [data-tab="market"]');
@@ -184,6 +217,12 @@
         </div>`;
         return;
       }
+      if (target.item.unidentified || /^Unidentified$/im.test(target.item.raw || "")) {
+        root.innerHTML = `<div class="pob-caution-box" style="margin:6px 0;">
+          ${ctx.ico("warn")} <span><b>UNIDENTIFIED</b> — Identify this item in-game with a Scroll of Wisdom or The Hooded One before analyzing craft odds.</span>
+        </div>`;
+        return;
+      }
 
       const eng = ctx.pobEngineStatus;
       const expectedKey = `${eng.stateHash || "init"}|${target.slotName || ""}|${target.item.raw}`;
@@ -191,7 +230,8 @@
         root.innerHTML = `<div class="subbox muted" style="padding:14px;">Waiting for embedded Path of Building 2 engine to boot before analyzing <b>${ctx.escHtml(target.item.displayName)}</b>…</div>`;
         return;
       }
-      if (craftLabCache.key !== expectedKey && !craftLabCache.loading && !craftLabCache.error) {
+      const hasErrorForCurrent = Boolean(craftLabCache.error && craftLabCache.errorKey === expectedKey);
+      if (craftLabCache.key !== expectedKey && !craftLabCache.loading && !hasErrorForCurrent) {
         ensureCraftAnalysis(false);
       }
       if (craftLabCache.loading) {
@@ -201,7 +241,7 @@
         </div>`;
         return;
       }
-      if (craftLabCache.error && (!craftLabCache.data || craftLabCache.key !== expectedKey)) {
+      if (hasErrorForCurrent && (!craftLabCache.data || craftLabCache.key !== expectedKey)) {
         root.innerHTML = `<div class="subbox" style="border-color:var(--crimson,#c24b4b);padding:12px;">
           <div style="color:#f87171;font-weight:600;">${ctx.escHtml(craftLabCache.error)}</div>
           <button id="craftLabRetryBtn" type="button" class="btn btn-sm mt-8">Retry Craft Analysis</button>
@@ -602,7 +642,7 @@
         const fetchCompBtn = bvcCardEl.querySelector('[data-action="fetch-comp"]');
         if (fetchCompBtn) fetchCompBtn.onclick = () => triggerBuyVsCraftMarketCheck(target, expectedKey);
         const shopBtn = bvcCardEl.querySelector('[data-action="shop-upgrade"]');
-        if (shopBtn) shopBtn.onclick = () => openMarketUpgradeShopper();
+        if (shopBtn) shopBtn.onclick = () => openMarketUpgradeShopper(d.slotName || target.slotName);
       }
       const prevCls = document.getElementById("craftPreviewCloseBtn");
       if (prevCls) prevCls.onclick = () => { craftLabUi.preview = null; renderCraftLabPane(); };
@@ -698,6 +738,10 @@
       renderCraftingNotesPane,
       resetCache: (clearPreview = true) => {
         craftLabCache.key = "";
+        craftLabCache.pendingKey = "";
+        craftLabCache.loading = false;
+        craftLabCache.error = "";
+        craftLabCache.errorKey = "";
         craftBvcCache.key = "";
         craftBvcCache.pendingKey = "";
         craftBvcCache.buyVsCraft = null;

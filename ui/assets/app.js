@@ -374,7 +374,9 @@
     renderUpgradeAdvisor: { get: () => renderUpgradeAdvisor },
     renderPobConfigBar: { get: () => renderPobConfigBar },
     ensurePobSlotAdvisor: { get: () => ensurePobSlotAdvisor },
-    setMarketScanSlot: { get: () => setMarketScanSlot }
+    setMarketScanSlot: { get: () => setMarketScanSlot },
+    getActiveCompareSlotName: { get: () => getActiveCompareSlotName },
+    refreshActiveCompareIfNeeded: { get: () => refreshActiveCompareIfNeeded }
   });
 
   const artMod = window.OmenModules.createArtEngine(omenCtx);
@@ -474,6 +476,8 @@
 
   const setScanModeState = (...a) => gearTabMod.setScanModeState(...a);
   const setMarketScanSlot = (...a) => gearTabMod.setMarketScanSlot(...a);
+  const getActiveCompareSlotName = (...a) => gearTabMod.getActiveCompareSlotName(...a);
+  const refreshActiveCompareIfNeeded = (...a) => gearTabMod.refreshActiveCompareIfNeeded(...a);
   const computeGearSummary = (...a) => gearTabMod.computeGearSummary(...a);
   const renderPobConfigBar = (...a) => gearTabMod.renderPobConfigBar(...a);
   const renderUpgradeAdvisor = (...a) => gearTabMod.renderUpgradeAdvisor(...a);
@@ -2213,7 +2217,8 @@
     Ring1: "Ring 1", Ring2: "Ring 2", Ring3: "Ring 3", Belt: "Belt",
     Flask1: "Flask 1", Flask2: "Flask 2",
     Charms: "Charm 1", Charm1: "Charm 1", Charm2: "Charm 2", Charm3: "Charm 3",
-    Charm4: "Charm 4", Charm5: "Charm 5", Charm6: "Charm 6"
+    Charm4: "Charm 4", Charm5: "Charm 5", Charm6: "Charm 6",
+    Arm1: "Arm 1", Arm2: "Arm 2", Leg1: "Leg 1", Leg2: "Leg 2"
   };
   const UI_SLOT_FROM_POB = {
     "Weapon 1": "Weapon", "Weapon 2": "Weapon2", "Helmet": "Helm", "Body Armour": "BodyArmour",
@@ -2221,7 +2226,8 @@
     "Ring 1": "Ring1", "Ring 2": "Ring2", "Ring 3": "Ring3", "Belt": "Belt",
     "Flask 1": "Flask1", "Flask 2": "Flask2",
     "Charm 1": "Charms", "Charm1": "Charms", "Charm 2": "Charm2", "Charm 3": "Charm3",
-    "Charm 4": "Charm4", "Charm 5": "Charm5", "Charm 6": "Charm6"
+    "Charm 4": "Charm4", "Charm 5": "Charm5", "Charm 6": "Charm6",
+    "Arm 1": "Arm1", "Arm 2": "Arm2", "Leg 1": "Leg1", "Leg 2": "Leg2"
   };
   function toPobSlotName(uiKey) {
     if (!uiKey) return "";
@@ -2296,6 +2302,7 @@
     clearTimeout(pobResyncTimer);
     pobResyncTimer = setTimeout(async () => {
       try {
+        const prevHash = pobEngineStatus && pobEngineStatus.stateHash;
         const res = await (await apiFetch("/api/calc/sync", { method: "POST" })).json();
         if (res && res.ok && res.sheet) {
           pobSheet = res.sheet;
@@ -2305,6 +2312,9 @@
           invalidatePobCaches();
           renderGear();
           if (treeState.showNodePower) ensurePobNodePower(true);
+          if (!prevHash || (pobEngineStatus && pobEngineStatus.stateHash && pobEngineStatus.stateHash !== prevHash)) {
+            refreshActiveCompareIfNeeded();
+          }
         }
       } catch (_) {}
     }, delayMs);
@@ -2336,6 +2346,7 @@
           fetchPobSkills(false);
           fetchPobGemCatalog(nextReloadGen !== prevReloadGen);
           if (treeState.showNodePower && state.activeTab === "tree") ensurePobNodePower(false);
+          refreshActiveCompareIfNeeded();
         }
         renderGear();
         renderOverview();
@@ -4257,6 +4268,7 @@
               else { renderAll(); }
               if (gearHydrated) {
                 invalidatePobCaches();
+                refreshActiveCompareIfNeeded();
                 pollPobCharacterSheet(false);
               }
               if (newQ > prevQ) showToast(`+${newQ - prevQ} Quest Passive Points detected automatically!`);
@@ -4303,10 +4315,11 @@
                   if (stObj) {
                     liveServerState = stObj;
                     if (typeof stObj.stateRev !== "number") stObj.stateRev = targetRev;
-                    hydrateEquippedGearFromServer(stObj, true);
+                    const hbGearHydrated = hydrateEquippedGearFromServer(stObj, true);
                     if (stObj.pobCalc) pobSheet = stObj.pobCalc;
                     maybeApplyBackgroundPobImport(stObj);
                     maybeHydrateMirroredItem(stObj);
+                    if (hbGearHydrated) refreshActiveCompareIfNeeded();
                     if (!document.hidden) renderAll();
                     else pendingHiddenUiFlush = true;
                   }

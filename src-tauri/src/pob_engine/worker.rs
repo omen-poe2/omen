@@ -209,10 +209,6 @@ impl<K: Eq + Hash + Clone, V: Clone> BoundedCache<K, V> {
         }
     }
 
-    fn get(&self, key: &K) -> Option<V> {
-        self.map.get(key).cloned()
-    }
-
     fn get_lru(&mut self, key: &K) -> Option<V> {
         let val = self.map.get(key).cloned()?;
         if let Some(pos) = self.order.iter().position(|k| k == key) {
@@ -1002,17 +998,19 @@ fn run_worker_loop(
                     req.simulate_fair_sockets,
                     raw_hash,
                 );
-                if let Some(mut cached) = compare_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = compare_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobItemCompareResult, String> =
                     call_bridge(&pob, "compare_item", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         compare_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1051,15 +1049,15 @@ fn run_worker_loop(
                                 &mut node_power_cache,
                                 &mut craft_cache,
                             );
-                            if let Some(ref sheet) = imp.sheet {
-                                if let Ok(mut g) = latest_sheet.write() {
-                                    *g = Some(sheet.clone());
-                                }
-                                if let Ok(mut st) = status.write() {
-                                    st.state_hash = current_state_hash.clone();
+                            if let Ok(mut g) = latest_sheet.write() {
+                                *g = imp.sheet.clone();
+                            }
+                            if let Ok(mut st) = status.write() {
+                                st.state_hash = current_state_hash.clone();
+                                st.compare_cache_entries = 0;
+                                if let Some(ref sheet) = imp.sheet {
                                     st.tree_version = sheet.tree_version.clone();
                                     st.total_calcs += 1;
-                                    st.compare_cache_entries = 0;
                                     st.last_calc_ms = t0.elapsed().as_millis() as u64;
                                 }
                             }
@@ -1133,20 +1131,22 @@ fn run_worker_loop(
                                     serde_json::from_value::<PobCharacterSheet>(sv.clone()).ok()
                                 })
                             });
-                            if let Some(sheet) = fresh_sheet {
-                                if let Ok(clean_sheet_val) = serde_json::to_value(&sheet) {
+                            if let Some(ref sheet) = fresh_sheet {
+                                if let Ok(clean_sheet_val) = serde_json::to_value(sheet) {
                                     if let Some(obj) = val.as_object_mut() {
                                         obj.insert("sheet".to_string(), clean_sheet_val);
                                     }
                                 }
-                                if let Ok(mut g) = latest_sheet.write() {
-                                    *g = Some(sheet.clone());
-                                }
-                                if let Ok(mut st) = status.write() {
-                                    st.state_hash = current_state_hash.clone();
+                            }
+                            if let Ok(mut g) = latest_sheet.write() {
+                                *g = fresh_sheet.clone();
+                            }
+                            if let Ok(mut st) = status.write() {
+                                st.state_hash = current_state_hash.clone();
+                                st.compare_cache_entries = 0;
+                                if let Some(ref sheet) = fresh_sheet {
                                     st.tree_version = sheet.tree_version.clone();
                                     st.total_calcs += 1;
-                                    st.compare_cache_entries = 0;
                                     st.last_calc_ms = t0.elapsed().as_millis() as u64;
                                 }
                             }
@@ -1199,17 +1199,19 @@ fn run_worker_loop(
                         .to_lowercase(),
                     req.max_mods,
                 );
-                if let Some(mut cached) = weights_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = weights_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobSlotWeightsResult, String> =
                     call_bridge(&pob, "compute_slot_weights", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         weights_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1230,17 +1232,19 @@ fn run_worker_loop(
                     req.max_level,
                     req.limit,
                 );
-                if let Some(mut cached) = unique_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = unique_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobUniqueAdvisorResult, String> =
                     call_bridge(&pob, "simulate_uniques", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         unique_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1261,17 +1265,19 @@ fn run_worker_loop(
                         .to_lowercase(),
                     req.limit,
                 );
-                if let Some(mut cached) = rune_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = rune_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobRuneAdvisorResult, String> =
                     call_bridge(&pob, "recommend_runes", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         rune_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1287,17 +1293,19 @@ fn run_worker_loop(
                     req.mode.trim().to_lowercase(),
                     req.limit,
                 );
-                if let Some(mut cached) = anoint_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = anoint_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobAnointRankResult, String> =
                     call_bridge(&pob, "rank_anoints", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         anoint_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1315,17 +1323,19 @@ fn run_worker_loop(
                     req.limit,
                     target_hash,
                 );
-                if let Some(mut cached) = node_power_cache.get(&cache_key) {
-                    cached.cached = true;
-                    cached.calc_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = node_power_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.calc_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobNodePowerResult, String> =
                     call_bridge(&pob, "compute_node_power", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.error.is_none() {
                         node_power_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -1354,17 +1364,19 @@ fn run_worker_loop(
                     slot_key,
                     mode_key,
                 );
-                if let Some(mut cached) = craft_cache.get_lru(&cache_key) {
-                    cached.cached = true;
-                    cached.elapsed_ms = 0;
-                    let _ = reply.send(Ok(cached));
-                    continue;
+                if !current_state_hash.is_empty() {
+                    if let Some(mut cached) = craft_cache.get_lru(&cache_key) {
+                        cached.cached = true;
+                        cached.elapsed_ms = 0;
+                        let _ = reply.send(Ok(cached));
+                        continue;
+                    }
                 }
                 let mut res: Result<PobCraftAnalysisResult, String> =
                     call_bridge(&pob, "analyze_craft", &req);
                 if let Ok(ref mut val) = res {
                     val.cached = false;
-                    if val.ok && val.error.is_none() {
+                    if !current_state_hash.is_empty() && val.ok && val.error.is_none() {
                         craft_cache.insert(cache_key, val.clone());
                     }
                     if let Ok(mut st) = status.write() {
@@ -4911,6 +4923,208 @@ Adds 41(36-49) to 70(54-74) Fire Damage
             sup_fc.delta.clear_dps_pct,
             sup_raw.clear_dps_pct
         );
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v830_compare_forensic_regression_guards() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("pob2-runtime")
+            .join("bundle");
+        let handle = PoBEngineHandle::spawn(Some(dir));
+        let _ = handle.wait_until_ready(Duration::from_secs(30)).expect("worker ready");
+
+        // Sync Cnvert Lv 65 with a strong 50%-catalyzed Breach Ring in Ring 1 and weak Ring 2 so we test multi-slot pinning & Breach 50% vs Normal 20% Catalyst parity
+        let mut input = sample_cnvert_input();
+        input.level = 65;
+        let strong_ring1 = r#"Item Class: Rings
+Rarity: Rare
+Storm Coil
+Breach Ring
+--------
+Quality (Attack Modifiers): +50% (augmented)
+--------
+Item Level: 75
+--------
++80 to maximum Life
+Adds 14 to 28 Lightning Damage to Attacks
++35% to Cold Resistance
++32% to Lightning Resistance"#;
+        let weak_ring2 = r#"Item Class: Rings
+Rarity: Magic
+Iron Ring of the Worthy
+Iron Ring
+--------
+Item Level: 20
+--------
++10 to maximum Life"#;
+        input.equipped_gear.insert("Ring 1".to_string(), strong_ring1.to_string());
+        input.equipped_gear.insert("Ring 2".to_string(), weak_ring2.to_string());
+        let _sheet = handle
+            .sync_character(input, false, Duration::from_secs(15))
+            .expect("sync_character must succeed");
+
+        // 1. Multi-slot self-compare pinning: hovering strong equipped Ring 1 must report alreadyEquippedSlot="Ring 1"
+        //    AND pin bestSlot="Ring 1" (NOT promote Ring 2 as a fake UPGRADE!)
+        let self_ring = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: strong_ring1.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("self ring compare");
+        assert_eq!(
+            self_ring.already_equipped_slot.as_deref(),
+            Some("Ring 1"),
+            "Self-compare must detect Ring 1 as alreadyEquippedSlot"
+        );
+        assert_eq!(
+            self_ring.best_slot.as_deref(),
+            Some("Ring 1"),
+            "Multi-slot self-compare MUST pin bestSlot to alreadyEquippedSlot (Ring 1), not Ring 2!"
+        );
+
+        // 2. Distinct-state copy guard (Pass-2 fix): un-catalyzed copy of same Ring 1 must NOT falsely match alreadyEquippedSlot!
+        let uncatalyzed_ring1 = strong_ring1.replace("Quality (Attack Modifiers): +50% (augmented)\n--------\n", "");
+        let copy_ring = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: uncatalyzed_ring1,
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("uncatalyzed ring copy compare");
+        assert!(
+            copy_ring.already_equipped_slot.is_none(),
+            "Uncatalyzed copy of Ring 1 has different catalystQuality and MUST NOT match alreadyEquippedSlot! got {:?}",
+            copy_ring.already_equipped_slot
+        );
+
+        // 3. Breach Ring gets 50% Catalyst cap & Gold Ring clamps to 20% Catalyst cap in Fair Compare (equipped Ring 1 is 50% Attack Breach Ring)
+        let breach_ring = r#"Item Class: Rings
+Rarity: Rare
+Vortex Loop
+Breach Ring
+--------
+Item Level: 78
+--------
++65 to maximum Life
+Adds 12 to 24 Lightning Damage to Attacks
++30% to Cold Resistance"#;
+        let breach_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: breach_ring.to_string(),
+                    slot_name: Some("Ring 1".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("breach ring compare");
+        let bfc = breach_cmp.fair_compare.as_ref().expect("Breach Ring must get 50% Fair Compare");
+        assert_eq!(
+            bfc.simulated_catalyst_quality, 50,
+            "Breach Ring Fair Compare catalyst cap must be 50%, got {:?}",
+            bfc
+        );
+        let gold_ring = breach_ring.replace("Breach Ring", "Gold Ring");
+        let gold_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: gold_ring,
+                    slot_name: Some("Ring 1".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("gold ring compare");
+        let gfc = gold_cmp.fair_compare.as_ref().expect("Gold Ring must get 20% Fair Compare");
+        assert_eq!(
+            gfc.simulated_catalyst_quality, 20,
+            "Normal Gold Ring Fair Compare catalyst cap must clamp to 20%, got {:?}",
+            gfc
+        );
+
+        // 4. Darkness Enthroned belt (socketedAugmentTypeOverride) gets Fair Compare rune simulation & never picks socket-bound Aldur runes
+        let darkness_belt = r#"Item Class: Belts
+Rarity: Unique
+Darkness Enthroned
+Fine Belt
+--------
+Sockets: S S
+--------
+Item Level: 75
+--------
+Has 2 Abyssal Sockets
+50% increased effect of Socketed Items"#;
+        let belt_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: darkness_belt.to_string(),
+                    slot_name: Some("Belt".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("Darkness Enthroned compare");
+        if let Some(dfc) = belt_cmp.fair_compare.as_ref() {
+            for rn in &dfc.added_runes {
+                assert!(
+                    !rn.contains("Aldur") && !rn.contains("Masterwork"),
+                    "Fair Compare must NEVER select socket-bound Aldur or Masterwork crafting runes! got {:?}",
+                    dfc.added_runes
+                );
+            }
+        }
+
+        // 5. compare_items_batch parity: Unidentified items are rejected cleanly (not scored as upgrades)
+        let unid_ring = r#"Item Class: Rings
+Rarity: Rare
+Gold Ring
+--------
+Item Level: 75
+--------
+Unidentified"#;
+        let batch = handle
+            .compare_items_batch(
+                PobBatchCompareRequest {
+                    items: vec![
+                        PobBatchItemInput {
+                            id: "unid".to_string(),
+                            raw_text: unid_ring.to_string(),
+                        },
+                        PobBatchItemInput {
+                            id: "breach".to_string(),
+                            raw_text: breach_ring.to_string(),
+                        },
+                    ],
+                    slot_name: Some("Ring 2".to_string()),
+                    mode: "balanced".to_string(),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("batch compare must succeed");
+        let unid_entry = batch.results.iter().find(|r| r.id == "unid").expect("unid entry");
+        assert!(
+            unid_entry.error.is_some()
+                || unid_entry
+                    .delta
+                    .as_ref()
+                    .map(|b| b.verdict == "UNIDENTIFIED")
+                    .unwrap_or(false),
+            "Batch compare must flag Unidentified item cleanly, got {:?}",
+            unid_entry
+        );
+        let breach_entry = batch.results.iter().find(|r| r.id == "breach").expect("breach entry");
+        assert!(breach_entry.delta.is_some(), "Breach ring batch entry must evaluate cleanly");
 
         handle.shutdown();
     }

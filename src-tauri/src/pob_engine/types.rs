@@ -686,6 +686,8 @@ pub struct PobItemCompareResult {
     pub all_slots: Vec<PobSlotDelta>,
     #[serde(default)]
     pub base_metrics: Option<PobOutputMetrics>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub already_equipped_slot: Option<String>,
     #[serde(default)]
     pub calc_ms: u64,
     #[serde(default)]

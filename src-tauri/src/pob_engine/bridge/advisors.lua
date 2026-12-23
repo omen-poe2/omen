@@ -841,7 +841,7 @@ function ARC_BRIDGE.recommend_runes(req)
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
 
     local socketableSlots = slotFilter and { slotFilter } or {
-        "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots"
+        "Weapon 1", "Weapon 2", "Helmet", "Body Armour", "Gloves", "Boots", "Belt"
     }
 
     local allRecs = {}
@@ -853,7 +853,7 @@ function ARC_BRIDGE.recommend_runes(req)
         if eqItem and eqItem.base and eqItem.raw then
             local maxNat = max_natural_sockets(b, eqItem)
             local eqSockets = safe_u32(eqItem.itemSocketCount)
-            if maxNat > 0 and not eqItem.mirrored and (eqSockets > 0 or (not eqItem.corrupted and not eqItem.sanctified)) then
+            if (maxNat > 0 or eqSockets > 0) and not eqItem.mirrored and (eqSockets > 0 or (not eqItem.corrupted and not eqItem.sanctified)) then
                 local existingRunes = {}
                 -- C5 fix: seed character-wide limit counts across all OTHER slots + this item's existing runes!
                 local charLimitCounts = collect_equipped_augment_limits(b, sName)

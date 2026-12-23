@@ -134,8 +134,9 @@ local function normalize_mod_pattern(line)
     if type(line) ~= "string" then return "" end
     local s = line:gsub("{[^}]*}", "")
     s = s:gsub("%s*%([%a%s]+%)%s*$", "")
-    -- Strip Ctrl+Alt+C inline roll ranges attached to numbers: "142(135-154)" -> "142"
+    -- Strip Ctrl+Alt+C inline roll ranges attached to numbers: "142(135-154)" -> "142" and fixed "2(2)" -> "2"
     s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+    s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%)", "%1")
     -- Replace template ranges "(10-20)" or "(-50-30)" -> "#"
     s = s:gsub("%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "#")
     -- Replace numbers -> "#"
@@ -149,6 +150,7 @@ local function extract_line_numbers(line)
     if type(line) ~= "string" then return nums end
     local s = line:gsub("{[^}]*}", "")
     s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+    s = s:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%)", "%1")
     for nStr in s:gmatch("(%-?%d+%.?%d*)") do
         local n = tonumber(nStr)
         if n then nums[#nums + 1] = math.abs(n) end
@@ -518,7 +520,9 @@ local function resolve_existing_affixes(b, item, rawText, effectiveIlvl)
                         if matched and matched.sourceTable == "Desecrated" then isDesecrated = true end
                         local cleanTextLines = {}
                         for _, mlTxt in ipairs(modLines) do
-                            cleanTextLines[#cleanTextLines + 1] = mlTxt:gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+                            cleanTextLines[#cleanTextLines + 1] = mlTxt
+                                :gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%-%-?%d+%.?%d*%)", "%1")
+                                :gsub("(%d+%.?%d*)%(%-?%d+%.?%d*%)", "%1")
                         end
                         existing[#existing + 1] = {
                             kind = kind,
@@ -851,7 +855,10 @@ local function resolve_craft_slot(b, item, explicitSlot)
 
     -- Fallback: allow off-archetype crafting inspection (e.g. hovering a Wand while wearing a Crossbow)
     if normExplicit and b.itemsTab.slots[normExplicit] then
-        return normExplicit, false
+        local okValid, isValid = pcall(function() return b.itemsTab:IsItemValidForSlot(item, normExplicit) end)
+        if okValid and isValid == true then
+            return normExplicit, false
+        end
     end
     local primary = item:GetPrimarySlot()
     if primary == "Focus" then primary = "Weapon 2" end
@@ -2021,6 +2028,11 @@ function ARC_BRIDGE.analyze_craft(req)
     local rawText = opt_str(req.rawText)
     if not rawText then
         return { ok = false, craftable = false, error = "Empty item text" }
+    end
+    for ln in rawText:gmatch("[^\r\n]+") do
+        if ln:match("^%s*(.-)%s*$") == "Unidentified" then
+            return { ok = false, craftable = false, error = "Item is Unidentified — identify it in-game before analyzing craft odds" }
+        end
     end
     local mode = (opt_str(req.mode) or "quick"):lower()
     if mode ~= "full" then mode = "quick" end

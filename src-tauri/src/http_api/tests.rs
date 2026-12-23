@@ -3047,3 +3047,68 @@ async fn v810_starter_builds_multistage_buy_vs_craft_and_batch_waystone() {
     engine.shutdown();
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+#[test]
+fn v830_trade_mod_extract_shopper_prompts_and_fit_guards() {
+    // 1. PoB2-native separator-free Trade 2 reconstructed text must extract implicits + explicits, skip {rune}, and match dual-res!
+    let pob2_native = "Rarity: RARE\nStorm Coil\nGold Ring\nItem Level: 78\nQuality: 20\nSockets: S\nRune: Greater Iron Rune\nImplicits: 1\n{implicit}+12% to Fire and Cold Resistances\n{rune}+14 to Strength\n{fractured}+78 to maximum Life\n+32% to Lightning Resistance\nCorrupted\n";
+    let mods = extract_raw_item_mod_lines(pob2_native);
+    assert!(
+        mods.iter().any(|l| l.contains("+12% to Fire and Cold Resistances")),
+        "PoB2-native implicit must be extracted, got {:?}",
+        mods
+    );
+    assert!(
+        mods.iter().any(|l| l.contains("+78 to maximum Life")),
+        "PoB2-native fractured explicit must be extracted, got {:?}",
+        mods
+    );
+    assert!(
+        !mods.iter().any(|l| l.contains("+14 to Strength")),
+        "{{rune}} line must be excluded from raw mod extraction, got {:?}",
+        mods
+    );
+    assert!(
+        !mods.iter().any(|l| l.contains("Item Level:") || l.contains("Corrupted") || l.contains("Implicits:")),
+        "Header/footer lines must never leak into mod lines, got {:?}",
+        mods
+    );
+    let wanted = vec![
+        ShopperWantedMod {
+            stat_id: "pseudo.pseudo_total_elemental_resistance".to_string(),
+            label: "Ele Res".to_string(),
+            min: None,
+            max: None,
+            raw_term: "ele res".to_string(),
+        },
+        ShopperWantedMod {
+            stat_id: "explicit.stat_3299347043".to_string(),
+            label: "maximum Life".to_string(),
+            min: Some(60.0),
+            max: None,
+            raw_term: "life".to_string(),
+        },
+    ];
+    let (matched_cnt, matched_labels) = match_wanted_mods_on_lines(&mods, &wanted, "accessory.ring");
+    assert_eq!(
+        matched_cnt,
+        2,
+        "Both dual-res pseudo and fractured life must match on PoB2-native text, got {:?}",
+        matched_labels
+    );
+
+    // 2. parse_shopper_prompt 1H/2H Mace & plural Quarterstaves disambiguation
+    let p_1h = crate::pob_engine::parse_shopper_prompt("1h mace with phys and attack speed under 50ex", "Weapon 1", 70, 300.0, 20.0, None, None);
+    assert_eq!(p_1h.trade_api_category.as_deref(), Some("weapon.onemace"));
+    let p_2h = crate::pob_engine::parse_shopper_prompt("2h mace with +5 melee skills", "Weapon 1", 70, 300.0, 20.0, None, None);
+    assert_eq!(p_2h.trade_api_category.as_deref(), Some("weapon.twomace"));
+    let p_qs = crate::pob_engine::parse_shopper_prompt("quarterstaves with crit and phys", "Weapon 1", 70, 300.0, 20.0, None, None);
+    assert_eq!(p_qs.trade_api_category.as_deref(), Some("weapon.warstaff"));
+
+    // 3. is_market_fit_ok rejects has_mana_blocker
+    let mut delta = PobSlotDelta::default();
+    delta.verdict = "UPGRADE".to_string();
+    assert!(is_market_fit_ok(&delta, false));
+    delta.has_mana_blocker = true;
+    assert!(!is_market_fit_ok(&delta, false), "has_mana_blocker must fail is_market_fit_ok!");
+}

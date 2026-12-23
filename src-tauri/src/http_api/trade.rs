@@ -299,14 +299,16 @@ async fn resolve_trade_url_inputs(
     let parsed = if let Some(ref p) = body.parsed_item {
         p.clone()
     } else if let Some(ref raw) = body.raw_text {
-        let trimmed = raw.trim();
+        let cleaned = super::strip_unusable_warning(raw);
+        let trimmed = cleaned.trim();
         if trimmed.is_empty() {
             return Err("rawText is empty".to_string());
         }
-        let pob = rt.pob_engine.clone();
+        let rt_bg = rt.clone();
         let raw_owned = trimmed.to_string();
         let cmp = tokio::task::spawn_blocking(move || {
-            pob.compare_item(
+            sync_live_to_pob(&rt_bg, false)?;
+            rt_bg.pob_engine.compare_item(
                 PobItemCompareRequest {
                     raw_text: raw_owned,
                     slot_name: None,
@@ -414,12 +416,16 @@ pub(super) async fn api_calc_trade_listings(
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| current_league(&rt));
     let league_q = league.clone();
-    let opts = body.price_check_options();
+    let mut opts = body.price_check_options();
     let (parsed_item, selected_mods, eq_filters, _, _, _) =
         match resolve_trade_url_inputs(&rt, &body).await {
             Ok(v) => v,
             Err(e) => return Json(json!({ "ok": false, "error": e })),
         };
+    // Default uncorrupted rawText price-check queries to corrupted=false unless caller explicitly set corrupted
+    if body.parsed_item.is_none() && opts.corrupted.is_none() && !parsed_item.corrupted {
+        opts.corrupted = Some(false);
+    }
     let hist_name = if !parsed_item.title.is_empty() {
         parsed_item.title.clone()
     } else {
@@ -519,10 +525,7 @@ pub(super) async fn api_calc_slot_weights(
     let rt_bg = rt.clone();
 
     let res = tokio::task::spawn_blocking(move || {
-        let sheet = match rt_bg.pob_engine.cached_sheet() {
-            Some(s) => s,
-            None => sync_live_to_pob(&rt_bg, false)?,
-        };
+        let sheet = sync_live_to_pob(&rt_bg, false)?;
         let weights = rt_bg.pob_engine.compute_slot_weights(
             PobSlotWeightsRequest {
                 slot_name: q.slot,
@@ -590,10 +593,7 @@ pub(super) async fn api_calc_advisor_slots(
     let rt_bg = rt.clone();
 
     let res = tokio::task::spawn_blocking(move || {
-        let sheet = match rt_bg.pob_engine.cached_sheet() {
-            Some(s) => s,
-            None => sync_live_to_pob(&rt_bg, false)?,
-        };
+        let sheet = sync_live_to_pob(&rt_bg, false)?;
         compute_slot_priority_advisor(&rt_bg.pob_engine, &sheet, &league, &mode, q.max_price)
     })
     .await
@@ -711,7 +711,134 @@ pub(super) struct MarketUpgradeFilterOpts<'a> {
     pub(super) wanted_mods: &'a [ShopperWantedMod],
 }
 
+fn strip_leading_pob_tags(line: &str) -> (&str, bool) {
+    let mut s = line.trim();
+    let mut has_rune_tag = false;
+    while s.starts_with('{') {
+        let Some(close_idx) = s.find('}') else {
+            break;
+        };
+        if s[1..close_idx].trim().eq_ignore_ascii_case("rune") {
+            has_rune_tag = true;
+        }
+        s = s[close_idx + 1..].trim_start();
+    }
+    (s, has_rune_tag)
+}
+
+fn is_pob_footer_flag(l_lo: &str) -> bool {
+    matches!(
+        l_lo,
+        "corrupted" | "twice corrupted" | "sanctified" | "mirrored" | "unidentified"
+    )
+}
+
+fn is_pob_header_or_metadata_line(l_lo: &str) -> bool {
+    l_lo.starts_with("rarity:")
+        || l_lo.starts_with("item class:")
+        || l_lo.starts_with("item level:")
+        || l_lo.starts_with("levelreq:")
+        || l_lo.starts_with("requires:")
+        || l_lo.starts_with("requires level")
+        || l_lo.starts_with("quality:")
+        || l_lo.starts_with("quality (")
+        || l_lo.starts_with("sockets:")
+        || l_lo.starts_with("rune:")
+        || l_lo.starts_with("unique id:")
+        || l_lo.starts_with("crafted:")
+        || l_lo.starts_with("prefix:")
+        || l_lo.starts_with("suffix:")
+        || l_lo.starts_with("implicits:")
+        || l_lo.starts_with("armour:")
+        || l_lo.starts_with("armourbasepercentile:")
+        || l_lo.starts_with("evasion:")
+        || l_lo.starts_with("evasion rating:")
+        || l_lo.starts_with("evasionbasepercentile:")
+        || l_lo.starts_with("energy shield:")
+        || l_lo.starts_with("energyshieldbasepercentile:")
+        || l_lo.starts_with("runic ward:")
+        || l_lo.starts_with("ward:")
+        || l_lo.starts_with("wardbasepercentile:")
+        || l_lo.starts_with("block chance:")
+        || l_lo.starts_with("chance to block:")
+        || l_lo.starts_with("physical damage:")
+        || l_lo.starts_with("elemental damage:")
+        || l_lo.starts_with("chaos damage:")
+        || l_lo.starts_with("fire damage:")
+        || l_lo.starts_with("cold damage:")
+        || l_lo.starts_with("lightning damage:")
+        || l_lo.starts_with("critical hit chance:")
+        || l_lo.starts_with("critical strike chance:")
+        || l_lo.starts_with("attacks per second:")
+        || l_lo.starts_with("reload time:")
+        || l_lo.starts_with("charm slots:")
+        || l_lo.starts_with("talisman tier:")
+        || l_lo.starts_with("spirit:")
+        || l_lo.starts_with("bonded:")
+        || l_lo.starts_with("radius:")
+        || l_lo.starts_with("limited to:")
+        || l_lo.starts_with("variant:")
+        || l_lo.starts_with("selected variant:")
+        || l_lo.starts_with("has alt variant")
+        || l_lo.starts_with("league:")
+        || l_lo.starts_with("catalyst:")
+        || l_lo.starts_with("catalystquality:")
+        || l_lo.starts_with("desecrated prefix")
+        || l_lo.starts_with("desecrated suffix")
+        || l_lo.starts_with("note:")
+        || l_lo.starts_with("place into")
+}
+
 pub(super) fn extract_raw_item_mod_lines(item_raw: &str) -> Vec<String> {
+    if !item_raw.contains("--------") {
+        let raw_lines: Vec<&str> = item_raw
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty())
+            .collect();
+        let implicits_idx = raw_lines
+            .iter()
+            .position(|l| l.to_ascii_lowercase().starts_with("implicits:"));
+        let mut mods = Vec::new();
+        let mut skip_header_name_lines: usize = 0;
+
+        let slice = if let Some(idx) = implicits_idx {
+            &raw_lines[idx + 1..]
+        } else {
+            &raw_lines[..]
+        };
+
+        for l in slice {
+            let l_lo = l.to_ascii_lowercase();
+            if implicits_idx.is_none() && l_lo.starts_with("rarity:") {
+                let rar = l_lo.trim_start_matches("rarity:").trim();
+                skip_header_name_lines = if rar == "normal" || rar == "magic" { 1 } else { 2 };
+                continue;
+            }
+            if is_pob_footer_flag(&l_lo) {
+                break;
+            }
+            if is_pob_header_or_metadata_line(&l_lo) {
+                skip_header_name_lines = 0;
+                continue;
+            }
+            if skip_header_name_lines > 0 {
+                skip_header_name_lines -= 1;
+                continue;
+            }
+            let (clean, has_rune_tag) = strip_leading_pob_tags(l);
+            if has_rune_tag || clean.is_empty() {
+                continue;
+            }
+            let clean_lo = clean.to_ascii_lowercase();
+            if is_pob_footer_flag(&clean_lo) || is_pob_header_or_metadata_line(&clean_lo) {
+                continue;
+            }
+            mods.push(clean.to_string());
+        }
+        return mods;
+    }
+
     let sections: Vec<&str> = item_raw.split("--------").collect();
     let mut mods = Vec::new();
     for sec in sections.iter().skip(1) {
@@ -792,7 +919,8 @@ pub(super) fn match_wanted_mods_on_lines(
     let mut matched_labels: Vec<String> = Vec::new();
 
     for line in mod_lines {
-        let mut clean = line.trim();
+        let (stripped_tags, _) = strip_leading_pob_tags(line);
+        let mut clean = stripped_tags.trim();
         loop {
             let next = clean
                 .trim_end_matches("(implicit)")
@@ -809,16 +937,26 @@ pub(super) fn match_wanted_mods_on_lines(
             }
             clean = next;
         }
+        if clean.is_empty() {
+            continue;
+        }
         let clean_lo = clean.to_ascii_lowercase();
         for wm in wanted_mods {
             if matched_ids.contains(&wm.stat_id) {
                 continue;
             }
             let direct_hit = if wm.stat_id == "pseudo.pseudo_total_elemental_resistance" {
-                clean_lo.contains("to fire resistance")
-                    || clean_lo.contains("to cold resistance")
-                    || clean_lo.contains("to lightning resistance")
-                    || clean_lo.contains("to all elemental resistances")
+                !clean_lo.contains("minion")
+                    && !clean_lo.contains("allies")
+                    && (clean_lo.contains("to fire resistance")
+                        || clean_lo.contains("to cold resistance")
+                        || clean_lo.contains("to lightning resistance")
+                        || clean_lo.contains("to all elemental resistances")
+                        || (clean_lo.contains(" and ")
+                            && clean_lo.contains("resistance")
+                            && (clean_lo.contains("fire")
+                                || clean_lo.contains("cold")
+                                || clean_lo.contains("lightning"))))
             } else {
                 catalog
                     .find_stat(clean, "explicit", false, None, cat_opt)
@@ -844,10 +982,12 @@ pub(super) fn match_wanted_mods_on_lines(
     (matched_ids.len(), matched_labels)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_self_shopper_verdict(
     cand: &Trade2UpgradeCandidate,
     mode_gain_pct: f64,
     clear_dps_pct: f64,
+    boss_dps_pct: Option<f64>,
     ehp_pct: f64,
     life_delta: i64,
     es_delta: i64,
@@ -857,6 +997,8 @@ fn build_self_shopper_verdict(
     light_res_delta: i64,
     chaos_res_delta: i64,
     levels_away: u32,
+    fit_ok: bool,
+    verdict: &str,
     matched_labels: &[String],
     total_wanted: usize,
 ) -> String {
@@ -881,6 +1023,9 @@ fn build_self_shopper_verdict(
     if clear_dps_pct.abs() >= 0.5 {
         perf.push(format!("{:+.1}% DPS", clear_dps_pct));
     }
+    if let Some(boss) = boss_dps_pct.filter(|v| v.is_finite() && v.abs() >= 0.5) {
+        perf.push(format!("{:+.1}% Boss", boss));
+    }
     if ehp_pct.abs() >= 0.5 {
         perf.push(format!("{:+.1}% eHP", ehp_pct));
     }
@@ -902,10 +1047,14 @@ fn build_self_shopper_verdict(
         parts.push(gains.into_iter().take(3).collect::<Vec<_>>().join(", "));
     }
 
-    if levels_away == 0 {
-        parts.push("Equip Now".to_string());
-    } else {
+    if !fit_ok {
+        parts.push("BLOCKED (Needs Req/Fit)".to_string());
+    } else if levels_away > 0 {
         parts.push(format!("Needs +{} lvl", levels_away));
+    } else if verdict.eq_ignore_ascii_case("BLOCKED") {
+        parts.push("BLOCKED (Needs Req/Fit)".to_string());
+    } else {
+        parts.push("Equip Now".to_string());
     }
     parts.join(" · ")
 }
@@ -1092,6 +1241,7 @@ pub(super) fn normalize_market_slot(raw: Option<&str>) -> Result<String, String>
 pub(super) fn is_market_fit_ok(delta: &PobSlotDelta, allow_upcoming_level: bool) -> bool {
     if delta.has_attr_blocker
         || delta.has_spirit_blocker
+        || delta.has_mana_blocker
         || delta.breaks_resist_cap
         || delta.unequips_offhand
         || delta.disables_main_skill
@@ -1115,7 +1265,8 @@ pub(super) fn is_market_fit_ok(delta: &PobSlotDelta, allow_upcoming_level: bool)
             || lo.contains("disables")
             || lo.contains("breaks resist")
             || (lo.contains("breaks ") && lo.contains("resistance"))
-            || lo.contains("limited to 1")
+            || lo.contains("limited to ")
+            || lo.contains("augment limit")
             || lo.contains("cannot survive")
             || lo.contains("cannot equip")
             || (!allow_upcoming_level && lo.contains("requires level"))
@@ -1201,27 +1352,69 @@ pub(super) fn rank_market_upgrade_candidates(
             (v * 100.0).round() / 100.0
         });
 
-        let mut fair_sockets_added = ev
-            .fair_compare
-            .as_ref()
-            .map(|fc| fc.added_runes.clone())
-            .unwrap_or_default();
-        if let Some(q_add) = ev.fair_compare.as_ref().map(|fc| fc.added_quality).filter(|&q| q > 0) {
-            fair_sockets_added.insert(0, format!("+{q_add}% Quality"));
+        let mut fair_sockets_added: Vec<String> = Vec::new();
+        if let Some(ref fc) = ev.fair_compare {
+            if fc.added_quality > 0 {
+                fair_sockets_added.push(format!("+{}% Quality", fc.added_quality));
+            }
+            let mut rune_counts: Vec<(String, usize)> = Vec::new();
+            for r in &fc.added_runes {
+                let trimmed = r.trim();
+                if trimmed.is_empty() {
+                    continue;
+                }
+                if let Some(entry) = rune_counts.iter_mut().find(|(name, _)| name == trimmed) {
+                    entry.1 += 1;
+                } else {
+                    rune_counts.push((trimmed.to_string(), 1));
+                }
+            }
+            let rune_prefix = if fc.replaced_pre_socketed {
+                "Re-socket "
+            } else {
+                ""
+            };
+            for (rune_name, count) in rune_counts {
+                if count > 1 {
+                    fair_sockets_added.push(format!("{rune_prefix}{count}× {rune_name}"));
+                } else {
+                    fair_sockets_added.push(format!("{rune_prefix}{rune_name}"));
+                }
+            }
+            if let Some(ref anoint) = fc.copied_anoint {
+                let nm = anoint.trim();
+                if !nm.is_empty() {
+                    fair_sockets_added.push(format!("Anoint: {nm}"));
+                }
+            }
+            if let Some(ref cat) = fc.copied_catalyst {
+                let ct = cat.trim();
+                if !ct.is_empty() {
+                    let q = fc.simulated_catalyst_quality;
+                    if q > 0 {
+                        fair_sockets_added.push(format!("+{q}% {ct} Catalyst"));
+                    } else {
+                        fair_sockets_added.push(format!("{ct} Catalyst"));
+                    }
+                }
+            }
         }
 
-        let key_mods: Vec<String> = ev
+        let all_mod_lines: Vec<String> = ev
             .parsed_item
             .as_ref()
             .map(|p| {
                 p.mod_lines
                     .iter()
-                    .filter(|m| m.category != "enchant" || m.line.starts_with("Allocates "))
+                    .filter(|m| {
+                        !m.category.eq_ignore_ascii_case("rune")
+                            && (!m.category.eq_ignore_ascii_case("enchant")
+                                || m.line.starts_with("Allocates "))
+                    })
                     .map(|m| m.line.clone())
-                    .take(6)
                     .collect()
             })
-            .unwrap_or_default();
+            .unwrap_or_else(|| extract_raw_item_mod_lines(&cand.item_raw));
 
         let trade_cat_for_item = ev
             .parsed_item
@@ -1229,12 +1422,14 @@ pub(super) fn rank_market_upgrade_candidates(
             .map(|p| item_type_to_trade_category(&p.item_type, &p.sub_type))
             .unwrap_or("");
         let (matched_wanted_count, matched_wanted_labels) =
-            match_wanted_mods_on_lines(&key_mods, opts.wanted_mods, trade_cat_for_item);
+            match_wanted_mods_on_lines(&all_mod_lines, opts.wanted_mods, trade_cat_for_item);
+        let key_mods: Vec<String> = all_mod_lines.into_iter().take(6).collect();
         let levels_away = effective_req_lvl.saturating_sub(opts.char_level);
         let shopper_verdict = build_self_shopper_verdict(
             cand,
             ev.mode_gain_pct,
             delta.clear_dps_pct,
+            delta.boss_dps_pct,
             delta.ehp_pct,
             delta.life_delta,
             delta.es_delta,
@@ -1244,6 +1439,8 @@ pub(super) fn rank_market_upgrade_candidates(
             delta.light_res_delta,
             delta.chaos_res_delta,
             levels_away,
+            fit_ok,
+            &delta.verdict,
             &matched_wanted_labels,
             opts.wanted_mods.len(),
         );
@@ -1378,12 +1575,12 @@ pub(super) async fn api_calc_market_upgrades(
     let eq_wep1_cat = sheet
         .equipped_slots
         .get("Weapon 1")
-        .map(|it| item_type_to_trade_category(&it.item_type, ""))
+        .map(|it| item_type_to_trade_category(&it.item_type, &it.sub_type))
         .filter(|s| !s.is_empty());
     let eq_wep2_cat = sheet
         .equipped_slots
         .get("Weapon 2")
-        .map(|it| item_type_to_trade_category(&it.item_type, ""))
+        .map(|it| item_type_to_trade_category(&it.item_type, &it.sub_type))
         .filter(|s| !s.is_empty());
 
     // Step 1b: Parse natural-language prompt (if provided) and merge cleanly with explicit UI controls

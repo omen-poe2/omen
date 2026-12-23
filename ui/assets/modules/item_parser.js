@@ -6,8 +6,9 @@
   window.OmenModules = window.OmenModules || {};
 
   window.OmenModules.createItemParser = function createItemParser(ctx) {
-    function detectGearSlot(itemClass) {
+    function detectGearSlot(itemClass, baseOrName = "") {
       const ic = (itemClass || "").toLowerCase();
+      const bn = (baseOrName || "").toLowerCase();
       if (/shield|buckler|targe|focus|foci|quiver/.test(ic)) return "Weapon2";
       if (/sceptre/.test(ic)) return "OneHandWeapon";
       if (/crossbow|bow|two hand|quarterstaff|warstaff|staff|staves|talisman|\btraps?\b|fishing rod/.test(ic)) return "Weapon";
@@ -24,6 +25,9 @@
       if (/flask/.test(ic)) return "Flask";
       if (/charm/.test(ic)) return "Charm";
       if (/jewel/.test(ic)) return "Jewel";
+      if (/transcendent\s*leg/.test(ic) || (/transcendent\s*limb/.test(ic) && /\blegs?\b/.test(bn))) return "Leg 1";
+      if (/transcendent\s*arm|transcendent\s*limb/.test(ic)) return "Arm 1";
+      if (/prospero'?s?\s*coin|assassin\s*coin/.test(ic) || /prospero'?s?\s*coin/.test(bn)) return "Prospero's Coin 1";
       return null;
     }
 
@@ -51,7 +55,12 @@
       if (/\bclaw\b/i.test(b)) return "Claws";
       if (/quiver/i.test(b)) return "Quivers";
       if (/focus|tome/i.test(b)) return "Foci";
-      if (/shield|buckler|targe/i.test(b)) return "Shields";
+      if (/buckler/i.test(b)) return "Bucklers";
+      if (/shield|targe/i.test(b)) return "Shields";
+      if (/transcendent.*leg|\b(?:evasive|sprinters?|sturdy|surefooted|calm|restorative)\s+leg\b/i.test(b) || /^Leg\s*[12]?$/i.test(s)) return "Transcendent Legs";
+      if (/transcendent.*arm|\b(?:guarding|combat|caster|decrepifying|deflective|commanding)\s+arm\b/i.test(b) || /^Arm\s*[12]?$/i.test(s)) return "Transcendent Arms";
+      if (/transcendent\s+limb/i.test(b)) return /\bleg\b/i.test(b) ? "Transcendent Legs" : "Transcendent Arms";
+      if (/prospero'?s?\s+coin|assassin\s+coin/i.test(b) || /^Prospero'?s?\s+Coin/i.test(s)) return "Prospero's Coins";
       if (/charm/i.test(b) || /^Charm/i.test(s)) return "Charms";
       if (/life flask/i.test(b)) return "Life Flasks";
       if (/mana flask/i.test(b)) return "Mana Flasks";
@@ -83,8 +92,8 @@
     function stripPobXmlTags(line) {
       return decodeXmlEntities(line)
         .replace(/^(?:\{[^}]+\}\s*)+/g, "")
-        // Strip Ctrl+Alt+C attached rolled ranges first (e.g. "+72(60-79)" -> "+72", "30(25-35)%" -> "30%")
-        .replace(/(?<=\d)\(\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\)/g, "")
+        // Strip Ctrl+Alt+C attached rolled ranges and single-value base tags (e.g. "+72(60-79)" -> "+72", "+1(1)" -> "+1", "30(25-35)%" -> "30%")
+        .replace(/(?<=\d)\(\s*-?\d+(?:\.\d+)?(?:\s*-\s*-?\d+(?:\.\d+)?)?\s*\)/g, "")
         // Only average standalone unrolled (min-max) ranges NOT preceded by a digit (e.g. PoB2 template ranges)
         .replace(/(?<!\d)\(\s*(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*\)/g, (_, a, b) => String(Math.round((Number(a) + Number(b)) / 2)))
         .trim();
@@ -108,14 +117,17 @@
       const rIdx = lines.indexOf(rarityLine);
       let nameIdx = rIdx >= 0 ? rIdx + 1 : 0;
       while (nameIdx < lines.length && lines[nameIdx].startsWith("----")) nameIdx++;
+      const isUnidentifiedRaw = /^Unidentified$/im.test(decodedRaw);
       const name = (lines[nameIdx] && !lines[nameIdx].includes(":")) ? lines[nameIdx] : "";
       const baseCand = lines[nameIdx + 1] || "";
-      const base = (baseCand && !baseCand.startsWith("----") && !baseCand.includes(":")) ? baseCand : "";
+      const isStatusOrModLine = (ln) => /^(?:Corrupted|Twice Corrupted|Sanctified|Mirrored|Unidentified|Mutated|Vaal Unique)$/i.test(ln) || /^[+\-#0-9{]/.test(ln);
+      const canHaveSeparateBase = !isUnidentifiedRaw && (rarity === "Rare" || rarity === "Unique" || rarity === "Relic");
+      const base = (canHaveSeparateBase && baseCand && !baseCand.startsWith("----") && !baseCand.includes(":") && !isStatusOrModLine(baseCand)) ? baseCand : "";
       let itemClass = (lines.find(l => l.startsWith("Item Class:")) || "").replace("Item Class:", "").trim();
       if (!itemClass) itemClass = inferItemClassFromHintAndBase(hintSlot, base || name, decodedRaw);
       const finalName = name || itemClass;
       const displayName = base ? `${finalName} (${base})` : finalName;
-      const slot = hintSlot || detectGearSlot(itemClass);
+      const slot = hintSlot || detectGearSlot(itemClass, `${base} ${name}`);
       const ilvlM = decodedRaw.match(/Item Level:\s*(\d+)/i);
       const ilvl = ilvlM ? Number(ilvlM[1]) : null;
       const apsM = decodedRaw.match(/Attacks per Second:\s*([\d.]+)/i);
@@ -123,7 +135,7 @@
       const reloadM = decodedRaw.match(/Reload Time:\s*([\d.]+)/i);
       const reload = reloadM ? parseFloat(reloadM[1]) : null;
       const smSock = decodedRaw.match(/^Sockets:\s*([^\r\n]+)/im);
-      const socketCount = smSock ? (smSock[1].match(/[SRGBWJ]/gi) || []).length : 0;
+      const socketCount = smSock ? (smSock[1].replace(/\([^)]*\)/g, "").match(/[SRGBWJ]/gi) || []).length : 0;
       const runes = [];
       for (const l of lines) {
         const rm = l.match(/^Rune:\s*(.+)$/i);
@@ -187,9 +199,12 @@
       if (spellDmg) tags.push(`+${spellDmg}% Spell/Ele Dmg`);
       for (const m of playerCleanRaw.matchAll(/Gain (\d+)(?:\([^)]*\))?%\s+of Damage as Extra (?:Cold|Fire|Lightning|Chaos)/gi)) extraEleDmg += Number(m[1]);
       if (extraEleDmg) tags.push(`+${extraEleDmg}% Extra Ele`);
-      for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to\s+(?:maximum\s+)?Spirit/gi)) spirit += Number(m[1]);
       const baseSpiritM = decodedRaw.match(/^Spirit:\s*(\d+)/im);
-      if (baseSpiritM) spirit += Number(baseSpiritM[1]);
+      if (baseSpiritM) {
+        spirit = Number(baseSpiritM[1]);
+      } else {
+        for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to\s+(?:maximum\s+)?Spirit/gi)) spirit += Number(m[1]);
+      }
       if (spirit) tags.push(`+${spirit} Spirit`);
       for (const m of playerCleanRaw.matchAll(/\+(\d+)(?:\([^)]*\))?\s+to maximum Life/gi)) life += Number(m[1]);
       if (life) tags.push(`+${life} Life`);
@@ -202,7 +217,7 @@
       const wardM = decodedRaw.match(/^(?:Runic\s+)?Ward:\s*(\d+)/im);
       const ward = wardM ? Number(wardM[1]) : 0;
       if (ward > 0) tags.push(`${ward} Ward`);
-      const blockM = decodedRaw.match(/^Block chance:\s*([\d.]+)%/im);
+      const blockM = decodedRaw.match(/^(?:Block chance|Chance to Block):\s*([\d.]+)%/im);
       const blockChance = blockM ? parseFloat(blockM[1]) : 0;
       if (blockChance > 0) tags.push(`${blockChance}% Block`);
       const charmSlotsM = decodedRaw.match(/^Charm Slots:\s*(\d+)/im);
@@ -215,6 +230,18 @@
       for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Lightning Resistance/gi)) lightRes += Number(m[1]);
       for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to all Elemental Resistances/gi)) { const v = Number(m[1]); fireRes += v; coldRes += v; lightRes += v; }
       for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to Chaos Resistance/gi)) chaosRes += Number(m[1]);
+      const addDualRes = (elem, val) => {
+        const k = String(elem || "").toLowerCase();
+        if (k === "fire") fireRes += val;
+        else if (k === "cold") coldRes += val;
+        else if (k === "lightning") lightRes += val;
+        else if (k === "chaos") chaosRes += val;
+      };
+      for (const m of playerCleanRaw.matchAll(/([+-]\d+)(?:\([^)]*\))?%\s+to\s+(Fire|Cold|Lightning|Chaos)\s+and\s+(Fire|Cold|Lightning|Chaos)\s+Resistances?/gi)) {
+        const v = Number(m[1]);
+        addDualRes(m[2], v);
+        addDualRes(m[3], v);
+      }
       const totalEleRes = fireRes + coldRes + lightRes;
       if (fireRes || coldRes || lightRes) tags.push(`${totalEleRes >= 0 ? "+" : ""}${totalEleRes}% Ele Res (F${fireRes}/C${coldRes}/L${lightRes})`);
       if (chaosRes) tags.push(`${chaosRes >= 0 ? "+" : ""}${chaosRes}% Chaos Res`);
@@ -264,9 +291,21 @@
         if (tier > 0 && tier <= 2) topTierCount++;
         const modStatLines = [];
         let j = i + 1;
+        let inReminder = false;
         while (j < rawLines.length) {
           const nxt = rawLines[j].trim();
           if (!nxt || nxt.startsWith("{") || nxt.startsWith("----")) break;
+          if (inReminder) {
+            if (nxt.endsWith(")")) inReminder = false;
+            j++;
+            continue;
+          }
+          // Skip parenthesized PoE 2 reminder text lines while preserving standalone "(min-max)" template mod lines
+          if (/^\((?!\s*-?\d+(?:\.\d+)?\s*-\s*-?\d+(?:\.\d+)?\s*\))/.test(nxt)) {
+            if (!nxt.endsWith(")")) inReminder = true;
+            j++;
+            continue;
+          }
           modStatLines.push(stripPobXmlTags(nxt));
           j++;
         }

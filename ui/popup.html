@@ -388,6 +388,9 @@
   }
   .kpi-cell.span-2 {
     grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+  .kpi-cell.span-2.is-msg {
     justify-content: flex-start;
   }
   .kpi-lbl {
@@ -1550,8 +1553,8 @@
       <img id="popItemIcon" class="pop-icon-img" alt="" />
     </div>
     <div class="pop-title-col">
-      <div id="popName" class="pop-name">Inspecting Item…</div>
-      <div id="popBase" class="pop-base">Embedded PoB2 Engine</div>
+      <div id="popName" class="pop-name" title="Inspecting Item…">Inspecting Item…</div>
+      <div id="popBase" class="pop-base" title="Embedded PoB2 Engine">Embedded PoB2 Engine</div>
       <div id="popAffixStrip" class="affix-inline"></div>
     </div>
     <div class="hdr-close-wrap">
@@ -1583,15 +1586,15 @@
     <div id="popListings" class="listings-box"></div>
 
     <!-- Clean Hairline Drawer Tab Strip -->
-    <div id="popDrawerTabs" class="drawer-tabs">
-      <button id="popPriceTab" class="drawer-tab" type="button" style="display:none;">Price &amp; List</button>
-      <button id="popCraftTab" class="drawer-tab craft-tab" type="button" style="display:none;">Craft Odds</button>
-      <button id="popHistoryTab" class="drawer-tab" type="button">History</button>
-      <button id="popModsTab" class="drawer-tab" type="button" style="display:none;">Mods</button>
+    <div id="popDrawerTabs" class="drawer-tabs" role="tablist" aria-label="Item details drawers">
+      <button id="popPriceTab" class="drawer-tab" type="button" role="tab" aria-selected="false" aria-controls="popFilterPanel" style="display:none;">Price &amp; List</button>
+      <button id="popCraftTab" class="drawer-tab craft-tab" type="button" role="tab" aria-selected="false" aria-controls="popCraftDrawer" style="display:none;">Craft Odds</button>
+      <button id="popHistoryTab" class="drawer-tab" type="button" role="tab" aria-selected="false" aria-controls="popHistoryDrawer">History</button>
+      <button id="popModsTab" class="drawer-tab" type="button" role="tab" aria-selected="false" aria-controls="popModsDrawer" style="display:none;">Mods</button>
     </div>
 
     <!-- Drawer 1: Price & List Exact-Stat Filters -->
-    <div id="popFilterPanel" class="drawer-panel">
+    <div id="popFilterPanel" class="drawer-panel" role="tabpanel" aria-labelledby="popPriceTab">
       <div class="pf-toggle-row">
         <button id="pfStatusBtn" type="button" class="pf-pill active" title="Toggle Instant Buyout vs All Online">Instant Buyout</button>
         <button id="pfCorruptBtn" type="button" class="pf-pill" title="Cycle Corrupted filter: Any / No / Yes">Corrupted: Any</button>
@@ -1618,18 +1621,18 @@
     </div>
 
     <!-- Drawer 2: Lazy-Loaded PoB2 Craft Odds -->
-    <div id="popCraftDrawer" class="drawer-panel"></div>
+    <div id="popCraftDrawer" class="drawer-panel" role="tabpanel" aria-labelledby="popCraftTab"></div>
 
     <!-- Drawer 3: Session Price-Check History -->
-    <div id="popHistoryDrawer" class="drawer-panel"></div>
+    <div id="popHistoryDrawer" class="drawer-panel" role="tabpanel" aria-labelledby="popHistoryTab"></div>
 
     <!-- Drawer 4: Waystone Breakdown / Parsed Item Mods -->
-    <div id="popModsDrawer" class="drawer-panel"></div>
+    <div id="popModsDrawer" class="drawer-panel" role="tabpanel" aria-labelledby="popModsTab"></div>
   </div>
 
   <div id="popFooter" class="pop-footer">
     <div class="price-row">
-      <span id="popPrice" class="price-val">Checking live price…</span>
+      <span id="popPrice" class="price-val" title="Checking live price…">Checking live price…</span>
       <span id="popCalcMs" class="calc-ms">PoB2</span>
     </div>
     <div id="popSkillTargets" class="skill-targets">
@@ -1700,6 +1703,14 @@
   function fin(v, fallback = 0) {
     const n = Number(v);
     return Number.isFinite(n) ? n : fallback;
+  }
+
+  function setTextWithTitle(idOrEl, text) {
+    const el = typeof idOrEl === "string" ? document.getElementById(idOrEl) : idOrEl;
+    if (!el) return;
+    const val = String(text == null ? "" : text);
+    el.textContent = val;
+    el.title = val;
   }
 
   // Crisp inline vector SVG primitives (Zero Emojis / Zero Extended_Pictographic chars)
@@ -1880,10 +1891,11 @@
   let filterCountLabel = 0;
   let modsCountLabel = 0;
 
-  // 1-Click Equip Undo state
+  // 1-Click Equip Undo & Per-Item Equipped Slot state
   let equipUndoTimer = null;
   let equipUndoInterval = null;
   let equipUndoState = null;
+  const equippedSlotsThisItem = new Set();
 
   // Carved Support Gem Skill Target state
   let supportTargetGroups = [];
@@ -1898,11 +1910,15 @@
     card.classList.add("reveal");
   }
 
-  function clearEquipUndoTimers() {
+  function pauseEquipUndoTimers() {
     clearTimeout(equipUndoTimer);
     clearInterval(equipUndoInterval);
     equipUndoTimer = null;
     equipUndoInterval = null;
+  }
+
+  function clearEquipUndoTimers() {
+    pauseEquipUndoTimers();
     equipUndoState = null;
   }
 
@@ -1985,16 +2001,26 @@
     }
   }
 
-  function configureEquipAction(slotName = "", isTrueUpgrade = false, isBlocked = false, blockReason = "") {
-    clearEquipUndoTimers();
-    activeEquipSlot = slotName || "";
-    undoEquipBtn.style.display = "none";
-    undoEquipBtn.disabled = false;
-    undoEquipBtn.textContent = "Undo";
+  function configureEquipAction(slotName = "", isTrueUpgrade = false, isBlocked = false, blockReason = "", isSelfEquipped = false) {
+    const nextSlot = slotName || "";
+    const keepUndo = Boolean(
+      !isSelfEquipped &&
+      nextSlot &&
+      equipUndoState &&
+      (equipUndoState.slot === nextSlot || equipUndoState.requestedSlot === nextSlot)
+    );
+    if (!keepUndo) {
+      clearEquipUndoTimers();
+      undoEquipBtn.style.display = "none";
+      undoEquipBtn.disabled = false;
+      undoEquipBtn.textContent = "Undo";
+    }
+    activeEquipSlot = nextSlot;
     actionState.slotName = activeEquipSlot;
     actionState.blockReason = blockReason || "";
-    actionState.equippedSlot = "";
-    if (!activeEquipSlot) {
+    const alreadyEquippedNow = Boolean(!isSelfEquipped && activeEquipSlot && equippedSlotsThisItem.has(activeEquipSlot));
+    actionState.equippedSlot = alreadyEquippedNow ? activeEquipSlot : "";
+    if (!activeEquipSlot || isSelfEquipped) {
       actionState.mode = "trade";
     } else if (isBlocked) {
       actionState.mode = "equip_blocked";
@@ -2109,6 +2135,11 @@
     historyTabEl.classList.toggle("active", openDrawer === "history");
     modsTabEl.classList.toggle("active", openDrawer === "mods");
 
+    priceTabEl.setAttribute("aria-selected", String(openDrawer === "price"));
+    craftTabEl.setAttribute("aria-selected", String(openDrawer === "craft"));
+    historyTabEl.setAttribute("aria-selected", String(openDrawer === "history"));
+    modsTabEl.setAttribute("aria-selected", String(openDrawer === "mods"));
+
     syncHeight();
   }
 
@@ -2165,9 +2196,9 @@
     const sl = String(slotName || "");
     if (!/^Weapon/i.test(sl)) return false;
     const it = String((parsedItem && (parsedItem.itemType || parsedItem.itemClass || parsedItem.baseName)) || "");
-    // Never treat Shields, Bucklers, Targes, Foci, or Quivers in Weapon 2 as DPS weapons!
-    if (/\b(shield|buckler|targe|focus|foci|quiver)\b/i.test(it)) return false;
-    if (/^Weapon\s*2\b/i.test(sl) && !/\b(wand|sceptre|mace|sword|axe|dagger|claw|spear|flail|talisman)\b/i.test(it)) return false;
+    // Never treat Shields, Bucklers, Targes, Foci, Quivers, or Sceptres as DPS weapons (matches compare.lua:1449)
+    if (/\b(shields?|bucklers?|targes?|focus|foci|quivers?|sceptres?)\b/i.test(it)) return false;
+    if (/^Weapon\s*2\b/i.test(sl) && !/\b(wands?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|talismans?)\b/i.test(it)) return false;
     return true;
   }
 
@@ -2184,16 +2215,28 @@
     return null;
   }
 
-  function shouldAutoEnableFairView(rawDelta, fc, parsedItem) {
+  function effectiveDpsDelta(d) {
+    if (!d) return 0;
+    const hasBoss = d.bossDpsPct != null && Number.isFinite(Number(d.bossDpsPct));
+    return hasBoss
+      ? (fin(d.clearDpsPct, 0) * 0.65 + Number(d.bossDpsPct) * 0.35)
+      : fin(d.clearDpsPct, 0);
+  }
+
+  function shouldAutoEnableFairView(rawDelta, fc, parsedItem, cmp = null) {
     if (!rawDelta || !fc || !fc.delta) return false;
+    if (cmp && cmp.alreadyEquippedSlot && cmp.alreadyEquippedSlot === rawDelta.slotName) return false;
     const fairIsDpsWeapon = isDpsWeaponSlot(fc.slotName || rawDelta.slotName, parsedItem);
+    const bossUplift = (fc.delta.bossDpsPct != null && rawDelta.bossDpsPct != null)
+      && (fin(fc.delta.bossDpsPct, 0) - fin(rawDelta.bossDpsPct, 0)) >= 5;
     return Boolean(
       /UPGRADE/i.test(fc.delta.verdict || "") &&
-      (fc.delta.compositeScore || 0) >= 0 &&
-      (!fairIsDpsWeapon || (fc.delta.clearDpsPct || 0) >= 0) && (
+      fin(fc.delta.compositeScore, 0) >= 0 &&
+      (!fairIsDpsWeapon || effectiveDpsDelta(fc.delta) >= 0) && (
         !/UPGRADE/i.test(rawDelta.verdict || "") ||
-        (fc.delta.clearDpsPct - (rawDelta.clearDpsPct || 0)) >= 5 ||
-        (fc.delta.ehpPct - (rawDelta.ehpPct || 0)) >= 5
+        (fin(fc.delta.clearDpsPct, 0) - fin(rawDelta.clearDpsPct, 0)) >= 5 ||
+        bossUplift ||
+        (fin(fc.delta.ehpPct, 0) - fin(rawDelta.ehpPct, 0)) >= 5
       )
     );
   }
@@ -2591,7 +2634,7 @@
         ? bvcMod.renderCardHtml(lockedVerdict, {
           compact: true,
           divineRate: currentDivRate,
-          showFetchComp: !lockedVerdict.hasMarketComp && !!actionState.showLiveCheck,
+          showFetchComp: !lockedVerdict.hasMarketComp && (!!actionState.showLiveCheck || currentArchetype === "craft_base"),
           fetchLabel: "Fetch Market Comp",
           loading: bvcFetchLoading,
           errorMsg: bvcFetchError
@@ -2638,7 +2681,7 @@
       ? bvcMod.renderCardHtml(bvcVerdict, {
         compact: true,
         divineRate: currentDivRate,
-        showFetchComp: !bvcVerdict.hasMarketComp && !!actionState.showLiveCheck,
+        showFetchComp: !bvcVerdict.hasMarketComp && (!!actionState.showLiveCheck || currentArchetype === "craft_base"),
         fetchLabel: "Fetch Market Comp",
         loading: bvcFetchLoading,
         errorMsg: bvcFetchError
@@ -3035,7 +3078,7 @@
     valCardEl.classList.add("show");
 
     if (fairDisp && fairDisp !== "—") {
-      document.getElementById("popPrice").textContent = `Fair ${fairDisp} (${fastDisp} – ${highDisp})`;
+      setTextWithTitle("popPrice", `Fair ${fairDisp} (${fastDisp} – ${highDisp})`);
     }
 
     const openBtn = document.getElementById("valOpenTradeBtn");
@@ -3172,7 +3215,7 @@
       vEl.classList.remove("is-blocked");
       vEl.classList.add("is-unid");
       vEl.style.color = "#e6b973";
-      sEl.textContent = (rawDelta && rawDelta.slotName) ? `→ ${rawDelta.slotName}` : "";
+      setTextWithTitle(sEl, (rawDelta && rawDelta.slotName) ? `→ ${rawDelta.slotName}` : "");
       wEl.className = "warn-banner caution";
       wEl.style.display = "block";
       wEl.innerHTML = `<div>${SVG_WARN} UNIDENTIFIED — Identify in-game before comparing</div>`;
@@ -3185,7 +3228,7 @@
       if (tierM) unidKpis.push({ lbl: "Drop Tier", val: `Tier ${tierM[1]}`, cls: "amber" });
       dEl.innerHTML = unidKpis.length
         ? unidKpis.map((k, i) => `<div class="kpi-cell${unidKpis.length % 2 === 1 && i === unidKpis.length - 1 ? " span-2" : ""}"><span class="kpi-lbl">${esc(k.lbl)}</span><span class="kpi-val ${k.cls}">${esc(k.val)}</span></div>`).join("")
-        : `<div class="kpi-cell span-2"><span class="kpi-lbl">Identify in-game with Scroll of Wisdom or Hooded One for exact PoB2 deltas.</span></div>`;
+        : `<div class="kpi-cell span-2 is-msg"><span class="kpi-lbl">Identify in-game with Scroll of Wisdom or Hooded One for exact PoB2 deltas.</span></div>`;
       configureEquipAction("", false, false, "");
       syncHeight();
       return;
@@ -3196,7 +3239,7 @@
       vEl.textContent = parsed ? `${parsed.rarity} ${parsed.itemType}` : "Item Inspected";
       vEl.classList.remove("is-blocked", "is-unid");
       vEl.style.color = "#e0c793";
-      sEl.textContent = "";
+      setTextWithTitle(sEl, "");
       if (cmp && cmp.error) {
         wEl.className = "warn-banner";
         wEl.style.display = "block";
@@ -3211,11 +3254,17 @@
       return;
     }
 
+    const isSelfEquipped = Boolean(cmp && cmp.alreadyEquippedSlot && rawDelta && cmp.alreadyEquippedSlot === rawDelta.slotName);
     const fc = resolveFairCompareForSlot(cmp, rawDelta.slotName);
+    const fairBossUplift = Boolean(
+      fc && fc.delta && fc.delta.bossDpsPct != null && rawDelta.bossDpsPct != null &&
+      (fin(fc.delta.bossDpsPct, 0) - fin(rawDelta.bossDpsPct, 0)) >= 5
+    );
     const isFairUpgrade = Boolean(fc && /UPGRADE/i.test(fc.delta.verdict || "") && (
       !/UPGRADE/i.test(rawDelta.verdict || "") ||
-      (fc.delta.clearDpsPct - (rawDelta.clearDpsPct || 0)) >= 5 ||
-      (fc.delta.ehpPct - (rawDelta.ehpPct || 0)) >= 5
+      (fin(fc.delta.clearDpsPct, 0) - fin(rawDelta.clearDpsPct, 0)) >= 5 ||
+      fairBossUplift ||
+      (fin(fc.delta.ehpPct, 0) - fin(rawDelta.ehpPct, 0)) >= 5
     ));
     const delta = (fc && useFairView) ? fc.delta : rawDelta;
 
@@ -3227,13 +3276,13 @@
       vEl.classList.remove("is-blocked");
       vEl.classList.add("is-unid");
       vEl.style.color = "#e6b973";
-      sEl.textContent = rawDelta.slotName ? `→ ${rawDelta.slotName}` : "";
+      setTextWithTitle(sEl, rawDelta.slotName ? `→ ${rawDelta.slotName}` : "");
       wEl.className = "warn-banner caution";
       wEl.style.display = "block";
       wEl.innerHTML = `<div>${SVG_WARN} UNIDENTIFIED — Identify in-game before comparing</div>`;
       fEl.style.display = "none";
       fEl.innerHTML = "";
-      dEl.innerHTML = `<div class="kpi-cell span-2"><span class="kpi-lbl">Identify in-game with Scroll of Wisdom or Hooded One for exact PoB2 deltas.</span></div>`;
+      dEl.innerHTML = `<div class="kpi-cell span-2 is-msg"><span class="kpi-lbl">Identify in-game with Scroll of Wisdom or Hooded One for exact PoB2 deltas.</span></div>`;
       configureEquipAction("", false, false, "");
       syncHeight();
       return;
@@ -3271,29 +3320,39 @@
       fin(parsedItem && parsedItem.unparsedModCount, 0)
     );
 
-    const isTrueNonBlockedUpgrade = !equipBlocked
+    const isTrueNonBlockedUpgrade = !isSelfEquipped
+      && !equipBlocked
       && !isDowngrade
       && !isBuffItem
       && /^(UPGRADE|POTENTIAL_UPGRADE|DPS_UPGRADE|SURVIVAL_UPGRADE)$/i.test(verdictUp);
 
-    configureEquipAction(rawDelta.slotName || "", isTrueNonBlockedUpgrade, equipBlocked, warningsList.join(" · "));
+    configureEquipAction(rawDelta.slotName || "", isTrueNonBlockedUpgrade, equipBlocked, warningsList.join(" · "), isSelfEquipped);
 
-    const headlineText = isBlockedView
-      ? "BLOCKED"
-      : (isDowngrade
-        ? "DOWNGRADE"
-        : (isBuffItem && verdictUp !== "ACTIVE_BUFF" && verdictUp !== "UTILITY"
-          ? "ACTIVE BUFF"
-          : ((fc && useFairView && (isFairUpgrade || rawIsBlocked) && !/UPGRADE/i.test(rawDelta.verdict || ""))
-            ? "POTENTIAL UPGRADE"
-            : prettyVerdict(delta.verdict))));
+    const headlineText = isSelfEquipped
+      ? "EQUIPPED"
+      : (isBlockedView
+        ? "BLOCKED"
+        : (isDowngrade
+          ? "DOWNGRADE"
+          : (isBuffItem && verdictUp !== "ACTIVE_BUFF" && verdictUp !== "UTILITY"
+            ? "ACTIVE BUFF"
+            : ((fc && useFairView && (isFairUpgrade || rawIsBlocked) && /UPGRADE/i.test(delta.verdict || "") && !/UPGRADE/i.test(rawDelta.verdict || ""))
+              ? "POTENTIAL UPGRADE"
+              : prettyVerdict(delta.verdict)))));
     vEl.textContent = headlineText;
-    vEl.classList.toggle("is-blocked", isBlockedView);
+    vEl.classList.toggle("is-blocked", !isSelfEquipped && isBlockedView);
     vEl.classList.remove("is-unid");
-    vEl.style.color = isBlockedView
-      ? "#df7878"
-      : verdictStyle(!isDowngrade && isBuffItem && verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : delta.verdict);
-    sEl.textContent = `→ ${delta.slotName}${delta.equippedName && delta.equippedName !== "(Empty)" ? ` vs ${delta.equippedName}` : " (Empty)"}`;
+    vEl.style.color = isSelfEquipped
+      ? "#e0c793"
+      : (isBlockedView
+        ? "#df7878"
+        : verdictStyle(!isDowngrade && isBuffItem && verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : delta.verdict));
+    setTextWithTitle(
+      sEl,
+      isSelfEquipped
+        ? `(${rawDelta.slotName})`
+        : `→ ${delta.slotName}${delta.equippedName && delta.equippedName !== "(Empty)" ? ` vs ${delta.equippedName}` : " (Empty)"}`
+    );
 
     const allBannerLines = warningsList.slice(0, 4).map(w => `<div>${SVG_WARN} ${esc(w)}</div>`);
     if (unparsedCnt > 0) {
@@ -3346,12 +3405,28 @@
       const fairBossBit = (fc.delta && fc.delta.bossDpsPct != null && Math.abs(fc.delta.bossDpsPct) >= 0.05)
         ? ` · ${fmtPct(fc.delta.bossDpsPct)} Boss`
         : "";
+      const rawBossBit = (rawDelta && rawDelta.bossDpsPct != null && Math.abs(rawDelta.bossDpsPct) >= 0.05)
+        ? ` · ${fmtPct(rawDelta.bossDpsPct)} Boss`
+        : "";
+      const rawLineHtml = (!isSelfEquipped && useFairView)
+        ? `<span style="display:block;font-size:8.8px;color:var(--muted);margin-top:1px;">Raw: ${esc(fmtPct(rawDelta.clearDpsPct))} DPS${esc(rawBossBit)} · ${esc(fmtPct(rawDelta.ehpPct))} eHP</span>`
+        : "";
+      const bannerTitle = isSelfEquipped
+        ? `Rune Tip (${potLabel})${tipParts.length ? `: ${tipParts.join(" · ")}` : ""}`
+        : `Fair Potential (${potLabel})${tipParts.length ? `: ${tipParts.join(" · ")}` : ""}${useFairView ? ` | Raw: ${fmtPct(rawDelta.clearDpsPct)} DPS${rawBossBit} · ${fmtPct(rawDelta.ehpPct)} eHP` : ""}`;
+      const bannerLabel = isSelfEquipped
+        ? `Rune Tip (w/ ${esc(potLabel)})`
+        : (useFairView ? `Potential (${esc(potLabel)})` : `w/ ${esc(potLabel)}`);
+      const toggleLabel = isSelfEquipped
+        ? (useFairView ? "Current" : "Preview")
+        : (useFairView ? "Raw" : "Potential");
       fEl.style.display = "flex";
       fEl.innerHTML = `
-        <span style="min-width:0;line-height:1.25;" title="Fair Potential (${esc(potLabel)})${tipParts.length ? `: ${esc(tipParts.join(" · "))}` : ""}">
-          <b>${useFairView ? `Potential (${esc(potLabel)})` : `w/ ${esc(potLabel)}`}:</b> ${fmtPct(fc.delta.clearDpsPct)} DPS${esc(fairBossBit)} · ${fmtPct(fc.delta.ehpPct)} eHP
+        <span style="min-width:0;line-height:1.25;" title="${esc(bannerTitle)}">
+          <span><b>${bannerLabel}:</b> ${esc(fmtPct(fc.delta.clearDpsPct))} DPS${esc(fairBossBit)} · ${esc(fmtPct(fc.delta.ehpPct))} eHP</span>
+          ${rawLineHtml}
         </span>
-        <button id="popFairToggle" type="button" class="fair-btn ${useFairView ? "active" : ""}">${useFairView ? "Raw" : "Potential"}</button>
+        <button id="popFairToggle" type="button" class="fair-btn ${useFairView ? "active" : ""}">${esc(toggleLabel)}</button>
       `;
       const ft = document.getElementById("popFairToggle");
       if (ft) ft.onclick = () => { useFairView = !useFairView; renderSlotDelta(rawDelta); };
@@ -3417,9 +3492,11 @@
     }
 
     if (!kpis.length) {
-      dEl.innerHTML = isBuffItem
-        ? `<div class="kpi-cell span-2"><span class="kpi-lbl">Activation</span><span class="kpi-val steel">Active on Use (Flask / Charm)</span></div>`
-        : `<div class="kpi-cell span-2"><span class="kpi-lbl">Comparison</span><span class="kpi-val neu">0.0% Exact Delta</span></div>`;
+      dEl.innerHTML = isSelfEquipped && !useFairView
+        ? `<div class="kpi-cell span-2"><span class="kpi-lbl">Status</span><span class="kpi-val brass">Currently Equipped (${esc(rawDelta.slotName)})</span></div>`
+        : (isBuffItem
+          ? `<div class="kpi-cell span-2"><span class="kpi-lbl">Activation</span><span class="kpi-val steel">Active on Use (Flask / Charm)</span></div>`
+          : `<div class="kpi-cell span-2"><span class="kpi-lbl">Comparison</span><span class="kpi-val neu">0.0% Exact Delta</span></div>`);
     } else {
       const shown = kpis.slice(0, 10);
       dEl.innerHTML = shown.map((k, i) => {
@@ -3668,7 +3745,7 @@
 
   // ---- Action Handlers (Equip, Undo, Sync Gem, Live Price Check, Open Trade 2) ----
   async function handleEquipClick(triggerBtn) {
-    if (!currentRaw || !activeEquipSlot || actionState.mode === "equip_blocked") return;
+    if (!currentRaw || !activeEquipSlot || actionState.mode === "equip_blocked" || actionState.mode === "trade") return;
     const mySeq = lastSeq;
     const slot = activeEquipSlot;
     const wEl = document.getElementById("popWarnings");
@@ -3686,7 +3763,9 @@
       if (r && r.ok) {
         const prevRaw = (r.prevRaw != null) ? String(r.prevRaw) : (r.previousRaw != null ? String(r.previousRaw) : "");
         const resolvedSlot = r.slot || slot;
-        equipUndoState = { slot: resolvedSlot, prevRaw };
+        equipUndoState = { slot: resolvedSlot, requestedSlot: slot, prevRaw };
+        equippedSlotsThisItem.add(resolvedSlot);
+        if (slot) equippedSlotsThisItem.add(slot);
         actionState.equippedSlot = resolvedSlot;
         renderActionButtons();
 
@@ -3732,8 +3811,8 @@
   undoEquipBtn.onclick = async () => {
     if (!equipUndoState) return;
     const mySeq = lastSeq;
-    const { slot, prevRaw } = equipUndoState;
-    clearEquipUndoTimers();
+    const { slot, requestedSlot, prevRaw } = equipUndoState;
+    pauseEquipUndoTimers();
     undoEquipBtn.disabled = true;
     undoEquipBtn.textContent = "Restoring…";
 
@@ -3745,6 +3824,9 @@
       });
       if (mySeq !== lastSeq) return;
       if (r && r.ok) {
+        clearEquipUndoTimers();
+        equippedSlotsThisItem.delete(slot);
+        if (requestedSlot) equippedSlotsThisItem.delete(requestedSlot);
         undoEquipBtn.style.display = "none";
         actionState.equippedSlot = "";
         renderActionButtons();
@@ -4287,8 +4369,8 @@
     card.className = "pop-card";
     triggerRevealAnimation();
     clearItemIcon();
-    document.getElementById("popName").textContent = "Inspecting Item…";
-    document.getElementById("popBase").textContent = "Embedded PoB2 Engine";
+    setTextWithTitle("popName", "Inspecting Item…");
+    setTextWithTitle("popBase", "Embedded PoB2 Engine");
     const stripEl = document.getElementById("popAffixStrip");
     stripEl.className = "affix-inline";
     stripEl.innerHTML = "";
@@ -4296,11 +4378,15 @@
 
     priceTabEl.style.display = "none";
     priceTabEl.classList.remove("active");
+    priceTabEl.setAttribute("aria-selected", "false");
     craftTabEl.style.display = "none";
     craftTabEl.classList.remove("active");
+    craftTabEl.setAttribute("aria-selected", "false");
     historyTabEl.classList.remove("active");
+    historyTabEl.setAttribute("aria-selected", "false");
     modsTabEl.style.display = "none";
     modsTabEl.classList.remove("active");
+    modsTabEl.setAttribute("aria-selected", "false");
     updateTabLabels();
 
     filterPanelEl.classList.remove("open");
@@ -4339,6 +4425,7 @@
       showLiveCheck: false
     };
     clearEquipUndoTimers();
+    equippedSlotsThisItem.clear();
     undoEquipBtn.style.display = "none";
     renderActionButtons();
 
@@ -4346,10 +4433,10 @@
     vEl.textContent = "Calculating in PoB2…";
     vEl.classList.remove("is-blocked", "is-unid");
     vEl.style.color = "#e0c793";
-    document.getElementById("popSlotLbl").textContent = "";
+    setTextWithTitle("popSlotLbl", "");
     document.getElementById("popDeltas").innerHTML = POP_SKEL_KPIS;
     renderInlineMetaTags([]);
-    document.getElementById("popPrice").textContent = "Checking live price…";
+    setTextWithTitle("popPrice", "Checking live price…");
     document.getElementById("popCalcMs").textContent = "PoB2";
   }
 
@@ -4379,8 +4466,8 @@
       currentArchetype = "uncut_gem";
       card.className = "pop-card rarity-gem";
       setPopupItemIcon(seq, [uncutInfo.name, uncutInfo.itemClass], "", uncutInfo.kind === "support");
-      document.getElementById("popName").textContent = uncutInfo.name;
-      document.getElementById("popBase").textContent = `${uncutInfo.itemClass} · Tier / Lv ${uncutInfo.tier}`;
+      setTextWithTitle("popName", uncutInfo.name);
+      setTextWithTitle("popBase", `${uncutInfo.itemClass} · Tier / Lv ${uncutInfo.tier}`);
       document.getElementById("popVerdict").textContent = `Uncut ${uncutInfo.kind.toUpperCase()} Gem`;
       document.getElementById("popVerdict").style.color = "#6bc490";
       const uTags = [`Tier ${uncutInfo.tier}`];
@@ -4466,7 +4553,7 @@
       }
       const dEl = document.getElementById("popDeltas");
       dEl.innerHTML = `
-        <div class="kpi-cell span-2" style="line-height:1.38;font-size:10px;color:var(--text);">${esc(advice)}</div>
+        <div class="kpi-cell span-2 is-msg" style="line-height:1.38;font-size:10px;color:var(--text);">${esc(advice)}</div>
         <div id="popUncutEconSlot" style="grid-column:1 / -1;"></div>
       `;
       const uncutEconSlot = document.getElementById("popUncutEconSlot");
@@ -4475,7 +4562,7 @@
       }
       currentData = { price: pr, defaultTradeUrl: (pr && pr.tradeUrl) || "" };
       const stackSuffix = (pr && pr.found && uncutInfo.stackQty > 1) ? ` (×${uncutInfo.stackQty} = ${fmtUnitEx(pr.stackEx)})` : "";
-      document.getElementById("popPrice").textContent = `${(pr && pr.label) || "Check Trade 2"}${stackSuffix}`;
+      setTextWithTitle("popPrice", `${(pr && pr.label) || "Check Trade 2"}${stackSuffix}`);
       document.getElementById("popCalcMs").textContent = sourceLbl;
       setTradeBtnState(!!currentData.defaultTradeUrl, false);
       syncHeight();
@@ -4490,8 +4577,8 @@
       currentArchetype = "waystone";
       card.className = "pop-card";
       setPopupItemIcon(seq, [wsDetect.name, wsDetect.base, wsDetect.isWaystone ? "waystone" : ""]);
-      document.getElementById("popName").textContent = wsDetect.name || (wsDetect.isTablet ? "Precursor Tablet" : "Waystone");
-      document.getElementById("popBase").textContent = wsDetect.base || wsDetect.itemClass || (wsDetect.isTablet ? "Precursor Tablet" : "Waystones");
+      setTextWithTitle("popName", wsDetect.name || (wsDetect.isTablet ? "Precursor Tablet" : "Waystone"));
+      setTextWithTitle("popBase", wsDetect.base || wsDetect.itemClass || (wsDetect.isTablet ? "Precursor Tablet" : "Waystones"));
       document.getElementById("popVerdict").textContent = "Evaluating against PoB2…";
       document.getElementById("popVerdict").style.color = "#8ab4e6";
       syncHeight();
@@ -4516,11 +4603,14 @@
 
       card.className = "pop-card " + (verdictUp === "BRICK" ? "rarity-brick" : (verdictUp === "CAUTION" ? "rarity-caution" : "rarity-safe"));
       setPopupItemIcon(seq, [ev && ev.name, ev && ev.baseType, wsDetect.name, wsDetect.base, wsDetect.isWaystone ? "waystone" : ""], pr && pr.iconUrl);
-      if (ev && ev.name) document.getElementById("popName").textContent = ev.name;
+      if (ev && ev.name) setTextWithTitle("popName", ev.name);
       if (ev && (ev.baseType || ev.itemClass)) {
-        document.getElementById("popBase").textContent = isTablet
-          ? `${ev.tabletType ? `${ev.tabletType} ` : ""}Precursor Tablet`
-          : `${ev.baseType || ev.itemClass}${ev.tier > 0 ? ` · Tier ${ev.tier}` : ""}`;
+        setTextWithTitle(
+          "popBase",
+          isTablet
+            ? `${ev.tabletType ? `${ev.tabletType} ` : ""}Precursor Tablet`
+            : `${ev.baseType || ev.itemClass}${ev.tier > 0 ? ` · Tier ${ev.tier}` : ""}`
+        );
       }
 
       const brickMods = (ev && Array.isArray(ev.brickMods)) ? ev.brickMods : [];
@@ -4539,7 +4629,7 @@
         vEl.innerHTML = `${SVG_CHECK} ${isTablet ? "SAFE TABLET" : "SAFE WAYSTONE"}`;
         vEl.style.color = "#6bc490";
       }
-      sEl.textContent = (ev && ev.suggestedAction) ? `· ${ev.suggestedAction}` : "";
+      setTextWithTitle(sEl, (ev && ev.suggestedAction) ? `· ${ev.suggestedAction}` : "");
 
       const topAlerts = [...brickMods, ...warnMods].slice(0, 3);
       const wEl = document.getElementById("popWarnings");
@@ -4608,7 +4698,7 @@
       }
 
       currentData = { price: pr, defaultTradeUrl: (pr && pr.tradeUrl) || "" };
-      document.getElementById("popPrice").textContent = (pr && pr.label) || "Check Trade 2";
+      setTextWithTitle("popPrice", (pr && pr.label) || "Check Trade 2");
       document.getElementById("popCalcMs").textContent = (ev && ev.hasPobData) ? "PoB2 Map Guard" : "Map Guard";
       setTradeBtnState(!!currentData.defaultTradeUrl, false);
       syncHeight();
@@ -4623,8 +4713,8 @@
       currentArchetype = "carved_gem";
       card.className = "pop-card rarity-gem";
       setPopupItemIcon(seq, [gemInfo.name], "", gemInfo.isSupport);
-      document.getElementById("popName").textContent = gemInfo.name;
-      document.getElementById("popBase").textContent = gemInfo.itemClass;
+      setTextWithTitle("popName", gemInfo.name);
+      setTextWithTitle("popBase", gemInfo.itemClass);
       document.getElementById("popVerdict").textContent = gemInfo.isSupport ? "Carved Support Gem" : "Carved Skill Gem";
       document.getElementById("popVerdict").style.color = "#6bc490";
 
@@ -4646,7 +4736,7 @@
       if (pr && pr.iconUrl) setPopupItemIcon(seq, [], pr.iconUrl);
 
       currentData = { price: pr, defaultTradeUrl: pr && pr.tradeUrl ? pr.tradeUrl : "" };
-      document.getElementById("popPrice").textContent = (pr && pr.label) || "Check Trade 2";
+      setTextWithTitle("popPrice", (pr && pr.label) || "Check Trade 2");
       document.getElementById("popCalcMs").textContent = "Gem Scanner";
       setTradeBtnState(!!currentData.defaultTradeUrl, false);
       syncHeight();
@@ -4661,8 +4751,8 @@
       currentArchetype = "currency";
       card.className = "pop-card rarity-currency";
       setPopupItemIcon(seq, [bulkInfo.name, bulkInfo.base]);
-      document.getElementById("popName").textContent = bulkInfo.name;
-      document.getElementById("popBase").textContent = bulkInfo.itemClass || bulkInfo.rarity || "Currency / Tradeable";
+      setTextWithTitle("popName", bulkInfo.name);
+      setTextWithTitle("popBase", bulkInfo.itemClass || bulkInfo.rarity || "Currency / Tradeable");
       document.getElementById("popVerdict").textContent = bulkInfo.stackQty > 1
         ? `Stack Valuation (×${bulkInfo.stackQty})`
         : "Live Market Valuation";
@@ -4689,11 +4779,14 @@
       renderEconomyValuationCard(document.getElementById("popDeltas"), pr, bulkInfo.name, bulkInfo.itemClass, bulkInfo.stackQty);
 
       if (pr && pr.found) {
-        document.getElementById("popPrice").textContent = bulkInfo.stackQty > 1
-          ? `Stack: ${fmtUnitEx(pr.stackEx)}${fin(pr.stackDiv, 0) >= 0.05 ? ` (${fin(pr.stackDiv, 0).toFixed(2)} Div)` : ""}`
-          : (pr.label || fmtUnitEx(pr.unitEx));
+        setTextWithTitle(
+          "popPrice",
+          bulkInfo.stackQty > 1
+            ? `Stack: ${fmtUnitEx(pr.stackEx)}${fin(pr.stackDiv, 0) >= 0.05 ? ` (${fin(pr.stackDiv, 0).toFixed(2)} Div)` : ""}`
+            : (pr.label || fmtUnitEx(pr.unitEx))
+        );
       } else {
-        document.getElementById("popPrice").textContent = (pr && pr.label) || "Check Trade 2";
+        setTextWithTitle("popPrice", (pr && pr.label) || "Check Trade 2");
       }
       document.getElementById("popCalcMs").textContent = (pr && pr.source) ? String(pr.source) : "Live Pricing";
       setTradeBtnState(!!tradeUrl, false);
@@ -4710,12 +4803,12 @@
       const isMagic = craftBase.rarity.toLowerCase() === "magic";
       card.className = `pop-card ${isMagic ? "rarity-magic" : ""}`;
       setPopupItemIcon(seq, [craftBase.base, craftBase.name]);
-      document.getElementById("popName").textContent = craftBase.name || craftBase.base;
-      document.getElementById("popBase").textContent = `${craftBase.base || craftBase.itemClass}${craftBase.itemLevel > 0 ? ` · ilvl ${craftBase.itemLevel}` : ""}`;
+      setTextWithTitle("popName", craftBase.name || craftBase.base);
+      setTextWithTitle("popBase", `${craftBase.base || craftBase.itemClass}${craftBase.itemLevel > 0 ? ` · ilvl ${craftBase.itemLevel}` : ""}`);
       renderAffixStrip(raw, craftBase.rarity, craftBase.itemClass);
       document.getElementById("popVerdict").textContent = isMagic ? "MAGIC CRAFT BASE" : "WHITE CRAFT BASE";
       document.getElementById("popVerdict").style.color = isMagic ? "#8ab4e6" : "#e0c793";
-      document.getElementById("popSlotLbl").textContent = "Computing PoB2 Craft EV…";
+      setTextWithTitle("popSlotLbl", "Computing PoB2 Craft EV…");
       syncHeight();
 
       const priceQs = new URLSearchParams({
@@ -4738,7 +4831,7 @@
       if (craftRes && craftRes.booting && !craftRes.ok) {
         bootRetries++;
         if (bootRetries <= 25) {
-          document.getElementById("popSlotLbl").textContent = `PoB2 warming up (${bootRetries}/25)…`;
+          setTextWithTitle("popSlotLbl", `PoB2 warming up (${bootRetries}/25)…`);
           clearTimeout(retryTimer);
           retryTimer = setTimeout(() => evaluateRaw(raw, seq), 550);
           return;
@@ -4759,7 +4852,7 @@
         const evLine = formatActionEvLine(topAct);
         const isWeighted = String(craftRes.weightMode || "").toLowerCase() === "weighted";
 
-        document.getElementById("popSlotLbl").textContent = craftRes.slotName ? `→ ${craftRes.slotName} Base` : "";
+        setTextWithTitle("popSlotLbl", craftRes.slotName ? `→ ${craftRes.slotName} Base` : "");
         const kpis = [];
         if (topAct) {
           kpis.push({ lbl: "Best Craft", val: evLine.title, cls: "rose", span: true });
@@ -4794,12 +4887,12 @@
         craftTabEl.style.display = "inline-flex";
         document.getElementById("popCalcMs").textContent = `${craftRes.cached ? "cached" : `${craftRes.elapsedMs || 0}ms`} · PoB2 Craft`;
       } else {
-        document.getElementById("popSlotLbl").textContent = "";
-        document.getElementById("popDeltas").innerHTML = `<div class="kpi-cell span-2"><span class="kpi-lbl">${esc((craftRes && (craftRes.lockReason || craftRes.error)) || "Base Ready for Crafting")}</span></div>`;
+        setTextWithTitle("popSlotLbl", "");
+        document.getElementById("popDeltas").innerHTML = `<div class="kpi-cell span-2 is-msg"><span class="kpi-lbl">${esc((craftRes && (craftRes.lockReason || craftRes.error)) || "Base Ready for Crafting")}</span></div>`;
         document.getElementById("popCalcMs").textContent = "Craft Base";
       }
 
-      document.getElementById("popPrice").textContent = (pr && pr.found && pr.label) ? `Base: ${pr.label}` : "Base: Check Trade 2";
+      setTextWithTitle("popPrice", (pr && pr.found && pr.label) ? `Base: ${pr.label}` : "Base: Check Trade 2");
       setTradeBtnState(!!tradeUrl, false);
       syncHeight();
       return;
@@ -4822,8 +4915,8 @@
       });
     } catch (err) {
       if (seq !== lastSeq) return;
-      document.getElementById("popName").textContent = "Comparison Failed";
-      document.getElementById("popBase").textContent = "Local Engine IPC Error";
+      setTextWithTitle("popName", "Comparison Failed");
+      setTextWithTitle("popBase", "Local Engine IPC Error");
       document.getElementById("popVerdict").textContent = "Unavailable";
       document.getElementById("popVerdict").style.color = "#df7878";
       document.getElementById("popDeltas").innerHTML = "";
@@ -4831,7 +4924,7 @@
       wEl.className = "warn-banner";
       wEl.style.display = "block";
       wEl.innerHTML = `${SVG_WARN} ${esc(String(err || "Could not reach PoB2 engine"))}`;
-      document.getElementById("popPrice").textContent = "—";
+      setTextWithTitle("popPrice", "—");
       setTradeBtnState(false, false);
       syncHeight();
       return;
@@ -4842,18 +4935,18 @@
     if (!res || (!res.ok && res.booting)) {
       bootRetries++;
       if (bootRetries > 25) {
-        document.getElementById("popName").textContent = "PoB2 Engine Timed Out";
-        document.getElementById("popBase").textContent = "Press Ctrl+D again once engine is ready";
+        setTextWithTitle("popName", "PoB2 Engine Timed Out");
+        setTextWithTitle("popBase", "Press Ctrl+D again once engine is ready");
         document.getElementById("popVerdict").textContent = "Still Booting";
         document.getElementById("popVerdict").style.color = "#df7878";
-        document.getElementById("popSlotLbl").textContent = "";
+        setTextWithTitle("popSlotLbl", "");
         document.getElementById("popDeltas").innerHTML = "";
         setTradeBtnState(false, false);
         syncHeight();
         return;
       }
       document.getElementById("popVerdict").textContent = "PoB2 Engine Warming Up…";
-      document.getElementById("popSlotLbl").textContent = `Retrying (${bootRetries}/25)`;
+      setTextWithTitle("popSlotLbl", `Retrying (${bootRetries}/25)`);
       clearTimeout(retryTimer);
       retryTimer = setTimeout(() => evaluateRaw(raw, seq), 550);
       syncHeight();
@@ -4870,8 +4963,8 @@
       const isRawUnid = /^Unidentified$/im.test(raw || "");
       card.className = isRawUnid ? "pop-card rarity-caution" : "pop-card";
       setPopupItemIcon(seq, [hdr.name, hdr.base], (res.price && res.price.iconUrl) || res.iconUrl || "");
-      document.getElementById("popName").textContent = hdr.name || "Non-Equippable Item";
-      document.getElementById("popBase").textContent = hdr.itemClass || cmp.error || res.error || "Non-Equippable Item";
+      setTextWithTitle("popName", hdr.name || "Non-Equippable Item");
+      setTextWithTitle("popBase", hdr.itemClass || cmp.error || res.error || "Non-Equippable Item");
       renderAffixStrip(raw, hdr.rarity, hdr.itemClass);
       const vEl = document.getElementById("popVerdict");
       if (isRawUnid) {
@@ -4882,12 +4975,12 @@
         wEl.className = "warn-banner caution";
         wEl.style.display = "block";
         wEl.innerHTML = `<div>${SVG_WARN} UNIDENTIFIED — Identify in-game before comparing</div>`;
-        document.getElementById("popDeltas").innerHTML = `<div class="kpi-cell span-2"><span class="kpi-lbl">Identify in-game before comparing</span></div>`;
+        document.getElementById("popDeltas").innerHTML = `<div class="kpi-cell span-2 is-msg"><span class="kpi-lbl">Identify in-game before comparing</span></div>`;
       } else {
         vEl.textContent = "Live Market Valuation";
         document.getElementById("popDeltas").innerHTML = "";
       }
-      document.getElementById("popPrice").textContent = (res.price && res.price.label) || "Check Trade 2";
+      setTextWithTitle("popPrice", (res.price && res.price.label) || "Check Trade 2");
       document.getElementById("popCalcMs").textContent = (res.price && res.price.source) ? String(res.price.source) : "Live Pricing";
       const fallbackUrl = res.defaultTradeUrl || (res.price && res.price.tradeUrl) || "";
       currentData.defaultTradeUrl = fallbackUrl;
@@ -4905,8 +4998,8 @@
 
     const dispName = p.title || p.name || p.baseName;
     const dispBase = (p.baseName && p.baseName !== dispName) ? p.baseName : (p.itemType || p.baseName || "");
-    document.getElementById("popName").textContent = dispName;
-    document.getElementById("popBase").textContent = dispBase;
+    setTextWithTitle("popName", dispName);
+    setTextWithTitle("popBase", dispBase);
 
     // Inline muted mono affix summary in header
     const affixInfo = renderAffixStrip(raw, p.rarity, p.itemType || "", null, p);
@@ -4963,10 +5056,17 @@
         b.onclick = () => {
           activeSlotIdx = Number(b.dataset.sidx);
           const nextSlot = slots[activeSlotIdx];
-          const nextFc = resolveFairCompareForSlot(cmp, nextSlot && nextSlot.slotName);
-          useFairView = shouldAutoEnableFairView(nextSlot, nextFc, p);
+          const nextSlotName = (nextSlot && nextSlot.slotName) || "";
+          const cachedCraft = craftCache.get(`${lastSeq}|${nextSlotName}`) || null;
+          activeCraftData = cachedCraft;
+          bvcFetchError = "";
+          const nextFc = resolveFairCompareForSlot(cmp, nextSlotName);
+          useFairView = shouldAutoEnableFairView(nextSlot, nextFc, p, cmp);
           swEl.querySelectorAll("[data-sidx]").forEach(x => x.classList.toggle("active", Number(x.dataset.sidx) === activeSlotIdx));
           renderSlotDelta(nextSlot);
+          if (lastLiveCheckResult && lastLiveCheckResult.ok !== false && valCardEl.classList.contains("show") && !(openDrawer === "craft" && cachedCraft)) {
+            renderLiveValuationAndListings(lastLiveCheckResult, false, false);
+          }
         };
       });
     } else {
@@ -4976,12 +5076,12 @@
     actionState.showLiveCheck = !affixInfo.unidentified && !p.unidentified;
     const initSlot = slots[activeSlotIdx] || cmp.best || null;
     const initFc = resolveFairCompareForSlot(cmp, initSlot && initSlot.slotName);
-    useFairView = shouldAutoEnableFairView(initSlot, initFc, p);
+    useFairView = shouldAutoEnableFairView(initSlot, initFc, p, cmp);
     renderSlotDelta(initSlot);
     renderMatchedMods(false);
 
     const pr = res.price || {};
-    document.getElementById("popPrice").textContent = pr.label || "Check Trade 2";
+    setTextWithTitle("popPrice", pr.label || "Check Trade 2");
     document.getElementById("popCalcMs").textContent = `${cmp.cached ? "cached" : `${cmp.calcMs || 0}ms`} · PoB2`;
     setTradeBtnState(true, false);
     syncHeight();

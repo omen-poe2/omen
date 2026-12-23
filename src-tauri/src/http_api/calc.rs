@@ -82,16 +82,10 @@ pub(super) async fn api_calc_character(State(rt): State<SharedRuntime>) -> Json<
     }
 
     let rt_bg = rt.clone();
-    let sheet_res = tokio::task::spawn_blocking(move || {
-        if let Some(cached) = rt_bg.pob_engine.cached_sheet() {
-            Ok(cached)
-        } else {
-            sync_live_to_pob(&rt_bg, false)
-        }
-    })
-    .await
-    .map_err(|e| format!("spawn_blocking join error: {e}"))
-    .and_then(|r| r);
+    let sheet_res = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, false))
+        .await
+        .map_err(|e| format!("spawn_blocking join error: {e}"))
+        .and_then(|r| r);
 
     match sheet_res {
         Ok(sheet) => {
@@ -394,7 +388,7 @@ pub(super) async fn api_calc_compare(
 
     let calc_res = tokio::task::spawn_blocking(move || {
         // State-hash memoized (<1ms no-op when unchanged) so cleared imports or gear swaps never serve stale sheets (LOW-3)
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         let cmp = rt_bg
             .pob_engine
             .compare_item(req, Duration::from_secs(12))?;
@@ -627,6 +621,7 @@ pub(super) async fn api_calc_compare(
             Json(json!({
                 "ok": ok,
                 "ready": true,
+                "error": &cmp.error,
                 "compare": cmp,
                 "matchedMods": matched_mods,
                 "pseudoMods": pseudo_mods,
@@ -1244,7 +1239,7 @@ pub(super) async fn api_calc_craft_analysis(
 
     let rt_bg = rt.clone();
     let calc_res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         rt_bg.pob_engine.analyze_craft(req, Duration::from_secs(10))
     })
     .await
@@ -1377,7 +1372,7 @@ pub(super) async fn api_calc_buy_vs_craft(
 
     let rt_bg = rt.clone();
     let calc_res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         rt_bg.pob_engine.analyze_craft(req, Duration::from_secs(10))
     })
     .await
@@ -1594,10 +1589,7 @@ pub(super) async fn api_calc_buy_vs_craft(
             let league_u = league.clone();
 
             let upg_query_res = tokio::task::spawn_blocking(move || {
-                let sheet = match rt_u.pob_engine.cached_sheet() {
-                    Some(s) => s,
-                    None => sync_live_to_pob(&rt_u, false)?,
-                };
+                let sheet = sync_live_to_pob(&rt_u, false)?;
                 let char_level = sheet.level;
                 let weights = rt_u.pob_engine.compute_slot_weights(
                     PobSlotWeightsRequest {
@@ -1778,7 +1770,7 @@ pub(super) async fn api_calc_craft_preview(
 
     let rt_bg = rt.clone();
     let res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         rt_bg
             .pob_engine
             .preview_craft_mod(req, Duration::from_secs(10))
@@ -1825,10 +1817,7 @@ pub(super) async fn api_calc_advisor_uniques(
     let rt_bg = rt.clone();
 
     let res = tokio::task::spawn_blocking(move || {
-        let sheet = match rt_bg.pob_engine.cached_sheet() {
-            Some(s) => s,
-            None => sync_live_to_pob(&rt_bg, false)?,
-        };
+        let sheet = sync_live_to_pob(&rt_bg, false)?;
         let sim = rt_bg.pob_engine.simulate_uniques(
             PobUniqueAdvisorRequest {
                 slot_name: q.slot.filter(|s| !s.trim().is_empty()),
@@ -2032,7 +2021,7 @@ pub(super) async fn api_calc_advisor_runes(
     };
 
     let res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         let mut advisor = rt_bg.pob_engine.recommend_runes(req, Duration::from_secs(25))?;
         enrich_rune_recommendations(&mut advisor, &price_snapshot, &league);
         Ok::<_, String>(advisor)
@@ -2085,7 +2074,7 @@ pub(super) async fn api_calc_advisor_anoints(
     };
 
     let res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         let mut advisor = rt_bg.pob_engine.rank_anoints(req, Duration::from_secs(30))?;
         enrich_anoint_recommendations(&mut advisor, &price_snapshot, &league);
         Ok::<_, String>(advisor)
@@ -2139,7 +2128,7 @@ async fn run_node_power(rt: SharedRuntime, req: PobNodePowerRequest) -> Json<Val
 
     let rt_bg = rt.clone();
     let res = tokio::task::spawn_blocking(move || {
-        let _ = sync_live_to_pob(&rt_bg, false);
+        sync_live_to_pob(&rt_bg, false)?;
         rt_bg
             .pob_engine
             .compute_node_power(req, Duration::from_secs(20))

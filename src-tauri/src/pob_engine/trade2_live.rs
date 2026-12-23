@@ -1490,6 +1490,41 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
             lines.push(format!("Sockets: {}", sock_tokens.join(" ")));
         }
     }
+    // Emit `Rune: <baseType>` lines from `socketedItems` right after `Sockets: ...` (matching
+    // ImportTab.lua:1726-1740, skipping Jewel sockets) so PoB2 Item.lua sets `canRebuildRunes = true`
+    // and never double-scales augment effects.
+    if let Some(socketed) = item["socketedItems"].as_array() {
+        let sockets_arr = item["sockets"].as_array();
+        for si in socketed {
+            let is_jewel_socket = si["socket"]
+                .as_u64()
+                .and_then(|idx| sockets_arr.and_then(|arr| arr.get(idx as usize)))
+                .and_then(|s| s["type"].as_str())
+                .map(|t| t.eq_ignore_ascii_case("jewel"))
+                .unwrap_or(false);
+            if is_jewel_socket {
+                continue;
+            }
+            let bt = escape_ggg_string(
+                si["baseType"]
+                    .as_str()
+                    .filter(|s| !s.trim().is_empty())
+                    .or_else(|| si["typeLine"].as_str())
+                    .unwrap_or(""),
+            );
+            if bt.is_empty() {
+                continue;
+            }
+            let bt_lo = bt.to_ascii_lowercase();
+            if matches!(bt_lo.as_str(), "diamond" | "emerald" | "ruby" | "sapphire")
+                || bt_lo.starts_with("time-lost ")
+                || bt_lo.contains("jewel")
+            {
+                continue;
+            }
+            lines.push(format!("Rune: {bt}"));
+        }
+    }
     // Emit `Requires: Level L, S Str, D Dex, I Int` matching Item.lua:853-860 so duplicate bases resolve accurately!
     let reqs = extract_reqs_from_trade_item(item);
     if reqs.level > 0 || reqs.str_req > 0 || reqs.dex_req > 0 || reqs.int_req > 0 {
@@ -1547,18 +1582,27 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
     lines.extend(rune_lines.into_iter().map(|(_, full)| full));
     lines.extend(implicit_lines.into_iter().map(|(_, full)| full));
 
-    // Deduplicate explicit-section lines across specialized arrays vs explicitMods (L1)
-    let mut seen_explicit: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // Track specialized (fractured/desecrated/crafted/mutated) lines as a multiset so GGG duplicating
+    // them inside `explicitMods` is skipped cleanly while identical pure+hybrid lines inside
+    // `explicitMods` itself are never dropped.
+    let mut specialized_counts: HashMap<String, usize> = HashMap::new();
     for (plain, full) in fractured_lines
         .into_iter()
         .chain(desecrated_lines)
         .chain(crafted_lines)
         .chain(mutated_lines)
-        .chain(explicit_lines)
     {
-        if seen_explicit.insert(plain) {
-            lines.push(full);
+        *specialized_counts.entry(plain).or_insert(0) += 1;
+        lines.push(full);
+    }
+    for (plain, full) in explicit_lines {
+        if let Some(cnt) = specialized_counts.get_mut(&plain) {
+            if *cnt > 0 {
+                *cnt -= 1;
+                continue;
+            }
         }
+        lines.push(full);
     }
 
     if item["mirrored"].as_bool() == Some(true) || item["duplicated"].as_bool() == Some(true) {
@@ -2392,5 +2436,46 @@ mod tests {
         let tiny = vec![mk_listing("Solo", 10.0, true)];
         let val_tiny = compute_market_valuation(&tiny, 300.0);
         assert_eq!(val_tiny.confidence.as_deref(), Some("low"));
+    }
+
+    #[test]
+    fn v830_reconstruct_emits_runes_and_preserves_duplicate_explicits() {
+        let item_json = serde_json::json!({
+            "rarity": "Rare",
+            "name": "Storm Song",
+            "baseType": "Dyad Crossbow",
+            "ilvl": 78,
+            "sockets": [
+                { "group": 0, "type": "rune" },
+                { "group": 0, "type": "rune" }
+            ],
+            "socketedItems": [
+                { "baseType": "Greater Storm Rune", "typeLine": "Greater Storm Rune" },
+                { "baseType": "Greater Storm Rune", "typeLine": "Greater Storm Rune" },
+                { "baseType": "Sapphire", "typeLine": "Sapphire" }
+            ],
+            "implicitMods": ["Loads an additional bolt"],
+            "runeMods": ["Adds 2 to 60 Lightning Damage", "Adds 2 to 60 Lightning Damage"],
+            "fracturedMods": ["+35% to Fire Resistance"],
+            "explicitMods": [
+                "+35% to Fire Resistance",
+                "120% increased Physical Damage",
+                "120% increased Physical Damage"
+            ]
+        });
+        let raw = reconstruct_poe2_item_text_from_trade_json(&item_json)
+            .expect("reconstruct must produce valid PoB2 text");
+        let rune_lines: Vec<&str> = raw.lines().filter(|l| l.starts_with("Rune: ")).collect();
+        assert_eq!(
+            rune_lines,
+            vec!["Rune: Greater Storm Rune", "Rune: Greater Storm Rune"],
+            "v8.3.0: socketed runes must emit Rune: headers (and skip Jewels), got:\n{}",
+            raw
+        );
+        // Fractured line deduplicates once against explicitMods, while duplicate pure+hybrid explicit lines are preserved!
+        let fire_cnt = raw.lines().filter(|l| l.contains("+35% to Fire Resistance")).count();
+        assert_eq!(fire_cnt, 1, "Fractured line must not duplicate into explicitMods:\n{}", raw);
+        let phys_cnt = raw.lines().filter(|l| l.trim() == "120% increased Physical Damage").count();
+        assert_eq!(phys_cnt, 2, "Identical pure+hybrid explicit lines must BOTH be preserved:\n{}", raw);
     }
 }

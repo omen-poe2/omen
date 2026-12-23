@@ -68,6 +68,7 @@
     let pobInspectorLiveListings = null;
     let pobInspectorListingsLoading = false;
     let pobInspectorListingsSeq = 0;
+    let pobCompareSeq = 0;
 
     let selectedPaperdollSlot = null;
     let lastCraftHandoffTs = 0;
@@ -249,7 +250,10 @@
         "flask 1": "flask 1", "flask1": "flask 1", "flask 2": "flask 2", "flask2": "flask 2",
         "charm 1": "charm 1", "charm1": "charm 1", "charms": "charm 1",
         "charm 2": "charm 2", "charm2": "charm 2", "charm 3": "charm 3", "charm3": "charm 3",
-        "charm 4": "charm 4", "charm4": "charm 4", "charm 5": "charm 5", "charm5": "charm 5", "charm 6": "charm 6", "charm6": "charm 6"
+        "charm 4": "charm 4", "charm4": "charm 4", "charm 5": "charm 5", "charm5": "charm 5", "charm 6": "charm 6", "charm6": "charm 6",
+        "arm 1": "arm 1", "arm1": "arm 1", "arm 2": "arm 2", "arm2": "arm 2",
+        "leg 1": "leg 1", "leg1": "leg 1", "leg 2": "leg 2", "leg2": "leg 2",
+        "weapon 1 swap": "weapon 1 swap", "weapon 2 swap": "weapon 2 swap"
       };
       return map[s] || s;
     }
@@ -312,9 +316,13 @@
       if (/^jewel/i.test(s)) return "Jewel";
       if (/^flask\s*1$/i.test(s)) return "Flask 1";
       if (/^flask\s*2$/i.test(s)) return "Flask 2";
+      if (/^flask$/i.test(s)) return "Flask 1";
       if (/^charm\s*([1-3])$/i.test(s)) return `Charm ${s.match(/([1-3])/)[1]}`;
+      if (/^charms?$/i.test(s)) return "Charm 1";
       if (/^weapon\s*1\s*swap$/i.test(s)) return "Weapon 1 Swap";
       if (/^weapon\s*2\s*swap$/i.test(s)) return "Weapon 2 Swap";
+      if (/^ring$/i.test(s)) return "Ring 1";
+      if (/^onehandweapon$/i.test(s)) return "Weapon 1";
       return ctx.toPobSlotName(s) || s;
     }
 
@@ -475,9 +483,7 @@
           renderGear();
           ctx.renderOverview();
           if (ctx.treeState && ctx.treeState.showNodePower) ctx.ensurePobNodePower(true);
-          if (ctx.state.lastEvaluated && ctx.state.lastEvaluated.raw) {
-            fetchPobCompareAsync(ctx.state.lastEvaluated, false);
-          }
+          refreshActiveCompareIfNeeded();
           ctx.showToast(patch.reset ? "PoB2 combat config reset to smart Act defaults" : "Updated PoB2 combat configuration");
         } else if (res && res.error) {
           ctx.showToast(`PoB2 config error: ${res.error}`);
@@ -1112,20 +1118,27 @@
 
     function openShopperItemInCraftLab(it) {
       if (!it || !it.itemRaw) return;
+      selectedPaperdollSlot = null;
       const parsed = ctx.parsePoE2Item(it.itemRaw);
       if (!parsed) {
         ctx.showToast("Could not parse listing text for Craft Lab");
         return;
       }
       parsed.raw = it.itemRaw;
+      const shopSlot = it.slotName || (marketScanResult && marketScanResult.slot) || marketScanSlot || "";
+      if (shopSlot) parsed._targetSlotName = ctx.toPobSlotName(shopSlot) || String(shopSlot).trim();
       parsed.headline = `Market Pick: ${it.itemName || parsed.displayName}`;
       parsed.verdictColor = "var(--sage-bright)";
+      pobInspectorSlotIdx = 0;
       ctx.state.lastEvaluated = parsed;
       ctx.state.inspectorTab = "craft";
       ctx.resetCraftLabCache(true);
       ctx.saveState();
       renderGear();
       ctx.ensureCraftAnalysis(true);
+      if (!parsed.unidentified && ctx.isLocalBridge) {
+        fetchPobCompareAsync(parsed, false, parsed._targetSlotName || null);
+      }
       const pane = document.getElementById("inspTabBar") || document.getElementById("inspCraftPane");
       if (pane && typeof pane.scrollIntoView === "function") {
         pane.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -1413,6 +1426,7 @@
               <div class="market-results-grid">
                 ${items.map((it, idx) => {
                   const isDirectRank = Boolean(mr.partyMode || mr.directShop || (it && it.verdict === "CUSTOM"));
+                  const isShopBlocked = !isDirectRank && (String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false);
                   const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
                   const buyBadge = it.instantBuyout
                     ? `<span class="pill pill-green pill-xs">Instant Buy</span>`
@@ -1421,7 +1435,9 @@
                     ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
                     : (it.levelsAway > 0
                       ? `<span class="pill pill-amber pill-xs num">Req Lv ${it.reqLevel} (+${it.levelsAway} lvl${it.levelsAway === 1 ? "" : "s"})</span>`
-                      : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`);
+                      : (isShopBlocked
+                        ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
+                        : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`));
                   const chips = [];
                   if (!isDirectRank) {
                     if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.clearDpsPct)} Clear DPS`, good: it.clearDpsPct > 0 });
@@ -1451,7 +1467,7 @@
                         ${it.gainPerExalt != null ? `<span class="dim num" style="font-size:10px;">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}% / ex</span>` : ""}
                       </div>`;
                   const mktArtUrl = ctx.resolveRealItemArtUrl(it.itemName, it.baseName || it.baseType || "", it.iconUrl || it.icon || "");
-                  return `<div class="market-item-card ${idx === 0 ? "top-pick" : ""}">
+                  return `<div class="market-item-card ${idx === 0 && !isShopBlocked ? "top-pick" : ""}">
                     ${it.shopperVerdict ? `<div class="shopper-verdict-line">${ctx.escHtml(it.shopperVerdict)}</div>` : ""}
                     <div class="market-item-top">
                       ${ctx.renderArtThumbFrame(mktArtUrl, "is-md")}
@@ -1461,7 +1477,10 @@
                           ${buyBadge}
                           <span class="pill pill-brass pill-xs num">${ctx.escHtml(it.priceDisplay || "—")}</span>
                           ${lvlBadge}
-                          ${!isDirectRank && it.fitOk ? `<span class="pill pill-green pill-xs">${ctx.ico("check")} Fits Build</span>` : ""}
+                          ${!isDirectRank ? (isShopBlocked
+                            ? `<span class="pill pill-red pill-xs">${ctx.ico("warn")} ${String((it && it.verdict) || "").toUpperCase() === "BLOCKED" ? "BLOCKED" : "Doesn't Fit"}</span>`
+                            : (it.fitOk ? `<span class="pill pill-green pill-xs">${ctx.ico("check")} Fits Build</span>` : "")
+                          ) : ""}
                           ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
                           ${it.ageLabel ? `<span class="dim">${ctx.escHtml(it.ageLabel)}</span>` : ""}
                           ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
@@ -1470,7 +1489,7 @@
                       ${heroHtml}
                     </div>
                     ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 7).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
-                    ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Runes simulated: +${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
+                    ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Runes simulated: ${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
                     ${nonLvlWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ctx.ico("warn")} ${nonLvlWarns.map(w => ctx.escHtml(w)).join(" · ")}</div>` : ""}
                     ${Array.isArray(it.keyMods) && it.keyMods.length ? `<div class="market-mods-list">${it.keyMods.slice(0, 6).map(m => `<div>${ctx.escHtml(m)}</div>`).join("")}</div>` : ""}
                     <div class="shopper-card-actions">
@@ -2088,7 +2107,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // FAIR COMPARE RESOLVER (Matches popup.html Per-Slot Fair Compare)
+    // FAIR COMPARE RESOLVER & ACTIVE COMPARE HELPERS (Matches popup.html Parity)
     // -------------------------------------------------------------------------
     function resolveFairCompareForSlot(cmp, slotName) {
       if (!cmp || !slotName) return null;
@@ -2099,6 +2118,138 @@
         return cmp.fairCompare;
       }
       return null;
+    }
+
+    function isDpsWeaponSlot(slotName, parsedItem) {
+      const sl = String(slotName || "");
+      if (!/^Weapon/i.test(sl)) return false;
+      const it = String(
+        (parsedItem && (parsedItem.itemType || parsedItem.itemClass || parsedItem.baseName || parsedItem.base)) || ""
+      );
+      if (/\b(?:shields?|bucklers?|targes?|focus(?:es)?|foci|quivers?|sceptres?)\b/i.test(it)) return false;
+      if (/^Weapon\s*2\b/i.test(sl) && !/\b(?:wands?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|talismans?)\b/i.test(it)) return false;
+      return true;
+    }
+
+    function shouldAutoEnableFairView(rawDelta, fc, parsedItem, cmp = null) {
+      if (!rawDelta || !fc || !fc.delta) return false;
+      if (cmp && cmp.alreadyEquippedSlot && normalizePobSlotKeyForMatch(cmp.alreadyEquippedSlot) === normalizePobSlotKeyForMatch(rawDelta.slotName)) {
+        return false;
+      }
+      const d = fc.delta;
+      const fairIsDpsWeapon = isDpsWeaponSlot(fc.slotName || rawDelta.slotName, parsedItem);
+      const effDps = (d.bossDpsPct != null && Number.isFinite(Number(d.bossDpsPct)))
+        ? (Number(d.clearDpsPct || 0) * 0.65 + Number(d.bossDpsPct) * 0.35)
+        : Number(d.clearDpsPct || 0);
+      const clearGain = Number(d.clearDpsPct || 0) - Number(rawDelta.clearDpsPct || 0);
+      const bossGain = (d.bossDpsPct != null && rawDelta.bossDpsPct != null)
+        ? (Number(d.bossDpsPct) - Number(rawDelta.bossDpsPct))
+        : 0;
+      const ehpGain = Number(d.ehpPct || 0) - Number(rawDelta.ehpPct || 0);
+      return Boolean(
+        /UPGRADE/i.test(d.verdict || "") &&
+        Number(d.compositeScore || 0) >= 0 &&
+        (!fairIsDpsWeapon || effDps >= 0) && (
+          !/UPGRADE/i.test(rawDelta.verdict || "") ||
+          clearGain >= 5 ||
+          bossGain >= 5 ||
+          ehpGain >= 5
+        )
+      );
+    }
+
+    function formatFairSummary(fc) {
+      if (!fc) return "";
+      const parts = [];
+      if (fc.addedQuality > 0) parts.push(`+${fc.simulatedQuality}% Q`);
+      if (Array.isArray(fc.addedRunes) && fc.addedRunes.length) {
+        const runeCounts = new Map();
+        fc.addedRunes.forEach(r => runeCounts.set(r, (runeCounts.get(r) || 0) + 1));
+        const compactRunes = [...runeCounts.entries()].map(([rn, c]) => (c > 1 ? `${c}× ${rn}` : rn)).join(" + ");
+        parts.push(fc.replacedPreSocketed ? `Re-socket ${compactRunes}` : compactRunes);
+      }
+      if (fc.copiedAnoint) parts.push(`Anoint: ${fc.copiedAnoint}`);
+      if (fc.copiedCatalyst && fc.simulatedCatalystQuality > 0) {
+        parts.push(`+${fc.simulatedCatalystQuality}% ${fc.copiedCatalyst} Catalyst`);
+      }
+      return parts.join(" + ");
+    }
+
+    function formatDeltaHeadlineBits(d) {
+      if (!d) return [];
+      const bits = [];
+      const hasClear = Math.abs(d.clearDpsPct || 0) >= 0.05;
+      const hasBoss = d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05;
+      if (hasClear && hasBoss) {
+        bits.push(`${ctx.fmtPobPct(d.clearDpsPct)} Clear`);
+        bits.push(`${ctx.fmtPobPct(d.bossDpsPct)} Boss`);
+      } else if (hasClear) {
+        bits.push(`${ctx.fmtPobPct(d.clearDpsPct)} DPS`);
+      } else if (hasBoss) {
+        bits.push(`${ctx.fmtPobPct(d.bossDpsPct)} Boss DPS`);
+      }
+      if (Math.abs(d.ehpPct || 0) >= 0.05) bits.push(`${ctx.fmtPobPct(d.ehpPct)} eHP`);
+      return bits;
+    }
+
+    function getActiveCompareSlotName() {
+      const item = ctx.state && ctx.state.lastEvaluated;
+      if (!item) return "";
+      const cmp = item.pobCompare;
+      if (cmp) {
+        const slots = (Array.isArray(cmp.allSlots) && cmp.allSlots.length)
+          ? cmp.allSlots
+          : (cmp.best ? [cmp.best] : []);
+        const idx = (pobInspectorSlotIdx >= 0 && pobInspectorSlotIdx < slots.length) ? pobInspectorSlotIdx : 0;
+        if (slots[idx] && slots[idx].slotName) return slots[idx].slotName;
+        if (cmp.best && cmp.best.slotName) return cmp.best.slotName;
+        if (cmp.bestSlot) return cmp.bestSlot;
+      }
+      return item._targetSlotName || "";
+    }
+
+    function isNonEquippableOrUnidentifiedItem(item) {
+      if (!item || !item.raw) return true;
+      if (item.unidentified || /^Unidentified$/im.test(item.raw)) return true;
+      if (item.isCarvedGem || /^gem$/i.test(item.rarity || "")) return true;
+      const icLow = String(item.itemClass || "").toLowerCase();
+      if (/uncut.*gem/i.test(icLow) || /uncut (skill|support|spirit) gem/i.test(item.name || "")) return true;
+      if (/\b(skill|support|spirit)\s+gems?\b/i.test(icLow)) return true;
+      if (/\bwaystone\b|precursor tablet/i.test(icLow) || /\bprecursor tablet\b/i.test(item.displayName || "")) return true;
+      if (/^currency$/i.test(item.rarity || "") || /\b(stackable currency|currency|augment|socketable|rune|soul core|omen|distilled|essence|catalyst|tablet|fragment|map fragment|ultimatum|inscribed|barya|djinn|expedition|logbook|relic|splinter|breach|delirium|ritual)\b/i.test(icLow)) return true;
+      return false;
+    }
+
+    function refreshActiveCompareIfNeeded() {
+      const last = ctx.state && ctx.state.lastEvaluated;
+      if (!last || !last.raw) return;
+      const effGear = ctx.getEffectiveGearMap();
+      const matchedEntry = Object.entries(effGear).find(([, eq]) => eq && eq.raw && eq.raw === last.raw);
+      if (matchedEntry) {
+        const [eqKey, eqItem] = matchedEntry;
+        const slotMetaEntry = (ctx.GEAR_SLOTS || []).find(s => s.key === eqKey);
+        const slotLabel = (slotMetaEntry && slotMetaEntry.label) || ctx.toPobSlotName(eqKey) || eqKey;
+        const hadStaleHeadline = /UPGRADE|DOWNGRADE|SIDEGRADE|BLOCKED|Cannot Equip|Calculating PoB2/i.test(last.headline || "");
+        const newlyMatchedEq = last._equippedSlotKey !== eqKey;
+        if (newlyMatchedEq || hadStaleHeadline) {
+          last.pobCompare = null;
+          last._equippedSlotKey = eqKey;
+          delete last._targetSlotName;
+          last.headline = `${eqItem && eqItem._fromPobImport && !(ctx.state.equippedGear && ctx.state.equippedGear[eqKey]) ? "PoB2 " : "Equipped "}${slotLabel}`;
+          last.detail = "";
+          last.verdictColor = "var(--gold-bright)";
+          ctx.saveState();
+          renderGear();
+        }
+        return;
+      }
+      if (last._equippedSlotKey) {
+        delete last._equippedSlotKey;
+      }
+      if (isNonEquippableOrUnidentifiedItem(last)) return;
+      if (!ctx.isLocalBridge || !(ctx.pobEngineStatus && ctx.pobEngineStatus.ready)) return;
+      const activeSlot = getActiveCompareSlotName() || last._targetSlotName || null;
+      fetchPobCompareAsync(last, false, activeSlot);
     }
 
     // -------------------------------------------------------------------------
@@ -2318,7 +2469,7 @@
           ${visual}
           ${extraCls.includes("locked-conflict") ? `<div class="pill pill-red pill-xs" style="font-size:9px;padding:0 4px;margin-bottom:2px;">2H Locked</div>` : ""}
           <div class="pd-name">${ctx.escHtml(it.name || it.displayName)}</div>
-          <div class="pd-stat num">${ctx.escHtml(statLine)}</div>
+          <div class="pd-stat num" title="${ctx.escHtml(statLine)}">${ctx.escHtml(statLine)}</div>
           ${runePipsHtml}
         </div>`;
       }
@@ -2392,6 +2543,7 @@
             }).catch(() => {});
           }
           ctx.saveState(); renderGear(); ctx.syncHud(); ctx.schedulePobResync(180);
+          refreshActiveCompareIfNeeded();
         };
       });
       const BUILD_SLOT_FOR_UI = {
@@ -2430,7 +2582,7 @@
           clone.verdictColor = "var(--gold-bright)";
           ctx.state.lastEvaluated = clone;
           fetchSlotWeightsForInspector(k);
-          if (!clone.pobMatchedMods && clone.raw) fetchPobCompareAsync(clone, false);
+          if (!clone.pobMatchedMods && clone.raw) fetchPobCompareAsync(clone, false, k);
           renderGear();
         };
         el.onclick = activateSlot;
@@ -2562,22 +2714,21 @@
         pobInspectorPseudoCheckedMap = new Map();
         pobInspectorExactBase = false;
         const initCmp = item.pobCompare;
-        const initBest = initCmp && initCmp.best;
-        const initFc = resolveFairCompareForSlot(initCmp, initBest && initBest.slotName);
-        const initFairIsWeapon = /^Weapon/i.test((initFc && initFc.slotName) || "");
-        pobInspectorUseFair = Boolean(
-          initFc &&
-          /UPGRADE/i.test(initFc.delta.verdict || "") &&
-          (initFc.delta.compositeScore || 0) >= 0 &&
-          (!initFairIsWeapon || (initFc.delta.clearDpsPct || 0) >= 0) && (
-            !/UPGRADE/i.test(initBest.verdict || "") ||
-            (initFc.delta.clearDpsPct - (initBest.clearDpsPct || 0)) >= 5 ||
-            (initFc.delta.ehpPct - (initBest.ehpPct || 0)) >= 5
-          )
-        );
+        const initSlots = (initCmp && Array.isArray(initCmp.allSlots) && initCmp.allSlots.length)
+          ? initCmp.allSlots
+          : (initCmp && initCmp.best ? [initCmp.best] : []);
+        const initRaw = initSlots[pobInspectorSlotIdx] || (initCmp && initCmp.best) || null;
+        const initFc = resolveFairCompareForSlot(initCmp, initRaw && initRaw.slotName);
+        pobInspectorUseFair = shouldAutoEnableFairView(initRaw, initFc, initCmp && initCmp.parsedItem, initCmp);
         pobInspectorLiveListings = null;
         pobInspectorListingsLoading = false;
       }
+
+      const isDeltaBlocked = (deltaObj) => {
+        if (!deltaObj) return false;
+        return String(deltaObj.verdict || "").toUpperCase() === "BLOCKED"
+          || Boolean(deltaObj.hasLevelBlocker || deltaObj.hasAttrBlocker || deltaObj.hasSpiritBlocker || deltaObj.hasManaBlocker || deltaObj.disablesMainSkill);
+      };
 
       const buildDeltaWarnings = (deltaObj) => {
         if (!deltaObj) return [];
@@ -2588,6 +2739,7 @@
         if (deltaObj.hasLevelBlocker && !hasLike(/level|lvl/i)) list.push("Character level is too low to equip this item");
         if (deltaObj.hasAttrBlocker && !hasLike(/str|dex|int|attribute|requirement/i)) list.push("Insufficient Attributes (STR/DEX/INT) to equip");
         if (deltaObj.hasSpiritBlocker && !hasLike(/spirit/i)) list.push("Spirit overcap — persistent buff would be disabled");
+        if (deltaObj.hasManaBlocker && !hasLike(/mana/i)) list.push("Mana reservation exceeds max Mana");
         if (deltaObj.disablesMainSkill && !hasLike(/main skill|disable/i)) list.push("Weapon type incompatible with your active main skill");
         if (deltaObj.unequipsOffhand && !hasLike(/offhand|weapon 2|2h/i)) list.push("Two-handed weapon unequips your current Offhand");
         if (deltaObj.breaksResistCap && !hasLike(/resist|cap/i)) list.push("Swap drops an elemental resistance below cap");
@@ -2604,149 +2756,184 @@
       let activeDeltaIsBlocked = false;
       let activeBlockedReason = "";
       const cmp = item.pobCompare;
-      if (cmp && (cmp.best || (cmp.allSlots && cmp.allSlots.length))) {
+      let isSlotAlreadyEq = isAlreadyEq;
+      let isUnidentified = Boolean(item.unidentified)
+        || /^Unidentified$/im.test(item.raw || "")
+        || Boolean(cmp && cmp.parsedItem && cmp.parsedItem.unidentified)
+        || String((cmp && cmp.best && cmp.best.verdict) || "").toUpperCase() === "UNIDENTIFIED";
+
+      if (!isUnidentified && cmp && (cmp.best || (cmp.allSlots && cmp.allSlots.length))) {
         const slots = cmp.allSlots && cmp.allSlots.length ? cmp.allSlots : [cmp.best];
         activeDeltaSlots = slots;
         if (pobInspectorSlotIdx >= slots.length) pobInspectorSlotIdx = 0;
         const rawDelta = slots[pobInspectorSlotIdx] || cmp.best;
+        const isSelfEquippedSlot = Boolean(
+          cmp.alreadyEquippedSlot && rawDelta &&
+          normalizePobSlotKeyForMatch(cmp.alreadyEquippedSlot) === normalizePobSlotKeyForMatch(rawDelta.slotName)
+        );
+        isSlotAlreadyEq = isAlreadyEq || isSelfEquippedSlot;
         const fc = resolveFairCompareForSlot(cmp, rawDelta && rawDelta.slotName);
         const usingFair = Boolean(fc && pobInspectorUseFair && fc.delta);
         const d = usingFair ? fc.delta : rawDelta;
         activeDeltaObj = d || null;
         if (d) {
           const verdictUp = String(d.verdict || "").toUpperCase();
-          const isBlocked = verdictUp === "BLOCKED";
-          const isDowngrade = verdictUp === "DOWNGRADE";
-          const isBuffItem = Boolean(d.isBuffItem) || verdictUp === "ACTIVE_BUFF" || verdictUp === "UTILITY";
-          const warningsList = buildDeltaWarnings(d);
-          activeDeltaIsBlocked = isBlocked;
-          activeBlockedReason = warningsList.join(" · ") || "Equip blocked — check requirements or build warnings";
-
-          // Dynamically compute headline & verdict color from active (selectedSlotIdx, useFair) evaluation
-          if (!isAlreadyEq) {
-            if (isBlocked) {
-              displayedHeadline = `BLOCKED → ${d.slotName}`;
-              displayedVerdictColor = "#f87171";
-              displayedBlockedPill = `<span class="pill pill-red pill-xs" style="margin-left:6px;vertical-align:middle;">BLOCKED</span>`;
-            } else if (isBuffItem && !isDowngrade) {
-              // Never overwrite Flask / Charm roll hints with 0.0% SIDEGRADE
-              const isFlaskCharmHint = /flask|charm/i.test(item.itemClass || "") && item.headline && !/calculating pob2|sidegrade|blocked|downgrade/i.test(item.headline);
-              if (!isFlaskCharmHint) {
-                displayedHeadline = `${verdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF"} → ${d.slotName}`;
-                displayedVerdictColor = ctx.pobVerdictColor(verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : d.verdict);
+          const rawVerdict = String((rawDelta && rawDelta.verdict) || "").toUpperCase();
+          if (verdictUp === "UNIDENTIFIED" || rawVerdict === "UNIDENTIFIED") {
+            isUnidentified = true;
+          } else {
+            const rawIsBlocked = isDeltaBlocked(rawDelta);
+            const isBlocked = isDeltaBlocked(d);
+            const isDowngrade = verdictUp === "DOWNGRADE";
+            const isBuffItem = Boolean(d.isBuffItem) || verdictUp === "ACTIVE_BUFF" || verdictUp === "UTILITY";
+            const warningsList = buildDeltaWarnings(d);
+            if (rawIsBlocked && rawDelta) {
+              for (const rw of buildDeltaWarnings(rawDelta)) {
+                if (!warningsList.some(w => String(w).toLowerCase() === String(rw).toLowerCase())) {
+                  warningsList.push(rw);
+                }
               }
-            } else {
-              const potPartsH = [];
-              if (usingFair && fc.addedQuality > 0) potPartsH.push(`+${fc.simulatedQuality}% Q`);
-              if (usingFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potPartsH.push(`${fc.simulatedSockets}× Runes`);
-              const vLbl = (usingFair && !/UPGRADE/i.test(rawDelta.verdict || "") && /UPGRADE/i.test(d.verdict || ""))
-                ? "POTENTIAL UPGRADE"
-                : String(d.verdict || "INSPECTED").replace(/_/g, " ");
-              const bitsH = [];
-              if (Math.abs(d.clearDpsPct || 0) >= 0.05) bitsH.push(`${ctx.fmtPobPct(d.clearDpsPct)} DPS`);
-              if (Math.abs(d.ehpPct || 0) >= 0.05) bitsH.push(`${ctx.fmtPobPct(d.ehpPct)} eHP`);
-              displayedHeadline = `${vLbl}${bitsH.length ? ` · ${bitsH.join(" · ")}` : ""}${potPartsH.length ? ` (${potPartsH.join(" + ")})` : ""} → ${d.slotName}`;
-              displayedVerdictColor = ctx.pobVerdictColor(d.verdict);
             }
-          }
+            activeDeltaIsBlocked = rawIsBlocked || isBlocked;
+            activeBlockedReason = warningsList.join(" · ") || "Equip blocked — check requirements or build warnings";
 
-          const chips = [];
-          if (Math.abs(d.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.clearDpsPct)} Clear DPS`, cls: d.clearDpsPct > 0 ? "pos" : "neg" });
-          if (d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.bossDpsPct)} Boss DPS`, cls: d.bossDpsPct > 0 ? "pos" : "neg" });
-          if (Math.abs(d.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.ehpPct)} eHP`, cls: d.ehpPct > 0 ? "pos" : "neg" });
-          if (Math.abs(d.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(d.worstMaxHitDelta)} ${d.newWorstMaxHitType} Max Hit`, cls: d.worstMaxHitDelta > 0 ? "pos" : "neg" });
-          if (d.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lifeDelta)} Life`, cls: d.lifeDelta > 0 ? "pos" : "neg" });
-          if (d.esDelta) chips.push({ txt: `${ctx.fmtPobInt(d.esDelta)} ES`, cls: d.esDelta > 0 ? "pos" : "neg" });
-          if (d.manaDelta && Math.abs(d.manaDelta) >= 15) chips.push({ txt: `${ctx.fmtPobInt(d.manaDelta)} Mana`, cls: d.manaDelta > 0 ? "pos" : "neg" });
-          if (d.manaSustainNetDelta && Math.abs(d.manaSustainNetDelta) >= 1.5) chips.push({ txt: `${d.manaSustainNetDelta >= 0 ? "+" : ""}${Number(d.manaSustainNetDelta).toFixed(1)}/s Mana`, cls: d.manaSustainNetDelta > 0 ? "pos" : "neg" });
-          if (d.fireResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.fireResDelta)}% Fire`, cls: d.fireResDelta > 0 ? "pos" : "neg" });
-          if (d.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.coldResDelta)}% Cold`, cls: d.coldResDelta > 0 ? "pos" : "neg" });
-          if (d.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lightResDelta)}% Light`, cls: d.lightResDelta > 0 ? "pos" : "neg" });
-          if (d.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.chaosResDelta)}% Chaos`, cls: d.chaosResDelta > 0 ? "pos" : "neg" });
-          if (d.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(d.spiritDelta)} Spirit`, cls: d.spiritDelta > 0 ? "pos" : "neg" });
-          if (d.spiritUnreservedDelta && d.spiritUnreservedDelta !== d.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(d.spiritUnreservedDelta)} Free Spirit`, cls: d.spiritUnreservedDelta > 0 ? "pos" : "neg" });
-          if (d.blockChanceDelta && Math.abs(d.blockChanceDelta) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.blockChanceDelta)}% Block`, cls: d.blockChanceDelta > 0 ? "pos" : "neg" });
-          if (d.armourDelta && Math.abs(d.armourDelta) >= 25) chips.push({ txt: `${ctx.fmtPobInt(d.armourDelta)} Armour`, cls: d.armourDelta > 0 ? "pos" : "neg" });
-          if (d.evasionDelta && Math.abs(d.evasionDelta) >= 25) chips.push({ txt: `${ctx.fmtPobInt(d.evasionDelta)} Evasion`, cls: d.evasionDelta > 0 ? "pos" : "neg" });
-          if (d.deflectChanceDelta && Math.abs(d.deflectChanceDelta) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.deflectChanceDelta)}% Deflect`, cls: d.deflectChanceDelta > 0 ? "pos" : "neg" });
-          if (Math.abs(d.moveSpeedDeltaPct || 0) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.moveSpeedDeltaPct)}% MS`, cls: d.moveSpeedDeltaPct > 0 ? "pos" : "neg" });
-          if (d.hasAttrBlocker || Math.abs(d.strDelta || 0) >= 15) { if (d.strDelta) chips.push({ txt: `${ctx.fmtPobInt(d.strDelta)} STR`, cls: d.strDelta > 0 ? "pos" : "neg" }); }
-          if (d.hasAttrBlocker || Math.abs(d.dexDelta || 0) >= 15) { if (d.dexDelta) chips.push({ txt: `${ctx.fmtPobInt(d.dexDelta)} DEX`, cls: d.dexDelta > 0 ? "pos" : "neg" }); }
-          if (d.hasAttrBlocker || Math.abs(d.intDelta || 0) >= 15) { if (d.intDelta) chips.push({ txt: `${ctx.fmtPobInt(d.intDelta)} INT`, cls: d.intDelta > 0 ? "pos" : "neg" }); }
-          if (!chips.length && !isAlreadyEq) {
-            chips.push(isBuffItem ? { txt: "Active on Use (Flask / Charm)", cls: "cyan" } : { txt: "0.0% Exact Delta (Identical)", cls: "" });
-          }
+            // Dynamically compute headline & verdict color from active (selectedSlotIdx, useFair) evaluation
+            if (isSelfEquippedSlot && !isAlreadyEq) {
+              displayedHeadline = `Equipped ${d.slotName}`;
+              displayedVerdictColor = "var(--gold-bright)";
+            } else if (!isSlotAlreadyEq) {
+              if (isBlocked) {
+                displayedHeadline = `Cannot Equip → ${d.slotName}`;
+                displayedVerdictColor = "#f87171";
+                displayedBlockedPill = `<span class="pill pill-red pill-xs" style="margin-left:6px;vertical-align:middle;">BLOCKED</span>`;
+              } else if (isBuffItem && !isDowngrade) {
+                // Never overwrite Flask / Charm roll hints with 0.0% SIDEGRADE
+                const isFlaskCharmHint = /flask|charm/i.test(item.itemClass || "") && item.headline && !/calculating pob2|sidegrade|blocked|cannot equip|downgrade/i.test(item.headline);
+                if (!isFlaskCharmHint) {
+                  displayedHeadline = `${verdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF"} → ${d.slotName}`;
+                  displayedVerdictColor = ctx.pobVerdictColor(verdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : d.verdict);
+                }
+              } else {
+                const fairSummary = usingFair ? formatFairSummary(fc) : "";
+                const vLbl = (usingFair && !/UPGRADE/i.test(rawDelta.verdict || "") && /UPGRADE/i.test(d.verdict || ""))
+                  ? "POTENTIAL UPGRADE"
+                  : String(d.verdict || "INSPECTED").replace(/_/g, " ");
+                const bitsH = formatDeltaHeadlineBits(d);
+                displayedHeadline = `${vLbl}${bitsH.length ? ` · ${bitsH.join(" · ")}` : ""}${fairSummary ? ` (${fairSummary})` : ""} → ${d.slotName}`;
+                displayedVerdictColor = ctx.pobVerdictColor(d.verdict);
+              }
+            }
 
-          const unparsedCnt = Math.max(Number(d.unparsedModCount || 0), Number((cmp.parsedItem && cmp.parsedItem.unparsedModCount) || 0));
+            const chips = [];
+            if (!isSlotAlreadyEq) {
+              if (Math.abs(d.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.clearDpsPct)} Clear DPS`, cls: d.clearDpsPct > 0 ? "pos" : "neg" });
+              if (d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.bossDpsPct)} Boss DPS`, cls: d.bossDpsPct > 0 ? "pos" : "neg" });
+              if (Math.abs(d.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.ehpPct)} eHP`, cls: d.ehpPct > 0 ? "pos" : "neg" });
+              if (Math.abs(d.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(d.worstMaxHitDelta)} ${d.newWorstMaxHitType} Max Hit`, cls: d.worstMaxHitDelta > 0 ? "pos" : "neg" });
+              if (d.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lifeDelta)} Life`, cls: d.lifeDelta > 0 ? "pos" : "neg" });
+              if (d.esDelta) chips.push({ txt: `${ctx.fmtPobInt(d.esDelta)} ES`, cls: d.esDelta > 0 ? "pos" : "neg" });
+              if (d.manaDelta && Math.abs(d.manaDelta) >= 15) chips.push({ txt: `${ctx.fmtPobInt(d.manaDelta)} Mana`, cls: d.manaDelta > 0 ? "pos" : "neg" });
+              if (d.manaSustainNetDelta && Math.abs(d.manaSustainNetDelta) >= 1.5) chips.push({ txt: `${d.manaSustainNetDelta >= 0 ? "+" : ""}${Number(d.manaSustainNetDelta).toFixed(1)}/s Mana`, cls: d.manaSustainNetDelta > 0 ? "pos" : "neg" });
+              if (d.fireResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.fireResDelta)}% Fire`, cls: d.fireResDelta > 0 ? "pos" : "neg" });
+              if (d.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.coldResDelta)}% Cold`, cls: d.coldResDelta > 0 ? "pos" : "neg" });
+              if (d.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lightResDelta)}% Light`, cls: d.lightResDelta > 0 ? "pos" : "neg" });
+              if (d.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.chaosResDelta)}% Chaos`, cls: d.chaosResDelta > 0 ? "pos" : "neg" });
+              if (d.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(d.spiritDelta)} Spirit`, cls: d.spiritDelta > 0 ? "pos" : "neg" });
+              if (d.spiritUnreservedDelta && d.spiritUnreservedDelta !== d.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(d.spiritUnreservedDelta)} Free Spirit`, cls: d.spiritUnreservedDelta > 0 ? "pos" : "neg" });
+              if (d.blockChanceDelta && Math.abs(d.blockChanceDelta) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.blockChanceDelta)}% Block`, cls: d.blockChanceDelta > 0 ? "pos" : "neg" });
+              if (d.armourDelta && Math.abs(d.armourDelta) >= 25) chips.push({ txt: `${ctx.fmtPobInt(d.armourDelta)} Armour`, cls: d.armourDelta > 0 ? "pos" : "neg" });
+              if (d.evasionDelta && Math.abs(d.evasionDelta) >= 25) chips.push({ txt: `${ctx.fmtPobInt(d.evasionDelta)} Evasion`, cls: d.evasionDelta > 0 ? "pos" : "neg" });
+              if (d.deflectChanceDelta && Math.abs(d.deflectChanceDelta) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.deflectChanceDelta)}% Deflect`, cls: d.deflectChanceDelta > 0 ? "pos" : "neg" });
+              if (Math.abs(d.moveSpeedDeltaPct || 0) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(d.moveSpeedDeltaPct)}% MS`, cls: d.moveSpeedDeltaPct > 0 ? "pos" : "neg" });
+              if (d.hasAttrBlocker || Math.abs(d.strDelta || 0) >= 15) { if (d.strDelta) chips.push({ txt: `${ctx.fmtPobInt(d.strDelta)} STR`, cls: d.strDelta > 0 ? "pos" : "neg" }); }
+              if (d.hasAttrBlocker || Math.abs(d.dexDelta || 0) >= 15) { if (d.dexDelta) chips.push({ txt: `${ctx.fmtPobInt(d.dexDelta)} DEX`, cls: d.dexDelta > 0 ? "pos" : "neg" }); }
+              if (d.hasAttrBlocker || Math.abs(d.intDelta || 0) >= 15) { if (d.intDelta) chips.push({ txt: `${ctx.fmtPobInt(d.intDelta)} INT`, cls: d.intDelta > 0 ? "pos" : "neg" }); }
+              if (!chips.length) {
+                chips.push(isBuffItem ? { txt: "Active on Use (Flask / Charm)", cls: "cyan" } : { txt: "0.0% Exact Delta (Identical)", cls: "" });
+              }
+            }
 
-          const warnHtml = warningsList.length
-            ? `<div class="pob-warn-box">${warningsList.map(w => `<div>${ctx.ico("warn")} ${ctx.escHtml(w)}</div>`).join("")}</div>`
-            : "";
-          const unparsedNames = Array.isArray(cmp.parsedItem && cmp.parsedItem.modLines)
-            ? cmp.parsedItem.modLines
-                .filter(m => m && m.parsed === false && m.line && !/^\s*(Grants Skill:|Allocates\b|Corrupted|Mirrored|Unidentified)/i.test(m.line))
-                .map(m => String(m.line).trim())
-                .filter(Boolean)
-            : [];
-          const unparsedDetail = unparsedNames.length
-            ? `Not simulated by PoB2: ${unparsedNames.slice(0, 2).map(s => `"${s}"`).join("; ")}${unparsedNames.length > 2 ? ` (+${unparsedNames.length - 2} more)` : ""} — verify manually`
-            : `${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually`;
-          const unparsedHtml = unparsedCnt > 0
-            ? `<div class="pob-caution-box">${ctx.ico("warn")} <span>${ctx.escHtml(unparsedDetail)}</span></div>`
-            : "";
-          const fairPotParts = [];
-          if (fc && fc.addedQuality > 0) fairPotParts.push(`+${fc.simulatedQuality}% Q`);
-          if (fc && Array.isArray(fc.addedRunes) && fc.addedRunes.length) {
-            const runeCounts = new Map();
-            fc.addedRunes.forEach(r => runeCounts.set(r, (runeCounts.get(r) || 0) + 1));
-            const compactRunes = [...runeCounts.entries()].map(([rn, c]) => (c > 1 ? `${c}× ${rn}` : rn)).join(" + ");
-            fairPotParts.push(fc.replacedPreSocketed ? `Re-socket ${compactRunes}` : compactRunes);
-          }
-          if (fc && fc.copiedAnoint) fairPotParts.push(`Anoint: ${fc.copiedAnoint}`);
-          if (fc && fc.copiedCatalyst && fc.simulatedCatalystQuality > 0) {
-            fairPotParts.push(`+${fc.simulatedCatalystQuality}% ${fc.copiedCatalyst} Catalyst`);
-          }
-          const fairPotLbl = fairPotParts.join(" + ") || "Upgraded";
-          const fairBossBit = (fc && fc.delta && fc.delta.bossDpsPct != null && Math.abs(fc.delta.bossDpsPct) >= 0.05)
-            ? ` / <b style="color:${fc.delta.bossDpsPct >= 0 ? "var(--sage-bright)" : "var(--crimson-bright)"};">${ctx.fmtPobPct(fc.delta.bossDpsPct)} Boss</b>`
-            : "";
-          const fairHtml = fc && !isAlreadyEq && !isBuffItem
-            ? `<div class="pob-fair-banner">
-                <div>
-                  <b style="color:var(--sage-bright);">Fair Potential (${ctx.escHtml(fairPotLbl)}):</b>
-                  <span class="muted">Raw ${ctx.fmtPobPct(rawDelta.clearDpsPct)} DPS → Upgraded: <b style="color:${fc.delta.clearDpsPct >= 0 ? "var(--sage-bright)" : "var(--crimson-bright)"};">${ctx.fmtPobPct(fc.delta.clearDpsPct)} DPS</b>${fairBossBit} / ${ctx.fmtPobPct(fc.delta.ehpPct)} eHP</span>
-                </div>
-                <button id="toggleInspFairBtn" type="button" class="btn btn-sm ${pobInspectorUseFair ? "btn-green" : ""}">${pobInspectorUseFair ? "View Raw" : "View Potential"}</button>
-              </div>`
-            : "";
+            const unparsedCnt = Math.max(Number(d.unparsedModCount || 0), Number((cmp.parsedItem && cmp.parsedItem.unparsedModCount) || 0));
 
-          const swHtml = !isAlreadyEq && slots.length > 1
-            ? `<div class="pob-slot-switch">${slots.map((s, idx) => `<button type="button" class="btn btn-sm ${idx === pobInspectorSlotIdx ? "btn-brass" : "btn-ghost"}" data-insp-slot-idx="${idx}">${ctx.escHtml(s.slotName)}</button>`).join("")}</div>`
-            : "";
-          if (swHtml || warnHtml || unparsedHtml || fairHtml || chips.length) {
-            pobDeltaHtml = `
-              ${swHtml}
-              ${warnHtml}
-              ${unparsedHtml}
-              ${fairHtml}
-              ${chips.length ? `<div class="pob-delta-grid">${chips.map(c => `<span class="pob-delta-chip ${c.cls}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
-            `;
+            const warnHtml = (!isSlotAlreadyEq && warningsList.length)
+              ? `<div class="pob-warn-box">${warningsList.map(w => `<div>${ctx.ico("warn")} ${ctx.escHtml(w)}</div>`).join("")}</div>`
+              : "";
+            const unparsedNames = Array.isArray(cmp.parsedItem && cmp.parsedItem.modLines)
+              ? cmp.parsedItem.modLines
+                  .filter(m => m && m.parsed === false && m.line && !/^\s*(Grants Skill:|Allocates\b|Corrupted|Mirrored|Unidentified)/i.test(m.line))
+                  .map(m => String(m.line).trim())
+                  .filter(Boolean)
+              : [];
+            const unparsedDetail = unparsedNames.length
+              ? `Not simulated by PoB2: ${unparsedNames.slice(0, 2).map(s => `"${s}"`).join("; ")}${unparsedNames.length > 2 ? ` (+${unparsedNames.length - 2} more)` : ""} — verify manually`
+              : `${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually`;
+            const unparsedHtml = unparsedCnt > 0
+              ? `<div class="pob-caution-box">${ctx.ico("warn")} <span>${ctx.escHtml(unparsedDetail)}</span></div>`
+              : "";
+            const fairPotLbl = formatFairSummary(fc) || "Upgraded";
+            const rawBossBit = (rawDelta && rawDelta.bossDpsPct != null && Math.abs(rawDelta.bossDpsPct) >= 0.05)
+              ? ` / ${ctx.fmtPobPct(rawDelta.bossDpsPct)} Boss`
+              : "";
+            const rawEhpBit = (rawDelta && rawDelta.ehpPct != null)
+              ? ` / ${ctx.fmtPobPct(rawDelta.ehpPct)} eHP`
+              : "";
+            const fairBossBit = (fc && fc.delta && fc.delta.bossDpsPct != null && Math.abs(fc.delta.bossDpsPct) >= 0.05)
+              ? ` / <b style="color:${fc.delta.bossDpsPct >= 0 ? "var(--sage-bright)" : "var(--crimson-bright)"};">${ctx.fmtPobPct(fc.delta.bossDpsPct)} Boss</b>`
+              : "";
+            const fairHtml = fc && !isSlotAlreadyEq && !isBuffItem
+              ? `<div class="pob-fair-banner">
+                  <div>
+                    <b style="color:var(--sage-bright);">Fair Potential (${ctx.escHtml(fairPotLbl)}):</b>
+                    <span class="muted">Raw ${ctx.fmtPobPct(rawDelta.clearDpsPct)} DPS${rawBossBit}${rawEhpBit} → Upgraded: <b style="color:${fc.delta.clearDpsPct >= 0 ? "var(--sage-bright)" : "var(--crimson-bright)"};">${ctx.fmtPobPct(fc.delta.clearDpsPct)} DPS</b>${fairBossBit} / ${ctx.fmtPobPct(fc.delta.ehpPct)} eHP</span>
+                  </div>
+                  <button id="toggleInspFairBtn" type="button" class="btn btn-sm ${pobInspectorUseFair ? "btn-green" : ""}">${pobInspectorUseFair ? "View Raw" : "View Potential"}</button>
+                </div>`
+              : "";
+
+            const swHtml = !isAlreadyEq && slots.length > 1
+              ? `<div class="pob-slot-switch">${slots.map((s, idx) => `<button type="button" class="btn btn-sm ${idx === pobInspectorSlotIdx ? "btn-brass" : "btn-ghost"}" data-insp-slot-idx="${idx}">${ctx.escHtml(s.slotName)}</button>`).join("")}</div>`
+              : "";
+            if (swHtml || warnHtml || unparsedHtml || fairHtml || chips.length) {
+              pobDeltaHtml = `
+                ${swHtml}
+                ${warnHtml}
+                ${unparsedHtml}
+                ${fairHtml}
+                ${chips.length ? `<div class="pob-delta-grid">${chips.map(c => `<span class="pob-delta-chip ${c.cls}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+              `;
+            }
           }
         }
       }
 
+      if (isUnidentified) {
+        displayedHeadline = "UNIDENTIFIED — Identify in-game before comparing";
+        displayedVerdictColor = "#f5b942";
+        displayedBlockedPill = `<span class="pill pill-amber pill-xs" style="margin-left:6px;vertical-align:middle;">UNIDENTIFIED</span>`;
+        const unidChips = [];
+        const uIlvl = Number(item.ilvl || (cmp && cmp.parsedItem && cmp.parsedItem.itemLevel) || 0);
+        const uSocks = Number(item.socketCount || (cmp && cmp.parsedItem && cmp.parsedItem.sockets) || 0);
+        const uTierM = String(item.raw || "").match(/Unidentified\s+Item\s+Tier:\s*(\d+)/i);
+        if (uIlvl > 0) unidChips.push({ txt: `iLvl ${uIlvl}`, cls: "" });
+        if (uSocks > 0) unidChips.push({ txt: `${uSocks} Socket${uSocks === 1 ? "" : "s"}`, cls: "" });
+        if (uTierM) unidChips.push({ txt: `Tier ${uTierM[1]} Drop`, cls: "warn" });
+        pobDeltaHtml = `
+          <div class="pob-caution-box">${ctx.ico("warn")} <span>Identify in-game with a Scroll of Wisdom or The Hooded One before comparing stats.</span></div>
+          ${unidChips.length ? `<div class="pob-delta-grid">${unidChips.map(c => `<span class="pob-delta-chip ${c.cls}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+        `;
+      }
+
       const getTargetBlockInfo = (targetKey) => {
         const pobSlotName = ctx.toPobSlotName(targetKey);
-        let slotDelta = null;
-        if (activeDeltaObj && activeDeltaObj.slotName === pobSlotName) {
-          slotDelta = activeDeltaObj;
-        } else if (activeDeltaSlots.length) {
-          slotDelta = activeDeltaSlots.find(s => s && s.slotName === pobSlotName) || null;
+        let rawSlotDelta = null;
+        if (activeDeltaSlots.length) {
+          const wantNorm = normalizePobSlotKeyForMatch(pobSlotName);
+          rawSlotDelta = activeDeltaSlots.find(s => s && normalizePobSlotKeyForMatch(s.slotName) === wantNorm) || null;
         }
-        if (slotDelta) {
-          const blocked = String(slotDelta.verdict || "").toUpperCase() === "BLOCKED";
+        if (rawSlotDelta) {
+          const blocked = isDeltaBlocked(rawSlotDelta);
           if (!blocked) return { blocked: false, reason: "" };
-          const w = buildDeltaWarnings(slotDelta);
+          const w = buildDeltaWarnings(rawSlotDelta);
           return { blocked: true, reason: w.join(" · ") || "Equip blocked — check requirements or build warnings" };
         }
         return {
@@ -2757,44 +2944,67 @@
       const renderEqBtn = (targetKey, label, isPrimary = false, equipPrefix = true) => {
         const blk = getTargetBlockInfo(targetKey);
         if (blk.blocked) {
-          return `<button class="btn btn-sm btn-red eq-target-btn" data-eq-target="${ctx.escHtml(targetKey)}" type="button" disabled style="opacity:0.78;" title="${ctx.escHtml(blk.reason)}">BLOCKED — ${ctx.escHtml(label)}</button>`;
+          return `<button class="btn btn-sm btn-red eq-target-btn" data-eq-target="${ctx.escHtml(targetKey)}" type="button" disabled style="opacity:0.78;" title="${ctx.escHtml(blk.reason)}">NEEDS RUNES/REQ — ${ctx.escHtml(label)}</button>`;
         }
         return `<button class="btn btn-sm ${isPrimary ? "btn-green " : ""}eq-target-btn" data-eq-target="${ctx.escHtml(targetKey)}" type="button">${equipPrefix ? "Equip " : ""}${ctx.escHtml(label)}</button>`;
       };
 
+      const activePobSlotName = String((activeDeltaObj && activeDeltaObj.slotName) || "");
+      const activePobSlotNorm = normalizePobSlotKeyForMatch(activePobSlotName);
+      const isPrimaryEquipTarget = (targetKey, fallbackPrimary = false) => {
+        if (activePobSlotNorm) {
+          return normalizePobSlotKeyForMatch(ctx.toPobSlotName(targetKey)) === activePobSlotNorm;
+        }
+        return fallbackPrimary;
+      };
+      const isSwapActive = /\bSwap$/i.test(activePobSlotName);
+
       let eqBtns = "";
-      if (!isAlreadyEq) {
+      if (isUnidentified) {
+        eqBtns = "";
+      } else if (!isSlotAlreadyEq) {
         if (item.slot === "Ring") {
-          eqBtns = `${renderEqBtn("Ring1", "Ring 1", true)} ${renderEqBtn("Ring2", "Ring 2", false)}${hasRing3 ? ` ${renderEqBtn("Ring3", "Ring 3", false)}` : ""}`;
+          eqBtns = `${renderEqBtn("Ring1", "Ring 1", isPrimaryEquipTarget("Ring1", true))} ${renderEqBtn("Ring2", "Ring 2", isPrimaryEquipTarget("Ring2", false))}${hasRing3 ? ` ${renderEqBtn("Ring3", "Ring 3", isPrimaryEquipTarget("Ring3", false))}` : ""}`;
         } else if (item.slot === "OneHandWeapon") {
-          eqBtns = `${renderEqBtn("Weapon", "Main Hand", true)}${cmpAllowsOffhand ? ` ${renderEqBtn("Weapon2", "Offhand", false)}` : ""}`;
+          eqBtns = `${renderEqBtn("Weapon", "Main Hand", isPrimaryEquipTarget("Weapon", true))}${cmpAllowsOffhand ? ` ${renderEqBtn("Weapon2", "Offhand", isPrimaryEquipTarget("Weapon2", false))}` : ""}`;
         } else if (item.slot === "Weapon" && cmpAllowsOffhand) {
-          eqBtns = `${renderEqBtn("Weapon", "Main Hand", true)} ${renderEqBtn("Weapon2", "Offhand", false)}`;
+          eqBtns = `${renderEqBtn("Weapon", "Main Hand", isPrimaryEquipTarget("Weapon", true))} ${renderEqBtn("Weapon2", "Offhand", isPrimaryEquipTarget("Weapon2", false))}`;
         } else if (item.isCarvedGem) {
           eqBtns = `<button id="syncInspGemBtn" class="btn btn-sm btn-green" type="button">Sync to PoB2 Skills</button>`;
         } else if (item.slot === "Flask") {
-          eqBtns = `${renderEqBtn("Flask1", "Flask 1", true)} ${renderEqBtn("Flask2", "Flask 2", false)}`;
+          eqBtns = `${renderEqBtn("Flask1", "Flask 1", isPrimaryEquipTarget("Flask1", true))} ${renderEqBtn("Flask2", "Flask 2", isPrimaryEquipTarget("Flask2", false))}`;
         } else if (item.slot === "Charm" || item.slot === "Charms") {
-          eqBtns = allCharmSlotKeys.map((ck, ci) => renderEqBtn(ck, `Charm ${ci + 1}`, ci === 0, false)).join(" ");
+          eqBtns = allCharmSlotKeys.map((ck, ci) => renderEqBtn(ck, `Charm ${ci + 1}`, isPrimaryEquipTarget(ck, ci === 0), false)).join(" ");
         } else if (item.slot === "Jewel") {
           if (jewelSlotKeys.length > 0 && jewelSlotKeys.length <= 3) {
-            eqBtns = jewelSlotKeys.map((jk, ji) => renderEqBtn(jk, `Jewel ${ji + 1}`, ji === 0)).join(" ");
+            eqBtns = jewelSlotKeys.map((jk, ji) => renderEqBtn(jk, `Jewel ${ji + 1}`, isPrimaryEquipTarget(jk, ji === 0))).join(" ");
           } else if (jewelSlotKeys.length > 3) {
-            const jBtnHtml = activeDeltaIsBlocked
-              ? `<button id="equipJewelSelBtn" class="btn btn-sm btn-red" type="button" disabled style="opacity:0.78;" title="${ctx.escHtml(activeBlockedReason || "Equip blocked — check requirements or build warnings")}">BLOCKED — Jewel</button>`
+            const initJewelKey = jewelSlotKeys.find(jk => normalizePobSlotKeyForMatch(ctx.toPobSlotName(jk)) === activePobSlotNorm) || jewelSlotKeys[0];
+            const initJBlk = getTargetBlockInfo(initJewelKey);
+            const jBtnHtml = initJBlk.blocked
+              ? `<button id="equipJewelSelBtn" class="btn btn-sm btn-red" type="button" disabled style="opacity:0.78;" title="${ctx.escHtml(initJBlk.reason)}">NEEDS RUNES/REQ — Jewel</button>`
               : `<button id="equipJewelSelBtn" class="btn btn-sm btn-green" type="button">Equip Jewel</button>`;
-            eqBtns = `<select id="jewelTargetSel" class="pob-cfg-select" aria-label="Choose jewel socket">${jewelSlotKeys.map((jk, ji) => `<option value="${ctx.escHtml(jk)}">Jewel ${ji + 1}</option>`).join("")}</select> ${jBtnHtml}`;
+            eqBtns = `<select id="jewelTargetSel" class="pob-cfg-select" aria-label="Choose jewel socket">${jewelSlotKeys.map((jk, ji) => `<option value="${ctx.escHtml(jk)}" ${jk === initJewelKey ? "selected" : ""}>Jewel ${ji + 1}</option>`).join("")}</select> ${jBtnHtml}`;
           } else {
             eqBtns = `<span class="dim" style="font-size:11px;">Allocate a Jewel Socket on your Passive Tree to equip</span>`;
           }
+        } else if (item.slot === "Arm 1" || item.slot === "Leg 1" || item.slot === "Prospero's Coin 1") {
+          const pairSlots = activeDeltaSlots.length > 1
+            ? activeDeltaSlots.map(s => s && s.slotName).filter(Boolean)
+            : [item.slot];
+          eqBtns = pairSlots.map((sn, si) => renderEqBtn(sn, sn, isPrimaryEquipTarget(sn, si === 0))).join(" ");
         } else if (item.slot) {
           const lbl = (slotMeta[item.slot] && slotMeta[item.slot].label) || item.slot;
-          eqBtns = renderEqBtn(item.slot, lbl, true);
+          eqBtns = renderEqBtn(item.slot, lbl, isPrimaryEquipTarget(item.slot, true));
+        }
+        if (isSwapActive && item.slot !== activePobSlotName && !item.isCarvedGem) {
+          eqBtns = `${eqBtns ? `${eqBtns} ` : ""}${renderEqBtn(activePobSlotName, activePobSlotName, true)}`;
         }
       } else {
-        eqBtns = `<span class="pill ${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !ctx.state.equippedGear[matchedEqEntry[0]] ? "pill-blue" : "pill-green"} pill-xs">${matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !ctx.state.equippedGear[matchedEqEntry[0]] ? "PoB2 Build" : "Equipped"}</span>`;
+        const isFromPobImport = Boolean(matchedEqEntry && matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !ctx.state.equippedGear[matchedEqEntry[0]]);
+        eqBtns = `<span class="pill ${isFromPobImport ? "pill-blue" : "pill-green"} pill-xs">${isFromPobImport ? "PoB2 Build" : "Equipped"}</span>`;
       }
-      if (item.isShadowLoot) {
+      if (!isUnidentified && item.isShadowLoot) {
         eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
       }
 
@@ -2867,7 +3077,9 @@
             const mn = pobInspectorRangeMode === "exact" ? m.minExact : (m.minRelaxed != null ? m.minRelaxed : m.minExact);
             return { min: mn, max: null, lbl: mn != null ? `≥${mn}` : "" };
           };
-          const eqBoundFor = (d) => pobInspectorRangeMode === "any" ? null : (pobInspectorRangeMode === "exact" ? d.minExact : d.minRelaxed);
+          const eqBoundFor = (d) => pobInspectorRangeMode === "exact"
+            ? (d.minExact != null ? d.minExact : d.minRelaxed)
+            : (d.minRelaxed != null ? d.minRelaxed : d.minExact);
           const isUnique = rarLow === "unique" || rarLow === "relic";
 
           const eqPillsHtml = eqDefaults.length ? `
@@ -3035,7 +3247,9 @@
         box.querySelectorAll(".eq-filter-chk:checked").forEach(cb => {
           const ed = eqDefaults[Number(cb.dataset.eqidx)];
           if (!ed) return;
-          const mn = pobInspectorRangeMode === "any" ? null : (pobInspectorRangeMode === "exact" ? ed.minExact : ed.minRelaxed);
+          const mn = pobInspectorRangeMode === "exact"
+            ? (ed.minExact != null ? ed.minExact : ed.minRelaxed)
+            : (ed.minRelaxed != null ? ed.minRelaxed : ed.minExact);
           if (mn != null) {
             equipmentFilters[ed.key] = { min: mn };
             eqAny = true;
@@ -3082,7 +3296,9 @@
       box.querySelectorAll("[data-insp-slot-idx]").forEach(b => {
         b.onclick = () => {
           pobInspectorSlotIdx = Number(b.dataset.inspSlotIdx);
-          pobInspectorUseFair = false;
+          const nextRaw = activeDeltaSlots[pobInspectorSlotIdx] || null;
+          const nextFc = resolveFairCompareForSlot(cmp, nextRaw && nextRaw.slotName);
+          pobInspectorUseFair = shouldAutoEnableFairView(nextRaw, nextFc, cmp && cmp.parsedItem, cmp);
           renderGear();
         };
       });
@@ -3150,7 +3366,19 @@
       box.querySelectorAll(".eq-target-btn").forEach(b => {
         b.onclick = () => { if (!b.disabled) equipToSlot(item, b.dataset.eqTarget); };
       });
+      const jewelTargetSel = document.getElementById("jewelTargetSel");
       const eqJewelSelBtn = document.getElementById("equipJewelSelBtn");
+      if (jewelTargetSel && eqJewelSelBtn) {
+        jewelTargetSel.onchange = () => {
+          const blk = getTargetBlockInfo(jewelTargetSel.value);
+          eqJewelSelBtn.disabled = !!blk.blocked;
+          eqJewelSelBtn.classList.toggle("btn-red", !!blk.blocked);
+          eqJewelSelBtn.classList.toggle("btn-green", !blk.blocked);
+          eqJewelSelBtn.style.opacity = blk.blocked ? "0.78" : "";
+          eqJewelSelBtn.textContent = blk.blocked ? "NEEDS RUNES/REQ — Jewel" : "Equip Jewel";
+          eqJewelSelBtn.title = blk.blocked ? blk.reason : "";
+        };
+      }
       if (eqJewelSelBtn) {
         eqJewelSelBtn.onclick = () => {
           if (eqJewelSelBtn.disabled) return;
@@ -3171,11 +3399,27 @@
     // EQUIP, PRICE CHECK, POB2 COMPARE, EVALUATE & AUTO-SCAN LOADOUT
     // -------------------------------------------------------------------------
     function equipToSlot(item, slotKey, silent = false) {
+      slotKey = (ctx.UI_SLOT_FROM_POB && ctx.UI_SLOT_FROM_POB[slotKey]) || slotKey;
       // Strip pre-equip comparison deltas/headline before storing on paperdoll slot
       const stored = { ...item, pobCompare: null, pobMatchedMods: null, pobPseudoMods: null, pobEquipmentDefaults: null, headline: "", detail: "" };
       delete stored._equippedSlotKey;
+      delete stored._targetSlotName;
       ctx.state.equippedGear[slotKey] = stored;
       if (slotKey === "Weapon") ctx.state.equippedXbow = stored;
+      const slotMetaEntry = (ctx.GEAR_SLOTS || []).find(s => s.key === slotKey);
+      const slotLabel = (slotMetaEntry && slotMetaEntry.label) || ctx.toPobSlotName(slotKey) || slotKey;
+      if (ctx.state.lastEvaluated && stored.raw && ctx.state.lastEvaluated.raw === stored.raw) {
+        ctx.state.lastEvaluated = {
+          ...stored,
+          _equippedSlotKey: slotKey,
+          headline: `Equipped ${slotLabel}`,
+          verdictColor: "var(--gold-bright)"
+        };
+        selectedPaperdollSlot = slotKey;
+        pobInspectorSlotIdx = 0;
+        pobInspectorUseFair = false;
+        ctx.resetCraftLabCache(true);
+      }
       ctx.saveState();
       if (!silent) {
         if (ctx.isLocalBridge && stored.raw) {
@@ -3193,7 +3437,7 @@
         ctx.renderOverview();
         ctx.syncHud();
         ctx.schedulePobResync(180);
-        ctx.showToast(`Equipped ${item.name} → ${slotKey}`);
+        ctx.showToast(`Equipped ${item.name} → ${slotLabel}`);
       }
     }
 
@@ -3220,6 +3464,7 @@
 
     async function fetchPobCompareAsync(item, notifyToast = true, slotNameOverride = null) {
       if (!ctx.isLocalBridge || !item || !item.raw) return;
+      const reqSeq = ++pobCompareSeq;
       const reqSlotName = slotNameOverride ? (ctx.toPobSlotName(slotNameOverride) || String(slotNameOverride).trim()) : null;
       try {
         const res = await (await ctx.apiFetch("/api/calc/compare", {
@@ -3227,12 +3472,15 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(reqSlotName ? { rawText: item.raw, slotName: reqSlotName } : { rawText: item.raw })
         })).json();
+        if (reqSeq !== pobCompareSeq) return;
         // Accept structured responses with parsedItem even when cmp.error is set (e.g. Shield vs 2H Crossbow or Jewel)
         if (!res || res.booting) return;
         if (!res.ok && !(res.compare && res.compare.parsedItem)) {
-          if (ctx.state.lastEvaluated && ctx.state.lastEvaluated.raw === item.raw && res.error) {
+          if (ctx.state.lastEvaluated && ctx.state.lastEvaluated.raw === item.raw) {
+            const errMsg = res.error || (res.compare && res.compare.error) || "Could not compare item in PoB2";
             ctx.state.lastEvaluated.headline = `${item.displayName}`;
-            ctx.state.lastEvaluated.advisorNote = res.error;
+            ctx.state.lastEvaluated.advisorNote = errMsg;
+            ctx.state.lastEvaluated.detail = errMsg;
             ctx.state.lastEvaluated.verdictColor = "#f5b942";
             renderGear();
           }
@@ -3251,76 +3499,88 @@
 
         const best = cmp.best;
         // Align active slot tab to explicit reqSlotName (e.g. Compare Target Ring 2 / Jewel) or cmp.best.slotName
-        if (!item._equippedSlotKey && Array.isArray(cmp.allSlots) && cmp.allSlots.length) {
+        if (Array.isArray(cmp.allSlots) && cmp.allSlots.length) {
           let targetIdx = -1;
           if (reqSlotName) {
             const wantNorm = normalizePobSlotKeyForMatch(reqSlotName);
             targetIdx = cmp.allSlots.findIndex(s => s && normalizePobSlotKeyForMatch(s.slotName) === wantNorm);
           }
-          if (targetIdx < 0 && best) {
+          if (targetIdx < 0 && !item._equippedSlotKey && cmp.alreadyEquippedSlot) {
+            const eqNorm = normalizePobSlotKeyForMatch(cmp.alreadyEquippedSlot);
+            targetIdx = cmp.allSlots.findIndex(s => s && normalizePobSlotKeyForMatch(s.slotName) === eqNorm);
+          }
+          if (targetIdx < 0 && !item._equippedSlotKey && best) {
             targetIdx = cmp.allSlots.findIndex(s => s && s.slotName === best.slotName);
           }
           if (targetIdx >= 0) pobInspectorSlotIdx = targetIdx;
+          else if (pobInspectorSlotIdx >= cmp.allSlots.length) pobInspectorSlotIdx = 0;
         }
-        if (best && !item._equippedSlotKey) {
-          const fc = resolveFairCompareForSlot(cmp, best.slotName);
-          const fairIsWeapon = /^Weapon/i.test((fc && fc.slotName) || "");
-          const promoteFair = Boolean(
-            fc &&
-            /UPGRADE/i.test(fc.delta.verdict || "") &&
-            (fc.delta.compositeScore || 0) >= 0 &&
-            (!fairIsWeapon || (fc.delta.clearDpsPct || 0) >= 0) && (
-              !/UPGRADE/i.test(best.verdict || "") ||
-              (fc.delta.clearDpsPct - (best.clearDpsPct || 0)) >= 5 ||
-              (fc.delta.ehpPct - (best.ehpPct || 0)) >= 5
-            )
+        const activeSlot = (Array.isArray(cmp.allSlots) && cmp.allSlots[pobInspectorSlotIdx]) || best;
+        if (activeSlot && !item._equippedSlotKey) {
+          const isUnidResp = String(activeSlot.verdict || "").toUpperCase() === "UNIDENTIFIED"
+            || Boolean(cmp.parsedItem && cmp.parsedItem.unidentified)
+            || Boolean(item.unidentified);
+          const isSelfEquippedResp = Boolean(
+            cmp.alreadyEquippedSlot &&
+            normalizePobSlotKeyForMatch(cmp.alreadyEquippedSlot) === normalizePobSlotKeyForMatch(activeSlot.slotName)
           );
-          pobInspectorUseFair = promoteFair;
-          const shown = promoteFair ? fc.delta : best;
-          const shownVerdictUp = String(shown.verdict || "").toUpperCase();
-          const shownIsBlocked = shownVerdictUp === "BLOCKED";
-          const shownIsDowngrade = shownVerdictUp === "DOWNGRADE";
-          const shownIsBuff = Boolean(shown.isBuffItem) || shownVerdictUp === "ACTIVE_BUFF" || shownVerdictUp === "UTILITY";
-          const preserveBuffHint = !shownIsBlocked && !shownIsDowngrade && shownIsBuff && /flask|charm/i.test(item.itemClass || "") && ctx.state.lastEvaluated.headline && !/calculating pob2|sidegrade|blocked|downgrade/i.test(ctx.state.lastEvaluated.headline);
-          if (!preserveBuffHint) {
-            const potParts = [];
-            if (promoteFair && fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}% Q`);
-            if (promoteFair && Array.isArray(fc.addedRunes) && fc.addedRunes.length) potParts.push(`${fc.simulatedSockets}× Runes`);
-            const vLbl = shownIsBlocked
-              ? "BLOCKED"
-              : (shownIsDowngrade
-                ? "DOWNGRADE"
-                : (shownIsBuff
-                  ? (shownVerdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF")
-                  : ((promoteFair && !/UPGRADE/i.test(best.verdict || ""))
-                    ? "POTENTIAL UPGRADE"
-                    : String(shown.verdict || "INSPECTED").replace(/_/g, " "))));
-            const bits = [];
-            if (!shownIsBlocked) {
-              if (Math.abs(shown.clearDpsPct || 0) >= 0.05) bits.push(`${ctx.fmtPobPct(shown.clearDpsPct)} DPS`);
-              if (Math.abs(shown.ehpPct || 0) >= 0.05) bits.push(`${ctx.fmtPobPct(shown.ehpPct)} eHP`);
+          if (isUnidResp) {
+            ctx.state.lastEvaluated.headline = "UNIDENTIFIED — Identify in-game before comparing";
+            ctx.state.lastEvaluated.detail = "Identify in-game before comparing stats.";
+            ctx.state.lastEvaluated.advisorNote = "Identify in-game before comparing stats.";
+            ctx.state.lastEvaluated.verdictColor = "#f5b942";
+            pobInspectorUseFair = false;
+            if (notifyToast) ctx.showToast(ctx.state.lastEvaluated.headline);
+          } else if (isSelfEquippedResp) {
+            ctx.state.lastEvaluated.headline = `Equipped ${activeSlot.slotName}`;
+            ctx.state.lastEvaluated.detail = `${item.displayName} (Currently Equipped)`;
+            ctx.state.lastEvaluated.verdictColor = "var(--gold-bright)";
+            pobInspectorUseFair = false;
+          } else {
+            const fc = resolveFairCompareForSlot(cmp, activeSlot.slotName);
+            const promoteFair = shouldAutoEnableFairView(activeSlot, fc, cmp.parsedItem, cmp);
+            pobInspectorUseFair = promoteFair;
+            const shown = promoteFair ? fc.delta : activeSlot;
+            const shownVerdictUp = String(shown.verdict || "").toUpperCase();
+            const shownIsBlocked = shownVerdictUp === "BLOCKED"
+              || Boolean(shown.hasLevelBlocker || shown.hasAttrBlocker || shown.hasSpiritBlocker || shown.hasManaBlocker || shown.disablesMainSkill);
+            const shownIsDowngrade = shownVerdictUp === "DOWNGRADE";
+            const shownIsBuff = Boolean(shown.isBuffItem) || shownVerdictUp === "ACTIVE_BUFF" || shownVerdictUp === "UTILITY";
+            const preserveBuffHint = !shownIsBlocked && !shownIsDowngrade && shownIsBuff && /flask|charm/i.test(item.itemClass || "") && ctx.state.lastEvaluated.headline && !/calculating pob2|sidegrade|blocked|cannot equip|downgrade/i.test(ctx.state.lastEvaluated.headline);
+            if (!preserveBuffHint) {
+              const fairSummary = promoteFair ? formatFairSummary(fc) : "";
+              const vLbl = shownIsBlocked
+                ? "Cannot Equip"
+                : (shownIsDowngrade
+                  ? "DOWNGRADE"
+                  : (shownIsBuff
+                    ? (shownVerdictUp === "UTILITY" ? "UTILITY" : "ACTIVE BUFF")
+                    : ((promoteFair && !/UPGRADE/i.test(activeSlot.verdict || ""))
+                      ? "POTENTIAL UPGRADE"
+                      : String(shown.verdict || "INSPECTED").replace(/_/g, " "))));
+              const bits = shownIsBlocked ? [] : formatDeltaHeadlineBits(shown);
+              ctx.state.lastEvaluated.headline = `${vLbl}${bits.length ? ` · ${bits.join(" · ")}` : ""}${fairSummary ? ` (${fairSummary})` : ""} → ${shown.slotName}`;
+              ctx.state.lastEvaluated.verdictColor = shownIsBlocked
+                ? "#f87171"
+                : ctx.pobVerdictColor(!shownIsDowngrade && shownIsBuff && shownVerdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : shown.verdict);
             }
-            ctx.state.lastEvaluated.headline = `${vLbl}${bits.length ? ` · ${bits.join(" · ")}` : ""}${potParts.length ? ` (${potParts.join(" + ")})` : ""} → ${shown.slotName}`;
-            ctx.state.lastEvaluated.verdictColor = shownIsBlocked
-              ? "#f87171"
-              : ctx.pobVerdictColor(!shownIsDowngrade && shownIsBuff && shownVerdictUp === "SIDEGRADE" ? "ACTIVE_BUFF" : shown.verdict);
+            const detBits = [];
+            if (promoteFair) detBits.push(`Raw ${ctx.fmtPobPct(activeSlot.clearDpsPct)} DPS`);
+            if (shown.bossDpsPct != null && Math.abs(shown.bossDpsPct) >= 0.1) detBits.push(`Boss ${ctx.fmtPobPct(shown.bossDpsPct)}`);
+            if (Math.abs(shown.worstMaxHitDelta || 0) >= 1) detBits.push(`${shown.newWorstMaxHitType} Max Hit ${ctx.fmtPobInt(shown.worstMaxHitDelta)}`);
+            if (shown.coldResDelta) detBits.push(`Cold ${ctx.fmtPobInt(shown.coldResDelta)}%`);
+            if (shown.fireResDelta) detBits.push(`Fire ${ctx.fmtPobInt(shown.fireResDelta)}%`);
+            if (shown.lightResDelta) detBits.push(`Light ${ctx.fmtPobInt(shown.lightResDelta)}%`);
+            if (shown.lifeDelta) detBits.push(`Life ${ctx.fmtPobInt(shown.lifeDelta)}`);
+            if (shown.spiritDelta) detBits.push(`Spirit ${ctx.fmtPobInt(shown.spiritDelta)}`);
+            if (shown.manaDelta && Math.abs(shown.manaDelta) >= 20) detBits.push(`Mana ${ctx.fmtPobInt(shown.manaDelta)}`);
+            if (shown.blockChanceDelta && Math.abs(shown.blockChanceDelta) >= 0.5) detBits.push(`Block ${ctx.fmtPobInt(shown.blockChanceDelta)}%`);
+            if (!preserveBuffHint) {
+              ctx.state.lastEvaluated.detail = detBits.length ? detBits.join(" · ") : `${item.displayName} (vs ${shown.equippedName})`;
+            }
+            if (notifyToast) ctx.showToast(ctx.state.lastEvaluated.headline);
           }
-          const detBits = [];
-          if (promoteFair) detBits.push(`Raw ${ctx.fmtPobPct(best.clearDpsPct)} DPS`);
-          if (shown.bossDpsPct != null && Math.abs(shown.bossDpsPct) >= 0.1) detBits.push(`Boss ${ctx.fmtPobPct(shown.bossDpsPct)}`);
-          if (Math.abs(shown.worstMaxHitDelta || 0) >= 1) detBits.push(`${shown.newWorstMaxHitType} Max Hit ${ctx.fmtPobInt(shown.worstMaxHitDelta)}`);
-          if (shown.coldResDelta) detBits.push(`Cold ${ctx.fmtPobInt(shown.coldResDelta)}%`);
-          if (shown.fireResDelta) detBits.push(`Fire ${ctx.fmtPobInt(shown.fireResDelta)}%`);
-          if (shown.lightResDelta) detBits.push(`Light ${ctx.fmtPobInt(shown.lightResDelta)}%`);
-          if (shown.lifeDelta) detBits.push(`Life ${ctx.fmtPobInt(shown.lifeDelta)}`);
-          if (shown.spiritDelta) detBits.push(`Spirit ${ctx.fmtPobInt(shown.spiritDelta)}`);
-          if (shown.manaDelta && Math.abs(shown.manaDelta) >= 20) detBits.push(`Mana ${ctx.fmtPobInt(shown.manaDelta)}`);
-          if (shown.blockChanceDelta && Math.abs(shown.blockChanceDelta) >= 0.5) detBits.push(`Block ${ctx.fmtPobInt(shown.blockChanceDelta)}%`);
-          if (!preserveBuffHint) {
-            ctx.state.lastEvaluated.detail = detBits.length ? detBits.join(" · ") : `${item.displayName} (vs ${shown.equippedName})`;
-          }
-          if (notifyToast) ctx.showToast(ctx.state.lastEvaluated.headline);
-        } else if (!best && cmp.error && !item._equippedSlotKey) {
+        } else if (!activeSlot && cmp.error && !item._equippedSlotKey) {
           ctx.state.lastEvaluated.headline = `Cannot Equip · ${item.displayName}`;
           ctx.state.lastEvaluated.advisorNote = cmp.error;
           ctx.state.lastEvaluated.detail = cmp.error;
@@ -3331,7 +3591,16 @@
         renderGear();
         fetchPriceHistory(true);
         ctx.syncHud();
-      } catch (_) {}
+      } catch (err) {
+        if (reqSeq === pobCompareSeq && ctx.state.lastEvaluated && ctx.state.lastEvaluated.raw === item.raw && /Calculating PoB2 delta/i.test(ctx.state.lastEvaluated.headline || "")) {
+          const errMsg = (err && err.message) ? `PoB2 compare error: ${err.message}` : "Could not compare item in PoB2";
+          ctx.state.lastEvaluated.headline = `${item.displayName}`;
+          ctx.state.lastEvaluated.advisorNote = errMsg;
+          ctx.state.lastEvaluated.detail = errMsg;
+          ctx.state.lastEvaluated.verdictColor = "#f5b942";
+          renderGear();
+        }
+      }
     }
 
     function evaluateItemText(raw, targetSlotName = null) {
@@ -3341,7 +3610,10 @@
     function evaluateItem(raw, fromClip = false, targetSlotName = null) {
       const item = ctx.parsePoE2Item(raw);
       if (!item) return;
+      selectedPaperdollSlot = null;
       pobInspectorSlotIdx = 0;
+      if (targetSlotName) item._targetSlotName = ctx.toPobSlotName(targetSlotName) || String(targetSlotName).trim();
+      ctx.resetCraftLabCache(true);
       ctx.state.lastEvaluated = item;
       ctx.lastItemAlertUntil = Date.now() + 9500;
       let headline = item.displayName, detail = "", color = "#38bdf8";
@@ -3491,6 +3763,14 @@
             if (fromClip) ctx.showToast(ctx.state.lastEvaluated.headline);
           }).catch(() => {});
         }
+      }
+      // 2b. Unidentified Items (never compare hidden mods as 0.0% Sidegrade or run Flask hints)
+      else if (item.unidentified) {
+        isNonEquippableSpecial = true;
+        headline = "UNIDENTIFIED — Identify in-game before comparing";
+        detail = "Identify in-game before comparing stats.";
+        item.advisorNote = detail;
+        color = "#f5b942";
       }
       // 3. Flask & Charm Roll Hints (zero ilvl penalties)
       else if (/life flask|mana flask|charm/i.test(icLow)) {
@@ -3681,13 +3961,17 @@
         if (handoffTs <= lastCraftHandoffTs) return;
         lastCraftHandoffTs = handoffTs;
       }
+      let handoffItem = null;
+      const cleanSlot = slotName ? (ctx.toPobSlotName(slotName) || String(slotName).trim()) : null;
       if (rawText && typeof rawText === "string" && rawText.trim()) {
         const parsed = ctx.parsePoE2Item(rawText);
         if (parsed) {
-          if (slotName) parsed._equippedSlotKey = ctx.UI_SLOT_FROM_POB[slotName] || slotName;
+          if (cleanSlot) parsed._targetSlotName = cleanSlot;
           ctx.state.lastEvaluated = parsed;
           selectedPaperdollSlot = null;
+          pobInspectorSlotIdx = 0;
           ctx.resetCraftLabCache(true);
+          handoffItem = parsed;
         }
       } else if (ctx.isLocalBridge) {
         try {
@@ -3695,9 +3979,12 @@
           if (stObj && stObj.lastEvaluatedItem && stObj.lastEvaluatedItem.raw) {
             const parsed = ctx.parsePoE2Item(stObj.lastEvaluatedItem.raw);
             if (parsed) {
+              if (cleanSlot) parsed._targetSlotName = cleanSlot;
               ctx.state.lastEvaluated = parsed;
               selectedPaperdollSlot = null;
+              pobInspectorSlotIdx = 0;
               ctx.resetCraftLabCache(false);
+              handoffItem = parsed;
             }
           }
         } catch (_) {}
@@ -3707,6 +3994,9 @@
       ctx.setTab("gear");
       renderGear();
       ctx.ensureCraftAnalysis(true);
+      if (handoffItem && !handoffItem.unidentified && ctx.isLocalBridge) {
+        fetchPobCompareAsync(handoffItem, false, cleanSlot);
+      }
     }
 
     function readPendingCraftPayload() {
@@ -3807,6 +4097,7 @@
           const el = document.getElementById("manualItemPaste");
           const t = el ? el.value.trim() : "";
           if (!t.includes("Item Class:")) { ctx.showToast("Paste PoE 2 Ctrl+C item text"); return; }
+          ctx.state.inspectorTab = "compare";
           evaluateItem(t, true);
         };
       }
@@ -3882,7 +4173,12 @@
       getInspectorLiveListings: () => pobInspectorLiveListings,
       getSlotAdvisorState: () => ({ advisor: pobSlotAdvisor, loadingKey: pobSlotAdvisorLoadingKey }),
       getAnointAdvisorState: () => ({ advisor: pobAnointAdvisor, key: pobAnointAdvisorKey }),
-      setMarketScanSlot: (sl) => { marketScanSlot = sl; },
+      setMarketScanSlot: (sl) => {
+        const norm = normalizeMarketSlotForUi(sl);
+        if (norm) marketScanSlot = norm;
+      },
+      getActiveCompareSlotName,
+      refreshActiveCompareIfNeeded,
       computeGearSummary,
       renderPobConfigBar,
       renderUpgradeAdvisor,

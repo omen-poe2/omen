@@ -2049,7 +2049,7 @@ pub fn parse_shopper_prompt(
     // 7. Category / Slot keyword detection (if not already matched via base type)
     if !slot_explicit {
         let slot_rules: &[(&str, &str, Option<&str>, Option<&str>)] = &[
-            (r"(?i)\b(?:quarterstaff|warstaff|qstaff)\b", "Weapon 1", Some("Quarterstaff"), Some("weapon.warstaff")),
+            (r"(?i)\b(?:quartersta(?:ffs?|ves)|warsta(?:ffs?|ves)|qstaffs?)\b", "Weapon 1", Some("Quarterstaff"), Some("weapon.warstaff")),
             (r"(?i)\b(?:crossbow|xbow)\b", "Weapon 1", Some("Crossbow"), Some("weapon.crossbow")),
             (r"(?i)\b(?:sceptres?|scepters?)\b", "Weapon 2", Some("Sceptre"), Some("weapon.sceptre")),
             (r"(?i)\b(?:wands?)\b", "Weapon 1", Some("Wand"), Some("weapon.wand")),
@@ -2069,6 +2069,8 @@ pub fn parse_shopper_prompt(
             (r"(?i)\b(?:one[\s-]?hand(?:ed)?\s+swords?|1h\s+swords?|swords?)\b", "Weapon 1", Some("One Hand Sword"), Some("weapon.onesword")),
             (r"(?i)\b(?:two[\s-]?hand(?:ed)?\s+axes?|2h\s+axes?)\b", "Weapon 1", Some("Two Hand Axe"), Some("weapon.twoaxe")),
             (r"(?i)\b(?:one[\s-]?hand(?:ed)?\s+axes?|1h\s+axes?|axes?)\b", "Weapon 1", Some("One Hand Axe"), Some("weapon.oneaxe")),
+            (r"(?i)\b(?:two[\s-]?hand(?:ed)?\s+maces?|2h\s+maces?)\b", "Weapon 1", Some("Two Hand Mace"), Some("weapon.twomace")),
+            (r"(?i)\b(?:one[\s-]?hand(?:ed)?\s+maces?|1h\s+maces?)\b", "Weapon 1", Some("One Hand Mace"), Some("weapon.onemace")),
             (r"(?i)\b(?:maces?)\b", "Weapon 1", Some("Two Hand Mace"), Some("weapon.twomace")),
             (r"(?i)\b(?:chestpiece|chest|body\s*armou?r|armou?r\s*chest)\b", "Body Armour", Some("Body Armour"), Some("armour.chest")),
             (r"(?i)\b(?:helmets?|helms?|headpiece)\b", "Helmet", Some("Helmet"), Some("armour.helmet")),

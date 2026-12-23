@@ -90,7 +90,10 @@ if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modL
         if surpPct then
             local n = tonumber(surpPct)
             if n and n > 0 then
-                return { modLib.createMod("ProjectileCount", "BASE", n / 100, nil, (ModFlag and ModFlag.Bow) or 0, 0) }
+                local bowAtkFlag = (ModFlag and ModFlag.Attack and ModFlag.Bow)
+                    and bit.bor(ModFlag.Attack, ModFlag.Bow)
+                    or ((ModFlag and ModFlag.Bow) or 0)
+                return { modLib.createMod("SurpassingProjectileChance", "BASE", n, nil, bowAtkFlag, 0) }
             end
         end
 
@@ -108,11 +111,7 @@ if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modL
         if surpPierce then
             local n = tonumber(surpPierce)
             if n and n > 0 then
-                local mods = { modLib.createMod("PierceChance", "BASE", n) }
-                if n >= 100 then
-                    mods[#mods + 1] = modLib.createMod("PierceCount", "BASE", math.floor(n / 100))
-                end
-                return mods
+                return { modLib.createMod("PierceChance", "BASE", n) }
             end
         end
 
@@ -157,15 +156,6 @@ if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modL
             end
         end
 
-        -- Belt implicit: "Ammunition Skills load (100-150)% increased number of Bolts"
-        local ammoInc = lo:match("^ammunition skills load (%d+%.?%d*)%% increased number of bolts$")
-        if ammoInc and SkillType and SkillType.CrossbowSkill then
-            local n = tonumber(ammoInc)
-            if n and n > 0 then
-                return { modLib.createMod("CrossbowBoltCount", "INC", n, nil, (ModFlag and ModFlag.Crossbow) or 0, 0, { type = "SkillType", skillType = SkillType.CrossbowSkill }) }
-            end
-        end
-
         -- Trap Tool implicit: "Skills which Throw Traps have +1 Cooldown Use"
         local trapCd = lo:match("^skills which throw traps have %+(%d+) cooldown uses?$")
         if trapCd and SkillType and SkillType.Trap then
@@ -190,7 +180,7 @@ if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modL
 
         -- Sword implicit: "Culling Strike against Unique Enemies"
         if lo == "culling strike against unique enemies" then
-            return { modLib.createMod("CanCull", "FLAG", true, nil, 0, 0, { type = "ActorCondition", actor = "enemy", varList = { "NearbyRareOrUniqueEnemy", "RareOrUnique" } }) }
+            return { modLib.createMod("CanCull", "FLAG", true, nil, 0, 0, { type = "ActorCondition", actor = "enemy", var = "Unique" }) }
         end
 
         return nil
@@ -722,7 +712,7 @@ local function compute_strict_spirit_reservation(env, output)
             local efficiency = math.max(skillModList:Sum("INC", skillCfg, "SpiritReservationEfficiency", "ReservationEfficiency"), -100)
             local efficiencyMore = skillModList:More(skillCfg, "SpiritReservationEfficiency", "ReservationEfficiency")
             local scaleFactor = 0
-            if more > 0 and inc > -100 and efficiencyMore > 0 then
+            if more > 0 and inc > -100 and efficiency > -100 and efficiencyMore > 0 then
                 scaleFactor = ((100 + inc) / 100) * more / (1 + efficiency / 100) / efficiencyMore
             end
 
@@ -824,25 +814,40 @@ local function resolve_show_avg_combined_dps(o, statSrc, combinedDps, totalDps, 
     if resM <= 0 then resM = 1.0 end
 
     local isShowAvg = false
-    if env and env.player and env.player.mainSkill then
-        local ms = env.player.mainSkill
+    local ms = nil
+    if env then
+        if o and statSrc == o.Minion and env.minion and env.minion.mainSkill then
+            ms = env.minion.mainSkill
+        elseif env.player and env.player.mainSkill then
+            ms = env.player.mainSkill
+        end
+    end
+    if ms then
         if (ms.skillData and ms.skillData.showAverage) or (ms.skillFlags and ms.skillFlags.showAverage) then
             isShowAvg = true
         end
     elseif totalDotDpsVal > 0 and combinedDps > 0 and avgHitVal > 0 then
+        local impaleVal = safe_num(statSrc.ImpaleDPS, 0)
+        local combNoImpale = combinedDps - (impaleVal * cullM * resM)
         local avgScaled = avgHitVal * cullM * resM
         local withDotScaled = (totalDps + totalDotDpsVal) * cullM * resM
-        if math.abs(combinedDps - avgScaled) < math.max(1.0, avgScaled * 0.01)
-            and math.abs(combinedDps - withDotScaled) > math.max(1.0, totalDotDpsVal * 0.5)
+        if math.abs(combNoImpale - avgScaled) < math.max(1.0, avgScaled * 0.01)
+            and (math.abs(combNoImpale - withDotScaled) > math.max(1.0, withDotScaled * 0.01)
+                or safe_num(statSrc.CombinedAvg, 0) > (avgHitVal + impaleVal + 1.0))
         then
             isShowAvg = true
         end
     end
 
     if isShowAvg and totalDotDpsVal > 0 then
-        local avgHitWithCull = (combinedDps > 0) and combinedDps or (avgHitVal * cullM * resM)
-        local totalDotWithCull = totalDotDpsVal * cullM * resM
-        combinedDps = math.max(avgHitWithCull, totalDotWithCull)
+        local combinedAvgVal = safe_num(statSrc.CombinedAvg, 0)
+        if combinedAvgVal > 0 then
+            combinedDps = combinedAvgVal * cullM * resM
+        else
+            local avgHitWithCull = (combinedDps > 0) and combinedDps or (avgHitVal * cullM * resM)
+            local totalDotWithCull = totalDotDpsVal * cullM * resM
+            combinedDps = avgHitWithCull + totalDotWithCull
+        end
     elseif combinedDps <= 0 and totalDotDpsVal > 0 then
         combinedDps = totalDotDpsVal * cullM * resM
     end
@@ -1279,9 +1284,9 @@ local function auto_detect_boss_skill_index(b, clearIdx)
         ["tempest bell"] = true,
     }
     local ST_SUPPORTS = {
-        "close combat", "concentrated effect", "heavy swing", "brutality",
+        "close combat", "concentrated effect", "concentrated area", "heavy swing", "brutality",
         "elemental focus", "double barrel", "execute", "hourglass",
-        "elemental confluence", "heft", "primal armament", "considered casting",
+        "elemental confluence", "heft", "elemental armament", "considered casting",
     }
     local CLEAR_SUPPORTS = {
         "fork", "chain", "ricochet", "pierce", "wildshards", "scattershot",
@@ -1612,8 +1617,13 @@ local function refresh_warm_calculators()
         ARC_BRIDGE.state.bossProfile = profile
         ARC_BRIDGE.state.bossEvalContext = build_boss_eval_context(b, profile)
         local bossEval = eval_boss_skill(b, nil)
-        ARC_BRIDGE.state.bossBaseEval = bossEval
-        ARC_BRIDGE.state.bossCalcBase = bossEval and bossEval.out or nil
+        if bossEval and safe_num(bossEval.dps, 0) > 0.1 then
+            ARC_BRIDGE.state.bossBaseEval = bossEval
+            ARC_BRIDGE.state.bossCalcBase = bossEval.out or nil
+        else
+            ARC_BRIDGE.state.bossBaseEval = nil
+            ARC_BRIDGE.state.bossCalcBase = nil
+        end
     else
         ARC_BRIDGE.state.bossProfile = nil
         ARC_BRIDGE.state.bossEvalContext = nil

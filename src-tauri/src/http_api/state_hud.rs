@@ -1378,7 +1378,8 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
 
     if let Ok(mut live) = rt.live.write() {
         let cur_rev = rt.current_state_rev();
-        let allow_gear_overwrite = match body.get("baseStateRev").and_then(|v| v.as_u64()) {
+        let base_state_rev = body.get("baseStateRev").and_then(|v| v.as_u64());
+        let allow_gear_overwrite = match base_state_rev {
             Some(br) => br >= cur_rev,
             None => cur_rev == 0,
         };
@@ -1463,11 +1464,23 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
                 live.equipped_gear = eg;
             }
         }
+        if let Some(v) = body.get("lastEvaluatedItem") {
+            if !v.is_null() {
+                let existing_mirrored = live
+                    .last_evaluated_item
+                    .as_ref()
+                    .and_then(|cur| cur.get("mirroredFromCtrlD").and_then(|b| b.as_bool()))
+                    .unwrap_or(false);
+                let stale_rev = base_state_rev
+                    .map(|br| br < cur_rev)
+                    .unwrap_or(cur_rev > 0);
+                if !(existing_mirrored && stale_rev) {
+                    live.last_evaluated_item = Some(v.clone());
+                }
+            }
+        }
         if let Some(v) = body.get("gearSummary") {
             if !v.is_null() { live.gear_summary = Some(v.clone()); }
-        }
-        if let Some(v) = body.get("lastEvaluatedItem") {
-            if !v.is_null() { live.last_evaluated_item = Some(v.clone()); }
         }
     }
 
