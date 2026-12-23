@@ -1652,7 +1652,7 @@
                   ? `Target Anoint: ${ctx.escHtml(advTargetIntel.targetAnoint)}${pobAnointAdvisor ? ` · ${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : ""}`
                   : ((guidePack && guidePack.tree && guidePack.tree.bisAnoint && guidePack.tree.bisAnoint.name)
                     ? `Guide BIS: ${ctx.escHtml(guidePack.tree.bisAnoint.name)}${(guidePack.tree.budgetAnoint && guidePack.tree.budgetAnoint.name) ? ` (Budget: ${ctx.escHtml(guidePack.tree.budgetAnoint.name)})` : ""}`
-                    : (ctx.isArcMercBuild() ? "ARC v2.1 BIS: Grace of the Ancestors (Budget: All Natural)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")))}</span>
+                    : (ctx.isArcMercBuild() ? "ARC v2.2 BIS: Grace of the Ancestors (Budget: All Natural)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")))}</span>
               </div>
               ${amuletLockNoticeHtml}
               ${targetAnointBannerHtml}

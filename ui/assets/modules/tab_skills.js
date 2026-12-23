@@ -26,6 +26,18 @@
     let showGuideTargetsInGPanel = true;
     let pobPasteGemDraft = "";
 
+    // True for both non-imported ARC Mercenary mode AND imported Gemling characters explicitly following the bundled ARC Overdrive guide
+    // (never triggers for fresh installs, custom Target Builds, custom community guides, non-Mercenaries, Witchhunters, or Tacticians).
+    function isArcGuideSkillsActive() {
+      if (ctx.isArcMercBuild()) return true;
+      if (ctx.hasCustomTargetBuild() || ctx.isCustomGuidePackActive()) return false;
+      return Boolean(
+        ctx.isPobImportMatchingActiveGuide() &&
+        ctx.activeGuidePack &&
+        ctx.activeGuidePack.id === "arc_overdrive_v2_gemling"
+      );
+    }
+
     // =========================================================================
     // SPIRIT RESERVATION HELPERS (PoB2 1.0 Gem Catalog + Offline Fallback)
     // =========================================================================
@@ -290,7 +302,7 @@
 
       const roadmap = ctx.LEVEL_UPGRADE_ROADMAP;
       // Never show roadmap or due-badge count when non-ARC / no custom roadmap exists!
-      if ((!ctx.isArcMercBuild() && !ctx.isCustomGuidePackActive()) || !Array.isArray(roadmap) || !roadmap.length) {
+      if ((!isArcGuideSkillsActive() && !ctx.isCustomGuidePackActive()) || !Array.isArray(roadmap) || !roadmap.length) {
         if (tabPip) tabPip.style.display = "none";
         if (mercRoadmapCard) mercRoadmapCard.style.display = "none";
         return;
@@ -833,7 +845,7 @@
       const hdrResetBtn = document.getElementById("resetPobSkillsBtn");
       const pobImport = ctx.pobImportState;
       const hasImpNow = Boolean(pobImport && pobImport.nodes && pobImport.nodes.size > 0);
-      const hasGuideNow = ctx.hasActiveGuidePack() || ctx.isArcMercBuild();
+      const hasGuideNow = ctx.hasActiveGuidePack() || isArcGuideSkillsActive();
       if (hdrClearBtn) {
         hdrClearBtn.disabled = !!pobSkillsLoading;
         hdrClearBtn.onclick = (e) => {
@@ -897,7 +909,7 @@
       const supportCatalogCnt = pobGemCatalog.filter(g => g.isSupport).length;
       const curLvl = Number((sheetNow && sheetNow.level) || ctx.state.level || 1);
       const defaultGemLvl = maxGemLvlForChar(curLvl);
-      const arcMerc = ctx.isArcMercBuild();
+      const arcMerc = isArcGuideSkillsActive();
 
       // Strict PoE 2 Spirit headroom (computed early so Herald 100-Sp vs 120-Sp target supports stay accurate!)
       const spInfo = ctx.getStrictSpiritInfo(sheetNow);
@@ -2226,7 +2238,7 @@
           const hasBoss = pobSkillsDraft.some(gr => gr.role === "boss");
           const role = picked.isSpirit ? "buff"
             : (!hasClear ? "clear"
-            : (!hasBoss && ctx.isArcMercBuild() && /shockburst/i.test(picked.name) ? "boss" : ""));
+            : (!hasBoss && isArcGuideSkillsActive() && /shockburst/i.test(picked.name) ? "boss" : ""));
           pobSkillsDraft.push({
             label: picked.name,
             role,
@@ -3010,7 +3022,7 @@
     // TAB ENTRY POINT: SKILLS, ROADMAP, COMBAT PLAYBOOK & CRAFTING NOTES
     // =========================================================================
     function renderSkillsAndZone() {
-      const arcMerc = ctx.isArcMercBuild();
+      const arcMerc = isArcGuideSkillsActive();
       const customGuide = ctx.isCustomGuidePackActive();
       const hasGuidePlaybook = arcMerc || customGuide;
       const refBar = document.getElementById("nonMercSkillsRefBar");
@@ -3060,7 +3072,7 @@
       if (pbStyleEl) {
         pbStyleEl.textContent = guidePack
           ? `${guidePack.name} (${ctx.getActiveClassLabel()})`
-          : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.1)" : ctx.getActiveClassLabel());
+          : (arcMerc ? "WASD + Galvanic Overdrive Crossbow (ARC Overdrive v2.2)" : ctx.getActiveClassLabel());
       }
       if (pbEl && showPlaybook) {
         if (hasPackPlaybookSteps) {

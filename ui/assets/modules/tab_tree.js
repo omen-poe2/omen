@@ -3772,9 +3772,10 @@
       const showGuideBuildMeta = omen.pobImportState ? omen.isPobImportMatchingActiveGuide() : omen.hasActiveTreeGuide();
       if (node.build && showGuideBuildMeta) {
         const ascLbl = omen.getActiveGuideAscName() || "Ascendancy";
+        const isArcTree = omen.isArcMercBuild() || (!omen.isCustomGuidePackActive() && omen.isPobImportMatchingActiveGuide());
         const tag = node.build.isAsc ? `${ascLbl} Ascendancy #${node.build.order}`
-          : (node.build.weaponSet === 1 ? (omen.isArcMercBuild() ? `Weapon Set I (Galvanic Clear) #${node.build.order}` : `Weapon Set I #${node.build.order}`)
-          : (node.build.weaponSet === 2 ? (omen.isArcMercBuild() ? `Weapon Set II (Shockburst) #${node.build.order}` : `Weapon Set II #${node.build.order}`)
+          : (node.build.weaponSet === 1 ? (isArcTree ? `Weapon Set I (Galvanic Clear) #${node.build.order}` : `Weapon Set I #${node.build.order}`)
+          : (node.build.weaponSet === 2 ? (isArcTree ? `Weapon Set II (Shockburst) #${node.build.order}` : `Weapon Set II #${node.build.order}`)
           : (node.build.weaponSet === 3 ? `Weapon Set III #${node.build.order}`
           : `Point #${node.build.order} · Level ${node.build.minLevel}+`)));
         meta += `<div class="tt-note"><b>${omen.escHtml(tag)}</b>${node.build.note ? `<div style="color:var(--text-2);margin-top:2px;">${omen.escHtml(node.build.note)}</div>` : ""}</div>`;
