@@ -25,6 +25,17 @@ local function is_non_sim_meta_line(line)
     if s:match('^".+"$') then return true end
     if s:match("^Requires ") or s:match("^Item Level:") or s:match("^Limited to:") then return true end
     if s:match("^Has %d+ Charm Slot") or s:match("^Charm Slots:") then return true end
+    -- Omen v8.1.4: Non-combat / already-baked PoE 2 1.0 item structure, Charm/Flask auto-triggers & Fishing lines
+    if s:match("^Used when you ") then return true end
+    if s:match("^[%+%-]%d+ Prefix Modifier") or s:match("^[%+%-]%d+ Suffix Modifier") then return true end
+    if s:match("^This item gains bonuses from Socketed Items as though it was ") then return true end
+    if s == "Can roll Ring Modifiers" or s == "Catalysts can be applied to this item" or s == "Bejewelled" then return true end
+    if s:match("^%+%d+%% to Maximum Quality$") or s:match("^%+%d+ to maximum Sockets$") then return true end
+    if s:match("%% increased Explicit .+ Modifier magnitudes$") then return true end
+    if s:match("Fish Caught$") or s:match("Fishing Pool Consumption$") or s:match("Fishing Line Strength$") or s:match("Fishing Range$")
+        or s == "Karui Stone Hook" or s == "Rhoa Feather Lure" then
+        return true
+    end
     return false
 end
 
@@ -46,7 +57,7 @@ local function extract_parsed_item_info(item)
                 if not strictParsed and not isMeta and m.disabled ~= true then
                     unparsedCnt = unparsedCnt + 1
                 end
-                local displayParsed = strictParsed or (resolvedLine:match("^%s*Grants Skill:") ~= nil)
+                local displayParsed = strictParsed or isMeta or (resolvedLine:match("^%s*Grants Skill:") ~= nil)
                 modLines[#modLines + 1] = {
                     line = resolvedLine,
                     category = category,

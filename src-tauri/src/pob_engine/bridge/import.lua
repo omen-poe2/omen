@@ -242,6 +242,79 @@ function ARC_BRIDGE.import_pob_xml(req)
     table.sort(nodeIds)
     table.sort(questRewardNodeIds)
 
+    -- Deduplicate legacy customMods lines (e.g. "Omen Quests & Custom" round-tripped through PoB2 Desktop)
+    -- that duplicate stats already granted natively by allocated PoE 2 1.0 questRewardNodes!
+    if #questRewardNodeIds > 0 and b.configTab then
+        local coveredQuestStats = {}
+        for _, qnid in ipairs(questRewardNodeIds) do
+            local qnode = b.spec.allocNodes and b.spec.allocNodes[qnid]
+            if type(qnode) == "table" and type(qnode.sd) == "table" then
+                for _, sline in ipairs(qnode.sd) do
+                    if type(sline) == "string" then
+                        local lo = (sline:match("^%s*(.-)%s*$") or ""):lower()
+                        if lo ~= "" then
+                            coveredQuestStats[lo] = (coveredQuestStats[lo] or 0) + 1
+                        end
+                    end
+                end
+            end
+        end
+        if next(coveredQuestStats) ~= nil then
+            local strippedAny = false
+            local function strip_covered_text(txt)
+                if type(txt) ~= "string" or txt == "" then return txt end
+                local kept = {}
+                local changed = false
+                for line in txt:gmatch("[^\r\n]+") do
+                    local trimmed = line:match("^%s*(.-)%s*$") or ""
+                    local lo = trimmed:lower()
+                    if lo ~= "" and coveredQuestStats[lo] and coveredQuestStats[lo] > 0 then
+                        coveredQuestStats[lo] = coveredQuestStats[lo] - 1
+                        changed = true
+                    elseif trimmed ~= "" then
+                        kept[#kept + 1] = trimmed
+                    end
+                end
+                if changed then
+                    strippedAny = true
+                    return table.concat(kept, "\n")
+                end
+                return txt
+            end
+            local activeCfgSet = b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
+            if activeCfgSet and type(activeCfgSet.customModsList) == "table" then
+                local newBlocks = {}
+                for _, blk in ipairs(activeCfgSet.customModsList) do
+                    if blk.enabled ~= false and type(blk.text) == "string" and blk.text ~= "" then
+                        local cleaned = strip_covered_text(blk.text)
+                        if cleaned ~= "" then
+                            blk.text = cleaned
+                            newBlocks[#newBlocks + 1] = blk
+                        end
+                    else
+                        newBlocks[#newBlocks + 1] = blk
+                    end
+                end
+                if strippedAny then
+                    activeCfgSet.customModsList = newBlocks
+                end
+            end
+            if b.configTab.input and type(b.configTab.input.customMods) == "string" and b.configTab.input.customMods ~= "" then
+                local cleaned = strip_covered_text(b.configTab.input.customMods)
+                b.configTab.input.customMods = (cleaned ~= "") and cleaned or nil
+            end
+            if strippedAny then
+                if b.configTab.UpdateControls then
+                    pcall(function() b.configTab:UpdateControls() end)
+                end
+                if b.configTab.BuildModList then
+                    b.configTab:BuildModList()
+                end
+                refresh_warm_calculators()
+            end
+        end
+    end
+
     -- Extract Str/Dex/Int attribute node overrides + multiple-choice quest variant overrides
     local attrOverrides = {}
     local variantOverrides = {}

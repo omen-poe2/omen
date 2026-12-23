@@ -700,6 +700,18 @@ pub struct PobImportedGem {
     #[serde(default = "default_one_u32")]
     pub count: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    #[serde(default)]
+    pub is_support: bool,
+    #[serde(default)]
+    pub spirit_cost: i64,
+    #[serde(default)]
+    pub req_str: u32,
+    #[serde(default)]
+    pub req_dex: u32,
+    #[serde(default)]
+    pub req_int: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skill_minion: Option<String>,
     #[serde(
         default,

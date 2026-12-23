@@ -94,6 +94,105 @@ if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modL
             end
         end
 
+        -- Active 1.0 explicit: "(7-9)% increased Mana Cost Efficiency of Spells"
+        local spellEff = lo:match("^(%d+%.?%d*)%% increased mana cost efficiency of spells$")
+        if spellEff and SkillType and SkillType.Spell then
+            local n = tonumber(spellEff)
+            if n and n > 0 then
+                return { modLib.createMod("ManaCostEfficiency", "INC", n, nil, 0, 0, { type = "SkillType", skillType = SkillType.Spell }) }
+            end
+        end
+
+        -- Active 1.0 explicit & Quiver implicit: "+(12-100)% Surpassing chance to Pierce a target"
+        local surpPierce = lo:match("^%+?(%d+%.?%d*)%% surpassing chance to pierce a target$")
+        if surpPierce then
+            local n = tonumber(surpPierce)
+            if n and n > 0 then
+                local mods = { modLib.createMod("PierceChance", "BASE", n) }
+                if n >= 100 then
+                    mods[#mods + 1] = modLib.createMod("PierceCount", "BASE", math.floor(n / 100))
+                end
+                return mods
+            end
+        end
+
+        -- Crossbow implicit: "Bolts Pierce 1 additional target" / "Bolts Pierce an additional target"
+        if lo == "bolts pierce an additional target" then
+            return { modLib.createMod("PierceCount", "BASE", 1, nil, (ModFlag and ModFlag.Crossbow) or 0, 0) }
+        end
+        local boltPierce = lo:match("^bolts pierce (%d+) additional targets?$")
+        if boltPierce then
+            local n = tonumber(boltPierce)
+            if n and n > 0 then
+                return { modLib.createMod("PierceCount", "BASE", n, nil, (ModFlag and ModFlag.Crossbow) or 0, 0) }
+            end
+        end
+
+        -- Dagger / Bow implicits: "Projectile Attacks Chain an additional time" / "(25-35)% chance to Chain"
+        local atkProjFlag = (ModFlag and ModFlag.Attack and ModFlag.Projectile) and bit.bor(ModFlag.Attack, ModFlag.Projectile) or 0
+        if lo == "projectile attacks chain an additional time" then
+            return { modLib.createMod("ChainCountMax", "BASE", 1, nil, atkProjFlag, 0) }
+        end
+        local projChainAdd = lo:match("^projectile attacks chain (%d+) additional times?$")
+        if projChainAdd then
+            local n = tonumber(projChainAdd)
+            if n and n > 0 then
+                return { modLib.createMod("ChainCountMax", "BASE", n, nil, atkProjFlag, 0) }
+            end
+        end
+        local projChainChance = lo:match("^projectile attacks have (%d+%.?%d*)%% chance to chain$")
+        if projChainChance then
+            local n = tonumber(projChainChance)
+            if n and n > 0 then
+                return { modLib.createMod("ChainChance", "BASE", n, nil, atkProjFlag, 0) }
+            end
+        end
+
+        -- Bow implicit: "Mark Skills have +1 to Limit"
+        local markLim = lo:match("^mark skills have %+(%d+) to limit$")
+        if markLim then
+            local n = tonumber(markLim)
+            if n and n > 0 then
+                return { modLib.createMod("EnemyMarkLimit", "BASE", n) }
+            end
+        end
+
+        -- Belt implicit: "Ammunition Skills load (100-150)% increased number of Bolts"
+        local ammoInc = lo:match("^ammunition skills load (%d+%.?%d*)%% increased number of bolts$")
+        if ammoInc and SkillType and SkillType.CrossbowSkill then
+            local n = tonumber(ammoInc)
+            if n and n > 0 then
+                return { modLib.createMod("CrossbowBoltCount", "INC", n, nil, (ModFlag and ModFlag.Crossbow) or 0, 0, { type = "SkillType", skillType = SkillType.CrossbowSkill }) }
+            end
+        end
+
+        -- Trap Tool implicit: "Skills which Throw Traps have +1 Cooldown Use"
+        local trapCd = lo:match("^skills which throw traps have %+(%d+) cooldown uses?$")
+        if trapCd and SkillType and SkillType.Trap then
+            local n = tonumber(trapCd)
+            if n and n > 0 then
+                return { modLib.createMod("AdditionalCooldownUses", "BASE", n, nil, 0, 0, { type = "SkillType", skillType = SkillType.Trap }) }
+            end
+        end
+
+        -- Sword implicit: "Gains 1 to 2 Added Chaos damage per Rage"
+        local rMin, rMax = lo:match("^gains (%d+) to (%d+) added chaos damage per rage$")
+        if rMin and rMax then
+            local a, b = tonumber(rMin), tonumber(rMax)
+            if a and b then
+                local rageTag = { type = "Multiplier", var = "Rage" }
+                return {
+                    modLib.createMod("ChaosMin", "BASE", a, nil, (ModFlag and ModFlag.Attack) or 0, 0, rageTag),
+                    modLib.createMod("ChaosMax", "BASE", b, nil, (ModFlag and ModFlag.Attack) or 0, 0, rageTag),
+                }
+            end
+        end
+
+        -- Sword implicit: "Culling Strike against Unique Enemies"
+        if lo == "culling strike against unique enemies" then
+            return { modLib.createMod("CanCull", "FLAG", true, nil, 0, 0, { type = "ActorCondition", actor = "enemy", varList = { "NearbyRareOrUniqueEnemy", "RareOrUnique" } }) }
+        end
+
         return nil
     end
 
@@ -1558,13 +1657,41 @@ end
 
 local function serialize_gem_obj(g)
     local cnt = opt_num(g.count)
+    local lvl = safe_u32(opt_num(g.level) or 1)
     local entry = {
         name = g.nameSpec or "",
-        level = safe_u32(opt_num(g.level) or 1),
+        level = lvl,
         quality = safe_u32(opt_num(g.quality) or 0),
         enabled = g.enabled ~= false,
         count = (cnt and cnt >= 1) and safe_u32(cnt) or 1,
     }
+    local ge = g.grantedEffect or (g.gemData and g.gemData.grantedEffect)
+    if type(ge) == "table" then
+        local c = ge.color
+        if c == 1 then
+            entry.color = "R"
+        elseif c == 2 then
+            entry.color = "G"
+        elseif c == 3 then
+            entry.color = "B"
+        else
+            entry.color = "W"
+        end
+        entry.isSupport = (ge.support == true)
+        local lvlRow = (type(ge.levels) == "table") and (ge.levels[lvl] or ge.levels[1]) or nil
+        if type(lvlRow) == "table" then
+            local spFlat = opt_num(lvlRow.spiritReservationFlat)
+            if spFlat and spFlat > 0 then
+                entry.spiritCost = safe_i64(spFlat)
+            end
+        end
+    end
+    local rStr = opt_num(g.reqStr)
+    local rDex = opt_num(g.reqDex)
+    local rInt = opt_num(g.reqInt)
+    if rStr and rStr > 0 then entry.reqStr = safe_u32(rStr) end
+    if rDex and rDex > 0 then entry.reqDex = safe_u32(rDex) end
+    if rInt and rInt > 0 then entry.reqInt = safe_u32(rInt) end
     local sm = opt_str(g.skillMinion) or opt_str(g.skillMinionCalcs)
     if sm then
         entry.skillMinion = sm
@@ -1742,13 +1869,17 @@ local function apply_combat_config(b, cfg)
 
     local mergedCustomText = table.concat(customLines, "\n")
     if activeCfgSet then
-        activeCfgSet.customModsList = {
-            {
-                title = "Omen Quests & Custom",
-                enabled = true,
-                text = mergedCustomText,
+        if mergedCustomText ~= "" then
+            activeCfgSet.customModsList = {
+                {
+                    title = "Omen Quests & Custom",
+                    enabled = true,
+                    text = mergedCustomText,
+                }
             }
-        }
+        else
+            activeCfgSet.customModsList = {}
+        end
     elseif mergedCustomText ~= "" then
         inp["customMods"] = mergedCustomText
     end

@@ -610,6 +610,47 @@ pub(super) async fn api_calc_gems_get(State(rt): State<SharedRuntime>) -> Json<V
     }
 }
 
+/// Enriches editable `PobSkillGroupInput` JSON with PoB2's authoritative read-back gem metadata
+/// (`color`, `isSupport`, `spiritCost`, `reqStr`, `reqDex`, `reqInt`) without polluting persisted `live.custom_skills`.
+fn skills_with_sheet_metadata(
+    inputs: &[PobSkillGroupInput],
+    sheet_skills: &[PobImportedSkillGroup],
+) -> Value {
+    let mut groups_val = serde_json::to_value(inputs).unwrap_or_else(|_| json!([]));
+    if let Some(groups_arr) = groups_val.as_array_mut() {
+        for (gi, g_val) in groups_arr.iter_mut().enumerate() {
+            let Some(sheet_g) = sheet_skills.get(gi) else {
+                continue;
+            };
+            if let Some(gems_arr) = g_val.get_mut("gems").and_then(|v| v.as_array_mut()) {
+                for (mi, gem_val) in gems_arr.iter_mut().enumerate() {
+                    let Some(obj) = gem_val.as_object_mut() else {
+                        continue;
+                    };
+                    let sheet_gem = sheet_g.gems.get(mi).or_else(|| {
+                        let nm = obj.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                        sheet_g
+                            .gems
+                            .iter()
+                            .find(|sg| sg.name.eq_ignore_ascii_case(nm))
+                    });
+                    if let Some(sg) = sheet_gem {
+                        if let Some(ref c) = sg.color {
+                            obj.insert("color".to_string(), json!(c));
+                        }
+                        obj.insert("isSupport".to_string(), json!(sg.is_support));
+                        obj.insert("spiritCost".to_string(), json!(sg.spirit_cost));
+                        obj.insert("reqStr".to_string(), json!(sg.req_str));
+                        obj.insert("reqDex".to_string(), json!(sg.req_dex));
+                        obj.insert("reqInt".to_string(), json!(sg.req_int));
+                    }
+                }
+            }
+        }
+    }
+    groups_val
+}
+
 pub(super) async fn api_calc_skills_get(State(rt): State<SharedRuntime>) -> Json<Value> {
     let st = rt.pob_engine.status();
     let fresh_scan = rt.fresh_skill_scan.load(Ordering::Relaxed);
@@ -634,29 +675,36 @@ pub(super) async fn api_calc_skills_get(State(rt): State<SharedRuntime>) -> Json
 
     if let Some(sheet) = rt.pob_engine.cached_sheet() {
         let inputs = imported_skills_to_inputs(&sheet.skills);
+        let enriched = skills_with_sheet_metadata(&inputs, &sheet.skills);
         return Json(json!({
             "ok": true,
             "ready": st.ready,
             "freshScan": false,
             "lastScannedGroup": last_group,
             "customActive": custom_active,
-            "skills": inputs,
+            "skills": enriched,
             "rawSheetSkills": sheet.skills
         }));
     }
 
-    let fallback = rt
+    let (fallback, cached_sheet_skills) = rt
         .live
         .read()
         .ok()
-        .and_then(|l| {
-            l.custom_skills.clone().or_else(|| {
-                l.pob_calc
-                    .as_ref()
-                    .map(|s| imported_skills_to_inputs(&s.skills))
-            })
+        .map(|l| {
+            let s_skills = l
+                .pob_calc
+                .as_ref()
+                .map(|s| s.skills.clone())
+                .unwrap_or_default();
+            let fb = l
+                .custom_skills
+                .clone()
+                .unwrap_or_else(|| imported_skills_to_inputs(&s_skills));
+            (fb, s_skills)
         })
         .unwrap_or_default();
+    let enriched_fb = skills_with_sheet_metadata(&fallback, &cached_sheet_skills);
 
     Json(json!({
         "ok": true,
@@ -664,7 +712,8 @@ pub(super) async fn api_calc_skills_get(State(rt): State<SharedRuntime>) -> Json
         "freshScan": false,
         "lastScannedGroup": last_group,
         "customActive": custom_active,
-        "skills": fallback
+        "skills": enriched_fb,
+        "rawSheetSkills": cached_sheet_skills
     }))
 }
 
@@ -794,6 +843,7 @@ pub(super) async fn api_calc_skills_post(
         Ok(sheet) => {
             let weakness = format_pob_weakness_note(&sheet);
             let inputs = imported_skills_to_inputs(&sheet.skills);
+            let enriched = skills_with_sheet_metadata(&inputs, &sheet.skills);
             let custom_active = rt
                 .live
                 .read()
@@ -808,7 +858,8 @@ pub(super) async fn api_calc_skills_post(
                 "freshScan": false,
                 "lastScannedGroup": last_group,
                 "customActive": custom_active,
-                "skills": inputs,
+                "skills": enriched,
+                "rawSheetSkills": sheet.skills,
                 "parsedGem": parsed_gem_info,
                 "sheet": sheet,
                 "weaknessNote": weakness

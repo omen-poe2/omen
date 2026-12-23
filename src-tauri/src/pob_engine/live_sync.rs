@@ -177,23 +177,102 @@ pub fn collect_quest_custom_mods(live: &LiveState) -> Vec<String> {
     mods
 }
 
+/// Exact permanent PoE 2 `1.0` campaign quest reward tree node stat lines (`TreeData/1_0/tree.lua` `isQuestReward=true`).
+/// Used to prevent double-counting when BOTH native `questRewardNodes` AND legacy synthesized `customMods` exist.
+pub fn quest_reward_node_stat_lines(node_id: u32) -> &'static [&'static str] {
+    match node_id {
+        46213 => &["+30 to Spirit"],                    // Gembloom Skull (Act 1 Freythorn)
+        14354 => &["+30 to Spirit"],                    // Gemrot Skull (Act 3 Ignagduk)
+        55625 => &["+40 to Spirit"],                    // Gemcrust Skull (Act 5 Blighted Crypt)
+        7753 => &["+10 to Spirit"],                     // Uhtred's Boon
+        34570 => &["+10% to Cold Resistance"],          // Head of the Winter Wolf (Act 1)
+        17386 => &["+20 to maximum Life"],              // Candlemass' Essence (Act 1)
+        49308 => &["+10% to Lightning Resistance"],     // Sisters of Garukhan (Act 2)
+        49123 => &["+10% to Fire Resistance"],          // The Flame Core (Act 3)
+        9654 => &["5% increased maximum Mana"],         // Eye of Hinekora (Act 4)
+        48343 => &["5% increased maximum Life"],        // Mysterious Vial (Act 5)
+        44745 => &["+5% to all Elemental Resistances"], // Vorana's Boon
+        57906 => &["5% increased maximum Life", "5% increased maximum Mana"], // Medved's Boon
+        _ => &[],
+    }
+}
+
+fn quest_reward_node_spirit(node_id: u32) -> i32 {
+    match node_id {
+        46213 => 30,
+        14354 => 30,
+        55625 => 40,
+        7753 => 10,
+        _ => 0,
+    }
+}
+
+fn is_additive_quest_mod_line(lo: &str) -> bool {
+    matches!(
+        lo,
+        "+30 to spirit"
+            | "+40 to spirit"
+            | "+10 to spirit"
+            | "+10% to cold resistance"
+            | "+10% to lightning resistance"
+            | "+10% to fire resistance"
+            | "+5% to all elemental resistances"
+            | "+20 to maximum life"
+            | "5% increased maximum life"
+            | "5% increased maximum mana"
+    )
+}
+
 /// Estimates available permanent Spirit (campaign skulls + equipped gear `+N to [maximum] Spirit` + Sceptre `Spirit: N`)
 /// so auto-synced Spirit buffs from `.build` are only enabled up to what the character can actually reserve (M4).
+/// When authoritative PoE 2 `1.0` `questRewardNodes` are present in `pob_import`, uses those directly and NEVER
+/// double-counts them with `checked_bonuses`.
 pub fn estimate_available_spirit(live: &LiveState, gear_raw: &BTreeMap<String, String>) -> i32 {
-    let mut spirit = 0i32;
+    let mut node_spirit = 0i32;
+    let mut has_quest_nodes = false;
+    if let Some(qarr) = live
+        .pob_import
+        .as_ref()
+        .and_then(|imp| imp.get("questRewardNodes"))
+        .and_then(|v| v.as_array())
+    {
+        if !qarr.is_empty() {
+            has_quest_nodes = true;
+            let mut seen = BTreeSet::new();
+            for n in qarr {
+                if let Some(id) = n
+                    .as_u64()
+                    .or_else(|| n.as_str().and_then(|s| s.parse::<u64>().ok()))
+                {
+                    let nid = id as u32;
+                    if seen.insert(nid) {
+                        node_spirit += quest_reward_node_spirit(nid);
+                    }
+                }
+            }
+        }
+    }
+
+    let mut checked_spirit = 0i32;
     let has_bonus = |id: &str| {
         live.checked_bonuses.iter().any(|b| b == id)
             || live.auto_checked_bonuses.iter().any(|b| b == id)
     };
     if has_bonus("a1_freythorn") {
-        spirit += 30;
+        checked_spirit += 30;
     }
     if has_bonus("a3_ignagduk") {
-        spirit += 30;
+        checked_spirit += 30;
     }
     if has_bonus("a5_skull") {
-        spirit += 40;
+        checked_spirit += 40;
     }
+
+    let mut spirit = if has_quest_nodes {
+        node_spirit
+    } else {
+        checked_spirit
+    };
     for raw in gear_raw.values() {
         for line in raw.lines() {
             let trimmed = line.trim();
@@ -1112,32 +1191,27 @@ pub fn build_character_input_from_live(
 
     // 5. Combat config: smart defaults when user_config is None; explicit respect (including 0%) when auto_resistance_penalty == false (C2!)
     // When imported PoB2/Character JSON already carries authoritative campaign quest reward nodes (Skulls/Tattoos/Venom Draught),
-    // skip legacy custom-mod quest bonuses so +Spirit/+Res/+Life are NEVER double-counted AND NEVER lost!
+    // skip legacy custom-mod quest bonuses AND strip overlapping quest stat lines from `pobImport.customMods`
+    // so campaign +Spirit/+Res/+Life are NEVER double-counted AND NEVER lost!
     let auto_res_pen = compute_act_resistance_penalty(live);
-    let mut custom_mods = if quest_reward_node_ids.is_empty() {
-        collect_quest_custom_mods(live)
-    } else {
-        Vec::new()
-    };
+    let mut imported_custom_lines: Vec<String> = Vec::new();
     let mut imported_config_inputs: BTreeMap<String, Value> = BTreeMap::new();
     if let Some(imp) = live.pob_import.as_ref() {
         if let Some(cm_val) = imp.get("customMods") {
-            let push_unique = |list: &mut Vec<String>, line: &str| {
-                let trimmed = line.trim();
-                if !trimmed.is_empty() && !list.iter().any(|m| m.eq_ignore_ascii_case(trimmed)) {
-                    list.push(trimmed.to_string());
+            let push_raw = |list: &mut Vec<String>, s: &str| {
+                for line in s.lines() {
+                    let trimmed = line.trim();
+                    if !trimmed.is_empty() {
+                        list.push(trimmed.to_string());
+                    }
                 }
             };
             if let Some(cm_str) = cm_val.as_str() {
-                for line in cm_str.lines() {
-                    push_unique(&mut custom_mods, line);
-                }
+                push_raw(&mut imported_custom_lines, cm_str);
             } else if let Some(cm_arr) = cm_val.as_array() {
                 for entry in cm_arr {
                     if let Some(s) = entry.as_str() {
-                        for line in s.lines() {
-                            push_unique(&mut custom_mods, line);
-                        }
+                        push_raw(&mut imported_custom_lines, s);
                     }
                 }
             }
@@ -1148,6 +1222,57 @@ pub fn build_character_input_from_live(
                 if !key.is_empty() && !v.is_null() {
                     imported_config_inputs.insert(key.to_string(), v.clone());
                 }
+            }
+        }
+    }
+
+    let mut custom_mods: Vec<String> = Vec::new();
+    if !quest_reward_node_ids.is_empty() {
+        let mut covered_quest_counts: BTreeMap<String, usize> = BTreeMap::new();
+        let mut seen_qnodes: BTreeSet<u32> = BTreeSet::new();
+        for &nid in &quest_reward_node_ids {
+            if seen_qnodes.insert(nid) {
+                for &stat in quest_reward_node_stat_lines(nid) {
+                    *covered_quest_counts
+                        .entry(stat.to_ascii_lowercase())
+                        .or_insert(0) += 1;
+                }
+            }
+        }
+        for line in imported_custom_lines {
+            let lo = line.to_ascii_lowercase();
+            if let Some(rem) = covered_quest_counts.get_mut(&lo) {
+                if *rem > 0 {
+                    *rem -= 1;
+                    continue;
+                }
+            }
+            if is_additive_quest_mod_line(&lo)
+                || !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(&line))
+            {
+                custom_mods.push(line);
+            }
+        }
+    } else {
+        let quest_lines = collect_quest_custom_mods(live);
+        let mut present_quest_counts: BTreeMap<String, usize> = BTreeMap::new();
+        for q in quest_lines {
+            let lo = q.to_ascii_lowercase();
+            *present_quest_counts.entry(lo).or_insert(0) += 1;
+            custom_mods.push(q);
+        }
+        let mut imp_quest_seen: BTreeMap<String, usize> = BTreeMap::new();
+        for line in imported_custom_lines {
+            let lo = line.to_ascii_lowercase();
+            if is_additive_quest_mod_line(&lo) {
+                let seen_i = imp_quest_seen.entry(lo.clone()).or_insert(0);
+                *seen_i += 1;
+                let have_q = present_quest_counts.get(&lo).copied().unwrap_or(0);
+                if *seen_i > have_q {
+                    custom_mods.push(line);
+                }
+            } else if !custom_mods.iter().any(|m| m.eq_ignore_ascii_case(&line)) {
+                custom_mods.push(line);
             }
         }
     }
