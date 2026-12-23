@@ -44,6 +44,72 @@ if type(arc_new_build) == "function" and not ARC_BRIDGE._wrappedNewBuild then
     ARC_BRIDGE._wrappedNewBuild = true
 end
 
+-- Omen v8.1.3: Non-invasive PoE 2 1.0 fallback shims for weapon base implicits not yet in upstream PoB2 ModParser.lua.
+-- Always defers to upstream modLib.parseMod first so native PoB2 updates take precedence automatically.
+if type(modLib) == "table" and type(modLib.parseMod) == "function" and type(modLib.createMod) == "function" and not ARC_BRIDGE._wrappedParseMod then
+    local orig_parse_mod = modLib.parseMod
+    local function parse_poe2_1_0_fallback(line)
+        if type(line) ~= "string" then return nil end
+        local trimmed = line:match("^%s*(.-)%s*$")
+        if not trimmed or trimmed == "" then return nil end
+        local lo = trimmed:lower()
+
+        -- Esoteric / Arch Crossbow implicit: "(15-20)% chance to double Projectiles of Merging Skills"
+        local mergePct = lo:match("^(%d+%.?%d*)%% chance to double projectiles of merging skills$")
+        if mergePct and SkillType and SkillType.Merging then
+            local n = tonumber(mergePct)
+            if n and n > 0 then
+                return { modLib.createMod("ProjectileCount", "MORE", n, nil, 0, 0, { type = "SkillType", skillType = SkillType.Merging }) }
+            end
+        end
+
+        -- Bombard Crossbow implicit: "Rain Skills fire an additional Projectile" / "Rain Skills fire N additional Projectiles"
+        if SkillType and SkillType.Rain then
+            if lo == "rain skills fire an additional projectile" then
+                return { modLib.createMod("ProjectileCount", "BASE", 1, nil, 0, 0, { type = "SkillType", skillType = SkillType.Rain }) }
+            end
+            local rainAdd = lo:match("^rain skills fire (%d+) additional projectiles?$")
+            if rainAdd then
+                local n = tonumber(rainAdd)
+                if n and n > 0 then
+                    return { modLib.createMod("ProjectileCount", "BASE", n, nil, 0, 0, { type = "SkillType", skillType = SkillType.Rain }) }
+                end
+            end
+            -- Rain Bow implicit: "Bow Rain Skills fire 50% increased number of Projectiles"
+            local bowRainPct = lo:match("^bow rain skills fire (%d+%.?%d*)%% increased number of projectiles$")
+            if bowRainPct then
+                local n = tonumber(bowRainPct)
+                if n and n > 0 then
+                    return { modLib.createMod("ProjectileCount", "MORE", n, nil, (ModFlag and ModFlag.Bow) or 0, 0, { type = "SkillType", skillType = SkillType.Rain }) }
+                end
+            end
+        end
+
+        -- Twin Bow implicit: "Bow Attacks have +50% Surpassing chance to fire an additional Projectile"
+        local surpPct = lo:match("^bow attacks have %+?(%d+%.?%d*)%% surpassing chance to fire an additional projectile$")
+        if surpPct then
+            local n = tonumber(surpPct)
+            if n and n > 0 then
+                return { modLib.createMod("ProjectileCount", "BASE", n / 100, nil, (ModFlag and ModFlag.Bow) or 0, 0) }
+            end
+        end
+
+        return nil
+    end
+
+    modLib.parseMod = function(line, isComb)
+        local modList, extra = orig_parse_mod(line, isComb)
+        if (not modList or #modList == 0 or extra) and not isComb then
+            local fallback = parse_poe2_1_0_fallback(line)
+            if fallback and #fallback > 0 then
+                return fallback, nil
+            end
+        end
+        return modList, extra
+    end
+    ARC_BRIDGE._wrappedParseMod = true
+end
+
 local function opt_str(v)
     if type(v) == "string" and v ~= "" then return v end
     return nil
@@ -1234,12 +1300,13 @@ local function eval_boss_skill(b, extraOverride)
 
                 local qualBonus = math.floor(safe_num(gem.quality, 0) * 0.1)
                 local rawProj = out1 and opt_num(out1.ProjectileCount) or nil
-                local projCount = (rawProj and rawProj > 1)
-                    and math.floor(rawProj + 0.5)
+                local expectedProj = (rawProj and rawProj > 1)
+                    and rawProj
                     or (8 + qualBonus)
-                projCount = math.max(1, projCount)
+                expectedProj = math.max(1, expectedProj)
+                local projCount = math.max(1, math.floor(expectedProj + 0.5))
 
-                local mergedDps = (projCount * fragDps) + pulseDps
+                local mergedDps = (expectedProj * fragDps) + pulseDps
                 return {
                     dps = round_n(mergedDps, 1),
                     singleFragDps = round_n(fragDps, 1),

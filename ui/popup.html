@@ -3297,7 +3297,19 @@
 
     const allBannerLines = warningsList.slice(0, 4).map(w => `<div>${SVG_WARN} ${esc(w)}</div>`);
     if (unparsedCnt > 0) {
-      allBannerLines.push(`<div>${SVG_WARN} ${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually</div>`);
+      const unparsedNames = Array.isArray(parsedItem && parsedItem.modLines)
+        ? parsedItem.modLines
+            .filter(m => m && m.parsed === false && m.line && !/^\s*(Grants Skill:|Allocates\b|Corrupted|Mirrored|Unidentified)/i.test(m.line))
+            .map(m => String(m.line).trim())
+            .filter(Boolean)
+        : [];
+      if (unparsedNames.length) {
+        const shown = unparsedNames.slice(0, 2).map(s => `"${s}"`).join("; ");
+        const extra = unparsedNames.length > 2 ? ` (+${unparsedNames.length - 2} more)` : "";
+        allBannerLines.push(`<div>${SVG_WARN} Not simulated by PoB2: ${esc(shown)}${esc(extra)} — verify manually</div>`);
+      } else {
+        allBannerLines.push(`<div>${SVG_WARN} ${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually</div>`);
+      }
     }
     if (allBannerLines.length) {
       wEl.className = (warningsList.length > 0 || equipBlocked) ? "warn-banner" : "warn-banner caution";

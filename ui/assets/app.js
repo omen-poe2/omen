@@ -9664,8 +9664,17 @@
         const warnHtml = warningsList.length
           ? `<div class="pob-warn-box">${warningsList.map(w => `<div>${ico("warn")} ${escHtml(w)}</div>`).join("")}</div>`
           : "";
+        const unparsedNames = Array.isArray(cmp.parsedItem && cmp.parsedItem.modLines)
+          ? cmp.parsedItem.modLines
+              .filter(m => m && m.parsed === false && m.line && !/^\s*(Grants Skill:|Allocates\b|Corrupted|Mirrored|Unidentified)/i.test(m.line))
+              .map(m => String(m.line).trim())
+              .filter(Boolean)
+          : [];
+        const unparsedDetail = unparsedNames.length
+          ? `Not simulated by PoB2: ${unparsedNames.slice(0, 2).map(s => `"${s}"`).join("; ")}${unparsedNames.length > 2 ? ` (+${unparsedNames.length - 2} more)` : ""} — verify manually`
+          : `${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually`;
         const unparsedHtml = unparsedCnt > 0
-          ? `<div class="pob-caution-box">${ico("warn")} <span>${unparsedCnt} unparsed mod${unparsedCnt === 1 ? "" : "s"} — verify manually</span></div>`
+          ? `<div class="pob-caution-box">${ico("warn")} <span>${escHtml(unparsedDetail)}</span></div>`
           : "";
         const fairPotParts = [];
         if (fc && fc.addedQuality > 0) fairPotParts.push(`+${fc.simulatedQuality}% Q`);
