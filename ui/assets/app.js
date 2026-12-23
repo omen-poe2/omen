@@ -1616,8 +1616,9 @@
       const hasAtlasOverlay = Boolean(liveTreeData && liveTreeData.activeGuideId === activeGuidePack.id && (Number(liveTreeData.mainCount || 0) > 0 || Number(liveTreeData.ascCount || 0) > 0));
       return hasPackPassives || hasShareCode || hasAtlasOverlay;
     }
-    // Bundled ARC Overdrive guide strictly requires arc_v2 profile
-    if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling") return true;
+    // Bundled ARC Overdrive guide: match whenever activeGuidePack is arc_overdrive_v2_gemling or buildProfile is arc_v2
+    if (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling") return true;
+    if (state.buildProfile === "arc_v2") return true;
     return false;
   }
   function getActiveGuideStartKey(forMode = "main") {
@@ -1661,8 +1662,9 @@
       }
       return false;
     }
-    // Bundled ARC Overdrive Gemling guide: strictly require arc_v2 profile and never match Witchhunter/Tactician!
-    if (state.buildProfile !== "arc_v2") return false;
+    // Bundled ARC Overdrive Gemling guide: match whenever arc_overdrive_v2_gemling is active OR buildProfile is arc_v2 (strictly Mercenary/Gemling only — never Witchhunter/Tactician!)
+    const arcGuideActive = state.buildProfile === "arc_v2" || Boolean(activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling");
+    if (!arcGuideActive) return false;
     if (impAsc && !/gemling/i.test(impAsc)) return false;
     return !impCls || impCls === "mercenary";
   }
@@ -3302,8 +3304,8 @@
     const refunds = [];
     for (const nk of pobImportState.nodes) {
       if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
-      if (guideAnyKeys.has(nk)) matched.push(nk);
-      else refunds.push(nk);
+      if (guideCoreKeys.has(nk)) matched.push(nk);
+      else if (!guideAnyKeys.has(nk)) refunds.push(nk);
     }
     const remaining = remainingNodes.map(n => n.key);
     const remainingSet = new Set(remaining);
@@ -6046,16 +6048,16 @@
         } else {
           canvasPill.style.display = "block";
           canvasPill.innerHTML = `
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <span class="pill pill-pink pill-xs">Target Diff</span>
               <span class="num" style="color:var(--gold-bright);">${td.matched.length} matched</span>
               <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} refund</span>
               ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
               <span class="num" style="color:#ecc4d7;">${td.remaining.length} left</span>
-              ${tdGuidedSum ? `<button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(tdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(tdGuidedSum.titleText)}</span></button>` : ""}
               ${td.refunds.length ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="Jump to next Refund node">Refund</button>` : (!tdGuidedSum && jumpTargetKey ? `<button type="button" id="canvasDiffJumpBtn" class="btn btn-sm btn-ghost" style="padding:1px 6px;font-size:10px;" title="Jump to next Target node">Jump</button>` : "")}
-              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide compact counter">×</button>
+              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;margin-left:auto;" title="Hide compact counter">×</button>
             </div>
+            ${tdGuidedSum ? `<div style="margin-top:5px;"><button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(tdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;flex-shrink:0;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(tdGuidedSum.titleText)}</span></button></div>` : ""}
           `;
           const ab = document.getElementById("canvasDiffAttrSwapBtn");
           if (ab) ab.onclick = () => jumpToNextAttrSwap(attrMismatches);
@@ -6209,18 +6211,18 @@
         const gdGuidedSum = gd ? getGuidedNextSummary(gd.guided) : null;
         canvasPill.style.display = "block";
         canvasPill.innerHTML = `
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="pill pill-pink pill-xs">Guide Diff</span>
             <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
             <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
             ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
             <span class="num" style="color:#ecc4d7;">${remaining.length} left</span>
-            ${gdGuidedSum ? `<button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(gdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;">${escHtml(gdGuidedSum.titleText)}</span></button>` : ""}
             ${staleSnapPill}
             ${hasExpGuide ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
             <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
-            <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
+            <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;margin-left:auto;" title="Hide banner">×</button>
           </div>
+          ${gdGuidedSum ? `<div style="margin-top:5px;"><button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${escHtml(gdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;flex-shrink:0;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(gdGuidedSum.titleText)}</span></button></div>` : ""}
           ${hasExpGuide && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}${attrSwapChipsHtml}</div>` : ""}
         `;
         wireRefundChips(canvasPill);
@@ -14699,7 +14701,7 @@
             if (isCustomGuidePackActive()) {
               state.buildProfile = `guide:${activeGuidePack.id}`;
               saveState();
-            } else if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!watchCls || watchCls === "mercenary") && (!watchAsc || /gemling/i.test(watchAsc))) {
+            } else if ((state.buildProfile === "arc_v2" || (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling")) && (!watchCls || watchCls === "mercenary") && (!watchAsc || /gemling/i.test(watchAsc))) {
               state.buildProfile = "arc_v2";
               saveState();
             } else {
@@ -14774,7 +14776,7 @@
         } else {
           const impCls = String(importObj.className || "").trim().toLowerCase();
           const impAsc = String(importObj.ascendClassName || "").trim().toLowerCase();
-          if (state.buildProfile === "arc_v2" && activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling" && (!impCls || impCls === "mercenary") && (!impAsc || /gemling/i.test(impAsc))) {
+          if ((state.buildProfile === "arc_v2" || (activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling")) && (!impCls || impCls === "mercenary") && (!impAsc || /gemling/i.test(impAsc))) {
             state.buildProfile = "arc_v2";
             saveState();
           } else {
@@ -15510,6 +15512,11 @@
         installedGuidePacks = guidesListRes.guides;
       }
       if (activeGuideRes && activeGuideRes.ok) {
+        if (activeGuideRes.guide && activeGuideRes.guide.id) {
+          state.buildProfile = activeGuideRes.guide.id === "arc_overdrive_v2_gemling"
+            ? "arc_v2"
+            : `guide:${activeGuideRes.guide.id}`;
+        }
         applyActiveGuidePack(
           activeGuideRes.guide || null,
           Array.isArray(activeGuideRes.targetSkills) ? activeGuideRes.targetSkills : [],
