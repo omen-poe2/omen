@@ -1116,9 +1116,14 @@ pub fn build_character_input_from_live(
                         }
                     }
 
-                    // M1 fix: In PoE 2 1.0 Gems.lua, SkillGemGalvanicShards = "Shockburst Shards" (Boss melter),
-                    // whereas SkillGemShockburstRounds = "Galvanic Rounds" (Shock primer)!
-                    let role = if !clear_assigned && lo.contains("rapidshot") {
+                    // M1 fix + v2.2 pivot: In PoE 2 1.0 Gems.lua, SkillGemShockburstRounds = "Galvanic Rounds" (Main Clear, WS1),
+                    // whereas SkillGemGalvanicShards = "Shockburst Shards" (Boss melter, WS2)!
+                    // Rapid Shot remains supported as clear fallback if a legacy .build lists it without Galvanic Rounds.
+                    let role = if !clear_assigned
+                        && (lo.contains("shockburstrounds")
+                            || lo.contains("galvanicrounds")
+                            || lo.contains("rapidshot"))
+                    {
                         clear_assigned = true;
                         "clear"
                     } else if !boss_assigned
@@ -1131,14 +1136,17 @@ pub fn build_character_input_from_live(
                         && !lo.contains("emergencyreload")
                         && !lo.contains("frostbomb")
                         && !lo.contains("virtuousbarrier")
-                        && !lo.contains("shockburstrounds")
+                        && !lo.contains("voltaicgrenade")
+                        && !lo.contains("shockgrenade")
                         && !lo.contains("voltaicmark")
                         && !lo.contains("mark")
                     {
                         clear_assigned = true;
                         "clear"
                     } else {
-                        if lo.contains("shockburstrounds") && fallback_boss_idx.is_none() {
+                        if (lo.contains("voltaicgrenade") || lo.contains("shockgrenade"))
+                            && fallback_boss_idx.is_none()
+                        {
                             fallback_boss_idx = Some(skills.len());
                         }
                         "buff"
@@ -1217,13 +1225,13 @@ pub fn build_character_input_from_live(
 
     if skills.is_empty() && active_build.is_some() {
         skills.push(PobSkillGroupInput {
-            label: "Rapid Shot".to_string(),
+            label: "Galvanic Rounds".to_string(),
             role: "clear".to_string(),
             enabled: true,
             include_in_full_dps: true,
             weapon_set: 0,
             gems: vec![PobGemInput {
-                name: "Rapid Shot".to_string(),
+                name: "Galvanic Rounds".to_string(),
                 game_id: None,
                 level: 0,
                 quality: 0,

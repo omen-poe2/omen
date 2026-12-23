@@ -214,7 +214,7 @@
       const chRes = m ? Math.round(m.chaosRes) : sum.chaosRes;
       const minEleRes = Math.min(fRes, cRes, lRes);
 
-      const clearSkillLabel = (sheet && sheet.clearSkillName) || (arcMerc ? "Rapid Shot" : "Main Skill");
+      const clearSkillLabel = (sheet && sheet.clearSkillName) || (arcMerc ? "Galvanic Rounds" : "Main Skill");
       const clearDpsTxt = m ? ctx.fmtPobNum(m.combinedDps) : (sum.xbowDps ? `${Math.round(sum.xbowDps)} Wep` : "—");
       const clearSubTxt = m ? `${clearSkillLabel} · ${Number(m.speed || 0).toFixed(2)}/s` : (ctx.pobEngineStatus.booting ? "PoB2 booting…" : "Scan weapon (F6)");
 

@@ -2539,23 +2539,23 @@
       warning = `0-Headroom Spirit Warning (${spiritFree}/${spiritTotal || 0} Spirit free) — do NOT enable another 30-Spirit aura, multiplier support, or Clarity/Cannibalism/Vitality until you gain +Spirit.`;
     }
     if (kind === "support") {
-      if (lvl < 20) return { advice: "Cut #1: Rapid Attacks I (G) · #2 Elemental Armament I (R) · #3 Ammo Conservation I (G) · #4 Innervate (G). Mana tight? Efficiency I (R).", warning };
-      if (lvl < 31) return { advice: "Cut #1: Fresh Clip (T2 R on Rapid Shot) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (B) + Prolonged Duration I (R).", warning };
-      if (lvl < 45) return { advice: "Cut #1: Elemental Armament II (T2 R) · #2 Close Combat I (T3 G on Shockburst) · #3 Fork (T3 G on Galvanic) · #4 Mobility (T3 G).", warning };
-      if (lvl < 65) return { advice: "Cut #1: Rapid Attacks II (T4 G) · #2 Lightning Exposure (T4 G) · #3 Cooldown Recovery I/II (G) · #4 Mark of Siphoning II (T4 B).", warning };
-      return { advice: "T5 Endgame: Shockburst → Close Combat II + Elemental Confluence + Double Barrel III · Combat Frenzy → Charge Profusion II · Rapid Shot → Fresh Clip + Fork.", warning };
+      if (lvl < 20) return { advice: "Cut #1: Rapid Attacks I (G) · #2 Elemental Armament I (R) · #3 Innervate (G on Galvanic) · #4 Lightning Attunement (G on Herald). Mana tight? Efficiency I (R).", warning };
+      if (lvl < 31) return { advice: "Cut #1: Fresh Clip (T2 R on Galvanic) · #2 Short Fuse I (T2 R on Voltaic Grenade) · #3 Mark of Siphoning I (B) + Prolonged Duration I (R).", warning };
+      if (lvl < 45) return { advice: "Cut #1: Elemental Armament II (T2 R) · #2 Fork (T3 G on Galvanic) · #3 Mobility (T3 G) · #4 Close Combat I (T3 G on Shockburst).", warning };
+      if (lvl < 65) return { advice: "Cut #1: Rapid Clip (T4 R on Galvanic!) · #2 Rapid Attacks II (T4 G) · #3 Short Fuse II + Lightning Exposure + Grounding Rod on Voltaic Grenade.", warning };
+      return { advice: "T5 Endgame: Shockburst → Close Combat II + Elemental Confluence + Double Barrel III · Galvanic → Rapid Attacks II + Ele Armament II + Rapid Clip + Mobility + Fork.", warning };
     }
     if (kind === "spirit") {
-      if (!warning) warning = "0-Headroom Spirit Rule: Verify free Spirit before activating a new 30-Spirit buff or Spirit-multiplying support.";
+      if (!warning) warning = "0-Headroom Spirit Rule: Verify free Spirit before activating a new 30-Spirit buff or flat Spirit support.";
       if (lvl < 31) return { advice: "Priority #1: Herald of Thunder (30 Spirit — Act 1 Freythorn). Wait for Act 3 Azak Bog (60 Spirit) before enabling a 2nd 30-Spirit aura.", warning };
-      if (lvl < 58) return { advice: "Priority #1: Herald of Thunder (30) · #2 Wind Dancer (30 → 60/60 Spirit). Save Combat Frenzy + Charge Regulation for 120+ Spirit.", warning };
-      return { advice: "120-Spirit Setup (Lv 58+): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit.", warning };
+      if (lvl < 58) return { advice: "Priority #1: Herald of Thunder (30) · #2 Wind Dancer (30 → 60/60 Sp). At 100 Sp add Clarity II (+20) + Cannibalism I (+15) = 95/100 Sp.", warning };
+      return { advice: "120-Spirit Setup (Lv 58+ once gear hits 120+ Sp): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit.", warning };
     }
-    if (lvl < 14) return { advice: "Pre-14: Permafrost Bolts + Frag Rounds — save Tier 5 Uncut Skill Gem for Rapid Shot + Galvanic Rounds at Lv 14.", warning };
-    if (lvl < 22) return { advice: "Priority #1: Rapid Shot (RMB) · #2 Galvanic Rounds (Q) — save Tier 7 Uncut for Voltaic Mark at Lv 22.", warning };
-    if (lvl < 31) return { advice: "Priority #1: Voltaic Mark (Tier 7 · +30% Extra Light boss burst) · #2 Rapid Shot · #3 Galvanic Rounds.", warning };
-    if (lvl < 41) return { advice: "Priority #1: Shockburst Shards (Tier 9 · 20%Q FIRST) · #2 Rapid Shot · #3 Voltaic Mark · #4 Galvanic Rounds.", warning };
-    return { advice: "Priority #1: Shockburst Shards (20%Q FIRST) · #2 Voltaic Mark · #3 Rapid Shot · #4 Emergency Reload · #5 Galvanic Rounds.", warning };
+    if (lvl < 14) return { advice: "Pre-14: Permafrost Bolts + Frag Rounds — save Tier 5 Uncut Skill Gem for Galvanic Rounds at Lv 14.", warning };
+    if (lvl < 22) return { advice: "Priority #1: Galvanic Rounds (RMB Main Clear!) — save TWO Tier 7 Uncut Gems for Voltaic Mark + Voltaic Grenade at Lv 22.", warning };
+    if (lvl < 31) return { advice: "Priority #1: Voltaic Mark (Tier 7 · W · +30% Extra Light!) · #2 Voltaic Grenade (Tier 7 · Q) · #3 Galvanic Rounds.", warning };
+    if (lvl < 41) return { advice: "Priority #1: Shockburst Shards (Tier 9 · 20%Q FIRST) · #2 Galvanic Rounds · #3 Voltaic Mark · #4 Voltaic Grenade.", warning };
+    return { advice: "Priority #1: Shockburst Shards (20%Q FIRST) · #2 Voltaic Mark (20%Q 2nd) · #3 Galvanic Rounds (20%Q 3rd) · #4 Emergency Reload · #5 Voltaic Grenade.", warning };
   }
 
   function renderInlineMetaTags(items) {

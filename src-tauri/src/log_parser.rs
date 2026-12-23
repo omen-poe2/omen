@@ -1599,6 +1599,7 @@ mod tests {
             let body = rt.hud.read().unwrap().milestone_body.clone();
             assert!(body.contains("Tier 5 Uncut"));
             assert!(!body.to_lowercase().contains("rapid shot"));
+            assert!(!body.to_lowercase().contains("galvanic rounds"));
             assert!(!body.to_lowercase().contains("crossbow"));
         }
 
@@ -1614,7 +1615,7 @@ mod tests {
         assert!(update_state_from_log_text(&rt, merc_line, false));
         {
             let hud = rt.hud.read().unwrap();
-            assert!(hud.milestone_body.contains("Rapid Shot"));
+            assert!(hud.milestone_body.contains("Galvanic Rounds"));
             assert!(hud.milestone_title.contains("14"));
         }
 
@@ -1625,7 +1626,7 @@ mod tests {
         assert!(update_state_from_log_text(&rt, witch_line, false));
         assert!(rt.config.read().unwrap().active_guide_id.is_none());
         assert!(rt.active_guide_clone().is_none());
-        assert!(!rt.hud.read().unwrap().milestone_body.to_lowercase().contains("rapid shot"));
+        assert!(!rt.hud.read().unwrap().milestone_body.to_lowercase().contains("galvanic rounds"));
 
         rt.pob_engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

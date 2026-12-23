@@ -3493,25 +3493,25 @@
             if (curLvl < 20) {
               detail = "Cut #1: Rapid Attacks I (T1 G) · #2 Elemental Armament I (T1 R) · #3 Innervate (T1 G on Galvanic) · #4 Lightning Attunement (T1 G on Herald)";
             } else if (curLvl < 31) {
-              detail = "Cut #1: Fresh Clip (T2 R on Rapid Shot!) · #2 Electrocute (T2 G on Galvanic) · #3 Mark of Siphoning I (T1 B on Voltaic Mark) · #4 Prolonged Duration I (T1 R)";
+              detail = "Cut #1: Fresh Clip (T2 R on Galvanic!) · #2 Short Fuse I (T2 R on Voltaic Grenade) · #3 Mark of Siphoning I (T1 B on Voltaic Mark) · #4 Prolonged Duration I (T1 R)";
             } else {
-              detail = "Cut #1: Elemental Armament II (T2 R) · #2 Fresh Clip (T2 R, Rapid Shot ONLY!) · #3 Close Combat I (T3 G, Shockburst ONLY!) · #4 Mobility (T3 G 5L Rapid) · T4: Rapid Attacks II / Lightning Exposure / Clarity II";
+              detail = "Cut #1: Rapid Clip (T4 R on Galvanic!) · #2 Elemental Armament II (T2 R) · #3 Fork & Mobility (T3 G on Galvanic!) · #4 Close Combat I/II (Shockburst!) · T4: Rapid Attacks II / Short Fuse II / Lightning Exposure / Grounding Rod";
             }
-            item.advisorNote = "TRAPS REMOVED: Never slot Streamlined Rounds (-50% Dmg), Momentum (0% on Rapid Shot!), Close Combat on Rapid Shot (0% >3.5m), or Fresh Clip on 1-bolt Shockburst!";
+            item.advisorNote = "TRAPS REMOVED: Never slot Streamlined Rounds (-50% Dmg), Close Combat on Galvanic (0% >3.5m), or Fresh/Rapid Clip on 1-bolt Shockburst!";
             color = "#34d399";
           } else if (isSpirit) {
             headline = `Uncut Spirit Gem (Lvl ${gTier})`;
             if (curLvl < 31) detail = "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; toggle ON in G!). Do NOT add Clarity (+10 Sp) or Cannibalism (+15 Sp) at 0 headroom!";
-            else if (curLvl < 58) detail = "Priority #1: Herald of Thunder (30) · #2: Wind Dancer (30 → 60/60 Spirit via Act 3 Azak Bog, link Pin 0 Sp — do NOT add Surprise Attack 110% [+3 Sp], Clarity, or Cannibalism at 0 headroom!). Wait until Lvl 58 (120+ Spirit) for Combat Frenzy + Charge Regulation!";
-            else detail = "120-Spirit Exact Setup: Charge Regulation (30 bare) + Combat Frenzy (30) + Herald of Thunder (30) + Wind Dancer (30) = 120/120 Spirit! Do NOT add Charge Profusion (120%, +6 Sp), Surprise Attack (110%, +3 Sp), Clarity, or Cannibalism at 0 headroom — keep Virtuous Barrier BARE (0 Sp)!";
+            else if (curLvl < 58) detail = "Priority #1: Herald of Thunder (30) · #2: Wind Dancer (30 → 60/60 Spirit via Act 3 Azak Bog, link Pin + Surprise Attack — both 0 Sp in 1.0!). At 100 Spirit add Clarity II (+20) + Cannibalism I (+15) = 95/100 Sp!";
+            else detail = "120-Spirit Exact Setup (once gear reaches 120+ Sp): Charge Regulation (30 bare) + Combat Frenzy (30) + Herald of Thunder (30) + Wind Dancer (30) = 120/120 Spirit! (Still at 100 Sp? Stay on Herald+Wind+Clarity II+Cannibalism I = 95/100!) Keep Virtuous Barrier BARE (0 Sp)!";
             item.advisorNote = `${detail}${spWarnSuffix}`;
             color = "#38bdf8";
           } else {
             headline = `Uncut Skill Gem (Lvl ${gTier})`;
-            if (curLvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Rapid Shot at Level 14!";
-            else if (curLvl < 31) detail = "Priority #1: Rapid Shot (keep 1–2 lvls behind if mana is tight!) · #2: Voltaic Mark (T7, Lv 22!) · #3: Galvanic Rounds";
-            else if (curLvl < 41) detail = "Priority #1: Rapid Shot · #2: Shockburst Shards (20% Quality THIS FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds";
-            else detail = "Priority #1: Rapid Shot (watch mana cost — save 20%Q until Trial 4!) · #2: Shockburst Shards (20%Q FIRST!) · #3: Voltaic Mark · #4: Galvanic Rounds · #5: Emergency Reload";
+            if (curLvl < 14) detail = "Pre-14: Permafrost Bolts + Fragmentation Rounds. Save a Level 5+ Uncut Gem for Galvanic Rounds at Level 14!";
+            else if (curLvl < 31) detail = "Priority #1: Galvanic Rounds (RMB Main Clear!) · #2: Voltaic Mark (T7, W) · #3: Voltaic Grenade (T7, Q)";
+            else if (curLvl < 41) detail = "Priority #1: Galvanic Rounds · #2: Shockburst Shards (20% Quality THIS FIRST!) · #3: Voltaic Mark · #4: Voltaic Grenade";
+            else detail = "Priority #1: Shockburst Shards (20%Q FIRST!) · #2: Voltaic Mark (20%Q 2nd) · #3: Galvanic Rounds (20%Q 3rd = +4 bolts + Trial 4 Shock Mag!) · #4: Emergency Reload · #5: Voltaic Grenade";
             item.advisorNote = detail;
             color = "#f5b942";
           }

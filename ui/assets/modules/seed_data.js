@@ -58,6 +58,7 @@
   const POE2_GEM_OVERRIDES = {
     SkillGemShockburstRounds: "Galvanic Rounds",
     SkillGemGalvanicShards: "Shockburst Shards",
+    SkillGemVoltaicGrenade: "Voltaic Grenade",
     SkillGemVoltaicMark: "Voltaic Mark",
     SkillGemAttrition: "Attrition",
     SkillGemChargeInfusion: "Charge Regulation",
@@ -123,7 +124,10 @@
     SupportGemPierceTwo: "Pierce II",
     SupportGemPin: "Pin",
     SupportGemInspiration: "Efficiency I",
-    SupportGemInspirationTwo: "Efficiency II"
+    SupportGemInspirationTwo: "Efficiency II",
+    SupportGemExpedite: "Short Fuse I",
+    SupportGemExpediteTwo: "Short Fuse II",
+    SupportGemGroundingRod: "Grounding Rod"
   };
 
   const ZONE_GPS = [
@@ -165,11 +169,11 @@
   ];
 
   const DEFAULT_STAGES = [
-    { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Rapid Shot unlocks at Level 14." },
-    { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0!). At Lvl 22 add Voltaic Mark (W) + Galvanic Rounds (Q, Electrocute + Innervate) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas." },
-    { min: 31, max: 45, act: "Act 3 · 5L Rapid Shot Bossing (Lvl 31–45)", loop: "Clear & boss with 5L Rapid Shot: Voltaic Mark (W) → Galvanic Rounds (Q: Shock+Electrocute) → Emergency Reload (R at Lvl 41) → Rapid Shot! Keep using Rapid Shot on bosses until Shockburst Shards is 5L + 20%Q + WS2." },
-    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit!" },
-    { min: 65, max: 100, act: "Endgame · Human Rhoa Atlas (Lvl 65+)", loop: "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Lock exact 10R=10G=10B triple-tie (Gem Studded + Main-Tree Gem Enthusiast), Deflection Rating gear, Intricate Crossbow + of Unencumbrance, Belmund's Bandolier & Grace of the Ancestors (+10% AS) anoint!" }
+    { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Galvanic Rounds unlocks at Level 14." },
+    { min: 14, max: 30, act: "Act 1–2 · Galvanic Online (Lvl 14–30)", loop: "Hold Galvanic Rounds (RMB) for chaining-lightning clear (+400% MORE Shock procs Herald of Thunder nonstop!). At Lvl 22 add Voltaic Mark (W) + Voltaic Grenade (Q, zero ammo-swap Electrocute!) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas." },
+    { min: 31, max: 45, act: "Act 3 · 5L Galvanic & Shockburst Setup (Lvl 31–45)", loop: "Clear & boss with 5L Galvanic Rounds (RMB): Voltaic Mark (W) → Voltaic Grenade (Q) → Emergency Reload (R at Lvl 41) → Galvanic Rounds! Level Shockburst Shards (E) in background and push 20%Q FIRST until it is 5L + 20%Q + WS2." },
+    { min: 46, max: 64, act: "Act 4–6 · Galvanic Overdrive Push (Lvl 46–64)", loop: "Upgrade Fresh Clip → Rapid Clip (T4 R, +2% MORE/bolt in 4s!) on Galvanic Rounds & Short Fuse II (0.5s pop!) + Lightning Exposure + Potent Exposure on Voltaic Grenade! At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp!" },
+    { min: 65, max: 100, act: "Endgame · Galvanic Overdrive Atlas (Lvl 65+)", loop: "100% Unified Lightning Gemling! Hold 6L Galvanic Rounds (Set I: Main-Tree Flash Storm +21% Light Pen + WS1 Mass Hysteria +15% AS + +10% MS!) to sprint-clear maps, then melt bosses with Voltaic Mark → Voltaic Grenade (0.5s Electrocute + -26% Exposure + Grounding Rod!) → Emergency Reload → point-blank 20%Q Shockburst Shards (WS2)!" }
   ];
 
   const ACTS = [
@@ -231,36 +235,36 @@
     { idx: 2, start: 6, end: 13, dir: "↓ Center spine", title: "Specialised Shots & Ricochet", lvl: "Lvl 1+", hasAttr: true,
       benefit: "+20% Crossbow Dmg, +15% Bolt Speed, +15% Proj Dmg & terrain Chain",
       hint: "Step down from Remorseless onto the center spine into Specialised Shots and Ricochet. Put your first 7 Attribute nodes into +5 Strength!" },
-    { idx: 3, start: 14, end: 21, dir: "↓↙ Speed & Defence", title: "Adrenaline Rush & Backup Plan", lvl: "Lvl 1+", hasAttr: true,
-      benefit: "+8% Attack Speed & +4% Move Speed on Kill + 20% Arm/Eva (+40% reactive)",
-      hint: "Drop down into Adrenaline Rush for clear speed, then branch left into Backup Plan for campaign tankiness." },
-    { idx: 4, start: 22, end: 28, dir: "↘ High-Value Projectile", title: "Careful Aim (Blazing Arms Dropped!)", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "+50% wheel Projectile Damage & 100% Boss Hit Chance — reaches Human Rhoa 3 pts earlier!",
-      hint: "Skip Blazing Arms (weak Fire/Flammability filler) and head straight into the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity (and keep >=50 Int for 10B support capacity!)." },
-    { idx: 5, start: 29, end: 34, dir: "→ Lower-right Reload", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "+70% total Crossbow Reload Speed on wheel",
+    { idx: 3, start: 14, end: 19, dir: "↓ Speed Spine", title: "Adrenaline Rush (Fast-Track to Rhoa!)", lvl: "Lvl 1+", hasAttr: true,
+      benefit: "+8% Attack Speed & +4% Move Speed on Kill — skips Backup Plan (+2 pts freed for Main-Tree Flash Storm!)",
+      hint: "Drop down into Adrenaline Rush for clear speed and continue straight into Careful Aim (reaches Human Rhoa 2 pts earlier!)." },
+    { idx: 4, start: 20, end: 26, dir: "↘ High-Value Projectile", title: "Careful Aim (Blazing Arms Dropped!)", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+50% wheel Projectile Damage & 100% Boss Hit Chance",
+      hint: "Skip Blazing Arms and head straight into the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity (keep >=50 Int for 10B support capacity!)." },
+    { idx: 5, start: 27, end: 32, dir: "→ Lower-right Reload", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+70% total Crossbow Reload Speed on wheel (turbocharges Galvanic Rapid Clip!)",
       hint: "Head right below Adrenaline Rush along the lower highway into Rapid Reload." },
-    { idx: 6, start: 35, end: 45, dir: "↓ Bottom Crossbow", title: "Reusable Ammo & Full Salvo", lvl: "Lvl 15+", hasAttr: true,
+    { idx: 6, start: 33, end: 43, dir: "↓ Bottom Crossbow", title: "Reusable Ammo & Full Salvo", lvl: "Lvl 15+", hasAttr: true,
       benefit: "30% free bolts + Full Salvo (+25% Crossbow Dmg per ammo type fired!)",
-      hint: "Follow the bottom highway into Reusable Ammunition, then loop up into Full Salvo (+50–75% Dmg!)." },
-    { idx: 7, start: 46, end: 48, dir: "↘ Jewel & Instant Reload", title: "Jewel Socket #1 & Efficient Loading", lvl: "Lvl 15+", hasAttr: false,
+      hint: "Follow the bottom highway into Reusable Ammunition, then loop up into Full Salvo (+50% Dmg when alternating Galvanic & Shockburst!)." },
+    { idx: 7, start: 44, end: 46, dir: "↘ Jewel & Instant Reload", title: "Jewel Socket #1 & Efficient Loading", lvl: "Lvl 15+", hasAttr: false,
       benefit: "Jewel Socket #1 + 30% chance for INSTANT reload",
       hint: "Open Jewel Socket #1 (Attack/Reload Speed or 2% Mana on Kill Emerald!) and finish Efficient Loading." },
-    { idx: 8, start: 49, end: 58, dir: "↗ Human Rhoa Core", title: "Blur, Catlike Agility, 2× AS & Afterimage", lvl: "Lvl 35–51", hasAttr: true,
+    { idx: 8, start: 47, end: 56, dir: "↗ Human Rhoa Core", title: "Blur, Catlike Agility, 2× AS & Afterimage", lvl: "Lvl 35–51", hasAttr: true,
       benefit: "+6% AS, +4% MS, -8% firing move penalty & +60% Eva on Hit (+47% eHP!)",
-      hint: "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage!" },
-    { idx: 9, start: 59, end: 72, dir: "→ Far-right Ranger", title: "Freedom of Movement, Escape Velocity, Vile Wounds & Honed Instincts", lvl: "Lvl 52+", hasAttr: true,
+      hint: "Bridge up-right from Remorseless into Blur & Catlike Agility (unlocks WS1 +4% Perm MS!), grab BOTH 1-pt +3% AS nodes, and finish Afterimage!" },
+    { idx: 9, start: 57, end: 70, dir: "→ Far-right Ranger", title: "Freedom of Movement, Escape Velocity, Vile Wounds & Honed Instincts", lvl: "Lvl 52+", hasAttr: true,
       benefit: "-5% firing penalty, +3% MS, +50% Eva, +33% Ailment Hit Dmg & Honed Instincts (+6.3% DPS, +6% AS!)",
-      hint: "Continue right through Ranger for Freedom of Movement, Escape Velocity, Vile Wounds, and immediately take the 2-pt Honed Instincts cluster (+3.16% DPS/pt & unlocks 2-pt Clean Shot shortcut!)." },
-    { idx: 10, start: 73, end: 80, dir: "↗↘ #1 & #2 PoB2 Spikes", title: "Precision Salvo & Deflection + Brinerot Ferocity", lvl: "Lvl 58+", hasAttr: false,
+      hint: "Continue right through Ranger for Freedom of Movement, Escape Velocity, Vile Wounds, and immediately take Honed Instincts (unlocks WS1 Clean Shot & WS2 +6% Boss AS!)." },
+    { idx: 10, start: 71, end: 78, dir: "↗↘ #1 & #2 PoB2 Spikes", title: "Precision Salvo & Deflection + Brinerot Ferocity", lvl: "Lvl 58+", hasAttr: false,
       benefit: "+16% Attack Speed (+15.1% DPS!), +24% Evasion as Deflection Rating (+17.5% eHP!) & +8% Light Res!",
-      hint: "Grab Precision Salvo (+10.8% DPS, promoted early to Lv 58!), then bridge right off Rapid Reload through 3× Deflection + Brinerot Ferocity (PoB2 #1 power node — replaces attributes60!)." },
-    { idx: 11, start: 81, end: 95, dir: "↙↘ Overdrive & Ele Pen", title: "Combat Prowess & Forces of Nature", lvl: "Lvl 58+", hasAttr: true,
-      benefit: "+12% Skill Speed on Frenzy consume (120+ Spirit) + 15% Elemental Penetration vs Act 6 / Map Bosses!",
-      hint: "Take the lower-left bridge into Combat Prowess once at 120+ Spirit (ALSO unlocks WS1 Mass Hysteria!), and finish Forces of Nature past the Deflection bridge." },
+      hint: "Grab Precision Salvo (+10.8% DPS), then bridge right off Rapid Reload through 3× Deflection + Brinerot Ferocity (PoB2 #1 power node on the entire tree!)." },
+    { idx: 11, start: 79, end: 95, dir: "↙↘ Overdrive, Ele Pen & Flash Storm!", title: "Combat Prowess, Forces of Nature & Main-Tree Flash Storm", lvl: "Lvl 58+", hasAttr: true,
+      benefit: "+12% Skill Speed (120+ Sp) + 15% Ele Pen + MAIN-TREE Flash Storm (+21% Lightning Pen & +30% Shock on BOTH Galvanic & Shockburst!)",
+      hint: "Take Combat Prowess (unlocks WS1 Mass Hysteria!), finish Forces of Nature, and grab Flash Storm on Main Tree so BOTH Galvanic Rounds and Shockburst Shards shred Lightning Res!" },
     { idx: 12, start: 96, end: 103, dir: "↓↘ Triple-Tie & Moving Acc", title: "Gem Enthusiast (Main Tree!) & Unexpected Finesse", lvl: "Lvl 65+", hasAttr: false,
       benefit: "+5% Move Speed, +5% Max Life & +5% Max Mana on BOTH sets (10R=10G=10B!) + +20% Moving Atk Dmg/Acc",
-      hint: "Move Gem Enthusiast onto Main Tree for 100% uptime on both sets (Crystallised Immunities dropped because it conflicts with Gem Studded ties!) and finish Unexpected Finesse (cancels Spray and Pray!)." }
+      hint: "Lock Gem Enthusiast on Main Tree for 100% uptime on both sets and finish Unexpected Finesse (cancels Spray and Pray!)." }
   ];
 
   const DEFAULT_ASC_TREE_STEPS = [
@@ -268,68 +272,67 @@
       benefit: "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: Crit-Damage Immunity [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!",
       hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right. Gem Studded uses == max so an exact 3-way tie turns ON every bonus!" },
     { idx: 2, start: 3, end: 4, dir: "↗ Act 3 Trial", title: "Integrated Efficiency", lvl: "Lvl 38+", hasAttr: false,
-      benefit: "+6% Skill Speed (APS & Reload!) per Green support, +20% inc Dmg per Red support",
+      benefit: "+6% Skill Speed (APS & Reload!) per Green support, +20% inc Dmg per Red support (Galvanic & Shockburst both run 3G/2R = +18% Skill Speed + 40% Dmg!)",
       hint: "Beat 4-round Temple of Chaos and continue up-right." },
     { idx: 3, start: 5, end: 6, dir: "← 3rd Trial", title: "Essence of Virtue", lvl: "Lvl 55+", hasAttr: false,
       benefit: "Run Virtuous Barrier BARE (0 Spirit) for Life/Eva/Arm Motes (do NOT put Clarity/Vitality in it!)",
       hint: "Beat 3-Floor Sekhemas and take the left branch (required graph prerequisite for Trial 4!)." },
     { idx: 4, start: 7, end: 8, dir: "↖ 4th Trial", title: "Advanced Thaumaturgy", lvl: "Lvl 70+", hasAttr: false,
-      benefit: "20%Q Rapid Shot gains +20–26% MORE AS, 20%Q Galvanic +30–39% Shock Mag, 20%Q Emergency Reload +10–13% MORE, 20%Q Voltaic Mark +10–13% Extra Light!",
+      benefit: "20%Q Galvanic Rounds gains +30–39% Shock Magnitude (+4 bolts/clip!), 20%Q Voltaic Mark +10–13% Extra Lightning, 20%Q Emergency Reload +10–13% MORE!",
       hint: "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills before 20%Q)." }
   ];
 
   const DEFAULT_LEVEL_UPGRADE_ROADMAP = [
     {
-      minLvl: 14, maxLvl: 19, label: "Lvl 14", title: "Minigun Online (Tier 5 Uncut Gems · 30 Spirit)",
+      minLvl: 14, maxLvl: 19, label: "Lvl 14", title: "Galvanic Rounds Online (Tier 5 Uncut Gems · 30 Spirit)",
       items: [
-        { id: "up_14_rapid", kind: "skill", head: "Cut Rapid Shot (Tier 5 · RMB · Set I)", note: "Link: Rapid Attacks I (T1 G) + Elemental Armament I (T1 R) + Ammo Conservation I (T2 G, swap to Fresh Clip at Lvl 20!). NEVER use Streamlined Rounds (-50% LESS Dmg) or Momentum (0% on non-channel Rapid Shot)!" },
-        { id: "up_14_galv", kind: "skill", head: "Cut Galvanic Rounds (Tier 5 · Q · Set II)", note: "Link: Innervate (T1 G — +25% Added Lightning buff for 5s on Shock!). Retire Permafrost/Frag/Frost Bomb." },
-        { id: "up_14_hot", kind: "spirit", head: "Turn ON Herald of Thunder (30/30 Spirit — Act 1 Freythorn)", note: "Link: Lightning Attunement (T1 G · 0 Spirit!). Add Clarity I (+10 Sp) only once gear gives +10 Spirit." }
+        { id: "up_14_galv", kind: "skill", head: "Cut Galvanic Rounds (Tier 5 · RMB · Set I Main Clear!)", note: "Link: Rapid Attacks I (T1 G) + Elemental Armament I (T1 R) + Innervate (T1 G · +25% Added Lightning on Shocked kills!). Retire Permafrost/Frag/Frost Bomb." },
+        { id: "up_14_hot", kind: "spirit", head: "Turn ON Herald of Thunder (30/30 Spirit — Act 1 Freythorn)", note: "Link: Lightning Attunement (T1 G · 0 Spirit!). Galvanic Rounds (+400% MORE Shock chance!) triggers Herald nonstop!" }
       ]
     },
     {
-      minLvl: 20, maxLvl: 30, label: "Lvl 20–22", title: "Voltaic Mark Burst + 1st Ascendancy (30 Spirit)",
+      minLvl: 20, maxLvl: 30, label: "Lvl 20–22", title: "Fresh Clip + Voltaic Mark/Grenade + 1st Ascendancy (30 Sp)",
       items: [
-        { id: "up_20_fc", kind: "support", head: "Rapid Shot: Swap Ammo Conservation I → Fresh Clip (T2 R · 0% Mana)", note: "Covers your full 100-bolt clip for 8s after reloading! Never pair Ammo Conservation + Fresh Clip together (-7% DPS anti-synergy)." },
-        { id: "up_22_vm", kind: "skill", head: "Cut Voltaic Mark (Tier 7 · W/T) + Electrocute (T2 G on Galvanic)", note: "Link Voltaic Mark: Mark of Siphoning I (T1 B · +8% Phys Mana Leech!) + Prolonged Duration I (T1 R). Boss Electrocute grants +30% Gain as Extra Lightning for 10s (+35% MORE Boss DPS)!" },
-        { id: "up_22_asc1", kind: "asc", head: "Trial of the Sekhemas → Gemling: Gem Studded (2/8)", note: "Keep Green supports highest for 40% LESS firing Move Penalty!" }
+        { id: "up_20_fc", kind: "support", head: "Galvanic Rounds: Add Fresh Clip (T2 R · 0% Mana)", note: "+1% MORE Damage per bolt reloaded in past 8s at ZERO mana multiplier! Upgrades straight into Rapid Clip (T4 R · +2%/bolt!) at Lvl 45!" },
+        { id: "up_22_vm", kind: "skill", head: "Cut Voltaic Mark (Tier 7 · W) & Voltaic Grenade (Tier 7 · Q)", note: "Link Voltaic Mark: Mark of Siphoning I (B) + Prolonged Duration I (R). Link Voltaic Grenade: Short Fuse I (T2 R) for zero-ammo-swap boss Electrocute (+30% Extra Lightning burst!)." },
+        { id: "up_22_asc1", kind: "asc", head: "Trial of the Sekhemas → Gemling: Gem Studded (2/8)", note: "Keep Green supports highest during campaign for 40% LESS firing Move Penalty!" }
       ]
     },
     {
-      minLvl: 31, maxLvl: 34, label: "Lvl 31", title: "5L Rapid Shot Bossing + Wind Dancer (60/60 Spirit!)",
+      minLvl: 31, maxLvl: 34, label: "Lvl 31", title: "5L Galvanic Clear + Shockburst Setup + Wind Dancer (60/60 Sp!)",
       items: [
-        { id: "up_31_shockburst", kind: "skill", head: "Cut Shockburst Shards (Tier 9 · E · Level in background + 20%Q FIRST!)", note: "Keep using 5L Rapid Shot on bosses (Voltaic Mark → Galvanic → Emergency Reload → Rapid Shot) until Shockburst Shards is 5L + 20%Q + WS2! NEVER put Fresh Clip on 1-bolt Shockburst." },
-        { id: "up_31_wind", kind: "spirit", head: "Turn ON Wind Dancer (30 Sp → 60/60 Spirit via Act 3 Azak Bog!)", note: "Link Pin (T1 G · 0 Sp). Only add Surprise Attack (110% mult = +3 Sp!) once you have ≥3 Spirit headroom — socketing it at 0 headroom disables Wind Dancer!" },
-        { id: "up_31_4link", kind: "gear", head: "Act 3 Sandswept Marsh: Free Lesser Jeweller's (4-Link)", note: "4-Link #1 Rapid Shot (carries bosses through Lv 64!), #2 Shockburst Shards. Hunt Alloy Crossbow (-10–15% firing penalty!) & lock it to Sets I & II." }
+        { id: "up_31_shockburst", kind: "skill", head: "Cut Shockburst Shards (Tier 9 · E · Level in background + 20%Q FIRST!)", note: "Keep using 5L Galvanic Rounds on bosses (Voltaic Mark → Voltaic Grenade → Emergency Reload → Galvanic!) until Shockburst Shards is 5L + 20%Q + WS2! NEVER put Fresh/Rapid Clip on 1-bolt Shockburst." },
+        { id: "up_31_wind", kind: "spirit", head: "Turn ON Wind Dancer (30 Sp → 60/60 Spirit via Act 3 Azak Bog!)", note: "Link Pin (T1 G · 0 Sp — triggers Combat Frenzy!) + Surprise Attack (T2 G · 0 Sp in 1.0!)." },
+        { id: "up_31_4link", kind: "gear", head: "Act 3 Sandswept Marsh: Free Lesser Jeweller's (4-Link)", note: "4-Link #1 Galvanic Rounds (+ Fork T3 G!), #2 Shockburst Shards. Hunt Alloy Crossbow (-10–15% firing penalty!) & lock it to Sets I & II." }
       ]
     },
     {
-      minLvl: 35, maxLvl: 44, label: "Lvl 35–41", title: "2nd Ascendancy + Emergency Reload + Mana Sustain",
+      minLvl: 35, maxLvl: 44, label: "Lvl 35–41", title: "2nd Ascendancy + Mobility 5L + Emergency Reload",
       items: [
-        { id: "up_35_sustain", kind: "support", head: "Only add Clarity I (+10 Sp) / Cannibalism I (+15 Sp) when Spirit headroom allows!", note: "Upgrade Voltaic Mark → Prolonged Duration II (T3 R). 5-Link Rapid Shot FIRST (Greater Jeweller's → Mobility T3 G, or swap Ele Armament → Efficiency I/II if burning mana faster than boss recovery)." },
-        { id: "up_38_asc2", kind: "asc", head: "Act 3 Temple of Chaos → Integrated Efficiency (4/8)", note: "+6% Skill Speed (APS & Reload!) per Green support + 20% inc Dmg per Red support!" },
-        { id: "up_41_reload", kind: "skill", head: "Cut Emergency Reload (Tier 11 · R) + Cooldown Recovery I (T3 G · 0 Sp)", note: "Lv 31–64 Boss loop: Voltaic Mark (W) → Galvanic (Q) → Emergency Reload (R) → 5L Rapid Shot! (Switch to Shockburst on bosses once 5L + 20%Q + WS2. Second Wind is illegal on Instant skills.)" }
+        { id: "up_35_sustain", kind: "support", head: "5-Link Galvanic Rounds FIRST (Mobility T3 G · -25% firing penalty!)", note: "Upgrade Voltaic Mark → Prolonged Duration II (T3 R) & add Prolonged Electrocution (T3 B) to Voltaic Grenade. Only add Clarity (+10/20 Sp) / Cannibalism I (+15 Sp) when Spirit headroom allows!" },
+        { id: "up_38_asc2", kind: "asc", head: "Act 3 Temple of Chaos → Integrated Efficiency (4/8)", note: "+6% Skill Speed (APS & Reload!) per Green support + 20% inc Dmg per Red support (Galvanic & Shockburst both run 3G/2R = +18% Skill Speed!)." },
+        { id: "up_41_reload", kind: "skill", head: "Cut Emergency Reload (Tier 11 · R) + Cooldown Recovery I (T3 G · 0 Sp)", note: "Empowers full Galvanic & Shockburst clips! (Second Wind is illegal on Instant skills.)" }
       ]
     },
     {
-      minLvl: 45, maxLvl: 54, label: "Lvl 45–51", title: "Act 4–5 Human Rhoa Power Spike (95–100 Spirit)",
+      minLvl: 45, maxLvl: 54, label: "Lvl 45–51", title: "Tier 4 Rapid Clip + 0.5s Voltaic Grenade + 95/100 Spirit",
       items: [
-        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism I) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (Crit Immunity + -30% Skill Cost!)." },
+        { id: "up_45_t4", kind: "support", head: "Galvanic → Rapid Attacks II (T4 G) + Rapid Clip (T4 R!) · Voltaic Grenade → Short Fuse II + Lightning Exposure + Potent Exposure!", note: "Rapid Clip gives +2% MORE/bolt reloaded in 4s (+35–80%+ MORE at 0% mana!). Short Fuse II drops Grenade fuse to 0.5s! At 100 Spirit run Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 Sp." },
         { id: "up_45_anoint", kind: "gear", head: "Budget 1.0 Anoint: All Natural (Fear + Fear + Greed) & Chase Belt: Belmund's Bandolier", note: "All Natural gives +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Dmg — zero -5% AS penalty!). Hunt Deflection Rating on Gloves/Boots/Helm (+9.8% eHP/slot) and ilvl 55+ Crossbow suffix 'of Unencumbrance'." }
       ]
     },
     {
-      minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120–126 Spirit Overdrive!",
+      minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + Grounding Rod + 120-Sp Overdrive!",
       items: [
-        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (Rapid 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B) for Crit-Damage Immunity, -40% Move Penalty & -30% Skill Cost!" },
-        { id: "up_58_charge", kind: "spirit", head: "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "Stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration/Execute II on Herald to keep 10R=10G=10B!)." }
+        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) + Grounding Rod (T3 B on Voltaic Grenade!)", note: "Run Virtuous Barrier BARE (0 Spirit!). Grounding Rod makes Galvanic Chaining Beams trigger 20-radius Lightning Burst AoE on Electrocuted bosses! Lock exact 10R=10G=10B supports across all skills for Crit Immunity, -40% Move Penalty & -30% Skill Cost!" },
+        { id: "up_58_charge", kind: "spirit", head: "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "Stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration [B] / Execute II [R] on Herald to keep 10R=10G=10B!)." }
       ]
     },
     {
-      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Human Rhoa BIS, Trial 4 & Grace of the Ancestors",
+      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Galvanic Overdrive BIS, Trial 4 & Grace of the Ancestors",
       items: [
-        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Potent Exposure (B) on Galvanic, Eternal Mark + Efficiency II + Reprieve on Voltaic Mark, Efficiency II + Reprieve on Emergency Reload, Ele Armament II + Ele Focus + Magnified Area II on Herald, Stun I + Magnified Area II on Wind Dancer -> exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!" },,
-        { id: "up_70_end", kind: "gear", head: "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Deflection Gear + Grace of the Ancestors Anoint", note: "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!" }
+        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Finish Eternal Mark + Efficiency II + Reprieve on Voltaic Mark, Efficiency II + Reprieve on Reload, Ele Armament II + Ele Focus + Magnified Area II on Herald -> exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!" },
+        { id: "up_70_end", kind: "gear", head: "20%Q Shockburst / Voltaic Mark / Galvanic + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Grace of the Ancestors Anoint", note: "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!" }
       ]
     }
   ];

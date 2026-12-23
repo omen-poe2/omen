@@ -3773,7 +3773,7 @@
       if (node.build && showGuideBuildMeta) {
         const ascLbl = omen.getActiveGuideAscName() || "Ascendancy";
         const tag = node.build.isAsc ? `${ascLbl} Ascendancy #${node.build.order}`
-          : (node.build.weaponSet === 1 ? (omen.isArcMercBuild() ? `Weapon Set I (Rapid Shot) #${node.build.order}` : `Weapon Set I #${node.build.order}`)
+          : (node.build.weaponSet === 1 ? (omen.isArcMercBuild() ? `Weapon Set I (Galvanic Clear) #${node.build.order}` : `Weapon Set I #${node.build.order}`)
           : (node.build.weaponSet === 2 ? (omen.isArcMercBuild() ? `Weapon Set II (Shockburst) #${node.build.order}` : `Weapon Set II #${node.build.order}`)
           : (node.build.weaponSet === 3 ? `Weapon Set III #${node.build.order}`
           : `Point #${node.build.order} · Level ${node.build.minLevel}+`)));

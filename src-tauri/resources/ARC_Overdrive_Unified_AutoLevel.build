@@ -1,7 +1,7 @@
 {
-  "name": "ARC Overdrive v2.1 - Human Rhoa Gemling (1-100)",
+  "name": "ARC Overdrive v2.2 - Galvanic Overdrive Gemling (1-100)",
   "author": "ARC Raiders 1.0 Planner (PoB2 + 1.0 Game-Data Verified)",
-  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, EXACT 10R=10G=10B Gem Studded triple-tie skills, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!}\n\n<b>{<rgb(69, 217, 230)>{1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)}}\n<rgb(242, 235, 218)>{* Tie 10 Red = 10 Green = 10 Blue supports across all skills (Rapid Shot 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Emergency Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B!) -> activates ALL 3 Gem Studded bonuses (Crit-Damage Immunity [R], 40% LESS Move Penalty [G], 30% LESS Skill Cost [B]!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!}\n<rgb(242, 235, 218)>{* 100 Campaign Spirit (Acts 4-6 & Early Maps): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp! Keep Combat Frenzy & Charge Regulation OFF until gear hits 120+ Spirit (then swap Clarity II -> Elemental Penetration [B] & Cannibalism I -> Execute II [R] on Herald to preserve exact 10R=10G=10B!).}\n\n<b>{<rgb(244, 89, 94)>{1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK}}\n<rgb(242, 235, 218)>{* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"}",
+  "description": "<l>{<b>{<rgb(69, 217, 230)>{ARC OVERDRIVE v2.2 // GALVANIC OVERDRIVE GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{100% Unified Lightning Crossbow Gemling (PoE 2 1.0 Conquerors of Wraeclast)! Main Clear: Galvanic Rounds (WS1) + Boss Melt: Shockburst Shards (WS2) + Zero-Ammo-Swap Boss Primer: Voltaic Grenade! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, Main-Tree Flash Storm (+21% Light Pen on BOTH sets!), +10% WS1 Move Speed, +15% WS1 Mass Hysteria AS, EXACT 10R=10G=10B Gem Studded triple-tie & Grace of the Ancestors (+10% AS) anoint!}\n\n<b>{<rgb(245, 197, 24)>{1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)}}\n<rgb(242, 235, 218)>{* Exact 10R = 10G = 10B real synergistic supports (Galvanic 2R/3G, Shockburst 2R/3G, Voltaic Grenade 1R/1G/3B, Voltaic Mark 2R/3B, Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 2G!) -> activates ALL 3 Gem Studded bonuses (Crit-Damage Immunity [R], 40% LESS Move Penalty [G], 30% LESS Skill Cost [B]!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!}\n<rgb(242, 235, 218)>{* 100 Campaign Spirit (Acts 4-6 & Early Maps): Herald (30) + Wind Dancer (30) + Clarity II (+20, B) + Cannibalism I (+15, R) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once gear gives 120+ Spirit (swap Clarity II -> Elemental Penetration [B] & Cannibalism I -> Execute II [R] on Herald to keep 10R=10G=10B!).}\n\n<b>{<rgb(244, 89, 94)>{1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK}}\n<rgb(242, 235, 218)>{* Set I (Clear — +15% AS Mass Hysteria + +10% MS + Main-Tree Flash Storm!): Hold Galvanic Rounds (RMB) + WASD! Rapid Clip (+2% MORE/bolt reloaded in 4s) + Mobility + Fork chain-beams wipe screens while sprinting at ~150% walk speed!}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt — +6% Bonus Boss AS + Lightning Rod + Stand & Deliver!): 1) Voltaic Mark (W) -> 2) Voltaic Grenade (Q: 0.5s pop = Electrocute + -26% Exposure + Jolt + Grounding Rod!) -> 3) Tap Galvanic (RMB: Shock + Grounding Rod Lightning Burst!) -> 4) Emergency Reload (R) + Flask -> 5) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"}",
   "ascendancy": "Mercenary3",
   "passives": [
     {
@@ -167,23 +167,6 @@
         100
       ],
       "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #8  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
-    },
-    {
-      "id": "armour_and_evasion4",
-      "weapon_set": 0,
-      "level_interval": [
-        1,
-        100
-      ]
-    },
-    {
-      "id": "armour_and_evasion13",
-      "weapon_set": 0,
-      "level_interval": [
-        1,
-        100
-      ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE DEFENCE} - <rgb(242, 235, 218)>{Backup Plan: +20% Arm/Eva + 40% Evasion if Hit / 40% Armour if Not Hit}}"
     },
     {
       "id": "strength43",
@@ -821,6 +804,24 @@
       "additional_text": "<b>{<rgb(245, 197, 24)>{ENDGAME ELE PEN} - <rgb(242, 235, 218)>{Forces of Nature: 15% Ele Res Penetration (0% on 0%-res campaign trash; HUGE vs Act 6 / Map Bosses!)}}"
     },
     {
+      "id": "lightning27",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{MAIN-TREE LIGHTNING PEN} - <rgb(242, 235, 218)>{+6% Lightning Penetration on BOTH Galvanic Rounds (Set I) & Shockburst Shards (Set II)!}}"
+    },
+    {
+      "id": "lightning35",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{GALVANIC + SHOCKBURST CORE (MAIN TREE!)} - <rgb(242, 235, 218)>{Flash Storm: +15% Lightning Penetration (+21% total!) & +30% Shock Chance on BOTH Weapon Sets! Replaces dead Fire Pen & bridges straight into WS2 Lightning Rod!}}"
+    },
+    {
       "id": "attributes107",
       "weapon_set": 0,
       "level_interval": [
@@ -935,7 +936,7 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Spray and Pray: +50% Attack Dmg while moving & -5% firing Move Penalty!}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - GALVANIC ROUNDS CLEAR}}\n<rgb(242, 235, 218)>{Spray and Pray: +50% Attack Damage while moving & -5% firing Move Penalty (Unexpected Finesse cancels the accuracy downside!)}"
     },
     {
       "id": "slow_mitigation12",
@@ -960,7 +961,7 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Run and Gun: -5% firing Move Penalty + 12% chance to fire +2 Projectiles while moving!}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - GALVANIC ROUNDS CLEAR}}\n<rgb(242, 235, 218)>{Run and Gun: -5% firing Move Penalty & 12% chance to fire +2 Galvanic bolts (each emitting Chaining Lightning Beams!) while moving!}"
     },
     {
       "id": "projectiles16",
@@ -977,32 +978,34 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Clean Shot (2-pt shortcut off Honed Instincts!): +15% Pierce & +15% Projectile Damage for pack clear}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - GALVANIC ROUNDS CLEAR}}\n<rgb(242, 235, 218)>{Clean Shot (2-pt shortcut off Honed Instincts!): +15% Pierce & +15% Projectile Damage for chain-beam pack clear!}"
     },
     {
-      "id": "fire_penetration5",
+      "id": "movement_speed3",
       "weapon_set": 1,
       "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "fire_penetration2",
-      "weapon_set": 1,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "fire_penetration22",
-      "weapon_set": 1,
-      "level_interval": [
-        55,
+        35,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Exposed to the Inferno: 18% Fire Pen (30% wheel total!) for high-res Map rares/bosses}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - HUMAN RHOA SPRINT (+4% PERM MS)}}\n<rgb(242, 235, 218)>{+2% permanent Movement Speed off Blur (replaces dead Fire Penetration — Galvanic Rounds now inherits +21% Lightning Pen from Main-Tree Flash Storm!)}"
+    },
+    {
+      "id": "movement_speed1",
+      "weapon_set": 1,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - HUMAN RHOA SPRINT (+4% PERM MS)}}\n<rgb(242, 235, 218)>{+2% permanent Movement Speed (+4% total off Blur -> sprint at ~150% walk speed while firing Galvanic Rounds!)}"
+    },
+    {
+      "id": "movement_speed6",
+      "weapon_set": 1,
+      "level_interval": [
+        35,
+        100
+      ],
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - SPRINT ON KILL (+3% MS)}}\n<rgb(242, 235, 218)>{+3% Movement Speed if you have Killed Recently (connects directly to Adrenaline Rush for +7% total MS on kill!)}"
     },
     {
       "id": "attack_speed28",
@@ -1035,7 +1038,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT (+15% AS WHEEL!)}}\n<rgb(242, 235, 218)>{Mass Hysteria: +6% Attack Speed (+15% wheel total = +16% DPS!) + Allies in Presence gain +6% AS (huge co-op buff for Oops!).}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - GALVANIC OVERDRIVE (+15% AS WHEEL!)}}\n<rgb(242, 235, 218)>{Mass Hysteria: +6% Attack Speed (+15% wheel total = rapid Galvanic clip cycling for Rapid Clip!) + Allies in Presence gain +6% AS!}"
     },
     {
       "id": "armour_and_evasion36_",
@@ -1052,7 +1055,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - HUMAN RHOA SPEED & DEFLECTION}}\n<rgb(242, 235, 218)>{Mutewind Agility: +3% Move Speed, +8% Cold Res & +8% Evasion as Deflection (32% total Evasion as Deflection while zooming!)}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET I - HUMAN RHOA SPEED & DEFLECTION}}\n<rgb(242, 235, 218)>{Mutewind Agility: +3% Move Speed (+10% total WS1 MS!), +8% Cold Res & +8% Evasion as Deflection (32% total Evasion as Deflection while zooming!)}"
     },
     {
       "id": "elemental_attacks2",
@@ -1105,23 +1108,6 @@
         100
       ],
       "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Catalysis: +20% Elemental Attack Dmg + 5% Phys taken as Ele}"
-    },
-    {
-      "id": "lightning27",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "lightning35",
-      "weapon_set": 2,
-      "level_interval": [
-        55,
-        100
-      ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{WEAPON SET II - SHOCKBURST BOSSING}} - <rgb(242, 235, 218)>{Flash Storm: 15% Lightning Pen (42% exact total w/ Forces of Nature — zero over-pen!) + 30% Shock Chance}"
     },
     {
       "id": "lightning26_",
@@ -1223,6 +1209,24 @@
       "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Electrocuting Exposure: Gain 25% of Phys as Extra Lightning vs Electrocuted bosses! (High-Phys Xbow BiS; on Pure-Ele Xbows, swap these 4 pts into Mass Hysteria +15% AS!)}"
     },
     {
+      "id": "attack_speed7",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET II - SHOCKBURST BOSS AS (+6% AS)}}\n<rgb(242, 235, 218)>{+3% Attack Speed off Honed Instincts (bonus Boss DPS unlocked by promoting Flash Storm onto Main Tree!)}"
+    },
+    {
+      "id": "attack_speed3",
+      "weapon_set": 2,
+      "level_interval": [
+        55,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET II - SHOCKBURST BOSS AS (+6% AS)}}\n<rgb(242, 235, 218)>{+3% Attack Speed (+6% total unconditional Boss Attack Speed on Shockburst Shards!)}"
+    },
+    {
       "id": "AscendancyMercenary3Small7_",
       "weapon_set": 0,
       "level_interval": [
@@ -1238,7 +1242,7 @@
         22,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (No Crit Damage Bonus Taken [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!) because Gem Studded uses == max!}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (Crit-Damage Immunity [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!) because Gem Studded uses == max!}}"
     },
     {
       "id": "AscendancyMercenary3Small3",
@@ -1292,7 +1296,7 @@
         70,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: Advanced Thaumaturgy  -  20%Q Rapid Shot gains +20-26% MORE Attack Speed, 20%Q Galvanic gains +30-39% Shock Mag, 20%Q Emergency Reload +10-13% MORE, 20%Q Voltaic Mark +10-13% Extra Lightning! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: Advanced Thaumaturgy  -  20%Q Galvanic Rounds gains +30-39% Shock Magnitude (on top of +4 bolts/clip!), 20%Q Voltaic Mark gains +10-13% Extra Lightning, 20%Q Emergency Reload +10-13% MORE! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)}}"
     }
   ],
   "skills": [
@@ -1367,12 +1371,12 @@
       ]
     },
     {
-      "id": "Metadata/Items/Gem/SkillGemRapidShot",
+      "id": "Metadata/Items/Gem/SkillGemShockburstRounds",
       "level_interval": [
         14,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{MAIN FULL-AUTO MINIGUN  -  BIND TO WEAPON SET I (RMB)}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 14 (Tier 5) | 450% base AS | NO Overheat in 1.0!}\n<rgb(242, 235, 218)>{TRAPS REMOVED: Never slot Streamlined Rounds (-50% LESS Dmg), Momentum (0% on non-channel Rapid Shot!), Close Combat (0% beyond 3.5m!), Elemental Confluence (breaks ailments!), or Ammo Conservation + Fresh Clip together (-7% DPS!).}\n<s>{<rgb(69, 217, 230)>{Boss & Mana Sustain (1.0): Run 5L Rapid Shot on Act 3-5 bosses until Shockburst is 5L + 20%Q + Set II. On Pure-Ele Crossbows (where Phys Mana Leech returns almost nothing!), solve mana via Gem Studded 10R=10G=10B Triple-Tie (-30% Skill Cost!) + Clarity II (100 Sp setup) + swapping Ele Armament II -> Efficiency I/II (-30/-40% Cost). Push 20%Q Rapid Shot before Trial 4 (Advanced Thaumaturgy = +20-26% MORE AS!).}}",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{MAIN CLEAR CHAIN-BEAM SHOTGUN  -  BIND TO WEAPON SET I (RMB)}}}\n<rgb(96, 238, 142)>{Unlocks Lv 14 (Tier 5) | 300% AS Mult | 70% Phys->Lightning + 100% Lightning Chaining Beams | +400% MORE Shock Chance!}\n<rgb(242, 235, 218)>{17-23 bolt clip (20%Q adds +4 bolts -> faster Rapid Clip ramps! Trial 4 Advanced Thaumaturgy adds +30-39% Shock Magnitude!). Hold RMB + WASD to sprint-clear whole screens with Fork + Chaining Lightning Beams!}\n<s>{<rgb(245, 197, 24)>{Links (2R / 3G -> +18% Skill Speed & +40% Dmg from Integrated Efficiency!): Rapid Attacks II [G] + Elemental Armament II [R] (swap to Efficiency II [R] if mana is tight!) + Rapid Clip [R] (+2% MORE dmg per bolt reloaded in past 4s = +35-80%+ MORE at 0% mana!) + Mobility [G] (-25% firing penalty!) + Fork [G] (or Electrocute [G] for 1-button pack Electrocution!). Nostalgia note: Rapid Shot still works anytime as a fun secondary swap!}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMartialTempo",
@@ -1380,7 +1384,7 @@
             14,
             44
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} +15% AS  -  upgrades to Rapid Attacks II at Lvl 45}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} +15% Attack Speed (+6% Skill Speed via Integrated Efficiency!) - #1 Clear Link!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMartialTempoTwo",
@@ -1388,7 +1392,7 @@
             45,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | 0% Mana)} +20% AS + 6% Skill Speed (Integrated Efficiency)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | 0% Mana)} +20% Attack Speed (+6% Skill Speed via Integrated Efficiency!) - #1 Galvanic Link!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPrimalArmament",
@@ -1396,7 +1400,7 @@
             14,
             30
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T1)} +20% MORE Ele Attack Dmg  -  upgrades to II at Lvl 31}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T1)} +20% MORE Elemental Attack Damage (swap to Efficiency I [R] if mana runs dry early!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
@@ -1404,23 +1408,31 @@
             31,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2)} +25% MORE Ele Attack Dmg (KEEP over Confluence! Boss mana option: Efficiency I/II)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2)} +25% MORE Elemental Attack Damage (+20% inc Dmg via Integrated Efficiency; swap to Efficiency II [R, -40% Cost] if OOM before 10R=10G=10B!)}"
         },
         {
-          "id": "Metadata/Items/Gem/SupportGemAmmoConservation",
+          "id": "Metadata/Items/Gem/SupportGemInnervate",
           "level_interval": [
             14,
             19
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | Early only)} Replace with Fresh Clip at Lvl 20 (never pair both!)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} +25% Gain as Extra Lightning for 5s on Shocked kill (swap to Fresh Clip at Lv 20!)}"
         },
         {
           "id": "Metadata/Items/Gem/SupportGemFreshClip",
           "level_interval": [
             20,
+            44
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 0% Mana)} +1% MORE Damage per bolt reloaded in past 8s (massive 0%-mana multiplier on Galvanic 16-bolt clip! Upgrade -> Rapid Clip at Lv 45!)}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemFreshClipTwo",
+          "level_interval": [
+            45,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 0% Mana)} +1% MORE per bolt reloaded in past 8s  -  covers full 100-bolt clip! (Only swap to Rapid Clip 4s at 25+ APS endgame!)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4 | 0% Mana)} RAPID CLIP: +2% MORE Damage per bolt reloaded in past 4s (+35-80%+ MORE sustained DPS on Galvanic 17-23 bolt clip at ZERO mana multiplier!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMobility",
@@ -1428,15 +1440,15 @@
             35,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (5-Link | T3 | 0% Mana)} HUMAN RHOA CORE: -25% LESS firing Move Penalty + 6% Skill Speed!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3 | 0% Mana)} -25% LESS Movement Speed Penalty while firing (+6% Skill Speed via Integrated Efficiency!) - Human Rhoa sprint core!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemFork",
           "level_interval": [
-            55,
+            31,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (6-Link | T3)} Screen-wide pack clear + 6% Skill Speed! (Boss swap: Stoicism II T5 Red 0% Mana = +30% MORE while not rolling!)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3)} Splits every bolt into 2 projectiles on Hit (each emitting another Chaining Lightning Beam -> 2.5x clear!). Prefer 1-button Electrocute on packs? Swap Fork <-> Electrocute [G] anytime (same Green count!).}"
         }
       ]
     },
@@ -1446,7 +1458,7 @@
         31,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{POINT-BLANK BOSS MELTER  -  BIND TO WEAPON SET II (E)}}}\n<rgb(245, 197, 24)>{ACT 3-5 BOSS NOTE:} <rgb(242, 235, 218)>{Use 5L Rapid Shot on bosses (with Efficiency I/II if mana is tight) until Shockburst Shards is 5L + 20%Q + Weapon Set II!}\n<rgb(245, 197, 24)>{BOSS NUKE LOOP:} <rgb(242, 235, 218)>{1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q: Shock+Electrocute+Exposure+Innervate) -> 3) Emergency Reload (R) + Flask -> 4) Hold Shockburst <1.5m point-blank (Efficiency I/II optional for long boss mana)!}\n<rgb(96, 238, 142)>{20% QUALITY THIS FIRST! Adds +2 fragments (+25% MORE boss DPS immediately). NEVER use Fresh/Rapid Clip here (1-bolt clip = only +10% MORE!).}",
+      "additional_text": "<l>{<b>{<rgb(244, 89, 94)>{POINT-BLANK BOSS MELTER  -  BIND TO WEAPON SET II (E)}}}\n<rgb(245, 197, 24)>{Unlocks Lv 31 (Tier 9) | 20% QUALITY #1 PRIORITY (+2 fragments: 8 -> 10 = +25% MORE Boss DPS!)}\n<rgb(242, 235, 218)>{Fires Merging shotgun pulses against Shocked/Electrocuted bosses (WS2 Stand & Deliver <2m + Lightning Rod Lucky Hits + Electrocuting Exposure!). NEVER slot Fresh Clip/Rapid Clip on 1-2 bolt Shockburst!}\n<s>{<rgb(69, 217, 230)>{Links (2R / 3G -> +18% Skill Speed & +40% Dmg from Integrated Efficiency!): Rapid Attacks II [G] + Elemental Confluence [R] + Close Combat II [G] + Lightning Attunement [G] (on Painter's Servant or Fire Xbow, swap to Innervate [G]!) + Double Barrel III [R] (1 -> 2 bolts!).}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMartialTempo",
@@ -1454,7 +1466,7 @@
             31,
             54
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} Faster fire & reload  -  upgrades to II at Lvl 55}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1)} +15% Attack Speed (+6% Skill Speed via Integrated Efficiency!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMartialTempoTwo",
@@ -1462,7 +1474,7 @@
             55,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | 0% Mana)} +20% AS & Reload Speed + 6% Skill Speed}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} +20% Attack Speed (+6% Skill Speed via Integrated Efficiency!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
@@ -1470,7 +1482,7 @@
             31,
             64
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2)} +25% MORE Ele Attack Dmg (0%-mana alt: Elemental Focus T3 Blue)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2)} +25% MORE Elemental Attack Damage (upgrade -> Elemental Confluence T5 at Lv 65!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPrimalArmamentThree",
@@ -1478,7 +1490,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T5)} Elemental Confluence (+20% + 5%/ailment  -  safe, Shockburst has never_shock!)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T5)} +20% MORE Ele + +5% MORE per Ele Ailment (Shock + Electrocute = +30% MORE! Safe because Shockburst cannot inflict ailments anyway!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemCloseCombat",
@@ -1486,7 +1498,7 @@
             31,
             64
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3)} +20% MORE point-blank (<1.5m)  -  beats Fresh Clip on Shot #1! Upgrades to II in Maps (T5)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3)} +20% MORE Attack Damage within 2m (point-blank boss shotgun!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemCloseCombatTwo",
@@ -1494,7 +1506,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T5)} +30% MORE point-blank (<1.5m) on BOTH Fragments & Pulse!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T5)} +30% MORE Attack Damage within 2m (+6% Skill Speed via Integrated Efficiency!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemLightningInfusion",
@@ -1502,7 +1514,7 @@
             35,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (5-Link | T1 | 0% Mana)} Lightning Attunement: +25% Extra Lightning on BOTH Fragments & Pulse + 6% Skill Speed!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} +25% Gain as Extra Lightning (-50% Cold/Fire: BiS on Phys+Lightning Xbows! If wearing Painter's Servant or Fire Xbow, swap to Innervate [G] — same Green count!)}"
         },
         {
           "id": "Metadata/Items/Gem/SupportGemDoubleBarrelThree",
@@ -1510,41 +1522,33 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (6-Link | T5 | 0% Mana)} Double Barrel III: +1 extra bolt, ZERO reload penalty (+33% Boss DPS!)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T5 | 0% Mana)} +1 Crossbow Bolt (1 -> 2 bolts/clip with ZERO reload penalty -> +33% sustained Boss DPS!)}"
         }
       ]
     },
     {
-      "id": "Metadata/Items/Gem/SkillGemShockburstRounds",
+      "id": "Metadata/Items/Gems/SkillGemVoltaicGrenade",
       "level_interval": [
-        14,
+        22,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SHOCK / ELECTROCUTE / EXPOSURE OPENER  -  BIND TO WEAPON SET II (Q)}}}\n<rgb(242, 235, 218)>{Built-in +400% MORE Shock chance & chaining beams! Tap on bosses to Shock, Electrocute (triggers Voltaic Mark +30-42% Extra Lightning & Combat Frenzy!), apply boosted Exposure & Innervate (+25% Added Lightning)!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE SLOT (0R / 3G / 2B at Lv 65+): Drop Fork at Lv 65 for Potent Exposure (Blue) so Galvanic stays 3G + 2B! Dropped traps: Chain II (-50% dmg), Pierce II (fights Chain), Lasting Shock (-30% Shock chance).}}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ZERO-AMMO-SWAP BOSS ELECTROCUTE + EXPOSURE PRIMER  -  BIND TO Q}}}\n<rgb(96, 238, 142)>{Unlocks Lv 22 (Tier 7) | 3 Stored Uses | +280-340% MORE Electrocute Buildup | ZERO Crossbow Ammo Unload!}\n<rgb(242, 235, 218)>{Toss 1 Grenade on Bosses/Tough Rares right after Voltaic Mark -> 0.5s pop (Short Fuse II) instantly Electrocuted-freezes the boss (activating Voltaic Mark +30-43% Extra Lightning, Combat Frenzy & WS2 Electrocuting Exposure!), applies -26% Lightning Exposure (Potent Exposure), Jolt stacks (Prolonged Electrocution) & Grounding Rod (Galvanic Chaining Beams trigger 20-radius Lightning Burst AoE!).}\n<s>{<rgb(69, 217, 230)>{Links (1R / 1G / 3B): Powers 3 real Blue supports toward exact 10R=10G=10B Gem Studded triple-tie with zero wasted utility filler!}}",
       "support_skills": [
         {
-          "id": "Metadata/Items/Gem/SupportGemInnervate",
-          "level_interval": [
-            14,
-            100
-          ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0% Mana)} Grants +25% Added Lightning Attack buff for 5s on Shock/Electrocute!}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemElectrocute",
+          "id": "Metadata/Items/Gem/SupportGemExpedite",
           "level_interval": [
             22,
-            100
+            44
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | 0% Mana)} Stun-locks bosses + procs Voltaic Mark (Lv 22!) & Combat Frenzy!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2)} Short Fuse I: -40% Grenade detonation time (2.5s -> 1.5s, upgrade -> Short Fuse II at Lv 45!)}"
         },
         {
-          "id": "Metadata/Items/Gems/SupportGemFork",
+          "id": "Metadata/Items/Gem/SupportGemExpediteTwo",
           "level_interval": [
-            31,
-            64
+            45,
+            100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3 | Campaign Only)} Early pack chaining — drop at Lv 65 for Potent Exposure (Blue) to lock exact 10G!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4)} Short Fuse II: -80% Grenade detonation time (2.5s -> 0.5s INSTANT boss Electrocute pop!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemLightningExposure",
@@ -1552,23 +1556,31 @@
             45,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} Inflicts Lightning Exposure on Shock}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemProlongedElectrocution",
-          "level_interval": [
-            55,
-            100
-          ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie)} +25% MORE Electrocute duration + Jolt (+5% Lightning dmg taken per stack!)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} Inflicts Lightning Exposure (-20% Lightning Res for 8s) on Shock!}"
         },
         {
           "id": "Metadata/Items/Gem/SupportGemStripAway",
           "level_interval": [
-            65,
+            45,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T2 | 10B Tie | 0 Sp)} Potent Exposure  -  amplifies Lightning Exposure magnitude on bosses!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T2 | 0% Mana)} Potent Exposure: +30% Exposure Effect (-20% -> -26% Lightning Res on bosses + Blue for 10R=10G=10B!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemProlongedElectrocution",
+          "level_interval": [
+            35,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3)} +25% Electrocute duration & applies Jolt stacks (+5% Lightning Damage taken per stack + Blue for 10R=10G=10B!)}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemGroundingRod",
+          "level_interval": [
+            55,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 0% Mana)} Grounding Rod: Electrocuted enemies trigger 20-radius Lightning Burst AoE whenever hit by Galvanic Rounds' Chaining Lightning Beams!}"
         }
       ]
     },
@@ -1578,7 +1590,7 @@
         22,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+30% TO +43% EXTRA LIGHTNING!)  -  BIND TO W/T}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 22 (Tier 7 Uncut Gem) | +25-35% Electrocute buildup!}\n<rgb(242, 235, 218)>{Cast on bosses before Galvanic Rounds! When Electrocuted, grants 10s of +30% Gain as Extra Lightning (+40-43% at 20-24%Q w/ Advanced Thaumaturgy!).}\n<s>{<rgb(69, 217, 230)>{TRIPLE-TIE UTILITY SLOT (2R / 0G / 3B at Lv 65+): Eternal Mark prevents consumption on first proc; Efficiency II (-40% cost) & Reprieve (nearby Slow) give 0-Spirit Red/Blue balance! Note: Mark of Siphoning only leeches from PHYSICAL hit damage.}}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+30% TO +43% EXTRA LIGHTNING!)  -  BIND TO W}}}\n<rgb(96, 238, 142)>{Unlocks Lv 22 (Tier 7) | 20% QUALITY #2 PRIORITY (+Extra Lightning + Electrocute mult!)}\n<rgb(242, 235, 218)>{Cast on bosses right before Voltaic Grenade (Q)! When Electrocuted, grants 10s of +30% Gain as Extra Lightning (+40-43% at 20-24%Q w/ Trial 4 Advanced Thaumaturgy!).}\n<s>{<rgb(244, 89, 94)>{PURE-ELE MANA NOTE: Mark of Siphoning only leeches off PHYSICAL hit damage (BiS on High-Phys Crossbows; minor on Pure-Ele — still a great Blue support for 10R=10G=10B!).}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoning",
@@ -1586,7 +1598,7 @@
             22,
             54
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% PHYSICAL Attack Mana Leech on Marked bosses (great on High-Phys Xbows; free Blue for 10B tie!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% PHYSICAL Attack Mana Leech on Marked bosses (upgrade -> Mark of Siphoning II at Lv 55!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoningTwo",
@@ -1594,7 +1606,7 @@
             55,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | 10B Tie)} +8% PHYSICAL Attack Life & Mana Leech on Marked bosses}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4)} +8% PHYSICAL Attack Life & Mana Leech on Marked bosses (BiS on High-Phys Xbows + Blue for 10R=10G=10B!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPersistence",
@@ -1602,7 +1614,7 @@
             22,
             34
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T1)} Prolonged Duration I  -  longer burst buff}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T1)} Prolonged Duration I: Longer Voltaic Mark & Extra Lightning buff window!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPersistenceTwo",
@@ -1610,15 +1622,7 @@
             35,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | 10R Tie)} Prolonged Duration II  -  extended Extra Lightning buff window}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemIngenuityTwo",
-          "level_interval": [
-            61,
-            64
-          ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | Campaign Only)} Drop at Lv 65 for Eternal Mark / Efficiency II / Reprieve to lock exact 10G!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3)} Prolonged Duration II: +35% MORE Mark & Extra Lightning buff duration!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemEternalMark",
@@ -1626,7 +1630,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Sp)} Eternal Mark  -  Mark is NOT consumed on first activation (double boss proc!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3)} Eternal Mark: Mark is not consumed on its first activation (doubles boss burst uptime + Blue for 10R=10G=10B!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemInspirationTwo",
@@ -1634,7 +1638,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4 | 10R Tie | 0 Sp)} Efficiency II  -  -40% Mark cast cost + locks 10R triple-tie!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4 | 0% Mana)} Efficiency II: -40% Mark mana cost (+ Red for exact 10R=10G=10B tie!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemReprieve",
@@ -1642,7 +1646,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Sp)} Reprieve  -  briefly Slows nearby enemies on Mark cast + locks 10B triple-tie!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 0% Mana)} Reprieve: Briefly Slows nearby enemies when casting Mark (+ Blue for exact 10R=10G=10B tie!)}"
         }
       ]
     },
@@ -1694,7 +1698,7 @@
         10,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. AT 100 CAMPAIGN SPIRIT (Acts 4-6 & Early Maps): Run Herald (30) + Wind Dancer (30) + Clarity II (+20 Sp) + Cannibalism I (+15 Sp) = 95/100 Spirit! Keep Combat Frenzy & Charge Regulation OFF until gear hits 120+ Spirit!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE SLOT (2R / 0G / 3B at Lv 65+): Drop Lightning Attunement (Green) at Lv 65! When you reach 120+ Spirit and drop Clarity II (B) + Cannibalism I (R), replace them right here with 0-Sp Blue Elemental Penetration + 0-Sp Red Execute II so 10R = 10G = 10B NEVER breaks!}}",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Galvanic Rounds (+400% MORE Shock chance!) triggers Herald bolts on EVERY pack! AT 100 CAMPAIGN SPIRIT: Run Herald (30) + Wind Dancer (30) + Clarity II (+20, B) + Cannibalism I (+15, R) = 95/100 Spirit!}\n<s>{<rgb(96, 238, 142)>{AT 120+ SPIRIT OVERDRIVE: Turn ON Combat Frenzy (30) + Charge Regulation (30 bare) and swap Clarity II -> Elemental Penetration [B, 0 Sp] & Cannibalism I -> Execute II [R, 0 Sp] on Herald — preserves EXACT 10R = 10G = 10B!}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemLightningInfusion",
@@ -1702,7 +1706,7 @@
             14,
             64
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | Campaign Only)} Early +25% Extra Lightning — drop at Lv 65 for Red/Blue 10R=10G=10B tie!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0 Sp)} +25% Gain as Extra Lightning on Herald bolts during campaign!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
@@ -1710,7 +1714,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 10R Tie | 0 Spirit)} Elemental Armament II  -  +25% MORE Herald lightning damage!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 0 Sp)} +25% MORE Herald Lightning Attack Damage (+ Red for 10R=10G=10B!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemElementalFocus",
@@ -1718,7 +1722,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Elemental Focus  -  +25% MORE Herald damage (Rapid Shot already Shocks!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 0 Sp)} +25% MORE Herald Elemental Damage (Galvanic Rounds already Shocks everything! + Blue for 10R=10G=10B!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo",
@@ -1726,7 +1730,7 @@
             65,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Magnified Area II  -  wider Herald lightning bolt AoE!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 0 Sp)} +45% Herald bolt AoE radius (+ Blue for 10R=10G=10B!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemClarity",
@@ -1734,7 +1738,7 @@
             35,
             44
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1 | +10 Spirit)} +21% Mana Regen (slot earlier if you have 40+ Spirit)  -  upgrades to Clarity II at Lvl 45}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1 | +10 Sp)} +30% Mana Regen when you have >=10 Spirit headroom!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemClarityTwo",
@@ -1742,7 +1746,7 @@
             45,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Sp | <120 SPIRIT ONLY!)} +50% Mana Regen (95/100 Sp total!) — DROP once gear hits 120+ Sp & swap to 0-Sp Blue Elemental Penetration to keep 10B!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Sp)} +50% Mana Regen at 100 Campaign Spirit (95/100 total!). At 120+ Spirit swap -> Elemental Penetration [B, 0 Sp]!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemCannibalism",
@@ -1750,7 +1754,7 @@
             35,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | +15 Sp | <120 SPIRIT ONLY!)} Cannibalism I: 2% Life on Kill (95/100 Sp w/ Clarity II — do NOT upgrade to II/+30 Sp!). DROP once gear hits 120+ Sp & swap to 0-Sp Red Execute II to keep 10R!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | +15 Sp)} Cannibalism I: 2% Max Life on Kill (95/100 total with Clarity II! Never Cannibalism II/+30 at 100 Sp!). At 120+ Sp swap -> Execute II [R, 0 Sp]!}"
         }
       ]
     },
@@ -1760,39 +1764,23 @@
         31,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(96, 238, 142)>{SPIRIT BUFF #2 (30 Spirit  -  Act 3 Azak Bog = 60 Spirit)}}}\n<rgb(242, 235, 218)>{Massive scaling Evasion (huge with Corsair Coat!) + Gale Force AoE knockback when hit! TRIPLE-TIE SLOT (1R / 0G / 1B at Lv 65+): Drop campaign Pin/Maim (Green) at Lv 65 and slot 0-Spirit Stun I (Red) + Magnified Area II (Blue) so Wind Dancer stays exact 30 Sp & locks 10R=10G=10B! (Never socket Surprise Attack 1.10x/+3 Sp without extra Spirit headroom!) }",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #2 (30 Spirit  -  Act 3 Azak Bog -> 60/60 Spirit)}}}\n<rgb(242, 235, 218)>{Up to +30% MORE Evasion Rating! Gale Force blast automatically triggers Pin + Blind on melee attackers (and Pin procs Combat Frenzy passively!). Both Pin & Surprise Attack cost ZERO extra Spirit in PoE 2 1.0!}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemPin",
           "level_interval": [
             31,
-            64
+            100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | Campaign Only | 0 Spirit)} Early rusher Pin — drop at Lv 65 for Stun I (R) + Magnified Area II (B) to lock exact 10G!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0 Sp)} Gale Force Pins melee attackers -> automatically generates Combat Frenzy charges!}"
         },
         {
-          "id": "Metadata/Items/Gems/SupportGemMaim",
+          "id": "Metadata/Items/Gems/SupportGemBlind",
           "level_interval": [
             35,
-            64
-          ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | Campaign Only | 0 Spirit)} Early rusher Maim — drop at Lv 65 to keep exact 10G!}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemOverpower",
-          "level_interval": [
-            65,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 10R Tie | 0 Spirit)} Stun I  -  Heavy Stuns melee rushers hitting Gale Force + locks 10R triple-tie!}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo",
-          "level_interval": [
-            65,
-            100
-          ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Magnified Area II  -  wider Gale Force pushback AoE + locks 10B triple-tie!}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | 0 Sp)} Surprise Attack: Blinds nearby attackers (costs 0 extra Spirit in 1.0! + Green for 10R=10G=10B!)}"
         }
       ]
     },
@@ -1832,7 +1820,7 @@
         1,
         35
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 1-3 CROSSBOW (#1 DPS SLOT!)}}}\n<b>{<rgb(69, 217, 230)>{Best Campaign Bases: Alloy Crossbow (Lv 26, -10-15% Move Penalty!) or Varnished (Lv 16, +1 Bolt, 0.60s reload)}}\n<rgb(96, 238, 142)>{1. High Flat Physical + Lightning/Cold/Fire Damage}\n<rgb(96, 238, 142)>{2. % Increased Physical Damage & Attack Speed}\n<rgb(96, 238, 142)>{3. +1 to +3 Level of all Projectile Skills (watch Rapid Shot mana cost!)}\n<s>{<rgb(168, 162, 178)>{Socket Iron Runes early; Crimson Copper upgrades a good Phys/AS line +1 tier!}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 1-3 CROSSBOW (#1 DPS SLOT!)}}}\n<b>{<rgb(96, 238, 142)>{Best Campaign Bases: Alloy Crossbow (Lv 26, -10-15% Move Penalty!) or Varnished (Lv 16, +1 Bolt, 0.60s reload)}}\n<rgb(242, 235, 218)>{1. High Flat Physical + Lightning Damage (both Galvanic Rounds & Shockburst convert Phys -> Lightning!)}\n<rgb(242, 235, 218)>{2. % Increased Physical Damage & Attack Speed}\n<rgb(242, 235, 218)>{3. +1 to +3 Level of all Projectile Skills (raises Galvanic clip size too!)}\n<s>{<rgb(69, 217, 230)>{Socket Iron Runes early (or Storm Runes on flat-Lightning bases); Crimson Copper upgrades a good Phys/AS line +1 tier!}}"
     },
     {
       "inventory_id": "Weapon1",
@@ -1841,7 +1829,7 @@
         36,
         64
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 4-6 HUMAN RHOA CROSSBOW + WEAPON LOCK}}}\n<b>{<rgb(244, 89, 94)>{LOCK THIS CROSSBOW TO SETS I & II:}}\n<rgb(242, 235, 218)>{Right-click the I/II lock icon so ONE Crossbow drives both Rapid Shot (Set I) & Shockburst (Set II)!}\n<b>{<rgb(96, 238, 142)>{BIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt) -> Intricate (Lv 73) / Engraved (Lv 70)}}\n<rgb(242, 235, 218)>{1. High Flat Phys + % Phys + Flat Ele (NOTE: High-Phys enables Phys Mana Leech; Pure-Ele relies on 10R=10G=10B -30% Cost + Clarity II + Mana Regen!)}\n<rgb(242, 235, 218)>{2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)}\n<rgb(242, 235, 218)>{3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 4-6 GALVANIC OVERDRIVE CROSSBOW + WEAPON LOCK}}}\n<b>{<rgb(244, 89, 94)>{LOCK THIS CROSSBOW TO SETS I & II:}}\n<rgb(242, 235, 218)>{Right-click the I/II lock icon so ONE Crossbow drives both Galvanic Rounds (Set I) & Shockburst Shards (Set II)!}\n<b>{<rgb(96, 238, 142)>{BIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt) -> Intricate (Lv 73) / Engraved (Lv 70)}}\n<rgb(242, 235, 218)>{1. High Flat Phys + % Phys + Flat Lightning (High-Phys unlocks Phys Mana Leech + WS2 Electrocuting Exposure; Pure-Ele relies on 10R=10G=10B -30% Cost + Clarity II!)}\n<rgb(242, 235, 218)>{2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)}\n<rgb(242, 235, 218)>{3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!}"
     },
     {
       "inventory_id": "Weapon1",
@@ -1850,7 +1838,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(244, 89, 94)>{ENDGAME HUMAN RHOA BIS CROSSBOW (SET I & LOCKED SET II)}}}\n<b>{<rgb(96, 238, 142)>{#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)}}\n<b>{<rgb(69, 217, 230)>{Alt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)}}\n<rgb(242, 235, 218)>{1. T1-2 % Physical + Flat Physical + Flat Lightning/Fire (High-Phys unlocks true Phys Mana Leech + Electrocuting Exposure!)}\n<rgb(242, 235, 218)>{2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> ONLY 9.4-12.6% total slowdown = 140-157% base walk speed while firing!!)}\n<rgb(242, 235, 218)>{3. +4 to +6 Projectile Skill Levels (pair with 10R=10G=10B Gem Studded -30% Skill Cost!)}\n<b>{<rgb(245, 197, 24)>{WEAPON-ONLY Sockets:}}\n<rgb(242, 235, 218)>{* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique).}"
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{ENDGAME GALVANIC OVERDRIVE BIS CROSSBOW (SET I & LOCKED SET II)}}}\n<b>{<rgb(96, 238, 142)>{#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)}}\n<b>{<rgb(69, 217, 230)>{Alt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)}}\n<rgb(242, 235, 218)>{1. T1-2 % Physical + Flat Physical + Flat Lightning (High-Phys unlocks true Phys Mana Leech + Electrocuting Exposure + 100% Lightning scaling on BOTH skills!)}\n<rgb(242, 235, 218)>{2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> ONLY 9.4-12.6% slowdown = 145-160% walk speed while firing Galvanic Rounds!!)}\n<rgb(242, 235, 218)>{3. +4 to +6 Projectile Skill Levels (boosts Galvanic clip size + Shockburst pulse damage — pair with 10R=10G=10B -30% Skill Cost!)}\n<b>{<rgb(245, 197, 24)>{WEAPON-ONLY Sockets:}}\n<rgb(242, 235, 218)>{* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique).}"
     },
     {
       "inventory_id": "Weapon2",
@@ -1942,7 +1930,7 @@
         1,
         34
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{EARLY CAMPAIGN RING #1}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning / Fire Damage to Attacks (HUGE early DPS!)}\n<rgb(96, 238, 142)>{2. Maximum Life & Elemental Resistances}\n<rgb(69, 217, 230)>{3. Physical Attack Mana Leech (helps Rapid Shot sustain!)}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{EARLY CAMPAIGN RING #1}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning Damage to Attacks (HUGE early DPS!)}\n<rgb(242, 235, 218)>{2. Maximum Life & Elemental Resistances}\n<rgb(242, 235, 218)>{3. Physical Attack Mana Leech or Mana Regen (helps Galvanic Rounds sustain!)}"
     },
     {
       "inventory_id": "Ring1",
@@ -1998,7 +1986,7 @@
         64
       ],
       "unique_name": "Belmund's Bandolier",
-      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{#1 CHASE CROSSBOW BELT: BELMUND'S BANDOLIER (NEW 1.0 UNIQUE!)}}}\n<u>{<rgb(96, 238, 142)>{+100-150% Crossbow Bolts (100->250 Rapid Shot, 1->2-3 Shockburst!) + 50-75% Reload Speed + Str/Dex + Arm/Eva!}}\n<rgb(242, 235, 218)>{PoB2 proved +10.2% Boss DPS & +14.7% eHP right at Lv 51 (drops reload to 0.20s)!}\n<s>{<rgb(168, 162, 178)>{Budget Campaign Alt: Midnight Braid (50% Recoup as Mana!) or Rare Life + Dual Res + 2 Charm Slots.}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{#1 CHASE CROSSBOW BELT: BELMUND'S BANDOLIER (NEW 1.0 UNIQUE!)}}}\n<rgb(96, 238, 142)>{+100-150% Crossbow Bolts (17->34-42 Galvanic clip for massive Rapid Clip bursts, 1->2-3 Shockburst!) + 50-75% Reload Speed + Str/Dex + Arm/Eva!}\n<rgb(242, 235, 218)>{PoB2 proved +10.2% Boss DPS & +14.7% eHP right at Lv 51 (drops reload to ~0.20s)!}\n<s>{<rgb(69, 217, 230)>{Budget Campaign Alt: Midnight Braid (50% Recoup as Mana!) or Rare Life + Dual Res + 2 Charm Slots.}}"
     },
     {
       "inventory_id": "Belt1",
@@ -2008,7 +1996,7 @@
         100
       ],
       "unique_name": "Belmund's Bandolier",
-      "additional_text": "<l>{<b>{<rgb(236, 72, 172)>{ENDGAME BIS CROSSBOW BELT: BELMUND'S BANDOLIER}}}\n<u>{<rgb(96, 238, 142)>{Drops Endgame reload to 0.11s (near-instant!), 2.5x Rapid Shot mag for Fresh Clip, 2-3x Shockburst bolts!}}\n<s>{<rgb(69, 217, 230)>{Other Ultra-Endgame Alts: Headhunter (map zoom), Ingenuity (boosts Breach Ring + Death Rush), or Bloodvial of Sevira 4-6 Charm Rare Belt.}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME BIS CROSSBOW BELT: BELMUND'S BANDOLIER}}}\n<rgb(96, 238, 142)>{Drops Endgame reload to ~0.11s (near-instant!), 2.5x Galvanic Rounds clip for huge Rapid Clip uptime, 2-3x Shockburst bolts!}\n<s>{<rgb(242, 235, 218)>{Other Ultra-Endgame Alts: Headhunter (map zoom), Ingenuity (boosts Breach Ring + Death Rush), or Bloodvial of Sevira 4-6 Charm Rare Belt.}}"
     },
     {
       "inventory_id": "Flask1",
@@ -2026,7 +2014,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(69, 217, 230)>{MANA FLASK (MANDATORY!)}}\n<rgb(242, 235, 218)>{Rapid Shot really burns 70-150+ Mana/s in 1.0 (PoB2 hides it!). Always keep an up-to-date Mana Flask with Charges Gained/s alongside Ring/Glove Mana Leech!}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{MANA FLASK (MANDATORY!)}}\n<rgb(242, 235, 218)>{High-AS Galvanic Rounds + Shockburst Shards drain mana fast on bosses. Always keep an up-to-date Mana Flask with Charges Gained/s alongside 10R=10G=10B (-30% Skill Cost) & Mana Leech/Clarity II!}"
     },
     {
       "inventory_id": "Flask1",
@@ -2044,7 +2032,7 @@
         30,
         100
       ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{CHARM 2: STONE CHARM (STUN IMMUNE)}}\n<rgb(242, 235, 218)>{Prevents Heavy Stun interruptions while sprinting with Rapid Shot or shotgunning Shockburst Shards.}"
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CHARM 2: STONE CHARM (STUN IMMUNE)}}\n<rgb(242, 235, 218)>{Prevents Heavy Stun interruptions while sprint-firing Galvanic Rounds or shotgunning Shockburst Shards.}"
     },
     {
       "inventory_id": "Flask1",

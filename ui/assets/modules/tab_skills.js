@@ -253,15 +253,14 @@
     }
 
     const ROADMAP_GEM_MATCHERS = {
-      up_14_rapid: ["rapid shot"],
       up_14_galv: ["galvanic rounds", "shockburst rounds"],
       up_14_hot: ["herald of thunder"],
       up_20_fc: ["fresh clip", "rapid clip"],
-      up_22_vm: ["voltaic mark"],
+      up_22_vm: ["voltaic mark", "voltaic grenade"],
       up_31_shockburst: ["shockburst shards", "galvanic shards"],
       up_31_wind: ["wind dancer"],
       up_41_reload: ["emergency reload"],
-      up_45_t4: ["rapid attacks ii", "lightning exposure"],
+      up_45_t4: ["rapid clip", "rapid attacks ii", "lightning exposure"],
       up_58_charge: ["charge regulation", "charge infusion"],
       up_65_t5: ["double barrel iii", "close combat ii", "elemental confluence"]
     };
@@ -946,11 +945,11 @@
           : (skillsIntel.sourceLabel || "Target Build");
         registerTargetEntries(convertRawTargetSkills(skillsIntel.skills));
       } else if (arcMerc && liveBuild && liveBuild.ok && Array.isArray(liveBuild.skills)) {
-        targetPlanSourceLabel = (guidePack && guidePack.name) || "ARC Overdrive v2.1";
+        targetPlanSourceLabel = (guidePack && guidePack.name) || "ARC Overdrive v2.2";
         const SK_PRIO = {
-          SkillGemRapidShot: { rank: 1, keyHint: "RMB", role: "clear" },
+          SkillGemShockburstRounds: { rank: 1, keyHint: "RMB", role: "clear" },
           SkillGemGalvanicShards: { rank: 2, keyHint: "E", role: "boss" },
-          SkillGemShockburstRounds: { rank: 3, keyHint: "Q", role: "" },
+          SkillGemVoltaicGrenade: { rank: 3, keyHint: "Q", role: "" },
           SkillGemVoltaicMark: { rank: 4, keyHint: "W", role: "" },
           SkillGemEmergencyReload: { rank: 5, keyHint: "R", role: "" },
           SkillGemHeraldOfThunder: { rank: 6, keyHint: "30 Sp", role: "buff" },
@@ -992,7 +991,7 @@
             role: (SK_PRIO[kid] && SK_PRIO[kid].role) || "",
             weaponSet: 0,
             level: 0,
-            quality: kid === "SkillGemGalvanicShards" || kid === "SkillGemVoltaicMark" || kid === "SkillGemRapidShot" ? 20 : 0,
+            quality: kid === "SkillGemGalvanicShards" || kid === "SkillGemVoltaicMark" || kid === "SkillGemShockburstRounds" ? 20 : 0,
             spiritGated: isOverdriveSpiritGated ? 120 : 0,
             rank: (SK_PRIO[kid] && SK_PRIO[kid].rank) || 50,
             supports: targetSups
@@ -1507,7 +1506,7 @@
         if (arcMerc) {
           if (lo.includes("shockburst")) return { prio: 1, tag: "20%Q #1", note: "+2 fragments (+25% MORE boss DPS)" };
           if (lo.includes("voltaic mark")) return { prio: 2, tag: "20%Q #2", note: "+Extra Lightning burst (Trial 4 scales!)" };
-          if (lo.includes("rapid shot")) return { prio: 3, tag: "20%Q #3", note: "Before Trial 4 Adv. Thaumaturgy (+20–26% MORE AS)" };
+          if (lo.includes("galvanic")) return { prio: 3, tag: "20%Q #3", note: "+4 bolts/clip + Trial 4 Adv. Thaumaturgy (+30–39% Shock Mag)" };
           return null;
         }
         if (guideMatch && Number(guideMatch.quality || 0) >= 20) {
@@ -3099,41 +3098,41 @@
             "<b>Drop Frost Bomb</b> under the boss to strip Cold Resistance.",
             "<b>Freeze with Permafrost Bolts</b> → blast with <b>Fragmentation Rounds</b>."
           ];
-          jwNote = "<b>Save a Level 5+ Uncut Skill Gem</b> for <b>Rapid Shot</b> &amp; <b>Galvanic Rounds</b> at Level 14!";
+          jwNote = "<b>Save a Level 5+ Uncut Skill Gem</b> for <b>Galvanic Rounds</b> (RMB · Main Clear!) at Level 14!";
         } else if (lvl < 31) {
           clearSteps = [
-            "<b>Hold Right-Click — Rapid Shot + WASD:</b> Full-auto hose (no overheat!). Link Rapid Attacks I + Elemental Armament I (or Efficiency I if OOM) + Fresh Clip (Lv 20+).",
-            "<b>Tap Q — Galvanic Rounds:</b> Tap on dense packs or tough rares to Shock/Electrocute + trigger <b>Innervate</b> (+25% Added Lightning) &amp; <b>Herald of Thunder</b>!",
+            "<b>Hold Right-Click — Galvanic Rounds + WASD:</b> Rapid-fire chaining lightning beams (+400% MORE Shock)! Link Rapid Attacks I + Elemental Armament I (or Efficiency I if OOM) + Fresh Clip (Lv 20+).",
+            "<b>Toss Q — Voltaic Grenade (Lv 22+):</b> Zero ammo-swap Electrocute blast on tough rares &amp; bosses.",
             "<b>Stop using</b> Permafrost Bolts, Fragmentation Rounds &amp; Frost Bomb."
           ];
           bossSteps = [
             "<b>Cast W — Voltaic Mark (Lv 22+):</b> Boosts Electrocute buildup &amp; grants <b>+30% Gain as Extra Lightning</b> for 10s + +8% Phys Mana Leech!",
-            "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute (procs Voltaic Mark + Innervate!).",
-            "<b>Hold Right-Click — Rapid Shot</b> while strafing boss slams."
+            "<b>Toss Q — Voltaic Grenade</b> (zero ammo-swap!) to Electrocuted-freeze the boss &amp; activate Voltaic Mark.",
+            "<b>Hold Right-Click — Galvanic Rounds</b> while strafing boss slams."
           ];
-          jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link → <b>Rapid Shot</b> (#1) · Spirit (30/30) → <b>Herald of Thunder + Lightning Attunement</b> · Keep <b>GREEN supports</b> highest for Gem Studded!";
+          jwNote = "<b>Upgrade &amp; Jeweller's Order:</b> 1st 4-Link → <b>Galvanic Rounds</b> (#1) · Spirit (30/30) → <b>Herald of Thunder + Lightning Attunement</b> · Keep <b>GREEN supports</b> highest for Gem Studded!";
         } else if (lvl < 65) {
           clearSteps = [
-            "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Human Rhoa full-auto clear (Rapid Attacks + Efficiency I/II or Elemental Armament II + Fresh Clip + 5L Mobility).",
-            "<b>Tap Q — Galvanic Rounds:</b> Instant Shock/Electrocute/Exposure + Innervate (+25% Lightning) on tanky rares."
+            "<b>Hold Right-Click — Galvanic Rounds + WASD (Set I):</b> Human Rhoa sprint-clear (Rapid Attacks + Elemental Armament II / Efficiency II + Fresh/Rapid Clip + Mobility + Fork!).",
+            "<b>Toss Q — Voltaic Grenade:</b> 0.5s Electrocute + -26% Lightning Exposure + Grounding Rod Lightning Burst on tough rares!"
           ];
           bossSteps = [
             "<b>Cast W — Voltaic Mark</b> (+30% Extra Lightning + +8% Phys Mana Leech!).",
-            "<b>Tap Q — Galvanic Rounds</b> to Shock &amp; Electrocute (procs Voltaic Mark + Innervate).",
-            "<b>Tap R — Emergency Reload</b>, then <b>keep holding 5L Rapid Shot</b> on bosses! Do NOT swap to 3L–4L Shockburst Shards until it is <b>5L + 20% Quality + Weapon Set II</b>."
+            "<b>Toss Q — Voltaic Grenade</b> to Electrocute &amp; apply Exposure + Jolt.",
+            "<b>Tap R — Emergency Reload</b>, then <b>keep holding 5L Galvanic Rounds</b> on bosses until Shockburst Shards is <b>5L + 20% Quality + Weapon Set II</b>!"
           ];
-          jwNote = "<b>Honest Lv 31–64 Order:</b> 5L <b>Rapid Shot</b> out-DPSes 3L–4L Shockburst during campaign! Put your <b>1st 20% Quality</b> into <b>Shockburst Shards</b> (+2 fragments) so it is ready at Lv 65+ maps. At <b>120/120 Spirit</b> (0 headroom), avoid flat/reservation Spirit supports like Clarity (+10–20 Sp) or Cannibalism (+15–30 Sp) unless you have extra +Spirit on gear!";
+          jwNote = "<b>Honest Lv 31–64 Order:</b> 5L <b>Galvanic Rounds</b> out-DPSes 3L–4L Shockburst during campaign! Put your <b>1st 20% Quality</b> into <b>Shockburst Shards</b> (+2 fragments). At <b>100 Campaign Spirit</b> run Herald (30) + Wind Dancer (30, Pin + Surprise Attack 0 Sp!) + Clarity II (+20) + Cannibalism I (+15) = 95/100 Sp!";
         } else {
           clearSteps = [
-            "<b>Hold Right-Click — Rapid Shot + WASD (Set I):</b> Human Rhoa sprint-shooting! (Rapid Attacks II + Elemental Armament II / Efficiency II + Fresh Clip + 5L Mobility — NEVER Streamlined/Momentum/Close Combat!).",
-            "<b>Tap Q — Galvanic Rounds:</b> Instant Electrocute/Shock/Exposure + Innervate (+25% Lightning) on tough rares."
+            "<b>Hold Right-Click — Galvanic Rounds + WASD (Set I):</b> Sprint-clearing chain-beam shotgun! (Rapid Attacks II + Elemental Armament II / Efficiency II + Rapid Clip + Mobility + Fork!)",
+            "<b>Toss Q — Voltaic Grenade on tanky rares:</b> 0.5s Electrocute + -26% Exposure + Grounding Rod (Galvanic Chaining Beams trigger 20-radius Lightning Burst AoE!)."
           ];
           bossSteps = [
-            "<b>Cast W — Voltaic Mark</b> (+30–42% Extra Lightning + 8% Phys Mana Leech!).",
-            "<b>Tap Q — Galvanic Rounds</b> to Shock + Electrocute + Exposure + Innervate.",
-            "<b>Tap R — Emergency Reload</b> + Life Flask, then <b>Hold E — 5L+ 20%Q Shockburst Shards (Set II)</b> point-blank (&lt;1.5m so all 8–10 frags + Pulse hit)!"
+            "<b>Cast W — Voltaic Mark</b> (+30–43% Extra Lightning at 20–24%Q w/ Trial 4 Advanced Thaumaturgy!).",
+            "<b>Toss Q — Voltaic Grenade</b> (0.5s Electrocute + -26% Exposure + Jolt + Grounding Rod!) + <b>1 tap Galvanic (RMB)</b> for Shock &amp; Lightning Burst.",
+            "<b>Tap R — Emergency Reload</b> + Life Flask, then <b>Hold E — 5L+ 20%Q Shockburst Shards (Set II)</b> point-blank (&lt;1.5m so all 10 frags + Pulse hit)!"
           ];
-          jwNote = "<b>Endgame Quality &amp; Spirit Order:</b> <b>#1 Shockburst Shards (20%Q FIRST = +2 fragments!)</b> · <b>#2 Voltaic Mark</b> · <b>#3 Rapid Shot (20%Q after Trial 4 Adv Thaumaturgy!)</b> · Spirit: 120/120 exact (Herald + Wind Dancer + Combat Frenzy + Charge Regulation bare — zero headroom unless +Spirit gear!).";
+          jwNote = "<b>Endgame Quality &amp; 10R=10G=10B Order:</b> <b>#1 Shockburst Shards (20%Q FIRST = +2 fragments!)</b> · <b>#2 Voltaic Mark</b> · <b>#3 Galvanic Rounds (+4 bolts + Trial 4 +30–39% Shock Mag!)</b> · Spirit: 95/100 (Herald+Wind+Clarity II+Cannibalism I) until 120+ Sp Overdrive!";
         }
         pbEl.innerHTML = `
           <div class="playbook-box">
@@ -3143,7 +3142,7 @@
             </div>
           </div>
           <div class="playbook-box">
-            <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">${lvl >= 65 ? "Point-Blank Burst" : "5L Rapid Shot Bossing"}</span></div>
+            <div class="playbook-hdr"><b style="color:var(--red);">Bosses &amp; Tanky Rares</b><span class="pill pill-red pill-xs">${lvl >= 65 ? "Point-Blank Burst" : "5L Galvanic Bossing"}</span></div>
             <div class="playbook-steps">
               ${bossSteps.map((s, idx) => `<div class="playbook-step"><span class="playbook-num boss">${idx + 1}</span><div>${s}</div></div>`).join("")}
             </div>

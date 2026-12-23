@@ -1006,7 +1006,7 @@ mod tests {
 
         // Helper lookups
         let ms14 = pack.milestone_for_level(14).expect("Lv 14 milestone");
-        assert!(ms14.body.contains("Rapid Shot"));
+        assert!(ms14.body.contains("Galvanic Rounds"));
 
         let ms58 = pack.milestone_for_level(58).expect("Lv 58 milestone");
         assert!(ms58.body.contains("120"));
@@ -1022,7 +1022,7 @@ mod tests {
         assert!(w1.note.contains("Intricate Crossbow"));
 
         let tip = pack.zone_tip_for("Ogham Farmlands").expect("Ogham Farmlands tip");
-        assert!(tip.contains("Rapid Shot"));
+        assert!(tip.contains("Galvanic Rounds"));
     }
 
     #[test]
