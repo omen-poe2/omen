@@ -13334,6 +13334,7 @@
           <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
             <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
           </span>
+          <button id="ovImportBuildBtn" type="button" class="btn btn-sm btn-brass" title="Import or update My Character (PoB2 code, URL, GGG JSON, or Auto-Watch) or set a Target Build">Import Build</button>
           <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code (Tree + Skills + Gear + Config)">Export PoB2</button>
           <button id="ovRunFullPobSimBtn" type="button" class="btn btn-sm btn-ghost" title="Refresh embedded Path of Building 2 calculations" aria-label="Refresh PoB2">${ico("refresh")}</button>
         </div>
@@ -13413,6 +13414,8 @@
       card.onclick = go;
       card.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); go(); } };
     });
+    const ovImpBtn = document.getElementById("ovImportBuildBtn");
+    if (ovImpBtn) ovImpBtn.onclick = () => openSyncCenter(true, true);
     const ovExpBtn = document.getElementById("ovExportPobBtn");
     if (ovExpBtn) ovExpBtn.onclick = (e) => exportCurrentBuildToPob(e.currentTarget);
     const ovZeroSt = document.getElementById("ovZeroStartersBtn");
@@ -14205,8 +14208,9 @@
       btn.classList.add("is-synced");
       btn.classList.remove("has-actions");
       const ageMin = Math.max(0, Math.floor((Date.now() - lastSyncCompletedAt) / 60000));
-      lbl.textContent = ageMin < 1 ? "Synced · <1m" : `Synced · ${ageMin}m`;
-      btn.title = "Character synced with Client.txt & embedded PoB2 — click to update character or manage Target Build";
+      const ageTxt = ageMin < 1 ? "<1m ago" : `${ageMin}m ago`;
+      lbl.textContent = "Import / Sync";
+      btn.title = `Synced (${ageTxt}) with Client.txt & embedded PoB2 — click to import/update character or set a Target Build`;
     }
   }
 
