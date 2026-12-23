@@ -5651,7 +5651,7 @@
               ? { name: packAnoint.name, recipe: packAnoint.oils || [], stats: packAnoint.stats || (packAnoint.note ? [packAnoint.note] : []) }
               : ((liveTreeData && liveTreeData.bisAnoint && liveTreeData.bisAnoint.name)
                 ? liveTreeData.bisAnoint
-                : { name: "Crushing Verdict", recipe: ["Envy", "Suffering", "Ire"], stats: ["50% increased Attack Damage", "5% reduced Attack Speed"] });
+                : { name: "Grace of the Ancestors", recipe: ["Melancholy", "Envy", "Fear"], stats: ["10% increased Attack Speed", "Every Rage also grants 1% increased Evasion Rating"] });
             const statLine = Array.isArray(bis.stats) ? bis.stats.filter(Boolean).join(" · ") : "";
             const chipsHtml = (bis.recipe || []).slice(0, 3).map(renderEmotionChipHtml).join("");
             bisEl.innerHTML = `
@@ -8675,7 +8675,7 @@
                 ? `Target Anoint: ${escHtml(advTargetIntel.targetAnoint)}${pobAnointAdvisor ? ` · ${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : ""}`
                 : ((activeGuidePack && activeGuidePack.tree && activeGuidePack.tree.bisAnoint && activeGuidePack.tree.bisAnoint.name)
                   ? `Guide BIS: ${escHtml(activeGuidePack.tree.bisAnoint.name)}${(activeGuidePack.tree.budgetAnoint && activeGuidePack.tree.budgetAnoint.name) ? ` (Budget: ${escHtml(activeGuidePack.tree.budgetAnoint.name)})` : ""}`
-                  : (isArcMercBuild() ? "ARC v2.0 BIS: Crushing Verdict (Budget: Heavy Ammunition)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")))}</span>
+                  : (isArcMercBuild() ? "ARC v2.1 BIS: Grace of the Ancestors (Budget: All Natural)" : (pobAnointAdvisor ? `${pobAnointAdvisor.evaluatedCount} notables ranked in ${pobAnointAdvisor.calcMs}ms` : "")))}</span>
             </div>
             ${targetAnointBannerHtml}
             ${anointsHtml}

@@ -1728,7 +1728,7 @@ mod tests {
         );
         assert_eq!(eg_sheet.metrics.fire_res, 75);
         assert_eq!(eg_sheet.metrics.cold_res, 75);
-        assert_eq!(eg_sheet.metrics.light_res, 73);
+        assert_eq!(eg_sheet.metrics.light_res, 75);
         assert_eq!(eg_sheet.boss_skill_name.as_deref(), Some("Shockburst Shards"));
         assert!(
             eg_sheet.boss_dps.unwrap_or(0.0) > 1000.0,

@@ -159,8 +159,8 @@
     { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Rapid Shot unlocks at Level 14." },
     { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0!). At Lvl 22 add Voltaic Mark (W) + Galvanic Rounds (Q, Electrocute + Innervate) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas." },
     { min: 31, max: 45, act: "Act 3 · 5L Rapid Shot Bossing (Lvl 31–45)", loop: "Clear & boss with 5L Rapid Shot: Voltaic Mark (W) → Galvanic Rounds (Q: Shock+Electrocute) → Emergency Reload (R at Lvl 41) → Rapid Shot! Keep using Rapid Shot on bosses until Shockburst Shards is 5L + 20%Q + WS2." },
-    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "Use 5L Rapid Shot on bosses (Voltaic Mark → Galvanic → Emergency Reload → Rapid Shot) until Shockburst Shards is 5L + 20%Q + WS2! Respect strict Spirit headroom (0 headroom disables multiplier supports) until Lv 58+ Overdrive." },
-    { min: 65, max: 100, act: "Endgame · Human Rhoa Atlas (Lvl 65+)", loop: "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Stack Intricate Crossbow + of Unencumbrance + Corsair Coat + Belmund's Bandolier + Crushing Verdict anoint." }
+    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit!" },
+    { min: 65, max: 100, act: "Endgame · Human Rhoa Atlas (Lvl 65+)", loop: "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Lock exact 10R=10G=10B triple-tie (Gem Studded + Main-Tree Gem Enthusiast), Deflection Rating gear, Intricate Crossbow + of Unencumbrance, Belmund's Bandolier & Grace of the Ancestors (+10% AS) anoint!" }
   ];
 
   const ACTS = [
@@ -225,48 +225,48 @@
     { idx: 3, start: 14, end: 21, dir: "↓↙ Speed & Defence", title: "Adrenaline Rush & Backup Plan", lvl: "Lvl 1+", hasAttr: true,
       benefit: "+8% Attack Speed & +4% Move Speed on Kill + 20% Arm/Eva (+40% reactive)",
       hint: "Drop down into Adrenaline Rush for clear speed, then branch left into Backup Plan for campaign tankiness." },
-    { idx: 4, start: 22, end: 34, dir: "↙↘ High-Value Damage", title: "Blazing Arms & Careful Aim", lvl: "Lvl 15+", hasAttr: true,
-      benefit: "+32% Fire/Attack Dmg, +50% wheel Proj Dmg & 100% Boss Hit Chance!",
-      hint: "Grab Blazing Arms (huge for 60%-Fire Rapid Shot) and the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity!" },
-    { idx: 5, start: 35, end: 40, dir: "→ Lower-right Reload", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
+    { idx: 4, start: 22, end: 28, dir: "↘ High-Value Projectile", title: "Careful Aim (Blazing Arms Dropped!)", lvl: "Lvl 15+", hasAttr: true,
+      benefit: "+50% wheel Projectile Damage & 100% Boss Hit Chance — reaches Human Rhoa 3 pts earlier!",
+      hint: "Skip Blazing Arms (weak Fire/Flammability filler) and head straight into the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity (and keep >=50 Int for 10B support capacity!)." },
+    { idx: 5, start: 29, end: 34, dir: "→ Lower-right Reload", title: "Rapid Reload", lvl: "Lvl 15+", hasAttr: true,
       benefit: "+70% total Crossbow Reload Speed on wheel",
       hint: "Head right below Adrenaline Rush along the lower highway into Rapid Reload." },
-    { idx: 6, start: 41, end: 51, dir: "↓ Bottom Crossbow", title: "Reusable Ammo & Full Salvo", lvl: "Lvl 15+", hasAttr: true,
+    { idx: 6, start: 35, end: 45, dir: "↓ Bottom Crossbow", title: "Reusable Ammo & Full Salvo", lvl: "Lvl 15+", hasAttr: true,
       benefit: "30% free bolts + Full Salvo (+25% Crossbow Dmg per ammo type fired!)",
       hint: "Follow the bottom highway into Reusable Ammunition, then loop up into Full Salvo (+50–75% Dmg!)." },
-    { idx: 7, start: 52, end: 54, dir: "↘ Jewel & Instant Reload", title: "Jewel Socket #1 & Efficient Loading", lvl: "Lvl 15+", hasAttr: false,
+    { idx: 7, start: 46, end: 48, dir: "↘ Jewel & Instant Reload", title: "Jewel Socket #1 & Efficient Loading", lvl: "Lvl 15+", hasAttr: false,
       benefit: "Jewel Socket #1 + 30% chance for INSTANT reload",
       hint: "Open Jewel Socket #1 (Attack/Reload Speed or 2% Mana on Kill Emerald!) and finish Efficient Loading." },
-    { idx: 8, start: 55, end: 64, dir: "↗ Human Rhoa Core", title: "Blur, Catlike Agility, 2× AS & Afterimage", lvl: "Lvl 35–51", hasAttr: true,
+    { idx: 8, start: 49, end: 58, dir: "↗ Human Rhoa Core", title: "Blur, Catlike Agility, 2× AS & Afterimage", lvl: "Lvl 35–51", hasAttr: true,
       benefit: "+6% AS, +4% MS, -8% firing move penalty & +60% Eva on Hit (+47% eHP!)",
-      hint: "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage! (Exact 64-pt Lv 51 Champion!)" },
-    { idx: 9, start: 65, end: 76, dir: "→ Far-right Ranger", title: "Freedom of Movement, Escape Velocity & Vile Wounds", lvl: "Lvl 52+", hasAttr: true,
-      benefit: "-5% firing move penalty, +3% Move Speed, +50% Eva & +33% Hit Dmg vs Ailments",
-      hint: "Continue right through Ranger for Freedom of Movement, Escape Velocity, and Vile Wounds." },
-    { idx: 10, start: 77, end: 81, dir: "↙ Lv 58 Overdrive", title: "Combat Prowess (Take AT Lv 58!)", lvl: "Lvl 58+", hasAttr: true,
-      benefit: "+12% Skill Speed for 8s on Frenzy consume — unlocks WITH Charge Regulation!",
-      hint: "Only allocate this AT Level 58+ once Combat Frenzy + Charge Regulation (120 Spirit) are turned ON together!" },
-    { idx: 11, start: 82, end: 89, dir: "↘ Endgame Ele Pen", title: "Forces of Nature (Act 6 / Maps)", lvl: "Lvl 58+", hasAttr: true,
-      benefit: "15% Elemental Resistance Penetration (huge vs 30–50% res Map/Pinnacle bosses!)",
-      hint: "Head right past Rapid Reload into Forces of Nature right as you enter high-resistance Act 6 & Atlas Map bosses." },
-    { idx: 12, start: 90, end: 101, dir: "↗ Endgame Speed & Immune", title: "Precision Salvo, Shock Immunity & Unexpected Finesse", lvl: "Lvl 65+", hasAttr: false,
-      benefit: "+12% wheel Attack Speed, permanent Shock Immunity & +20% Moving Acc/Dmg",
-      hint: "Finish Precision Salvo, Crystallised Immunities (free Shock Immunity with Green supports!), and Unexpected Finesse (cancels Spray and Pray!)." }
+      hint: "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage!" },
+    { idx: 9, start: 59, end: 72, dir: "→ Far-right Ranger", title: "Freedom of Movement, Escape Velocity, Vile Wounds & Honed Instincts", lvl: "Lvl 52+", hasAttr: true,
+      benefit: "-5% firing penalty, +3% MS, +50% Eva, +33% Ailment Hit Dmg & Honed Instincts (+6.3% DPS, +6% AS!)",
+      hint: "Continue right through Ranger for Freedom of Movement, Escape Velocity, Vile Wounds, and immediately take the 2-pt Honed Instincts cluster (+3.16% DPS/pt & unlocks 2-pt Clean Shot shortcut!)." },
+    { idx: 10, start: 73, end: 80, dir: "↗↘ #1 & #2 PoB2 Spikes", title: "Precision Salvo & Deflection + Brinerot Ferocity", lvl: "Lvl 58+", hasAttr: false,
+      benefit: "+16% Attack Speed (+15.1% DPS!), +24% Evasion as Deflection Rating (+17.5% eHP!) & +8% Light Res!",
+      hint: "Grab Precision Salvo (+10.8% DPS, promoted early to Lv 58!), then bridge right off Rapid Reload through 3× Deflection + Brinerot Ferocity (PoB2 #1 power node — replaces attributes60!)." },
+    { idx: 11, start: 81, end: 95, dir: "↙↘ Overdrive & Ele Pen", title: "Combat Prowess & Forces of Nature", lvl: "Lvl 58+", hasAttr: true,
+      benefit: "+12% Skill Speed on Frenzy consume (120+ Spirit) + 15% Elemental Penetration vs Act 6 / Map Bosses!",
+      hint: "Take the lower-left bridge into Combat Prowess once at 120+ Spirit (ALSO unlocks WS1 Mass Hysteria!), and finish Forces of Nature past the Deflection bridge." },
+    { idx: 12, start: 96, end: 103, dir: "↓↘ Triple-Tie & Moving Acc", title: "Gem Enthusiast (Main Tree!) & Unexpected Finesse", lvl: "Lvl 65+", hasAttr: false,
+      benefit: "+5% Move Speed, +5% Max Life & +5% Max Mana on BOTH sets (10R=10G=10B!) + +20% Moving Atk Dmg/Acc",
+      hint: "Move Gem Enthusiast onto Main Tree for 100% uptime on both sets (Crystallised Immunities dropped because it conflicts with Gem Studded ties!) and finish Unexpected Finesse (cancels Spray and Pray!)." }
   ];
 
   const DEFAULT_ASC_TREE_STEPS = [
-    { idx: 1, start: 1, end: 2, dir: "→ Act 2 Trial", title: "Gem Studded", lvl: "Lvl 22–26", hasAttr: false,
-      benefit: "40% LESS Move Speed Penalty while firing (keep Green supports highest — or tie Green=Blue for -30% Skill Cost too!)",
-      hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right." },
+    { idx: 1, start: 1, end: 2, dir: "→ Act 2 Trial", title: "Gem Studded (Triple-Tie 10R=10G=10B!)", lvl: "Lvl 22–26", hasAttr: false,
+      benefit: "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: +1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!",
+      hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right. Gem Studded uses == max so an exact 3-way tie turns ON every bonus!" },
     { idx: 2, start: 3, end: 4, dir: "↗ Act 3 Trial", title: "Integrated Efficiency", lvl: "Lvl 38+", hasAttr: false,
       benefit: "+6% Skill Speed (APS & Reload!) per Green support, +20% inc Dmg per Red support",
       hint: "Beat 4-round Temple of Chaos and continue up-right." },
     { idx: 3, start: 5, end: 6, dir: "← 3rd Trial", title: "Essence of Virtue", lvl: "Lvl 55+", hasAttr: false,
       benefit: "Run Virtuous Barrier BARE (0 Spirit) for Life/Eva/Arm Motes (do NOT put Clarity/Vitality in it!)",
-      hint: "Beat 3-Floor Sekhemas and take the left branch (required prerequisite for Trial 4!)." },
+      hint: "Beat 3-Floor Sekhemas and take the left branch (required graph prerequisite for Trial 4!)." },
     { idx: 4, start: 7, end: 8, dir: "↖ 4th Trial", title: "Advanced Thaumaturgy", lvl: "Lvl 70+", hasAttr: false,
-      benefit: "20%Q Rapid Shot gains +24% MORE AS, 20%Q Shockburst gets 3-bolt clip, 20%Q Voltaic Mark grants +42% Extra Light!",
-      hint: "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex if not 20%Q yet)." }
+      benefit: "20%Q Rapid Shot gains +20–26% MORE AS, 20%Q Galvanic +30–39% Shock Mag, 20%Q Emergency Reload +10–13% MORE, 20%Q Voltaic Mark +10–13% Extra Light!",
+      hint: "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills before 20%Q)." }
   ];
 
   const DEFAULT_LEVEL_UPGRADE_ROADMAP = [
@@ -305,22 +305,22 @@
     {
       minLvl: 45, maxLvl: 54, label: "Lvl 45–51", title: "Act 4–5 Human Rhoa Power Spike (95–100 Spirit)",
       items: [
-        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Starvation fix: swap Elemental Armament II → Efficiency I (-30%) or Efficiency II (-40%) in-place on Rapid Shot until Ring/Glove Physical Mana Leech covers Rapid Shot's real Mana/s!" },
-        { id: "up_45_anoint", kind: "gear", head: "Budget Campaign Anoint: Heavy Ammunition (Guilt + Greed + Greed) & Chase Belt: Belmund's Bandolier", note: "Check ilvl 55+ Crossbows for suffix 'of Unencumbrance' (-10–20% firing penalty). Push 20%Q on Shockburst Shards FIRST, then Voltaic Mark!" }
+        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (-30% Skill Cost!)." },
+        { id: "up_45_anoint", kind: "gear", head: "Budget 1.0 Anoint: All Natural (Fear + Fear + Greed) & Chase Belt: Belmund's Bandolier", note: "All Natural gives +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Dmg — zero -5% AS penalty!). Hunt Deflection Rating on Gloves/Boots/Helm (+9.8% eHP/slot) and ilvl 55+ Crossbow suffix 'of Unencumbrance'." }
       ]
     },
     {
       minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120–126 Spirit Overdrive!",
       items: [
-        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Upgrade Shockburst → Rapid Attacks II (T4 G) & Voltaic Mark → Mark of Siphoning II (T4 B). 6L Rapid Shot: Fork (T3 G)." },
-        { id: "up_58_charge", kind: "spirit", head: "AT Lvl 58 + 120+ Spirit: Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "4×30 = 120 Spirit base. Note: Charge Profusion I/II is a 120% Spirit multiplier (+6 Sp on Combat Frenzy = 36 Sp), so you need 126+ Spirit (or 129+ with Surprise Attack on Wind Dancer) before socketing it!" }
+        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (use 0-Sp slots on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty & -30% Skill Cost!" },
+        { id: "up_58_charge", kind: "spirit", head: "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "Stay on Herald + Wind Dancer + Clarity II + Cannibalism II (95/100) until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (Charge Profusion needs 126+ Sp; Surprise Attack needs 129+ Sp!)." }
       ]
     },
     {
-      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Human Rhoa BIS, Trial 4 & Crushing Verdict",
+      minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Human Rhoa BIS, Trial 4 & Grace of the Ancestors",
       items: [
-        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G) on Combat Frenzy. Keep Fresh Clip (8s) on Rapid Shot unless 25+ APS!" },
-        { id: "up_70_end", kind: "gear", head: "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Corsair Coat + Crushing Verdict Anoint", note: "Crushing Verdict (Envy+Suffering+Ire) beats nerfed Falcon Technique by +7.7%! Socket Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET. Optional Chase: Constricting Command (-4 Surrounded)!" }
+        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G, needs 126+ Sp) on Combat Frenzy. Keep 10R=10G=10B balanced for Gem Studded + Main-Tree Gem Enthusiast!" },
+        { id: "up_70_end", kind: "gear", head: "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Deflection Gear + Grace of the Ancestors Anoint", note: "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!" }
       ]
     }
   ];

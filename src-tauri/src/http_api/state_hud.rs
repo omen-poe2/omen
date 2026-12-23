@@ -829,8 +829,8 @@ pub(super) fn merge_guide_overlay_into_atlas(
             if let Some(bn) = guide.get("buildName").and_then(|v| v.as_str()) {
                 atlas.build_name = bn.to_string();
             }
-            atlas.main_count = guide.get("mainCount").and_then(|v| v.as_u64()).unwrap_or(101) as u32;
-            atlas.ws1_count = guide.get("ws1Count").and_then(|v| v.as_u64()).unwrap_or(19) as u32;
+            atlas.main_count = guide.get("mainCount").and_then(|v| v.as_u64()).unwrap_or(103) as u32;
+            atlas.ws1_count = guide.get("ws1Count").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
             atlas.ws2_count = guide.get("ws2Count").and_then(|v| v.as_u64()).unwrap_or(20) as u32;
             atlas.asc_count = guide.get("ascCount").and_then(|v| v.as_u64()).unwrap_or(8) as u32;
             atlas.bis_anoint = guide.get("bisAnoint").cloned();

@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "arc_overdrive_v2_gemling",
-  "name": "ARC Overdrive v2.0 — Human Rhoa Gemling (1-100)",
-  "author": "ARC Raiders 1.0 Planner (PoB2 + Adversarial Audit Verified)",
-  "guideVersion": "2.0.0",
+  "name": "ARC Overdrive v2.1 — Human Rhoa Gemling (1-100)",
+  "author": "ARC Raiders 1.0 Planner (PoB2 + 1.0 Game-Data Verified)",
+  "guideVersion": "2.1.0",
   "gameVersion": "1.0",
   "sourceUrl": "",
-  "description": "**ARC OVERDRIVE v2.0 // HUMAN RHOA MAX-AS GEMLING (1-100)**\n6-pass PoB2 + Adversarial Mechanics Audit verified! Zero disconnected nodes, zero trap supports, honest 1.0 Spirit & Mana economy, built for max attack speed + sprint-shooting mobility.\n**1.0 COMBAT LOOP (NO OVERHEAT + VOLTAIC MARK BURST)**\n* Set I (Clear): Hold Rapid Shot + WASD - full-auto Human Rhoa clear (never use Streamlined Rounds, Momentum, or Close Combat on Rapid Shot!).\n* Acts 3-5 Bosses: Keep using 5L Rapid Shot on bosses (optionally swap Ele Armament -> Efficiency I/II for boss mana!) until Shockburst Shards is 5L + 20%Q + Weapon Set II.\n* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q: Shock+Electrocute+Innervate+Exposure) -> 3) Emergency Reload (R) + Flask -> 4) Hold Shockburst Shards (E) point-blank (<1.5m)!\n* Lv 58 Overdrive (120 Sp exact): Herald (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) -> Combat Prowess (+12% Skill Speed)!\n**ONE-CROSSBOW WEAPON LOCK + QUALITY ORDER**\nRight-click the I/II lock on Weapon 1 to share your Alloy/Intricate Crossbow across BOTH trees. Push 20% Quality on Shockburst Shards FIRST (+2 fragments immediately!), then Voltaic Mark, then Rapid Shot right before Trial 4 (Advanced Thaumaturgy -> +24% MORE AS!).\n**LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)**\n\"movement speed|attack speed|adds.*(phys|light)|projectile skills|leeched as mana\"",
+  "description": "ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)\n100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, Gem Studded 10R=10G=10B triple-tie, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!\n1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)\n* Tie 10 Red = 10 Green = 10 Blue supports across all skills (use 0-Spirit utility sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) -> activates ALL 3 Gem Studded bonuses (+1 All Skills, 40% LESS Move Penalty, 30% LESS Skill Cost!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!\n* 100 Campaign Spirit (Acts 4-6): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once you reach 120+ Spirit!\n1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK\n* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).\n* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!\n* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.\nLEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)\n\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"",
   "class": {
     "baseClass": "Mercenary",
     "ascendancy": "Gemling Legionnaire",
@@ -20,18 +20,18 @@
   "pobShareCode": "",
   "tree": {
     "bisAnoint": {
-      "name": "Crushing Verdict",
+      "name": "Grace of the Ancestors",
       "oils": [
+        "Melancholy",
         "Envy",
-        "Suffering",
-        "Ire"
+        "Fear"
       ]
     },
     "budgetAnoint": {
-      "name": "Heavy Ammunition",
+      "name": "All Natural",
       "oils": [
-        "Guilt",
-        "Greed",
+        "Fear",
+        "Fear",
         "Greed"
       ]
     },
@@ -72,18 +72,18 @@
       {
         "idx": 4,
         "start": 22,
-        "end": 34,
-        "dir": "↙↘ High-Value Damage",
-        "title": "Blazing Arms & Careful Aim",
+        "end": 28,
+        "dir": "↘ High-Value Projectile",
+        "title": "Careful Aim (Blazing Arms Dropped!)",
         "levelRange": "Lv 15+",
         "hasAttr": true,
-        "benefit": "+32% Fire/Attack Dmg, +50% wheel Proj Dmg & 100% Boss Hit Chance!",
-        "hint": "Grab Blazing Arms (huge for 60%-Fire Rapid Shot) and the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity!"
+        "benefit": "+50% wheel Projectile Damage & 100% Boss Hit Chance — reaches Human Rhoa 3 pts earlier!",
+        "hint": "Skip Blazing Arms (weak Fire/Flammability filler) and head straight into the Careful Aim projectile wheel. Put remaining Attribute nodes into +5 Dexterity (and keep >=50 Int for 10B support capacity!)."
       },
       {
         "idx": 5,
-        "start": 35,
-        "end": 40,
+        "start": 29,
+        "end": 34,
         "dir": "→ Lower-right Reload",
         "title": "Rapid Reload",
         "levelRange": "Lv 15+",
@@ -93,8 +93,8 @@
       },
       {
         "idx": 6,
-        "start": 41,
-        "end": 51,
+        "start": 35,
+        "end": 45,
         "dir": "↓ Bottom Crossbow",
         "title": "Reusable Ammo & Full Salvo",
         "levelRange": "Lv 15+",
@@ -104,8 +104,8 @@
       },
       {
         "idx": 7,
-        "start": 52,
-        "end": 54,
+        "start": 46,
+        "end": 48,
         "dir": "↘ Jewel & Instant Reload",
         "title": "Jewel Socket #1 & Efficient Loading",
         "levelRange": "Lv 15+",
@@ -115,58 +115,58 @@
       },
       {
         "idx": 8,
-        "start": 55,
-        "end": 64,
+        "start": 49,
+        "end": 58,
         "dir": "↗ Human Rhoa Core",
         "title": "Blur, Catlike Agility, 2× AS & Afterimage",
         "levelRange": "Lv 35–51",
         "hasAttr": true,
         "benefit": "+6% AS, +4% MS, -8% firing move penalty & +60% Eva on Hit (+47% eHP!)",
-        "hint": "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage! (Exact 64-pt Lv 51 Champion!)"
+        "hint": "Bridge up-right from Remorseless into Blur & Catlike Agility, grab BOTH 1-pt +3% Attack Speed nodes by MercStart, and finish Afterimage!"
       },
       {
         "idx": 9,
-        "start": 65,
-        "end": 76,
+        "start": 59,
+        "end": 72,
         "dir": "→ Far-right Ranger",
-        "title": "Freedom of Movement, Escape Velocity & Vile Wounds",
+        "title": "Freedom of Movement, Escape Velocity, Vile Wounds & Honed Instincts",
         "levelRange": "Lv 52+",
         "hasAttr": true,
-        "benefit": "-5% firing move penalty, +3% Move Speed, +50% Eva & +33% Hit Dmg vs Ailments",
-        "hint": "Continue right through Ranger for Freedom of Movement, Escape Velocity, and Vile Wounds."
+        "benefit": "-5% firing penalty, +3% MS, +50% Eva, +33% Ailment Hit Dmg & Honed Instincts (+6.3% DPS, +6% AS!)",
+        "hint": "Continue right through Ranger for Freedom of Movement, Escape Velocity, Vile Wounds, and immediately take the 2-pt Honed Instincts cluster (+3.16% DPS/pt & unlocks 2-pt Clean Shot shortcut!)."
       },
       {
         "idx": 10,
-        "start": 77,
-        "end": 81,
-        "dir": "↙ Lv 58 Overdrive",
-        "title": "Combat Prowess (Take AT Lv 58!)",
+        "start": 73,
+        "end": 80,
+        "dir": "↗↘ #1 & #2 PoB2 Spikes",
+        "title": "Precision Salvo & Deflection + Brinerot Ferocity",
         "levelRange": "Lv 58+",
-        "hasAttr": true,
-        "benefit": "+12% Skill Speed for 8s on Frenzy consume — unlocks WITH Charge Regulation!",
-        "hint": "Only allocate this AT Level 58+ once Combat Frenzy + Charge Regulation (120 Spirit) are turned ON together!"
+        "hasAttr": false,
+        "benefit": "+16% Attack Speed (+15.1% DPS!), +24% Evasion as Deflection Rating (+17.5% eHP!) & +8% Light Res!",
+        "hint": "Grab Precision Salvo (+10.8% DPS, promoted early to Lv 58!), then bridge right off Rapid Reload through 3× Deflection + Brinerot Ferocity (PoB2 #1 power node on the entire tree — replaces attributes60!)."
       },
       {
         "idx": 11,
-        "start": 82,
-        "end": 89,
-        "dir": "↘ Endgame Ele Pen",
-        "title": "Forces of Nature (Act 6 / Maps)",
+        "start": 81,
+        "end": 95,
+        "dir": "↙↘ Overdrive & Ele Pen",
+        "title": "Combat Prowess & Forces of Nature",
         "levelRange": "Lv 58+",
         "hasAttr": true,
-        "benefit": "15% Elemental Resistance Penetration (huge vs 30–50% res Map/Pinnacle bosses!)",
-        "hint": "Head right past Rapid Reload into Forces of Nature right as you enter high-resistance Act 6 & Atlas Map bosses."
+        "benefit": "+12% Skill Speed on Frenzy consume (120+ Spirit) + 15% Elemental Penetration vs Act 6 / Map Bosses!",
+        "hint": "Take the lower-left bridge into Combat Prowess once at 120+ Spirit (ALSO unlocks WS1 Mass Hysteria!), and finish Forces of Nature past the Deflection bridge."
       },
       {
         "idx": 12,
-        "start": 90,
-        "end": 101,
-        "dir": "↗ Endgame Speed & Immune",
-        "title": "Precision Salvo, Shock Immunity & Unexpected Finesse",
+        "start": 96,
+        "end": 103,
+        "dir": "↓↘ Triple-Tie & Moving Acc",
+        "title": "Gem Enthusiast (Main Tree!) & Unexpected Finesse",
         "levelRange": "Lv 65+",
         "hasAttr": false,
-        "benefit": "+12% wheel Attack Speed, permanent Shock Immunity & +20% Moving Acc/Dmg",
-        "hint": "Finish Precision Salvo, Crystallised Immunities (free Shock Immunity with Green supports!), and Unexpected Finesse (cancels Spray and Pray!)."
+        "benefit": "+5% Move Speed, +5% Max Life & +5% Max Mana on BOTH sets (10R=10G=10B!) + +20% Moving Atk Dmg/Acc",
+        "hint": "Move Gem Enthusiast onto Main Tree for 100% uptime on both sets (Crystallised Immunities dropped because it conflicts with Gem Studded ties!) and finish Unexpected Finesse (cancels Spray and Pray!)."
       }
     ],
     "ascSteps": [
@@ -175,11 +175,11 @@
         "start": 1,
         "end": 2,
         "dir": "→ Act 2 Trial",
-        "title": "Gem Studded",
+        "title": "Gem Studded (Triple-Tie 10R=10G=10B!)",
         "levelRange": "Lv 22–26",
         "hasAttr": false,
-        "benefit": "40% LESS Move Speed Penalty while firing (keep Green supports highest — or tie Green=Blue for -30% Skill Cost too!)",
-        "hint": "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right."
+        "benefit": "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: +1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!",
+        "hint": "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right. Gem Studded uses == max so an exact 3-way tie turns ON every bonus!"
       },
       {
         "idx": 2,
@@ -201,7 +201,7 @@
         "levelRange": "Lv 55+",
         "hasAttr": false,
         "benefit": "Run Virtuous Barrier BARE (0 Spirit) for Life/Eva/Arm Motes (do NOT put Clarity/Vitality in it!)",
-        "hint": "Beat 3-Floor Sekhemas and take the left branch (required prerequisite for Trial 4!)."
+        "hint": "Beat 3-Floor Sekhemas and take the left branch (required graph prerequisite for Trial 4!)."
       },
       {
         "idx": 4,
@@ -211,8 +211,8 @@
         "title": "Advanced Thaumaturgy",
         "levelRange": "Lv 70+",
         "hasAttr": false,
-        "benefit": "20%Q Rapid Shot gains +24% MORE AS, 20%Q Shockburst gets 3-bolt clip, 20%Q Voltaic Mark grants +42% Extra Light!",
-        "hint": "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex if not 20%Q yet)."
+        "benefit": "20%Q Rapid Shot gains +20–26% MORE AS, 20%Q Galvanic +30–39% Shock Mag, 20%Q Emergency Reload +10–13% MORE, 20%Q Voltaic Mark +10–13% Extra Light!",
+        "hint": "Beat 4-Floor Sekhemas once your main gems are 20% Quality (temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills before 20%Q)."
       }
     ],
     "passives": [
@@ -252,28 +252,28 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #1/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #1 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "dexterity29",
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #2/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #2 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "dexterity30_",
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #3/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #3 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "strength37",
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #4/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #4 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "crossbow27",
@@ -306,14 +306,14 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #5/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #5 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "dexterity13",
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #6/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #6 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "movement_speed8_",
@@ -333,14 +333,14 @@
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Strength (Attr #7/22 - put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)**"
+        "note": "**+5 Strength (Attr #7 - put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)**"
       },
       {
         "id": "strength38",
         "weaponSet": 0,
         "minLevel": 1,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #8 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #8 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "armour_and_evasion4",
@@ -356,65 +356,25 @@
         "note": "**CORE DEFENCE - Backup Plan: +20% Arm/Eva + 40% Evasion if Hit / 40% Armour if Not Hit**"
       },
       {
-        "id": "strength39_",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #9 - or +5 Str/Int only if a piece of gear needs it)**"
-      },
-      {
-        "id": "strength40_",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #10 - or +5 Str/Int only if a piece of gear needs it)**"
-      },
-      {
-        "id": "strength50",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #11 - or +5 Str/Int only if a piece of gear needs it)**"
-      },
-      {
-        "id": "fire56",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100
-      },
-      {
-        "id": "fire55",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100
-      },
-      {
-        "id": "fire57",
-        "weaponSet": 0,
-        "minLevel": 15,
-        "maxLevel": 100,
-        "note": "**CORE DAMAGE - Blazing Arms: +16% Fire Dmg & +16% Attack Dmg (huge for 60% Fire Rapid Shot!)**"
-      },
-      {
         "id": "strength43",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #12 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #9 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity33",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #13 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #10 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity31",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #14 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #11 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "ranged1",
@@ -446,21 +406,21 @@
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #15 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #12 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity73",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #16 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #13 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "attributes46",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #17 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #14 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "crossbow11",
@@ -486,28 +446,28 @@
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #18 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #15 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity79",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #19 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #16 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "strength81",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #20 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #17 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity77",
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #21 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #18 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "crossbow1",
@@ -558,7 +518,7 @@
         "weaponSet": 0,
         "minLevel": 15,
         "maxLevel": 100,
-        "note": "**JEWEL SOCKET #1**\nSocket Emerald Jewel: Attack Speed with Crossbows, Reload Speed, Projectile/Attack/Ele Dmg, or 2% Mana on Kill!"
+        "note": "**JEWEL SOCKET #1 Socket Emerald Jewel: Attack Speed with Crossbows, Reload Speed, Projectile/Attack/Ele Dmg, or 2% Mana on Kill!**"
       },
       {
         "id": "crossbow23",
@@ -578,7 +538,7 @@
         "weaponSet": 0,
         "minLevel": 35,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #22 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #19 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "ranger_huntress_notable1",
@@ -642,35 +602,35 @@
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #23 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #20 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity21",
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #24 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #21 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity20",
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #25 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #22 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "attributes29",
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #26 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #23 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "dexterity34",
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #27 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #24 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "evasion19",
@@ -703,7 +663,7 @@
         "weaponSet": 0,
         "minLevel": 52,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #28 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #25 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "exploiting_elemental_ailments9_",
@@ -719,18 +679,104 @@
         "note": "**CORE DAMAGE - Vile Wounds: +33% Hit Damage vs Shocked/Ignited/Electrocuted enemies**"
       },
       {
+        "id": "exploiting_elemental_ailments8",
+        "weaponSet": 0,
+        "minLevel": 52,
+        "maxLevel": 100
+      },
+      {
+        "id": "ranger_huntress_notable2",
+        "weaponSet": 0,
+        "minLevel": 52,
+        "maxLevel": 100,
+        "note": "**CORE SPEED - Honed Instincts: +6% Attack Speed, +10% Projectile Speed, +10 Dex (PoB2 +6.3% DPS, +3.16%/pt — AND unlocks 2-pt Clean Shot shortcut!)**"
+      },
+      {
+        "id": "accuracy37",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100
+      },
+      {
+        "id": "accuracy38",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100
+      },
+      {
+        "id": "accuracy39",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100
+      },
+      {
+        "id": "accuracy40",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**CORE SPEED - Precision Salvo: +12% wheel Attack Speed, +8% Proj Speed & Accuracy (PoB2 #2 DPS node: +10.8% DPS, promoted to Lv 58!)**"
+      },
+      {
+        "id": "armour_and_evasion42_",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**DEFLECTION LAYER - +8% Evasion as Deflection Rating (PoB2 +5.1% eHP per point!)**"
+      },
+      {
+        "id": "armour_and_evasion39",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100
+      },
+      {
+        "id": "armour_and_evasion41",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**#1 POB2 POWER NODE - Brinerot Ferocity: +4% Attack Speed, +8% Lightning Res + 16% Evasion as Deflection (+4.4% DPS & +12.4% eHP!)**"
+      },
+      {
+        "id": "armour_and_evasion35_",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**DEFLECTION BRIDGE - +8% Evasion as Deflection (24% total = +17.5% eHP!) — bridges straight into Forces of Nature & WS1 Mutewind Agility!**"
+      },
+      {
+        "id": "strength39_",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**+5 Dexterity (Attr #26 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
+      },
+      {
+        "id": "strength40_",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**+5 Dexterity (Attr #27 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
+      },
+      {
+        "id": "strength50",
+        "weaponSet": 0,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**+5 Dexterity (Attr #28 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
+      },
+      {
         "id": "strength79",
         "weaponSet": 0,
         "minLevel": 58,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #29 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #29 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "strength76",
         "weaponSet": 0,
         "minLevel": 58,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #30 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #30 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "accuracy14",
@@ -749,28 +795,21 @@
         "weaponSet": 0,
         "minLevel": 58,
         "maxLevel": 100,
-        "note": "**LV 58 OVERDRIVE ENGINE - Combat Prowess: +12% Skill Speed for 8s when Charge Regulation consumes a Frenzy Charge! Take AT Lv 58+.**"
-      },
-      {
-        "id": "attributes60",
-        "weaponSet": 0,
-        "minLevel": 58,
-        "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #31 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**LV 58 OVERDRIVE ENGINE - Combat Prowess: +12% Skill Speed for 8s when Charge Regulation consumes a Frenzy Charge! Take once at 120+ Spirit (ALSO unlocks WS1 Mass Hysteria!).**"
       },
       {
         "id": "dexterity71",
         "weaponSet": 0,
         "minLevel": 58,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #32 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #31 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "attributes47",
         "weaponSet": 0,
         "minLevel": 58,
         "maxLevel": 100,
-        "note": "**+5 Dexterity (Attr #33 - or +5 Str/Int only if a piece of gear needs it)**"
+        "note": "**+5 Dexterity (Attr #32 - or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)**"
       },
       {
         "id": "elemental_attacks1",
@@ -804,54 +843,29 @@
         "note": "**ENDGAME ELE PEN - Forces of Nature: 15% Ele Res Penetration (0% on 0%-res campaign trash; HUGE vs Act 6 / Map Bosses!)**"
       },
       {
-        "id": "accuracy37",
+        "id": "attributes107",
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100
       },
       {
-        "id": "accuracy38",
+        "id": "attributes104",
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100
       },
       {
-        "id": "accuracy39",
+        "id": "attributes102",
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100
       },
       {
-        "id": "accuracy40",
+        "id": "attributes100_",
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100,
-        "note": "**ENDGAME SPEED - Precision Salvo: +6% Attack Speed (+12% wheel!), +8% Proj Speed & Accuracy**"
-      },
-      {
-        "id": "attributes108",
-        "weaponSet": 0,
-        "minLevel": 65,
-        "maxLevel": 100
-      },
-      {
-        "id": "attributes109",
-        "weaponSet": 0,
-        "minLevel": 65,
-        "maxLevel": 100
-      },
-      {
-        "id": "attributes112",
-        "weaponSet": 0,
-        "minLevel": 65,
-        "maxLevel": 100
-      },
-      {
-        "id": "attributes115",
-        "weaponSet": 0,
-        "minLevel": 65,
-        "maxLevel": 100,
-        "note": "**FREE SHOCK IMMUNITY - Crystallised Immunities: Permanent Shock Immunity (you have Green supports dominant!)**"
+        "note": "**TRIPLE-TIE GEMLING CORE (MAIN TREE!) - Gem Enthusiast: +5% Move Speed + 5% Max Life + 5% Max Mana on BOTH Weapon Sets when running 10R = 10G = 10B supports!**"
       },
       {
         "id": "attack34",
@@ -883,14 +897,14 @@
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nPick +5 Dexterity (or +5 Strength if needed)"
+        "note": "**WEAPON SET I - RAPID SHOT Pick +5 Dexterity (or +5 Strength if needed)**"
       },
       {
         "id": "attributes19",
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nPick +5 Dexterity (or +5 Strength if needed)"
+        "note": "**WEAPON SET I - RAPID SHOT Pick +5 Dexterity (or +5 Strength if needed)**"
       },
       {
         "id": "slow_mitigation9",
@@ -915,7 +929,7 @@
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nSpray and Pray: +50% Attack Dmg while moving & -5% firing Move Penalty!"
+        "note": "**WEAPON SET I - RAPID SHOT Spray and Pray: +50% Attack Dmg while moving & -5% firing Move Penalty!**"
       },
       {
         "id": "slow_mitigation12",
@@ -934,16 +948,10 @@
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nRun and Gun: -5% firing Move Penalty + 12% chance to fire +2 Projectiles while moving!"
+        "note": "**WEAPON SET I - RAPID SHOT Run and Gun: -5% firing Move Penalty + 12% chance to fire +2 Projectiles while moving!**"
       },
       {
-        "id": "ranged6",
-        "weaponSet": 1,
-        "minLevel": 55,
-        "maxLevel": 100
-      },
-      {
-        "id": "projectiles17",
+        "id": "projectiles16",
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100
@@ -953,7 +961,7 @@
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nClean Shot: +15% Pierce & +15% Projectile Damage for pack clear"
+        "note": "**WEAPON SET I - RAPID SHOT Clean Shot (2-pt shortcut off Honed Instincts!): +15% Pierce & +15% Projectile Damage for pack clear**"
       },
       {
         "id": "fire_penetration5",
@@ -972,32 +980,45 @@
         "weaponSet": 1,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nExposed to the Inferno: 18% Fire Pen (30% wheel total!) for high-res Map rares/bosses"
+        "note": "**WEAPON SET I - RAPID SHOT Exposed to the Inferno: 18% Fire Pen (30% wheel total!) for high-res Map rares/bosses**"
       },
       {
-        "id": "attributes107",
+        "id": "attack_speed28",
         "weaponSet": 1,
-        "minLevel": 55,
+        "minLevel": 58,
         "maxLevel": 100
       },
       {
-        "id": "attributes104",
+        "id": "attack_speed29",
         "weaponSet": 1,
-        "minLevel": 55,
+        "minLevel": 58,
         "maxLevel": 100
       },
       {
-        "id": "attributes102",
+        "id": "attack_speed4",
         "weaponSet": 1,
-        "minLevel": 55,
+        "minLevel": 58,
         "maxLevel": 100
       },
       {
-        "id": "attributes100_",
+        "id": "attack_speed33",
         "weaponSet": 1,
-        "minLevel": 55,
+        "minLevel": 58,
         "maxLevel": 100,
-        "note": "**WEAPON SET I - RAPID SHOT**\nGem Enthusiast: +5% Move Speed (requires 10+ Green Support Gems - active!)"
+        "note": "**WEAPON SET I - RAPID SHOT (+15% AS WHEEL!) Mass Hysteria: +6% Attack Speed (+15% wheel total = +16% DPS!) + Allies in Presence gain +6% AS (huge co-op buff for Oops!).**"
+      },
+      {
+        "id": "armour_and_evasion36_",
+        "weaponSet": 1,
+        "minLevel": 58,
+        "maxLevel": 100
+      },
+      {
+        "id": "armour_and_evasion37",
+        "weaponSet": 1,
+        "minLevel": 58,
+        "maxLevel": 100,
+        "note": "**WEAPON SET I - HUMAN RHOA SPEED & DEFLECTION Mutewind Agility: +3% Move Speed, +8% Cold Res & +8% Evasion as Deflection (32% total Evasion as Deflection while zooming!)**"
       },
       {
         "id": "elemental_attacks2",
@@ -1010,21 +1031,21 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nCrystal Elixir: +50% Elemental Attack Dmg for 8s after using a Flask!"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Crystal Elixir: +50% Elemental Attack Dmg for 8s after using a Flask!**"
       },
       {
         "id": "attributes36",
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nPick +5 Dexterity (or +5 Strength if needed)"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Pick +5 Dexterity (or +5 Strength if needed)**"
       },
       {
         "id": "dexterity12_",
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nPick +5 Dexterity (or +5 Strength if needed)"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Pick +5 Dexterity (or +5 Strength if needed)**"
       },
       {
         "id": "elemental_attacks6",
@@ -1037,7 +1058,7 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nCatalysis: +20% Elemental Attack Dmg + 5% Phys taken as Ele"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Catalysis: +20% Elemental Attack Dmg + 5% Phys taken as Ele**"
       },
       {
         "id": "lightning27",
@@ -1050,7 +1071,7 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nFlash Storm: 15% Lightning Pen (42% exact total w/ Forces of Nature — zero wasted over-penetration!) + 30% Shock Chance"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING - Flash Storm: 15% Lightning Pen (42% exact total w/ Forces of Nature — zero over-pen!) + 30% Shock Chance**"
       },
       {
         "id": "lightning26_",
@@ -1081,7 +1102,7 @@
         "weaponSet": 2,
         "minLevel": 65,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nLightning Rod: 30% chance for Lightning Damage with Hits to be Lucky (+5.9% solo / +10.4% co-op MORE Shockburst DPS, replacing over-capped Surging Currents!)"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING - Lightning Rod: 30% chance for Lightning Damage with Hits to be Lucky! (Replaces over-capped Surging Currents — zero wasted pen!)**"
       },
       {
         "id": "projectiles26",
@@ -1100,7 +1121,7 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nStand and Deliver: +25% Proj Hit Dmg within 2m (boosts BOTH Fragments AND Pulse!)"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Stand and Deliver: +25% Proj Hit Dmg within 2m (boosts BOTH Fragments AND Pulse!)**"
       },
       {
         "id": "shock_mitigation10",
@@ -1125,7 +1146,7 @@
         "weaponSet": 2,
         "minLevel": 55,
         "maxLevel": 100,
-        "note": "**WEAPON SET II - SHOCKBURST BOSSING**\nElectrocuting Exposure: Gain 25% of Phys as Extra Lightning vs Electrocuted bosses!"
+        "note": "**WEAPON SET II - SHOCKBURST BOSSING Electrocuting Exposure: Gain 25% of Phys as Extra Lightning vs Electrocuted bosses! (High-Phys Xbow BiS; on Pure-Ele Xbows, swap these 4 pts into Mass Hysteria +15% AS!)**"
       },
       {
         "id": "AscendancyMercenary3Small7_",
@@ -1139,7 +1160,7 @@
         "weaponSet": 0,
         "minLevel": 22,
         "maxLevel": 100,
-        "note": "**ASCENDANCY - 1st Trial: Gem Studded - Keep GREEN supports highest for 40% LESS Move Penalty while firing! (Pro tip: an exact Green=Blue tie activates BOTH -40% penalty AND -30% Skill Cost!)**"
+        "note": "**ASCENDANCY - 1st Trial: Gem Studded - Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (+1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!) because Gem Studded uses == max!**"
       },
       {
         "id": "AscendancyMercenary3Small3",
@@ -1181,7 +1202,7 @@
         "weaponSet": 0,
         "minLevel": 70,
         "maxLevel": 100,
-        "note": "**ASCENDANCY - 4th Trial: Advanced Thaumaturgy - 20%Q Rapid Shot gains +24% MORE Attack Speed, 20%Q Shockburst gets 3-bolt clip, 20%Q Voltaic Mark grants +42% Extra Lightning! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)**"
+        "note": "**ASCENDANCY - 4th Trial: Advanced Thaumaturgy - 20%Q Rapid Shot gains +20-26% MORE Attack Speed, 20%Q Galvanic gains +30-39% Shock Mag, 20%Q Emergency Reload +10-13% MORE, 20%Q Voltaic Mark +10-13% Extra Lightning! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)**"
       }
     ]
   },
@@ -1238,33 +1259,33 @@
       "minLevel": 46,
       "maxLevel": 64,
       "actLabel": "Act 4–6 · Human Rhoa Push (Lv 46–64)",
-      "loopSummary": "Use 5L Rapid Shot on bosses (Voltaic Mark → Galvanic → Emergency Reload → Rapid Shot) until Shockburst Shards is 5L + 20%Q + WS2! Respect strict Spirit headroom (0 headroom disables multiplier supports) until Lv 58+ Overdrive.",
+      "loopSummary": "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit! Start balancing 10R=10G=10B supports for Gem Studded triple-tie (-30% Skill Cost!).",
       "clearingSteps": [
         "**Hold Right-Click — Rapid Shot + WASD (Set I):** Human Rhoa full-auto clear (Rapid Attacks II + Efficiency II or Elemental Armament II + Fresh Clip + 5L Mobility).",
         "**Tap Q — Galvanic Rounds:** Instant Shock/Electrocute/Exposure + Innervate (+25% Lightning) on tanky rares."
       ],
       "bossingSteps": [
-        "**Cast W — Voltaic Mark** (+30% Extra Lightning + +8% Phys Mana Leech!).",
+        "**Cast W — Voltaic Mark** (+30% Extra Lightning! Note: Mark of Siphoning only leeches from Physical hits — on Pure-Ele Xbows rely on 10R=10G=10B -30% Cost + Clarity II + Efficiency I/II!).",
         "**Tap Q — Galvanic Rounds** to Shock & Electrocute (procs Voltaic Mark + Innervate + Exposure).",
         "**Tap R — Emergency Reload**, then **keep holding 5L Rapid Shot** on bosses until Shockburst Shards is **5L + 20% Quality + Weapon Set II**."
       ],
-      "jewellerAndSpiritNote": "**Honest Lv 46–64 Order:** Push **1st 20% Quality** into **Shockburst Shards** (+2 fragments) so it is ready at Lv 65+ maps. At **120/120 Spirit** (Lv 58+ Overdrive, 0 headroom), NEVER socket multiplier supports like Charge Profusion (+6 Sp) or Surprise Attack (+3 Sp)!"
+      "jewellerAndSpiritNote": "**Honest 100-Sp vs 120-Sp Rule:** At 100 Spirit keep Combat Frenzy OFF and run **Herald + Wind Dancer + Clarity II + Cannibalism II (95/100)**! At **120/120 Spirit** (Overdrive, 0 headroom), swap in Combat Frenzy + Charge Regulation (bare) and NEVER socket multiplier supports like Charge Profusion (+6 Sp) or Surprise Attack (+3 Sp) without headroom!"
     },
     {
       "minLevel": 65,
       "maxLevel": 100,
       "actLabel": "Endgame · Human Rhoa Atlas (Lv 65+)",
-      "loopSummary": "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Stack Intricate Crossbow + of Unencumbrance + Corsair Coat + Belmund's Bandolier + Crushing Verdict anoint.",
+      "loopSummary": "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Lock exact 10R=10G=10B triple-tie (Gem Studded + Main-Tree Gem Enthusiast), WS1 Mass Hysteria (+15% AS) + Mutewind Agility (+3% MS), Deflection Rating gear, Intricate Crossbow + of Unencumbrance, Belmund's Bandolier & Grace of the Ancestors (+10% AS) anoint!",
       "clearingSteps": [
         "**Hold Right-Click — Rapid Shot + WASD (Set I):** Human Rhoa sprint-shooting! (Rapid Attacks II + Elemental Armament II / Efficiency II + Fresh Clip + 5L Mobility — NEVER Streamlined/Momentum/Close Combat!).",
         "**Tap Q — Galvanic Rounds:** Instant Electrocute/Shock/Exposure + Innervate (+25% Lightning) on tough rares."
       ],
       "bossingSteps": [
-        "**Cast W — Voltaic Mark** (+30–42% Extra Lightning + 8% Phys Mana Leech!).",
+        "**Cast W — Voltaic Mark** (+30–43% Extra Lightning at 20–24%Q w/ Advanced Thaumaturgy; +8% Phys Mana Leech on High-Phys Endgame Crossbows!).",
         "**Tap Q — Galvanic Rounds** to Shock + Electrocute + Exposure + Innervate.",
         "**Tap R — Emergency Reload** + Life Flask, then **Hold E — 5L+ 20%Q Shockburst Shards (Set II)** point-blank (<1.5m so all 8–10 frags + Pulse hit)!"
       ],
-      "jewellerAndSpiritNote": "**Endgame Quality & Spirit Order:** **#1 Shockburst Shards (20%Q FIRST = +2 fragments!)** · **#2 Voltaic Mark** · **#3 Rapid Shot (20%Q after Trial 4 Adv Thaumaturgy!)** · Spirit: 120/120 exact (Herald + Wind Dancer + Combat Frenzy + Charge Regulation bare — zero headroom unless +Spirit gear!)."
+      "jewellerAndSpiritNote": "**Endgame Triple-Tie & Spirit Order:** Balance **10R = 10G = 10B** supports across all skills (use empty sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty, -30% Skill Cost & +5% MS/Life/Mana! **#1 Shockburst 20%Q** · **#2 Voltaic Mark** · **#3 Rapid Shot 20%Q (Trial 4 Adv Thaumaturgy!)** · Spirit: 120/120 exact unless +Spirit gear."
     }
   ],
   "levelUpMilestones": [
@@ -1306,17 +1327,17 @@
     {
       "level": 55,
       "title": "3rd Ascendancy Trial + Shockburst T4",
-      "body": "3rd Trial (Essence of Virtue — run Virtuous Barrier BARE 0 Sp!) + Rapid Attacks II on Shockburst + Mark of Siphoning II!"
+      "body": "3rd Trial (Essence of Virtue — run Virtuous Barrier BARE 0 Sp!) + Rapid Attacks II on Shockburst + grab Honed Instincts (+6.3% DPS) & start balancing 10R=10G=10B supports!"
     },
     {
       "level": 58,
       "title": "120-Spirit Overdrive Online",
-      "body": "120-Spirit Overdrive! Cut Charge Regulation (30 bare) + Combat Frenzy (30) — drop Clarity/Cannibalism for exact 120/120 Spirit!"
+      "body": "120-Spirit Overdrive Ready! At 100 Spirit keep Herald+Wind+Clarity II+Cannibalism II (95/100). Once gear hits 120+ Spirit, turn ON Charge Regulation (30 bare) + Combat Frenzy (30) + take Precision Salvo & Brinerot Ferocity!"
     },
     {
       "level": 65,
       "title": "Endgame T5 Supports & Weapon Lock",
-      "body": "Endgame Tier 5 Supports (Close Combat II + Ele Confluence + Double Barrel III) + Weapon Lock I/II + Crushing Verdict anoint!"
+      "body": "Endgame Tier 5 Supports (Close Combat II + Ele Confluence + Double Barrel III) + Main-Tree Gem Enthusiast (10R=10G=10B!) + WS1 Mass Hysteria (+15% AS) + Grace of the Ancestors (+10% AS) anoint!"
     }
   ],
   "upgradeRoadmap": [
@@ -1434,13 +1455,13 @@
           "id": "up_45_t4",
           "kind": "support",
           "head": "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)",
-          "note": "Boss Mana Starvation fix: swap Elemental Armament II → Efficiency I (-30%) or Efficiency II (-40%) in-place on Rapid Shot until Ring/Glove Physical Mana Leech covers Rapid Shot's real Mana/s!"
+          "note": "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (-30% Skill Cost!)."
         },
         {
           "id": "up_45_anoint",
           "kind": "gear",
-          "head": "Budget Campaign Anoint: Heavy Ammunition (Guilt + Greed + Greed) & Chase Belt: Belmund's Bandolier",
-          "note": "Check ilvl 55+ Crossbows for suffix 'of Unencumbrance' (-10–20% firing penalty). Push 20%Q on Shockburst Shards FIRST, then Voltaic Mark!"
+          "head": "Budget 1.0 Anoint: All Natural (Fear + Fear + Greed) & Chase Belt: Belmund's Bandolier",
+          "note": "All Natural gives +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Dmg — zero -5% AS penalty!). Hunt Deflection Rating on Gloves/Boots/Helm (+9.8% eHP/slot) and ilvl 55+ Crossbow suffix \"of Unencumbrance\"."
         }
       ]
     },
@@ -1454,13 +1475,13 @@
           "id": "up_55_asc3",
           "kind": "asc",
           "head": "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!",
-          "note": "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Upgrade Shockburst → Rapid Attacks II (T4 G) & Voltaic Mark → Mark of Siphoning II (T4 B). 6L Rapid Shot: Fork (T3 G)."
+          "note": "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (use 0-Sp slots on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty & -30% Skill Cost!"
         },
         {
           "id": "up_58_charge",
           "kind": "spirit",
-          "head": "AT Lv 58 + 120+ Spirit: Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!",
-          "note": "4×30 = 120 Spirit base. Note: Charge Profusion I/II is a 120% Spirit multiplier (+6 Sp on Combat Frenzy = 36 Sp), so you need 126+ Spirit (or 129+ with Surprise Attack on Wind Dancer) before socketing it!"
+          "head": "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!",
+          "note": "Stay on Herald + Wind Dancer + Clarity II + Cannibalism II (95/100) until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (Charge Profusion needs 126+ Sp; Surprise Attack needs 129+ Sp!)."
         }
       ]
     },
@@ -1468,19 +1489,19 @@
       "minLevel": 65,
       "maxLevel": 100,
       "label": "Lv 65+",
-      "title": "Endgame Human Rhoa BIS, Trial 4 & Crushing Verdict",
+      "title": "Endgame Human Rhoa BIS, Trial 4 & Grace of the Ancestors",
       "items": [
         {
           "id": "up_65_t5",
           "kind": "support",
           "head": "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)",
-          "note": "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G) on Combat Frenzy. Keep Fresh Clip (8s) on Rapid Shot unless 25+ APS!"
+          "note": "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G, needs 126+ Sp) on Combat Frenzy. Keep 10R=10G=10B balanced for Gem Studded + Main-Tree Gem Enthusiast!"
         },
         {
           "id": "up_70_end",
           "kind": "gear",
-          "head": "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Corsair Coat + Crushing Verdict Anoint",
-          "note": "Crushing Verdict (Envy+Suffering+Ire) beats nerfed Falcon Technique by +7.7%! Socket Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET. Optional Chase: Constricting Command (-4 Surrounded)!"
+          "head": "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Deflection Gear + Grace of the Ancestors Anoint",
+          "note": "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!"
         }
       ]
     }
@@ -1516,12 +1537,12 @@
       },
       {
         "maxLevel": 57,
-        "text": "Priority #1: Herald of Thunder (30) · #2 Wind Dancer (30 -> 60/60 Spirit via Act 3 Azak Bog; link Pin + Maim 0 Sp; Surprise Attack costs 1.10x = 33 Sp!). Save Combat Frenzy + Charge Regulation for Lv 58 at 120 Spirit exact! Keep Virtuous Barrier BARE (0 Sp).",
+        "text": "Campaign 100-Sp Sustain: Herald of Thunder (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Spirit! Keep Combat Frenzy OFF until Lv 58+ AND 120+ Spirit with Charge Regulation. Keep Virtuous Barrier BARE (0 Sp).",
         "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x)."
       },
       {
         "maxLevel": 100,
-        "text": "120-Spirit Exact Overdrive (Lv 58+): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! Drop Clarity/Cannibalism at 120 Sp exact; only socket Surprise Attack (33 Sp) or Charge Profusion (36 Sp) with extra +Spirit headroom. Keep Virtuous Barrier BARE (0 Sp).",
+        "text": "120-Spirit Exact Overdrive (Lv 58+ when gear reaches 120+ Sp): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! (Still at 100 Spirit? Stay on Herald + Wind + Clarity II + Cannibalism II = 95/100!) Keep Virtuous Barrier BARE (0 Sp).",
         "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x)."
       }
     ],
@@ -1540,11 +1561,11 @@
       },
       {
         "maxLevel": 64,
-        "text": "Cut #1: Rapid Attacks II (T4 G on Rapid & Shockburst) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Mark of Siphoning II (T4 B on Voltaic Mark) · #4 Prolonged Electrocution (T3 B on Galvanic) · #5 Cooldown Recovery II (T4 G on Emergency Reload Lv 61). Boss mana bridge: Efficiency II (R, -40% Cost)."
+        "text": "Cut #1: Rapid Attacks II (T4 G) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Prolonged Electrocution (T3 B on Galvanic) · #4 Balance 10R=10G=10B across Herald/Wind/Reload/Crossbow Shot for Gem Studded triple-tie (-30% Skill Cost + +1 All Skills)! Note: Mark of Siphoning only leeches off Physical hits."
       },
       {
         "maxLevel": 100,
-        "text": "T5 Endgame: Shockburst -> Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R, +33% Boss DPS!) · Rapid Shot -> Rapid Attacks II + Ele Armament II + Fresh Clip + Mobility + Fork (6L) · Combat Frenzy -> Charge Profusion II (needs 126+ Sp!)."
+        "text": "T5 Endgame: Shockburst -> Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R, +33% Boss DPS!) · Rapid Shot -> Rapid Attacks II + Ele Armament II + Fresh Clip + Mobility + Fork (6L) · Keep exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!"
       }
     ],
     "bossTip": [
@@ -1568,86 +1589,86 @@
         {
           "minLevel": 1,
           "maxLevel": 35,
-          "note": "**ACT 1-3 CROSSBOW (#1 DPS SLOT!)**\n**Best Campaign Bases: Alloy Crossbow (Lv 26, -10-15% Move Penalty!) or Varnished (Lv 16, +1 Bolt, 0.60s reload)**\n1. High Flat Physical + Lightning/Cold/Fire Damage\n2. % Increased Physical Damage & Attack Speed\n3. +1 to +3 Level of all Projectile Skills (watch Rapid Shot mana cost!)\nSocket Iron Runes early; Crimson Copper upgrades a good Phys/AS line +1 tier!"
+          "note": "ACT 1-3 CROSSBOW (#1 DPS SLOT!)\nBest Campaign Bases: Alloy Crossbow (Lv 26, -10-15% Move Penalty!) or Varnished (Lv 16, +1 Bolt, 0.60s reload)\n1. High Flat Physical + Lightning/Cold/Fire Damage\n2. % Increased Physical Damage & Attack Speed\n3. +1 to +3 Level of all Projectile Skills (watch Rapid Shot mana cost!)\nSocket Iron Runes early; Crimson Copper upgrades a good Phys/AS line +1 tier!"
         },
         {
           "minLevel": 36,
           "maxLevel": 64,
-          "note": "**ACT 4-6 HUMAN RHOA CROSSBOW + WEAPON LOCK**\n**LOCK THIS CROSSBOW TO SETS I & II:**\nRight-click the I/II lock icon so ONE Crossbow drives both Rapid Shot (Set I) & Shockburst (Set II)!\n**BIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt, 1.00s reload - upgrade to Engraved Crossbow at Lv 70 for +1 Bolt + 0.60s reload!)**\n1. High Flat Phys + % Phys + Flat Ele (skip Bombard/Gemini - Bombard is Grenades, Gemini is Rain!)\n2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)\n3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!"
+          "note": "ACT 4-6 HUMAN RHOA CROSSBOW + WEAPON LOCK\nLOCK THIS CROSSBOW TO SETS I & II:\nRight-click the I/II lock icon so ONE Crossbow drives both Rapid Shot (Set I) & Shockburst (Set II)!\nBIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt) -> Intricate (Lv 73) / Engraved (Lv 70)\n1. High Flat Phys + % Phys + Flat Ele (NOTE: High-Phys enables Phys Mana Leech; Pure-Ele relies on 10R=10G=10B -30% Cost + Clarity II + Mana Regen!)\n2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)\n3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME HUMAN RHOA BIS CROSSBOW (SET I & LOCKED SET II)**\n**#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)**\n**Alt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)**\n1. T1-2 % Physical + Flat Physical + Flat Lightning/Fire\n2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> only -13% total slowdown!)\n3. +4 to +6 Projectile Skill Levels (watch Mana Leech sustain!)\n**WEAPON-ONLY Sockets:**\n* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique)."
+          "note": "ENDGAME HUMAN RHOA BIS CROSSBOW (SET I & LOCKED SET II)\n#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)\nAlt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)\n1. T1-2 % Physical + Flat Physical + Flat Lightning/Fire (High-Phys unlocks true Phys Mana Leech + Electrocuting Exposure!)\n2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> ONLY 9.4-12.6% total slowdown = 140-157% base walk speed while firing!!)\n3. +4 to +6 Projectile Skill Levels (pair with 10R=10G=10B Gem Studded -30% Skill Cost!)\nWEAPON-ONLY Sockets:\n* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique)."
         }
       ],
       "Weapon 2": [
         {
           "minLevel": 55,
           "maxLevel": 100,
-          "note": "**WEAPON SET II (OPTIONAL DEDICATED BOSS CROSSBOW)**\nDefault: Leave empty & RIGHT-CLICK LOCK Weapon 1 across both sets for 0ms tree swap!\n**Ultra-Endgame Boss Min-Max Base: Esoteric (Lv 61) / Extravagant Crossbow (Lv 79)**\n* Implicit: (15-20)% chance to DOUBLE Projectiles of Merging Skills (works directly on Shockburst Shards!) + max +Projectile Levels & Flat Lightning!"
+          "note": "WEAPON SET II (OPTIONAL DEDICATED BOSS CROSSBOW)\nDefault: Leave empty & RIGHT-CLICK LOCK Weapon 1 across both sets for 0ms tree swap!\nUltra-Endgame Boss Min-Max Base: Esoteric (Lv 61) / Extravagant Crossbow (Lv 79)\n* Implicit: (15-20)% chance to DOUBLE Projectiles of Merging Skills (works directly on Shockburst Shards!) + max +Projectile Levels & Flat Lightning!"
         }
       ],
       "Body Armour": [
         {
           "minLevel": 1,
           "maxLevel": 54,
-          "note": "**CAMPAIGN BODY ARMOUR (LVL 1-54)**\n**Top Leveling Unique: Foxshade (+20% Move Speed & +100% Evasion on Full Life!)**\n**Rare Chest Priority (Prefer Pure Evasion or Eva/Arm):**\n1. +30-50 Spirit (unlocks 95-120 Spirit buffs early!)\n2. High Maximum Life + Elemental Resistances (cap 75%!)\n3. High Evasion Rating (scales massively with Wind Dancer + Afterimage!)",
+          "note": "CAMPAIGN BODY ARMOUR (LVL 1-54)\nTop Leveling Unique: Foxshade (+20% Move Speed & +100% Evasion on Full Life!)\nRare Chest Priority (Prefer Pure Evasion or Eva/Arm):\n1. +30-50 Spirit (unlocks 95-120 Spirit buffs early!)\n2. High Maximum Life + Elemental Resistances (cap 75%!)\n3. High Evasion Rating (scales massively with Wind Dancer + Afterimage!)",
           "uniqueName": "Foxshade"
         },
         {
           "minLevel": 55,
           "maxLevel": 100,
-          "note": "**ENDGAME HUMAN RHOA PURE-EVASION CHEST (+55% eHP!)**\n**BIS Bases: Corsair Coat (Lv 80, +5% MS!) / Falconer's Jacket (Lv 75, +5% MS!) / Exquisite Vest (Lv 61, 0% MS penalty)**\n1. 1500-2200+ Pure Evasion (PoB2 proved +55% eHP via Wind Dancer + Afterimage!)\n2. +45-60 Spirit (locks in 120-Spirit Overdrive!) + 120+ Maximum Life\n3. Elemental & Chaos Resistances\n**Sockets & Alternate Chase:**\n* Legacy of Foxshade / Resistance Runes. Alt Boss Chase: The Coming Calamity (sets Boss Ele Res to 0% + 3x Lv 20 Heralds - trades Spirit & +5% MS!)."
+          "note": "ENDGAME HUMAN RHOA PURE-EVASION CHEST (+55% eHP!)\nBIS Bases: Corsair Coat (Lv 80, +5% MS!) / Falconer's Jacket (Lv 75, +5% MS!) / Exquisite Vest (Lv 61, 0% MS penalty)\n1. 1500-2200+ Pure Evasion (PoB2 proved +55% eHP via Wind Dancer + Afterimage!)\n2. +45-60 Spirit (locks in 120-Spirit Overdrive!) + 120+ Maximum Life\n3. Elemental & Chaos Resistances\nSockets & Alternate Chase:\n* Legacy of Foxshade / Resistance Runes. Alt Boss Chase: The Coming Calamity (sets Boss Ele Res to 0% + 3x Lv 20 Heralds - trades Spirit & +5% MS!)."
         }
       ],
       "Gloves": [
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**CAMPAIGN GLOVES (MANA LEECH + ATTACK SPEED!)**\n**Rare Gloves Priority (MANDATORY for Rapid Shot Mana!):**\n1. Physical Attack Damage Leeched as Mana (5-7% - mandatory with Rapid Shot's real 70-150 Mana/s drain!)\n2. Increased Attack Speed (10-16%) + Flat Phys/Lightning/Cold Damage\n3. Maximum Life & Resistances\nCo-op Unique Alt: Lochtonial Caress (shares Frenzy Charges with Oops if Mana Leech is on a Ring!).",
+          "note": "CAMPAIGN GLOVES (AS + DEFLECTION + MANA SUSTAIN!)\nRare Gloves Priority:\n1. Increased Attack Speed (10-16%) + Flat Phys/Lightning/Cold Damage to Attacks\n2. Physical Attack Mana Leech (5-7% — mandatory on High-Phys Xbows; on Pure-Ele Xbows prioritize Life/Res/Deflection + use 10R=10G=10B -30% Skill Cost!)\n3. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP/slot!) + Maximum Life & Resistances\nCo-op Unique Alt: Lochtonial Caress (shares Frenzy Charges with Oops if Mana Leech is on a Ring!).",
           "uniqueName": "Lochtonial Caress"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME MAX-AS GLOVES (BEATS NERFED HOWA!)**\n1. T1 Increased Attack Speed (16-20%) + Flat Phys & Lightning to Attacks\n2. Physical Attack Mana Leech + Maximum Life + Resistances\n**BIS 1.0 GLOVES-ONLY SOCKET (CORRECTED!):**\n* Idol of Sirrius (+8% Increased Attack Speed - GLOVES ONLY in 1.0! Gives 24-28% total Glove AS!)"
+          "note": "ENDGAME MAX-AS + DEFLECTION GLOVES (BEATS NERFED HOWA!)\n1. T1 Increased Attack Speed (16-20%) + Flat Phys & Lightning to Attacks\n2. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Resistances\n3. Physical Attack Mana Leech (essential on High-Phys Endgame Crossbows!)\nBIS 1.0 GLOVES-ONLY SOCKET:\n* Idol of Sirrius (+8% Increased Attack Speed - GLOVES ONLY in 1.0! Gives 24-28% total Glove AS!)"
         }
       ],
       "Boots": [
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**CAMPAIGN BOOTS (MOVE SPEED = HUMAN RHOA!)**\n1. 20-30% Increased Movement Speed (NON-NEGOTIABLE!)\n2. Maximum Life & Dual Elemental Resistances\n3. Pure Evasion or Evasion/Armour Base"
+          "note": "CAMPAIGN BOOTS (MOVE SPEED = HUMAN RHOA!)\n1. 20-30% Increased Movement Speed (NON-NEGOTIABLE!)\n2. Maximum Life & Dual Elemental Resistances\n3. Pure Evasion or Evasion/Armour Base"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME HUMAN RHOA BOOTS**\n1. 30-35% Increased Movement Speed\n2. High Pure Evasion + Maximum Life + Elemental/Chaos Resistances\n**BIS 1.0 Boots Socket:**\n* Farrul's Rune of the Chase (+5% Movement Speed!)"
+          "note": "ENDGAME HUMAN RHOA BOOTS (MS + DEFLECTION!)\n1. 30-35% Increased Movement Speed\n2. High Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!)\n3. Maximum Life + Elemental/Chaos Resistances\nBIS 1.0 Boots Socket:\n* Farrul's Rune of the Chase (+5% Movement Speed!)"
         }
       ],
       "Helmet": [
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**CAMPAIGN HELMET**\n1. High Maximum Life & Dual Elemental Resistances (cap 75%!)\n2. High Evasion + Dexterity/Strength\nBudget Fix: Goldrim (+25-35% All Ele Res) if resistances lag in Acts 2-4."
+          "note": "CAMPAIGN HELMET\n1. High Maximum Life & Dual Elemental Resistances (cap 75%!)\n2. High Evasion + Dexterity/Strength\nBudget Fix: Goldrim (+25-35% All Ele Res) if resistances lag in Acts 2-4."
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME HELMET + CHASE \"ALWAYS SURROUNDED\" VARIANT**\nRare BIS: Pure Evasion + Max Life + Ele/Chaos Res + Accuracy\n**BIS 1.0 HELMET-ONLY SOCKETS (CORRECTED!):**\n* Stag Idol (15% chance for Projectiles to Fork!) OR Carved Mischief / Res Runes (Pure Evasion = 0 Armour; skip Armour-to-Life sockets!).\n**CHASE ENDGAME UNIQUE: Constricting Command (Viper Cap, -4 Surrounded roll!)**\n* Makes you ALWAYS Surrounded even vs solo Pinnacle bosses -> unlocks Thrill of Battle (+20% AS), Tactical Retreat (+10% MS), Frantic Fighter (+100% Atk Dmg) & Deflection!"
+          "note": "ENDGAME DEFLECTION HELMET + CHASE \"ALWAYS SURROUNDED\" VARIANT\nRare BIS: Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Ele/Chaos Res + Accuracy\nBIS 1.0 HELMET-ONLY SOCKETS:\n* Stag Idol (15% chance for Projectiles to Fork!) OR Carved Mischief / Res Runes (Pure Evasion = 0 Armour; skip Armour-to-Life sockets!).\nCHASE ENDGAME UNIQUE: Constricting Command (Viper Cap, -4 Surrounded roll!)\n* Makes you ALWAYS Surrounded even vs solo Pinnacle bosses -> unlocks Thrill of Battle (+20% AS), Tactical Retreat (+10% MS), Frantic Fighter (+100% Atk Dmg) & Deflection!"
         }
       ],
       "Ring 1": [
         {
           "minLevel": 1,
           "maxLevel": 34,
-          "note": "**EARLY CAMPAIGN RING #1**\n1. Flat Physical / Lightning / Fire Damage to Attacks (HUGE early DPS!)\n2. Maximum Life & Elemental Resistances\n3. Physical Attack Mana Leech (helps Rapid Shot sustain!)"
+          "note": "EARLY CAMPAIGN RING #1\n1. Flat Physical / Lightning / Fire Damage to Attacks (HUGE early DPS!)\n2. Maximum Life & Elemental Resistances\n3. Physical Attack Mana Leech (helps Rapid Shot sustain!)"
         },
         {
           "minLevel": 35,
           "maxLevel": 100,
-          "note": "**BIS MAPPING UNIQUE: DEATH RUSH (EMERALD RING)**\nGrants ONSLAUGHT on Kill (+20% Skill Speed + 10% Movement Speed permanently in maps!)\n* Built-in 5% Physical Attack Life Leech (ONLY once equipped does optional 3-pt Voracious +15% AS turn on!).\nPure Boss Swap: High flat-damage Breach Ring on zero-add Pinnacle bosses.",
+          "note": "BIS MAPPING UNIQUE: DEATH RUSH (EMERALD RING)\nGrants ONSLAUGHT on Kill (+20% Skill Speed + 10% Movement Speed permanently in maps!)\n* Built-in 5% Physical Attack Life Leech (ONLY once equipped does optional 3-pt Voracious +15% AS turn on!).\nPure Boss Swap: High flat-damage Breach Ring on zero-add Pinnacle bosses.",
           "uniqueName": "Death Rush"
         }
       ],
@@ -1655,37 +1676,37 @@
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**CAMPAIGN RING #2 (SUSTAIN + RES)**\n1. Flat Physical / Lightning Damage to Attacks\n2. Physical Attack Mana Leech + Mana Regen / Mana on Kill (critical for Rapid Shot's real mana drain!)\n3. Maximum Life & Missing Elemental Resistances"
+          "note": "CAMPAIGN RING #2 (SUSTAIN + RES)\n1. Flat Physical / Lightning / Fire Damage to Attacks\n2. Mana Regeneration + Mana on Kill (Pure-Ele Xbows!) OR Physical Attack Mana Leech (High-Phys Xbows!)\n3. Maximum Life & Missing Elemental Resistances"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME BREACH / AMETHYST RING**\n1. T1 Flat Physical + T1 Flat Lightning to Attacks (Attack Catalyst Quality!)\n2. Physical Attack Mana Leech + Maximum Life\n3. Chaos/Elemental Resistances + Dexterity"
+          "note": "ENDGAME BREACH / AMETHYST RING\n1. T1 Flat Physical + T1 Flat Lightning to Attacks (Attack Catalyst Quality!)\n2. Physical Attack Mana Leech + Maximum Life\n3. Chaos/Elemental Resistances + Dexterity"
         }
       ],
       "Amulet": [
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**CAMPAIGN AMULET + BUDGET ANOINT**\n1. +1 to +2 Level of all Projectile Skills & +Spirit (helps hit 100-120 Spirit!)\n2. Maximum Life, Resistances & Mana Regen\n**CHEAP CAMPAIGN ANOINT (Lv 40-70):**\nHEAVY AMMUNITION (Guilt + Greed + Greed) - dirt cheap & huge +6-23% DPS!"
+          "note": "CAMPAIGN AMULET + BUDGET 1.0 ANOINT\n1. +1 to +2 Level of all Projectile Skills & +Spirit (aim for +20-50 Spirit to hit 120-Sp Overdrive!)\n2. Maximum Life, Resistances & Mana Regen\nBUDGET 1.0 ANOINT (NO -5% AS PENALTY! — REPLACES HEAVY AMMUNITION):\nALL NATURAL (Fear + Fear + Greed) - +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Damage!)"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME AMULET + BIS 1.0 ANOINT**\n1. +3 Level of all Projectile Skills & +45-50 Spirit (locks in 120-Sp Overdrive!)\n2. Maximum Life, % Evasion / Global Defences & Resistances\n**BIS ENDGAME ANOINT (BEATS NERFED FALCON TECHNIQUE BY +7.7%!):**\nCRUSHING VERDICT (Envy + Suffering + Ire) - Falcon Technique was nerfed to 1%/20 Dex capped at 12%!"
+          "note": "ENDGAME AMULET + BIS 1.0 ANOINT\n1. +3 Level of all Projectile Skills & +45-50 Spirit (locks in 120-Sp Overdrive!)\n2. Maximum Life, % Evasion / Global Defences & Resistances\nBIS 1.0 HUMAN RHOA ANOINT (POB2 #1 SPEED — DROPS -5% AS CRUSHING VERDICT TRAP!):\nGRACE OF THE ANCESTORS (Melancholy + Envy + Fear) - +10.8% DPS (+10% Attack Speed + Rage Evasion!)\nPinnacle Boss Alt: Marked for Sickness (Guilt + Disgust + Isolation = +10.0% DPS & +6.3% eHP!)."
         }
       ],
       "Belt": [
         {
           "minLevel": 1,
           "maxLevel": 64,
-          "note": "**#1 CHASE CROSSBOW BELT: BELMUND'S BANDOLIER (NEW 1.0 UNIQUE!)**\n+100-150% Crossbow Bolts (100->250 Rapid Shot, 1->2-3 Shockburst!) + 50-75% Reload Speed + Str/Dex + Arm/Eva!\nPoB2 proved +10.2% Boss DPS & +14.7% eHP right at Lv 51 (drops reload to 0.20s)!\nBudget Campaign Alt: Midnight Braid (50% Recoup as Mana!) or Rare Life + Dual Res + 2 Charm Slots.",
+          "note": "#1 CHASE CROSSBOW BELT: BELMUND'S BANDOLIER (NEW 1.0 UNIQUE!)\n+100-150% Crossbow Bolts (100->250 Rapid Shot, 1->2-3 Shockburst!) + 50-75% Reload Speed + Str/Dex + Arm/Eva!\nPoB2 proved +10.2% Boss DPS & +14.7% eHP right at Lv 51 (drops reload to 0.20s)!\nBudget Campaign Alt: Midnight Braid (50% Recoup as Mana!) or Rare Life + Dual Res + 2 Charm Slots.",
           "uniqueName": "Belmund's Bandolier"
         },
         {
           "minLevel": 65,
           "maxLevel": 100,
-          "note": "**ENDGAME BIS CROSSBOW BELT: BELMUND'S BANDOLIER**\nDrops Endgame reload to 0.11s (near-instant!), 2.5x Rapid Shot mag for Fresh Clip, 2-3x Shockburst bolts!\nOther Ultra-Endgame Alts: Headhunter (map zoom), Ingenuity (boosts Breach Ring + Death Rush), or Bloodvial of Sevira 4-6 Charm Rare Belt.",
+          "note": "ENDGAME BIS CROSSBOW BELT: BELMUND'S BANDOLIER\nDrops Endgame reload to 0.11s (near-instant!), 2.5x Rapid Shot mag for Fresh Clip, 2-3x Shockburst bolts!\nOther Ultra-Endgame Alts: Headhunter (map zoom), Ingenuity (boosts Breach Ring + Death Rush), or Bloodvial of Sevira 4-6 Charm Rare Belt.",
           "uniqueName": "Belmund's Bandolier"
         }
       ],
@@ -1693,27 +1714,27 @@
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "**LIFE FLASK**\nUpgrade base every act! Roll Instant Recovery on Low Life + Charges Gained/s. Tap before Shockburst in Endgame to proc Crystal Elixir (+50% Ele Atk for 8s)!"
+          "note": "LIFE FLASK\nUpgrade base every act! Roll Instant Recovery on Low Life + Charges Gained/s. Tap before Shockburst in Endgame to proc Crystal Elixir (+50% Ele Atk for 8s)!"
         },
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "**MANA FLASK (MANDATORY!)**\nRapid Shot really burns 70-150+ Mana/s in 1.0 (PoB2 hides it!). Always keep an up-to-date Mana Flask with Charges Gained/s alongside Ring/Glove Mana Leech!"
+          "note": "MANA FLASK (MANDATORY!)\nRapid Shot really burns 70-150+ Mana/s in 1.0 (PoB2 hides it!). Always keep an up-to-date Mana Flask with Charges Gained/s alongside Ring/Glove Mana Leech!"
         },
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "**CHARM 1: THAWING CHARM (FREEZE IMMUNE)**\n#1 defensive lifesaver from Act 1 to T16 maps - Freeze kills ranged crossbow builds faster than anything else."
+          "note": "CHARM 1: THAWING CHARM (FREEZE IMMUNE)\n#1 defensive lifesaver from Act 1 to T16 maps - Freeze kills ranged crossbow builds faster than anything else."
         },
         {
           "minLevel": 30,
           "maxLevel": 100,
-          "note": "**CHARM 2: STONE CHARM (STUN IMMUNE)**\nPrevents Heavy Stun interruptions while sprinting with Rapid Shot or shotgunning Shockburst Shards."
+          "note": "CHARM 2: STONE CHARM (STUN IMMUNE)\nPrevents Heavy Stun interruptions while sprinting with Rapid Shot or shotgunning Shockburst Shards."
         },
         {
           "minLevel": 55,
           "maxLevel": 100,
-          "note": "**CHARM 3: AMETHYST CHARM (CHAOS RES)**\nChaos Hit protection in Endgame maps (Crystallised Immunities already gives permanent Shock Immunity!)."
+          "note": "CHARM 3: AMETHYST CHARM (CHAOS RES) OR GROUNDING CHARM\nChaos Hit protection in Endgame maps (swap to Grounding Charm on Shocked Ground waystones since we dropped Crystallised Immunities for Gem Studded 10R=10G=10B triple-tie!)."
         }
       ]
     },

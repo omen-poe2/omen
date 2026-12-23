@@ -1,7 +1,7 @@
 {
-  "name": "ARC Overdrive v2.0 - Human Rhoa Gemling (1-100)",
-  "author": "ARC Raiders 1.0 Planner (PoB2 + Adversarial Audit Verified)",
-  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE v2.0 // HUMAN RHOA MAX-AS GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{6-pass PoB2 + Adversarial Mechanics Audit verified! Zero disconnected nodes, zero trap supports, honest 1.0 Spirit & Mana economy, built for max attack speed + sprint-shooting mobility.}\n\n<b>{<rgb(69, 217, 230)>{1.0 COMBAT LOOP (NO OVERHEAT + VOLTAIC MARK BURST)}}\n<rgb(242, 235, 218)>{* Set I (Clear): Hold Rapid Shot + WASD  -  full-auto Human Rhoa clear (never use Streamlined Rounds, Momentum, or Close Combat on Rapid Shot!).}\n<rgb(242, 235, 218)>{* Acts 3-5 Bosses: Keep using 5L Rapid Shot on bosses (optionally swap Ele Armament -> Efficiency I/II for boss mana!) until Shockburst Shards is 5L + 20%Q + Weapon Set II.}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q: Shock+Electrocute+Innervate+Exposure) -> 3) Emergency Reload (R) + Flask -> 4) Hold Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Lv 58 Overdrive (120 Sp exact): Herald (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) -> Combat Prowess (+12% Skill Speed)!}\n\n<b>{<rgb(244, 89, 94)>{ONE-CROSSBOW WEAPON LOCK + QUALITY ORDER}}\n<rgb(242, 235, 218)>{Right-click the I/II lock on Weapon 1 to share your Alloy/Intricate Crossbow across BOTH trees. Push 20% Quality on Shockburst Shards FIRST (+2 fragments immediately!), then Voltaic Mark, then Rapid Shot right before Trial 4 (Advanced Thaumaturgy -> +24% MORE AS!).}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|leeched as mana\"}",
+  "name": "ARC Overdrive v2.1 - Human Rhoa Gemling (1-100)",
+  "author": "ARC Raiders 1.0 Planner (PoB2 + 1.0 Game-Data Verified)",
+  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, Gem Studded 10R=10G=10B triple-tie, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!}\n\n<b>{<rgb(69, 217, 230)>{1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)}}\n<rgb(242, 235, 218)>{* Tie 10 Red = 10 Green = 10 Blue supports across all skills (use 0-Spirit utility sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) -> activates ALL 3 Gem Studded bonuses (+1 All Skills, 40% LESS Move Penalty, 30% LESS Skill Cost!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!}\n<rgb(242, 235, 218)>{* 100 Campaign Spirit (Acts 4-6): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once you reach 120+ Spirit!}\n\n<b>{<rgb(244, 89, 94)>{1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK}}\n<rgb(242, 235, 218)>{* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"}",
   "ascendancy": "Mercenary3",
   "passives": [
     {
@@ -52,7 +52,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #1/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #1  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "dexterity29",
@@ -61,7 +61,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #2/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #2  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "dexterity30_",
@@ -70,7 +70,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #3/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #3  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "strength37",
@@ -79,7 +79,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #4/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #4  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "crossbow27",
@@ -122,7 +122,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #5/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #5  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "dexterity13",
@@ -131,7 +131,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #6/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #6  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "movement_speed8_",
@@ -157,7 +157,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #7/22  -  put 7x Str & 15x Dex in Acts 1-4 to clear Armour/Xbow reqs!)}}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{+5 Strength} <rgb(168, 162, 178)>{(Attr #7  -  put 7x Str & 15x Dex in Acts 1-4; also keep >=50 Int for 10 Blue support capacity!)}}"
     },
     {
       "id": "strength38",
@@ -166,7 +166,7 @@
         1,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #8  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #8  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "armour_and_evasion4",
@@ -186,65 +186,13 @@
       "additional_text": "<b>{<rgb(245, 197, 24)>{CORE DEFENCE} - <rgb(242, 235, 218)>{Backup Plan: +20% Arm/Eva + 40% Evasion if Hit / 40% Armour if Not Hit}}"
     },
     {
-      "id": "strength39_",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #9  -  or +5 Str/Int only if a piece of gear needs it)}}"
-    },
-    {
-      "id": "strength40_",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #10  -  or +5 Str/Int only if a piece of gear needs it)}}"
-    },
-    {
-      "id": "strength50",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #11  -  or +5 Str/Int only if a piece of gear needs it)}}"
-    },
-    {
-      "id": "fire56",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ]
-    },
-    {
-      "id": "fire55",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ]
-    },
-    {
-      "id": "fire57",
-      "weapon_set": 0,
-      "level_interval": [
-        15,
-        100
-      ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE DAMAGE} - <rgb(242, 235, 218)>{Blazing Arms: +16% Fire Dmg & +16% Attack Dmg (huge for 60% Fire Rapid Shot!)}}"
-    },
-    {
       "id": "strength43",
       "weapon_set": 0,
       "level_interval": [
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #12  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #9  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity33",
@@ -253,7 +201,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #13  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #10  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity31",
@@ -262,7 +210,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #14  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #11  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "ranged1",
@@ -304,7 +252,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #15  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #12  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity73",
@@ -313,7 +261,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #16  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #13  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "attributes46",
@@ -322,7 +270,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #17  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #14  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "crossbow11",
@@ -356,7 +304,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #18  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #15  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity79",
@@ -365,7 +313,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #19  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #16  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "strength81",
@@ -374,7 +322,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #20  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #17  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity77",
@@ -383,7 +331,7 @@
         15,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #21  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #18  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "crossbow1",
@@ -476,7 +424,7 @@
         35,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #22  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #19  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "ranger_huntress_notable1",
@@ -560,7 +508,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #23  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #20  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity21",
@@ -569,7 +517,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #24  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #21  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity20",
@@ -578,7 +526,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #25  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #22  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "attributes29",
@@ -587,7 +535,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #26  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #23  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "dexterity34",
@@ -596,7 +544,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #27  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #24  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "evasion19",
@@ -639,7 +587,7 @@
         52,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #28  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #25  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "exploiting_elemental_ailments9_",
@@ -659,13 +607,125 @@
       "additional_text": "<b>{<rgb(245, 197, 24)>{CORE DAMAGE} - <rgb(242, 235, 218)>{Vile Wounds: +33% Hit Damage vs Shocked/Ignited/Electrocuted enemies}}"
     },
     {
+      "id": "exploiting_elemental_ailments8",
+      "weapon_set": 0,
+      "level_interval": [
+        52,
+        100
+      ]
+    },
+    {
+      "id": "ranger_huntress_notable2",
+      "weapon_set": 0,
+      "level_interval": [
+        52,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE SPEED} - <rgb(242, 235, 218)>{Honed Instincts: +6% Attack Speed, +10% Projectile Speed, +10 Dex (PoB2 +6.3% DPS, +3.16%/pt — AND unlocks 2-pt Clean Shot shortcut!)}}"
+    },
+    {
+      "id": "accuracy37",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ]
+    },
+    {
+      "id": "accuracy38",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ]
+    },
+    {
+      "id": "accuracy39",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ]
+    },
+    {
+      "id": "accuracy40",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{CORE SPEED} - <rgb(242, 235, 218)>{Precision Salvo: +12% wheel Attack Speed, +8% Proj Speed & Accuracy (PoB2 #2 DPS node: +10.8% DPS, promoted to Lv 58!)}}"
+    },
+    {
+      "id": "armour_and_evasion42_",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{DEFLECTION LAYER} - <rgb(242, 235, 218)>{+8% Evasion as Deflection Rating (PoB2 +5.1% eHP per point!)}}"
+    },
+    {
+      "id": "armour_and_evasion39",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ]
+    },
+    {
+      "id": "armour_and_evasion41",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(245, 197, 24)>{#1 POB2 POWER NODE} - <rgb(242, 235, 218)>{Brinerot Ferocity: +4% Attack Speed, +8% Lightning Res + 16% Evasion as Deflection (+4.4% DPS & +12.4% eHP!)}}"
+    },
+    {
+      "id": "armour_and_evasion35_",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{DEFLECTION BRIDGE} - <rgb(242, 235, 218)>{+8% Evasion as Deflection (24% total = +17.5% eHP!) — bridges straight into Forces of Nature & WS1 Mutewind Agility!}}"
+    },
+    {
+      "id": "strength39_",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #26  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
+    },
+    {
+      "id": "strength40_",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #27  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
+    },
+    {
+      "id": "strength50",
+      "weapon_set": 0,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #28  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
+    },
+    {
       "id": "strength79",
       "weapon_set": 0,
       "level_interval": [
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #29  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #29  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "strength76",
@@ -674,7 +734,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #30  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #30  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "accuracy14",
@@ -699,16 +759,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{LV 58 OVERDRIVE ENGINE} - <rgb(242, 235, 218)>{Combat Prowess: +12% Skill Speed for 8s when Charge Regulation consumes a Frenzy Charge! Take AT Lv 58+.}}"
-    },
-    {
-      "id": "attributes60",
-      "weapon_set": 0,
-      "level_interval": [
-        58,
-        100
-      ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #31  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(245, 197, 24)>{LV 58 OVERDRIVE ENGINE} - <rgb(242, 235, 218)>{Combat Prowess: +12% Skill Speed for 8s when Charge Regulation consumes a Frenzy Charge! Take once at 120+ Spirit (ALSO unlocks WS1 Mass Hysteria!).}}"
     },
     {
       "id": "dexterity71",
@@ -717,7 +768,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #32  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #31  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "attributes47",
@@ -726,7 +777,7 @@
         58,
         100
       ],
-      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #33  -  or +5 Str/Int only if a piece of gear needs it)}}"
+      "additional_text": "<b>{<rgb(96, 238, 142)>{+5 Dexterity} <rgb(168, 162, 178)>{(Attr #32  -  or +5 Str/Int to hit 50/50/50 for 10R=10G=10B Gem Studded triple-tie!)}}"
     },
     {
       "id": "elemental_attacks1",
@@ -770,7 +821,7 @@
       "additional_text": "<b>{<rgb(245, 197, 24)>{ENDGAME ELE PEN} - <rgb(242, 235, 218)>{Forces of Nature: 15% Ele Res Penetration (0% on 0%-res campaign trash; HUGE vs Act 6 / Map Bosses!)}}"
     },
     {
-      "id": "accuracy37",
+      "id": "attributes107",
       "weapon_set": 0,
       "level_interval": [
         65,
@@ -778,7 +829,7 @@
       ]
     },
     {
-      "id": "accuracy38",
+      "id": "attributes104",
       "weapon_set": 0,
       "level_interval": [
         65,
@@ -786,7 +837,7 @@
       ]
     },
     {
-      "id": "accuracy39",
+      "id": "attributes102",
       "weapon_set": 0,
       "level_interval": [
         65,
@@ -794,46 +845,13 @@
       ]
     },
     {
-      "id": "accuracy40",
+      "id": "attributes100_",
       "weapon_set": 0,
       "level_interval": [
         65,
         100
       ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{ENDGAME SPEED} - <rgb(242, 235, 218)>{Precision Salvo: +6% Attack Speed (+12% wheel!), +8% Proj Speed & Accuracy}}"
-    },
-    {
-      "id": "attributes108",
-      "weapon_set": 0,
-      "level_interval": [
-        65,
-        100
-      ]
-    },
-    {
-      "id": "attributes109",
-      "weapon_set": 0,
-      "level_interval": [
-        65,
-        100
-      ]
-    },
-    {
-      "id": "attributes112",
-      "weapon_set": 0,
-      "level_interval": [
-        65,
-        100
-      ]
-    },
-    {
-      "id": "attributes115",
-      "weapon_set": 0,
-      "level_interval": [
-        65,
-        100
-      ],
-      "additional_text": "<b>{<rgb(245, 197, 24)>{FREE SHOCK IMMUNITY} - <rgb(242, 235, 218)>{Crystallised Immunities: Permanent Shock Immunity (you have Green supports dominant!)}}"
+      "additional_text": "<b>{<rgb(245, 197, 24)>{TRIPLE-TIE GEMLING CORE (MAIN TREE!)} - <rgb(242, 235, 218)>{Gem Enthusiast: +5% Move Speed + 5% Max Life + 5% Max Mana on BOTH Weapon Sets when running 10R = 10G = 10B supports!}}"
     },
     {
       "id": "attack34",
@@ -945,15 +963,7 @@
       "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Run and Gun: -5% firing Move Penalty + 12% chance to fire +2 Projectiles while moving!}"
     },
     {
-      "id": "ranged6",
-      "weapon_set": 1,
-      "level_interval": [
-        55,
-        100
-      ]
-    },
-    {
-      "id": "projectiles17",
+      "id": "projectiles16",
       "weapon_set": 1,
       "level_interval": [
         55,
@@ -967,7 +977,7 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Clean Shot: +15% Pierce & +15% Projectile Damage for pack clear}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Clean Shot (2-pt shortcut off Honed Instincts!): +15% Pierce & +15% Projectile Damage for pack clear}"
     },
     {
       "id": "fire_penetration5",
@@ -995,37 +1005,54 @@
       "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Exposed to the Inferno: 18% Fire Pen (30% wheel total!) for high-res Map rares/bosses}"
     },
     {
-      "id": "attributes107",
+      "id": "attack_speed28",
       "weapon_set": 1,
       "level_interval": [
-        55,
+        58,
         100
       ]
     },
     {
-      "id": "attributes104",
+      "id": "attack_speed29",
       "weapon_set": 1,
       "level_interval": [
-        55,
+        58,
         100
       ]
     },
     {
-      "id": "attributes102",
+      "id": "attack_speed4",
       "weapon_set": 1,
       "level_interval": [
-        55,
+        58,
         100
       ]
     },
     {
-      "id": "attributes100_",
+      "id": "attack_speed33",
       "weapon_set": 1,
       "level_interval": [
-        55,
+        58,
         100
       ],
-      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT}}\n<rgb(242, 235, 218)>{Gem Enthusiast: +5% Move Speed (requires 10+ Green Support Gems  -  active!)}"
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - RAPID SHOT (+15% AS WHEEL!)}}\n<rgb(242, 235, 218)>{Mass Hysteria: +6% Attack Speed (+15% wheel total = +16% DPS!) + Allies in Presence gain +6% AS (huge co-op buff for Oops!).}"
+    },
+    {
+      "id": "armour_and_evasion36_",
+      "weapon_set": 1,
+      "level_interval": [
+        58,
+        100
+      ]
+    },
+    {
+      "id": "armour_and_evasion37",
+      "weapon_set": 1,
+      "level_interval": [
+        58,
+        100
+      ],
+      "additional_text": "<b>{<rgb(244, 89, 94)>{WEAPON SET I - HUMAN RHOA SPEED & DEFLECTION}}\n<rgb(242, 235, 218)>{Mutewind Agility: +3% Move Speed, +8% Cold Res & +8% Evasion as Deflection (32% total Evasion as Deflection while zooming!)}"
     },
     {
       "id": "elemental_attacks2",
@@ -1193,7 +1220,7 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Electrocuting Exposure: Gain 25% of Phys as Extra Lightning vs Electrocuted bosses!}"
+      "additional_text": "<b>{<rgb(69, 217, 230)>{WEAPON SET II - SHOCKBURST BOSSING}}\n<rgb(242, 235, 218)>{Electrocuting Exposure: Gain 25% of Phys as Extra Lightning vs Electrocuted bosses! (High-Phys Xbow BiS; on Pure-Ele Xbows, swap these 4 pts into Mass Hysteria +15% AS!)}"
     },
     {
       "id": "AscendancyMercenary3Small7_",
@@ -1211,7 +1238,7 @@
         22,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Keep GREEN supports highest for 40% LESS Move Penalty while firing! (Pro tip: an exact Green=Blue tie activates BOTH -40% penalty AND -30% Skill Cost!)}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (+1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!) because Gem Studded uses == max!}}"
     },
     {
       "id": "AscendancyMercenary3Small3",
@@ -1265,7 +1292,7 @@
         70,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: Advanced Thaumaturgy  -  20%Q Rapid Shot gains +24% MORE Attack Speed, 20%Q Shockburst gets 3-bolt clip, 20%Q Voltaic Mark grants +42% Extra Lightning! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{4th Trial: Advanced Thaumaturgy  -  20%Q Rapid Shot gains +20-26% MORE Attack Speed, 20%Q Galvanic gains +30-39% Shock Mag, 20%Q Emergency Reload +10-13% MORE, 20%Q Voltaic Mark +10-13% Extra Lightning! (Before 20%Q gems, temporarily pick Implanted Gems -> Motoric Implants +2 Dex Skills.)}}"
     }
   ],
   "skills": [
@@ -1345,7 +1372,7 @@
         14,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{MAIN FULL-AUTO MINIGUN  -  BIND TO WEAPON SET I (RMB)}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 14 (Tier 5) | 450% base AS | NO Overheat in 1.0!}\n<rgb(242, 235, 218)>{TRAPS REMOVED: Never slot Streamlined Rounds (-50% LESS Dmg), Momentum (0% on non-channel Rapid Shot!), Close Combat (0% beyond 3.5m!), Elemental Confluence (breaks ailments!), or Ammo Conservation + Fresh Clip together (-7% DPS!).}\n<s>{<rgb(69, 217, 230)>{Acts 3-5 Boss & Mana Tip: Use 5L Rapid Shot on bosses until Shockburst Shards is 5L + 20%Q + Weapon Set II! Rapid Shot costs 5-10 Mana/shot in 1.0  -  if boss mana feels tight, swap Elemental Armament II -> Efficiency I (T1 Red, -30% Cost) or Efficiency II (-40% Cost). Save Gem Quality on Rapid Shot until Trial 4 (Advanced Thaumaturgy -> +24% MORE AS!).}}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{MAIN FULL-AUTO MINIGUN  -  BIND TO WEAPON SET I (RMB)}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 14 (Tier 5) | 450% base AS | NO Overheat in 1.0!}\n<rgb(242, 235, 218)>{TRAPS REMOVED: Never slot Streamlined Rounds (-50% LESS Dmg), Momentum (0% on non-channel Rapid Shot!), Close Combat (0% beyond 3.5m!), Elemental Confluence (breaks ailments!), or Ammo Conservation + Fresh Clip together (-7% DPS!).}\n<s>{<rgb(69, 217, 230)>{Boss & Mana Sustain (1.0): Run 5L Rapid Shot on Act 3-5 bosses until Shockburst is 5L + 20%Q + Set II. On Pure-Ele Crossbows (where Phys Mana Leech returns almost nothing!), solve mana via Gem Studded 10R=10G=10B Triple-Tie (-30% Skill Cost!) + Clarity II (100 Sp setup) + swapping Ele Armament II -> Efficiency I/II (-30/-40% Cost). Push 20%Q Rapid Shot before Trial 4 (Advanced Thaumaturgy = +20-26% MORE AS!).}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMartialTempo",
@@ -1543,7 +1570,7 @@
         22,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+35% TO +49% MORE DPS!)  -  BIND TO W/T}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 22 (Tier 7 Uncut Gem) | +25-35% Electrocute buildup!}\n<rgb(242, 235, 218)>{Cast on bosses before Galvanic Rounds! When boss is Electrocuted, grants 10s of +30% Gain as Extra Lightning (+42% at 24%Q with Advanced Thaumaturgy!) PLUS +8% Phys Mana Leech via Mark of Siphoning!}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+30% TO +43% EXTRA LIGHTNING!)  -  BIND TO W/T}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 22 (Tier 7 Uncut Gem) | +25-35% Electrocute buildup!}\n<rgb(242, 235, 218)>{Cast on bosses before Galvanic Rounds! When Electrocuted, grants 10s of +30% Gain as Extra Lightning (+40-43% at 20-24%Q w/ Advanced Thaumaturgy!).}\n<s>{<rgb(244, 89, 94)>{PURE-ELE MANA TRAP WARNING: Mark of Siphoning ONLY leeches from PHYSICAL hit damage! Great on High-Phys Crossbows, but near-zero (4-5 Mana/s) on 95%-Ele Crossbows — still counts as a Blue support for Gem Studded 10R=10G=10B triple-tie!}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoning",
@@ -1551,7 +1578,7 @@
             22,
             54
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% Physical Attack Mana Leech on Marked bosses!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% PHYSICAL Attack Mana Leech on Marked bosses (great on High-Phys Xbows; minor on Pure-Ele — free Blue for 10R=10G=10B tie!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoningTwo",
@@ -1559,7 +1586,7 @@
             55,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4)} +8% Physical Attack Life & Mana Leech on Marked bosses!}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4)} +8% PHYSICAL Attack Life & Mana Leech on Marked bosses (High-Phys Xbow BiS; counts as Blue for 10R=10G=10B triple-tie!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPersistence",
@@ -1619,7 +1646,7 @@
         10,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. Host Clarity + Cannibalism here in Acts 1-5 (95/107 Spirit with Wind Dancer), then DROP them at Lv 58 to unlock 120-Spirit Overdrive! (Pinnacle Boss Swap: Attrition 30 Sp when there are no adds!)}",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. AT 100 CAMPAIGN SPIRIT (Acts 4-6): Run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Spirit! ONLY drop Clarity/Cannibalism once you reach 120+ Spirit to turn ON Combat Frenzy + Charge Regulation together!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE TIP: Fill empty 0-Spirit sockets on Herald, Wind Dancer, Emergency Reload & built-in Crossbow Shot with 0-Spirit Red/Blue supports (Elemental Focus, Magnified Area, Heft, Prolonged Duration) to lock exact 10R = 10G = 10B!}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemLightningInfusion",
@@ -1641,17 +1668,17 @@
           "id": "Metadata/Items/Gems/SupportGemClarityTwo",
           "level_interval": [
             45,
-            57
+            64
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Spirit)} +35% Mana Regen in Acts 4-5 (drop at Lv 58 for 120-Sp Overdrive; re-add Clarity I only at 130+ Sp!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Spirit)} +35% Mana Regen at 100 Campaign Spirit (95/100 total w/ Herald + Wind + Cannibalism II! Drop ONLY at 120+ Spirit for Overdrive!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemCannibalism",
           "level_interval": [
             35,
-            57
+            64
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | +15 Spirit)} 4% Life on Kill sustain in Acts 3-5 (drop at Lv 58 for 120-Sp Overdrive!)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3/T4 | +15 Spirit)} Life on Kill sustain at 100 Campaign Spirit (upgrade to Cannibalism II T4 = 95/100 Sp! Drop ONLY at 120+ Sp for Overdrive!)}"
         }
       ]
     },
@@ -1695,7 +1722,7 @@
         58,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #1 (30 Spirit  -  Turn ON at Lvl 58 WITH Charge Regulation!)}}}\n<rgb(242, 235, 218)>{Frenzy Charges give 0 passive DPS until Charge Regulation unlocks at Lv 58 (Tier 14). At 120 Spirit, turn BOTH on together! (Only add Warm Blooded +15 Sp when you reach 135+ Spirit!)}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #1 (30 Spirit  -  Turn ON ONLY at 120+ Spirit WITH Charge Regulation!)}}}\n<rgb(242, 235, 218)>{CRITICAL 1.0 RULE: Frenzy Charges give 0 passive DPS alone! Stay on 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) until gear gives 120+ Spirit, then enable Combat Frenzy (30) + Charge Regulation (30 bare) TOGETHER!}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemProfusion",
@@ -1751,7 +1778,7 @@
         36,
         64
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 4-6 HUMAN RHOA CROSSBOW + WEAPON LOCK}}}\n<b>{<rgb(244, 89, 94)>{LOCK THIS CROSSBOW TO SETS I & II:}}\n<rgb(242, 235, 218)>{Right-click the I/II lock icon so ONE Crossbow drives both Rapid Shot (Set I) & Shockburst (Set II)!}\n<b>{<rgb(96, 238, 142)>{BIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt, 1.00s reload  -  upgrade to Engraved Crossbow at Lv 70 for +1 Bolt + 0.60s reload!)}}\n<rgb(242, 235, 218)>{1. High Flat Phys + % Phys + Flat Ele (skip Bombard/Gemini  -  Bombard is Grenades, Gemini is Rain!)}\n<rgb(242, 235, 218)>{2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)}\n<rgb(242, 235, 218)>{3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ACT 4-6 HUMAN RHOA CROSSBOW + WEAPON LOCK}}}\n<b>{<rgb(244, 89, 94)>{LOCK THIS CROSSBOW TO SETS I & II:}}\n<rgb(242, 235, 218)>{Right-click the I/II lock icon so ONE Crossbow drives both Rapid Shot (Set I) & Shockburst (Set II)!}\n<b>{<rgb(96, 238, 142)>{BIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt) -> Intricate (Lv 73) / Engraved (Lv 70)}}\n<rgb(242, 235, 218)>{1. High Flat Phys + % Phys + Flat Ele (NOTE: High-Phys enables Phys Mana Leech; Pure-Ele relies on 10R=10G=10B -30% Cost + Clarity II + Mana Regen!)}\n<rgb(242, 235, 218)>{2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)}\n<rgb(242, 235, 218)>{3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!}"
     },
     {
       "inventory_id": "Weapon1",
@@ -1760,7 +1787,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(244, 89, 94)>{ENDGAME HUMAN RHOA BIS CROSSBOW (SET I & LOCKED SET II)}}}\n<b>{<rgb(96, 238, 142)>{#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)}}\n<b>{<rgb(69, 217, 230)>{Alt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)}}\n<rgb(242, 235, 218)>{1. T1-2 % Physical + Flat Physical + Flat Lightning/Fire}\n<rgb(242, 235, 218)>{2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> only -13% total slowdown!)}\n<rgb(242, 235, 218)>{3. +4 to +6 Projectile Skill Levels (watch Mana Leech sustain!)}\n<b>{<rgb(245, 197, 24)>{WEAPON-ONLY Sockets:}}\n<rgb(242, 235, 218)>{* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique).}"
+      "additional_text": "<l>{<b>{<rgb(244, 89, 94)>{ENDGAME HUMAN RHOA BIS CROSSBOW (SET I & LOCKED SET II)}}}\n<b>{<rgb(96, 238, 142)>{#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)}}\n<b>{<rgb(69, 217, 230)>{Alt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)}}\n<rgb(242, 235, 218)>{1. T1-2 % Physical + Flat Physical + Flat Lightning/Fire (High-Phys unlocks true Phys Mana Leech + Electrocuting Exposure!)}\n<rgb(242, 235, 218)>{2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> ONLY 9.4-12.6% total slowdown = 140-157% base walk speed while firing!!)}\n<rgb(242, 235, 218)>{3. +4 to +6 Projectile Skill Levels (pair with 10R=10G=10B Gem Studded -30% Skill Cost!)}\n<b>{<rgb(245, 197, 24)>{WEAPON-ONLY Sockets:}}\n<rgb(242, 235, 218)>{* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique).}"
     },
     {
       "inventory_id": "Weapon2",
@@ -1798,7 +1825,7 @@
         64
       ],
       "unique_name": "Lochtonial Caress",
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN GLOVES (MANA LEECH + ATTACK SPEED!)}}}\n<b>{<rgb(96, 238, 142)>{Rare Gloves Priority (MANDATORY for Rapid Shot Mana!):}}\n<rgb(242, 235, 218)>{1. Physical Attack Damage Leeched as Mana (5-7%  -  mandatory with Rapid Shot's real 70-150 Mana/s drain!)}\n<rgb(242, 235, 218)>{2. Increased Attack Speed (10-16%) + Flat Phys/Lightning/Cold Damage}\n<rgb(242, 235, 218)>{3. Maximum Life & Resistances}\n<s>{<rgb(236, 72, 172)>{Co-op Unique Alt: Lochtonial Caress (shares Frenzy Charges with Oops if Mana Leech is on a Ring!).}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN GLOVES (AS + DEFLECTION + MANA SUSTAIN!)}}}\n<b>{<rgb(96, 238, 142)>{Rare Gloves Priority:}}\n<rgb(242, 235, 218)>{1. Increased Attack Speed (10-16%) + Flat Phys/Lightning/Cold Damage to Attacks}\n<rgb(242, 235, 218)>{2. Physical Attack Mana Leech (5-7% — mandatory on High-Phys Xbows; on Pure-Ele Xbows prioritize Life/Res/Deflection + use 10R=10G=10B -30% Skill Cost!)}\n<rgb(242, 235, 218)>{3. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP/slot!) + Maximum Life & Resistances}\n<s>{<rgb(236, 72, 172)>{Co-op Unique Alt: Lochtonial Caress (shares Frenzy Charges with Oops if Mana Leech is on a Ring!).}}"
     },
     {
       "inventory_id": "Gloves1",
@@ -1807,7 +1834,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME MAX-AS GLOVES (BEATS NERFED HOWA!)}}}\n<rgb(96, 238, 142)>{1. T1 Increased Attack Speed (16-20%) + Flat Phys & Lightning to Attacks}\n<rgb(96, 238, 142)>{2. Physical Attack Mana Leech + Maximum Life + Resistances}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 GLOVES-ONLY SOCKET (CORRECTED!):}}\n<u>{<rgb(69, 217, 230)>{* Idol of Sirrius (+8% Increased Attack Speed  -  GLOVES ONLY in 1.0! Gives 24-28% total Glove AS!)}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME MAX-AS + DEFLECTION GLOVES (BEATS NERFED HOWA!)}}}\n<rgb(96, 238, 142)>{1. T1 Increased Attack Speed (16-20%) + Flat Phys & Lightning to Attacks}\n<rgb(96, 238, 142)>{2. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Resistances}\n<rgb(96, 238, 142)>{3. Physical Attack Mana Leech (essential on High-Phys Endgame Crossbows!)}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 GLOVES-ONLY SOCKET:}}\n<u>{<rgb(69, 217, 230)>{* Idol of Sirrius (+8% Increased Attack Speed  -  GLOVES ONLY in 1.0! Gives 24-28% total Glove AS!)}}"
     },
     {
       "inventory_id": "Boots1",
@@ -1825,7 +1852,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME HUMAN RHOA BOOTS}}}\n<u>{<rgb(96, 238, 142)>{1. 30-35% Increased Movement Speed}}\n<rgb(96, 238, 142)>{2. High Pure Evasion + Maximum Life + Elemental/Chaos Resistances}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Boots Socket:}}\n<rgb(242, 235, 218)>{* Farrul's Rune of the Chase (+5% Movement Speed!)}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME HUMAN RHOA BOOTS (MS + DEFLECTION!)}}}\n<u>{<rgb(96, 238, 142)>{1. 30-35% Increased Movement Speed}}\n<rgb(96, 238, 142)>{2. High Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!)}\n<rgb(96, 238, 142)>{3. Maximum Life + Elemental/Chaos Resistances}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 Boots Socket:}}\n<rgb(242, 235, 218)>{* Farrul's Rune of the Chase (+5% Movement Speed!)}"
     },
     {
       "inventory_id": "Helm1",
@@ -1843,7 +1870,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME HELMET + CHASE \"ALWAYS SURROUNDED\" VARIANT}}}\n<rgb(96, 238, 142)>{Rare BIS: Pure Evasion + Max Life + Ele/Chaos Res + Accuracy}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 HELMET-ONLY SOCKETS (CORRECTED!):}}\n<rgb(242, 235, 218)>{* Stag Idol (15% chance for Projectiles to Fork!) OR Carved Mischief / Res Runes (Pure Evasion = 0 Armour; skip Armour-to-Life sockets!).}\n<b>{<rgb(69, 217, 230)>{CHASE ENDGAME UNIQUE: Constricting Command (Viper Cap, -4 Surrounded roll!)}}\n<s>{<rgb(242, 235, 218)>{* Makes you ALWAYS Surrounded even vs solo Pinnacle bosses -> unlocks Thrill of Battle (+20% AS), Tactical Retreat (+10% MS), Frantic Fighter (+100% Atk Dmg) & Deflection!}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME DEFLECTION HELMET + CHASE \"ALWAYS SURROUNDED\" VARIANT}}}\n<rgb(96, 238, 142)>{Rare BIS: Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Ele/Chaos Res + Accuracy}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 HELMET-ONLY SOCKETS:}}\n<rgb(242, 235, 218)>{* Stag Idol (15% chance for Projectiles to Fork!) OR Carved Mischief / Res Runes (Pure Evasion = 0 Armour; skip Armour-to-Life sockets!).}\n<b>{<rgb(69, 217, 230)>{CHASE ENDGAME UNIQUE: Constricting Command (Viper Cap, -4 Surrounded roll!)}}\n<s>{<rgb(242, 235, 218)>{* Makes you ALWAYS Surrounded even vs solo Pinnacle bosses -> unlocks Thrill of Battle (+20% AS), Tactical Retreat (+10% MS), Frantic Fighter (+100% Atk Dmg) & Deflection!}}"
     },
     {
       "inventory_id": "Ring1",
@@ -1871,7 +1898,7 @@
         1,
         64
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN RING #2 (SUSTAIN + RES)}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning Damage to Attacks}\n<rgb(96, 238, 142)>{2. Physical Attack Mana Leech + Mana Regen / Mana on Kill (critical for Rapid Shot's real mana drain!)}\n<rgb(242, 235, 218)>{3. Maximum Life & Missing Elemental Resistances}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN RING #2 (SUSTAIN + RES)}}}\n<rgb(96, 238, 142)>{1. Flat Physical / Lightning / Fire Damage to Attacks}\n<rgb(96, 238, 142)>{2. Mana Regeneration + Mana on Kill (Pure-Ele Xbows!) OR Physical Attack Mana Leech (High-Phys Xbows!)}\n<rgb(242, 235, 218)>{3. Maximum Life & Missing Elemental Resistances}"
     },
     {
       "inventory_id": "Ring2",
@@ -1889,7 +1916,7 @@
         1,
         64
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN AMULET + BUDGET ANOINT}}}\n<rgb(96, 238, 142)>{1. +1 to +2 Level of all Projectile Skills & +Spirit (helps hit 100-120 Spirit!)}\n<rgb(242, 235, 218)>{2. Maximum Life, Resistances & Mana Regen}\n<b>{<rgb(236, 72, 172)>{CHEAP CAMPAIGN ANOINT (Lv 40-70):}}\n<u>{<rgb(69, 217, 230)>{HEAVY AMMUNITION (Guilt + Greed + Greed)  -  dirt cheap & huge +6-23% DPS!}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{CAMPAIGN AMULET + BUDGET 1.0 ANOINT}}}\n<rgb(96, 238, 142)>{1. +1 to +2 Level of all Projectile Skills & +Spirit (aim for +20-50 Spirit to hit 120-Sp Overdrive!)}\n<rgb(242, 235, 218)>{2. Maximum Life, Resistances & Mana Regen}\n<b>{<rgb(236, 72, 172)>{BUDGET 1.0 ANOINT (NO -5% AS PENALTY! — REPLACES HEAVY AMMUNITION):}}\n<u>{<rgb(69, 217, 230)>{ALL NATURAL (Fear + Fear + Greed)  -  +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Damage!)}}"
     },
     {
       "inventory_id": "Amulet1",
@@ -1898,7 +1925,7 @@
         65,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME AMULET + BIS 1.0 ANOINT}}}\n<rgb(96, 238, 142)>{1. +3 Level of all Projectile Skills & +45-50 Spirit (locks in 120-Sp Overdrive!)}\n<rgb(96, 238, 142)>{2. Maximum Life, % Evasion / Global Defences & Resistances}\n<b>{<rgb(236, 72, 172)>{BIS ENDGAME ANOINT (BEATS NERFED FALCON TECHNIQUE BY +7.7%!):}}\n<u>{<rgb(69, 217, 230)>{CRUSHING VERDICT (Envy + Suffering + Ire)  -  Falcon Technique was nerfed to 1%/20 Dex capped at 12%!}}"
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{ENDGAME AMULET + BIS 1.0 ANOINT}}}\n<rgb(96, 238, 142)>{1. +3 Level of all Projectile Skills & +45-50 Spirit (locks in 120-Sp Overdrive!)}\n<rgb(96, 238, 142)>{2. Maximum Life, % Evasion / Global Defences & Resistances}\n<b>{<rgb(236, 72, 172)>{BIS 1.0 HUMAN RHOA ANOINT (POB2 #1 SPEED — DROPS -5% AS CRUSHING VERDICT TRAP!):}}\n<u>{<rgb(69, 217, 230)>{GRACE OF THE ANCESTORS (Melancholy + Envy + Fear)  -  +10.8% DPS (+10% Attack Speed + Rage Evasion!)}}\n<s>{<rgb(168, 162, 178)>{Pinnacle Boss Alt: Marked for Sickness (Guilt + Disgust + Isolation = +10.0% DPS & +6.3% eHP!).}}"
     },
     {
       "inventory_id": "Belt1",
@@ -1963,7 +1990,7 @@
         55,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{CHARM 3: AMETHYST CHARM (CHAOS RES)}}\n<rgb(242, 235, 218)>{Chaos Hit protection in Endgame maps (Crystallised Immunities already gives permanent Shock Immunity!).}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{CHARM 3: AMETHYST CHARM (CHAOS RES) OR GROUNDING CHARM}}\n<rgb(242, 235, 218)>{Chaos Hit protection in Endgame maps (swap to Grounding Charm on Shocked Ground waystones since we dropped Crystallised Immunities for Gem Studded 10R=10G=10B triple-tie!).}"
     }
   ]
 }

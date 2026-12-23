@@ -427,12 +427,12 @@ async fn pass5_http_calc_endpoints_end_to_end() {
         "Full atlas must preserve curved orbital arc centers (cx/cy)"
     );
     let merged_build_count = t_nodes.iter().filter(|n| n.get("build").is_some()).count();
-    assert_eq!(merged_build_count, 148, "All 148 ARC Overdrive v2.0 build nodes must merge cleanly");
-    assert_eq!(tree_v["mainCount"], 101);
-    assert_eq!(tree_v["ws1Count"], 19);
+    assert_eq!(merged_build_count, 151, "All 151 ARC Overdrive v2.1 build nodes must merge cleanly");
+    assert_eq!(tree_v["mainCount"], 103);
+    assert_eq!(tree_v["ws1Count"], 20);
     assert_eq!(tree_v["ws2Count"], 20);
     assert_eq!(tree_v["ascCount"], 8);
-    assert_eq!(tree_v["bisAnoint"]["name"], "Crushing Verdict");
+    assert_eq!(tree_v["bisAnoint"]["name"], "Grace of the Ancestors");
     let asc_set: std::collections::HashSet<&str> = t_nodes
         .iter()
         .filter_map(|n| n["asc"].as_str())

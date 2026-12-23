@@ -997,7 +997,7 @@ mod tests {
         assert_eq!(pack.class_info.ascendancy, "Gemling Legionnaire");
         assert_eq!(pack.tree.main_steps.len(), 12);
         assert_eq!(pack.tree.asc_steps.len(), 4);
-        assert_eq!(pack.tree.passives.len(), 148);
+        assert_eq!(pack.tree.passives.len(), 151);
         assert_eq!(pack.stages.len(), 5);
         assert_eq!(pack.level_up_milestones.len(), 10);
         assert_eq!(pack.upgrade_roadmap.len(), 7);
