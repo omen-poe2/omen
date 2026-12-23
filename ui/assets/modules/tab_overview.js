@@ -102,7 +102,36 @@
           return `<div><div style="font-weight:600;color:var(--text-2);font-size:12px;margin-bottom:5px;">${a.act}</div><div style="display:flex;flex-direction:column;gap:5px;">${rows || `<div class="dim" style="font-size:11.5px;">${ctx.ico("check")} All permanent bonuses checked</div>`}</div></div>`;
         }).join("");
         wrap.querySelectorAll('input[type="checkbox"]').forEach(cb => {
-          cb.onchange = () => { ctx.state.checked[cb.dataset.id] = cb.checked; ctx.saveState(); ctx.renderAll(); ctx.syncHud(); };
+          cb.onchange = () => {
+            const id = cb.dataset.id;
+            const checked = cb.checked;
+            ctx.state.checked[id] = checked;
+            if (!checked) ctx.autoCheckedSet.delete(id);
+            ctx.saveState();
+            ctx.renderAll();
+            if (ctx.isLocalBridge && id) {
+              ctx.apiFetch("/api/bonuses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ toggle: { id, checked } })
+              }).then(r => r.json()).then(res => {
+                if (res && res.ok) {
+                  if (typeof res.stateRev === "number") {
+                    ctx.advanceServerStateRev(res.stateRev);
+                    if (typeof ctx.resetHudPostCache === "function") ctx.resetHudPostCache();
+                  }
+                  if (Array.isArray(res.autoCheckedBonuses)) {
+                    ctx.autoCheckedSet.clear();
+                    for (const bid of res.autoCheckedBonuses) {
+                      if (bid) ctx.autoCheckedSet.add(bid);
+                    }
+                    renderActsAndTools();
+                  }
+                }
+              }).catch(() => {});
+            }
+            ctx.syncHud();
+          };
         });
       }
 
@@ -120,7 +149,31 @@
         rstBtn.onclick = (e) => {
           ctx.confirmTwice(e.currentTarget, "Reset", () => {
             ctx.state.checked = {};
-            ctx.saveState(); ctx.renderAll(); ctx.syncHud();
+            ctx.autoCheckedSet.clear();
+            ctx.saveState();
+            ctx.renderAll();
+            if (ctx.isLocalBridge) {
+              ctx.apiFetch("/api/bonuses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reset: true })
+              }).then(r => r.json()).then(res => {
+                if (res && res.ok) {
+                  if (typeof res.stateRev === "number") {
+                    ctx.advanceServerStateRev(res.stateRev);
+                    if (typeof ctx.resetHudPostCache === "function") ctx.resetHudPostCache();
+                  }
+                  if (Array.isArray(res.autoCheckedBonuses)) {
+                    ctx.autoCheckedSet.clear();
+                    for (const bid of res.autoCheckedBonuses) {
+                      if (bid) ctx.autoCheckedSet.add(bid);
+                    }
+                    renderActsAndTools();
+                  }
+                }
+              }).catch(() => {});
+            }
+            ctx.syncHud();
             ctx.showToast("Reset campaign checklist");
           });
         };
@@ -195,11 +248,16 @@
         (Array.isArray(ctx.state.freeformNodeIds) && ctx.state.freeformNodeIds.length > 0) ||
         (sheet && sheet.equippedSlots && Object.keys(sheet.equippedSlots).length > 0)
       );
+      const hasCharNow = ctx.hasLoadedCharacter();
+      const activeClsLbl = ctx.getActiveClassLabel();
+      const onbClsLbl = String((ctx.state && ctx.state.onboardingClass) || "").trim();
       const emptyRuneCntV = countEmptyRuneSockets();
       const chaosReq = effLvl < 65 ? 0 : 20;
       const isMinionSheet = Boolean(m && m.isMinionDps);
       const mainDpsLabel = isMinionSheet ? "Minion DPS" : "Clear DPS";
-      const lifePoolStr = m ? `${ctx.fmtPobInt(m.life || 0)} Life${(m.energyShield || 0) >= 30 ? ` · ${ctx.fmtPobInt(m.energyShield)} ES` : ""}` : "Waiting for PoB2";
+      const lifePoolStr = m
+        ? `${ctx.fmtPobInt(m.life || 0)} Life${(m.energyShield || 0) >= 30 ? ` · ${ctx.fmtPobInt(m.energyShield)} ES` : ""}${(m.ward || 0) >= 10 ? ` · ${ctx.fmtPobInt(m.ward)} Ward` : ""}`
+        : "Waiting for PoB2";
       const weakestEleName = fRes <= cRes && fRes <= lRes ? "Fire" : (cRes <= lRes ? "Cold" : "Lightning");
       const pobLiveReady = Boolean(ctx.pobEngineStatus && ctx.pobEngineStatus.ready);
       const checklistItems = hasLoadedCharData ? [
@@ -241,11 +299,20 @@
       ] : [];
       const checksPassed = checklistItems.filter(c => c.ok).length;
 
+      const ovHeaderTitle = hasCharNow
+        ? `${activeClsLbl} · Lv ${effLvl}`
+        : (onbClsLbl ? `${onbClsLbl} · Freeform` : "No character imported yet");
+      const ovHeaderSub = hasLoadedCharData
+        ? `${clearSkillLabel}${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
+        : (hasCharNow
+          ? `No gear imported yet${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
+          : (ctx.state.currentZone ? `${ctx.state.currentZone} · Import PoB2 or press F6` : "Import a build, browse starters, or press F6 in PoE 2"));
+
       vitalsEl.innerHTML = `
         <div class="ov-cmd-header">
           <div class="ov-cmd-title-group">
-            <span class="ov-cmd-title">${ctx.escHtml(ctx.getActiveClassLabel())} · Lv ${effLvl}</span>
-            <span class="dim" style="font-size:11.5px;">${ctx.escHtml(hasLoadedCharData ? clearSkillLabel : "No character imported yet")}${ctx.state.currentZone ? ` · ${ctx.escHtml(ctx.state.currentZone)}` : ""}</span>
+            <span class="ov-cmd-title">${ctx.escHtml(ovHeaderTitle)}</span>
+            <span class="dim" style="font-size:11.5px;">${ctx.escHtml(ovHeaderSub)}</span>
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             ${hasLoadedCharData
@@ -339,7 +406,7 @@
       const ovExpBtn = document.getElementById("ovExportPobBtn");
       if (ovExpBtn) ovExpBtn.onclick = (e) => ctx.exportCurrentBuildToPob(e.currentTarget);
       const ovZeroSt = document.getElementById("ovZeroStartersBtn");
-      if (ovZeroSt) ovZeroSt.onclick = () => ctx.openStarterBrowser({ className: ctx.getActiveClassLabel() });
+      if (ovZeroSt) ovZeroSt.onclick = () => ctx.openStarterBrowser({ className: hasCharNow ? activeClsLbl : (onbClsLbl || "All") });
       const ovZeroImp = document.getElementById("ovZeroImportBtn");
       if (ovZeroImp) ovZeroImp.onclick = () => ctx.openSyncCenter(true, true);
       const ovZeroSw = document.getElementById("ovZeroSweepBtn");
@@ -507,7 +574,11 @@
       // 3. "Your Next 3 Moves" Trio (#overviewMoves)
       const movesSub = document.getElementById("overviewMovesSub");
       if (movesSub) {
-        movesSub.textContent = `${ctx.getActiveClassLabel()} · Lv ${effLvl}${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`;
+        movesSub.textContent = hasCharNow
+          ? `${activeClsLbl} · Lv ${effLvl}${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
+          : (onbClsLbl
+            ? `${onbClsLbl} · Freeform${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
+            : `Prioritized live from Path of Building 2 & Client.txt${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`);
       }
 
       // --- Move Card 1: Next Passive ---
@@ -603,7 +674,7 @@
               <span class="move-kicker">1 · Passive Tree</span>
               <span class="pill pill-blue pill-xs num">${nodeCount} nodes</span>
             </div>
-            <div class="move-title">${ctx.escHtml(topNp ? `Best Next Node: ${topNp.name}` : `${ctx.getActiveClassLabel()} Passive Tree`)}</div>
+            <div class="move-title">${ctx.escHtml(topNp ? `Best Next Node: ${topNp.name}` : (hasCharNow ? `${activeClsLbl} Passive Tree` : (onbClsLbl ? `${onbClsLbl} Passive Tree` : "Passive Tree")))}</div>
             <div class="move-body">
               ${topNp
                 ? `<b>${ctx.fmtPobPct(topNp.clearDpsPct)} ${ctx.pobNodePowerIsMinion ? "Minion DPS" : "DPS"} · ${ctx.fmtPobPct(topNp.ehpPct)} eHP</b> (${Math.max(1, Number(topNp.hops || 1))} pt${Number(topNp.hops || 1) > 1 ? "s" : ""}). Open <b>Optimize</b> to see best next nodes &amp; refund candidates, or set a <b>Target Build</b>.`
@@ -825,8 +896,15 @@
           ctx.setAllocatedOrderSet(s);
           ctx.saveState();
           ctx.renderAll();
-          ctx.syncHud();
-          ctx.schedulePobResync(220);
+          if (typeof ctx.persistPobImportNodes === "function" && ctx.isLocalBridge) {
+            Promise.resolve(ctx.persistPobImportNodes()).finally(() => {
+              ctx.syncHud();
+              ctx.schedulePobResync(140);
+            });
+          } else {
+            ctx.syncHud();
+            ctx.schedulePobResync(220);
+          }
           ctx.showToast(`Completed Step ${st.idx}: ${st.title}`);
         };
       }
@@ -1067,16 +1145,30 @@
       if (markZoneBtn) {
         markZoneBtn.onclick = () => {
           const zl = (ctx.state.currentZone || "").toLowerCase();
-          let marked = 0;
+          const addedIds = [];
           for (const a2 of ctx.ACTS) for (const it of a2.items) {
             if (!ctx.state.checked[it.id] && (it.matchZones || []).some(mz => ctx.zoneMatches(zl, mz))) {
               ctx.state.checked[it.id] = true;
-              marked++;
+              addedIds.push(it.id);
             }
           }
-          if (marked > 0) {
-            ctx.saveState(); ctx.renderAll(); ctx.syncHud();
-            ctx.showToast(`Marked ${marked} bonus${marked === 1 ? "" : "es"} done in ${ctx.state.currentZone}!`);
+          if (addedIds.length > 0) {
+            ctx.saveState();
+            ctx.renderAll();
+            if (ctx.isLocalBridge) {
+              ctx.apiFetch("/api/bonuses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ add: addedIds })
+              }).then(r => r.json()).then(res => {
+                if (res && res.ok && typeof res.stateRev === "number") {
+                  ctx.advanceServerStateRev(res.stateRev);
+                  if (typeof ctx.resetHudPostCache === "function") ctx.resetHudPostCache();
+                }
+              }).catch(() => {});
+            }
+            ctx.syncHud();
+            ctx.showToast(`Marked ${addedIds.length} bonus${addedIds.length === 1 ? "" : "es"} done in ${ctx.state.currentZone}!`);
           } else {
             ctx.showToast("No unchecked permanent bonus matches your current zone.");
           }

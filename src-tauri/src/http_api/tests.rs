@@ -338,63 +338,89 @@ async fn pass5_http_calc_endpoints_end_to_end() {
     assert_eq!(exp["ok"], true);
     assert!(exp["shareCode"].as_str().unwrap_or("").len() > 20);
 
-    // 8. /api/hud protects real PoB2 weaknessNote from legacy browser overwrite, enforces baseStateRev race guard & C2 clears equippedXbow on null!
+    // 8. /api/hud protects real PoB2 weaknessNote from legacy browser overwrite, enforces baseStateRev race guard,
+    //    never clobbers equippedGear/equippedXbow/checkedBonuses, and /api/gear/equip handles authoritative equip/clear!
     let cur_rev_8 = rt.current_state_rev();
     assert!(cur_rev_8 > 0, "stateRev should already be > 0 after skill mutations");
     let st_rev_check = call_json(&router, Method::GET, "/api/state", None).await;
     assert_eq!(st_rev_check["stateRev"].as_u64(), Some(cur_rev_8), "P0-2: GET /api/state must inject stateRev");
 
-    // Missing or stale baseStateRev when stateRev > 0 MUST reject equippedGear/equippedXbow overwrite!
-    let _ = call_json(
+    // Missing or stale baseStateRev when stateRev > 0 MUST set staleRejected=true and reject state writes!
+    let hud_no_rev = call_json(
         &router,
         Method::POST,
         "/api/hud",
         Some(json!({
+            "level": 99,
             "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nStale NoRev\nDyad Crossbow\n" },
             "equippedGear": {}
         })),
     )
     .await;
-    assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "P0-2: missing baseStateRev with stateRev > 0 must NOT overwrite equippedXbow");
-    assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon"), "P0-2: missing baseStateRev with stateRev > 0 must NOT overwrite equippedGear");
+    assert_eq!(hud_no_rev["staleRejected"], true, "P0-2: missing baseStateRev with stateRev > 0 must be staleRejected");
+    assert_eq!(rt.live.read().unwrap().character.level, 39, "P0-2: stale /api/hud must NOT overwrite character.level");
+    assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "P0-2: missing baseStateRev must NOT overwrite equippedXbow");
+    assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon"), "P0-2: missing baseStateRev must NOT overwrite equippedGear");
 
-    let _ = call_json(
+    let hud_old_rev = call_json(
         &router,
         Method::POST,
         "/api/hud",
         Some(json!({
             "baseStateRev": cur_rev_8.saturating_sub(1),
+            "level": 99,
             "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nStale OldRev\nDyad Crossbow\n" },
             "equippedGear": {}
         })),
     )
     .await;
+    assert_eq!(hud_old_rev["staleRejected"], true, "P0-2: stale baseStateRev must be staleRejected");
+    assert_eq!(rt.live.read().unwrap().character.level, 39);
     assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "P0-2: stale baseStateRev must NOT overwrite equippedXbow");
 
-    let _ = call_json(
+    // Even with fresh baseStateRev, POST /api/hud must NOT clobber equippedGear, equippedXbow, or checkedBonuses,
+    // and must NOT overwrite real PoB2 weaknessNote!
+    let hud_fresh = call_json(
         &router,
         Method::POST,
         "/api/hud",
         Some(json!({
             "baseStateRev": cur_rev_8,
             "weaknessNote": "Fake ilvl outdated warning",
-            "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nGhost\nDyad Crossbow\n" }
-        })),
-    )
-    .await;
-    assert!(rt.live.read().unwrap().equipped_xbow.is_some());
-    let _ = call_json(
-        &router,
-        Method::POST,
-        "/api/hud",
-        Some(json!({
-            "baseStateRev": rt.current_state_rev(),
-            "equippedXbow": null,
+            "checkedBonuses": [],
+            "equippedXbow": { "raw": "Item Class: Crossbows\nRarity: Rare\nGhost\nDyad Crossbow\n" },
             "equippedGear": {}
         })),
     )
     .await;
-    assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "C2: equippedXbow: null must clear live.equipped_xbow");
+    assert_eq!(hud_fresh["staleRejected"], false);
+    assert!(rt.live.read().unwrap().equipped_gear.contains_key("Weapon"), "v8.5.0: /api/hud must NOT clobber equipped_gear");
+    assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "v8.5.0: /api/hud must NOT overwrite equipped_xbow");
+    assert_eq!(rt.live.read().unwrap().checked_bonuses.len(), 3, "v8.5.0: /api/hud must NOT clobber checked_bonuses");
+
+    // Authoritative POST /api/gear/equip sets equipped_xbow & clearAll clears Weapon without ghost resurrection!
+    let eq_ghost = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({
+            "raw": "Item Class: Crossbows\nRarity: Rare\nGhost\nDyad Crossbow\n"
+        })),
+    )
+    .await;
+    assert_eq!(eq_ghost["ok"], true);
+    assert!(rt.live.read().unwrap().equipped_xbow.is_some());
+    let eq_clr_all = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({ "clearAll": true })),
+    )
+    .await;
+    assert_eq!(eq_clr_all["ok"], true);
+    assert_eq!(eq_clr_all["cleared"], true);
+    assert!(rt.live.read().unwrap().equipped_xbow.is_none(), "C2: clearAll must clear live.equipped_xbow");
+    assert!(rt.live.read().unwrap().equipped_gear.is_empty(), "C2: clearAll must clear live.equipped_gear");
     let cleared_sync = call_json(&router, Method::POST, "/api/calc/sync", None).await;
     assert_eq!(cleared_sync["ok"], true);
     assert!(cleared_sync["sheet"]["equippedSlots"]["Weapon 1"].is_null(), "C2: ghost weapon must not linger in PoB2");
@@ -462,18 +488,16 @@ async fn pass5_http_calc_endpoints_end_to_end() {
     assert_eq!(upd_st["bundledAvailable"], true);
 
     // Trigger a live hot-reload against the active bundle and verify reloadGen increments & caches rebuild cleanly
-    let _ = call_json(
+    let eq_reload = call_json(
         &router,
         Method::POST,
-        "/api/hud",
+        "/api/gear/equip",
         Some(json!({
-            "baseStateRev": rt.current_state_rev(),
-            "equippedXbow": {
-                "raw": "Item Class: Crossbows\nRarity: Rare\nReload Test Bow\nDyad Crossbow\n--------\nPhysical Damage: 35-65\nAttacks per Second: 1.85\n--------\n85% increased Physical Damage\nAdds 10 to 20 Lightning Damage\n"
-            }
+            "raw": "Item Class: Crossbows\nRarity: Rare\nReload Test Bow\nDyad Crossbow\n--------\nPhysical Damage: 35-65\nAttacks per Second: 1.85\n--------\n85% increased Physical Damage\nAdds 10 to 20 Lightning Damage\n"
         })),
     )
     .await;
+    assert_eq!(eq_reload["ok"], true);
     let eng_clone = engine.clone();
     let reloaded = tokio::task::spawn_blocking(move || {
         eng_clone.reload_bundle(None, Duration::from_secs(20))
@@ -3045,6 +3069,48 @@ async fn v810_starter_builds_multistage_buy_vs_craft_and_batch_waystone() {
         "craft-analysis MUST include buyVsCraft verdict: {craft_res}"
     );
 
+    // 4b. v8.5.0: POST /api/calc/buy-vs-craft with caller-supplied currentMarketFairEx + band fields
+    //     passes ALL band fields through cleanly with ZERO Trade 2 HTTP calls and ZERO price_history re-recording!
+    let ph_len_before = rt.get_price_history().len();
+    let bvc_band_url = "https://www.pathofexile.com/trade2/search/poe2/TestLeague/band99";
+    let bvc_res = call_json(
+        &router,
+        Method::POST,
+        "/api/calc/buy-vs-craft",
+        Some(json!({
+            "rawText": craft_item,
+            "mode": "quick",
+            "includeUpgradeComp": false,
+            "currentMarketFairEx": 35.5,
+            "currentMarketFastEx": 28.0,
+            "currentMarketHighEx": 48.25,
+            "currentMarketConfidence": "high",
+            "currentMarketListingCount": 14,
+            "currentMarketTradeUrl": bvc_band_url
+        })),
+    )
+    .await;
+    assert_eq!(bvc_res["ok"], true, "buy-vs-craft failed: {bvc_res}");
+    assert!(bvc_res["marketError"].is_null(), "Caller-supplied market comp must skip Trade 2 HTTP: {bvc_res}");
+    assert_eq!(bvc_res["currentMarket"]["fairEx"], 35.5);
+    assert_eq!(bvc_res["currentMarket"]["fastEx"], 28.0);
+    assert_eq!(bvc_res["currentMarket"]["highEx"], 48.25);
+    assert_eq!(bvc_res["currentMarket"]["confidence"], "high");
+    assert_eq!(bvc_res["currentMarket"]["listingCount"], 14);
+    assert_eq!(bvc_res["currentMarket"]["tradeUrl"], bvc_band_url);
+    assert_eq!(bvc_res["buyVsCraft"]["liveMarketUsed"], true);
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["fairEx"], 35.5);
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["fastEx"], 28.0);
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["highEx"], 48.25);
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["confidence"], "high");
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["listingCount"], 14);
+    assert_eq!(bvc_res["buyVsCraft"]["currentItemMarket"]["tradeUrl"], bvc_band_url);
+    assert_eq!(
+        rt.get_price_history().len(),
+        ph_len_before,
+        "Caller-supplied currentMarketFairEx must NOT re-record into price_history!"
+    );
+
     engine.shutdown();
     let _ = std::fs::remove_dir_all(&tmp);
 }
@@ -3222,4 +3288,355 @@ fn v840_persistence_gem_tags_and_buy_vs_craft_regression_guards() {
         Some(1.0),
         "Deterministic 1-shot Essence must NEVER blow up to 200 attempts! got {v_ess}"
     );
+}
+
+#[tokio::test]
+async fn v850_bonuses_batch_gear_pob_nodes_and_hud_isolation() {
+    let tmp = std::env::temp_dir().join(format!(
+        "omen-v850-http-test-{}",
+        Utc::now().timestamp_nanos_opt().unwrap_or(0)
+    ));
+    std::fs::create_dir_all(&tmp).expect("mkdir");
+    let engine = PoBEngineHandle::spawn(Some(tmp.join("no-bundle")));
+    let rt: SharedRuntime = Arc::new(AppRuntime {
+        paths: AppPaths {
+            app_data_dir: tmp.clone(),
+            resource_dir: tmp.clone(),
+            poe2_docs_dir: tmp.clone(),
+            build_planner_dir: tmp.clone(),
+            ini_path: tmp.join("ini.ini"),
+            overrides_path: tmp.join("ov.filter"),
+            config_path: tmp.join("config.json"),
+            state_path: tmp.join("state.json"),
+        },
+        client_log: RwLock::new(None),
+        config: RwLock::new(AppConfig::default()),
+        live: RwLock::new(LiveState::default()),
+        hud: RwLock::new(HudState::default()),
+        price_cache: RwLock::new(PriceCache::default()),
+        pending_actions: Mutex::new(Vec::new()),
+        browser_clip_queue: Mutex::new(Vec::new()),
+        parser_ctx: Mutex::new(LogParserContext::default()),
+        last_written_sig: Mutex::new(String::new()),
+        regex_index: AtomicUsize::new(0),
+        api_port: AtomicU16::new(8765),
+        last_browser_hud_ms: AtomicI64::new(0),
+        popup_item_raw: RwLock::new(None),
+        active_whisper: RwLock::new(None),
+        whisper_seq: AtomicU64::new(0),
+        ctrl_d_in_flight: AtomicBool::new(false),
+        last_ctrl_d_clip_seq: AtomicU32::new(0),
+        node_names: once_cell::sync::OnceCell::new(),
+        http_client: reqwest::Client::new(),
+        pob_engine: engine.clone(),
+        pob_config: RwLock::new(None),
+        tree_atlas_cache: RwLock::new(None),
+        last_scanned_skill_group: RwLock::new(None),
+        fresh_skill_scan: AtomicBool::new(false),
+        state_rev: AtomicU64::new(0),
+        sweep_seq: AtomicU64::new(0),
+        sweep_last_event: Mutex::new(None),
+        sweep_recalc_pending: AtomicBool::new(false),
+        sweep_last_capture_ms: AtomicU64::new(0),
+        clipboard_pob_candidate: Mutex::new(None),
+        whisper_queue: Mutex::new(Vec::new()),
+        active_league_cache: RwLock::new(Some("Conquerors of Wraeclast".into())),
+        oauth_pending_login: Mutex::new(None),
+        pob_watcher: Mutex::new(crate::pob_watcher::PobWatcherState::new_custom_only()),
+        clip_hash_reset_pending: AtomicBool::new(false),
+        sweep_ring_toggle: AtomicBool::new(false),
+        last_scanned_skill_sockets: AtomicU32::new(0),
+        session_ledger: RwLock::new(crate::roi_tracker::SessionLedger::default()),
+        active_guide: RwLock::new(None),
+        macro_registry: crate::win32_bridge::new_dynamic_macro_registry(),
+        macro_cooldowns: Mutex::new(chat_macros::MacroCooldownTracker::new()),
+        last_f10_press_ms: AtomicI64::new(0),
+        sweep_charm_cursor: AtomicUsize::new(0),
+        sweep_jewel_cursor: AtomicUsize::new(0),
+    });
+    let router = build_router(rt.clone());
+
+    // 1. POST /api/bonuses: toggle, add, reset, preserving auto-checked bonuses on toggle, bumping stateRev
+    {
+        let mut lv = rt.live.write().unwrap();
+        lv.auto_checked_bonuses = vec!["a1_beira".to_string()];
+        lv.checked_bonuses = vec!["a1_beira".to_string()];
+    }
+    let rev0 = rt.current_state_rev();
+
+    let b_tog_on = call_json(
+        &router,
+        Method::POST,
+        "/api/bonuses",
+        Some(json!({ "toggle": { "id": "a1_lute", "checked": true } })),
+    )
+    .await;
+    assert_eq!(b_tog_on["ok"], true);
+    let rev1 = b_tog_on["stateRev"].as_u64().unwrap();
+    assert!(rev1 > rev0, "POST /api/bonuses toggle on must bump stateRev");
+    let chk1 = b_tog_on["checkedBonuses"].as_array().unwrap();
+    assert!(chk1.iter().any(|v| v == "a1_beira"), "Auto-checked a1_beira must be preserved on toggle");
+    assert!(chk1.iter().any(|v| v == "a1_lute"));
+    assert_eq!(rt.live.read().unwrap().auto_checked_bonuses, vec!["a1_beira".to_string()]);
+
+    let b_tog_off = call_json(
+        &router,
+        Method::POST,
+        "/api/bonuses",
+        Some(json!({ "toggle": { "id": "a1_lute", "checked": false } })),
+    )
+    .await;
+    assert_eq!(b_tog_off["ok"], true);
+    let rev2 = b_tog_off["stateRev"].as_u64().unwrap();
+    assert!(rev2 > rev1, "POST /api/bonuses toggle off must bump stateRev");
+    let chk2 = b_tog_off["checkedBonuses"].as_array().unwrap();
+    assert_eq!(chk2.len(), 1);
+    assert_eq!(chk2[0], "a1_beira");
+    assert_eq!(rt.live.read().unwrap().auto_checked_bonuses, vec!["a1_beira".to_string()]);
+
+    let b_add = call_json(
+        &router,
+        Method::POST,
+        "/api/bonuses",
+        Some(json!({ "add": ["a2_kabala", "a1_beira", "a3_silverfist"] })),
+    )
+    .await;
+    assert_eq!(b_add["ok"], true);
+    let rev3 = b_add["stateRev"].as_u64().unwrap();
+    assert!(rev3 > rev2, "POST /api/bonuses add must bump stateRev");
+    let chk3 = b_add["checkedBonuses"].as_array().unwrap();
+    assert_eq!(chk3.len(), 3, "add must deduplicate a1_beira: {b_add}");
+    assert!(chk3.iter().any(|v| v == "a2_kabala"));
+    assert!(chk3.iter().any(|v| v == "a3_silverfist"));
+
+    let b_reset = call_json(
+        &router,
+        Method::POST,
+        "/api/bonuses",
+        Some(json!({ "reset": true })),
+    )
+    .await;
+    assert_eq!(b_reset["ok"], true);
+    let rev4 = b_reset["stateRev"].as_u64().unwrap();
+    assert!(rev4 > rev3, "POST /api/bonuses reset must bump stateRev");
+    assert!(b_reset["checkedBonuses"].as_array().unwrap().is_empty());
+    assert!(rt.live.read().unwrap().checked_bonuses.is_empty());
+    assert!(rt.live.read().unwrap().auto_checked_bonuses.is_empty());
+
+    // 2. POST /api/gear/equip: atomic batch, rollback on invalid entry, clearAll preserving pob_import.equippedGearRaw,
+    //    and single-slot clear still purging that slot from pob_import.equippedGearRaw!
+    let imported_helm = "Item Class: Helmets\nRarity: Rare\nImported Crown\nHooded Mask\n--------\n+70 to maximum Life\n";
+    let imported_boots = "Item Class: Boots\nRarity: Rare\nImported Greaves\nEmbossed Boots\n--------\n25% increased Movement Speed\n";
+    {
+        let mut lv = rt.live.write().unwrap();
+        lv.pob_import = Some(json!({
+            "ok": true,
+            "className": "Mercenary",
+            "nodes": ["50986", "55536"],
+            "equippedGearRaw": {
+                "Helm": imported_helm,
+                "Boots": imported_boots
+            }
+        }));
+    }
+
+    let helm_raw = "Item Class: Helmets\nRarity: Rare\nBatch Visor\nHooded Mask\n--------\n+85 to maximum Life\n";
+    let boots_raw = "Item Class: Boots\nRarity: Rare\nBatch Striders\nEmbossed Boots\n--------\n30% increased Movement Speed\n";
+    let xbow_raw = "Item Class: Crossbows\nRarity: Rare\nBatch Repeater\nDyad Crossbow\n--------\nPhysical Damage: 50-100\n";
+    let rev_before_batch = rt.current_state_rev();
+    let eq_batch = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({
+            "batch": [
+                { "slot": "Helm", "raw": helm_raw },
+                { "slot": "Boots", "raw": boots_raw },
+                { "slot": "Weapon", "raw": xbow_raw }
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(eq_batch["ok"], true, "batch equip failed: {eq_batch}");
+    assert_eq!(eq_batch["count"], 3);
+    assert_eq!(
+        eq_batch["stateRev"].as_u64(),
+        Some(rev_before_batch + 1),
+        "Atomic batch must bump stateRev exactly once"
+    );
+    assert!(eq_batch["equippedGear"]["Helm"].is_object());
+    assert!(eq_batch["equippedGear"]["Boots"].is_object());
+    assert!(eq_batch["equippedGear"]["Weapon"].is_object());
+    assert!(rt.live.read().unwrap().equipped_xbow.is_some());
+
+    // Invalid item in batch rolls back atomically without bumping stateRev or leaving partial state!
+    let rev_before_bad_batch = rt.current_state_rev();
+    let gloves_raw = "Item Class: Gloves\nRarity: Rare\nRollback Mitts\nBolstered Mitts\n--------\n+50 to maximum Life\n";
+    let eq_bad_batch = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({
+            "batch": [
+                { "slot": "Gloves", "raw": gloves_raw },
+                { "slot": "NotARealSlot999", "raw": gloves_raw }
+            ]
+        })),
+    )
+    .await;
+    assert_eq!(eq_bad_batch["ok"], false);
+    assert_eq!(rt.current_state_rev(), rev_before_bad_batch);
+    assert!(!rt.live.read().unwrap().equipped_gear.contains_key("Gloves"));
+
+    // clearAll: true clears equipped_gear & equipped_xbow while PRESERVING live.pob_import.equippedGearRaw!
+    let eq_clr_all = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({ "clearAll": true })),
+    )
+    .await;
+    assert_eq!(eq_clr_all["ok"], true);
+    assert_eq!(eq_clr_all["cleared"], true);
+    assert!(eq_clr_all["stateRev"].as_u64().unwrap() > rev_before_bad_batch);
+    {
+        let lv = rt.live.read().unwrap();
+        assert!(lv.equipped_gear.is_empty());
+        assert!(lv.equipped_xbow.is_none());
+        let raw_map = lv.pob_import.as_ref().unwrap()["equippedGearRaw"]
+            .as_object()
+            .unwrap();
+        assert!(
+            raw_map.contains_key("Helm") && raw_map.contains_key("Boots"),
+            "clearAll MUST preserve pob_import.equippedGearRaw! got {raw_map:?}"
+        );
+    }
+
+    // Single-slot clear STILL purges that slot from pob_import.equippedGearRaw!
+    let eq_clr_helm = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({ "slot": "Helm", "raw": "" })),
+    )
+    .await;
+    assert_eq!(eq_clr_helm["ok"], true);
+    assert_eq!(eq_clr_helm["slot"], "Helm");
+    assert_eq!(eq_clr_helm["cleared"], true);
+    {
+        let lv = rt.live.read().unwrap();
+        let raw_map = lv.pob_import.as_ref().unwrap()["equippedGearRaw"]
+            .as_object()
+            .unwrap();
+        assert!(!raw_map.contains_key("Helm"), "Single-slot clear must purge Helm from pob_import.equippedGearRaw");
+        assert!(raw_map.contains_key("Boots"), "Single-slot clear must keep unrelated Boots in pob_import.equippedGearRaw");
+    }
+
+    // 3. POST /api/pob-import/nodes supports ascAllocatedCount (both with nodes and standalone, clamping negatives)
+    let nodes_res = call_json(
+        &router,
+        Method::POST,
+        "/api/pob-import/nodes",
+        Some(json!({ "nodes": ["50986", "55536", "12345"], "ascAllocatedCount": 6 })),
+    )
+    .await;
+    assert_eq!(nodes_res["ok"], true);
+    assert_eq!(nodes_res["nodeCount"], 3);
+    assert_eq!(nodes_res["ascAllocatedCount"], 6);
+    assert_eq!(rt.live.read().unwrap().character.asc_allocated_count, 6);
+    assert_eq!(rt.live.read().unwrap().character.allocated_node_ids.len(), 3);
+
+    // Standalone ascAllocatedCount update preserves existing nodes
+    let asc_only = call_json(
+        &router,
+        Method::POST,
+        "/api/pob-import/nodes",
+        Some(json!({ "ascAllocatedCount": 8 })),
+    )
+    .await;
+    assert_eq!(asc_only["ok"], true);
+    assert_eq!(asc_only["nodeCount"], 3);
+    assert_eq!(asc_only["ascAllocatedCount"], 8);
+    assert_eq!(rt.live.read().unwrap().character.allocated_node_ids.len(), 3);
+    assert_eq!(rt.live.read().unwrap().character.asc_allocated_count, 8);
+
+    // Negative ascAllocatedCount clamps cleanly to 0
+    let asc_neg = call_json(
+        &router,
+        Method::POST,
+        "/api/pob-import/nodes",
+        Some(json!({ "ascAllocatedCount": -4 })),
+    )
+    .await;
+    assert_eq!(asc_neg["ok"], true);
+    assert_eq!(asc_neg["ascAllocatedCount"], 0);
+    assert_eq!(rt.live.read().unwrap().character.asc_allocated_count, 0);
+
+    // 4. POST /api/hud MUST NOT clobber checked_bonuses, equipped_gear, equipped_xbow, allocated_node_ids, or pob_import.nodes
+    let _ = call_json(
+        &router,
+        Method::POST,
+        "/api/bonuses",
+        Some(json!({ "add": ["a1_beira", "a1_freythorn"] })),
+    )
+    .await;
+    let _ = call_json(
+        &router,
+        Method::POST,
+        "/api/gear/equip",
+        Some(json!({ "raw": xbow_raw })),
+    )
+    .await;
+    let fresh_rev = rt.current_state_rev();
+    let hud_res = call_json(
+        &router,
+        Method::POST,
+        "/api/hud",
+        Some(json!({
+            "baseStateRev": fresh_rev,
+            "zone": "Ogham Manor",
+            "stepLabel": "Act 1 Boss",
+            "gearSummary": { "equippedCount": 1 },
+            "checkedBonuses": [],
+            "equippedGear": {},
+            "equippedXbow": null,
+            "allocatedNodeIds": ["99999"],
+            "pobImportNodes": ["99999"]
+        })),
+    )
+    .await;
+    assert_eq!(hud_res["ok"], true);
+    assert_eq!(hud_res["staleRejected"], false);
+    assert_eq!(rt.hud.read().unwrap().zone, "Ogham Manor");
+    assert_eq!(rt.hud.read().unwrap().step_label, "Act 1 Boss");
+    {
+        let lv = rt.live.read().unwrap();
+        assert_eq!(lv.gear_summary.as_ref().unwrap()["equippedCount"], 1);
+        assert_eq!(lv.checked_bonuses, vec!["a1_beira".to_string(), "a1_freythorn".to_string()]);
+        assert!(lv.equipped_gear.contains_key("Weapon"));
+        assert!(lv.equipped_xbow.is_some());
+        assert_eq!(lv.character.allocated_node_ids, vec!["50986".to_string(), "55536".to_string(), "12345".to_string()]);
+        assert_eq!(
+            lv.pob_import.as_ref().unwrap()["nodes"].as_array().unwrap().len(),
+            3,
+            "POST /api/hud must NOT clobber pob_import.nodes"
+        );
+    }
+
+    // Stale baseStateRev on POST /api/hud is still rejected
+    let stale_hud = call_json(
+        &router,
+        Method::POST,
+        "/api/hud",
+        Some(json!({
+            "baseStateRev": fresh_rev.saturating_sub(1),
+            "gearSummary": { "equippedCount": 99 }
+        })),
+    )
+    .await;
+    assert_eq!(stale_hud["staleRejected"], true);
+    assert_eq!(rt.live.read().unwrap().gear_summary.as_ref().unwrap()["equippedCount"], 1);
+
+    engine.shutdown();
+    let _ = std::fs::remove_dir_all(&tmp);
 }

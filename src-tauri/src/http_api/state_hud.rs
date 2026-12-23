@@ -1346,81 +1346,244 @@ pub(super) async fn api_get_hud(State(rt): State<SharedRuntime>) -> Json<Value> 
     Json(val)
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BonusToggleItem {
+    pub id: String,
+    pub checked: bool,
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PostBonusesBody {
+    #[serde(default)]
+    pub toggle: Option<BonusToggleItem>,
+    #[serde(default)]
+    pub add: Vec<String>,
+    #[serde(default)]
+    pub reset: bool,
+}
+
+pub(super) async fn api_post_bonuses(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<PostBonusesBody>,
+) -> Json<Value> {
+    let (rev, checked_bonuses, auto_checked_bonuses) = {
+        let mut live = match rt.live.write() {
+            Ok(g) => g,
+            Err(_) => {
+                return Json(json!({ "ok": false, "error": "Live state lock poisoned" }));
+            }
+        };
+        if body.reset {
+            live.checked_bonuses.clear();
+            live.auto_checked_bonuses.clear();
+        }
+        if let Some(tog) = body.toggle {
+            let id = tog.id.trim();
+            if !id.is_empty() {
+                if tog.checked {
+                    if !live.checked_bonuses.iter().any(|b| b == id) {
+                        live.checked_bonuses.push(id.to_string());
+                    }
+                } else {
+                    live.checked_bonuses.retain(|b| b != id);
+                    live.auto_checked_bonuses.retain(|b| b != id);
+                }
+            }
+        }
+        for raw_id in body.add {
+            let id = raw_id.trim();
+            if !id.is_empty() && !live.checked_bonuses.iter().any(|b| b == id) {
+                live.checked_bonuses.push(id.to_string());
+            }
+        }
+        let rev = rt.bump_state_rev();
+        (
+            rev,
+            live.checked_bonuses.clone(),
+            live.auto_checked_bonuses.clone(),
+        )
+    };
+
+    rt.save_live_state(true);
+    Json(json!({
+        "ok": true,
+        "stateRev": rev,
+        "checkedBonuses": checked_bonuses,
+        "autoCheckedBonuses": auto_checked_bonuses
+    }))
+}
+
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct PostPobImportNodesBody {
     #[serde(default)]
-    nodes: Vec<Value>,
+    nodes: Option<Vec<Value>>,
     #[serde(default)]
     attribute_overrides: Option<HashMap<String, String>>,
+    #[serde(default)]
+    passive_weapon_sets: Option<HashMap<String, u32>>,
+    #[serde(default)]
+    pub asc_allocated_count: Option<i32>,
 }
 
 pub(super) async fn api_post_pob_import_nodes(
     State(rt): State<SharedRuntime>,
     Json(body): Json<PostPobImportNodesBody>,
 ) -> Json<Value> {
-    let mut seen = std::collections::HashSet::new();
-    let edited_nodes: Vec<String> = body
-        .nodes
-        .into_iter()
-        .filter_map(|v| {
-            v.as_str()
-                .map(|s| s.trim().to_string())
-                .or_else(|| v.as_u64().map(|n| n.to_string()))
-        })
-        .filter(|s| !s.is_empty() && seen.insert(s.clone()))
-        .collect();
-    let node_count = edited_nodes.len();
-    let name_map = rt.get_node_names();
-    let mut resolved_names = serde_json::Map::new();
-    for nk in &edited_nodes {
-        if let Some(nm) = name_map.get(nk) {
-            resolved_names.insert(nk.clone(), Value::String(nm.clone()));
-        }
-    }
-
-    if let Ok(mut live) = rt.live.write() {
-        live.character.allocated_node_ids = edited_nodes.clone();
-        live.character.allocated_count = Some(node_count as i32);
-
-        let keep_set: std::collections::HashSet<&str> =
-            edited_nodes.iter().map(|s| s.as_str()).collect();
-        if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
-            imp_obj.insert("ok".to_string(), json!(true));
-            if let Some(ws_obj) = imp_obj
-                .get_mut("passiveWeaponSets")
-                .and_then(|v| v.as_object_mut())
-            {
-                ws_obj.retain(|k, _| keep_set.contains(k.as_str()));
+    let edited_nodes_opt: Option<Vec<String>> = body.nodes.map(|raw_nodes| {
+        let mut seen = std::collections::HashSet::new();
+        raw_nodes
+            .into_iter()
+            .filter_map(|v| {
+                v.as_str()
+                    .map(|s| s.trim().to_string())
+                    .or_else(|| v.as_u64().map(|n| n.to_string()))
+            })
+            .filter(|s| !s.is_empty() && seen.insert(s.clone()))
+            .collect()
+    });
+    let resolved_names_opt = edited_nodes_opt.as_ref().map(|edited_nodes| {
+        let name_map = rt.get_node_names();
+        let mut resolved_names = serde_json::Map::new();
+        for nk in edited_nodes {
+            if let Some(nm) = name_map.get(nk) {
+                resolved_names.insert(nk.clone(), Value::String(nm.clone()));
             }
+        }
+        resolved_names
+    });
+
+    let (rev, node_count, asc_allocated_count) = {
+        let mut live = match rt.live.write() {
+            Ok(g) => g,
+            Err(_) => {
+                return Json(json!({ "ok": false, "error": "Live state lock poisoned" }));
+            }
+        };
+
+        if let Some(asc_cnt) = body.asc_allocated_count {
+            live.character.asc_allocated_count = asc_cnt.max(0);
+        }
+
+        if let Some(edited_nodes) = edited_nodes_opt {
+            let count = edited_nodes.len();
+            live.character.allocated_node_ids = edited_nodes.clone();
+            live.character.allocated_count = Some(count as i32);
+
+            let keep_set: std::collections::HashSet<&str> =
+                edited_nodes.iter().map(|s| s.as_str()).collect();
             if let Some(ref ov_map) = body.attribute_overrides {
-                let mut clean_ov = serde_json::Map::new();
+                let mut clean_char_ov = HashMap::new();
                 for (k, v) in ov_map {
                     let kt = k.trim();
                     let vt = v.trim();
                     if !kt.is_empty() && !vt.is_empty() && keep_set.contains(kt) {
-                        clean_ov.insert(kt.to_string(), Value::String(vt.to_string()));
+                        clean_char_ov.insert(kt.to_string(), vt.to_string());
                     }
                 }
-                imp_obj.insert("attributeOverrides".to_string(), Value::Object(clean_ov));
-            } else if let Some(ov_obj) = imp_obj
-                .get_mut("attributeOverrides")
-                .and_then(|v| v.as_object_mut())
-            {
-                ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                live.character.attribute_overrides = clean_char_ov;
+            } else {
+                live.character
+                    .attribute_overrides
+                    .retain(|k, _| keep_set.contains(k.as_str()));
             }
-            imp_obj.insert("nodeCount".to_string(), json!(node_count));
-            imp_obj.insert("nodes".to_string(), json!(edited_nodes));
-            imp_obj.insert("nodeNames".to_string(), Value::Object(resolved_names));
+            if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                imp_obj.insert("ok".to_string(), json!(true));
+                if let Some(ref ws_map) = body.passive_weapon_sets {
+                    let mut clean_ws = serde_json::Map::new();
+                    for (k, &ws_n) in ws_map {
+                        let kt = k.trim();
+                        if !kt.is_empty()
+                            && (ws_n == 1 || ws_n == 2 || ws_n == 3)
+                            && keep_set.contains(kt)
+                        {
+                            clean_ws.insert(kt.to_string(), json!(ws_n));
+                        }
+                    }
+                    imp_obj.insert("passiveWeaponSets".to_string(), Value::Object(clean_ws));
+                } else if let Some(ws_obj) = imp_obj
+                    .get_mut("passiveWeaponSets")
+                    .and_then(|v| v.as_object_mut())
+                {
+                    ws_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                }
+                if let Some(ref ov_map) = body.attribute_overrides {
+                    let mut clean_ov = serde_json::Map::new();
+                    for (k, v) in ov_map {
+                        let kt = k.trim();
+                        let vt = v.trim();
+                        if !kt.is_empty() && !vt.is_empty() && keep_set.contains(kt) {
+                            clean_ov.insert(kt.to_string(), Value::String(vt.to_string()));
+                        }
+                    }
+                    imp_obj.insert("attributeOverrides".to_string(), Value::Object(clean_ov));
+                } else if let Some(ov_obj) = imp_obj
+                    .get_mut("attributeOverrides")
+                    .and_then(|v| v.as_object_mut())
+                {
+                    ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                }
+                imp_obj.insert("nodeCount".to_string(), json!(count));
+                imp_obj.insert("nodes".to_string(), json!(edited_nodes));
+                if let Some(resolved_names) = resolved_names_opt {
+                    imp_obj.insert("nodeNames".to_string(), Value::Object(resolved_names));
+                }
+            }
+        } else {
+            let keep_set: std::collections::HashSet<String> =
+                live.character.allocated_node_ids.iter().cloned().collect();
+            if let Some(ref ov_map) = body.attribute_overrides {
+                let mut clean_char_ov = HashMap::new();
+                for (k, v) in ov_map {
+                    let kt = k.trim();
+                    let vt = v.trim();
+                    if !kt.is_empty()
+                        && !vt.is_empty()
+                        && (keep_set.is_empty() || keep_set.contains(kt))
+                    {
+                        clean_char_ov.insert(kt.to_string(), vt.to_string());
+                    }
+                }
+                live.character.attribute_overrides = clean_char_ov.clone();
+                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                    let clean_ov: serde_json::Map<String, Value> = clean_char_ov
+                        .into_iter()
+                        .map(|(k, v)| (k, Value::String(v)))
+                        .collect();
+                    imp_obj.insert("attributeOverrides".to_string(), Value::Object(clean_ov));
+                }
+            }
+            if let Some(ref ws_map) = body.passive_weapon_sets {
+                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                    let mut clean_ws = serde_json::Map::new();
+                    for (k, &ws_n) in ws_map {
+                        let kt = k.trim();
+                        if !kt.is_empty()
+                            && (ws_n == 1 || ws_n == 2 || ws_n == 3)
+                            && (keep_set.is_empty() || keep_set.contains(kt))
+                        {
+                            clean_ws.insert(kt.to_string(), json!(ws_n));
+                        }
+                    }
+                    imp_obj.insert("passiveWeaponSets".to_string(), Value::Object(clean_ws));
+                }
+            }
         }
-    }
 
-    let rev = rt.bump_state_rev();
+        let nc = live.character.allocated_node_ids.len();
+        let asc = live.character.asc_allocated_count;
+        let rev = rt.bump_state_rev();
+        (rev, nc, asc)
+    };
+
     rt.save_live_state(true);
     Json(json!({
         "ok": true,
         "stateRev": rev,
-        "nodeCount": node_count
+        "nodeCount": node_count,
+        "ascAllocatedCount": asc_allocated_count
     }))
 }
 
@@ -1435,14 +1598,14 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
         .unwrap_or(false);
     let base_state_rev = body.get("baseStateRev").and_then(|v| v.as_u64());
     let initial_cur_rev = rt.current_state_rev();
-    let mut allow_gear_overwrite = match base_state_rev {
+    let mut allow_state_write = match base_state_rev {
         Some(br) => br >= initial_cur_rev,
         None => initial_cur_rev == 0,
     };
 
     if let Ok(mut hud) = rt.hud.write() {
         if let Some(s) = body["zone"].as_str() { hud.zone = s.to_string(); }
-        if allow_gear_overwrite {
+        if allow_state_write {
             if let Some(n) = body["level"].as_i64() { hud.level = n as i32; }
         }
         if let Some(s) = body["xpTag"].as_str() { hud.xp_tag = s.to_string(); }
@@ -1464,11 +1627,11 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
 
     if let Ok(mut live) = rt.live.write() {
         let cur_rev = rt.current_state_rev();
-        allow_gear_overwrite = match base_state_rev {
+        allow_state_write = match base_state_rev {
             Some(br) => br >= cur_rev,
             None => cur_rev == 0,
         };
-        if allow_gear_overwrite {
+        if allow_state_write {
             if let Some(s) = body["charName"].as_str() {
                 if !s.is_empty() { live.character.name = s.to_string(); }
             }
@@ -1481,38 +1644,9 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
             if let Some(n) = body["ascAllocatedCount"].as_i64() {
                 live.character.asc_allocated_count = n as i32;
             }
-            if let Some(arr) = body["allocatedNodeIds"].as_array() {
-                live.character.allocated_node_ids = arr
-                    .iter()
-                    .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
-                    .collect();
-            }
-            // v7.0.7: Persist manual click edits made on an imported PoB2 tree so removed nodes stay
-            // removed in PoB2 and survive restarts!
-            if let Some(pob_arr) = body.get("pobImportNodes").and_then(|v| v.as_array()) {
-                let edited_nodes: Vec<String> = pob_arr
-                    .iter()
-                    .filter_map(|v| v.as_str().map(str::trim).filter(|s| !s.is_empty()).map(String::from))
-                    .collect();
-                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
-                    let keep_set: std::collections::HashSet<&str> =
-                        edited_nodes.iter().map(|s| s.as_str()).collect();
-                    if let Some(ws_obj) = imp_obj
-                        .get_mut("passiveWeaponSets")
-                        .and_then(|v| v.as_object_mut())
-                    {
-                        ws_obj.retain(|k, _| keep_set.contains(k.as_str()));
-                    }
-                    if let Some(ov_obj) = imp_obj
-                        .get_mut("attributeOverrides")
-                        .and_then(|v| v.as_object_mut())
-                    {
-                        ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
-                    }
-                    imp_obj.insert("nodeCount".to_string(), json!(edited_nodes.len()));
-                    imp_obj.insert("nodes".to_string(), json!(edited_nodes));
-                }
-            }
+            // Note (v8.5.0): allocatedNodeIds, pobImportNodes, checkedBonuses, equippedGear, and
+            // equippedXbow are mutated exclusively via their dedicated atomic endpoints
+            // (/api/pob-import/nodes, /api/bonuses, /api/gear/equip) so HUD syncs never clobber them.
         }
         // Note: live.location.zone is owned by Rust log_parser (prevents browser syncHud race skipping recentZones/instance updates)
         if let Some(s) = body["zone"].as_str() {
@@ -1521,7 +1655,7 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
             }
         }
         let location_uninitialized = live.location.area_level.unwrap_or(0) == 0;
-        if allow_gear_overwrite && location_uninitialized {
+        if allow_state_write && location_uninitialized {
             if let Some(n) = body["areaLevel"].as_i64() {
                 live.location.area_level = Some(n as i32);
             }
@@ -1537,20 +1671,7 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
         if let Some(s) = body["itemHeadline"].as_str() { live.hud.item_headline = s.to_string(); }
         if let Some(s) = body["itemDetail"].as_str() { live.hud.item_detail = s.to_string(); }
         if let Some(s) = body["itemPrice"].as_str() { live.hud.item_price = s.to_string(); }
-        if allow_gear_overwrite {
-            if let Some(arr) = body["checkedBonuses"].as_array() {
-                live.checked_bonuses = arr.iter().filter_map(|v| v.as_str().map(String::from)).collect();
-            }
-            if let Some(v) = body.get("equippedXbow") {
-                live.equipped_xbow = if v.is_null() { None } else { Some(v.clone()) };
-            }
-            if let Some(obj) = body.get("equippedGear").and_then(|v| v.as_object()) {
-                let mut eg = HashMap::new();
-                for (k, v) in obj {
-                    eg.insert(k.clone(), v.clone());
-                }
-                live.equipped_gear = eg;
-            }
+        if allow_state_write {
             if let Some(v) = body.get("gearSummary") {
                 if !v.is_null() { live.gear_summary = Some(v.clone()); }
             }
@@ -1575,7 +1696,7 @@ pub(super) async fn api_post_hud(State(rt): State<SharedRuntime>, Json(body): Js
     rt.save_live_state(false);
     Json(json!({
         "ok": true,
-        "staleRejected": !allow_gear_overwrite,
+        "staleRejected": !allow_state_write,
         "stateRev": rt.current_state_rev()
     }))
 }

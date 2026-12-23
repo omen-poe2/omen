@@ -6,6 +6,7 @@
   window.OmenModules = window.OmenModules || {};
 
   window.OmenModules.createTreeTab = function createTreeTab(omen) {
+    const tg = window.OmenModules.treeGraph;
     // =========================================================================
     // PRIVATE TREE TAB STATE & LAZY DOM REFERENCES
     // =========================================================================
@@ -60,6 +61,22 @@
       }
       return false;
     }
+    function persistTreeEdits(nodesArr = null, attrMap = null, extraOpts = null) {
+      if (typeof omen.persistPobImportNodes === "function" && omen.isLocalBridge) {
+        const p = nodesArr !== null
+          ? omen.persistPobImportNodes(nodesArr, attrMap, extraOpts)
+          : omen.persistPobImportNodes();
+        Promise.resolve(p).finally(() => {
+          omen.syncHud();
+          omen.schedulePobResync(140);
+        });
+      } else {
+        if (omen.pobImportState && omen.pobImportState.nodes) omen.pobImportDirty = true;
+        omen.syncHud();
+        omen.schedulePobResync(220);
+      }
+    }
+
     function syncTreeToLevel(btnEl = null) {
       if (omen.pobImportState && omen.pobImportState.nodes && omen.pobImportState.nodes.size > 0) {
         omen.showToast("Clear your imported PoB2 tree first to sync the step guide.");
@@ -80,8 +97,7 @@
         drawTree();
         omen.renderOverview();
         omen.renderGear();
-        omen.syncHud();
-        omen.schedulePobResync(220);
+        persistTreeEdits();
         omen.showToast(`Synced Passive Tree to Lv ${omen.state.level} (${s.size} pts)!`);
       };
       if (hasCustomTreeAllocation() && btnEl) {
@@ -92,141 +108,49 @@
     }
 
     function buildMainGraphAdjacency() {
-      const adj = {};
-      if (!omen.liveTreeData || !omen.liveTreeData.edges) return adj;
-      const valid = new Set();
-      const startKey = omen.getActiveGuideStartKey("main");
-      if (startKey) valid.add(startKey);
-      for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0) valid.add(n.key);
-      }
-      for (const e of omen.liveTreeData.edges) {
-        if (!valid.has(e.a) || !valid.has(e.b)) continue;
-        if (!adj[e.a]) adj[e.a] = [];
-        if (!adj[e.b]) adj[e.b] = [];
-        adj[e.a].push(e.b);
-        adj[e.b].push(e.a);
-      }
-      for (const k of Object.keys(adj)) {
-        adj[k].sort((a, b) => {
-          const na = treeState.nodeByKey[a], nb = treeState.nodeByKey[b];
-          const oa = (na && na.build) ? na.build.order : 0;
-          const ob = (nb && nb.build) ? nb.build.order : 0;
-          return oa - ob;
-        });
-      }
-      return adj;
+      if (!omen.liveTreeData || !omen.liveTreeData.edges) return {};
+      return tg.buildMainGraphAdjacency(
+        omen.liveTreeData.edges,
+        treeState.mainNodes,
+        treeState.nodeByKey,
+        omen.getActiveGuideStartKey("main")
+      );
     }
 
     function computePathToAllocateNode(targetNode) {
-      if (!targetNode || !targetNode.build || targetNode.build.isAsc || targetNode.build.weaponSet !== 0) return [];
-      const startKey = omen.getActiveGuideStartKey("main");
-      if (!startKey) return [targetNode];
-      const allocSet = omen.getAllocatedOrderSet();
-      if (allocSet.has(targetNode.build.order)) return [];
-
-      const adj = buildMainGraphAdjacency();
-      const seeds = [startKey];
-      for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order)) {
-          seeds.push(n.key);
-        }
-      }
-      const parent = {};
-      const visited = new Set(seeds);
-      const queue = [...seeds];
-      let found = false;
-      while (queue.length) {
-        const cur = queue.shift();
-        if (cur === targetNode.key) { found = true; break; }
-        for (const nb of (adj[cur] || [])) {
-          if (!visited.has(nb)) {
-            visited.add(nb);
-            parent[nb] = cur;
-            queue.push(nb);
-          }
-        }
-      }
-      if (!found) return [targetNode];
-      const path = [];
-      let walk = targetNode.key;
-      while (walk && parent[walk] !== undefined) {
-        const nObj = treeState.nodeByKey[walk];
-        if (nObj && nObj.build && !allocSet.has(nObj.build.order)) path.push(nObj);
-        walk = parent[walk];
-      }
-      path.reverse();
-      return path.length ? path : [targetNode];
+      return tg.computePathToAllocateNode(targetNode, {
+        edges: (omen.liveTreeData && omen.liveTreeData.edges) || [],
+        mainNodes: treeState.mainNodes,
+        nodeByKey: treeState.nodeByKey,
+        startKey: omen.getActiveGuideStartKey("main"),
+        allocSet: omen.getAllocatedOrderSet()
+      });
     }
 
     function pruneDisconnectedAllocatedOrders(orderSet) {
-      const startKey = omen.getActiveGuideStartKey("main");
-      if (!startKey || !orderSet.size) return orderSet;
-      const adj = buildMainGraphAdjacency();
-      const allocKeys = new Set([startKey]);
-      for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && orderSet.has(n.build.order)) {
-          allocKeys.add(n.key);
-        }
-      }
-      const reachable = new Set([startKey]);
-      const queue = [startKey];
-      while (queue.length) {
-        const cur = queue.shift();
-        for (const nb of (adj[cur] || [])) {
-          if (allocKeys.has(nb) && !reachable.has(nb)) {
-            reachable.add(nb);
-            queue.push(nb);
-          }
-        }
-      }
-      const kept = new Set();
-      for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && orderSet.has(n.build.order) && reachable.has(n.key)) {
-          kept.add(n.build.order);
-        }
-      }
-      return kept;
+      return tg.pruneDisconnectedAllocatedOrders(orderSet, {
+        edges: (omen.liveTreeData && omen.liveTreeData.edges) || [],
+        mainNodes: treeState.mainNodes,
+        nodeByKey: treeState.nodeByKey,
+        startKey: omen.getActiveGuideStartKey("main")
+      });
     }
 
     function getNextUnallocatedOrders(count) {
-      const s = omen.getAllocatedOrderSet();
-      const cap = omen.getMainTargetCount();
-      const out = [];
-      for (let o = 1; o <= cap && out.length < count; o++) {
-        if (!s.has(o)) out.push(o);
-      }
-      return out;
+      return tg.getNextUnallocatedOrders(count, omen.getAllocatedOrderSet(), omen.getMainTargetCount());
     }
     function getStepCompletion(step, forMode = treeState.mode) {
-      if (!step) return { done: 0, total: 1, complete: true };
-      const total = Math.max(1, step.end - step.start + 1);
-      if (omen.isPobImportMatchingActiveGuide() && omen.liveTreeData) {
-        const src = forMode === "asc"
-          ? (treeState.ascNodesByName[resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName())] || treeState.ascNodes || [])
-          : treeState.mainNodes;
-        let done = 0;
-        let stepNodeCount = 0;
-        for (const n of src) {
-          if (!n.build) continue;
-          if (forMode === "asc" ? !n.build.isAsc : (n.build.isAsc || n.build.weaponSet !== 0)) continue;
-          if (n.build.order >= step.start && n.build.order <= step.end) {
-            stepNodeCount++;
-            if (omen.pobImportState.nodes.has(n.key)) done++;
-          }
-        }
-        const effTotal = stepNodeCount > 0 ? stepNodeCount : total;
-        return { done, total: effTotal, complete: done >= effTotal };
-      }
-      if (forMode === "asc") {
-        const ascDone = omen.state.ascAllocatedCount || 0;
-        const done = Math.max(0, Math.min(total, ascDone - (step.start - 1)));
-        return { done, total, complete: done >= total };
-      }
-      const s = omen.getAllocatedOrderSet();
-      let done = 0;
-      for (let o = step.start; o <= step.end; o++) if (s.has(o)) done++;
-      return { done, total, complete: done >= total };
+      const isPobMatch = Boolean(omen.isPobImportMatchingActiveGuide() && omen.liveTreeData);
+      const ascBucket = resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName());
+      return tg.getStepCompletion(step, {
+        forMode,
+        isPobMatchingGuide: isPobMatch,
+        pobNodes: isPobMatch ? omen.pobImportState.nodes : null,
+        ascNodes: treeState.ascNodesByName[ascBucket] || treeState.ascNodes || [],
+        mainNodes: treeState.mainNodes,
+        ascAllocatedCount: omen.state.ascAllocatedCount || 0,
+        allocOrderSet: omen.getAllocatedOrderSet()
+      });
     }
 
     // =========================================================================
@@ -259,24 +183,20 @@
     };
 
     function normalizeAscName(raw) {
-      if (!raw) return "";
-      const s = String(raw).trim();
-      if (!s) return "";
-      return treeState.ascAliasToName[s] || treeState.ascAliasToName[s.toLowerCase()] || s;
+      return tg.normalizeAscName(raw, treeState.ascAliasToName);
     }
 
     function resolveAscBucketName(displayName) {
-      const norm = normalizeAscName(displayName);
-      if (!norm) return "";
-      return treeState.ascReplacesToBucket[norm] || norm;
+      return tg.resolveAscBucketName(displayName, treeState.ascAliasToName, treeState.ascReplacesToBucket);
     }
 
     function getEffectiveSelectedAscName() {
       if (treeState.selectedAscName && treeState.ascNodesByName[resolveAscBucketName(treeState.selectedAscName)]) {
         return treeState.selectedAscName;
       }
+      const hasChar = omen.hasLoadedCharacter();
       const charAsc = normalizeAscName(
-        (omen.pobSheet && omen.pobSheet.ascendancyName)
+        (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName)
         || (omen.pobImportState && omen.pobImportState.ascendClassName)
         || (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.ascendClassName)
         || (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.ascendancy)
@@ -287,12 +207,13 @@
         return charAsc;
       }
       const baseCls = String(
-        (omen.pobSheet && omen.pobSheet.className)
+        (hasChar && omen.pobSheet && omen.pobSheet.className)
         || (omen.pobImportState && omen.pobImportState.className)
         || (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.className)
         || (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass)
         || (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class)
         || (omen.targetBuildState && omen.targetBuildState.className)
+        || (omen.state && omen.state.onboardingClass)
         || ""
       ).trim().toLowerCase();
       if (baseCls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
@@ -321,109 +242,21 @@
     function applyTreeAtlasData(treeRes) {
       if (!treeRes || !treeRes.ok || !Array.isArray(treeRes.nodes)) return;
       omen.liveTreeData = treeRes;
-      treeState.nodeByKey = {};
-      treeState.mainNodes = [];
-      treeState.ascNodesByName = {};
-      treeState.ascAliasToName = {
-        "Mercenary3": "Gemling Legionnaire",
-        "mercenary3": "Gemling Legionnaire",
-        "gemling": "Gemling Legionnaire"
-      };
-      treeState.ascReplacesToBucket = {};
-      treeState.ascList = [];
-      treeState.allStartKeys = new Set();
-
-      if (treeRes.mercStartKey) treeState.allStartKeys.add(String(treeRes.mercStartKey));
-      if (treeRes.gemlingStartKey) treeState.allStartKeys.add(String(treeRes.gemlingStartKey));
-
-      // Build ascendancy metadata maps (internalId + Abyssal Lich replaces="Lich")
-      if (Array.isArray(treeRes.classes)) {
-        for (const cls of treeRes.classes) {
-          const clsName = cls && cls.name ? String(cls.name) : "";
-          for (const asc of (cls && Array.isArray(cls.ascendancies) ? cls.ascendancies : [])) {
-            if (!asc || !asc.name) continue;
-            const nm = String(asc.name);
-            treeState.ascAliasToName[nm] = nm;
-            treeState.ascAliasToName[nm.toLowerCase()] = nm;
-            if (asc.internalId) {
-              treeState.ascAliasToName[String(asc.internalId)] = nm;
-              treeState.ascAliasToName[String(asc.internalId).toLowerCase()] = nm;
-            }
-            if (asc.replaces) {
-              treeState.ascReplacesToBucket[nm] = String(asc.replaces);
-            }
-            treeState.ascList.push({
-              className: clsName,
-              name: nm,
-              internalId: asc.internalId || "",
-              replaces: asc.replaces || ""
-            });
-          }
-        }
-      }
-
-      for (const n of treeRes.nodes) {
-        treeState.nodeByKey[n.key] = n;
-        if (n.kind === "classStart" || n.kind === "ascStart") {
-          treeState.allStartKeys.add(n.key);
-        }
-        if (n.asc) {
-          const ascNorm = normalizeAscName(n.asc);
-          if (!treeState.ascNodesByName[ascNorm]) treeState.ascNodesByName[ascNorm] = [];
-          treeState.ascNodesByName[ascNorm].push(n);
-        } else {
-          treeState.mainNodes.push(n);
-        }
-      }
-
-      // Keep legacy treeState.ascNodes pointing to Gemling Legionnaire for ARC Overdrive Trials guide
-      treeState.ascNodes = treeState.ascNodesByName["Gemling Legionnaire"]
-        || Object.values(treeState.ascNodesByName)[0]
-        || [];
-
-      // Pre-partition edges & build full-atlas adjacency maps once for 60 FPS rendering & instant shortest-path auto-fill!
-      treeState.mainEdges = [];
-      treeState.ascEdgesByName = {};
-      treeState.mainAdj = {};
-      treeState.ascAdjByName = {};
-      for (const e of (treeRes.edges || [])) {
-        const na = treeState.nodeByKey[e.a], nb = treeState.nodeByKey[e.b];
-        if (!na || !nb) continue;
-        if (na.asc || nb.asc) {
-          const ascA = normalizeAscName(na.asc);
-          const ascB = normalizeAscName(nb.asc);
-          if (ascA && ascA === ascB) {
-            if (!treeState.ascEdgesByName[ascA]) treeState.ascEdgesByName[ascA] = [];
-            treeState.ascEdgesByName[ascA].push({ na, nb, e });
-            if (!treeState.ascAdjByName[ascA]) treeState.ascAdjByName[ascA] = {};
-            const aa = treeState.ascAdjByName[ascA];
-            if (!aa[e.a]) aa[e.a] = [];
-            if (!aa[e.b]) aa[e.b] = [];
-            aa[e.a].push(e.b);
-            aa[e.b].push(e.a);
-          }
-        } else {
-          treeState.mainEdges.push({ na, nb, e });
-          if (!treeState.mainAdj[e.a]) treeState.mainAdj[e.a] = [];
-          if (!treeState.mainAdj[e.b]) treeState.mainAdj[e.b] = [];
-          treeState.mainAdj[e.a].push(e.b);
-          treeState.mainAdj[e.b].push(e.a);
-        }
-      }
-
-      // Pre-partition cluster groups once for 60 FPS rendering & per-ascendancy isolation!
-      treeState.mainGroups = [];
-      treeState.ascGroupsByName = {};
-      for (const g of (treeRes.groups || [])) {
-        if (g.isAsc) {
-          const gAsc = normalizeAscName(g.asc || "");
-          const bucket = gAsc || "Gemling Legionnaire";
-          if (!treeState.ascGroupsByName[bucket]) treeState.ascGroupsByName[bucket] = [];
-          treeState.ascGroupsByName[bucket].push(g);
-        } else {
-          treeState.mainGroups.push(g);
-        }
-      }
+      const idx = tg.buildTreeAtlasIndex(treeRes);
+      treeState.nodeByKey = idx.nodeByKey;
+      treeState.mainNodes = idx.mainNodes;
+      treeState.ascNodes = idx.ascNodes;
+      treeState.ascNodesByName = idx.ascNodesByName;
+      treeState.ascAliasToName = idx.ascAliasToName;
+      treeState.ascReplacesToBucket = idx.ascReplacesToBucket;
+      treeState.ascList = idx.ascList;
+      treeState.allStartKeys = idx.allStartKeys;
+      treeState.mainEdges = idx.mainEdges;
+      treeState.ascEdgesByName = idx.ascEdgesByName;
+      treeState.mainAdj = idx.mainAdj;
+      treeState.ascAdjByName = idx.ascAdjByName;
+      treeState.mainGroups = idx.mainGroups;
+      treeState.ascGroupsByName = idx.ascGroupsByName;
 
       // Populate #treeAscSelect dropdown grouped by class
       const sel = document.getElementById("treeAscSelect");
@@ -617,20 +450,9 @@
 
     let lastGuidedNextKey = null;
 
-    function canonEdgeKey(a, b) {
-      const sa = String(a);
-      const sb = String(b);
-      return sa < sb ? `${sa}|${sb}` : `${sb}|${sa}`;
-    }
-
-    function treeClamp(v, lo, hi) {
-      return v < lo ? lo : (v > hi ? hi : v);
-    }
-
-    function treeSmoothstep(e0, e1, x) {
-      const t = treeClamp((x - e0) / Math.max(1e-6, e1 - e0), 0, 1);
-      return t * t * (3 - 2 * t);
-    }
+    function canonEdgeKey(a, b) { return tg.canonEdgeKey(a, b); }
+    function treeClamp(v, lo, hi) { return tg.treeClamp(v, lo, hi); }
+    function treeSmoothstep(e0, e1, x) { return tg.treeSmoothstep(e0, e1, x); }
 
     function flyToGuidedNext(node = null, smooth = true) {
       const fctx = !node ? buildNodeStateFrameCtx() : null;
@@ -671,130 +493,42 @@
 
     // v7.0.6 + v8.0: Strict active-class start key resolver (NEVER seeds all 6 class starts when class or tree is known!)
     function getActiveModeStartKeys(forMode = treeState.mode) {
-      const out = [];
-      if (!omen.liveTreeData) return out;
-      if (forMode === "asc") {
-        const nodes = getActiveTreeNodes();
-        for (const n of nodes) if (n.kind === "ascStart") out.push(String(n.key));
-        return out;
-      }
-      const rawCls = String(
+      if (!omen.liveTreeData) return [];
+      const hasChar = omen.hasLoadedCharacter();
+      const rawClass = String(
         (omen.pobImportState && omen.pobImportState.className) ||
-        (omen.pobSheet && omen.pobSheet.className) ||
+        (hasChar && omen.pobSheet && omen.pobSheet.className) ||
         (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.className) ||
         (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass) ||
-        (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class) || ""
+        (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class) ||
+        (omen.state && omen.state.onboardingClass) || ""
       ).trim();
-      let cls = rawCls.toLowerCase();
-      // Map ascendancy name -> base class if character.class holds an ascendancy (e.g. "Gemling Legionnaire" -> "mercenary")
-      if (cls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
-        const ascHit = treeState.ascList.find(a =>
-          a && (String(a.name || "").toLowerCase() === cls || String(a.internalId || "").toLowerCase() === cls)
-        );
-        if (ascHit && ascHit.className) cls = String(ascHit.className).trim().toLowerCase();
-      }
-      const matched = [];
-      const allMainStarts = [];
-      for (const n of treeState.mainNodes) {
-        if (n.kind !== "classStart") continue;
-        allMainStarts.push(String(n.key));
-        if (cls && Array.isArray(n.classesStart) && n.classesStart.some(c => {
-          const cl = String(c || "").trim().toLowerCase();
-          return cl === cls || cls.includes(cl);
-        })) {
-          matched.push(String(n.key));
-        }
-      }
-      if (matched.length) return matched;
-      // Fallback: infer start hub directly connected to allocated or target nodes (strictly 1 hub, not all 6!)
       const probeSet = (omen.pobImportState && omen.pobImportState.nodes && omen.pobImportState.nodes.size > 0)
         ? omen.pobImportState.nodes
         : (omen.hasCustomTargetBuild() ? omen.targetBuildState.nodes : null);
-      if (probeSet && probeSet.size && treeState.mainAdj) {
-        const adjHits = [];
-        for (const sk of allMainStarts) {
-          const nbrs = treeState.mainAdj[sk] || [];
-          if (nbrs.some(nb => probeSet.has(nb))) adjHits.push(sk);
-        }
-        if (adjHits.length) return [adjHits[0]];
-      }
-      return allMainStarts.length ? [allMainStarts[0]] : [];
+      return tg.getActiveModeStartKeys({
+        forMode,
+        activeNodes: forMode === "asc" ? getActiveTreeNodes() : treeState.mainNodes,
+        mainNodes: treeState.mainNodes,
+        mainAdj: treeState.mainAdj,
+        ascList: treeState.ascList,
+        rawClass,
+        probeSet
+      });
     }
 
     function computeUniversalShortestPath(targetNode, allocatedSet) {
-      if (!targetNode || !omen.liveTreeData || targetNode.kind === "classStart" || targetNode.kind === "ascStart") return [];
-      const tKey = String(targetNode.key);
-      if (allocatedSet && allocatedSet.has(tKey)) return [];
+      if (!targetNode || !omen.liveTreeData) return [];
       const isAsc = Boolean(targetNode.asc);
       const adj = isAsc
         ? (treeState.ascAdjByName[resolveAscBucketName(targetNode.asc || getEffectiveSelectedAscName())] || {})
         : (treeState.mainAdj || {});
-      if (!adj[tKey]) return [targetNode];
-
-      const seeds = [];
-      const seedSet = new Set();
-      const startKeys = getActiveModeStartKeys(isAsc ? "asc" : "main");
-      for (const sk of startKeys) {
-        if (adj[sk] && !seedSet.has(sk)) { seedSet.add(sk); seeds.push(sk); }
-      }
-      if (allocatedSet) {
-        for (const k of allocatedSet) {
-          const ks = String(k);
-          if (adj[ks] && !seedSet.has(ks)) { seedSet.add(ks); seeds.push(ks); }
-        }
-      }
-      if (!seeds.length) return [targetNode];
-
-      const preferSet = omen.hasCustomTargetBuild()
-        ? omen.targetBuildState.nodes
-        : null;
-      const isPreferred = (k) => {
-        if (preferSet && preferSet.has(k)) return true;
-        const nd = treeState.nodeByKey[k];
-        return Boolean(nd && nd.build);
-      };
-
-      const parent = Object.create(null);
-      const visited = new Set(seeds);
-      const queue = seeds.slice();
-      let head = 0;
-      let found = false;
-      while (head < queue.length) {
-        const cur = queue[head++];
-        if (cur === tKey) { found = true; break; }
-        const nbrs = adj[cur];
-        if (!nbrs) continue;
-        // Tie-break equal-length shortest paths in favor of Target Build / Guide Pack nodes!
-        for (let pass = 0; pass < 2; pass++) {
-          for (let i = 0; i < nbrs.length; i++) {
-            const nb = nbrs[i];
-            if (visited.has(nb)) continue;
-            const pref = isPreferred(nb);
-            if ((pass === 0) !== pref) continue;
-            const nbNode = treeState.nodeByKey[nb];
-            // Never path THROUGH a classStart/ascStart hub into another class's side of the tree
-            if (nb !== tKey && nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
-            visited.add(nb);
-            parent[nb] = cur;
-            if (nb === tKey) { found = true; break; }
-            queue.push(nb);
-          }
-          if (found) break;
-        }
-        if (found) break;
-      }
-      if (!found) return [targetNode];
-      const path = [];
-      let walk = tKey;
-      while (walk && parent[walk] !== undefined) {
-        const nObj = treeState.nodeByKey[walk];
-        if (nObj && nObj.kind !== "classStart" && nObj.kind !== "ascStart" && !(allocatedSet && allocatedSet.has(walk))) {
-          path.push(nObj);
-        }
-        walk = parent[walk];
-      }
-      path.reverse();
-      return path.length ? path : [targetNode];
+      return tg.computeUniversalShortestPath(targetNode, allocatedSet, {
+        adj,
+        nodeByKey: treeState.nodeByKey,
+        startKeys: getActiveModeStartKeys(isAsc ? "asc" : "main"),
+        preferSet: omen.hasCustomTargetBuild() ? omen.targetBuildState.nodes : null
+      });
     }
 
     function pruneDisconnectedUniversal(allocatedSet, forMode = treeState.mode) {
@@ -803,43 +537,12 @@
       const adj = isAsc
         ? (treeState.ascAdjByName[resolveAscBucketName(getEffectiveSelectedAscName())] || {})
         : (treeState.mainAdj || {});
-      const modeKeys = new Set();
-      const activeNodes = isAsc ? getActiveTreeNodes() : treeState.mainNodes;
-      for (const n of activeNodes) {
-        if (n && n.key && n.kind !== "classStart" && n.kind !== "ascStart") modeKeys.add(String(n.key));
-      }
-      let startSeeds = getActiveModeStartKeys(forMode);
-      if (!startSeeds.length) {
-        startSeeds = [];
-        for (const n of activeNodes) {
-          if (n && (n.kind === "classStart" || n.kind === "ascStart")) startSeeds.push(String(n.key));
-        }
-      }
-      if (!startSeeds.length) return 0;
-      const reachable = new Set(startSeeds);
-      const q = startSeeds.slice();
-      let head = 0;
-      while (head < q.length) {
-        const cur = q[head++];
-        const nbrs = adj[cur];
-        if (!nbrs) continue;
-        for (let i = 0; i < nbrs.length; i++) {
-          const nb = nbrs[i];
-          if (!reachable.has(nb) && modeKeys.has(nb) && allocatedSet.has(nb)) {
-            reachable.add(nb);
-            q.push(nb);
-          }
-        }
-      }
-      // Only prune if at least 1 start-connected node remains OR all remaining nodes in this mode became isolated
-      let pruned = 0;
-      for (const k of [...allocatedSet]) {
-        if (modeKeys.has(k) && !reachable.has(k)) {
-          allocatedSet.delete(k);
-          pruned++;
-        }
-      }
-      return pruned;
+      return tg.pruneDisconnectedUniversal(allocatedSet, {
+        forMode,
+        adj,
+        activeNodes: isAsc ? getActiveTreeNodes() : treeState.mainNodes,
+        startKeys: getActiveModeStartKeys(forMode)
+      });
     }
 
     function fitBuildNodes(smooth = true) {
@@ -939,18 +642,9 @@
 
     // v8.0 Single Guided Next-Node Algorithm (Eliminates competing green frontier paths!)
     function computeGuidedNextPath({ mode = treeState.mode, ownedSet = null, remainingSet = null, activeStartKeys = null, adj = null, orderedGuideNodes = null } = {}) {
-      const emptyRes = {
-        guidedNextKey: null,
-        guidedParentKey: null,
-        guidedGoalKey: null,
-        guidedTrailKeys: [],
-        guidedNextEdgeKey: null,
-        guidedTrailEdgeSet: new Set(),
-        guidedStepNumByKey: new Map(),
-        guidedHops: 0
-      };
-      if (!omen.liveTreeData || !remainingSet || remainingSet.size === 0) return emptyRes;
-
+      if (!omen.liveTreeData || !remainingSet || remainingSet.size === 0) {
+        return tg.computeGuidedNextPath({ remainingSet: null });
+      }
       const isAsc = mode === "asc";
       const graphAdj = adj || (isAsc
         ? (treeState.ascAdjByName[resolveAscBucketName(getEffectiveSelectedAscName())] || {})
@@ -958,300 +652,46 @@
       const startKeysList = Array.isArray(activeStartKeys) && activeStartKeys.length
         ? activeStartKeys.map(String)
         : getActiveModeStartKeys(mode);
-
-      const ownedOrStart = new Set();
-      const seeds = [];
-      for (const sk of startKeysList) {
-        if (graphAdj[sk] && !ownedOrStart.has(sk)) {
-          ownedOrStart.add(sk);
-          seeds.push(sk);
-        }
-      }
-      if (ownedSet) {
-        for (const ok of ownedSet) {
-          const ks = String(ok);
-          if (graphAdj[ks] && !ownedOrStart.has(ks)) {
-            ownedOrStart.add(ks);
-            seeds.push(ks);
-          }
-        }
-      }
-
-      const finalizeTrail = (fullPath, rootParent) => {
-        if (!Array.isArray(fullPath) || !fullPath.length) return emptyRes;
-        const nextKey = String(fullPath[0]);
-        const goalKey = String(fullPath[fullPath.length - 1]);
-        const parentKey = rootParent ? String(rootParent) : null;
-        const trailEdgeSet = new Set();
-        const stepNumByKey = new Map();
-        const capSteps = Math.min(6, fullPath.length);
-        for (let i = 0; i < capSteps; i++) {
-          stepNumByKey.set(String(fullPath[i]), i + 1);
-          if (i + 1 < capSteps) {
-            trailEdgeSet.add(canonEdgeKey(fullPath[i], fullPath[i + 1]));
-          }
-        }
-        return {
-          guidedNextKey: nextKey,
-          guidedParentKey: parentKey,
-          guidedGoalKey: goalKey,
-          guidedTrailKeys: fullPath.map(String),
-          guidedNextEdgeKey: parentKey ? canonEdgeKey(parentKey, nextKey) : null,
-          guidedTrailEdgeSet: trailEdgeSet,
-          guidedStepNumByKey: stepNumByKey,
-          guidedHops: fullPath.length
-        };
-      };
-
-      const isMajorMilestone = (nd) => Boolean(nd && (nd.kind === "keystone" || nd.kind === "notable" || nd.kind === "jewel"));
-
-      // Branch A: Sequential guide order exists (n.build.order & no specOverrideSet)
-      const hasSeqOrder = Array.isArray(orderedGuideNodes) && orderedGuideNodes.length > 0 &&
-        orderedGuideNodes.some(n => n && n.build && typeof n.build.order === "number");
-      if (hasSeqOrder) {
-        const seqList = orderedGuideNodes
-          .filter(n => n && n.key && remainingSet.has(String(n.key)))
-          .slice()
-          .sort((a, b) => ((a.build && a.build.order) || 9999) - ((b.build && b.build.order) || 9999));
-        if (!seqList.length) return emptyRes;
-
-        let firstNode = null;
-        let firstParent = null;
-        for (const rn of seqList) {
-          const nbrs = graphAdj[rn.key] || [];
-          let bestP = null;
-          for (const nb of nbrs) {
-            if (ownedOrStart.has(nb)) {
-              if (!bestP || (ownedSet && ownedSet.has(nb))) bestP = nb;
-            }
-          }
-          if (bestP) {
-            firstNode = rn;
-            firstParent = bestP;
-            break;
-          }
-        }
-        if (!firstNode) firstNode = seqList[0];
-
-        const trail = [String(firstNode.key)];
-        const usedInTrail = new Set(trail);
-        let tailKey = String(firstNode.key);
-        if (!isMajorMilestone(firstNode)) {
-          while (trail.length < 6) {
-            let picked = null;
-            // Prefer lowest-order remaining node directly adjacent to current tail
-            const tailNbrs = new Set(graphAdj[tailKey] || []);
-            for (const cand of seqList) {
-              const ck = String(cand.key);
-              if (!usedInTrail.has(ck) && tailNbrs.has(ck)) {
-                picked = cand;
-                break;
-              }
-            }
-            // Otherwise lowest-order remaining node adjacent to any node already in trail
-            if (!picked) {
-              for (const cand of seqList) {
-                const ck = String(cand.key);
-                if (usedInTrail.has(ck)) continue;
-                const cnbrs = graphAdj[ck] || [];
-                if (cnbrs.some(nb => usedInTrail.has(nb))) {
-                  picked = cand;
-                  break;
-                }
-              }
-            }
-            if (!picked) break;
-            const pk = String(picked.key);
-            trail.push(pk);
-            usedInTrail.add(pk);
-            tailKey = pk;
-            if (isMajorMilestone(picked)) break;
-          }
-        }
-        return finalizeTrail(trail, firstParent);
-      }
-
-      // Branch B: Target Builds / Multi-Stage Specs — Multi-Source BFS restricted to owned U remainingSet
-      const runBfs = (restrictToRemaining) => {
-        const dist = Object.create(null);
-        const parent = Object.create(null);
-        const visited = new Set(seeds);
-        const queue = seeds.slice();
-        for (const s of seeds) dist[s] = 0;
-        let head = 0;
-        const reachedGoals = [];
-        while (head < queue.length) {
-          const cur = queue[head++];
-          const curD = dist[cur];
-          const nbrs = graphAdj[cur];
-          if (!nbrs) continue;
-          for (let i = 0; i < nbrs.length; i++) {
-            const nb = nbrs[i];
-            if (visited.has(nb)) continue;
-            const nbNode = treeState.nodeByKey[nb];
-            if (nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
-            const inRem = remainingSet.has(nb);
-            if (restrictToRemaining && !inRem) continue;
-            visited.add(nb);
-            dist[nb] = curD + 1;
-            parent[nb] = cur;
-            if (inRem) reachedGoals.push(nb);
-            queue.push(nb);
-          }
-        }
-        return { dist, parent, reachedGoals };
-      };
-
-      let bfs = runBfs(true);
-      if (!bfs.reachedGoals.length) {
-        bfs = runBfs(false);
-      }
-      if (!bfs.reachedGoals.length) {
-        const fallbackKey = [...remainingSet][0];
-        return fallbackKey ? finalizeTrail([fallbackKey], null) : emptyRes;
-      }
-
       const activeIntel = omen.getActiveTargetIntel();
-      const targetJewelsMap = (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {};
-      let bestGoal = null;
-      let bestScore = -Infinity;
-      let bestDist = Infinity;
-      let bestKindW = -1;
-
-      for (const gk of bfs.reachedGoals) {
-        const nd = treeState.nodeByKey[gk];
-        const d = bfs.dist[gk];
-        let kindW = 20;
-        if (nd) {
-          if (nd.kind === "keystone") kindW = 105;
-          else if (nd.kind === "jewel" && targetJewelsMap[gk]) kindW = 95;
-          else if (nd.kind === "notable") kindW = 88;
-          else if (nd.kind === "jewel") kindW = 78;
-        }
-        let powerBonus = 0;
-        const np = nd ? getNodePowerForNode(nd) : null;
-        if (np) {
-          const normP = Number(np.normalizedPower || 0);
-          if (normP > 0) powerBonus = treeClamp(normP * 50, 0, 50);
-          else if (Number(np.clearDpsPct || 0) > 0) powerBonus = treeClamp(Number(np.clearDpsPct) * 6, 0, 50);
-        }
-        const nbrs = graphAdj[gk] || [];
-        let ownedNeighbors = 0;
-        for (let i = 0; i < nbrs.length; i++) {
-          if (ownedOrStart.has(nbrs[i])) ownedNeighbors++;
-        }
-        const score = kindW + powerBonus - d * 18 + 6 * ownedNeighbors;
-        if (
-          score > bestScore + 1e-6 ||
-          (Math.abs(score - bestScore) <= 1e-6 && (d < bestDist || (d === bestDist && (kindW > bestKindW || (kindW === bestKindW && gk < String(bestGoal))))))
-        ) {
-          bestScore = score;
-          bestDist = d;
-          bestKindW = kindW;
-          bestGoal = gk;
-        }
-      }
-
-      // Reconstruct the single ordered path [p_1, ..., g*] from rootParent
-      const path = [];
-      let walk = bestGoal;
-      let rootParent = null;
-      let guard = 0;
-      while (walk && guard++ < 256) {
-        if (ownedOrStart.has(walk)) {
-          rootParent = walk;
-          break;
-        }
-        path.push(walk);
-        const prev = bfs.parent[walk];
-        if (!prev) break;
-        if (ownedOrStart.has(prev)) {
-          rootParent = prev;
-          break;
-        }
-        walk = prev;
-      }
-      path.reverse();
-      return finalizeTrail(path, rootParent);
+      return tg.computeGuidedNextPath({
+        mode,
+        ownedSet,
+        remainingSet,
+        activeStartKeys: startKeysList,
+        adj: graphAdj,
+        orderedGuideNodes,
+        nodeByKey: treeState.nodeByKey,
+        targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
+        getNodePowerForNode
+      });
     }
 
     function computeGuidePackDiff(forMode = treeState.mode) {
       if (!omen.isPobImportMatchingActiveGuide() || !omen.liveTreeData) return null;
       const isAsc = forMode === "asc";
-      const startKeys = new Set(treeState.allStartKeys);
-      const ascBucket = isAsc ? resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName()) : "";
+      const ascBucket = resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName());
       const activeNodes = isAsc
         ? (treeState.ascNodesByName[ascBucket] || getActiveTreeNodes())
         : treeState.mainNodes;
-      const specOverrideSet = getGuideSpecOverrideSet();
-      const targetWs = omen.getActiveTargetIntel().passiveWeaponSets || {};
-      const validKeySet = new Set();
-      const guideCoreKeys = new Set();
-      const guideAnyKeys = new Set();
-      const remainingNodes = [];
-      for (const n of activeNodes) {
-        if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
-        validKeySet.add(n.key);
-        if (specOverrideSet) {
-          if (specOverrideSet.has(n.key)) {
-            guideAnyKeys.add(n.key);
-            const wsNum = Number(targetWs[n.key] || 0);
-            if (isAsc || !wsNum) {
-              guideCoreKeys.add(n.key);
-              if (!omen.pobImportState.nodes.has(n.key)) remainingNodes.push(n);
-            }
-          }
-        } else if (n.build && (isAsc ? n.build.isAsc : !n.build.isAsc)) {
-          guideAnyKeys.add(n.key);
-          if (isAsc || n.build.weaponSet === 0) {
-            guideCoreKeys.add(n.key);
-            if (!omen.pobImportState.nodes.has(n.key)) remainingNodes.push(n);
-          }
-        }
-      }
-      remainingNodes.sort((a, b) => ((a.build && a.build.order) || 9999) - ((b.build && b.build.order) || 9999));
-
-      const matched = [];
-      const refunds = [];
-      for (const nk of omen.pobImportState.nodes) {
-        if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
-        if (guideCoreKeys.has(nk)) matched.push(nk);
-        else if (!guideAnyKeys.has(nk)) refunds.push(nk);
-      }
-      const remaining = remainingNodes.map(n => n.key);
-      const remainingSet = new Set(remaining);
-
-      // Count refunds on the OTHER mode (e.g. ascendancy refunds while viewing main tree) so nothing is ever hidden
       const otherNodes = isAsc
         ? treeState.mainNodes
-        : (treeState.ascNodesByName[resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName())] || []);
-      const otherValid = new Set();
-      const otherGuide = new Set();
-      for (const n of otherNodes) {
-        if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
-        otherValid.add(n.key);
-        if (specOverrideSet) {
-          if (specOverrideSet.has(n.key)) otherGuide.add(n.key);
-        } else if (n.build && (isAsc ? !n.build.isAsc : n.build.isAsc)) {
-          otherGuide.add(n.key);
-        }
-      }
-      let otherRefundCount = 0;
-      for (const nk of omen.pobImportState.nodes) {
-        if (!startKeys.has(nk) && otherValid.has(nk) && !otherGuide.has(nk)) otherRefundCount++;
-      }
-
+        : (treeState.ascNodesByName[ascBucket] || []);
       const adj = isAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {});
-      const guided = computeGuidedNextPath({
-        mode: forMode,
-        ownedSet: omen.pobImportState.nodes,
-        remainingSet,
-        activeStartKeys: getActiveModeStartKeys(forMode),
+      const activeIntel = omen.getActiveTargetIntel();
+      return tg.computeGuidePackDiff({
+        forMode,
+        activeNodes,
+        otherNodes,
+        allStartKeys: treeState.allStartKeys,
+        specOverrideSet: getGuideSpecOverrideSet(),
+        targetWs: activeIntel.passiveWeaponSets || {},
+        pobNodes: omen.pobImportState.nodes,
         adj,
-        orderedGuideNodes: specOverrideSet ? null : remainingNodes
+        activeStartKeys: getActiveModeStartKeys(forMode),
+        nodeByKey: treeState.nodeByKey,
+        targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
+        getNodePowerForNode
       });
-      const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
-      return { matched, refunds, remaining, remainingSet, nextKeys, guided, otherRefundCount, totalTarget: guideCoreKeys.size };
     }
 
     function computeTargetAttrMismatches(forMode = "main") {
@@ -1276,18 +716,15 @@
           targetNodeSet = new Set(treeState.mainNodes.filter(n => n && n.build && !n.build.isAsc).map(n => n.key));
         }
       }
-      if (!targetNodeSet || !targetNodeSet.size) return [];
-
-      const out = [];
-      for (const nk of omen.pobImportState.nodes) {
-        if (!targetNodeSet.has(nk)) continue;
-        const myAttr = omen.normalizeAttrOverrideName(myMap[nk]);
-        const targetAttr = omen.normalizeAttrOverrideName(tgtMap[nk]);
-        if (myAttr && targetAttr && myAttr !== targetAttr) {
-          out.push({ key: String(nk), myAttr, targetAttr, node: treeState.nodeByKey[String(nk)] || null });
-        }
-      }
-      return out;
+      return tg.computeTargetAttrMismatches({
+        forMode,
+        pobNodes: omen.pobImportState.nodes,
+        myAttrMap: myMap,
+        targetAttrMap: tgtMap,
+        targetNodeSet,
+        nodeByKey: treeState.nodeByKey,
+        normalizeAttrName: omen.normalizeAttrOverrideName
+      });
     }
 
     function jumpToNextAttrSwap(mismatches = null) {
@@ -1316,65 +753,43 @@
 
     function computeUniversalTargetDiff(forMode = treeState.mode) {
       if (!omen.hasCustomTargetBuild()) return null;
-      const curAlloc = getCurrentAllocatedKeySet();
-      const targetSet = omen.targetBuildState.nodes;
-      const startKeys = new Set(treeState.allStartKeys);
-      if (omen.liveTreeData && omen.liveTreeData.mercStartKey) startKeys.add(omen.liveTreeData.mercStartKey);
-      if (omen.liveTreeData && omen.liveTreeData.gemlingStartKey) startKeys.add(omen.liveTreeData.gemlingStartKey);
-
-      // Filter strictly to real passive nodes that exist in the requested tree mode (excludes hidden PoE 2 campaign
-      // quest reward nodes like Tattoo of Ngamahu / Venom Draught and prevents Ascendancy nodes leaking into Main count!)
       const useAsc = forMode === "asc";
       const ascBucket = useAsc ? resolveAscBucketName(getEffectiveSelectedAscName()) : "";
       const activeNodes = !omen.liveTreeData
         ? []
         : (useAsc ? (treeState.ascNodesByName[ascBucket] || treeState.ascNodes || []) : treeState.mainNodes);
-      const validKeySet = new Set();
-      for (const n of activeNodes) {
-        if (n && n.key && n.kind !== "classStart" && n.kind !== "ascStart") validKeySet.add(n.key);
-      }
-
-      const matched = [];
-      const refunds = [];
-      const remaining = [];
-      for (const nk of curAlloc) {
-        if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
-        if (targetSet.has(nk)) matched.push(nk);
-        else refunds.push(nk);
-      }
-      const remainingSet = new Set();
-      for (const nk of targetSet) {
-        if (startKeys.has(nk) || curAlloc.has(nk) || !validKeySet.has(nk)) continue;
-        remaining.push(nk);
-        remainingSet.add(nk);
-      }
-
-      // Single Guided Next-Node Algorithm (strictly 1 green node + ordered trail to winning goal!)
       const adj = !omen.liveTreeData
         ? {}
         : (useAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {}));
-      const guided = computeGuidedNextPath({
-        mode: forMode,
-        ownedSet: curAlloc,
-        remainingSet,
-        activeStartKeys: getActiveModeStartKeys(forMode),
+      const activeIntel = omen.getActiveTargetIntel();
+      return tg.computeUniversalTargetDiff({
+        forMode,
+        curAlloc: getCurrentAllocatedKeySet(),
+        targetSet: omen.targetBuildState.nodes,
+        allStartKeys: treeState.allStartKeys,
+        mercStartKey: omen.liveTreeData && omen.liveTreeData.mercStartKey,
+        gemlingStartKey: omen.liveTreeData && omen.liveTreeData.gemlingStartKey,
+        activeNodes,
         adj,
-        orderedGuideNodes: null
+        activeStartKeys: getActiveModeStartKeys(forMode),
+        nodeByKey: treeState.nodeByKey,
+        targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
+        getNodePowerForNode
       });
-      const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
-      return { matched, refunds, remaining, remainingSet, nextKeys, guided, curAlloc, targetSet, startKeys, validKeySet };
     }
 
     function getActiveTreeClassContext() {
+      const hasChar = omen.hasLoadedCharacter();
       const baseCls = String(
         (omen.pobImportState && omen.pobImportState.className) ||
-        (omen.pobSheet && omen.pobSheet.className) ||
+        (hasChar && omen.pobSheet && omen.pobSheet.className) ||
         (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass) ||
-        (omen.targetBuildState && omen.targetBuildState.className) || ""
+        (omen.targetBuildState && omen.targetBuildState.className) ||
+        (omen.state && omen.state.onboardingClass) || ""
       ).trim();
       const ascCls = String(
         (omen.pobImportState && omen.pobImportState.ascendClassName) ||
-        (omen.pobSheet && omen.pobSheet.ascendancyName) ||
+        (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName) ||
         (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.ascendancy) ||
         (omen.targetBuildState && omen.targetBuildState.ascendClassName) ||
         (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class) || ""
@@ -1430,42 +845,38 @@
     }
 
     function resolvePrimaryAttrForClass() {
-      const { baseCls, ascCls } = getActiveTreeClassContext();
-      const clsLo = `${baseCls} ${ascCls}`.toLowerCase();
-      if (/witch|sorceress|stormweaver|chronomancer|blood mage|infernalist|lich|varashta/.test(clsLo)) return "Intelligence";
-      if (/ranger|huntress|deadeye|pathfinder|amazon|ritualist|monk|shadow|invoker|chayula|assassin|trickster/.test(clsLo)) return "Dexterity";
-      if (/warrior|titan|warbringer|kitava|druid|shaman|oracle|mercenary|gemling|witchhunter|tactician|duelist/.test(clsLo)) return "Strength";
-      return "Strength";
+      return tg.resolvePrimaryAttrForClass(getActiveTreeClassContext());
     }
 
     function isAttrTravelNode(node) {
-      if (!node) return false;
-      if (node.isAttribute) return true;
-      if (/^attribute$/i.test(String(node.name || "").trim())) return true;
-      return Array.isArray(node.stats) && node.stats.some(s => /\+5 to any Attribute/i.test(String(s || "")));
+      return tg.isAttrTravelNode(node);
     }
 
     function pickAttrOverrideForNode(nodeObj, targetIntel) {
-      const pk = String(nodeObj && nodeObj.key || "");
-      const tgtMap = targetIntel && targetIntel.attributeOverrides;
-      const inherited = (pk && tgtMap && tgtMap[pk]) ? omen.normalizeAttrOverrideName(tgtMap[pk]) : "";
-      return inherited || resolvePrimaryAttrForClass() || "Strength";
+      return tg.pickAttrOverrideForNode(
+        nodeObj,
+        targetIntel,
+        resolvePrimaryAttrForClass(),
+        omen.normalizeAttrOverrideName
+      );
     }
 
     function hasWeaponSet3Passives() {
-      const hasVal3 = (m) => Boolean(m && typeof m === "object" && Object.values(m).some(v => Number(v) === 3));
-      if (omen.pobImportState && hasVal3(omen.pobImportState.passiveWeaponSets)) return true;
-      if (hasVal3(omen.getActiveTargetIntel().passiveWeaponSets)) return true;
-      if (omen.hasActiveTreeGuide() && treeState.mainNodes && treeState.mainNodes.some(n => n.build && n.build.weaponSet === 3)) return true;
-      return false;
+      return tg.hasWeaponSet3Passives({
+        pobWeaponSets: omen.pobImportState && omen.pobImportState.passiveWeaponSets,
+        targetWeaponSets: omen.getActiveTargetIntel().passiveWeaponSets,
+        hasActiveTreeGuide: omen.hasActiveTreeGuide(),
+        mainNodes: treeState.mainNodes
+      });
     }
 
     function hasAnyWeaponSetPassives() {
-      if (omen.pobImportState && omen.pobImportState.passiveWeaponSets && Object.keys(omen.pobImportState.passiveWeaponSets).length > 0) return true;
-      const tWs = omen.getActiveTargetIntel().passiveWeaponSets;
-      if (tWs && Object.keys(tWs).length > 0) return true;
-      if (omen.hasActiveTreeGuide() && treeState.mainNodes && treeState.mainNodes.some(n => n.build && (n.build.weaponSet === 1 || n.build.weaponSet === 2 || n.build.weaponSet === 3))) return true;
-      return false;
+      return tg.hasAnyWeaponSetPassives({
+        pobWeaponSets: omen.pobImportState && omen.pobImportState.passiveWeaponSets,
+        targetWeaponSets: omen.getActiveTargetIntel().passiveWeaponSets,
+        hasActiveTreeGuide: omen.hasActiveTreeGuide(),
+        mainNodes: treeState.mainNodes
+      });
     }
 
     function syncWeaponSetsUi(autoEnableIfPresent = false) {
@@ -2698,11 +2109,13 @@
       const pobMatchesGuide = hasPobImport && omen.isPobImportMatchingActiveGuide();
       const hasGuideTree = omen.hasActiveTreeGuide();
       const isArcMerc = omen.isArcMercBuild();
+      const hasChar = omen.hasLoadedCharacter();
       const detectedCls = String(
         (omen.pobImportState && (omen.pobImportState.ascendClassName || omen.pobImportState.className)) ||
-        (omen.pobSheet && (omen.pobSheet.ascendancyName || omen.pobSheet.className)) ||
-        (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class) || ""
-      );
+        (hasChar && omen.pobSheet && (omen.pobSheet.ascendancyName || omen.pobSheet.className)) ||
+        (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class) ||
+        (omen.state && omen.state.onboardingClass) || ""
+      ).trim();
       const targetIntel = omen.getActiveTargetIntel();
       const attrMismatches = computeTargetAttrMismatches(treeState.mode);
       const frameCtxForDir = omen.liveTreeData ? buildNodeStateFrameCtx() : null;
@@ -2836,7 +2249,8 @@
           omen.state.freeformNodeIds = [];
           omen.state.freeformAttrOverrides = {};
           lastTreeDirectiveSig = "";
-          omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview(); omen.syncHud(); omen.schedulePobResync(220);
+          omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview();
+          persistTreeEdits([], {});
           omen.showToast("Cleared freeform passive nodes");
         });
       }
@@ -3081,7 +2495,7 @@
         }
 
         // Live non-Mercenary / Freeform character without a PoB2 import yet (interactive 5,009-node clicking!)
-        const clsLbl = detectedCls || "PoE 2 Character";
+        const clsLbl = detectedCls || "All Classes";
         const ffSet = omen.getFreeformNodeSet();
         const ffNodes = omen.liveTreeData.nodes.filter(n => ffSet.has(String(n.key)));
         const ffMajors = ffNodes
@@ -3090,22 +2504,22 @@
         earnedEl.textContent = `${ffNodes.length} / ${total} pts`;
         budgetEl.textContent = `${lvlPts} lvl + ${qPts} quest${wsPts ? ` · ${wsPts} wep set` : ""}`;
         pillEl.className = ffNodes.length > 0 ? "pill pill-green num" : "pill pill-blue num";
-        pillEl.textContent = ffNodes.length > 0 ? `${ffNodes.length} allocated` : clsLbl;
+        pillEl.textContent = ffNodes.length > 0 ? `${ffNodes.length} allocated` : (detectedCls || "Freeform");
         if (routeTabBtnEl) routeTabBtnEl.textContent = ffMajors.length ? `Notables (${ffMajors.length})` : "Atlas";
-        if (progLbl) progLbl.textContent = `${clsLbl} · ${ffNodes.length} / ${total} passives`;
+        if (progLbl) progLbl.textContent = `${detectedCls || "Passive Tree"} · ${ffNodes.length} / ${total} passives`;
         if (progPct) progPct.textContent = total > 0 ? `${Math.min(100, Math.round((ffNodes.length / total) * 100))}%` : "Atlas";
         if (progFill) progFill.style.transform = `scaleX(${total > 0 ? Math.min(1, ffNodes.length / total).toFixed(4) : 0})`;
         if (routeHintEl) routeHintEl.textContent = "Click ANY node on the 5,009-node atlas to allocate/unallocate — syncs live to PoB2!";
         latestStepPct = total > 0 ? Math.min(100, Math.round((ffNodes.length / total) * 100)) : 0;
-        latestStepLabel = `${clsLbl} · ${ffNodes.length}/${total} pts`;
-        latestPassiveHint = ffNodes.length > 0 ? `${clsLbl} · ${ffNodes.length} freeform passives active` : `${clsLbl} — click any passive node or import PoB2`;
+        latestStepLabel = `${detectedCls || "Freeform"} · ${ffNodes.length}/${total} pts`;
+        latestPassiveHint = ffNodes.length > 0 ? `${detectedCls || "Freeform"} · ${ffNodes.length} freeform passives active` : `${detectedCls || "Passive Tree"} — click any passive node or import PoB2`;
 
         dirEl.innerHTML = `
           <div class="step-meta-row">
             <span class="step-kicker">Interactive Multi-Class Atlas</span>
             <span class="pill pill-blue">${omen.escHtml(clsLbl)}</span>
           </div>
-          <div class="step-title">${omen.escHtml(clsLbl)} · ${ffNodes.length} Allocated</div>
+          <div class="step-title">${omen.escHtml(detectedCls ? `${detectedCls} · ${ffNodes.length} Allocated` : `Passive Tree · ${ffNodes.length} Allocated`)}</div>
           <div class="step-benefit">Click <b>any passive node</b> to toggle allocation, import your current build, or paste a <b>Target Build</b> link for Red refunds &amp; Pink target path.</div>
           <div class="step-actions">
             <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${omen.targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
@@ -3119,7 +2533,7 @@
         const impB = document.getElementById("heroOpenPobImportBtn");
         if (impB) impB.onclick = () => omen.openSyncCenter(true, true);
         const brwFf = document.getElementById("heroBrowseStartersBtn");
-        if (brwFf) brwFf.onclick = () => omen.openStarterBrowser({ className: clsLbl });
+        if (brwFf) brwFf.onclick = () => omen.openStarterBrowser({ className: detectedCls || "All" });
         wireInlineTargetBuildUi(dirEl);
         listEl.innerHTML = ffMajors.length ? ffMajors.map((n, idx) => {
           const effN = getEffectiveNodeMeta(n);
@@ -3509,42 +2923,7 @@
     // LIVE PASSIVE TREE STAT TOTALS + HOVER DELTAS + POB2 TREE DIFF
     // =========================================================================
     function tallyNodesStats(nodeList) {
-      const t = {
-        attackSpeed: 0, castSpeed: 0, skillSpeed: 0, reloadSpeed: 0, crossbowDmg: 0,
-        spellDmg: 0, genericDmg: 0, critChance: 0, critBonus: 0,
-        elePen: 0, moveSpeed: 0, movePenaltyRed: 0, armourEva: 0, energyShield: 0,
-        maxLifePct: 0, flatLife: 0, eleRes: 0, blockChance: 0,
-        boltSpeed: 0, attrPoints: 0, instantReload: 0, freeAmmo: 0
-      };
-      for (const n of nodeList) {
-        const effStats = getEffectiveNodeMeta(n).stats;
-        for (const s of effStats) {
-          let m;
-          if ((m = s.match(/(\d+)%\s+increased Attack Speed/i))) t.attackSpeed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Cast Speed/i))) t.castSpeed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Skill Speed/i))) t.skillSpeed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Crossbow Reload speed/i))) t.reloadSpeed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased (?:Damage with Crossbows|Projectile Damage|Elemental Damage with Attacks|Attack Damage|Physical Damage)/i))) t.crossbowDmg += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased (?:Spell|Elemental|Lightning|Cold|Fire|Chaos|Minion) Damage/i))) t.spellDmg += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Damage\b/i))) t.genericDmg += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased (?:Critical Hit Chance|Spell Critical Hit Chance)/i))) t.critChance += Number(m[1]);
-          if ((m = s.match(/\+?(\d+)%\s+to Critical Damage Bonus/i))) t.critBonus += Number(m[1]);
-          if ((m = s.match(/Penetrates (\d+)%.*Resistance/i))) t.elePen += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Movement Speed/i))) t.moveSpeed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+reduced Movement Speed Penalty/i))) t.movePenaltyRed += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased (?:Armour and Evasion|Evasion Rating|Armour)/i))) t.armourEva += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased maximum Energy Shield/i))) t.energyShield += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased maximum Life/i))) t.maxLifePct += Number(m[1]);
-          if ((m = s.match(/\+(\d+)\s+to maximum Life/i))) t.flatLife += Number(m[1]);
-          if ((m = s.match(/\+(\d+)%\s+to (?:all Elemental|Fire|Cold|Lightning|Chaos) Resistances?/i))) t.eleRes += Number(m[1]);
-          if ((m = s.match(/\+?(\d+)%\s+(?:increased )?Block chance/i))) t.blockChance += Number(m[1]);
-          if ((m = s.match(/(\d+)%\s+increased Bolt Speed/i))) t.boltSpeed += Number(m[1]);
-          if ((m = s.match(/\+(\d+)\s+to (?:any Attribute|Strength|Dexterity|Intelligence)/i))) t.attrPoints += Number(m[1]);
-          if (/immediate/i.test(s) && /Reload/i.test(s)) t.instantReload = 30;
-          if (/not[\s\r\n]+expend Ammunition/i.test(s)) t.freeAmmo = 30;
-        }
-      }
-      return t;
+      return tg.tallyNodesStats(nodeList, (n) => getEffectiveNodeMeta(n).stats);
     }
 
     function getAllocatedNodeList() {
@@ -3646,12 +3025,23 @@
             ensureTreeTopAnoint(false);
           }
 
-          const cachedTreeRecs = (treeTopAnointCache && treeTopAnointCache.sig === sig && treeTopAnointCache.advisor && Array.isArray(treeTopAnointCache.advisor.recommendations) && treeTopAnointCache.advisor.recommendations.length)
-            ? treeTopAnointCache.advisor.recommendations : null;
-          const advRecs = (!cachedTreeRecs && omen.pobAnointAdvisor && omen.pobAnointAdvisorKey.startsWith(`${(omen.pobEngineStatus && omen.pobEngineStatus.stateHash) || "init"}|`) && Array.isArray(omen.pobAnointAdvisor.recommendations) && omen.pobAnointAdvisor.recommendations.length)
-            ? omen.pobAnointAdvisor.recommendations : null;
+          const cachedTreeAdv = (treeTopAnointCache && treeTopAnointCache.sig === sig && treeTopAnointCache.advisor)
+            ? treeTopAnointCache.advisor : null;
+          const cachedTreeRecs = (cachedTreeAdv && Array.isArray(cachedTreeAdv.recommendations) && cachedTreeAdv.recommendations.length)
+            ? cachedTreeAdv.recommendations : null;
+          const sharedAnointAdv = (omen.pobAnointAdvisor && omen.pobAnointAdvisorKey.startsWith(`${(omen.pobEngineStatus && omen.pobEngineStatus.stateHash) || "init"}|`))
+            ? omen.pobAnointAdvisor : null;
+          const advRecs = (!cachedTreeRecs && sharedAnointAdv && Array.isArray(sharedAnointAdv.recommendations) && sharedAnointAdv.recommendations.length)
+            ? sharedAnointAdv.recommendations : null;
+          const anointAdvObj = cachedTreeAdv || sharedAnointAdv || null;
           const liveRecs = cachedTreeRecs || advRecs;
           const liveTop = liveRecs && liveRecs[0] && liveRecs[0].name ? liveRecs[0] : null;
+          const amuletLockReasonTxt = (anointAdvObj && anointAdvObj.amuletLocked)
+            ? String(anointAdvObj.amuletLockReason || "Amulet Locked").trim()
+            : "";
+          const amuletLockedHtml = amuletLockReasonTxt
+            ? `<div class="omen-anoint-lock-warn" title="${omen.escHtml(amuletLockReasonTxt)}"><span class="pill pill-red pill-xs">${omen.ico("warn")} ${omen.escHtml(amuletLockReasonTxt)}</span></div>`
+            : "";
 
           let targetAnointBlockHtml = "";
           const tgtAnointInfo = tgtAnointName ? omen.lookupAnointNodeByName(tgtAnointName) : null;
@@ -3687,8 +3077,9 @@
             const warnTxt = omen.isAnointManaWarning(liveTop);
             const chipsHtml = (liveTop.recipe || []).slice(0, 3).map(omen.renderEmotionChipHtml).join("");
             bisEl.innerHTML = `
-              <div class="omen-anoint-inner" title="${omen.escHtml((statLine || liveTop.name) + (warnTxt ? " · " + warnTxt : "") + " — Click to compare all PoB2 Amulet Anoints")}">
+              <div class="omen-anoint-inner" title="${omen.escHtml((statLine || liveTop.name) + (amuletLockReasonTxt ? " · " + amuletLockReasonTxt : "") + (warnTxt ? " · " + warnTxt : "") + " — Click to compare all PoB2 Amulet Anoints")}">
                 ${targetAnointBlockHtml}
+                ${amuletLockedHtml}
                 <div class="omen-anoint-hdr">
                   <span class="omen-anoint-title-row" style="min-width:0;">${amuletIco}<span class="anoint-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${omen.escHtml(liveTop.name)}</span></span>
                   <span class="omen-anoint-gain num">${omen.escHtml(gainBadge)}</span>
@@ -3699,6 +3090,17 @@
                   <span class="dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${warnTxt ? `<span style="color:#dfa04b;">${omen.ico("warn")} Mana note</span>` : "Live PoB2 #1 Anoint"}</span>
                   <span class="omen-anoint-compare">Compare All ↗</span>
                 </div>
+              </div>
+            `;
+          } else if (amuletLockedHtml) {
+            bisEl.innerHTML = `
+              <div class="omen-anoint-inner" title="${omen.escHtml(amuletLockReasonTxt)} — Click to open Runes &amp; Anoints Advisor">
+                ${targetAnointBlockHtml}
+                <div class="omen-anoint-hdr">
+                  <span class="omen-anoint-title-row">${amuletIco}<span class="anoint-name">Amulet Anoint</span></span>
+                  <span class="omen-anoint-compare">Compare All ↗</span>
+                </div>
+                ${amuletLockedHtml}
               </div>
             `;
           } else if (treeTopAnointLoadingSig === sig) {
@@ -3842,7 +3244,11 @@
       if (brwStInline) {
         brwStInline.onclick = () => {
           omen.targetBuildInputOpen = false;
-          omen.openStarterBrowser({ className: omen.getActiveClassLabel() });
+          omen.openStarterBrowser({
+            className: omen.hasLoadedCharacter()
+              ? omen.getActiveClassLabel()
+              : ((omen.state && omen.state.onboardingClass) || "All")
+          });
         };
       }
       const inp = rootEl.querySelector("#inlineTargetBuildInput");
@@ -4114,7 +3520,8 @@
       if (treeState.mode === "asc") {
         const comp = getStepCompletion(step, "asc");
         omen.state.ascAllocatedCount = comp.complete ? Math.max(0, step.start - 1) : Math.min(8, step.end);
-        omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+        omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear();
+        persistTreeEdits();
         omen.showToast(`Ascendancy synced to ${omen.state.ascAllocatedCount}/8`);
         return;
       }
@@ -4128,7 +3535,8 @@
       const stepNodes = getStepNodes(step);
       const lastNode = stepNodes.length ? stepNodes[stepNodes.length - 1] : null;
       if (lastNode) spawnRipple(lastNode, comp.complete ? "#38bdf8" : "#f5b942");
-      omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+      omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear();
+      persistTreeEdits();
       omen.showToast(comp.complete
         ? `Unchecked Step ${step.idx} (${step.title}) · ${omen.state.allocatedCount} spent`
         : `Marked Step ${step.idx} (${step.title}) done · ${omen.state.allocatedCount} spent`);
@@ -4142,7 +3550,8 @@
 
       if (treeState.mode === "asc") {
         omen.state.ascAllocatedCount = Math.max(0, Math.min(8, endOrder));
-        omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+        omen.saveState(); updateTreeDirective(); drawTree(); omen.renderGear();
+        persistTreeEdits();
         omen.showToast(`Ascendancy synced to ${omen.state.ascAllocatedCount}/8`);
       } else {
         const s = omen.getAllocatedOrderSet();
@@ -4153,8 +3562,7 @@
         if (nextSt) focusStep(nextSt, true);
         else { updateTreeDirective(); drawTree(); }
         omen.renderGear();
-        omen.syncHud();
-        omen.schedulePobResync(220);
+        persistTreeEdits();
         omen.showToast(`Marked Step ${step.idx} (${step.title}) done · ${omen.state.allocatedCount} spent`);
       }
     }
@@ -4551,6 +3959,7 @@
             : (Math.abs(dEhp) >= 0.05 ? `${omen.fmtPobPct(dEhp)} eHP` : "Utility");
           const badgeCls = isDpsLead && dDps > 0 ? "is-pink" : (dEhp > 0 ? "is-cyan" : "is-gold");
           const subParts = [`${hops} pt${hops > 1 ? "s" : ""}`];
+          if (nd.isAsc) subParts.push("Ascendancy");
           if (isDpsLead && Math.abs(perPtDps) >= 0.05) subParts.push(`${omen.fmtPobPct(perPtDps)}/pt`);
           else if (!isDpsLead && Math.abs(perPtEhp) >= 0.05) subParts.push(`${omen.fmtPobPct(perPtEhp)}/pt`);
           if (Math.abs(dDps) >= 0.05 && Math.abs(dEhp) >= 0.05) subParts.push(isDpsLead ? `${omen.fmtPobPct(dEhp)} eHP` : `${omen.fmtPobPct(dDps)} ${dpsLbl}`);
@@ -4558,10 +3967,11 @@
             ? icons.skillEmblem(nd.name || nd.nodeType || "default")
             : `<span class="np-rank num">#${i + 1}</span>`;
           const pathAttr = Array.isArray(nd.pathNodeIds) ? nd.pathNodeIds.join(",") : "";
+          const ascBadgeHtml = nd.isAsc ? ` <span class="pill pill-amber pill-xs">Asc</span>` : "";
           return `<div class="np-list-item omen-notable-card" tabindex="0" role="button" data-np-id="${omen.escHtml(String(nd.nodeId || ""))}" data-np-name="${omen.escHtml(nd.name || "")}" data-np-path="${omen.escHtml(pathAttr)}" title="Hover to preview shortest path · Click to fly to node">
             <span class="omen-notable-icon ${badgeCls === "is-pink" ? "is-violet" : badgeCls}">${emblemSvg}</span>
             <div class="omen-notable-info">
-              <div class="omen-notable-name np-name">${omen.escHtml(nd.name || `Node ${nd.nodeId}`)}</div>
+              <div class="omen-notable-name np-name">${omen.escHtml(nd.name || `Node ${nd.nodeId}`)}${ascBadgeHtml}</div>
               <div class="omen-notable-sub">${omen.escHtml(subParts.join(" · "))}</div>
             </div>
             <span class="omen-dps-badge ${badgeCls} num">${omen.escHtml(badgeTxt)}</span>
@@ -4850,16 +4260,8 @@
               const persistImportedTree = () => {
                 const nodesArr = [...omen.pobImportState.nodes];
                 const attrMap = omen.pobImportState.attributeOverrides || {};
-                if (typeof omen.persistPobImportNodes === "function" && omen.isLocalBridge) {
-                  omen.persistPobImportNodes(nodesArr, attrMap).finally(() => {
-                    omen.syncHud();
-                    omen.schedulePobResync(140);
-                  });
-                } else {
-                  omen.pobImportDirty = true;
-                  omen.syncHud();
-                  omen.schedulePobResync(220);
-                }
+                const wsMap = omen.pobImportState.passiveWeaponSets || {};
+                persistTreeEdits(nodesArr, attrMap, { passiveWeaponSets: wsMap });
               };
               if (removing) {
                 omen.pobImportState.nodes.delete(keyStr);
@@ -4930,7 +4332,8 @@
                 }
                 lastTreeDirectiveSig = "";
                 spawnRipple(hit, "#5b9ee6");
-                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview(); omen.syncHud(); omen.schedulePobResync(220);
+                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview();
+                persistTreeEdits(omen.state.freeformNodeIds, omen.state.freeformAttrOverrides);
                 const effNm = getEffectiveNodeMeta(hit).name || hit.name || `Node #${keyStr}`;
                 omen.showToast(`Removed ${effNm}${pruned > 0 ? ` (+${pruned} disconnected)` : ""} · ${omen.state.freeformNodeIds.length} pts`);
               } else {
@@ -4957,7 +4360,8 @@
                 omen.state.freeformNodeIds = [...fSet];
                 lastTreeDirectiveSig = "";
                 spawnRipple(hit, "#e8c57b");
-                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview(); omen.syncHud(); omen.schedulePobResync(220);
+                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderOverview();
+                persistTreeEdits(omen.state.freeformNodeIds, omen.state.freeformAttrOverrides);
                 const effNm = getEffectiveNodeMeta(hit).name || hit.name || `Node #${keyStr}`;
                 omen.showToast(`Allocated ${effNm}${added > 1 ? ` (+${added - 1} path node${added - 1 > 1 ? "s" : ""})` : ""} · ${omen.state.freeformNodeIds.length} pts`);
               }
@@ -4966,7 +4370,8 @@
                 const togglingOff = omen.state.ascAllocatedCount === hit.build.order;
                 omen.state.ascAllocatedCount = togglingOff ? Math.max(0, hit.build.order - 1) : hit.build.order;
                 spawnRipple(hit, togglingOff ? "#38bdf8" : "#f5b942");
-                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+                omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear();
+                persistTreeEdits();
                 omen.showToast(`Ascendancy synced to ${omen.state.ascAllocatedCount}/8`);
               } else if (hit.build.weaponSet === 0) {
                 const s = omen.getAllocatedOrderSet();
@@ -4979,7 +4384,8 @@
                   const removedCount = beforeCount - pruned.size;
                   omen.setAllocatedOrderSet(pruned);
                   spawnRipple(hit, "#38bdf8");
-                  omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+                  omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear();
+                  persistTreeEdits();
                   omen.showToast(`Removed ${effNm}${removedCount > 1 ? ` (+${removedCount - 1} disconnected)` : ""} · ${omen.state.allocatedCount} spent`);
                 } else {
                   const path = computePathToAllocateNode(hit);
@@ -4988,7 +4394,8 @@
                   }
                   omen.setAllocatedOrderSet(s);
                   spawnRipple(hit, "#f5b942");
-                  omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+                  omen.saveState(); updateTreeDirective(true); drawTree(); omen.renderGear();
+                  persistTreeEdits();
                   omen.showToast(`Allocated ${effNm}${path.length > 1 ? ` (+${path.length - 1} path nodes)` : ""} · ${omen.state.allocatedCount} spent`);
                 }
               }
@@ -5044,7 +4451,8 @@
               omen.setAllocatedOrderSet(s);
             }
           }
-          omen.saveState(); updateTreeDirective(); drawTree(); omen.renderOverview(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+          omen.saveState(); updateTreeDirective(); drawTree(); omen.renderOverview(); omen.renderGear();
+          persistTreeEdits();
         };
       }
       const allocPlusBtn = document.getElementById("allocPlusBtn");
@@ -5060,7 +4468,8 @@
               omen.setAllocatedOrderSet(s);
             }
           }
-          omen.saveState(); updateTreeDirective(); drawTree(); omen.renderOverview(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+          omen.saveState(); updateTreeDirective(); drawTree(); omen.renderOverview(); omen.renderGear();
+          persistTreeEdits();
         };
       }
       const allocResetBtn = document.getElementById("allocResetBtn");
@@ -5069,7 +4478,8 @@
           omen.confirmTwice(e.currentTarget, "Reset", () => {
             if (treeState.mode === "asc") omen.state.ascAllocatedCount = 0;
             else omen.setAllocatedOrderSet(new Set());
-            omen.saveState(); focusNextPassiveNode(true); omen.renderOverview(); omen.renderGear(); omen.syncHud(); omen.schedulePobResync(220);
+            omen.saveState(); focusNextPassiveNode(true); omen.renderOverview(); omen.renderGear();
+            persistTreeEdits();
             omen.showToast(treeState.mode === "asc" ? "Ascendancy reset to 0" : "Spent points reset to 0");
           });
         };

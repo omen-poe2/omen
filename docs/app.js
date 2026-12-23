@@ -82,9 +82,9 @@
     if (!tabs.length || !screens.length) return;
 
     const statusLines = [
-      'POB2 WORKER \u00B7 84/84 PTS \u00B7 5,009-NODE 1.0 TREE \u00B7 +53.9% ANOINT',
-      'SMART SHOPPER \u00B7 667 LISTINGS \u00B7 10 SIMULATED IN 175MS \u00B7 INSTANT BUY',
-      'POB2 LIVE \u00B7 46.4K DPS \u00B7 6,275 EHP \u00B7 OOM @ 16.2S \u00B7 1 DIV = 310 EX'
+      'POB2 WORKER \u00B7 84/84 PTS \u00B7 5,009-NODE 1.0 TREE \u00B7 WS I/II/III \u00B7 +53.9% ANOINT',
+      'EXACT-STAT TRADE 2 \u00B7 BUY VS. CRAFT \u00B7 10 SIMULATED IN 175MS \u00B7 QUICK-LIST ~B/O',
+      'POB2 LIVE \u00B7 46.4K DPS \u00B7 6,275 EHP \u00B7 SPIRIT 95/100 \u00B7 14 STARTER BUILDS'
     ];
 
     function activate(idx) {
@@ -1412,33 +1412,33 @@
     const SURFACES = [
       {
         src: 'assets/screen-passive-tree.jpg',
-        alt: 'OMEN Passive Tree with 5,009-node 1.0 atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
-        label: '01 / 06 \u00B7 PASSIVE TREE, HEATMAP & TARGET DIFF'
+        alt: 'OMEN Passive Tree with 5,009-node 1.0 atlas, Weapon Set I/II/III paths, 3-tier LOD art atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
+        label: '01 / 06 \u00B7 PASSIVE TREE, WS I/II/III & TARGET DIFF'
       },
       {
         src: 'assets/screen-overview.jpg',
-        alt: 'OMEN Live Overview Command Center with PoB2 DPS, eHP, Next 3 Moves, and Waystone readiness',
+        alt: 'OMEN Live Overview Command Center with PoB2 DPS, eHP, Spirit headroom, 14-build Starter Catalog, Stage Switcher, and Next 3 Moves',
         label: '02 / 06 \u00B7 LIVE OVERVIEW COMMAND CENTER'
       },
       {
         src: 'assets/screen-shopper.jpg',
-        alt: 'OMEN Smart Item Shopper simulating live Trade 2 instant-buyout listings in 175ms',
-        label: '03 / 06 \u00B7 SMART ITEM SHOPPER (TRADE 2)'
+        alt: 'OMEN Exact-Stat Trade 2 Price Check and Smart Item Shopper simulating live instant-buyout listings in 175ms with Quick-List ~b/o',
+        label: '03 / 06 \u00B7 EXACT-STAT TRADE 2 & SMART SHOPPER'
       },
       {
         src: 'assets/screen-skills.jpg',
-        alt: 'OMEN Skills, Links and Target Build Gem Diff Glass G-Menu surface',
+        alt: 'OMEN Skills, Links and Target Build Gem Diff Glass G-Menu surface with accurate PoE 2 1.0 Spirit reservation math',
         label: '04 / 06 \u00B7 SKILLS, LINKS & TARGET GEM DIFF'
       },
       {
         src: 'assets/screen-gear.jpg',
-        alt: 'OMEN Equipment Paperdoll and PoB2 Craft Lab with Whittling Brick Warning and EV Leaderboard',
-        label: '05 / 06 \u00B7 GEAR PAPERDOLL & CRAFT LAB'
+        alt: 'OMEN Equipment Paperdoll, Buy vs. Craft Advisor, and PoB2 Craft Lab with dynamic Ring affix limits and EV Leaderboard',
+        label: '05 / 06 \u00B7 GEAR PAPERDOLL, CRAFT LAB & BUY VS. CRAFT'
       },
       {
         src: 'assets/screen-waystones.jpg',
-        alt: 'OMEN Auto-PoB2 Waystone Danger Profile, 50-char Stash Regex Builder, and Chat Macros',
-        label: '06 / 06 \u00B7 WAYSTONE REGEX & CHAT MACROS'
+        alt: 'OMEN Tools Drawer featuring 60-map Batch Waystone and Tablet Scanner, bricked-only 50-char Stash Regex, Economy, ROI, and Chat Macros',
+        label: '06 / 06 \u00B7 TOOLS DRAWER: BATCH WAYSTONES & MACROS'
       }
     ];
 
@@ -1506,22 +1506,22 @@
     const sourceCmd = document.getElementById('source-cmd');
     const copyShaBtn = document.getElementById('copy-sha-btn');
 
-    const FULL_SHA = '7eb11bf7b3c3bc94d42b0581b29456a4bc5fde6cda300967cc109e6169f7829d';
-    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v8.4.0/Omen_8.4.0_x64-setup.exe';
+    const FULL_SHA = '35d3f7941041a306d499cd38af17b114657b6a90fd35fdf8e147a3e99ed82e4a';
+    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v8.5.0/Omen_8.5.0_x64-setup.exe';
 
     if (dlBtn && dlLabel && dlFeedback) {
       dlBtn.addEventListener('click', () => {
         if (dlBtn.disabled) return;
         dlBtn.disabled = true;
-        dlLabel.textContent = 'Starting v8.4.0 download...';
+        dlLabel.textContent = 'Starting v8.5.0 download...';
 
         window.setTimeout(() => {
           dlBtn.disabled = false;
-          dlLabel.textContent = 'Download Omen_8.4.0_x64-setup.exe';
+          dlLabel.textContent = 'Download Omen_8.5.0_x64-setup.exe';
           dlFeedback.hidden = false;
           dlFeedback.innerHTML =
-            'Windows x64 installer with Ed25519 auto-updates (<code>Omen_8.4.0_x64-setup.exe</code> &middot; 11.4 MB). ' +
-            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v8.4.0 &#8599;</a> &middot; ' +
+            'Windows x64 installer with Ed25519 auto-updates (<code>Omen_8.5.0_x64-setup.exe</code> &middot; 11.5 MB). ' +
+            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v8.5.0 &#8599;</a> &middot; ' +
             '<a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer">All Assets &amp; Portable ZIP &#8599;</a>.';
           window.open(RELEASE_EXE_URL, '_blank', 'noopener,noreferrer');
         }, prefersReducedMotion ? 40 : 220);

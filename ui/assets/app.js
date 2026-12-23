@@ -36,13 +36,14 @@
   let state = {
     level: 1, checked: {}, checkedUpgrades: {}, upgradeFilter: "due", activeTab: "overview", actFilter: "AUTO", hideDone: false,
     tradeBudget: "15ex", advisorView: "slots", advisorShowAllSlots: false, inspectorTab: "compare",
-    buildProfile: "freeform", coopArchetype: "minion_witch", onboardingDismissed: false,
+    buildProfile: "freeform", coopArchetype: "minion_witch", onboardingDismissed: false, onboardingClass: "",
     charName: "", currentZone: "", currentAreaLevel: null, zoneDeaths: 0,
     allocatedCount: 0, allocatedOrders: null, ascAllocatedCount: 0, freeformNodeIds: [], freeformAttrOverrides: {},
     equippedXbow: null, equippedGear: {}, lastEvaluated: null,
     zoneEnteredAt: Date.now(), townSeconds: 0, combatSeconds: 0, recentRuns: []
   };
   if (rawSaved && typeof rawSaved === "object") state = { ...state, ...rawSaved };
+  if (typeof state.onboardingClass !== "string") state.onboardingClass = "";
   if (!Array.isArray(state.freeformNodeIds)) state.freeformNodeIds = [];
   state.freeformNodeIds = [...new Set(state.freeformNodeIds.map(String).filter(Boolean))];
   if (!state.freeformAttrOverrides || typeof state.freeformAttrOverrides !== "object" || Array.isArray(state.freeformAttrOverrides)) {
@@ -283,6 +284,7 @@
     getActiveGuideAscName: { get: () => getActiveGuideAscName },
     getActiveGuideStartKey: { get: () => getActiveGuideStartKey },
     isPobImportMatchingActiveGuide: { get: () => isPobImportMatchingActiveGuide },
+    hasLoadedCharacter: { get: () => hasLoadedCharacter },
     getActiveClassLabel: { get: () => getActiveClassLabel },
     getFreeformNodeSet: { get: () => getFreeformNodeSet },
     normalizeAttrOverrideName: { get: () => normalizeAttrOverrideName },
@@ -1436,15 +1438,82 @@
     }
   }
 
-  async function persistPobImportNodes(nodesArr, attrOverrides = null) {
-    if (!isLocalBridge || !Array.isArray(nodesArr)) return null;
+  function getAllocatedNodeIdsForServer() {
+    if (pobImportState && pobImportState.nodes) {
+      return [...pobImportState.nodes];
+    }
+    if (!hasActiveTreeGuide()) {
+      return [...(state.freeformNodeIds || [])];
+    }
+    const allocatedNodeIds = [];
+    const allocSet = getAllocatedOrderSet();
+    if (treeState.mainNodes && treeState.mainNodes.length) {
+      const useKeys = isCustomGuidePackActive();
+      for (const n of treeState.mainNodes) {
+        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order)) {
+          if (useKeys && n.key) allocatedNodeIds.push(String(n.key));
+          else if (n.id) allocatedNodeIds.push(String(n.id));
+          else if (n.key) allocatedNodeIds.push(String(n.key));
+        }
+      }
+      if (useKeys && (state.ascAllocatedCount || 0) > 0) {
+        const ascNodesNow = treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || [];
+        for (const n of ascNodesNow) {
+          if (n.build && n.build.isAsc && n.build.order <= (state.ascAllocatedCount || 0) && n.key) {
+            allocatedNodeIds.push(String(n.key));
+          }
+        }
+      }
+    }
+    return allocatedNodeIds;
+  }
+
+  async function persistPobImportNodes(nodesOrOpts, attrOverrides = null, extraOpts = null) {
+    if (!isLocalBridge) return null;
+    let nodesArr = null;
+    let attrRaw = attrOverrides;
+    let wsRaw = null;
+    let ascCount = undefined;
+    if (nodesOrOpts && !Array.isArray(nodesOrOpts) && typeof nodesOrOpts === "object") {
+      nodesArr = Array.isArray(nodesOrOpts.nodes) ? nodesOrOpts.nodes : getAllocatedNodeIdsForServer();
+      attrRaw = nodesOrOpts.attributeOverrides !== undefined ? nodesOrOpts.attributeOverrides : nodesOrOpts.attrOverrides;
+      wsRaw = nodesOrOpts.passiveWeaponSets !== undefined ? nodesOrOpts.passiveWeaponSets : nodesOrOpts.weaponSets;
+      if (nodesOrOpts.ascAllocatedCount != null && Number.isFinite(Number(nodesOrOpts.ascAllocatedCount))) {
+        ascCount = Math.max(0, Math.min(8, Math.round(Number(nodesOrOpts.ascAllocatedCount))));
+      }
+    } else if (Array.isArray(nodesOrOpts)) {
+      nodesArr = nodesOrOpts;
+      if (extraOpts && typeof extraOpts === "object") {
+        wsRaw = extraOpts.passiveWeaponSets !== undefined ? extraOpts.passiveWeaponSets : extraOpts.weaponSets;
+        if (extraOpts.ascAllocatedCount != null && Number.isFinite(Number(extraOpts.ascAllocatedCount))) {
+          ascCount = Math.max(0, Math.min(8, Math.round(Number(extraOpts.ascAllocatedCount))));
+        }
+      }
+    } else {
+      nodesArr = getAllocatedNodeIdsForServer();
+      if (pobImportState) {
+        attrRaw = pobImportState.attributeOverrides || null;
+        wsRaw = pobImportState.passiveWeaponSets || null;
+      } else if (!hasActiveTreeGuide()) {
+        attrRaw = state.freeformAttrOverrides || null;
+      } else {
+        ascCount = Math.max(0, Math.min(8, Math.round(Number(state.ascAllocatedCount || 0))));
+      }
+    }
+    if (!Array.isArray(nodesArr)) return null;
     const cleanNodes = [...new Set(nodesArr.map(String).filter(Boolean))];
-    const cleanAttr = (attrOverrides && typeof attrOverrides === "object")
-      ? cleanAttrOverrideMap(attrOverrides)
-      : undefined;
-    const payload = cleanAttr
-      ? { nodes: cleanNodes, attributeOverrides: cleanAttr }
-      : { nodes: cleanNodes };
+    const payload = { nodes: cleanNodes };
+    if (attrRaw && typeof attrRaw === "object") {
+      payload.attributeOverrides = cleanAttrOverrideMap(attrRaw);
+    }
+    if (wsRaw && typeof wsRaw === "object") {
+      payload.passiveWeaponSets = cleanWeaponSetMap(wsRaw);
+    }
+    if (ascCount !== undefined) {
+      payload.ascAllocatedCount = ascCount;
+    } else if (!pobImportState) {
+      payload.ascAllocatedCount = Math.max(0, Math.min(8, Math.round(Number(state.ascAllocatedCount || 0))));
+    }
     try {
       const res = await (await apiFetch("/api/pob-import/nodes", {
         method: "POST",
@@ -1456,21 +1525,29 @@
           advanceServerStateRev(res.stateRev);
           lastHudPostBody = "";
         }
-        const srvImp = (res.pobImport && typeof res.pobImport === "object")
-          ? res.pobImport
-          : (liveServerState && liveServerState.pobImport && typeof liveServerState.pobImport === "object"
-            ? {
-              ...liveServerState.pobImport,
-              nodes: cleanNodes,
-              attributeOverrides: cleanAttr || liveServerState.pobImport.attributeOverrides || {}
+        if (liveServerState && typeof liveServerState === "object") {
+          if (liveServerState.character && typeof liveServerState.character === "object") {
+            liveServerState.character.allocatedNodeIds = cleanNodes;
+            liveServerState.character.allocatedCount = cleanNodes.length;
+            if (payload.ascAllocatedCount !== undefined) {
+              liveServerState.character.ascAllocatedCount = payload.ascAllocatedCount;
             }
-            : null);
-        if (srvImp) {
-          if (liveServerState && typeof liveServerState === "object") {
-            liveServerState.pobImport = srvImp;
           }
-          lastAppliedPobImportHash = computePobImportHash(srvImp);
-          lastAppliedPobImportIdentity = computePobImportIdentity(srvImp, true);
+          const srvImp = (res.pobImport && typeof res.pobImport === "object")
+            ? res.pobImport
+            : (liveServerState.pobImport && typeof liveServerState.pobImport === "object"
+              ? {
+                ...liveServerState.pobImport,
+                nodes: cleanNodes,
+                attributeOverrides: payload.attributeOverrides || liveServerState.pobImport.attributeOverrides || {},
+                passiveWeaponSets: payload.passiveWeaponSets || liveServerState.pobImport.passiveWeaponSets || {}
+              }
+              : null);
+          if (srvImp) {
+            liveServerState.pobImport = srvImp;
+            lastAppliedPobImportHash = computePobImportHash(srvImp);
+            lastAppliedPobImportIdentity = computePobImportIdentity(srvImp, true);
+          }
         }
         pobImportDirty = false;
       }
@@ -1721,13 +1798,25 @@
   function isPobImportArcGuide() {
     return isPobImportMatchingActiveGuide();
   }
+  function hasLoadedCharacter() {
+    if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) return true;
+    if (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0) return true;
+    if (liveServerState && liveServerState.character && String(liveServerState.character.class || "").trim().length > 0) return true;
+    if (Object.keys(getEffectiveGearMap() || {}).length > 0) return true;
+    if (skillsTabMod && skillsTabMod.isPobSkillsCustomActive()) return true;
+    if (Boolean(activeGuidePack) || state.buildProfile === "arc_v2") return true;
+    return false;
+  }
   function getActiveClassLabel() {
+    const hasChar = hasLoadedCharacter();
     return String(
       (pobImportState && (pobImportState.ascendClassName || pobImportState.className)) ||
-      (pobSheet && (pobSheet.ascendancyName || pobSheet.className)) ||
+      (hasChar && pobSheet && (pobSheet.ascendancyName || pobSheet.className)) ||
       (activeGuidePack && activeGuidePack.class && (activeGuidePack.class.ascendancy || activeGuidePack.class.baseClass)) ||
       (liveServerState && liveServerState.character && liveServerState.character.class) ||
-      (state.buildProfile === "arc_v2" ? "Gemling Legionnaire" : "All Classes")
+      (state.buildProfile === "arc_v2" ? "Gemling Legionnaire" : "") ||
+      String(state.onboardingClass || "").trim() ||
+      "All Classes"
     );
   }
   function getBossDpsInfo(sheet) {
@@ -1784,7 +1873,7 @@
     const cls = getActiveClassLabel().toLowerCase();
     const w1 = getEffectiveGearSlot("Weapon");
     const wCls = (w1 && w1.itemClass ? w1.itemClass : "").toLowerCase();
-    const isMinionPob = Boolean(pobSheet && pobSheet.metrics && pobSheet.metrics.isMinionDps);
+    const isMinionPob = Boolean(hasLoadedCharacter() && pobSheet && pobSheet.metrics && pobSheet.metrics.isMinionDps);
     const holdingCasterWeapon = /wand|focus|foci|\bstaff|\bstaves/.test(wCls) && !/quarterstaff|warstaff/.test(wCls);
     if (isArcMercBuild() || /crossbow/.test(wCls) || /mercenary|gemling|witchhunter|tactician/.test(cls)) return "crossbow";
     // Minion / Sceptre (don't misclassify Blood Mage / Lich / Abyssal Lich wand/staff casters as Minion!)
@@ -2821,6 +2910,9 @@
       el.textContent = `${cls} · ${activeGuidePack.name}`;
     } else if (pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0) {
       el.textContent = `${cls} · Imported`;
+    } else if (!hasLoadedCharacter()) {
+      const onbCls = String(state.onboardingClass || "").trim();
+      el.textContent = onbCls ? `${onbCls} · Freeform` : "Freeform · All Classes";
     } else {
       el.textContent = cls;
     }
@@ -2919,11 +3011,9 @@
     if (!btn || !lbl) return;
     const logOk = !!(isLocalBridge && liveStatusInfo && liveStatusInfo.clientLogFound);
     const pobOk = !!(pobEngineStatus && pobEngineStatus.ready);
-    const gearCnt = Object.keys(getEffectiveGearMap()).length;
-    const hasImp = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
-    const hasChar = hasImp || gearCnt > 0 || skillsTabMod.isPobSkillsCustomActive() || (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0);
+    const hasChar = hasLoadedCharacter() || (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0);
 
-    const syncedLvl = Number((pobImportState && pobImportState.level) || (pobSheet && pobSheet.level) || 0);
+    const syncedLvl = hasChar ? Number((pobImportState && pobImportState.level) || (pobSheet && pobSheet.level) || 0) : 0;
     const liveLvl = Number(state.level || 0);
     const levelDiff = (syncedLvl > 0 && liveLvl > syncedLvl + 2) ? (liveLvl - syncedLvl) : 0;
 
@@ -2957,14 +3047,16 @@
 
     // Section 1: My Character Live Summary Card
     const gearCnt = Object.keys(getEffectiveGearMap()).length;
-    const _skillsDraftNow = skillsTabMod.getPobSkillsDraft();
-    const skillCnt = Array.isArray(_skillsDraftNow) ? _skillsDraftNow.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0);
     const hasImp = !!(pobImportState && pobImportState.nodes && pobImportState.nodes.size > 0);
     const passiveCnt = hasImp
       ? pobImportState.nodes.size
       : (hasActiveTreeGuide() ? getAllocatedCount() : (state.freeformNodeIds || []).length);
-    const effLvl = Number((pobSheet && pobSheet.level) || (pobImportState && pobImportState.level) || state.level || 1);
-    const hasChar = hasImp || gearCnt > 0 || skillCnt > 0 || passiveCnt > 0;
+    const hasChar = hasLoadedCharacter() || (Array.isArray(state.freeformNodeIds) && state.freeformNodeIds.length > 0);
+    const _skillsDraftNow = skillsTabMod.getPobSkillsDraft();
+    const skillCnt = hasChar
+      ? (Array.isArray(_skillsDraftNow) ? _skillsDraftNow.length : ((pobSheet && Array.isArray(pobSheet.skills)) ? pobSheet.skills.length : 0))
+      : 0;
+    const effLvl = Number((hasChar && pobSheet && pobSheet.level) || (pobImportState && pobImportState.level) || state.level || 1);
     const charCard = document.getElementById("syncMyCharSummary");
     if (charCard) {
       charCard.classList.toggle("is-loaded", hasChar);
@@ -4025,35 +4117,11 @@
     const primary = getPrimaryZoneAlert();
     const hasItem = state.lastEvaluated && Date.now() < lastItemAlertUntil;
     const gSum = computeGearSummary();
-    const compactGear = {};
-    for (const k of Object.keys(state.equippedGear || {})) {
-      if (state.equippedGear[k]) compactGear[k] = compactItemForState(state.equippedGear[k]);
-    }
-    const allocSet = getAllocatedOrderSet();
-    let allocatedNodeIds = [];
     let effectiveAllocCount = getAllocatedCount();
     if (pobImportState && pobImportState.nodes) {
-      allocatedNodeIds = [...pobImportState.nodes];
       effectiveAllocCount = pobImportState.nodes.size;
     } else if (!hasActiveTreeGuide()) {
-      allocatedNodeIds = [...(state.freeformNodeIds || [])];
-      effectiveAllocCount = allocatedNodeIds.length;
-    } else if (treeState.mainNodes && treeState.mainNodes.length) {
-      const useKeys = isCustomGuidePackActive();
-      for (const n of treeState.mainNodes) {
-        if (n.build && !n.build.isAsc && n.build.weaponSet === 0 && allocSet.has(n.build.order)) {
-          if (useKeys && n.key) allocatedNodeIds.push(String(n.key));
-          else if (n.id) allocatedNodeIds.push(n.id);
-        }
-      }
-      if (useKeys && (state.ascAllocatedCount || 0) > 0) {
-        const ascNodesNow = treeState.ascNodesByName[resolveAscBucketName(getActiveGuideAscName() || getEffectiveSelectedAscName())] || [];
-        for (const n of ascNodesNow) {
-          if (n.build && n.build.isAsc && n.build.order <= (state.ascAllocatedCount || 0) && n.key) {
-            allocatedNodeIds.push(String(n.key));
-          }
-        }
-      }
+      effectiveAllocCount = (state.freeformNodeIds || []).length;
     }
     const bodyStr = JSON.stringify({
       zone: state.currentZone || `Lvl ${state.level}`,
@@ -4072,22 +4140,15 @@
       stepPct: treeTabMod.getHudDirectiveSnapshot().latestStepPct,
       stepLabel: treeTabMod.getHudDirectiveSnapshot().latestStepLabel,
       allocatedCount: effectiveAllocCount,
-      allocatedNodeIds,
-      pobImportNodes: (pobImportDirty && pobImportState && pobImportState.nodes) ? [...pobImportState.nodes] : undefined,
       ascAllocatedCount: state.ascAllocatedCount || 0,
       charName: state.charName || "",
       areaLevel: state.currentAreaLevel,
       zoneDeaths: state.zoneDeaths || 0,
-      checkedBonuses: Object.keys(state.checked || {}).filter(k => state.checked[k]),
-      equippedXbow: compactItemForState(state.equippedGear.Weapon || state.equippedXbow),
-      equippedGear: compactGear,
       baseStateRev: lastServerStateRev >= 0 ? lastServerStateRev : undefined,
       gearSummary: gSum,
       lastEvaluatedItem: compactItemForState(state.lastEvaluated)
     });
     if (bodyStr === lastHudPostBody) return;
-    const sentPobDirty = pobImportDirty;
-    const sentNodesSnap = (sentPobDirty && pobImportState && pobImportState.nodes) ? [...pobImportState.nodes].join(",") : "";
     lastHudPostBody = bodyStr;
     apiFetch("/api/hud", {
       method: "POST",
@@ -4095,10 +4156,6 @@
       body: bodyStr
     }).then(r => r.json()).then(res => {
       if (res && res.ok && !res.staleRejected) {
-        if (sentPobDirty) {
-          const curSnap = (pobImportState && pobImportState.nodes) ? [...pobImportState.nodes].join(",") : "";
-          if (curSnap === sentNodesSnap) pobImportDirty = false;
-        }
         if (typeof res.stateRev === "number") advanceServerStateRev(res.stateRev);
       } else if (res && res.staleRejected) {
         lastHudPostBody = "";
@@ -4167,16 +4224,25 @@
 
   function mergeServerAutoBonuses(stObj) {
     if (!stObj || !Array.isArray(stObj.autoCheckedBonuses)) return false;
-    let added = false;
-    for (const bid of stObj.autoCheckedBonuses) {
-      if (!bid) continue;
-      autoCheckedSet.add(bid);
-      if (!state.checked[bid]) {
-        state.checked[bid] = true;
-        added = true;
+    const incomingSet = new Set(stObj.autoCheckedBonuses.filter(Boolean));
+    let changed = false;
+    for (const existing of Array.from(autoCheckedSet)) {
+      if (!incomingSet.has(existing)) {
+        autoCheckedSet.delete(existing);
+        changed = true;
       }
     }
-    return added;
+    for (const bid of incomingSet) {
+      if (!autoCheckedSet.has(bid)) {
+        autoCheckedSet.add(bid);
+        changed = true;
+      }
+      if (!state.checked[bid]) {
+        state.checked[bid] = true;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   function processLogChunk(text, isBackfill = false) {
@@ -4430,10 +4496,27 @@
               openCraftLabFromHandoff(act.rawText || act.raw || null, act.slotName || null, Number(act.ts || 0));
             } else if (act.action === "mark_zone_done") {
               const zl = (state.currentZone || "").toLowerCase();
+              const addedIds = [];
               for (const a2 of ACTS) for (const it of a2.items) {
-                if (!state.checked[it.id] && (it.matchZones || []).some(mz => zoneMatches(zl, mz))) state.checked[it.id] = true;
+                if (!state.checked[it.id] && (it.matchZones || []).some(mz => zoneMatches(zl, mz))) {
+                  state.checked[it.id] = true;
+                  addedIds.push(it.id);
+                }
               }
-              saveState(); renderAll(); syncHud();
+              saveState(); renderAll();
+              if (addedIds.length > 0 && isLocalBridge) {
+                apiFetch("/api/bonuses", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ add: addedIds })
+                }).then(r => r.json()).then(res => {
+                  if (res && res.ok && typeof res.stateRev === "number") {
+                    advanceServerStateRev(res.stateRev);
+                    lastHudPostBody = "";
+                  }
+                }).catch(() => {});
+              }
+              syncHud();
             }
           }
         } catch (_) {}
@@ -4687,7 +4770,7 @@
   const syncQuickSetupBtn = document.getElementById("syncQuickSetupBtn");
   if (syncQuickSetupBtn) syncQuickSetupBtn.onclick = () => reopenOnboardingWizard();
   const syncBrowseStartersBtn = document.getElementById("syncBrowseStartersBtn");
-  if (syncBrowseStartersBtn) syncBrowseStartersBtn.onclick = () => openStarterBrowser({ className: getActiveClassLabel() });
+  if (syncBrowseStartersBtn) syncBrowseStartersBtn.onclick = () => openStarterBrowser({ className: hasLoadedCharacter() ? getActiveClassLabel() : (state.onboardingClass || "All") });
 
   const syncPickLogBtn = document.getElementById("syncPickClientLogBtn");
   if (syncPickLogBtn) syncPickLogBtn.onclick = () => pickClientLogFlow();

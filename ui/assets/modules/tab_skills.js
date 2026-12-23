@@ -1853,7 +1853,13 @@
         <div class="poe2-g-rows">
           ${(() => {
             if (!groups.length) {
-              return `<div class="subbox muted" style="text-align:center;font-size:12px;">0 real skills added yet — search &amp; pick a Skill Gem above, or press <b>Ctrl+C</b> on a Skill Gem in PoE 2!</div>`;
+              return `<div class="subbox muted" style="text-align:center;font-size:12px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;gap:10px;">
+                <div>0 real skills added yet — search &amp; pick a Skill Gem above, press <b>Ctrl+C</b> on a Skill Gem in PoE 2, or load a build:</div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;">
+                  <button id="skillsEmptyImportBtn" type="button" class="btn btn-sm btn-brass">Import Build</button>
+                  <button id="skillsEmptyStartersBtn" type="button" class="btn btn-sm btn-gold-cta">Browse 10-Class Starters</button>
+                </div>
+              </div>`;
             }
             const rowHtmlArr = groups.map((grp, gi) => {
               const allGems = Array.isArray(grp.gems) ? grp.gems : [];
@@ -2103,6 +2109,17 @@
       `;
 
       const cleanDraftForSave = () => sanitizeSkillDraftForSave(pobSkillsDraft);
+
+      const emptyImpBtn = document.getElementById("skillsEmptyImportBtn");
+      if (emptyImpBtn) emptyImpBtn.onclick = () => ctx.openSyncCenter(true, true);
+      const emptyStartersBtn = document.getElementById("skillsEmptyStartersBtn");
+      if (emptyStartersBtn) {
+        emptyStartersBtn.onclick = () => ctx.openStarterBrowser({
+          className: ctx.hasLoadedCharacter()
+            ? ctx.getActiveClassLabel()
+            : ((ctx.state && ctx.state.onboardingClass) || "All")
+        });
+      }
 
       const applyDraftNow = (toastMsg) => {
         const cleaned = cleanDraftForSave();
@@ -3011,10 +3028,11 @@
       const showPlaybook = arcMerc || (customGuide && hasPackPlaybookSteps);
 
       if (!hasGuidePlaybook) {
+        const hasChar = ctx.hasLoadedCharacter();
         const clsLbl = ctx.getActiveClassLabel();
         const hasTgt = ctx.hasCustomTargetBuild();
         if (refBar) {
-          if (hasTgt) {
+          if (hasTgt || !hasChar) {
             refBar.style.display = "none";
           } else {
             refBar.style.display = "block";

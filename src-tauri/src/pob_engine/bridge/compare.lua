@@ -3037,8 +3037,6 @@ local function make_unidentified_compare_result(b, rawText, reqSlot, t0)
     }
     return {
         parsedItem = parsedInfo,
-        verdict = "UNIDENTIFIED",
-        warnings = { warnMsg },
         bestSlot = targetSlot,
         best = unidDelta,
         fairCompare = nil,

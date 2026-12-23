@@ -139,6 +139,7 @@ pub struct PobSkillGroupInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobCombatConfig {
     /// Act elemental resistance penalty: `0` (Act 1) .. `-60` (Endgame).
     #[serde(default)]
@@ -281,6 +282,7 @@ pub struct PobCharacterInput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobOutputMetrics {
     pub total_dps: f64,
     pub combined_dps: f64,
@@ -365,7 +367,8 @@ pub struct PobOutputMetrics {
     #[serde(default)]
     pub mana_sustain_net: f64,
 
-    /// Strict Spirit reservation including support `manaMultiplier` (e.g. Surprise Attack 1.10x, Charge Profusion 1.20x).
+    /// Strict Spirit reservation including true Spirit reservation multiplier supports
+    /// (e.g. Heightened Curse 1.40x, Hulking Minions 1.30x, Dialla's Desire 0.90x).
     #[serde(default)]
     pub spirit_reserved_strict: i64,
     /// Strict unreserved Spirit (`spirit - spiritReservedStrict`).
@@ -404,6 +407,7 @@ pub struct PobOutputMetrics {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobEquippedSlotSummary {
     pub name: String,
     pub base_name: String,
@@ -431,6 +435,7 @@ pub struct PobEquippedSlotSummary {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobCharacterSheet {
     pub class_name: String,
     pub ascendancy_name: String,
@@ -479,6 +484,7 @@ pub struct PobItemCompareRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobParsedModLine {
     pub line: String,
     pub category: String,
@@ -496,6 +502,7 @@ pub struct PobParsedModLine {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobParsedItemRequirements {
     #[serde(default)]
     pub level: u32,
@@ -509,6 +516,7 @@ pub struct PobParsedItemRequirements {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobParsedWeaponInfo {
     pub total_dps: f64,
     pub phys_dps: f64,
@@ -520,6 +528,7 @@ pub struct PobParsedWeaponInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobParsedArmourInfo {
     pub armour: i64,
     pub evasion: i64,
@@ -531,6 +540,7 @@ pub struct PobParsedArmourInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobParsedItemInfo {
     pub name: String,
     pub title: String,
@@ -575,6 +585,7 @@ pub struct PobParsedItemInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobSlotDelta {
     pub slot_name: String,
     pub equipped_name: String,
@@ -646,6 +657,7 @@ pub type PobItemSwapDelta = PobSlotDelta;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobFairSocketCompare {
     pub slot_name: String,
     pub simulated_sockets: u32,
@@ -669,6 +681,7 @@ pub type PobFairCompareResult = PobFairSocketCompare;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobItemCompareResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -704,6 +717,7 @@ pub struct PobImportRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobImportedGem {
     pub name: String,
     pub level: u32,
@@ -735,6 +749,7 @@ pub struct PobImportedGem {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobImportedSkillGroup {
     pub index: u32,
     pub label: String,
@@ -753,6 +768,7 @@ pub struct PobImportedSkillGroup {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobImportResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -792,6 +808,7 @@ pub struct PobImportResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTargetItemSummary {
     pub slot_name: String,
     #[serde(default)]
@@ -814,6 +831,7 @@ pub struct PobTargetItemSummary {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTargetSpecStage {
     pub index: u32,
     #[serde(default)]
@@ -832,6 +850,7 @@ pub struct PobTargetSpecStage {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTargetSkillSetStage {
     #[serde(default, deserialize_with = "deserialize_string_or_u64")]
     pub id: String,
@@ -843,6 +862,7 @@ pub struct PobTargetSkillSetStage {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTargetItemSetStage {
     #[serde(default, deserialize_with = "deserialize_string_or_u64")]
     pub id: String,
@@ -856,6 +876,7 @@ pub struct PobTargetItemSetStage {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobInspectTreeResult {
     #[serde(default)]
     pub ok: bool,
@@ -909,6 +930,7 @@ pub struct PobInspectTreeResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobExportResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -936,6 +958,7 @@ fn default_weight_mode() -> String {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobStatWeight {
     pub stat_id: String,
     pub text: String,
@@ -949,6 +972,7 @@ pub struct PobStatWeight {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobSlotWeightsResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -995,6 +1019,7 @@ pub struct PobUniqueAdvisorRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobUniqueRecommendation {
     pub name: String,
     pub base_name: String,
@@ -1025,6 +1050,7 @@ pub struct PobUniqueRecommendation {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobUniqueAdvisorResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -1053,6 +1079,7 @@ pub struct PobRuneAdvisorRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobRuneRecommendation {
     pub slot_name: String,
     pub equipped_name: String,
@@ -1085,6 +1112,7 @@ pub struct PobRuneRecommendation {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobRuneAdvisorResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -1111,6 +1139,7 @@ pub struct PobAnointRankRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobAnointRecommendation {
     pub node_id: u32,
     pub name: String,
@@ -1138,6 +1167,7 @@ pub struct PobAnointRecommendation {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobAnointRankResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -1172,6 +1202,7 @@ pub struct PobNodePowerRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobNodePowerEntry {
     pub node_id: u32,
     #[serde(default)]
@@ -1199,6 +1230,7 @@ pub struct PobNodePowerEntry {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobRefundCandidate {
     pub node_id: u32,
     #[serde(default)]
@@ -1217,10 +1249,13 @@ pub struct PobRefundCandidate {
     pub loss_per_point: f64,
     #[serde(default)]
     pub removed_node_ids: Vec<u32>,
+    #[serde(default)]
+    pub is_asc: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobNodePowerResult {
     #[serde(default)]
     pub error: Option<String>,
@@ -1242,6 +1277,7 @@ pub struct PobNodePowerResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeAscendancyInfo {
     pub id: String,
     pub name: String,
@@ -1255,6 +1291,7 @@ pub struct PobTreeAscendancyInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeClassInfo {
     pub name: String,
     #[serde(default)]
@@ -1267,6 +1304,7 @@ pub struct PobTreeClassInfo {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeSwitchOption {
     #[serde(default)]
     pub name: String,
@@ -1278,6 +1316,7 @@ pub struct PobTreeSwitchOption {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeNode {
     pub key: String,
     #[serde(default)]
@@ -1308,6 +1347,7 @@ pub struct PobTreeNode {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeEdge {
     pub a: String,
     pub b: String,
@@ -1319,6 +1359,7 @@ pub struct PobTreeEdge {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeGroup {
     pub id: String,
     pub x: f64,
@@ -1335,6 +1376,7 @@ pub struct PobTreeGroup {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeAtlas {
     #[serde(default)]
     pub ok: bool,
@@ -1422,6 +1464,7 @@ pub struct PobBatchCompareRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobBatchItemEval {
     pub id: String,
     #[serde(default)]
@@ -1442,6 +1485,7 @@ pub struct PobBatchItemEval {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobBatchCompareResult {
     #[serde(default)]
     pub ok: bool,
@@ -1463,6 +1507,7 @@ fn default_one_f64() -> f64 {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobGemCatalogEntry {
     pub name: String,
     #[serde(default)]
@@ -1489,6 +1534,7 @@ pub struct PobGemCatalogEntry {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobGemCatalog {
     #[serde(default)]
     pub ok: bool,
@@ -1527,6 +1573,7 @@ pub struct PobCraftPreviewRequest {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobCraftPreviewResult {
     #[serde(default)]
     pub ok: bool,
@@ -1558,6 +1605,7 @@ pub struct PobCraftPreviewResult {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftExistingMod {
     #[serde(default)]
     pub kind: String,
@@ -1591,6 +1639,7 @@ pub struct CraftExistingMod {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftWhittlingTarget {
     #[serde(default)]
     pub mod_id: String,
@@ -1620,6 +1669,7 @@ pub struct CraftWhittlingTarget {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftIlvlBreakpoint {
     #[serde(default)]
     pub level: u32,
@@ -1639,6 +1689,7 @@ pub struct CraftIlvlBreakpoint {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftModTier {
     #[serde(default)]
     pub mod_id: String,
@@ -1672,6 +1723,7 @@ pub struct CraftModTier {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftModGroup {
     #[serde(default)]
     pub group: String,
@@ -1721,6 +1773,7 @@ pub struct CraftModGroup {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftActionTopHit {
     #[serde(default)]
     pub group: String,
@@ -1744,6 +1797,7 @@ pub struct CraftActionTopHit {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct CraftActionEv {
     #[serde(default)]
     pub id: String,
@@ -1789,6 +1843,7 @@ pub struct CraftActionEv {
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobCraftAnalysisResult {
     #[serde(default)]
     pub ok: bool,

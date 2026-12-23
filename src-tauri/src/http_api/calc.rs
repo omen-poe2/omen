@@ -855,6 +855,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
             a.pool_size == 1
                 || a.category.eq_ignore_ascii_case("essence")
                 || a.category.eq_ignore_ascii_case("emotion")
+                || a.id.starts_with("essence_")
+                || a.id.starts_with("emotion_")
         })
         .unwrap_or(false);
     let expected_attempts = if best_action.is_none() {
@@ -991,118 +993,101 @@ pub(super) fn compute_buy_vs_craft_verdict(
             "Item cannot be crafted — compare or buy on Trade 2".to_string(),
             format!("Locked ({}).{} Use Trade 2 to compare or buy a direct upgrade.", lock_txt, market_note),
         )
-    } else if let Some(buy_comp) = clean_upgrade.as_ref().filter(|u| {
-        (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > u.cost_ex * 1.20)
-            || (single_step_cost_ex > 0.0 && u.score_per_ex > best_ev_per_ex.max(0.0) * 1.35)
-            || (ev_score <= 0.0 && u.score_per_ex > 0.0)
-            || hit_chance_pct < 8.0
-    }) {
-        let conf = if (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > buy_comp.cost_ex * 1.50)
-            || hit_chance_pct < 8.0
+    } else if let Some(buy_comp) = clean_upgrade.as_ref() {
+        if (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > buy_comp.cost_ex * 1.20)
+            || (single_step_cost_ex > 0.0 && buy_comp.score_per_ex > best_ev_per_ex.max(0.0) * 1.35)
+            || (ev_score <= 0.0 && buy_comp.score_per_ex > 0.0)
+            || (!is_deterministic_action && hit_chance_pct < 8.0)
         {
-            "high"
-        } else {
-            "medium"
-        };
-        let headline = format!(
-            "Cheaper to buy a stronger upgrade (~{:.0} Ex) than craft (~{:.0} Ex expected)",
-            buy_comp.cost_ex, expected_hit_cost_ex
-        );
-        let rationale = format!(
-            "{} offers {:+.1}% DPS / {:+.1}% eHP for ~{:.0} Ex ({:.2} score/Ex), while {} averages ~{:.1} attempts ({:.1}% hit odds, ~{:.0} Ex expected).{}",
-            buy_comp.item_name,
-            buy_comp.delta_dps_pct,
-            buy_comp.delta_ehp_pct,
-            buy_comp.cost_ex,
-            buy_comp.score_per_ex,
-            action_name,
-            expected_attempts,
-            hit_chance_pct,
-            expected_hit_cost_ex,
-            brick_suffix
-        );
-        ("BUY", conf, headline, rationale)
-    } else if ev_score > 0.0
-        && (clean_upgrade
-            .as_ref()
-            .map(|u| expected_hit_cost_ex > 0.0 && expected_hit_cost_ex <= u.cost_ex * 0.85)
-            .unwrap_or(false)
-            || (hit_chance_pct >= 20.0
-                && clean_market
-                    .as_ref()
-                    .map(|m| single_step_cost_ex > 0.0 && single_step_cost_ex <= m.fair_ex * 0.35)
-                    .unwrap_or(false)))
-    {
-        let conf = if clean_upgrade.is_some() || hit_chance_pct >= 35.0 {
-            "high"
-        } else {
-            "medium"
-        };
-        let headline = format!(
-            "Craft step is +EV (~{:.1} Ex per attempt, {:.0}% hit odds)",
-            single_step_cost_ex, hit_chance_pct
-        );
-        let comp_note = if let Some(ref u) = clean_upgrade {
-            format!(
-                " Expected hit cost (~{:.0} Ex over ~{:.1} attempts) beats buying {} (~{:.0} Ex).",
-                expected_hit_cost_ex, expected_attempts, u.item_name, u.cost_ex
-            )
-        } else if let Some(ref m) = clean_market {
-            format!(
-                " Single attempt ({:.1} Ex) is low relative to current item value (~{:.0} Ex).",
-                single_step_cost_ex, m.fair_ex
-            )
-        } else {
-            String::new()
-        };
-        let rationale = format!(
-            "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% positive hit odds.{}{}",
-            action_name, ev_dps_pct, ev_ehp_pct, ev_score, hit_chance_pct, comp_note, brick_suffix
-        );
-        ("CRAFT", conf, headline, rationale)
-    } else if clean_market
-        .as_ref()
-        .map(|m| m.fair_ex >= 20.0)
-        .unwrap_or(false)
-        && (ev_score <= 0.5 || hit_chance_pct < 12.0)
-    {
-        let m = clean_market.as_ref().unwrap();
-        let conf = if m.confidence.eq_ignore_ascii_case("high") {
-            "high"
-        } else {
-            "medium"
-        };
-        let headline = format!(
-            "Sell as-is (~{:.0} Ex) and buy an upgrade instead of risking craft currency",
-            m.fair_ex
-        );
-        let rationale = format!(
-            "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds (~{:.0} Ex expected hit cost).{}",
-            m.fair_ex, action_name, ev_score, hit_chance_pct, expected_hit_cost_ex, brick_suffix
-        );
-        ("SELL_AND_BUY", conf, headline, rationale)
-    } else {
-        let conf = if live_market_used { "medium" } else { "low" };
-        let (headline, rationale) = if !live_market_used {
-            let hl = if best_action.is_some() && ev_score > 0.0 {
-                format!(
-                    "Craft EV {:+.1}% DPS / {:+.1}% eHP ({:.0}% hit odds) — click Check Market Comp to compare buying",
-                    ev_dps_pct, ev_ehp_pct, hit_chance_pct
-                )
+            let conf = if (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > buy_comp.cost_ex * 1.50)
+                || (!is_deterministic_action && hit_chance_pct < 8.0)
+            {
+                "high"
             } else {
-                "Marginal craft EV — click Check Market Comp to compare selling or buying on Trade 2"
-                    .to_string()
+                "medium"
             };
-            let rat = format!(
-                "Offline estimate for {}: ~{:.1} Ex/attempt, {:.1}% hit odds (~{:.1} attempts / ~{:.0} Ex expected). Click Check Market Comp to pull live Trade 2 pricing.{}",
+            let headline = format!(
+                "Cheaper to buy a stronger upgrade (~{:.0} Ex) than craft (~{:.0} Ex expected)",
+                buy_comp.cost_ex, expected_hit_cost_ex
+            );
+            let rationale = format!(
+                "{} offers {:+.1}% DPS / {:+.1}% eHP for ~{:.0} Ex ({:.2} score/Ex), while {} averages ~{:.1} attempts ({:.1}% hit odds, ~{:.0} Ex expected).{}",
+                buy_comp.item_name,
+                buy_comp.delta_dps_pct,
+                buy_comp.delta_ehp_pct,
+                buy_comp.cost_ex,
+                buy_comp.score_per_ex,
                 action_name,
-                single_step_cost_ex,
-                hit_chance_pct,
                 expected_attempts,
+                hit_chance_pct,
                 expected_hit_cost_ex,
                 brick_suffix
             );
-            (hl, rat)
+            ("BUY", conf, headline, rationale)
+        } else if !brick_warning
+            && ev_score > 0.0
+            && ((expected_hit_cost_ex > 0.0 && expected_hit_cost_ex <= buy_comp.cost_ex * 0.85)
+                || (hit_chance_pct >= 20.0
+                    && clean_market
+                        .as_ref()
+                        .map(|m| single_step_cost_ex > 0.0 && single_step_cost_ex <= m.fair_ex * 0.35)
+                        .unwrap_or(false)))
+        {
+            let headline = format!(
+                "Craft step is +EV (~{:.1} Ex per attempt, {:.0}% hit odds)",
+                single_step_cost_ex, hit_chance_pct
+            );
+            let comp_note = format!(
+                " Expected hit cost (~{:.0} Ex over ~{:.1} attempts) beats buying {} (~{:.0} Ex).",
+                expected_hit_cost_ex, expected_attempts, buy_comp.item_name, buy_comp.cost_ex
+            );
+            let rationale = format!(
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% positive hit odds.{}{}",
+                action_name, ev_dps_pct, ev_ehp_pct, ev_score, hit_chance_pct, comp_note, brick_suffix
+            );
+            ("CRAFT", "high", headline, rationale)
+        } else if let Some(m) = clean_market
+            .as_ref()
+            .filter(|m| m.fair_ex >= 15.0 && (brick_warning || ev_score <= 0.05))
+        {
+            let conf = if m.confidence.eq_ignore_ascii_case("high") {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Sell as-is (~{:.0} Ex) and buy an upgrade instead of risking craft currency",
+                m.fair_ex
+            );
+            let rationale = if brick_warning {
+                format!(
+                    "{} carries high brick risk on a ~{:.0} Ex item; sell as-is and buy a finished upgrade like {} (~{:.0} Ex).{}",
+                    action_name, m.fair_ex, buy_comp.item_name, buy_comp.cost_ex, brick_suffix
+                )
+            } else {
+                format!(
+                    "Current item trades near ~{:.0} Ex while {} adds negligible EV (score {:.2}); sell as-is and buy an upgrade.{}",
+                    m.fair_ex, action_name, ev_score, brick_suffix
+                )
+            };
+            ("SELL_AND_BUY", conf, headline, rationale)
+        } else if let Some(m) = clean_market.as_ref().filter(|m| {
+            m.fair_ex >= 20.0 && (ev_score <= 0.5 || (!is_deterministic_action && hit_chance_pct < 12.0))
+        }) {
+            let conf = if m.confidence.eq_ignore_ascii_case("high") {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Sell as-is (~{:.0} Ex) and buy an upgrade instead of risking craft currency",
+                m.fair_ex
+            );
+            let rationale = format!(
+                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds (~{:.0} Ex expected hit cost).{}",
+                m.fair_ex, action_name, ev_score, hit_chance_pct, expected_hit_cost_ex, brick_suffix
+            );
+            ("SELL_AND_BUY", conf, headline, rationale)
         } else {
             let hl = format!(
                 "Close call (~{:.1} Ex per attempt, {:.0}% hit odds) — craft selectively or hold currency",
@@ -1112,9 +1097,194 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over Trade 2 comps.{}",
                 action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, brick_suffix
             );
-            (hl, rat)
+            ("HOLD_OR_CRAFT", "medium", hl, rat)
+        }
+    } else if let Some(m) = clean_market.as_ref().filter(|m| m.fair_ex >= 5.0) {
+        if brick_warning && m.fair_ex >= 15.0 {
+            let conf = if m.confidence.eq_ignore_ascii_case("high") {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Sell as-is (~{:.0} Ex) — avoid bricking and buy an upgrade",
+                m.fair_ex
+            );
+            let rationale = format!(
+                "{} risks bricking a core affix on a ~{:.0} Ex item; sell as-is and buy a stronger upgrade on Trade 2.{}",
+                action_name, m.fair_ex, brick_suffix
+            );
+            ("SELL_AND_BUY", conf, headline, rationale)
+        } else if ev_score <= 0.05 && m.fair_ex >= 15.0 {
+            let conf = if m.confidence.eq_ignore_ascii_case("high") {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Sell as-is (~{:.0} Ex) and buy an upgrade instead of crafting",
+                m.fair_ex
+            );
+            let rationale = format!(
+                "{} adds negligible craft EV ({:+.1}% DPS / {:+.1}% eHP, score {:.2}) relative to this item's ~{:.0} Ex market value; sell as-is and buy a better roll.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, ev_score, m.fair_ex, brick_suffix
+            );
+            ("SELL_AND_BUY", conf, headline, rationale)
+        } else if ev_score <= 0.05 {
+            let headline = format!(
+                "Cheaper to buy — low craft EV vs ~{:.0} Ex market comp",
+                m.fair_ex
+            );
+            let rationale = format!(
+                "{} adds near-zero EV ({:+.1}% DPS / {:+.1}% eHP, {:.1}% hit odds) against ~{:.0} Ex comps; buying a stronger piece beats slamming.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, hit_chance_pct, m.fair_ex, brick_suffix
+            );
+            ("BUY", "medium", headline, rationale)
+        } else if expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > m.fair_ex * 1.15 {
+            if m.fair_ex >= 25.0 && hit_chance_pct < 28.0 {
+                let conf = if m.confidence.eq_ignore_ascii_case("high")
+                    || expected_hit_cost_ex > m.fair_ex * 1.50
+                {
+                    "high"
+                } else {
+                    "medium"
+                };
+                let headline = format!(
+                    "Sell as-is (~{:.0} Ex) and buy an upgrade instead of risking craft currency",
+                    m.fair_ex
+                );
+                let rationale = format!(
+                    "Expected hit cost (~{:.0} Ex over ~{:.1} attempts at {:.1}% hit odds) exceeds this item's ~{:.0} Ex market value; sell as-is and buy better.{}",
+                    expected_hit_cost_ex, expected_attempts, hit_chance_pct, m.fair_ex, brick_suffix
+                );
+                ("SELL_AND_BUY", conf, headline, rationale)
+            } else {
+                let conf = if expected_hit_cost_ex > m.fair_ex * 1.50 {
+                    "high"
+                } else {
+                    "medium"
+                };
+                let headline = format!(
+                    "Cheaper to buy (~{:.0} Ex comp) than craft (~{:.0} Ex expected)",
+                    m.fair_ex, expected_hit_cost_ex
+                );
+                let rationale = format!(
+                    "{} averages ~{:.0} Ex over ~{:.1} attempts ({:.1}% hit odds) against ~{:.0} Ex Trade 2 comps — buying beats burning currency.{}",
+                    action_name, expected_hit_cost_ex, expected_attempts, hit_chance_pct, m.fair_ex, brick_suffix
+                );
+                ("BUY", conf, headline, rationale)
+            }
+        } else if !brick_warning
+            && ((expected_hit_cost_ex > 0.0
+                && expected_hit_cost_ex <= m.fair_ex * 0.78
+                && ev_score >= 0.35)
+                || (single_step_cost_ex > 0.0
+                    && single_step_cost_ex <= m.fair_ex.max(20.0) * 0.25
+                    && ev_score >= 0.75
+                    && hit_chance_pct >= 25.0))
+        {
+            let conf = if hit_chance_pct >= 35.0 || is_deterministic_action {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Craft step is +EV (~{:.1} Ex per attempt, {:.0}% hit odds)",
+                single_step_cost_ex, hit_chance_pct
+            );
+            let rationale = format!(
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% hit odds (~{:.0} Ex expected) relative to ~{:.0} Ex market comp.",
+                action_name,
+                ev_dps_pct,
+                ev_ehp_pct,
+                ev_score,
+                hit_chance_pct,
+                expected_hit_cost_ex,
+                m.fair_ex
+            );
+            ("CRAFT", conf, headline, rationale)
+        } else if m.fair_ex >= 20.0
+            && (ev_score <= 0.5 || (!is_deterministic_action && hit_chance_pct < 12.0))
+        {
+            let conf = if m.confidence.eq_ignore_ascii_case("high") {
+                "high"
+            } else {
+                "medium"
+            };
+            let headline = format!(
+                "Sell as-is (~{:.0} Ex) and buy an upgrade instead of risking craft currency",
+                m.fair_ex
+            );
+            let rationale = format!(
+                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds (~{:.0} Ex expected hit cost).{}",
+                m.fair_ex, action_name, ev_score, hit_chance_pct, expected_hit_cost_ex, brick_suffix
+            );
+            ("SELL_AND_BUY", conf, headline, rationale)
+        } else {
+            let hl = format!(
+                "Close call (~{:.1} Ex per attempt, {:.0}% hit odds) — craft selectively or hold currency",
+                single_step_cost_ex, hit_chance_pct
+            );
+            let rat = format!(
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over ~{:.0} Ex Trade 2 comps.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, m.fair_ex, brick_suffix
+            );
+            ("HOLD_OR_CRAFT", "medium", hl, rat)
+        }
+    } else if let Some(m) = clean_market.as_ref() {
+        if !brick_warning
+            && ev_score > 0.0
+            && hit_chance_pct >= 20.0
+            && single_step_cost_ex > 0.0
+            && single_step_cost_ex <= m.fair_ex * 0.35
+        {
+            let conf = if hit_chance_pct >= 35.0 { "high" } else { "medium" };
+            let headline = format!(
+                "Craft step is +EV (~{:.1} Ex per attempt, {:.0}% hit odds)",
+                single_step_cost_ex, hit_chance_pct
+            );
+            let rationale = format!(
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% positive hit odds. Single attempt ({:.1} Ex) is low relative to current item value (~{:.0} Ex).",
+                action_name,
+                ev_dps_pct,
+                ev_ehp_pct,
+                ev_score,
+                hit_chance_pct,
+                single_step_cost_ex,
+                m.fair_ex
+            );
+            ("CRAFT", conf, headline, rationale)
+        } else {
+            let hl = format!(
+                "Close call (~{:.1} Ex per attempt, {:.0}% hit odds) — craft selectively or hold currency",
+                single_step_cost_ex, hit_chance_pct
+            );
+            let rat = format!(
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over Trade 2 comps.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, brick_suffix
+            );
+            ("HOLD_OR_CRAFT", "medium", hl, rat)
+        }
+    } else {
+        let hl = if best_action.is_some() && ev_score > 0.0 {
+            format!(
+                "Craft EV {:+.1}% DPS / {:+.1}% eHP ({:.0}% hit odds) — click Check Market Comp to compare buying",
+                ev_dps_pct, ev_ehp_pct, hit_chance_pct
+            )
+        } else {
+            "Marginal craft EV — click Check Market Comp to compare selling or buying on Trade 2"
+                .to_string()
         };
-        ("HOLD_OR_CRAFT", conf, headline, rationale)
+        let rat = format!(
+            "Offline estimate for {}: ~{:.1} Ex/attempt, {:.1}% hit odds (~{:.1} attempts / ~{:.0} Ex expected). Click Check Market Comp to pull live Trade 2 pricing.{}",
+            action_name,
+            single_step_cost_ex,
+            hit_chance_pct,
+            expected_attempts,
+            expected_hit_cost_ex,
+            brick_suffix
+        );
+        ("HOLD_OR_CRAFT", "low", hl, rat)
     };
 
     let best_craft_action_json = best_action.map(|a| {
@@ -1265,6 +1435,10 @@ pub(super) struct CalcCraftAnalysisBody {
     #[serde(default)]
     market_confidence: Option<String>,
     #[serde(default)]
+    market_listing_count: Option<usize>,
+    #[serde(default)]
+    market_trade_url: Option<String>,
+    #[serde(default)]
     market_upgrade_ex: Option<f64>,
     #[serde(default)]
     market_upgrade_dps_pct: Option<f64>,
@@ -1339,8 +1513,13 @@ pub(super) async fn api_calc_craft_analysis(
                 .clone()
                 .filter(|s| !s.trim().is_empty())
                 .unwrap_or_else(|| "medium".to_string()),
-            listing_count: 0,
-            trade_url: None,
+            listing_count: body.market_listing_count.unwrap_or(0),
+            trade_url: body
+                .market_trade_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from),
         })
         .or_else(|| lookup_recent_price_history_comp(&rt, &raw_for_history, &result));
 
@@ -1400,8 +1579,18 @@ pub(super) struct CalcBuyVsCraftBody {
     league: Option<String>,
     #[serde(default)]
     include_upgrade_comp: Option<bool>,
-    #[serde(default)]
+    #[serde(default, alias = "marketFairEx")]
     current_market_fair_ex: Option<f64>,
+    #[serde(default, alias = "marketFastEx")]
+    current_market_fast_ex: Option<f64>,
+    #[serde(default, alias = "marketHighEx")]
+    current_market_high_ex: Option<f64>,
+    #[serde(default, alias = "marketConfidence")]
+    current_market_confidence: Option<String>,
+    #[serde(default, alias = "marketListingCount")]
+    current_market_listing_count: Option<usize>,
+    #[serde(default, alias = "marketTradeUrl")]
+    current_market_trade_url: Option<String>,
 }
 
 /// Strictly explicit-click Smart Buy vs. Craft Advisor endpoint.
@@ -1475,11 +1664,28 @@ pub(super) async fn api_calc_buy_vs_craft(
     {
         Some(MarketCompSnapshot {
             fair_ex: round2(fair),
-            fast_ex: None,
-            high_ex: None,
-            confidence: "user".to_string(),
-            listing_count: 0,
-            trade_url: None,
+            fast_ex: body
+                .current_market_fast_ex
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .map(round2),
+            high_ex: body
+                .current_market_high_ex
+                .filter(|v| v.is_finite() && *v > 0.0)
+                .map(round2),
+            confidence: body
+                .current_market_confidence
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from)
+                .unwrap_or_else(|| "user".to_string()),
+            listing_count: body.current_market_listing_count.unwrap_or(0),
+            trade_url: body
+                .current_market_trade_url
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(String::from),
         })
     } else {
         let pob_q = rt.pob_engine.clone();
@@ -2367,5 +2573,96 @@ mod tests {
         assert!(v_nan["evDpsPct"].as_f64().unwrap().is_finite());
         assert!(v_nan["evEhpPct"].as_f64().unwrap().is_finite());
         assert!(v_nan["evScore"].as_f64().unwrap().is_finite());
+    }
+
+    #[test]
+    fn v850_buy_vs_craft_ssot_harmonized_market_only_and_brick_guards() {
+        let mkt_40 = MarketCompSnapshot {
+            fair_ex: 40.0,
+            fast_ex: Some(32.0),
+            high_ex: Some(52.0),
+            confidence: "high".to_string(),
+            listing_count: 11,
+            trade_url: Some("https://www.pathofexile.com/trade2/search/poe2/Test/abc".to_string()),
+        };
+
+        // 1. Brick warning on valuable item (>= 15 Ex) MUST return SELL_AND_BUY, NEVER CRAFT!
+        let mut brick_craft = sample_craft_with_action(true, 2.0, 45.0, 6.0, 2.0, 7.0);
+        brick_craft.actions[0].category = "chaos".to_string();
+        brick_craft.actions[0].brick_warning = true;
+        brick_craft.actions[0].warning = Some("Whittling targets +3 Projectile Skills".to_string());
+        let v_brick_hi = compute_buy_vs_craft_verdict(&brick_craft, Some(&mkt_40), None, 300.0);
+        assert_eq!(v_brick_hi["verdict"], "SELL_AND_BUY");
+        assert_eq!(v_brick_hi["brickWarning"], true);
+
+        // 2. Brick warning on sub-15 Ex item MUST STILL NEVER recommend CRAFT!
+        let mkt_10 = MarketCompSnapshot {
+            fair_ex: 10.0,
+            fast_ex: Some(8.0),
+            high_ex: Some(13.0),
+            confidence: "medium".to_string(),
+            listing_count: 4,
+            trade_url: None,
+        };
+        let v_brick_lo = compute_buy_vs_craft_verdict(&brick_craft, Some(&mkt_10), None, 300.0);
+        assert_ne!(v_brick_lo["verdict"], "CRAFT", "Active brickWarning must block CRAFT: {v_brick_lo}");
+
+        // 3. Negligible craft upside (ev_score <= 0.05) on valuable item (>= 15 Ex) -> SELL_AND_BUY
+        let zero_ev = sample_craft_with_action(true, 1.0, 30.0, 0.03, 0.02, 0.04);
+        let v_zero_hi = compute_buy_vs_craft_verdict(&zero_ev, Some(&mkt_40), None, 300.0);
+        assert_eq!(v_zero_hi["verdict"], "SELL_AND_BUY");
+
+        // 4. expected_hit_cost_ex > fair_ex * 1.15:
+        //    - fair_ex >= 25 && hit < 28% -> SELL_AND_BUY
+        let costly_low_hit = sample_craft_with_action(true, 15.0, 20.0, 3.0, 1.0, 3.5);
+        let v_costly_sell = compute_buy_vs_craft_verdict(&costly_low_hit, Some(&mkt_40), None, 300.0);
+        assert_eq!(v_costly_sell["verdict"], "SELL_AND_BUY");
+
+        //    - hit >= 28% (even if fair_ex >= 25) -> BUY
+        let costly_hi_hit = sample_craft_with_action(true, 20.0, 35.0, 3.0, 1.0, 3.5);
+        let v_costly_buy = compute_buy_vs_craft_verdict(&costly_hi_hit, Some(&mkt_40), None, 300.0);
+        assert_eq!(v_costly_buy["verdict"], "BUY");
+
+        //    - fair_ex < 25 && expected_hit_cost_ex > fair_ex * 1.15 -> BUY
+        let mkt_18 = MarketCompSnapshot {
+            fair_ex: 18.0,
+            fast_ex: Some(15.0),
+            high_ex: Some(22.0),
+            confidence: "medium".to_string(),
+            listing_count: 5,
+            trade_url: None,
+        };
+        let v_mid_buy = compute_buy_vs_craft_verdict(&costly_low_hit, Some(&mkt_18), None, 300.0);
+        assert_eq!(v_mid_buy["verdict"], "BUY");
+
+        // 5. Low single-step entry cost (<= max(20, fair_ex) * 0.25) with ev_score >= 0.75 & hit >= 25% -> CRAFT
+        //    (expected_hit_cost = 4.0 * (100/28) = 14.29 Ex, between 0.78*15=11.7 and 1.15*15=17.25)
+        let low_step = sample_craft_with_action(true, 4.0, 28.0, 1.0, 0.5, 1.25);
+        let mkt_15 = MarketCompSnapshot {
+            fair_ex: 15.0,
+            fast_ex: Some(12.0),
+            high_ex: Some(18.0),
+            confidence: "medium".to_string(),
+            listing_count: 6,
+            trade_url: None,
+        };
+        let v_step_craft = compute_buy_vs_craft_verdict(&low_step, Some(&mkt_15), None, 300.0);
+        assert_eq!(v_step_craft["verdict"], "CRAFT");
+        // Market band fields pass cleanly through currentItemMarket
+        assert_eq!(v_step_craft["currentItemMarket"]["fastEx"], 12.0);
+        assert_eq!(v_step_craft["currentItemMarket"]["highEx"], 18.0);
+        assert_eq!(v_step_craft["currentItemMarket"]["listingCount"], 6);
+
+        // 6. Brick warning also blocks clean_upgrade CRAFT branch!
+        let buy_comp = BuyUpgradeCompSnapshot {
+            cost_ex: 60.0,
+            delta_dps_pct: 5.0,
+            delta_ehp_pct: 2.0,
+            score_per_ex: 0.10,
+            item_name: "Safe Upgrade".to_string(),
+            trade_url: None,
+        };
+        let v_upg_brick = compute_buy_vs_craft_verdict(&brick_craft, Some(&mkt_40), Some(&buy_comp), 300.0);
+        assert_ne!(v_upg_brick["verdict"], "CRAFT", "Brick warning must block CRAFT even with clean_upgrade: {v_upg_brick}");
     }
 }

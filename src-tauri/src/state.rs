@@ -142,6 +142,8 @@ pub struct CharacterState {
     pub allocated_count: Option<i32>,
     #[serde(default)]
     pub allocated_node_ids: Vec<String>,
+    #[serde(default)]
+    pub attribute_overrides: std::collections::HashMap<String, String>,
     pub asc_allocated_count: i32,
     pub is_afk: bool,
     pub vendor_check_pending: bool,
@@ -158,6 +160,7 @@ impl Default for CharacterState {
             total_passive_points: 0,
             allocated_count: None,
             allocated_node_ids: Vec::new(),
+            attribute_overrides: std::collections::HashMap::new(),
             asc_allocated_count: 0,
             is_afk: false,
             vendor_check_pending: false,

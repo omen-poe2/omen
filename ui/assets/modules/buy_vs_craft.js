@@ -1,10 +1,10 @@
 /* ==========================================================================
-   Omen — Shared Buy vs. Craft Verdict Engine & Card Renderer
-   Used by both Ctrl+D Popup (ui/popup.html) and Gear Tab Craft Lab (craft_lab.js)
+   Omen — Buy vs. Craft Pure Display Adapter & Card Renderer (Rust SSOT)
+   Used by Ctrl+D Popup (ui/assets/popup.js), Gear Tab Craft Lab (craft_lab.js),
+   and Node unit tests (dual browser + CommonJS export).
    ========================================================================== */
 (() => {
   "use strict";
-  window.OmenModules = window.OmenModules || {};
 
   const VERDICT_META = {
     LOCKED_BUY: { badgeLabel: "LOCKED — BUY", badgeClass: "is-locked" },
@@ -109,11 +109,20 @@
   }
 
   function extractMarketInfo(livePriceResult, divRate, fallbackChaosRate = null) {
-    const empty = { fairEx: null, hasMarket: false, confidence: "", listingCount: 0, tradeUrl: "" };
+    const empty = {
+      fairEx: null,
+      fastEx: null,
+      highEx: null,
+      hasMarket: false,
+      confidence: "",
+      listingCount: 0,
+      tradeUrl: ""
+    };
     if (!livePriceResult || typeof livePriceResult !== "object" || livePriceResult.ok === false) {
       return empty;
     }
 
+    const safeDiv = resolveDivineRate(divRate);
     const chaosRate = resolveChaosRate(
       firstPositiveNum(
         livePriceResult.chaosRate,
@@ -122,7 +131,7 @@
         livePriceResult.exPerChaos,
         fallbackChaosRate
       ),
-      divRate
+      safeDiv
     );
 
     let fairEx = firstPositiveNum(
@@ -133,9 +142,17 @@
       livePriceResult.marketFairEx,
       livePriceResult.exaltedEquiv
     );
+    let fastEx = firstPositiveNum(
+      livePriceResult.fastEx,
+      livePriceResult.minEx
+    );
+    let highEx = firstPositiveNum(
+      livePriceResult.highEx,
+      livePriceResult.maxEx
+    );
 
     const listings = Array.isArray(livePriceResult.listings) ? livePriceResult.listings : [];
-    if (fairEx == null && listings.length > 0) {
+    if ((fairEx == null || fastEx == null || highEx == null) && listings.length > 0) {
       const vals = [];
       for (let i = 0; i < listings.length; i++) {
         const l = listings[i];
@@ -144,27 +161,37 @@
         if (ex == null && Number.isFinite(Number(l.price)) && Number(l.price) > 0) {
           const cur = String(l.currency || "").toLowerCase().trim();
           if (cur === "exalted" || cur === "ex" || cur === "exa" || cur === "exalted orb") ex = Number(l.price);
-          else if (cur === "divine" || cur === "div" || cur === "divine orb") ex = Number(l.price) * divRate;
+          else if (cur === "divine" || cur === "div" || cur === "divine orb") ex = Number(l.price) * safeDiv;
           else if (cur === "chaos" || cur === "c" || cur === "chaos orb") {
-            ex = Number(l.price) * resolveChaosRate(firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate), divRate);
+            ex = Number(l.price) * resolveChaosRate(firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate), safeDiv);
           }
         }
-        if (ex == null && l.display) ex = parseDisplayEx(l.display, divRate, firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate));
+        if (ex == null && l.display) ex = parseDisplayEx(l.display, safeDiv, firstPositiveNum(l.chaosRate, l.chaosEx, chaosRate));
         if (ex != null && ex > 0) vals.push(ex);
       }
       if (vals.length > 0) {
         vals.sort((a, b) => a - b);
         const mid = Math.floor(vals.length / 2);
-        fairEx = vals.length % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+        if (fairEx == null) {
+          fairEx = vals.length % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+        }
+        if (fastEx == null) fastEx = vals[0];
+        if (highEx == null) highEx = vals[Math.min(vals.length - 1, Math.floor(vals.length * 0.75))];
       }
     }
 
     if (fairEx == null) {
       fairEx = parseDisplayEx(
         livePriceResult.fairDisplay || livePriceResult.medianPriceDisplay || livePriceResult.fastDisplay || livePriceResult.minPriceDisplay,
-        divRate,
+        safeDiv,
         chaosRate
       );
+    }
+    if (fastEx == null) {
+      fastEx = parseDisplayEx(livePriceResult.fastDisplay || livePriceResult.minPriceDisplay, safeDiv, chaosRate);
+    }
+    if (highEx == null) {
+      highEx = parseDisplayEx(livePriceResult.highDisplay, safeDiv, chaosRate);
     }
 
     const rawCount = Number(
@@ -178,6 +205,8 @@
 
     return {
       fairEx: (fairEx != null && Number.isFinite(fairEx) && fairEx > 0) ? fairEx : null,
+      fastEx: (fastEx != null && Number.isFinite(fastEx) && fastEx > 0) ? fastEx : null,
+      highEx: (highEx != null && Number.isFinite(highEx) && highEx > 0) ? highEx : null,
       hasMarket: fairEx != null && Number.isFinite(fairEx) && fairEx > 0,
       confidence,
       listingCount,
@@ -257,315 +286,6 @@
     return bestEv || actions[0] || null;
   }
 
-  function computeVerdict(craftData, livePriceResult, divineRate) {
-    const divRate = resolveDivineRate(divineRate);
-    const fallbackChaosRate = firstPositiveNum(
-      craftData && craftData.chaosRate,
-      craftData && craftData.chaosEx,
-      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosRate,
-      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosEx
-    );
-    const liveMarket = extractMarketInfo(livePriceResult, divRate, fallbackChaosRate);
-
-    const actions = (craftData && Array.isArray(craftData.actions)) ? craftData.actions : [];
-    const bestAct = pickBestCraftAction(actions);
-    const bestActionLabelFromCraft = (bestAct && String(bestAct.label || bestAct.name || "").trim()) || "";
-
-    const rawStepCost = resolveActionCostEx(bestAct, divRate);
-    const rawHit = bestAct ? clampHitChance(bestAct.hitChancePct) : 0;
-    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit, bestAct) : 0;
-    const rawExpectedHitCost = (rawStepCost != null && rawAttempts > 0) ? (rawStepCost * rawAttempts) : null;
-    const rawEvDps = bestAct ? fin(bestAct.evDpsPct, 0) : 0;
-    const rawEvEhp = bestAct ? fin(bestAct.evEhpPct, 0) : 0;
-
-    // 1. Prefer backend craftData.buyVsCraft when present AND livePriceResult has not added fresher market data
-    const be = (craftData && craftData.buyVsCraft && typeof craftData.buyVsCraft === "object")
-      ? craftData.buyVsCraft
-      : null;
-
-    if (be && be.verdict) {
-      const beCurMkt = (be.currentItemMarket && typeof be.currentItemMarket === "object") ? be.currentItemMarket : null;
-      const beUpgMkt = (be.buyUpgradeComp && typeof be.buyUpgradeComp === "object") ? be.buyUpgradeComp : null;
-      const beBestAct = (be.bestCraftAction && typeof be.bestCraftAction === "object") ? be.bestCraftAction : null;
-      const beDivRate = resolveDivineRate(be.divRate || be.divineRate || divRate);
-      const beMarketFair = firstPositiveNum(
-        be.marketFairEx,
-        be.currentMarketFairEx,
-        be.marketCompEx,
-        be.fairEx,
-        beCurMkt && beCurMkt.fairEx,
-        beCurMkt && beCurMkt.fastEx,
-        beUpgMkt && beUpgMkt.costEx
-      );
-      const beHasMarket = Boolean(
-        be.liveMarketUsed === true ||
-        be.hasMarketComp === true ||
-        (beMarketFair != null && beMarketFair > 0)
-      );
-      const liveIsFresher = liveMarket.hasMarket && (
-        !beHasMarket ||
-        beMarketFair == null ||
-        Math.abs(liveMarket.fairEx - beMarketFair) > 0.25
-      );
-
-      if (!liveIsFresher) {
-        const verdict = normalizeVerdictCode(be.verdict);
-        const meta = VERDICT_META[verdict] || VERDICT_META.HOLD_OR_CRAFT;
-        const effBeAct = beBestAct || bestAct;
-        const beDet = isDeterministicAction(effBeAct);
-        const hitChancePct = (be.hitChancePct != null && Number.isFinite(Number(be.hitChancePct)))
-          ? clampHitChance(be.hitChancePct)
-          : (beBestAct && Number.isFinite(Number(beBestAct.hitChancePct)) ? clampHitChance(beBestAct.hitChancePct) : rawHit);
-        const expectedAttempts = beDet
-          ? 1
-          : ((be.expectedAttempts != null && Number.isFinite(Number(be.expectedAttempts)) && Number(be.expectedAttempts) > 0)
-            ? (hitChancePct > 0 ? Math.min(200, Math.max(1, Number(be.expectedAttempts))) : 0)
-            : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct, effBeAct) : 0));
-        const singleStepCostEx = firstPositiveNum(
-          be.singleStepCostEx,
-          be.craftStepCostEx,
-          be.stepCostEx,
-          beBestAct && beBestAct.costEx,
-          rawStepCost
-        );
-        const expectedHitCostEx = expectedAttempts > 0
-          ? firstPositiveNum(
-            beDet ? singleStepCostEx : null,
-            be.expectedHitCostEx,
-            be.expectedCostEx,
-            (singleStepCostEx != null ? (singleStepCostEx * expectedAttempts) : null),
-            rawExpectedHitCost
-          )
-          : null;
-        const marketFairEx = beMarketFair != null ? beMarketFair : (liveMarket.hasMarket ? liveMarket.fairEx : null);
-        const hasMarketComp = marketFairEx != null && marketFairEx > 0;
-        const bestActionLabel = String(
-          be.bestActionLabel ||
-          be.bestActionName ||
-          (beBestAct && (beBestAct.name || beBestAct.label)) ||
-          bestActionLabelFromCraft ||
-          ""
-        ).trim();
-        const evDpsPct = be.evDpsPct != null && Number.isFinite(Number(be.evDpsPct))
-          ? Number(be.evDpsPct)
-          : (beBestAct && Number.isFinite(Number(beBestAct.evDpsPct)) ? Number(beBestAct.evDpsPct) : rawEvDps);
-        const evEhpPct = be.evEhpPct != null && Number.isFinite(Number(be.evEhpPct))
-          ? Number(be.evEhpPct)
-          : (beBestAct && Number.isFinite(Number(beBestAct.evEhpPct)) ? Number(beBestAct.evEhpPct) : rawEvEhp);
-
-        const headline = String(be.headline || "").trim() || buildFallbackHeadline(verdict, {
-          singleStepCostEx,
-          expectedHitCostEx,
-          marketFairEx,
-          hasMarketComp,
-          hitChancePct,
-          divRate: beDivRate
-        });
-        const rationale = String(be.rationale || be.reason || "").trim() || buildFallbackRationale(verdict, {
-          bestActionLabel,
-          singleStepCostEx,
-          expectedHitCostEx,
-          expectedAttempts,
-          hitChancePct,
-          evDpsPct,
-          evEhpPct,
-          marketFairEx,
-          hasMarketComp,
-          divRate: beDivRate,
-          lockReason: craftData && craftData.lockReason
-        });
-
-        return {
-          verdict,
-          badgeLabel: String(be.badgeLabel || be.badge || "").trim() || meta.badgeLabel,
-          badgeClass: meta.badgeClass,
-          headline,
-          rationale,
-          singleStepCostEx,
-          expectedHitCostEx,
-          expectedAttempts,
-          hitChancePct,
-          evDpsPct,
-          evEhpPct,
-          marketFairEx,
-          hasMarketComp,
-          bestActionLabel,
-          divineRate: beDivRate,
-          confidence: String(be.confidence || (beCurMkt && beCurMkt.confidence) || liveMarket.confidence || "").trim(),
-          listingCount: Number.isFinite(Number(be.listingCount))
-            ? Number(be.listingCount)
-            : (beCurMkt && Number.isFinite(Number(beCurMkt.listingCount)) ? Number(beCurMkt.listingCount) : liveMarket.listingCount),
-          tradeUrl: String(
-            be.tradeUrl ||
-            (beCurMkt && beCurMkt.tradeUrl) ||
-            (beUpgMkt && beUpgMkt.tradeUrl) ||
-            liveMarket.tradeUrl ||
-            ""
-          ).trim()
-        };
-      }
-    }
-
-    // 2. Deterministic client-side synthesis from craftData + livePriceResult
-    const isLocked = Boolean(
-      !craftData ||
-      craftData.craftable === false ||
-      craftData.corrupted ||
-      craftData.doubleCorrupted ||
-      craftData.sanctified ||
-      craftData.mirrored ||
-      craftData.lockReason ||
-      !bestAct
-    );
-
-    const marketFairEx = liveMarket.hasMarket ? liveMarket.fairEx : null;
-    const hasMarketComp = marketFairEx != null && marketFairEx > 0;
-    const evScore = bestAct ? fin(bestAct.evScore, rawEvDps + rawEvEhp * 0.5) : 0;
-    const evPerExalt = (bestAct && bestAct.evPerExalt != null && Number.isFinite(Number(bestAct.evPerExalt)))
-      ? Number(bestAct.evPerExalt)
-      : ((rawStepCost != null && rawStepCost > 0) ? (evScore / rawStepCost) : null);
-    const bestActCat = bestAct ? String(bestAct.category || "").trim().toLowerCase() : "";
-    const bestActId = bestAct ? String(bestAct.id || "").trim().toLowerCase() : "";
-    const isChaosOrWhittling = bestActCat === "chaos" || bestActId.startsWith("whittling_");
-    const brickWarning = Boolean(
-      (bestAct && bestAct.brickWarning) ||
-      (isChaosOrWhittling && craftData && craftData.whittlingTarget && craftData.whittlingTarget.brickWarning)
-    );
-
-    let verdict = "HOLD_OR_CRAFT";
-    let headline = "";
-    let rationale = "";
-
-    if (isLocked) {
-      verdict = "LOCKED_BUY";
-      const lockMsg = String((craftData && craftData.lockReason) || "").trim();
-      headline = hasMarketComp
-        ? `Locked Item (${formatCost(marketFairEx, divRate)}) — Buy Upgrade`
-        : "Locked Item — Buy Upgrade on Market";
-      rationale = lockMsg
-        ? `${lockMsg} Shop Trade 2 for a stronger replacement instead of investing crafting orbs.`
-        : "No open craftable affix actions remain on this item; shop Trade 2 for a direct upgrade.";
-    } else if (hasMarketComp) {
-      const mktStr = formatCost(marketFairEx, divRate);
-      const stepStr = formatCost(rawStepCost, divRate);
-      const expStr = formatCost(rawExpectedHitCost, divRate);
-      const evTxt = formatEvSummary(rawEvDps, rawEvEhp);
-      const actLbl = bestActionLabelFromCraft || "Top craft step";
-
-      if (brickWarning && marketFairEx >= 15) {
-        verdict = "SELL_AND_BUY";
-        headline = `Sell As-Is (${mktStr}) — Buy Upgrade`;
-        rationale = `${actLbl} risks bricking a core affix on a ${mktStr} item; sell as-is and buy a finished upgrade.`;
-      } else if (evScore <= 0.05) {
-        if (marketFairEx >= 15) {
-          verdict = "SELL_AND_BUY";
-          headline = `Sell As-Is (${mktStr}) — Buy Upgrade`;
-          rationale = `${actLbl} adds near-zero PoB2 EV (${evTxt}); liquidate near ${mktStr} and buy a higher-tier roll.`;
-        } else {
-          verdict = "BUY";
-          headline = `Cheaper to Buy · Low Craft EV vs ${mktStr} Comp`;
-          rationale = `Remaining pool yields only ${evTxt} (${Math.round(rawHit)}% hit); buying a stronger piece beats slamming.`;
-        }
-      } else if (rawExpectedHitCost != null) {
-        if (rawExpectedHitCost <= marketFairEx * 0.78 && evScore >= 0.35 && !brickWarning) {
-          verdict = "CRAFT";
-          headline = `Craft Step +EV · ${stepStr} / attempt (${expStr} exp.)`;
-          rationale = `${actLbl} gives ${evTxt} at ${Math.round(rawHit)}% hit (~${fmtAttempts(rawAttempts)} tries), undercutting ${mktStr} market comps.`;
-        } else if (rawExpectedHitCost > marketFairEx * 1.15) {
-          if (marketFairEx >= 25 && rawHit < 28) {
-            verdict = "SELL_AND_BUY";
-            headline = `Sell As-Is (${mktStr}) — Buy Upgrade`;
-            rationale = `Expected hit (${expStr} over ~${fmtAttempts(rawAttempts)} tries) exceeds this item's ${mktStr} comp value; sell as-is and buy better.`;
-          } else {
-            verdict = "BUY";
-            headline = `Buy Upgrade · Craft Exp. ${expStr} vs ${mktStr} Comp`;
-            rationale = `${actLbl} averages ${expStr} (${Math.round(rawHit)}% hit) against ${mktStr} live Trade 2 comps — buying wins on cost.`;
-          }
-        } else if (
-          rawStepCost != null &&
-          rawStepCost <= Math.max(5, marketFairEx * 0.25) &&
-          evScore >= 0.75 &&
-          rawHit >= 25 &&
-          !brickWarning
-        ) {
-          verdict = "CRAFT";
-          headline = `Craft Step +EV · ${stepStr} / attempt (${expStr} exp.)`;
-          rationale = `Low entry cost (${stepStr}) for ${evTxt} at ${Math.round(rawHit)}% hit makes one slam worthwhile vs ${mktStr} comps.`;
-        } else {
-          verdict = "HOLD_OR_CRAFT";
-          headline = `Close Call · Craft ${expStr} vs ${mktStr} Comp`;
-          rationale = `${actLbl} (${Math.round(rawHit)}% hit, ${evTxt}) sits near ${mktStr} market comps — inspect listings before spending.`;
-        }
-      } else {
-        // Market comp available, currency cost missing
-        if (evScore >= 0.5 && rawHit >= 22 && !brickWarning) {
-          verdict = "CRAFT";
-          headline = `Craft Step +EV · ${Math.round(rawHit)}% Hit vs ${mktStr} Comp`;
-          rationale = `${actLbl} delivers ${evTxt} at ${Math.round(rawHit)}% hit; verify orb cost against ${mktStr} comps.`;
-        } else {
-          verdict = "HOLD_OR_CRAFT";
-          headline = `Compare Carefully · Market Comp ${mktStr}`;
-          rationale = `${actLbl} yields ${evTxt} (${Math.round(rawHit)}% hit); check orb pricing vs ${mktStr} Trade 2 listings.`;
-        }
-      }
-    } else {
-      // No live market comp yet (never auto-fires Trade 2 HTTP!)
-      const stepStr = formatCost(rawStepCost, divRate);
-      const expStr = formatCost(rawExpectedHitCost, divRate);
-      const evTxt = formatEvSummary(rawEvDps, rawEvEhp);
-      const actLbl = bestActionLabelFromCraft || "Top craft step";
-
-      if (brickWarning && evScore < 0.5) {
-        verdict = "BUY";
-        headline = "High Brick Risk — Compare Market Upgrades";
-        rationale = `${actLbl} carries brick risk for only ${evTxt}; fetch a market comp before risking this item.`;
-      } else if (evScore <= 0.1) {
-        verdict = "BUY";
-        headline = "Low Craft EV — Shop Upgrade Instead";
-        rationale = `${actLbl} adds just ${evTxt} (${Math.round(rawHit)}% hit); fetch a market comp or shop a better base.`;
-      } else if (
-        evScore >= 0.55 &&
-        rawHit >= 22 &&
-        !brickWarning &&
-        (rawStepCost == null || rawStepCost <= 15 || (evPerExalt != null && evPerExalt >= 0.15))
-      ) {
-        verdict = "CRAFT";
-        headline = rawStepCost != null
-          ? `Craft Step +EV · ${stepStr} / attempt (${expStr} expected)`
-          : `Craft Step +EV · ${Math.round(rawHit)}% Hit Odds`;
-        rationale = `${actLbl} adds ${evTxt} at ${Math.round(rawHit)}% hit (~${fmtAttempts(rawAttempts)} tries). Fetch market comp to verify Buy vs. Craft.`;
-      } else {
-        verdict = "HOLD_OR_CRAFT";
-        headline = rawStepCost != null
-          ? `Compare Market · ${stepStr} / attempt (${expStr} expected)`
-          : "Fetch Market Comp to Compare Buy vs. Craft";
-        rationale = `${actLbl} yields ${evTxt} at ${Math.round(rawHit)}% hit. Fetch a live market comp to see if buying beats crafting.`;
-      }
-    }
-
-    const meta = VERDICT_META[verdict] || VERDICT_META.HOLD_OR_CRAFT;
-    return {
-      verdict,
-      badgeLabel: meta.badgeLabel,
-      badgeClass: meta.badgeClass,
-      headline,
-      rationale,
-      singleStepCostEx: isLocked ? null : rawStepCost,
-      expectedHitCostEx: isLocked ? null : rawExpectedHitCost,
-      expectedAttempts: isLocked ? 0 : rawAttempts,
-      hitChancePct: isLocked ? 0 : rawHit,
-      evDpsPct: isLocked ? 0 : rawEvDps,
-      evEhpPct: isLocked ? 0 : rawEvEhp,
-      marketFairEx,
-      hasMarketComp,
-      bestActionLabel: isLocked ? "" : bestActionLabelFromCraft,
-      divineRate: divRate,
-      confidence: liveMarket.confidence,
-      listingCount: liveMarket.listingCount,
-      tradeUrl: liveMarket.tradeUrl
-    };
-  }
-
   function buildFallbackHeadline(verdict, info) {
     const mkt = formatCost(info.marketFairEx, info.divRate);
     const step = formatCost(info.singleStepCostEx, info.divRate);
@@ -598,6 +318,225 @@
       return `${act} (${Math.round(info.hitChancePct || 0)}% hit, ${evTxt}) compared against ~${mkt} live market comps.`;
     }
     return `${act} gives ${evTxt} at ${Math.round(info.hitChancePct || 0)}% hit. Fetch a live market comp to confirm Buy vs. Craft.`;
+  }
+
+  /**
+   * Pure display adapter over canonical Rust `craftData.buyVsCraft` SSOT.
+   * Never invents divergent heuristic verdicts client-side; merges a fresher
+   * `liveMarket` display price band only as a transient preview while Rust refreshes.
+   */
+  function adaptBackendVerdict(craftData, livePriceResult, optsOrDivineRate) {
+    const rawDivRate = (optsOrDivineRate && typeof optsOrDivineRate === "object")
+      ? (optsOrDivineRate.divineRate ?? optsOrDivineRate.divRate)
+      : optsOrDivineRate;
+    const divRate = resolveDivineRate(rawDivRate);
+    const fallbackChaosRate = firstPositiveNum(
+      craftData && craftData.chaosRate,
+      craftData && craftData.chaosEx,
+      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosRate,
+      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosEx
+    );
+    const liveMarket = extractMarketInfo(livePriceResult, divRate, fallbackChaosRate);
+
+    const actions = (craftData && Array.isArray(craftData.actions)) ? craftData.actions : [];
+    const bestAct = pickBestCraftAction(actions);
+    const bestActionLabelFromCraft = (bestAct && String(bestAct.label || bestAct.name || "").trim()) || "";
+
+    const rawStepCost = resolveActionCostEx(bestAct, divRate);
+    const rawHit = bestAct ? clampHitChance(bestAct.hitChancePct) : 0;
+    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit, bestAct) : 0;
+    const rawExpectedHitCost = (rawStepCost != null && rawAttempts > 0) ? (rawStepCost * rawAttempts) : null;
+    const rawEvDps = bestAct ? fin(bestAct.evDpsPct, 0) : 0;
+    const rawEvEhp = bestAct ? fin(bestAct.evEhpPct, 0) : 0;
+
+    // 1. Canonical Rust SSOT (`craftData.buyVsCraft`) — always authoritative for verdict code
+    const be = (craftData && craftData.buyVsCraft && typeof craftData.buyVsCraft === "object")
+      ? craftData.buyVsCraft
+      : null;
+
+    if (be && be.verdict) {
+      const beCurMkt = (be.currentItemMarket && typeof be.currentItemMarket === "object") ? be.currentItemMarket : null;
+      const beUpgMkt = (be.buyUpgradeComp && typeof be.buyUpgradeComp === "object") ? be.buyUpgradeComp : null;
+      const beBestAct = (be.bestCraftAction && typeof be.bestCraftAction === "object") ? be.bestCraftAction : null;
+      const beDivRate = resolveDivineRate(be.divRate || be.divineRate || divRate);
+      const beMarketFair = firstPositiveNum(
+        be.marketFairEx,
+        be.currentMarketFairEx,
+        be.marketCompEx,
+        be.fairEx,
+        beCurMkt && beCurMkt.fairEx,
+        beCurMkt && beCurMkt.fastEx,
+        beUpgMkt && beUpgMkt.costEx
+      );
+      const beHasMarket = Boolean(
+        be.liveMarketUsed === true ||
+        be.hasMarketComp === true ||
+        (beMarketFair != null && beMarketFair > 0)
+      );
+      const liveIsFresherPreview = liveMarket.hasMarket && (
+        !beHasMarket ||
+        beMarketFair == null ||
+        Math.abs(liveMarket.fairEx - beMarketFair) > 0.25
+      );
+
+      const verdict = normalizeVerdictCode(be.verdict);
+      const meta = VERDICT_META[verdict] || VERDICT_META.HOLD_OR_CRAFT;
+      const effBeAct = beBestAct || bestAct;
+      const beDet = isDeterministicAction(effBeAct);
+      const hitChancePct = (be.hitChancePct != null && Number.isFinite(Number(be.hitChancePct)))
+        ? clampHitChance(be.hitChancePct)
+        : (beBestAct && Number.isFinite(Number(beBestAct.hitChancePct)) ? clampHitChance(beBestAct.hitChancePct) : rawHit);
+      const expectedAttempts = beDet
+        ? 1
+        : ((be.expectedAttempts != null && Number.isFinite(Number(be.expectedAttempts)) && Number(be.expectedAttempts) > 0)
+          ? (hitChancePct > 0 ? Math.min(200, Math.max(1, Number(be.expectedAttempts))) : 0)
+          : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct, effBeAct) : 0));
+      const singleStepCostEx = firstPositiveNum(
+        be.singleStepCostEx,
+        be.craftStepCostEx,
+        be.stepCostEx,
+        beBestAct && beBestAct.costEx,
+        rawStepCost
+      );
+      const expectedHitCostEx = expectedAttempts > 0
+        ? firstPositiveNum(
+          beDet ? singleStepCostEx : null,
+          be.expectedHitCostEx,
+          be.expectedCostEx,
+          (singleStepCostEx != null ? (singleStepCostEx * expectedAttempts) : null),
+          rawExpectedHitCost
+        )
+        : null;
+
+      // Display-only preview merge while Rust refreshes the canonical verdict
+      const marketFairEx = liveIsFresherPreview
+        ? liveMarket.fairEx
+        : (beMarketFair != null ? beMarketFair : (liveMarket.hasMarket ? liveMarket.fairEx : null));
+      const hasMarketComp = marketFairEx != null && marketFairEx > 0;
+      const bestActionLabel = String(
+        be.bestActionLabel ||
+        be.bestActionName ||
+        (beBestAct && (beBestAct.name || beBestAct.label)) ||
+        bestActionLabelFromCraft ||
+        ""
+      ).trim();
+      const evDpsPct = be.evDpsPct != null && Number.isFinite(Number(be.evDpsPct))
+        ? Number(be.evDpsPct)
+        : (beBestAct && Number.isFinite(Number(beBestAct.evDpsPct)) ? Number(beBestAct.evDpsPct) : rawEvDps);
+      const evEhpPct = be.evEhpPct != null && Number.isFinite(Number(be.evEhpPct))
+        ? Number(be.evEhpPct)
+        : (beBestAct && Number.isFinite(Number(beBestAct.evEhpPct)) ? Number(beBestAct.evEhpPct) : rawEvEhp);
+
+      const headline = String(be.headline || "").trim() || buildFallbackHeadline(verdict, {
+        singleStepCostEx,
+        expectedHitCostEx,
+        marketFairEx,
+        hasMarketComp,
+        hitChancePct,
+        divRate: beDivRate
+      });
+      const rationale = String(be.rationale || be.reason || "").trim() || buildFallbackRationale(verdict, {
+        bestActionLabel,
+        singleStepCostEx,
+        expectedHitCostEx,
+        expectedAttempts,
+        hitChancePct,
+        evDpsPct,
+        evEhpPct,
+        marketFairEx,
+        hasMarketComp,
+        divRate: beDivRate,
+        lockReason: craftData && craftData.lockReason
+      });
+
+      return {
+        verdict,
+        badgeLabel: String(be.badgeLabel || be.badge || "").trim() || meta.badgeLabel,
+        badgeClass: meta.badgeClass,
+        headline,
+        rationale,
+        singleStepCostEx,
+        expectedHitCostEx,
+        expectedAttempts,
+        hitChancePct,
+        evDpsPct,
+        evEhpPct,
+        marketFairEx,
+        hasMarketComp,
+        bestActionLabel,
+        divineRate: beDivRate,
+        confidence: String(
+          (liveIsFresherPreview && liveMarket.confidence) ||
+          (beCurMkt && beCurMkt.confidence) ||
+          be.confidence ||
+          liveMarket.confidence ||
+          ""
+        ).trim(),
+        listingCount: (liveIsFresherPreview && liveMarket.listingCount > 0)
+          ? liveMarket.listingCount
+          : (Number.isFinite(Number(be.listingCount))
+            ? Number(be.listingCount)
+            : (beCurMkt && Number.isFinite(Number(beCurMkt.listingCount)) ? Number(beCurMkt.listingCount) : liveMarket.listingCount)),
+        tradeUrl: String(
+          (liveIsFresherPreview && liveMarket.tradeUrl) ||
+          be.tradeUrl ||
+          (beCurMkt && beCurMkt.tradeUrl) ||
+          (beUpgMkt && beUpgMkt.tradeUrl) ||
+          liveMarket.tradeUrl ||
+          ""
+        ).trim()
+      };
+    }
+
+    // 2. Minimal fallback when Rust `buyVsCraft` is absent (locked item or pending backend verdict)
+    const isLocked = Boolean(
+      !craftData ||
+      craftData.craftBlocked ||
+      craftData.craftable === false ||
+      craftData.corrupted ||
+      craftData.doubleCorrupted ||
+      craftData.sanctified ||
+      craftData.mirrored ||
+      craftData.lockReason
+    );
+    const verdict = isLocked ? "LOCKED_BUY" : "HOLD_OR_CRAFT";
+    const meta = VERDICT_META[verdict];
+    const marketFairEx = liveMarket.hasMarket ? liveMarket.fairEx : null;
+    const hasMarketComp = marketFairEx != null && marketFairEx > 0;
+    const info = {
+      bestActionLabel: isLocked ? "" : bestActionLabelFromCraft,
+      singleStepCostEx: isLocked ? null : rawStepCost,
+      expectedHitCostEx: isLocked ? null : rawExpectedHitCost,
+      expectedAttempts: isLocked ? 0 : rawAttempts,
+      hitChancePct: isLocked ? 0 : rawHit,
+      evDpsPct: isLocked ? 0 : rawEvDps,
+      evEhpPct: isLocked ? 0 : rawEvEhp,
+      marketFairEx,
+      hasMarketComp,
+      divRate,
+      lockReason: craftData && craftData.lockReason
+    };
+
+    return {
+      verdict,
+      badgeLabel: meta.badgeLabel,
+      badgeClass: meta.badgeClass,
+      headline: buildFallbackHeadline(verdict, info),
+      rationale: buildFallbackRationale(verdict, info),
+      singleStepCostEx: info.singleStepCostEx,
+      expectedHitCostEx: info.expectedHitCostEx,
+      expectedAttempts: info.expectedAttempts,
+      hitChancePct: info.hitChancePct,
+      evDpsPct: info.evDpsPct,
+      evEhpPct: info.evEhpPct,
+      marketFairEx,
+      hasMarketComp,
+      bestActionLabel: info.bestActionLabel,
+      divineRate: divRate,
+      confidence: liveMarket.confidence,
+      listingCount: liveMarket.listingCount,
+      tradeUrl: liveMarket.tradeUrl
+    };
   }
 
   function renderCardHtml(verdictObj, opts = {}) {
@@ -690,10 +629,20 @@
     </div>`;
   }
 
-  window.OmenModules.buyVsCraft = {
-    computeVerdict,
+  const api = {
+    computeVerdict: adaptBackendVerdict,
+    adaptBackendVerdict,
     renderCardHtml,
     renderMiniStripHtml,
-    formatCost
+    formatCost,
+    extractMarketInfo
   };
+
+  if (typeof window !== "undefined") {
+    window.OmenModules = window.OmenModules || {};
+    window.OmenModules.buyVsCraft = api;
+  }
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = api;
+  }
 })();

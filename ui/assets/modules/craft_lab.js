@@ -7,7 +7,7 @@
 
   window.OmenModules.createCraftLab = function createCraftLab(ctx) {
     let craftLabCache = { key: "", pendingKey: "", data: null, loading: false, error: "", errorKey: "" };
-    let craftBvcCache = { key: "", pendingKey: "", buyVsCraft: null, currentMarket: null, loading: false, error: "" };
+    let craftBvcCache = { key: "", pendingKey: "", buyVsCraft: null, currentMarket: null, loading: false, error: "", localSyncSig: "", localSyncSeq: 0 };
     let craftLabUi = {
       pool: "all",
       minIlvl: 0,
@@ -90,10 +90,49 @@
       }
     }
 
+    async function syncBuyVsCraftWithLocalMarket(target, expectedKey, mkt, rawLiveMarket, syncSig) {
+      if (!target || !target.item || !target.item.raw || !ctx.isLocalBridge || !mkt || !(mkt.fairEx > 0)) return;
+      if (craftBvcCache.loading || craftBvcCache.localSyncSig === syncSig) return;
+      craftBvcCache.localSyncSig = syncSig;
+      const mySeq = ++craftBvcCache.localSyncSeq;
+      try {
+        const payload = {
+          rawText: target.item.raw,
+          slotName: target.slotName || undefined,
+          mode: "full",
+          includeUpgradeComp: false,
+          currentMarketFairEx: mkt.fairEx
+        };
+        if (mkt.fastEx != null && mkt.fastEx > 0) payload.currentMarketFastEx = mkt.fastEx;
+        if (mkt.highEx != null && mkt.highEx > 0) payload.currentMarketHighEx = mkt.highEx;
+        if (mkt.confidence) payload.currentMarketConfidence = mkt.confidence;
+        if (mkt.listingCount > 0) payload.currentMarketListingCount = mkt.listingCount;
+        if (mkt.tradeUrl) payload.currentMarketTradeUrl = mkt.tradeUrl;
+
+        const res = await (await ctx.apiFetch("/api/calc/buy-vs-craft", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        })).json();
+        if (mySeq !== craftBvcCache.localSyncSeq || craftLabCache.key !== expectedKey) return;
+        if (res && res.ok && (res.buyVsCraft || (res.craft && res.craft.buyVsCraft))) {
+          craftBvcCache.key = expectedKey;
+          craftBvcCache.buyVsCraft = res.buyVsCraft || (res.craft && res.craft.buyVsCraft) || null;
+          craftBvcCache.currentMarket = res.currentMarket || res.market || rawLiveMarket || null;
+          craftBvcCache.error = "";
+          renderCraftLabPane();
+        }
+      } catch (_) {
+        if (mySeq === craftBvcCache.localSyncSeq) craftBvcCache.localSyncSig = "";
+      }
+    }
+
     async function triggerBuyVsCraftMarketCheck(target, expectedKey) {
       if (!target || !target.item || !target.item.raw || !ctx.isLocalBridge || craftBvcCache.loading) return;
       craftBvcCache.pendingKey = expectedKey;
       craftBvcCache.key = expectedKey;
+      craftBvcCache.localSyncSig = "";
+      craftBvcCache.localSyncSeq++;
       craftBvcCache.loading = true;
       craftBvcCache.error = "";
       renderCraftLabPane();
@@ -267,23 +306,40 @@
       if (d.sanctified) flags.push(`<span class="pill pill-red pill-xs">Sanctified</span>`);
       if (d.mirrored) flags.push(`<span class="pill pill-red pill-xs">Mirrored</span>`);
       if (d.inferredAffixes) flags.push(`<span class="pill pill-xs" title="Use Ctrl+Alt+C in PoE 2 for exact tier headers">Inferred (Ctrl+C)</span>`);
+      if (d.whittlingUncertain) flags.push(`<span class="pill pill-amber pill-xs" title="One or more mods lacked exact ilvl tier headers — copy with Ctrl+Alt+C in PoE 2 before using Omen of Whittling">Whittling Uncertain</span>`);
 
       const wh = d.whittlingTarget;
-      const whHtml = wh ? `
-        <div class="craft-whittle-strip ${wh.brickWarning ? "is-brick" : ""}">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;">
-            <div>
-              <b style="color:${wh.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};">${ctx.ico("scissors")} Whittling Target:</b>
-              <span>${ctx.escHtml(wh.text || wh.name || wh.modId)}</span>
-              <span class="dim num"> (ilvl ${wh.level}${wh.tiedCount > 1 ? ` · ${wh.tiedCount}-way tie` : ""})</span>
+      const isWhUncertain = Boolean(d.whittlingUncertain);
+      let whHtml = "";
+      if (wh) {
+        whHtml = `
+          <div class="craft-whittle-strip ${wh.brickWarning ? "is-brick" : ""}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;">
+              <div>
+                <b style="color:${wh.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};">${ctx.ico("scissors")} Whittling Target:</b>
+                <span>${ctx.escHtml(wh.text || wh.name || wh.modId)}</span>
+                <span class="dim num"> (ilvl ${wh.level}${wh.tiedCount > 1 ? ` · ${wh.tiedCount}-way tie` : ""})</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+                ${wh.brickWarning
+                  ? `<span class="pill pill-red pill-xs" title="${ctx.escHtml(wh.brickReason || "Erasing this mod loses >3% DPS/eHP!")}">${ctx.ico("warn")} BRICK WARNING (${ctx.fmtPobPct(-(wh.dpsLossPct || 0))} DPS)</span>`
+                  : `<span class="pill pill-green pill-xs">Safe to Whittle</span>`}
+                ${isWhUncertain ? `<span class="pill pill-amber pill-xs" title="One or more mods lacked exact ilvl tier headers — copy with Ctrl+Alt+C in PoE 2 before using Omen of Whittling">${ctx.ico("warn")} Target Uncertain</span>` : ""}
+              </div>
             </div>
-            ${wh.brickWarning
-              ? `<span class="pill pill-red pill-xs" title="${ctx.escHtml(wh.brickReason || "Erasing this mod loses >3% DPS/eHP!")}">${ctx.ico("warn")} BRICK WARNING (${ctx.fmtPobPct(-(wh.dpsLossPct || 0))} DPS)</span>`
-              : `<span class="pill pill-green pill-xs">Safe to Whittle</span>`}
+            ${wh.brickWarning && wh.brickReason ? `<div class="dim" style="font-size:10.5px;color:var(--crimson-bright);margin-top:2px;">${ctx.escHtml(wh.brickReason)}</div>` : ""}
+            ${isWhUncertain ? `<div class="dim" style="font-size:10.5px;color:var(--amber, #d49842);margin-top:3px;">${ctx.ico("warn")} Mod ilvls are partially inferred — copy this item with <b>Ctrl+Alt+C</b> in PoE 2 before using Omen of Whittling.</div>` : ""}
           </div>
-          ${wh.brickWarning && wh.brickReason ? `<div class="dim" style="font-size:10.5px;color:var(--crimson-bright);margin-top:2px;">${ctx.escHtml(wh.brickReason)}</div>` : ""}
-        </div>
-      ` : "";
+        `;
+      } else if (isWhUncertain) {
+        whHtml = `
+          <div class="craft-whittle-strip" style="border-top-color:rgba(212, 152, 66, 0.42);">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;color:var(--amber, #d49842);">
+              ${ctx.ico("warn")} <b>Whittling target uncertain</b> — one or more mods lacked exact tier ilvls. Copy this item with <b>Ctrl+Alt+C</b> in PoE 2 before using Omen of Whittling.
+            </div>
+          </div>
+        `;
+      }
 
       const bpList = Array.isArray(d.ilvlBreakpoints) ? d.ilvlBreakpoints.slice(0, 3) : [];
       const bpHtml = bpList.length ? `
@@ -334,6 +390,15 @@
       const divRate = (Number.isFinite(Number(ctx.liveDivinePrice)) && Number(ctx.liveDivinePrice) > 1)
         ? Number(ctx.liveDivinePrice)
         : 300;
+      if (inspMatchesCurrent && bvcMod && typeof bvcMod.extractMarketInfo === "function" && !(bvcMatch && craftBvcCache.currentMarket)) {
+        const inspMkt = bvcMod.extractMarketInfo(inspLive, divRate);
+        if (inspMkt.hasMarket && inspMkt.fairEx > 0) {
+          const syncSig = `${expectedKey}|${inspMkt.fairEx.toFixed(2)}|${inspMkt.fastEx != null ? inspMkt.fastEx.toFixed(2) : ""}|${inspMkt.highEx != null ? inspMkt.highEx.toFixed(2) : ""}|${inspMkt.listingCount}`;
+          if (craftBvcCache.localSyncSig !== syncSig && !craftBvcCache.loading) {
+            syncBuyVsCraftWithLocalMarket(target, expectedKey, inspMkt, inspLive, syncSig);
+          }
+        }
+      }
       const bvcVerdict = bvcMod ? bvcMod.computeVerdict(craftForBvc, pairedMarket, divRate) : null;
       const bvcCardHtml = bvcVerdict
         ? `<div id="craftLabBuyVsCraftCard" class="mt-8">${bvcMod.renderCardHtml(bvcVerdict, {
@@ -393,7 +458,7 @@
             </div>
           </div>
           <div class="craft-leaderboard" style="max-height:260px;overflow-y:auto;">
-            <div style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 46px 64px 56px;gap:6px;padding:2px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);">
+            <div class="craft-lb-grid craft-lb-hdr" style="padding:2px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);">
               <span>Action</span><span style="text-align:right;">E[ΔDPS]</span><span style="text-align:right;">E[ΔeHP]</span><span style="text-align:right;">Hit %</span><span style="text-align:right;">Cost</span><span style="text-align:right;">EV/Ex</span>
             </div>
             ${actions.map((act, idx) => {
@@ -416,7 +481,7 @@
               const rowTip = tipParts.join(" — ");
               const evExTxt = act.evPerExalt != null ? `${act.evPerExalt >= 0 ? "+" : ""}${Number(act.evPerExalt).toFixed(2)}` : "—";
               const hasDetail = breakdownLines.length > 0 || (Array.isArray(act.topHits) && act.topHits.length > 0);
-              return `<div class="craft-action-row ${idx === 0 ? "is-best" : (act.brickWarning ? "is-brick" : "")}" data-cact-id="${ctx.escHtml(actKey)}" style="display:grid;grid-template-columns:minmax(130px,1.6fr) 62px 58px 46px 64px 56px;gap:6px;align-items:center;cursor:${hasDetail ? "pointer" : "default"};" title="${ctx.escHtml(rowTip)}">
+              return `<div class="craft-action-row craft-lb-grid ${idx === 0 ? "is-best" : (act.brickWarning ? "is-brick" : "")}" data-cact-id="${ctx.escHtml(actKey)}" style="cursor:${hasDetail ? "pointer" : "default"};" title="${ctx.escHtml(rowTip)}">
                 <div style="min-width:0;">
                   <div style="font-weight:600;color:${idx === 0 ? "var(--gold-bright)" : "var(--text)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${idx === 0 ? `${ctx.ico("star")} ` : ""}${ctx.escHtml(act.name)}${hasDetail ? ` <span class="dim" style="font-size:9.5px;">${isExp ? "▴" : "▾"}</span>` : ""}</div>
                   ${act.warning ? `<div class="dim" style="font-size:9.5px;color:${act.brickWarning ? "var(--crimson-bright)" : "var(--gold-bright)"};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escHtml(act.warning)}</div>` : ""}
@@ -469,12 +534,12 @@
       if (poolFilter === "essence") {
         explorerBodyHtml = essences.length ? essences.map(es => {
           const px = ctx.formatExDivPrice(es.costEx, es.costDiv);
-          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
-            <div style="min-width:0;flex:1;">
+          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+            <div style="min-width:0;flex:1 1 180px;">
               <b style="color:var(--gold-bright);">${ctx.escHtml(es.name || "Essence")}</b>
               <div class="dim" style="font-size:10.5px;">${ctx.escHtml(es.modText || es.text || "")}</div>
             </div>
-            <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
               ${es.evDpsPct != null ? `<span class="pill ${es.evDpsPct >= 0 ? "pill-green" : "pill-red"} pill-xs num">${ctx.fmtPobPct(es.evDpsPct)} DPS</span>` : ""}
               ${px.short ? `<span class="pill pill-amber pill-xs num" title="${ctx.escHtml(px.full)}">${ctx.escHtml(px.short)}</span>` : ""}
               <button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${ctx.escHtml(es.modId || "")}" data-mod-text="${ctx.escHtml(es.modText || es.text || "")}">Preview Slam</button>
@@ -486,8 +551,8 @@
           const px = ctx.formatExDivPrice(em.costEx, em.costDiv);
           const dpsP = em.deltaDpsPct != null ? em.deltaDpsPct : em.evDpsPct;
           const ehpP = em.deltaEhpPct != null ? em.deltaEhpPct : em.evEhpPct;
-          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
-            <div style="min-width:0;flex:1;">
+          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+            <div style="min-width:0;flex:1 1 180px;">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                 ${ctx.renderEmotionChipHtml(em.name || "Emotion")}
                 ${em.kind ? `<span class="pill pill-xs">${ctx.escHtml(em.kind)}</span>` : ""}
@@ -495,7 +560,7 @@
               </div>
               <div class="dim" style="font-size:10.5px;margin-top:3px;">${ctx.escHtml(em.modText || em.text || "")}</div>
             </div>
-            <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
               ${dpsP != null && Math.abs(dpsP) >= 0.05 ? `<span class="pill ${dpsP >= 0 ? "pill-green" : "pill-red"} pill-xs num">${ctx.fmtPobPct(dpsP)} DPS</span>` : ""}
               ${ehpP != null && Math.abs(ehpP) >= 0.05 ? `<span class="pill ${ehpP >= 0 ? "pill-blue" : "pill-red"} pill-xs num">${ctx.fmtPobPct(ehpP)} eHP</span>` : ""}
               ${px.short ? `<span class="pill pill-amber pill-xs num" title="${ctx.escHtml(px.full)}">${ctx.escHtml(px.short)}</span>` : ""}
@@ -507,15 +572,15 @@
         explorerBodyHtml = bloodvials.length ? bloodvials.map(bv => {
           const px = ctx.formatExDivPrice(bv.costEx, bv.costDiv);
           const topH = Array.isArray(bv.topHits) && bv.topHits[0] ? bv.topHits[0] : null;
-          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11.5px;">
-            <div style="min-width:0;flex:1;">
+          return `<div class="subbox" style="padding:7px 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+            <div style="min-width:0;flex:1 1 180px;">
               <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                 <b style="color:var(--crimson-bright);">${ctx.escHtml(bv.name || "Bloodvial")}</b>
                 ${bv.poolSize ? `<span class="dim num" style="font-size:10px;">${bv.poolSize} mods · ${Math.round(Number(bv.hitChancePct || 0))}% hit</span>` : ""}
               </div>
               ${topH ? `<div class="dim" style="font-size:10.5px;margin-top:2px;">Top Hit: ${ctx.escHtml(topH.text || "")} (${ctx.fmtPobPct(topH.deltaDpsPct)} DPS, ${Number(topH.oddsPct || 0).toFixed(1)}%)</div>` : ""}
             </div>
-            <div style="display:flex;gap:5px;align-items:center;flex-shrink:0;">
+            <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;flex-shrink:0;">
               ${bv.evDpsPct != null && Math.abs(bv.evDpsPct) >= 0.05 ? `<span class="pill ${bv.evDpsPct >= 0 ? "pill-green" : "pill-red"} pill-xs num">E[Δ] ${ctx.fmtPobPct(bv.evDpsPct)} DPS</span>` : ""}
               ${bv.evEhpPct != null && Math.abs(bv.evEhpPct) >= 0.05 ? `<span class="pill ${bv.evEhpPct >= 0 ? "pill-blue" : "pill-red"} pill-xs num">${ctx.fmtPobPct(bv.evEhpPct)} eHP</span>` : ""}
               ${px.short ? `<span class="pill pill-amber pill-xs num" title="${ctx.escHtml(px.full)}">${ctx.escHtml(px.short)}</span>` : ""}
@@ -551,8 +616,8 @@
           const filteredTiers = (g.tiers || []).filter(t => minIlvl <= 0 || Number(t.level || 0) >= minIlvl);
           const kindBadge = g.kind === "Prefix" ? `<span class="pill pill-blue pill-xs">P</span>` : (g.kind === "Suffix" ? `<span class="pill pill-amber pill-xs">S</span>` : `<span class="pill pill-red pill-xs">V</span>`);
           return `<div class="craft-group-row ${g.homogenisingMatch ? "is-homog" : ""}">
-            <div class="craft-group-head" data-gkey="${ctx.escHtml(gKey)}">
-              <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1;">
+            <div class="craft-group-head" data-gkey="${ctx.escHtml(gKey)}" style="flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 180px;">
                 ${kindBadge}
                 <div style="min-width:0;flex:1;">
                   <div style="font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
@@ -563,7 +628,7 @@
                   </div>
                 </div>
               </div>
-              <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex-shrink:0;">
                 <span class="num" style="font-size:10.5px;color:var(--muted);">${Number(g.oddsPct || 0).toFixed(1)}%</span>
                 ${Math.abs(g.maxDeltaDpsPct || 0) >= 0.05 ? `<span class="pill ${g.maxDeltaDpsPct > 0 ? "pill-green" : "pill-red"} pill-xs num">${ctx.fmtPobPct(g.maxDeltaDpsPct)} DPS</span>` : ""}
                 ${Math.abs(g.maxDeltaEhpPct || 0) >= 0.05 ? `<span class="pill ${g.maxDeltaEhpPct > 0 ? "pill-blue" : "pill-red"} pill-xs num">${ctx.fmtPobPct(g.maxDeltaEhpPct)} eHP</span>` : ""}
@@ -573,13 +638,13 @@
             ${isOpen ? `<div class="craft-group-tiers">
               ${filteredTiers.map(t => {
                 const isPrevLoad = craftLabUi.previewLoadingId && craftLabUi.previewLoadingId === (t.modId || t.text);
-                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:3px 4px;background:rgba(8,12,22,0.55);border-radius:3px;">
-                  <div style="min-width:0;flex:1;">
+                return `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11px;padding:3px 4px;background:rgba(8,12,22,0.55);border-radius:3px;">
+                  <div style="min-width:0;flex:1 1 160px;">
                     <span class="pill pill-xs num">T${t.tierRank || 1}</span>
                     <span class="dim num" style="font-size:10px;"> ilvl ${t.level} · </span>
                     <span>${ctx.escHtml(t.text || t.affix)}</span>
                   </div>
-                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                  <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex-shrink:0;">
                     <span class="dim num" style="font-size:10px;">${Number(t.oddsPct || 0).toFixed(2)}%</span>
                     ${Math.abs(t.deltaDpsPct || 0) >= 0.05 ? `<span class="num" style="color:${t.deltaDpsPct > 0 ? "var(--sage)" : "var(--crimson)"};">${ctx.fmtPobPct(t.deltaDpsPct)}</span>` : ""}
                     <button type="button" class="btn btn-sm btn-ghost craft-preview-btn" data-mod-id="${ctx.escHtml(t.modId || "")}" data-mod-text="${ctx.escHtml(t.text || "")}" style="padding:1px 6px;font-size:10px;" ${isPrevLoad ? "disabled" : ""}>${isPrevLoad ? "…" : "Preview Slam"}</button>
@@ -748,6 +813,8 @@
         craftBvcCache.currentMarket = null;
         craftBvcCache.loading = false;
         craftBvcCache.error = "";
+        craftBvcCache.localSyncSig = "";
+        craftBvcCache.localSyncSeq++;
         if (clearPreview) craftLabUi.preview = null;
       },
       getUi: () => craftLabUi,

@@ -228,6 +228,7 @@ fn ensure_act_split(
 }
 
 fn add_auto_checked_bonus(
+    rt: &AppRuntime,
     live: &mut crate::state::LiveState,
     hud: &mut crate::state::HudState,
     bonus_id: &str,
@@ -240,6 +241,7 @@ fn add_auto_checked_bonus(
         if !live.checked_bonuses.iter().any(|b| b == bonus_id) {
             live.checked_bonuses.push(bonus_id.to_string());
         }
+        rt.bump_state_rev();
         push_event(&mut live.recent_events, "bonus", format!("Auto-checked: {}", reason), ts);
         if !is_backfill {
             hud.toast_text = format!("Bonus auto-checked: {}", reason);
@@ -653,6 +655,8 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 let is_self = (!wanted.is_empty() && who.eq_ignore_ascii_case(&wanted))
                     || (wanted.is_empty() && !live.coop_partners.contains_key(&who));
                 if is_self {
+                    let prev_name = live.character.name.clone();
+                    let prev_class = live.character.class.clone();
                     let prev_lvl = live.character.level;
                     live.character.name = who.clone();
                     live.character.class = cls.clone();
@@ -665,6 +669,12 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         }
                     }
                     live.character.level = new_lvl;
+                    if live.character.name != prev_name
+                        || live.character.level != prev_lvl
+                        || live.character.class != prev_class
+                    {
+                        rt.bump_state_rev();
+                    }
                     live.character.total_passive_points =
                         (new_lvl - 1).max(0) + live.character.quest_passive_points;
                     ensure_act_split(
@@ -743,19 +753,19 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 live.achievements_seen.push(ach_id.clone());
                 let al = ach_id.to_lowercase();
                 if al.contains("frgemskull") || (al.contains("freythorn") && al.contains("skull")) {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a1_freythorn", "Freythorn (+30 Permanent Spirit)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_freythorn", "Freythorn (+30 Permanent Spirit)", log_ts, is_backfill);
                 } else if al.contains("gemrot") || (al.contains("azak") && al.contains("skull")) || (al.contains("bog") && al.contains("skull")) {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a3_ignagduk", "Azak Bog (+30 Permanent Spirit)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a3_ignagduk", "Azak Bog (+30 Permanent Spirit)", log_ts, is_backfill);
                 } else if al.contains("gemcrust") || (al.contains("blighted") && al.contains("skull")) {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a5_skull", "Blighted Crypt (+40 Permanent Spirit)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a5_skull", "Blighted Crypt (+40 Permanent Spirit)", log_ts, is_backfill);
                 } else if al.contains("beira") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a1_beira", "Beira (+10% Cold Resistance)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_beira", "Beira (+10% Cold Resistance)", log_ts, is_backfill);
                 } else if al.contains("candlemass") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
                 } else if al.contains("frascend1") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a2_asc1", "1st Ascendancy (2/8)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a2_asc1", "1st Ascendancy (2/8)", log_ts, is_backfill);
                 } else if al.contains("frascend2") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a3_asc2", "2nd Ascendancy (4/8)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a3_asc2", "2nd Ascendancy (4/8)", log_ts, is_backfill);
                 }
                 changed = true;
             }
@@ -779,16 +789,16 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         live.location.last_combat_zone.clone()
                     };
                     if let Some((bid, lbl)) = match_bonus_from_zone_reward(&z_hint) {
-                        add_auto_checked_bonus(&mut live, &mut hud, bid, lbl, log_ts, is_backfill);
+                        add_auto_checked_bonus(rt, &mut live, &mut hud, bid, lbl, log_ts, is_backfill);
                     } else if ctx.current_act_key == "Act 1" {
                         if !live.auto_checked_bonuses.iter().any(|b| b == "a1_crowbell")
                             && ctx.visited_combat_zones.contains("hunting grounds")
                         {
-                            add_auto_checked_bonus(&mut live, &mut hud, "a1_crowbell", "The Crowbell (+2 Weapon Set Points)", log_ts, is_backfill);
+                            add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_crowbell", "The Crowbell (+2 Weapon Set Points)", log_ts, is_backfill);
                         } else if !live.auto_checked_bonuses.iter().any(|b| b == "a1_lute")
                             && ctx.visited_combat_zones.contains("ogham farmlands")
                         {
-                            add_auto_checked_bonus(&mut live, &mut hud, "a1_lute", "Una's Lute (+2 Weapon Set Points)", log_ts, is_backfill);
+                            add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_lute", "Una's Lute (+2 Weapon Set Points)", log_ts, is_backfill);
                         }
                     }
                 } else if let Some(wc) = RE_RECV_WS.captures(stat_txt) {
@@ -796,25 +806,25 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                         live.character.weapon_set_points += pts;
                     }
                 } else if st_low.contains("+10%") && st_low.contains("cold resistance") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a1_beira", "Beira (+10% Cold Resistance)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_beira", "Beira (+10% Cold Resistance)", log_ts, is_backfill);
                 } else if st_low.contains("+20") && st_low.contains("maximum life") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a1_candle", "Candlemass (+20 Max Life)", log_ts, is_backfill);
                 } else if st_low.contains("+30") && st_low.contains("spirit") {
                     let bid = if ctx.current_act_key == "Act 3" { "a3_ignagduk" } else { "a1_freythorn" };
-                    add_auto_checked_bonus(&mut live, &mut hud, bid, "+30 Permanent Spirit", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, bid, "+30 Permanent Spirit", log_ts, is_backfill);
                 } else if st_low.contains("+40") && st_low.contains("spirit") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a5_skull", "+40 Permanent Spirit", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a5_skull", "+40 Permanent Spirit", log_ts, is_backfill);
                 } else if st_low.contains("+10%") && st_low.contains("fire resistance") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a3_blackjaw", "Blackjaw (+10% Fire Resistance)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a3_blackjaw", "Blackjaw (+10% Fire Resistance)", log_ts, is_backfill);
                 } else if st_low.contains("+10%") && st_low.contains("lightning resistance") {
                     let bid = if ctx.current_act_key == "Act 4" { "a4_kin" } else { "a2_spires" };
-                    add_auto_checked_bonus(&mut live, &mut hud, bid, "+10% Lightning Resistance", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, bid, "+10% Lightning Resistance", log_ts, is_backfill);
                 } else if st_low.contains("5%") && st_low.contains("maximum mana") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a4_navali", "Navali's Rest (+5% Max Mana)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a4_navali", "Navali's Rest (+5% Max Mana)", log_ts, is_backfill);
                 } else if st_low.contains("5%") && st_low.contains("maximum life") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a5_vial", "Mysterious Vial (+5% Max Life)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a5_vial", "Mysterious Vial (+5% Max Life)", log_ts, is_backfill);
                 } else if st_low.contains("charm slot") {
-                    add_auto_checked_bonus(&mut live, &mut hud, "a2_relics", "Valley of the Titans (+1 Charm Slot)", log_ts, is_backfill);
+                    add_auto_checked_bonus(rt, &mut live, &mut hud, "a2_relics", "Valley of the Titans (+1 Charm Slot)", log_ts, is_backfill);
                 }
                 live.character.total_passive_points =
                     (live.character.level - 1).max(0) + live.character.quest_passive_points;
@@ -1674,6 +1684,40 @@ mod tests {
         );
         assert!(update_state_from_log_text(&rt, log_b, false));
         assert_eq!(rt.session_ledger.read().unwrap().runs[0].ended_at_ms, ended_at_hideout);
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn v850_log_parser_bumps_state_rev_on_level_and_bonus_detections() {
+        let (rt, tmp) = make_test_runtime("state-rev-bumps");
+        assert_eq!(rt.current_state_rev(), 0);
+
+        // 1. Character name + level update bumps state_rev
+        let lvl_line = "2026/12/23 13:00:00 100 [INFO Client 1] : RevHero (Monk) is now level 24\n";
+        assert!(update_state_from_log_text(&rt, lvl_line, false));
+        let rev_after_lvl = rt.current_state_rev();
+        assert!(rev_after_lvl >= 1, "Level-up must bump state_rev");
+
+        // Replaying identical character/level line does NOT spuriously bump state_rev
+        assert!(update_state_from_log_text(&rt, lvl_line, false));
+        assert_eq!(rt.current_state_rev(), rev_after_lvl);
+
+        // 2. Auto-checked bonus bumps state_rev
+        let bonus_line = "2026/12/23 13:01:00 101 [INFO Client 1] : You have received +10% to Cold Resistance.\n";
+        assert!(update_state_from_log_text(&rt, bonus_line, false));
+        let rev_after_bonus = rt.current_state_rev();
+        assert!(rev_after_bonus > rev_after_lvl, "Auto-checked bonus must bump state_rev");
+        {
+            let lv = rt.live.read().unwrap();
+            assert!(lv.auto_checked_bonuses.iter().any(|b| b == "a1_beira"));
+            assert!(lv.checked_bonuses.iter().any(|b| b == "a1_beira"));
+        }
+
+        // Duplicate bonus line does NOT bump state_rev again
+        assert!(update_state_from_log_text(&rt, bonus_line, false));
+        assert_eq!(rt.current_state_rev(), rev_after_bonus);
 
         rt.pob_engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

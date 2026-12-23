@@ -12,12 +12,12 @@
 <p align="center">
   <a href="https://omen-poe2.github.io/omen/"><strong>Live Site &amp; Interactive Workbench &rarr;</strong></a>
   &nbsp;&middot;&nbsp;
-  <a href="https://github.com/omen-poe2/omen/releases/latest"><strong>Download Latest Release (v8.4.0) &rarr;</strong></a>
+  <a href="https://github.com/omen-poe2/omen/releases/latest"><strong>Download Latest Release (v8.5.0) &rarr;</strong></a>
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0f172a?style=flat-square" alt="Platform" />
-  <img src="https://img.shields.io/badge/Version-v8.4.0-c89e4f?style=flat-square" alt="Version" />
+  <img src="https://img.shields.io/badge/Version-v8.5.0-c89e4f?style=flat-square" alt="Version" />
   <img src="https://img.shields.io/badge/Path%20of%20Exile%202-1.0%20Ready-991b1b?style=flat-square" alt="PoE 2 1.0" />
   <img src="https://img.shields.io/badge/Built%20With-Rust%20%2B%20Tauri%20v2%20%2B%20Embedded%20PoB2-1e293b?style=flat-square" alt="Stack" />
   <img src="https://img.shields.io/badge/GGG%20ToS-100%25%20Compliant-15803d?style=flat-square" alt="GGG ToS Compliant" />
@@ -52,7 +52,7 @@
   <tr>
     <td width="50%">
       <img src="docs/assets/screen-passive-tree.jpg" alt="Omen Passive Tree, Heatmap & Target Build Diff" width="100%" /><br />
-      <sub><strong>Passive Tree, Heatmap &amp; Target Diff</strong> — 5,009-node PoE 2 1.0 atlas, Weapon Set I/II paths, live DPS/eHP heatmap &amp; 1.0 Liquid Emotion anoints</sub>
+      <sub><strong>Passive Tree, Heatmap &amp; Target Diff</strong> — 5,009-node PoE 2 1.0 atlas, Weapon Set I/II/III paths, 3-tier LOD offline art atlas, live DPS/eHP heatmap &amp; 1.0 Liquid Emotion anoints</sub>
     </td>
     <td width="50%">
       <img src="docs/assets/screen-shopper.jpg" alt="Omen Smart Item Shopper (Trade 2)" width="100%" /><br />
@@ -87,13 +87,13 @@
 
 Most overlays either show generic trade prices divorced from your character or force you to alt-tab into three browser tabs. **Omen runs literal Path of Building 2 inside Rust** so every item drop, Trade 2 search, craft step, gem link, and waystone mod is evaluated against *your actual build*.
 
-| Pillar | What Omen Delivers in v7.3 |
+| Pillar | What Omen Delivers in v8.5 |
 | :--- | :--- |
-| **1. Exact In-Game PoB2 Calcs &amp; Multi-Stage Target Builds** | Runs real `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) across **all 10 PoE 2 1.0 classes &amp; 27 ascendancies**. Preserves **minion/Spectre counts, bindings, `<Config>` conditions &amp; Custom Modifiers** across live re-syncs; unlocks **multi-stage `Spec / SkillSet / ItemSet` switching**, **per-slot Target Gear Blueprints** with 1-click Compare &amp; Shop, auto **Target Anoints &amp; Tree Jewels**, **Attribute-Travel Swap diffing**, **Overview Target Build Progress**, **safe Build Notes drawer**, and full **Skill &amp; Support Gem Diff** (`Drop` / `Swap Out` / `Swap In` + 1-click `Sync Links`). |
-| **2. Smart Item Shopper &amp; Fair Compare (`Ctrl+D`)** | Search Trade 2 in **plain English** (`"belt with lightning and chaos res under 15ex"`) with **Instant Buyout Only** &amp; **Equippable Now** defaults, build-gap Quick Shop chips, and Ally/Custom Shop mode. Runs **Fair Compare** (exact PoE 2 1.0 offhand matrix for Sceptre 1H / Bow+Quiver / Warstaff / Keystones, **`BLOCKED` verdicts** for Level/Attr/Spirit/Main-Skill blockers, Resist-cap break &amp; Boots MS guards, Flasks/Charms/Jewels/Limit-1 Uniques) in **`<200ms`**, and sends any candidate straight into **Craft Lab** in 1 click. |
-| **3. PoE 2 1.0 Weighted Craft Lab** | Live `ModItem.lua` (`weightVal > 0`) affix filtering, **Whittling Brick Warnings**, item-level unlock breakpoints, and exact PoB2-scored EV leaderboards across **Exalted Orbs**, **Omens** (Dextral/Sinistral, Homogenising, Greater 2-draw, Whittling), **1-of-3 &amp; 1-of-6 Desecrated Unveils**, **Essences**, and **Bloodvials / Liquid Emotions / Vaal** outcomes. |
-| **4. Auto-PoB2 Waystone Danger &amp; 50-Char Stash Regex** | Reads your live PoB2 defenses and damage profile to flag Waystone &amp; Precursor Tablet modifiers (`Safe`, `Caution`, `Dangerous`, `Brick`) right inside `Ctrl+D`, and compiles copy-ready PoE 2 stash search strings using strict **`!"a|b"` negation syntax** within PoE 2's **50-character** (default) or **250-character** (extended) cap without mid-token truncation. |
-| **5. Opt-In Click-Through HUD, Live Economy &amp; Map-Run ROI** | Keeps the Win32 click-through HUD **off by default** (`HUD: Off / On` topbar toggle &amp; `F9`) and exits cleanly on window close. Dual-source live pricing (**`poe2scout`** + **`poe.ninja`**) with 7-day sparklines plus `Client.txt` map-run profit &amp; **Div/hr ROI** ledger. |
+| **1. Exact In-Game PoB2 Calcs, 14-Build Starter Catalog &amp; Multi-Stage Builds** | Runs real `PathOfBuilding-PoE2` (`CalcOffence`, `CalcDefence`, `ModParser`, `TradeQueryGenerator`) across **all 10 PoE 2 1.0 classes &amp; 27 ascendancies** with a built-in **14-build 10-Class Starter Catalog** and **30s Onboarding Wizard**. Maps the 5,009-node tree with **Weapon Set I/II/III** paths, 3-tier LOD rendering, offline 1.0 art atlas, **multi-stage `Spec / SkillSet / ItemSet` switching**, **per-slot Target Gear Blueprints**, auto **Target Anoints &amp; Tree Jewels**, **Attribute-Travel Swap diffing**, and full **Skill &amp; Support Gem Diff** (`Drop` / `Swap Out` / `Swap In` + accurate 1.0 Spirit reservation math). |
+| **2. Exact-Stat Trade 2 Price Check, Smart Shopper &amp; Fair Compare (`Ctrl+D`)** | Press `Ctrl+D` for **Exact-Stat Trade 2 Price Check** (with inline bounds &amp; **Quick-List `~b/o`** copy) or search Trade 2 in **plain English** (`"belt with lightning and chaos res under 15ex"`) with **Instant Buyout Only** &amp; **Equippable Now** defaults. Runs **Fair Compare** (exact PoE 2 1.0 offhand matrix, **`BLOCKED` verdicts** for Level/Attr/Spirit/Main-Skill blockers, Resist-cap break &amp; Boots MS guards, Flasks/Charms/Jewels/Limit-1 Uniques) in **`<200ms`**, and sends any candidate straight into **Craft Lab** in 1 click. |
+| **3. PoE 2 1.0 Craft Lab &amp; Buy vs. Craft Advisor** | Live `ModItem.lua` (`weightVal > 0`) affix filtering, **dynamic Ring affix limits**, **Buy vs. Craft Advisor** (comparing expected craft hit cost against live market comps), **Whittling Brick Warnings**, item-level unlock breakpoints, and exact PoB2-scored EV leaderboards across **Exalted Orbs**, **Omens** (Dextral/Sinistral, Homogenising, Greater 2-draw, Whittling), **1-of-3 &amp; 1-of-6 Desecrated Unveils**, **Essences**, and **Bloodvials / Liquid Emotions / Vaal** outcomes. |
+| **4. Batch Waystone Scanner &amp; 50-Char Stash Regex** | Reads your live PoB2 defenses and damage profile to flag Waystone &amp; Precursor Tablet modifiers (`Safe`, `Caution`, `Dangerous`, `Brick`) inside `Ctrl+D` or via the **Batch Waystone &amp; Tablet Scanner** (up to **60 maps** at once), compiling bricked-only copy-ready PoE 2 stash search strings using strict **`!"a|b"` negation syntax** within PoE 2's **50-character** (default) or **250-character** (extended) cap without mid-token truncation. |
+| **5. Opt-In Click-Through HUD, Live Economy &amp; Map-Run ROI** | Organized into **4 focused tabs + Tools Drawer**, keeping the Win32 click-through HUD **off by default** (`HUD: Off / On` topbar toggle &amp; `F9`) and exiting cleanly on window close. Dual-source live pricing (**`poe2scout`** + **`poe.ninja`**) with 7-day sparklines plus `Client.txt` map-run profit &amp; **Div/hr ROI** ledger. |
 | **6. Portable Guide Packs, Chat Macros &amp; 4-Layer Intake** | Data-only multi-class **`*.guide.json`** packs, 8 foreground-only PoE 2 chat macros (`F5 /hideout` on by default), read-only `Client.txt` tailing, **8-site PoB2 share URL/code** import, OneDrive-aware local PoB2 `.xml` auto-watching, **`F6` 10-slot gear sweep**, and **Official GGG OAuth 2.1 PKCE**. |
 
 ---
@@ -104,7 +104,7 @@ All PoE 2–specific shortcuts (`Ctrl+D`, `F5`, and optional chat macros) are dy
 
 | Shortcut | Scope | Action |
 | :--- | :--- | :--- |
-| **`Ctrl+D`** | PoE 2 Foreground | Open compact (`<=360px` default) **PoB2 Item Check, Live Price, Craft Odds & Waystone Danger** popup under cursor |
+| **`Ctrl+D`** | PoE 2 Foreground | Open compact (`388px` default) **Fair Compare, Buy vs. Craft, Exact-Stat Trade 2 & Waystone Danger** popup with mutually exclusive `[Price Filters] / [Craft Odds] / [History]` drawers |
 | **`F5`** | PoE 2 Foreground | Send `/hideout` (enabled by default; customizable in Tools -> Chat Macros) |
 | **`F6`** | Global | Toggle **Guided Gear Sweep / Scan Mode** to capture equipped slots via `Ctrl+C` |
 | **`F7`** | Global | Mark current campaign / leveling guide zone complete |
@@ -122,18 +122,18 @@ All PoE 2–specific shortcuts (`Ctrl+D`, `F5`, and optional chat macros) are dy
 Download the latest release from **[GitHub Releases](https://github.com/omen-poe2/omen/releases/latest)**:
 
 ### Option A — Windows Installer *(Recommended — Includes 1-Click Auto-Updates)*
-1. Download **`Omen_8.4.0_x64-setup.exe`** (current-user NSIS installer, no admin UAC required) or **`Omen_8.4.0_x64_en-US.msi`**.
+1. Download **`Omen_8.5.0_x64-setup.exe`** (current-user NSIS installer, no admin UAC required) or **`Omen_8.5.0_x64_en-US.msi`**.
 2. Run the installer (Microsoft Edge WebView2 is preinstalled on Windows 11 and auto-bootstrapped on Windows 10 if needed).
 3. Launch **Omen** from the Start Menu. Future releases notify you in-app and install in 1 click via Ed25519-signed updates.
 
 ### Option B — Portable ZIP *(Zero-Install)*
-1. Download **`Omen_PoE2_v8.4.0_Portable_Windows_x64.zip`**.
+1. Download **`Omen_PoE2_v8.5.0_Portable_Windows_x64.zip`**.
 2. Extract to any folder outside `Program Files` (e.g. `C:\Games\Omen\`).
 3. Double-click **`Omen_PoE2.exe`** — the bundled offline `pob2-runtime` engine, Trade 2 schemas, and craft weights are included alongside the executable.
 
 > **Verify Downloads:** Every release ships with `SHA256SUMS.txt`. Verify any download in PowerShell with:
 > ```powershell
-> Get-FileHash .\Omen_8.4.0_x64-setup.exe -Algorithm SHA256
+> Get-FileHash .\Omen_8.5.0_x64-setup.exe -Algorithm SHA256
 > ```
 
 ---
@@ -155,10 +155,17 @@ Download the latest release from **[GitHub Releases](https://github.com/omen-poe
 - *(Optional)* **Python 3.10+** — only needed if regenerating `pob2-runtime/bundle` from upstream via `tools/sync_pob2_runtime.py`
 - *(Optional)* **Node.js 20+** — only needed if building NSIS/MSI installers via `npx @tauri-apps/cli@2 build`
 
-### Run Unit Tests & Build Release Binary
+### Run Unit Tests, QA Safety Gate & Build Release Binary
 ```powershell
+# Run the unified pre-release QA safety gate (syntax, omenCtx, LuaJIT slots, PoE 2 data audit, frontend tests, release Cargo tests)
+.\tools\verify_all.ps1
+
+# Full E2E + dual-viewport visual QA against a running local Omen instance (http://127.0.0.1:8765)
+.\tools\verify_all.ps1 -Full
+
+# Or run Rust release tests & build directly
 cd src-tauri
-cargo test --lib -- --test-threads=1
+cargo test --release --lib -- --test-threads=1
 cargo build --release
 ```
 

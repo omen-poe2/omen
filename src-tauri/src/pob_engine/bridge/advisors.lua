@@ -1601,6 +1601,7 @@ function ARC_BRIDGE.compute_node_power(req)
                         stringId = tostring(rw.node.stringId or ""),
                         name = rw.node.dn or ("Node " .. tostring(rw.nid)),
                         nodeType = tostring(rw.node.type or "Normal"),
+                        isAsc = (rw.node.ascendancyName ~= nil and rw.node.ascendancyName ~= ""),
                         pointsFreed = safe_u32(pts),
                         clearDpsPct = dPct,
                         ehpPct = ePct,

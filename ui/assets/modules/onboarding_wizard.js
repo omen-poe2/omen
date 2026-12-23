@@ -128,8 +128,12 @@
         || (ctx.pobImportState && (ctx.pobImportState.ascendClassName || ctx.pobImportState.className))
         || "";
       const detectedClass = detectBaseClassName(rawDetected);
-      if (!userPickedClass && detectedClass) {
-        selectedClass = detectedClass;
+      if (!userPickedClass) {
+        if (detectedClass) {
+          selectedClass = detectedClass;
+        } else if (!selectedClass && ctx.state && ctx.state.onboardingClass) {
+          selectedClass = detectBaseClassName(ctx.state.onboardingClass) || String(ctx.state.onboardingClass).trim();
+        }
       }
       const effClass = selectedClass || detectedClass || "";
 
@@ -323,6 +327,10 @@
         btn.onclick = () => {
           selectedClass = btn.dataset.onbCls || "";
           userPickedClass = true;
+          ctx.state.onboardingClass = selectedClass;
+          ctx.saveState();
+          if (typeof ctx.updateBrandProfileBadge === "function") ctx.updateBrandProfileBadge();
+          if (typeof ctx.renderDynamicClassRegex === "function") ctx.renderDynamicClassRegex();
           lastRenderSig = "";
           render(el, { equippedCount, hasPobImport });
         };
@@ -406,6 +414,12 @@
       const freeBtn = document.getElementById("onbFreeformBtn");
       if (freeBtn) {
         freeBtn.onclick = () => {
+          if (effClass) {
+            ctx.state.onboardingClass = effClass;
+            ctx.saveState();
+            if (typeof ctx.updateBrandProfileBadge === "function") ctx.updateBrandProfileBadge();
+            if (typeof ctx.renderDynamicClassRegex === "function") ctx.renderDynamicClassRegex();
+          }
           currentStep = 3;
           lastRenderSig = "";
           render(el, { equippedCount, hasPobImport });
@@ -446,7 +460,17 @@
         };
       }
       const finishBtn = document.getElementById("onbFinishSetupBtn");
-      if (finishBtn) finishBtn.onclick = () => dismiss(true);
+      if (finishBtn) {
+        finishBtn.onclick = () => {
+          if (effClass) {
+            ctx.state.onboardingClass = effClass;
+            ctx.saveState();
+            if (typeof ctx.updateBrandProfileBadge === "function") ctx.updateBrandProfileBadge();
+            if (typeof ctx.renderDynamicClassRegex === "function") ctx.renderDynamicClassRegex();
+          }
+          dismiss(true);
+        };
+      }
     }
 
     return {

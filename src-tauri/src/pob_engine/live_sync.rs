@@ -532,8 +532,8 @@ pub fn spirit_cost_for_skill_id_at_level(game_id: &str, gem_level: u32) -> Optio
 
 /// Returns `(flat_spirit, reservation_multiplier)` for PoE 2 1.0 support gems socketed in persistent Spirit buffs.
 /// Accounts for BOTH flat Spirit supports (Clarity, Cannibalism, Vitality, Precision, Puppet Master, etc.)
-/// AND multiplier supports (`Surprise Attack` 1.10x, `Charge Profusion I/II` 1.20x, `Hulking Minions` 1.30x,
-/// `Heightened Curse` 1.40x, `Dialla's Desire` 0.90x, etc.) that PoB2 CalcDefence.lua:203 misses!
+/// AND true Spirit reservation multiplier supports (`Heightened Curse` 1.40x, `Hulking Minions` 1.30x,
+/// `Catha's Brilliance` 1.25x, `Find Weakness` / `Ambush` 1.20x, `Dialla's Desire` 0.90x, etc.) that PoB2 CalcDefence.lua:203 misses!
 pub fn support_spirit_cost_for_id(game_id_or_name: &str) -> (i32, f64) {
     let lo = game_id_or_name.to_ascii_lowercase();
     let lo_sp = lo.replace(['_', '-'], " ");
@@ -810,6 +810,18 @@ pub fn build_character_input_from_live(
                 }
             } else if !passive_string_ids.iter().any(|s| s == trimmed) {
                 passive_string_ids.push(trimmed.to_string());
+            }
+        }
+        for (k, v) in &live.character.attribute_overrides {
+            let kt = k.trim();
+            let vt = v.trim();
+            if kt.is_empty() || vt.is_empty() {
+                continue;
+            }
+            if kt.parse::<u32>().is_ok() {
+                attribute_overrides.insert(kt.to_string(), vt.to_string());
+            } else {
+                passive_string_attr_overrides.insert(kt.to_string(), vt.to_string());
             }
         }
     } else if !has_pob_import_nodes && passive_node_ids.is_empty() {

@@ -1629,31 +1629,25 @@ fn character_has_keystone(rt: &AppRuntime, live: &LiveState, keystone_name: &str
         .any(|id| matches_id(id))
 }
 
-pub struct EquipGearOutcome {
-    pub slot: String,
-    pub prev_raw: String,
-    pub state_rev: u64,
-    pub item_name: String,
-    pub cleared: bool,
+struct AppliedGearSlot {
+    slot: String,
+    prev_raw: String,
+    item_name: String,
+    cleared: bool,
 }
 
-/// Authoritative synchronous gear equip/undo helper used by BOTH `POST /api/gear/equip` AND F6 Sweep!
-pub fn equip_gear_sync(
+fn apply_gear_equip_locked(
     rt: &AppRuntime,
+    live: &mut LiveState,
     raw_opt: Option<&str>,
     slot_opt: Option<&str>,
     undo: bool,
     is_sweep: bool,
-) -> Result<EquipGearOutcome, String> {
+) -> Result<AppliedGearSlot, String> {
     let cleaned_opt: Option<String> = raw_opt
         .map(strip_unusable_warning)
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty());
-
-    let mut live = rt
-        .live
-        .write()
-        .map_err(|_| "Live state lock poisoned".to_string())?;
 
     // Resolve target canonical slot key
     let target_slot: String = if let Some(explicit) = slot_opt.filter(|s| !s.trim().is_empty()) {
@@ -1831,13 +1825,13 @@ pub fn equip_gear_sync(
                     .map(|s| !s.weapon_2_locked && sheet_w1_is_non_bow_2h(s))
                     .unwrap_or(false);
                 let has_giants_blood =
-                    character_has_keystone(rt, &live, "Giant's Blood") || sheet_2h_unlocked;
+                    character_has_keystone(rt, live, "Giant's Blood") || sheet_2h_unlocked;
                 let has_instruments_of_power =
-                    character_has_keystone(rt, &live, "Instruments of Power") || sheet_2h_unlocked;
+                    character_has_keystone(rt, live, "Instruments of Power") || sheet_2h_unlocked;
                 let has_lord_of_the_wilds =
-                    character_has_keystone(rt, &live, "Lord of the Wilds") || sheet_2h_unlocked;
+                    character_has_keystone(rt, live, "Lord of the Wilds") || sheet_2h_unlocked;
                 let has_arcane_archery =
-                    character_has_keystone(rt, &live, "Arcane Archery") || sheet_2h_unlocked;
+                    character_has_keystone(rt, live, "Arcane Archery") || sheet_2h_unlocked;
                 let keep_offhand = if let Some((off_ic, off_base, off_raw)) =
                     equipped_offhand_info(&live.equipped_gear)
                 {
@@ -1922,15 +1916,54 @@ pub fn equip_gear_sync(
         (String::new(), true)
     };
 
-    let state_rev = rt.bump_state_rev();
-    drop(live);
-    Ok(EquipGearOutcome {
+    Ok(AppliedGearSlot {
         slot: target_slot,
         prev_raw,
-        state_rev,
         item_name,
         cleared,
     })
+}
+
+pub struct EquipGearOutcome {
+    pub slot: String,
+    pub prev_raw: String,
+    pub state_rev: u64,
+    pub item_name: String,
+    pub cleared: bool,
+}
+
+/// Authoritative synchronous gear equip/undo helper used by BOTH `POST /api/gear/equip` AND F6 Sweep!
+pub fn equip_gear_sync(
+    rt: &AppRuntime,
+    raw_opt: Option<&str>,
+    slot_opt: Option<&str>,
+    undo: bool,
+    is_sweep: bool,
+) -> Result<EquipGearOutcome, String> {
+    let mut live = rt
+        .live
+        .write()
+        .map_err(|_| "Live state lock poisoned".to_string())?;
+
+    let applied = apply_gear_equip_locked(rt, &mut live, raw_opt, slot_opt, undo, is_sweep)?;
+    let state_rev = rt.bump_state_rev();
+    drop(live);
+    Ok(EquipGearOutcome {
+        slot: applied.slot,
+        prev_raw: applied.prev_raw,
+        state_rev,
+        item_name: applied.item_name,
+        cleared: applied.cleared,
+    })
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct GearEquipBatchItem {
+    #[serde(default)]
+    pub slot: Option<String>,
+    #[serde(default)]
+    pub raw: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -1942,12 +1975,93 @@ pub(super) struct GearEquipBody {
     slot: Option<String>,
     #[serde(default)]
     undo: bool,
+    #[serde(default, alias = "clear_all")]
+    pub clear_all: bool,
+    #[serde(default)]
+    pub batch: Vec<GearEquipBatchItem>,
 }
 
 pub(super) async fn api_gear_equip(
     State(rt): State<SharedRuntime>,
     Json(body): Json<GearEquipBody>,
 ) -> Json<Value> {
+    if !body.batch.is_empty() {
+        let (state_rev, applied_count, equipped_gear_snap) = {
+            let mut live = match rt.live.write() {
+                Ok(g) => g,
+                Err(_) => return Json(json!({ "ok": false, "error": "Live state lock poisoned" })),
+            };
+            let prev_gear = live.equipped_gear.clone();
+            let prev_xbow = live.equipped_xbow.clone();
+            let prev_pob_import = live.pob_import.clone();
+            if body.clear_all {
+                live.equipped_gear.clear();
+                live.equipped_xbow = None;
+            }
+            let mut applied_count: usize = 0;
+            for item in &body.batch {
+                match apply_gear_equip_locked(
+                    &rt,
+                    &mut live,
+                    item.raw.as_deref(),
+                    item.slot.as_deref(),
+                    false,
+                    false,
+                ) {
+                    Ok(_) => applied_count += 1,
+                    Err(e) => {
+                        live.equipped_gear = prev_gear;
+                        live.equipped_xbow = prev_xbow;
+                        live.pob_import = prev_pob_import;
+                        return Json(json!({ "ok": false, "error": e }));
+                    }
+                }
+            }
+            let state_rev = rt.bump_state_rev();
+            (state_rev, applied_count, live.equipped_gear.clone())
+        };
+
+        rt.save_live_state(true);
+
+        if rt.pob_engine.status().ready {
+            let rt_bg = rt.clone();
+            let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, false)).await;
+        }
+
+        return Json(json!({
+            "ok": true,
+            "stateRev": state_rev,
+            "count": applied_count,
+            "equippedGear": equipped_gear_snap
+        }));
+    }
+
+    if body.clear_all {
+        let state_rev = {
+            let mut live = match rt.live.write() {
+                Ok(g) => g,
+                Err(_) => return Json(json!({ "ok": false, "error": "Live state lock poisoned" })),
+            };
+            live.equipped_gear.clear();
+            live.equipped_xbow = None;
+            // Preserve live.pob_import.equippedGearRaw so PoB2 imported gear stays intact!
+            rt.bump_state_rev()
+        };
+
+        rt.save_live_state(true);
+
+        if rt.pob_engine.status().ready {
+            let rt_bg = rt.clone();
+            let _ = tokio::task::spawn_blocking(move || sync_live_to_pob(&rt_bg, false)).await;
+        }
+
+        return Json(json!({
+            "ok": true,
+            "stateRev": state_rev,
+            "cleared": true
+        }));
+    }
+
     let outcome = match equip_gear_sync(
         &rt,
         body.raw.as_deref(),
