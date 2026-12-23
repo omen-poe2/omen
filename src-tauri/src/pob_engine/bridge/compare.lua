@@ -2047,7 +2047,54 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     end
     local addedQuality = math.max(0, targetQuality - candQuality)
 
-    -- 4. Socket parity & Replaceable non-socket-bound pre-socketed runes!
+    -- 4. Socket parity & Replaceable non-socket-bound pre-socketed runes (apples-to-apples tier cap)!
+    local charLvl = safe_u32(b.characterLevel or 1)
+    local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
+    local runeTbl = b.data and b.data.itemMods and b.data.itemMods.Runes or {}
+    local eqRuneSet = {}
+    local eqHasAnyRune = false
+    local eqMaxRuneLvl = 0
+    if eqItem and type(eqItem.runes) == "table" then
+        for _, rn in ipairs(eqItem.runes) do
+            if type(rn) == "string" and rn ~= "" and rn ~= "None" then
+                eqHasAnyRune = true
+                if not is_rune_socket_bound(b, candItem, rn) then
+                    eqRuneSet[rn] = true
+                end
+                local rd = runeTbl[rn]
+                if type(rd) == "table" then
+                    for _, sm in pairs(rd) do
+                        if type(sm) == "table" then
+                            local rL = safe_u32(sm.levelReq or 0)
+                            if rL > eqMaxRuneLvl then eqMaxRuneLvl = rL end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    -- Match equipped rune tier (e.g. Greater = Lv 30, Perfect = Lv 50), or standard Greater cap (<=30)
+    -- if equipped has empty sockets OR uses an unlimited Soul Core (whose ModRunes levelReq is 0).
+    local fairMaxRuneLvl = eqHasAnyRune and eqMaxRuneLvl or math.min(charLvl, 30)
+    if eqUsesSoulCore then
+        fairMaxRuneLvl = math.max(fairMaxRuneLvl, math.min(charLvl, 30))
+    end
+
+    local function is_superior_candidate_rune(rn)
+        local rd = runeTbl[rn]
+        if type(rd) ~= "table" then return false end
+        for _, sm in pairs(rd) do
+            if type(sm) == "table" then
+                local rL = safe_u32(sm.levelReq or 0)
+                local lim = opt_num(sm.limit) or 0
+                if lim > 0 or rL > fairMaxRuneLvl or (sm.type == "SoulCore" and not eqUsesSoulCore) then
+                    return true
+                end
+            end
+        end
+        return false
+    end
+
     local maxNat = max_natural_sockets(b, candItem)
     local candSockets = safe_u32(candItem.itemSocketCount)
     local candRunes, lockedRunes = {}, {}
@@ -2056,7 +2103,8 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
         local rn = candItem.runes and candItem.runes[i]
         if type(rn) == "string" and rn ~= "" and rn ~= "None" then
             candRunes[#candRunes + 1] = rn
-            if (not isModifiable) or is_rune_socket_bound(b, candItem, rn) then
+            -- Never strip socket-bound runes OR superior pre-socketed runes (Perfect / limit=1 / Soul Core)!
+            if (not isModifiable) or is_rune_socket_bound(b, candItem, rn) or is_superior_candidate_rune(rn) then
                 lockedRunes[#lockedRunes + 1] = rn
             else
                 replaceableCount = replaceableCount + 1
@@ -2107,7 +2155,7 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
         needsReparse = true
     end
     if canSimSockets and canReplacePreSocketed then
-        -- Strip non-socket-bound pre-socketed runes / uninferred {rune} lines cleanly before testing optimal runes!
+        -- Strip non-socket-bound replaceable runes / uninferred {rune} lines cleanly before testing optimal runes!
         simItem.runes = {}
         for i = 1, #lockedRunes do simItem.runes[i] = lockedRunes[i] end
         simItem.runeModLines = {}
@@ -2127,33 +2175,6 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     local maxAddedRuneLvl = 0
 
     if canSimSockets then
-        local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
-        local eqRuneSet = {}
-        local eqHasAnyRune = false
-        local eqMaxRuneLvl = 0
-        if eqItem and type(eqItem.runes) == "table" then
-            local runeTbl = b.data and b.data.itemMods and b.data.itemMods.Runes or {}
-            for _, rn in ipairs(eqItem.runes) do
-                if type(rn) == "string" and rn ~= "" and rn ~= "None" then
-                    eqHasAnyRune = true
-                    if not is_rune_socket_bound(b, candItem, rn) then
-                        eqRuneSet[rn] = true
-                    end
-                    local rd = runeTbl[rn]
-                    if type(rd) == "table" then
-                        for _, sm in pairs(rd) do
-                            if type(sm) == "table" then
-                                local rL = safe_u32(sm.levelReq or 0)
-                                if rL > eqMaxRuneLvl then eqMaxRuneLvl = rL end
-                            end
-                        end
-                    end
-                end
-            end
-        end
-        local charLvl = safe_u32(b.characterLevel or 1)
-        -- Match equipped rune tier (e.g. Greater = Lv 30, Perfect = Lv 50), or standard Greater cap (<=30) if equipped has empty sockets!
-        local fairMaxRuneLvl = eqHasAnyRune and eqMaxRuneLvl or math.min(charLvl, 30)
         local fairOpts = {
             equippedRuneSet = eqRuneSet,
             maxRuneLevelReq = fairMaxRuneLvl,
@@ -2186,12 +2207,19 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
         end
     end
 
+    local runesUnchanged = (finalSockets == candSockets and candFilled == candSockets and runes_multiset_equal(curRunes, candRunes))
+    local didReplacePreSocketed = (canReplacePreSocketed and #addedRunes > 0 and not runesUnchanged)
+    if runesUnchanged then
+        addedRunes = {}
+        maxAddedRuneLvl = 0
+    end
+
     local onlyReplacedSameSocketCount = (not copiedAnoint and not copiedCatalyst and addedQuality <= 0
         and canReplacePreSocketed and finalSockets == candSockets and candFilled == candSockets)
     if #addedRunes == 0 and addedQuality <= 0 and not copiedAnoint and not copiedCatalyst then
         return nil
     end
-    if onlyReplacedSameSocketCount and runes_multiset_equal(curRunes, candRunes) then
+    if onlyReplacedSameSocketCount and runesUnchanged then
         return nil
     end
 
@@ -2202,6 +2230,43 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     end
 
     local delta = evaluate_item_in_slot(b, simItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, unparsedCnt)
+    if didReplacePreSocketed and not onlyReplacedSameSocketCount and #candRunes > 0 and finalSockets == candSockets then
+        -- Guarantee re-socketing existing runes alongside +Quality/Anoint/Catalyst NEVER downgrades or churns for <1%!
+        local keepCloneOk, keepItem = pcall(function() return new("Item"):Item(rawText) end)
+        if keepCloneOk and keepItem and keepItem.base then
+            local kNeeds = false
+            if addedQuality > 0 then keepItem.quality = targetQuality end
+            if copiedAnoint and anointLine then
+                keepItem.enchantModLines = keepItem.enchantModLines or {}
+                keepItem.enchantModLines[#keepItem.enchantModLines + 1] = { line = anointLine, enchant = true }
+                kNeeds = true
+            end
+            if copiedCatalystId and targetCatQuality > 0 then
+                populate_missing_mod_tags_for_catalyst(b, keepItem)
+                keepItem.catalyst = copiedCatalystId
+                keepItem.catalystQuality = targetCatQuality
+                kNeeds = true
+            end
+            if kNeeds then
+                pcall(function() keepItem:BuildAndParseRaw() end)
+                if addedQuality > 0 then keepItem.quality = targetQuality end
+            end
+            keepItem:BuildModList()
+            local okK, keepDelta = pcall(evaluate_item_in_slot, b, keepItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, unparsedCnt)
+            if okK and keepDelta then
+                local clearedBlk = ((keepDelta.verdict == "BLOCKED") and (delta.verdict ~= "BLOCKED"))
+                    or ((keepDelta.breaksResistCap == true) and (delta.breaksResistCap ~= true))
+                local beatScore = (delta.compositeScore or -1e9) > ((keepDelta.compositeScore or -1e9) + 1.0)
+                local beatDps = (delta.clearDpsPct or 0) > ((keepDelta.clearDpsPct or 0) + 1.0)
+                local beatEhp = (delta.ehpPct or 0) > ((keepDelta.ehpPct or 0) + 1.0)
+                if not (clearedBlk or beatScore or beatDps or beatEhp) then
+                    delta = keepDelta
+                    addedRunes = {}
+                    didReplacePreSocketed = false
+                end
+            end
+        end
+    end
     if onlyReplacedSameSocketCount and rawEval then
         local clearedBlocker = ((rawEval.verdict == "BLOCKED") and (delta.verdict ~= "BLOCKED"))
             or ((rawEval.breaksResistCap == true) and (delta.breaksResistCap ~= true))
@@ -2229,7 +2294,7 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
         copiedAnoint = copiedAnoint,
         copiedCatalyst = copiedCatalyst,
         simulatedCatalystQuality = (copiedCatalyst ~= nil) and targetCatQuality or 0,
-        replacedPreSocketed = (canReplacePreSocketed and #addedRunes > 0) or false,
+        replacedPreSocketed = didReplacePreSocketed,
         delta = delta,
     }
 end

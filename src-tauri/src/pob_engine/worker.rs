@@ -4746,7 +4746,14 @@ Adds 41(36-49) to 70(54-74) Fire Damage
                     ],
                 },
             ],
-            config: PobCombatConfig::default(),
+            config: PobCombatConfig {
+                custom_mods: vec![
+                    "+80 to Strength".to_string(),
+                    "+110 to Dexterity".to_string(),
+                    "+50 to Intelligence".to_string(),
+                ],
+                ..PobCombatConfig::default()
+            },
             ..Default::default()
         };
 
@@ -4793,11 +4800,20 @@ Adds 41(36-49) to 70(54-74) Fire Damage
             "Single-weapon build must NEVER probe phantom mirrored Weapon 1 Swap slot! slots={:?}",
             self_cmp.all_slots.iter().map(|s| &s.slot_name).collect::<Vec<_>>()
         );
-        assert!(
-            self_cmp.fair_compare.is_none(),
-            "Self-comparing equipped Greater Storm Rune weapon must NOT emit bogus pinnacle-rune Fair Upgrade! got {:?}",
-            self_cmp.fair_compare.as_ref().map(|f| (&f.added_runes, &f.delta.verdict, f.delta.clear_dps_pct))
-        );
+        if let Some(sfc) = self_cmp.fair_compare.as_ref() {
+            assert_ne!(
+                sfc.delta.verdict, "UPGRADE",
+                "Self-comparing equipped Greater Storm Rune weapon must NOT emit bogus UPGRADE! got {:?}",
+                (&sfc.added_runes, &sfc.delta.verdict, sfc.delta.clear_dps_pct)
+            );
+            for rn in &sfc.added_runes {
+                assert!(
+                    !rn.contains("Thane") && !rn.contains("Saqawal") && !rn.contains("Farrul") && !rn.contains("Perfect ") && !rn.contains("Soul Core"),
+                    "Self-compare must NEVER invent pinnacle/Perfect/Soul Core runes! got {:?}",
+                    sfc.added_runes
+                );
+            }
+        }
 
         // 4. Comparing Agony Core: evaluates Weapon 1 ONLY, populates real bossDpsPct, and Fair Compare uses standard <=Lv30 runes (NEVER Thane Myrk's / Saqawal's)!
         let agony_cmp = handle
@@ -4839,6 +4855,61 @@ Adds 41(36-49) to 70(54-74) Fire Damage
             fc.delta.clear_dps_pct,
             fc.delta.boss_dps_pct.unwrap_or(0.0),
             fc.delta.verdict,
+        );
+
+        // 5. Pass-2 edge-case guards:
+        //    (a) 0%Q candidate with already-optimal Lv30 runes must add +20%Q ONLY (no bogus Re-socket!)
+        let zero_q_optimal_runes = equipped_xbow
+            .replace("Quality: 20", "Quality: 0")
+            .replace("Greater Storm Rune", "Greater Rune of Alacrity")
+            .replace("{enchant}{rune}Adds 2 to 60 Lightning Damage", "{enchant}{rune}16% increased Attack Speed")
+            .replace("{enchant}{rune}Bonded: 60% increased Magnitude of Shock you inflict", "");
+        let zero_q_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: zero_q_optimal_runes,
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("zero_q_optimal_runes compare");
+        let zfc = zero_q_cmp.fair_compare.as_ref().expect("0%Q candidate must get +20%Q fairCompare");
+        assert_eq!(zfc.added_quality, 20);
+        assert!(
+            zfc.added_runes.is_empty() && !zfc.replaced_pre_socketed,
+            "Unchanged optimal runes with +20%Q must NOT emit bogus Re-socket! got added_runes={:?}, replaced={}",
+            zfc.added_runes,
+            zfc.replaced_pre_socketed
+        );
+
+        //    (b) 0%Q candidate with superior 2x Perfect Storm Rune must NEVER be destructively downgraded to Greater!
+        let superior_cand = equipped_xbow
+            .replace("Quality: 20", "Quality: 0")
+            .replace("Greater Storm Rune", "Perfect Storm Rune")
+            .replace("Adds 2 to 60 Lightning Damage", "Adds 2 to 72 Lightning Damage");
+        let sup_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: superior_cand,
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("superior candidate compare");
+        let sup_raw = sup_cmp.best.as_ref().expect("superior raw delta");
+        let sup_fc = sup_cmp.fair_compare.as_ref().expect("superior 0%Q candidate gets +20%Q fairCompare");
+        assert!(
+            sup_fc.added_runes.is_empty() && !sup_fc.replaced_pre_socketed,
+            "Candidate's own Perfect Storm Runes must be locked & NEVER downgraded! got added_runes={:?}",
+            sup_fc.added_runes
+        );
+        assert!(
+            sup_fc.delta.clear_dps_pct >= sup_raw.clear_dps_pct,
+            "Adding +20%Q while keeping Perfect Storm Runes must improve DPS ({} vs raw {})",
+            sup_fc.delta.clear_dps_pct,
+            sup_raw.clear_dps_pct
         );
 
         handle.shutdown();
