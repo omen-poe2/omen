@@ -3320,12 +3320,15 @@
       wEl.innerHTML = "";
     }
 
-    // Fair Potential Banner (supports copiedAnoint + Catalyst + Quality + Runes/Re-socket across ALL slot pills!)
+    // Fair Potential Banner (supports copiedAnoint + Catalyst + Quality + exact Apples-to-Apples Runes!)
     if (fc && !isBuffItem) {
       const potParts = [];
       if (fc.addedQuality > 0) potParts.push(`+${fc.simulatedQuality}%Q`);
       if (Array.isArray(fc.addedRunes) && fc.addedRunes.length) {
-        potParts.push(fc.replacedPreSocketed ? `Re-socket ${fc.simulatedSockets}× Runes` : `${fc.simulatedSockets}× Runes`);
+        const counts = new Map();
+        fc.addedRunes.forEach(r => counts.set(r, (counts.get(r) || 0) + 1));
+        const compactRunes = [...counts.entries()].map(([rn, c]) => (c > 1 ? `${c}× ${rn}` : rn)).join(" + ");
+        potParts.push(fc.replacedPreSocketed ? `Re-socket ${compactRunes}` : compactRunes);
       }
       if (fc.copiedAnoint) potParts.push(`Anoint: ${fc.copiedAnoint}`);
       if (fc.copiedCatalyst && fc.simulatedCatalystQuality > 0) {
@@ -3340,10 +3343,13 @@
       if (fc.copiedCatalyst && fc.simulatedCatalystQuality > 0) {
         tipParts.push(`+${fc.simulatedCatalystQuality}% ${fc.copiedCatalyst} Catalyst`);
       }
+      const fairBossBit = (fc.delta && fc.delta.bossDpsPct != null && Math.abs(fc.delta.bossDpsPct) >= 0.05)
+        ? ` · ${fmtPct(fc.delta.bossDpsPct)} Boss`
+        : "";
       fEl.style.display = "flex";
       fEl.innerHTML = `
         <span style="min-width:0;line-height:1.25;" title="Fair Potential (${esc(potLabel)})${tipParts.length ? `: ${esc(tipParts.join(" · "))}` : ""}">
-          <b>${useFairView ? `Potential (${esc(potLabel)})` : `w/ ${esc(potLabel)}`}:</b> ${fmtPct(fc.delta.clearDpsPct)} DPS · ${fmtPct(fc.delta.ehpPct)} eHP
+          <b>${useFairView ? `Potential (${esc(potLabel)})` : `w/ ${esc(potLabel)}`}:</b> ${fmtPct(fc.delta.clearDpsPct)} DPS${esc(fairBossBit)} · ${fmtPct(fc.delta.ehpPct)} eHP
         </span>
         <button id="popFairToggle" type="button" class="fair-btn ${useFairView ? "active" : ""}">${useFairView ? "Raw" : "Potential"}</button>
       `;

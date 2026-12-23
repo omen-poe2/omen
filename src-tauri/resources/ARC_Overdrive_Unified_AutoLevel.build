@@ -1,7 +1,7 @@
 {
   "name": "ARC Overdrive v2.1 - Human Rhoa Gemling (1-100)",
   "author": "ARC Raiders 1.0 Planner (PoB2 + 1.0 Game-Data Verified)",
-  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, Gem Studded 10R=10G=10B triple-tie, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!}\n\n<b>{<rgb(69, 217, 230)>{1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)}}\n<rgb(242, 235, 218)>{* Tie 10 Red = 10 Green = 10 Blue supports across all skills (use 0-Spirit utility sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) -> activates ALL 3 Gem Studded bonuses (+1 All Skills, 40% LESS Move Penalty, 30% LESS Skill Cost!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!}\n<rgb(242, 235, 218)>{* 100 Campaign Spirit (Acts 4-6): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once you reach 120+ Spirit!}\n\n<b>{<rgb(244, 89, 94)>{1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK}}\n<rgb(242, 235, 218)>{* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"}",
+  "description": "<l>{<b>{<rgb(245, 197, 24)>{ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)}}}\n<rgb(242, 235, 218)>{100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, EXACT 10R=10G=10B Gem Studded triple-tie skills, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!}\n\n<b>{<rgb(69, 217, 230)>{1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)}}\n<rgb(242, 235, 218)>{* Tie 10 Red = 10 Green = 10 Blue supports across all skills (Rapid Shot 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Emergency Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B!) -> activates ALL 3 Gem Studded bonuses (Crit-Damage Immunity [R], 40% LESS Move Penalty [G], 30% LESS Skill Cost [B]!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!}\n<rgb(242, 235, 218)>{* 100 Campaign Spirit (Acts 4-6 & Early Maps): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp! Keep Combat Frenzy & Charge Regulation OFF until gear hits 120+ Spirit (then swap Clarity II -> Elemental Penetration [B] & Cannibalism I -> Execute II [R] on Herald to preserve exact 10R=10G=10B!).}\n\n<b>{<rgb(244, 89, 94)>{1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK}}\n<rgb(242, 235, 218)>{* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).}\n<rgb(242, 235, 218)>{* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!}\n<rgb(96, 238, 142)>{* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.}\n\n<b>{<rgb(236, 72, 172)>{LEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)}}\n<rgb(69, 217, 230)>{\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"}",
   "ascendancy": "Mercenary3",
   "passives": [
     {
@@ -1238,7 +1238,7 @@
         22,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (+1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!) because Gem Studded uses == max!}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{1st Trial: Gem Studded  -  Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (No Crit Damage Bonus Taken [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!) because Gem Studded uses == max!}}"
     },
     {
       "id": "AscendancyMercenary3Small3",
@@ -1256,7 +1256,7 @@
         38,
         100
       ],
-      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{2nd Trial: Integrated Efficiency  -  +6% Skill Speed (boosts APS + Reload!) per Green support, +20% inc Dmg per Red support!}}"
+      "additional_text": "<b>{<rgb(236, 72, 172)>{ASCENDANCY} - <rgb(242, 235, 218)>{2nd Trial: Integrated Efficiency  -  Scales per support IN THAT SKILL (+6% Skill Speed/Green, +20% inc Dmg/Red, +20% Crit/Blue) — so extra Green supports on Herald/Wind Dancer give Rapid Shot ZERO speed and break your 10R=10G=10B tie!}}"
     },
     {
       "id": "AscendancyMercenary3Small1",
@@ -1520,7 +1520,7 @@
         14,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SHOCK / ELECTROCUTE / EXPOSURE OPENER  -  BIND TO WEAPON SET II (Q)}}}\n<rgb(242, 235, 218)>{Built-in +400% MORE Shock chance & chaining beams! Tap on bosses to Shock, Electrocute (triggers Voltaic Mark +30-42% Extra Lightning & Combat Frenzy!), apply Exposure & Innervate (+25% Added Lightning)!}\n<s>{<rgb(244, 89, 94)>{TRAPS REMOVED: Dropped Chain II (-50% dmg), Pierce II (fights Chain), and Lasting Shock (-30% LESS Shock chance!).}}",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SHOCK / ELECTROCUTE / EXPOSURE OPENER  -  BIND TO WEAPON SET II (Q)}}}\n<rgb(242, 235, 218)>{Built-in +400% MORE Shock chance & chaining beams! Tap on bosses to Shock, Electrocute (triggers Voltaic Mark +30-42% Extra Lightning & Combat Frenzy!), apply boosted Exposure & Innervate (+25% Added Lightning)!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE SLOT (0R / 3G / 2B at Lv 65+): Drop Fork at Lv 65 for Potent Exposure (Blue) so Galvanic stays 3G + 2B! Dropped traps: Chain II (-50% dmg), Pierce II (fights Chain), Lasting Shock (-30% Shock chance).}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gem/SupportGemInnervate",
@@ -1542,9 +1542,9 @@
           "id": "Metadata/Items/Gems/SupportGemFork",
           "level_interval": [
             31,
-            100
+            64
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3)} Forks projectiles across packs (no Chain II -50% penalty!)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T3 | Campaign Only)} Early pack chaining — drop at Lv 65 for Potent Exposure (Blue) to lock exact 10G!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemLightningExposure",
@@ -1552,7 +1552,7 @@
             45,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} Inflicts Ele Exposure (-20% mobs / -10% Unique bosses) on Shock}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} Inflicts Lightning Exposure on Shock}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemProlongedElectrocution",
@@ -1560,7 +1560,15 @@
             55,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (5-Link | T3)} +25% MORE Electrocute duration + Jolt (+5% Lightning dmg taken per stack!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie)} +25% MORE Electrocute duration + Jolt (+5% Lightning dmg taken per stack!)}"
+        },
+        {
+          "id": "Metadata/Items/Gem/SupportGemStripAway",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T2 | 10B Tie | 0 Sp)} Potent Exposure  -  amplifies Lightning Exposure magnitude on bosses!}"
         }
       ]
     },
@@ -1570,7 +1578,7 @@
         22,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+30% TO +43% EXTRA LIGHTNING!)  -  BIND TO W/T}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 22 (Tier 7 Uncut Gem) | +25-35% Electrocute buildup!}\n<rgb(242, 235, 218)>{Cast on bosses before Galvanic Rounds! When Electrocuted, grants 10s of +30% Gain as Extra Lightning (+40-43% at 20-24%Q w/ Advanced Thaumaturgy!).}\n<s>{<rgb(244, 89, 94)>{PURE-ELE MANA TRAP WARNING: Mark of Siphoning ONLY leeches from PHYSICAL hit damage! Great on High-Phys Crossbows, but near-zero (4-5 Mana/s) on 95%-Ele Crossbows — still counts as a Blue support for Gem Studded 10R=10G=10B triple-tie!}}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST MULTIPLIER (+30% TO +43% EXTRA LIGHTNING!)  -  BIND TO W/T}}}\n<rgb(96, 238, 142)>{Unlocks Lvl 22 (Tier 7 Uncut Gem) | +25-35% Electrocute buildup!}\n<rgb(242, 235, 218)>{Cast on bosses before Galvanic Rounds! When Electrocuted, grants 10s of +30% Gain as Extra Lightning (+40-43% at 20-24%Q w/ Advanced Thaumaturgy!).}\n<s>{<rgb(69, 217, 230)>{TRIPLE-TIE UTILITY SLOT (2R / 0G / 3B at Lv 65+): Eternal Mark prevents consumption on first proc; Efficiency II (-40% cost) & Reprieve (nearby Slow) give 0-Spirit Red/Blue balance! Note: Mark of Siphoning only leeches from PHYSICAL hit damage.}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoning",
@@ -1578,7 +1586,7 @@
             22,
             54
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% PHYSICAL Attack Mana Leech on Marked bosses (great on High-Phys Xbows; minor on Pure-Ele — free Blue for 10R=10G=10B tie!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T1)} +8% PHYSICAL Attack Mana Leech on Marked bosses (great on High-Phys Xbows; free Blue for 10B tie!)}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMarkOfSiphoningTwo",
@@ -1586,7 +1594,7 @@
             55,
             100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4)} +8% PHYSICAL Attack Life & Mana Leech on Marked bosses (High-Phys Xbow BiS; counts as Blue for 10R=10G=10B triple-tie!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | 10B Tie)} +8% PHYSICAL Attack Life & Mana Leech on Marked bosses}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemPersistence",
@@ -1602,15 +1610,39 @@
             35,
             100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3)} Prolonged Duration II  -  extended Extra Lightning buff window}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | 10R Tie)} Prolonged Duration II  -  extended Extra Lightning buff window}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemIngenuityTwo",
           "level_interval": [
             61,
+            64
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | Campaign Only)} Drop at Lv 65 for Eternal Mark / Efficiency II / Reprieve to lock exact 10G!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemEternalMark",
+          "level_interval": [
+            65,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4)} Cooldown Recovery II  -  faster boss re-marking}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Sp)} Eternal Mark  -  Mark is NOT consumed on first activation (double boss proc!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemInspirationTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4 | 10R Tie | 0 Sp)} Efficiency II  -  -40% Mark cast cost + locks 10R triple-tie!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemReprieve",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Sp)} Reprieve  -  briefly Slows nearby enemies on Mark cast + locks 10B triple-tie!}"
         }
       ]
     },
@@ -1620,7 +1652,7 @@
         41,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST BUTTON  -  BOTH SETS I & II (R)}}}\n<rgb(242, 235, 218)>{Instant reload + Empowered ammo. Tap right before holding Shockburst Shards on bosses.}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{BOSS BURST BUTTON  -  BOTH SETS I & II (R)}}}\n<rgb(242, 235, 218)>{Instant reload + Empowered ammo. Tap right before holding Shockburst Shards on bosses. TRIPLE-TIE SLOT (1R / 1G / 1B at Lv 65+): Efficiency II (Red) + Reprieve (Blue) add 0-Spirit utility & balance!}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemIngenuity",
@@ -1636,7 +1668,23 @@
             61,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | 0 Spirit)} Cooldown Recovery II  -  fastest burst cooldown}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T4 | 0 Spirit)} Cooldown Recovery II  -  fastest burst cooldown (#10 Green!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemInspirationTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T4 | 10R Tie | 0 Sp)} Efficiency II  -  -40% skill cost + locks 10R triple-tie!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemReprieve",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Sp)} Reprieve  -  briefly Slows nearby enemies on Reload + locks 10B triple-tie!}"
         }
       ]
     },
@@ -1646,15 +1694,39 @@
         10,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. AT 100 CAMPAIGN SPIRIT (Acts 4-6): Run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Spirit! ONLY drop Clarity/Cannibalism once you reach 120+ Spirit to turn ON Combat Frenzy + Charge Regulation together!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE TIP: Fill empty 0-Spirit sockets on Herald, Wind Dancer, Emergency Reload & built-in Crossbow Shot with 0-Spirit Red/Blue supports (Elemental Focus, Magnified Area, Heft, Prolonged Duration) to lock exact 10R = 10G = 10B!}}",
+      "additional_text": "<l>{<b>{<rgb(69, 217, 230)>{SPIRIT BUFF #1 (30 Spirit  -  Act 1 Freythorn)}}}\n<rgb(242, 235, 218)>{Lightning bolts on Shocked kills. AT 100 CAMPAIGN SPIRIT (Acts 4-6 & Early Maps): Run Herald (30) + Wind Dancer (30) + Clarity II (+20 Sp) + Cannibalism I (+15 Sp) = 95/100 Spirit! Keep Combat Frenzy & Charge Regulation OFF until gear hits 120+ Spirit!}\n<s>{<rgb(96, 238, 142)>{TRIPLE-TIE SLOT (2R / 0G / 3B at Lv 65+): Drop Lightning Attunement (Green) at Lv 65! When you reach 120+ Spirit and drop Clarity II (B) + Cannibalism I (R), replace them right here with 0-Sp Blue Elemental Penetration + 0-Sp Red Execute II so 10R = 10G = 10B NEVER breaks!}}",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemLightningInfusion",
           "level_interval": [
             14,
+            64
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | Campaign Only)} Early +25% Extra Lightning — drop at Lv 65 for Red/Blue 10R=10G=10B tie!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemPrimalArmamentTwo",
+          "level_interval": [
+            65,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0 Spirit)} Lightning Attunement  -  +25% Extra Lightning + free Green count!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 10R Tie | 0 Spirit)} Elemental Armament II  -  +25% MORE Herald lightning damage!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemElementalFocus",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Elemental Focus  -  +25% MORE Herald damage (Rapid Shot already Shocks!)}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Magnified Area II  -  wider Herald lightning bolt AoE!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemClarity",
@@ -1668,17 +1740,17 @@
           "id": "Metadata/Items/Gems/SupportGemClarityTwo",
           "level_interval": [
             45,
-            64
+            100
           ],
-          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Spirit)} +35% Mana Regen at 100 Campaign Spirit (95/100 total w/ Herald + Wind + Cannibalism II! Drop ONLY at 120+ Spirit for Overdrive!)}"
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T4 | +20 Sp | <120 SPIRIT ONLY!)} +50% Mana Regen (95/100 Sp total!) — DROP once gear hits 120+ Sp & swap to 0-Sp Blue Elemental Penetration to keep 10B!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemCannibalism",
           "level_interval": [
             35,
-            64
+            100
           ],
-          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3/T4 | +15 Spirit)} Life on Kill sustain at 100 Campaign Spirit (upgrade to Cannibalism II T4 = 95/100 Sp! Drop ONLY at 120+ Sp for Overdrive!)}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T3 | +15 Sp | <120 SPIRIT ONLY!)} Cannibalism I: 2% Life on Kill (95/100 Sp w/ Clarity II — do NOT upgrade to II/+30 Sp!). DROP once gear hits 120+ Sp & swap to 0-Sp Red Execute II to keep 10R!}"
         }
       ]
     },
@@ -1688,31 +1760,39 @@
         31,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(96, 238, 142)>{SPIRIT BUFF #2 (30 Spirit  -  Act 3 Azak Bog = 60 Spirit)}}}\n<rgb(242, 235, 218)>{Massive scaling Evasion (huge with Corsair Coat!) + automatically Pins & Maims melee rushers at 0 extra Spirit! (Only socket Surprise Attack when you have 3+ extra Spirit headroom  -  110% = 33 Sp!)}",
+      "additional_text": "<l>{<b>{<rgb(96, 238, 142)>{SPIRIT BUFF #2 (30 Spirit  -  Act 3 Azak Bog = 60 Spirit)}}}\n<rgb(242, 235, 218)>{Massive scaling Evasion (huge with Corsair Coat!) + Gale Force AoE knockback when hit! TRIPLE-TIE SLOT (1R / 0G / 1B at Lv 65+): Drop campaign Pin/Maim (Green) at Lv 65 and slot 0-Spirit Stun I (Red) + Magnified Area II (Blue) so Wind Dancer stays exact 30 Sp & locks 10R=10G=10B! (Never socket Surprise Attack 1.10x/+3 Sp without extra Spirit headroom!) }",
       "support_skills": [
         {
           "id": "Metadata/Items/Gems/SupportGemPin",
           "level_interval": [
             31,
-            100
+            64
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | 0 Spirit)} Pins rushers AND feeds Combat Frenzy!}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemBlind",
-          "level_interval": [
-            31,
-            100
-          ],
-          "additional_text": "<b>{<rgb(245, 197, 24)>{GREEN (T2 | 110% = 33 Sp, +3 Sp!)} Surprise Attack  -  Blinds full-life attackers (DO NOT socket at 0 Spirit headroom!)}"
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T1 | Campaign Only | 0 Spirit)} Early rusher Pin — drop at Lv 65 for Stun I (R) + Magnified Area II (B) to lock exact 10G!}"
         },
         {
           "id": "Metadata/Items/Gems/SupportGemMaim",
           "level_interval": [
             35,
+            64
+          ],
+          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | Campaign Only | 0 Spirit)} Early rusher Maim — drop at Lv 65 to keep exact 10G!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemOverpower",
+          "level_interval": [
+            65,
             100
           ],
-          "additional_text": "<b>{<rgb(96, 238, 142)>{GREEN (T2 | 0 Spirit)} Maims melee rushers + free Green support count!}"
+          "additional_text": "<b>{<rgb(244, 89, 94)>{RED (T2 | 10R Tie | 0 Spirit)} Stun I  -  Heavy Stuns melee rushers hitting Gale Force + locks 10R triple-tie!}"
+        },
+        {
+          "id": "Metadata/Items/Gems/SupportGemMagnifiedEffectTwo",
+          "level_interval": [
+            65,
+            100
+          ],
+          "additional_text": "<b>{<rgb(69, 217, 230)>{BLUE (T3 | 10B Tie | 0 Spirit)} Magnified Area II  -  wider Gale Force pushback AoE + locks 10B triple-tie!}"
         }
       ]
     },
@@ -1722,25 +1802,8 @@
         58,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #1 (30 Spirit  -  Turn ON ONLY at 120+ Spirit WITH Charge Regulation!)}}}\n<rgb(242, 235, 218)>{CRITICAL 1.0 RULE: Frenzy Charges give 0 passive DPS alone! Stay on 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) until gear gives 120+ Spirit, then enable Combat Frenzy (30) + Charge Regulation (30 bare) TOGETHER!}",
-      "support_skills": [
-        {
-          "id": "Metadata/Items/Gems/SupportGemProfusion",
-          "level_interval": [
-            58,
-            64
-          ],
-          "additional_text": "<b>{<rgb(245, 197, 24)>{GREEN (T1 | 120% = 36 Sp, +6 Sp!)} Charge Profusion I  -  Extra Frenzy Charge generation (DO NOT socket at 0 Spirit headroom! Needs 126+ Sp!)}"
-        },
-        {
-          "id": "Metadata/Items/Gems/SupportGemProfusionTwo",
-          "level_interval": [
-            65,
-            100
-          ],
-          "additional_text": "<b>{<rgb(245, 197, 24)>{GREEN (T5 | 120% = 36 Sp, +6 Sp!)} Charge Profusion II  -  Extra + random Charge generation (DO NOT socket at 0 Spirit headroom! Needs 126+ Sp!)}"
-        }
-      ]
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #1 (30 Spirit  -  REQUIRES 120+ SPIRIT WITH CHARGE REGULATION!)}}}\n<rgb(242, 235, 218)>{CRITICAL 1.0 RULE: Combat Frenzy gives 0% DPS without Charge Regulation! Keep OFF at 100 Spirit (run Clarity II + Cannibalism I on Herald = 95/100 Sp instead!). Once gear hits 120+ Spirit, enable Combat Frenzy (30) + Charge Regulation (30 bare) TOGETHER! Run BARE (0 supports) to preserve exact 10R=10G=10B & 120/120 Spirit (only add Charge Profusion II once at 126+ Sp AND add +1R/+1B elsewhere!).}",
+      "support_skills": []
     },
     {
       "id": "Metadata/Items/Gem/SkillGemChargeInfusion",
@@ -1748,7 +1811,7 @@
         58,
         100
       ],
-      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #2 (30 Spirit  -  RUN BARE for 120 Spirit Exact!)}}}\n<rgb(242, 235, 218)>{Passively consumes Frenzy Charges for huge Skill Speed & permanently triggers Combat Prowess (+12% Skill Speed) at 0 buttons! Keep BARE (no Spirit-taxing supports) so 30+30+30+30 = 120 Spirit!}",
+      "additional_text": "<l>{<b>{<rgb(245, 197, 24)>{PASSIVE OVERDRIVE #2 (30 Spirit  -  REQUIRES 120+ SPIRIT WITH COMBAT FRENZY!)}}}\n<rgb(242, 235, 218)>{Keep OFF at 100 Spirit (use Clarity II + Cannibalism I on Herald = 95/100 Sp instead!). At 120+ Spirit, turn ON alongside Combat Frenzy: passively consumes Frenzy Charges for huge Skill Speed & permanently triggers Combat Prowess (+12% Skill Speed)! Run BARE so 30+30+30+30 = exact 120/120 Spirit!}",
       "support_skills": []
     },
     {

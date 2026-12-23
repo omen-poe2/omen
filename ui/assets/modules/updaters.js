@@ -246,7 +246,7 @@
       const hdrLbl = document.getElementById("headerUpdateLabel");
       const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
       const nextVer = hasUpdate ? String(appUpdateInfo.version) : "";
-      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.1.4";
+      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.1.5";
 
       if (hdrBtn) {
         if (hasUpdate || appUpdateInstalling) {
@@ -370,10 +370,10 @@
               ctx.showToast(`Omen v${res.version} is ready to install!`);
             }
           } else if (!res.available && !silent) {
-            ctx.showToast(`Omen v${res.currentVersion || "8.1.4"} is up to date.`);
+            ctx.showToast(`Omen v${res.currentVersion || "8.1.5"} is up to date.`);
           }
         } else {
-          appUpdateInfo = res || { ok: false, available: false, currentVersion: "8.1.4" };
+          appUpdateInfo = res || { ok: false, available: false, currentVersion: "8.1.5" };
           const rawErr = String((res && res.error) || "Update manifest unavailable");
           appUpdateError = silent ? "" : rawErr;
         }
@@ -428,7 +428,7 @@
       const card = document.getElementById("appUpdaterCard");
       if (!card) return;
       const inv = ctx.getTauriInvoke();
-      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.1.4";
+      const curVer = (appUpdateInfo && appUpdateInfo.currentVersion) || "8.1.5";
       const hasUpdate = Boolean(appUpdateInfo && appUpdateInfo.available && appUpdateInfo.version);
       const isBusy = appUpdateBusy || appUpdateInstalling;
 

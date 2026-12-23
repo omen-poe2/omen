@@ -1251,6 +1251,123 @@ local function inject_config_companion_flags(modList, inp)
     end
 end
 
+local function auto_detect_boss_skill_index(b, clearIdx)
+    if not b or not b.skillsTab or not b.skillsTab.socketGroupList then
+        return nil
+    end
+    local skillsTbl = (b.data and b.data.skills) or {}
+    local DEFAULT_ATTACKS = {
+        ["crossbow shot"] = true, ["default attack"] = true, ["bow shot"] = true,
+        ["staff strike"] = true, ["mace strike"] = true, ["quarterstaff strike"] = true,
+        ["spear stab"] = true, ["spear throw"] = true, ["sword slash"] = true,
+        ["dagger stab"] = true, ["grenade"] = true, ["unarmed strike"] = true,
+    }
+    local DEDICATED_BOSS_SKILLS = {
+        ["shockburst shards"] = true,
+        ["plasma blast"] = true,
+        ["hammer of the gods"] = true,
+        ["snipe"] = true,
+        ["comet"] = true,
+        ["flameblast"] = true,
+        ["supercharged slam"] = true,
+        ["perfect strike"] = true,
+        ["high velocity rounds"] = true,
+        ["siege cascade"] = true,
+        ["artillery ballista"] = true,
+        ["stormcaller arrow"] = true,
+        ["falling thunder"] = true,
+        ["tempest bell"] = true,
+    }
+    local ST_SUPPORTS = {
+        "close combat", "concentrated effect", "heavy swing", "brutality",
+        "elemental focus", "double barrel", "execute", "hourglass",
+        "elemental confluence", "heft", "primal armament", "considered casting",
+    }
+    local CLEAR_SUPPORTS = {
+        "fork", "chain", "ricochet", "pierce", "wildshards", "scattershot",
+        "proliferation", "multishot", "split",
+    }
+
+    local bestIdx = nil
+    local bestScore = 0
+    for idx, sg in ipairs(b.skillsTab.socketGroupList) do
+        if idx ~= clearIdx and sg and sg.enabled ~= false
+            and not sg.source and not sg.sourceItem and not sg.sourceNode
+            and type(sg.gemList) == "table" and #sg.gemList > 0
+        then
+            local actGem, ge = nil, nil
+            local enabledGems = 0
+            local supportNames = {}
+            for _, g in ipairs(sg.gemList) do
+                if g and g.enabled ~= false then
+                    enabledGems = enabledGems + 1
+                    local gge = (g.gemData and g.gemData.grantedEffect)
+                        or (g.skillId and skillsTbl[g.skillId])
+                        or nil
+                    if gge and not gge.support and not actGem then
+                        actGem = g
+                        ge = gge
+                    elseif gge and gge.support then
+                        supportNames[#supportNames + 1] = (g.nameSpec or gge.name or ""):lower()
+                    end
+                end
+            end
+            if actGem and ge then
+                local actNm = (actGem.nameSpec or ge.name or ""):lower()
+                local isDedicated = (DEDICATED_BOSS_SKILLS[actNm] == true)
+                    or (actGem.skillId == "ShockburstShardsPlayer")
+                local isDefault = (DEFAULT_ATTACKS[actNm] == true)
+                local st = ge.skillTypes or {}
+                local isNonBossUtility = SkillType and (
+                    st[SkillType.AppliesCurse] == true
+                    or st[SkillType.Hex] == true
+                    or st[SkillType.Mark] == true
+                    or st[SkillType.Warcry] == true
+                    or st[SkillType.Guard] == true
+                    or st[SkillType.Aura] == true
+                    or st[SkillType.Banner] == true
+                    or st[SkillType.Herald] == true
+                    or st[SkillType.Blink] == true
+                    or st[SkillType.HasReservation] == true
+                    or st[SkillType.Persistent] == true
+                    or st[SkillType.EmpowersOtherSkill] == true
+                )
+                local isDamaging = (not SkillType) or (
+                    st[SkillType.Hit] == true
+                    or st[SkillType.Damage] == true
+                    or st[SkillType.DamageOverTime] == true
+                    or st[SkillType.Minion] == true
+                    or st[SkillType.CreatesMinion] == true
+                    or st[SkillType.SummonsTotem] == true
+                )
+                local isPureBuff = SkillType and st[SkillType.Buff] == true
+                    and not (st[SkillType.Minion] == true or st[SkillType.CreatesMinion] == true or st[SkillType.SummonsTotem] == true)
+                    and not isDedicated
+
+                if not isDefault and not isNonBossUtility and not isPureBuff and isDamaging then
+                    -- Require either a dedicated PoE 2 boss nuke OR a real 3+ link active skill
+                    if isDedicated or enabledGems >= 3 then
+                        local score = (isDedicated and 100 or 10) + (enabledGems * 4)
+                        for _, sn in ipairs(supportNames) do
+                            for _, k in ipairs(ST_SUPPORTS) do
+                                if sn:find(k, 1, true) then score = score + 12; break end
+                            end
+                            for _, k in ipairs(CLEAR_SUPPORTS) do
+                                if sn:find(k, 1, true) then score = score - 10; break end
+                            end
+                        end
+                        if score > bestScore then
+                            bestScore = score
+                            bestIdx = idx
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestIdx
+end
+
 local function detect_boss_skill_profile(b, bossIdx)
     if not bossIdx or not b or not b.skillsTab or not b.skillsTab.socketGroupList then
         return nil
@@ -1946,6 +2063,7 @@ B.extract_output_metrics = extract_output_metrics
 B.effective_primary_dps = effective_primary_dps
 B.has_multi_full_dps = has_multi_full_dps
 B.eval_boss_skill = eval_boss_skill
+B.auto_detect_boss_skill_index = auto_detect_boss_skill_index
 B.refresh_warm_calculators = refresh_warm_calculators
 B.get_active_skill_name = get_active_skill_name
 B.truncate_utf8_bytes = truncate_utf8_bytes

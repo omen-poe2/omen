@@ -4484,4 +4484,363 @@ https://omen-poe2.github.io/omen/</Notes>
 
         handle.shutdown();
     }
+
+    #[test]
+    fn campaign_spirit_dedup_exact_100_and_gem_metadata_exposed() {
+        let handle = PoBEngineHandle::spawn(None);
+        let st = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 worker must boot");
+        assert!(st.ready);
+
+        // 1. PoB2 XML carrying BOTH native PoE 2 1.0 campaign skull questRewardNodes (46213, 14354, 55625 = 100 Sp)
+        //    AND a legacy Omen <CustomModifierBlock> repeating "+30 to Spirit" + "+10% to Cold Resistance"
+        //    plus a real custom mod "Enemies are Intimidated".
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+  <Build level="69" targetVersion="0_1" className="Mercenary" ascendClassName="Gemling Legionnaire" mainSocketGroup="1"/>
+  <Tree activeSpec="1">
+    <Spec title="Cnvert Lv69" treeVersion="1_0" classId="3" ascendClassId="3" classInternalId="3" ascendancyInternalId="Mercenary3" secondaryAscendClassId="0" nodes="46213,14354,55625,34570,17386,49123,49308"/>
+  </Tree>
+  <Skills activeSkillSet="1">
+    <SkillSet id="1" title="Default">
+      <Skill enabled="true" includeInFullDPS="true" set1="true" set2="true">
+        <Gem nameSpec="Rapid Shot" level="16" quality="0" enabled="true" count="1"/>
+        <Gem nameSpec="Rapid Attacks II" level="1" quality="0" enabled="true" count="1"/>
+        <Gem nameSpec="Elemental Armament II" level="1" quality="0" enabled="true" count="1"/>
+      </Skill>
+      <Skill enabled="true" set1="true" set2="true">
+        <Gem nameSpec="Herald of Thunder" skillId="HeraldOfThunderPlayer" gemId="Metadata/Items/Gems/SkillGemHeraldOfThunder" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+        <Gem nameSpec="Clarity II" skillId="SupportClarityPlayerTwo" gemId="Metadata/Items/Gems/SkillGemClaritySupportTwo" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+        <Gem nameSpec="Cannibalism I" skillId="SupportCannibalismPlayer" gemId="Metadata/Items/Gems/SkillGemCannibalismSupport" level="1" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+      </Skill>
+      <Skill enabled="true" set1="true" set2="true">
+        <Gem nameSpec="Wind Dancer" skillId="WindDancerPlayer" gemId="Metadata/Items/Gems/SkillGemWindDancer" level="16" quality="0" enabled="true" enableGlobal1="true" enableGlobal2="true" count="1"/>
+      </Skill>
+    </SkillSet>
+  </Skills>
+  <Items activeItemSet="1">
+    <Item id="1">Rarity: RARE
+Test Repeater
+Alloy Crossbow
+Item Level: 69
+Sockets: S
+--------
+Physical Damage: 50-100
+</Item>
+    <ItemSet id="1" useSecondWeaponSet="false">
+      <Slot name="Weapon 1" itemId="1"/>
+    </ItemSet>
+  </Items>
+  <Config activeConfigSet="1">
+    <ConfigSet id="1" title="Default">
+      <CustomModifierBlock enabled="true" title="Omen Quests &amp; Custom">+10% to Cold Resistance
++20 to maximum Life
++30 to Spirit
++10% to Lightning Resistance
++10% to Fire Resistance
+Enemies are Intimidated</CustomModifierBlock>
+    </ConfigSet>
+  </Config>
+</PathOfBuilding2>"#;
+
+        let imp = handle
+            .import_build(
+                PobImportRequest {
+                    code_or_xml: xml.to_string(),
+                    name: Some("Cnvert Spirit Dedup".to_string()),
+                },
+                Duration::from_secs(20),
+            )
+            .expect("import_build must succeed");
+        assert!(imp.error.is_none(), "import_build error: {:?}", imp.error);
+
+        let imp_sheet = imp.sheet.as_ref().expect("import must return sheet");
+        assert_eq!(
+            imp_sheet.metrics.spirit, 100,
+            "3 campaign skulls + overlapping legacy customMods MUST evaluate to exact 100 Spirit (NOT 130!)"
+        );
+        assert_eq!(
+            imp_sheet.metrics.spirit_unreserved, 5,
+            "Herald(30) + Clarity II(20) + Cannibalism I(15) + Wind Dancer(30) = 95/100 -> 5 unreserved"
+        );
+        assert_eq!(
+            imp.custom_mods.as_deref(),
+            Some("Enemies are Intimidated"),
+            "import_pob_xml must strip covered quest customMods while keeping genuine custom mods"
+        );
+
+        // 2. Verify live_sync -> sync_character path on identical Cnvert Lv69 state (with stale pobImport.customMods!)
+        let mut live = crate::state::LiveState::default();
+        live.character.class = "Gemling Legionnaire".into();
+        live.character.level = 69;
+        live.checked_bonuses = vec!["a1_freythorn".into()];
+        live.pob_import = Some(serde_json::json!({
+            "className": "Mercenary",
+            "ascendClassName": "Gemling Legionnaire",
+            "level": 69,
+            "nodes": [],
+            "questRewardNodes": [46213, 14354, 55625, 34570, 17386, 49123, 49308],
+            "customMods": "+10% to Cold Resistance\n+20 to maximum Life\n+30 to Spirit\n+10% to Lightning Resistance\n+10% to Fire Resistance",
+            "skills": [
+                {
+                    "index": 1, "label": "", "enabled": true, "isMain": true, "weaponSet": 0,
+                    "gems": [
+                        { "name": "Rapid Shot", "level": 16, "quality": 0, "enabled": true },
+                        { "name": "Rapid Attacks II", "level": 1, "quality": 0, "enabled": true },
+                        { "name": "Elemental Armament II", "level": 1, "quality": 0, "enabled": true }
+                    ]
+                },
+                {
+                    "index": 2, "label": "", "enabled": true, "isMain": false, "weaponSet": 0,
+                    "gems": [
+                        { "name": "Herald of Thunder", "level": 16, "quality": 0, "enabled": true },
+                        { "name": "Clarity II", "level": 1, "quality": 0, "enabled": true }
+                    ]
+                },
+                {
+                    "index": 3, "label": "", "enabled": true, "isMain": false, "weaponSet": 0,
+                    "gems": [{ "name": "Wind Dancer", "level": 16, "quality": 0, "enabled": true }]
+                },
+                {
+                    "index": 4, "label": "", "enabled": true, "isMain": false, "weaponSet": 0,
+                    "gems": [{ "name": "Combat Frenzy", "level": 16, "quality": 0, "enabled": true }]
+                }
+            ]
+        }));
+        let inp = crate::pob_engine::build_character_input_from_live(&live, None, None);
+        let sheet = handle
+            .sync_character(inp, true, Duration::from_secs(20))
+            .expect("sync_character must succeed");
+        assert_eq!(sheet.metrics.spirit, 100, "Live Lv 69 Gemling with 0 gear Spirit MUST report 100 Spirit");
+        // Verify gem color / is_support / spirit_cost metadata exposed cleanly on sheet.skills!
+        let flat_gems: Vec<&PobImportedGem> = sheet.skills.iter().flat_map(|g| g.gems.iter()).collect();
+        let rapid_atk = flat_gems.iter().find(|g| g.name == "Rapid Attacks II").expect("Rapid Attacks II");
+        assert_eq!(rapid_atk.color.as_deref(), Some("G"));
+        assert!(rapid_atk.is_support);
+        assert_eq!(rapid_atk.spirit_cost, 0);
+        let ele_arm = flat_gems.iter().find(|g| g.name == "Elemental Armament II").expect("Elemental Armament II");
+        assert_eq!(ele_arm.color.as_deref(), Some("R"));
+        assert!(ele_arm.is_support);
+        let clarity2 = flat_gems.iter().find(|g| g.name == "Clarity II").expect("Clarity II");
+        assert_eq!(clarity2.color.as_deref(), Some("B"));
+        assert!(clarity2.is_support);
+        assert_eq!(clarity2.spirit_cost, 20);
+        let hot = flat_gems.iter().find(|g| g.name == "Herald of Thunder").expect("Herald of Thunder");
+        assert!(!hot.is_support);
+        assert_eq!(hot.spirit_cost, 30);
+
+        handle.shutdown();
+    }
+
+    #[test]
+    fn v820_dps_checker_swap_fair_runes_and_boss_autodetect() {
+        let handle = PoBEngineHandle::spawn(None);
+        let st = handle
+            .wait_until_ready(Duration::from_secs(30))
+            .expect("PoB2 worker must boot");
+        assert!(st.ready);
+
+        let equipped_xbow = r#"Rarity: RARE
+Soul Core
+Cumbrous Crossbow
+Crafted: true
+Item Level: 71
+Quality: 20
+Sockets: S S
+Rune: Greater Storm Rune
+Rune: Greater Storm Rune
+LevelReq: 54
+Implicits: 3
+{enchant}{rune}Adds 2 to 60 Lightning Damage
+{enchant}{rune}Bonded: 60% increased Magnitude of Shock you inflict
++1 to Ballista Totem Limit
+Adds 53 to 98 Fire Damage
+Adds 4 to 109 Lightning Damage
+99% increased Elemental Damage with Attacks
+14% increased Attack Speed
+25% reduced Attribute Requirements
+Grants 5 Life per Enemy Hit"#;
+
+        let agony_core = r#"Item Class: Crossbows
+Rarity: Rare
+Agony Core
+Esoteric Crossbow
+--------
+Physical Damage: 79-236 (augmented)
+Fire Damage: 41-70 (fire)
+Critical Hit Chance: 6.35% (augmented)
+Attacks per Second: 1.45
+Reload Time: 0.95
+--------
+Requires: Level 61, 55 (augmented) Str, 55 (augmented) Dex
+--------
+Item Level: 71
+--------
+{ Implicit Modifier }
+16(15-20)% chance to double Projectiles of Merging Skills
+--------
+{ Prefix Modifier "Mercenary's" (Tier: 5) — Damage, Physical, Attack }
+43(35-44)% increased Physical Damage
++88(73-97) to Accuracy Rating
+{ Prefix Modifier "Scorching" (Tier: 5) — Damage, Elemental, Fire, Attack }
+Adds 41(36-49) to 70(54-74) Fire Damage
+{ Prefix Modifier "Bloodthirsty" (Tier: 4) — Damage, Physical, Attack }
+128(110-134)% increased Physical Damage
+{ Suffix Modifier "of the Sharpshooter" (Tier: 3) }
++3 to Level of all Projectile Skills
+{ Suffix Modifier "of Disaster" (Tier: 4) — Attack, Critical }
+27(27-36)% increased Critical Hit Chance"#;
+
+        let mut gear = BTreeMap::new();
+        gear.insert("Weapon 1".to_string(), equipped_xbow.to_string());
+
+        let mk_gem = |name: &str, level: u32| PobGemInput {
+            name: name.to_string(),
+            game_id: None,
+            level,
+            quality: 0,
+            enabled: true,
+            count: 1,
+            skill_minion: None,
+            skill_minion_skill: None,
+        };
+        let input = PobCharacterInput {
+            class_name: "Mercenary".to_string(),
+            ascendancy_name: "Gemling Legionnaire".to_string(),
+            level: 69,
+            equipped_gear: gear,
+            skills: vec![
+                PobSkillGroupInput {
+                    label: "Galvanic Rounds".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![mk_gem("Galvanic Rounds", 14), mk_gem("Innervate", 1), mk_gem("Fork", 1)],
+                },
+                PobSkillGroupInput {
+                    label: "Shockburst Shards".to_string(),
+                    role: "buff".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![
+                        mk_gem("Shockburst Shards", 13),
+                        mk_gem("Close Combat II", 1),
+                        mk_gem("Elemental Confluence", 1),
+                        mk_gem("Double Barrel III", 1),
+                    ],
+                },
+                PobSkillGroupInput {
+                    label: "Rapid Shot".to_string(),
+                    role: "clear".to_string(),
+                    enabled: true,
+                    include_in_full_dps: false,
+                    weapon_set: 0,
+                    gems: vec![
+                        mk_gem("Rapid Shot", 14),
+                        mk_gem("Rapid Attacks II", 1),
+                        mk_gem("Efficiency II", 1),
+                        mk_gem("Fresh Clip", 1),
+                    ],
+                },
+            ],
+            config: PobCombatConfig::default(),
+            ..Default::default()
+        };
+
+        let sheet = handle
+            .sync_character(input, true, Duration::from_secs(20))
+            .expect("sync_character must succeed");
+
+        // 1. Boss skill auto-detected cleanly even when role was "buff"!
+        assert_eq!(sheet.clear_skill_name, "Rapid Shot");
+        assert_eq!(
+            sheet.boss_skill_name.as_deref(),
+            Some("Shockburst Shards"),
+            "Shockburst Shards must auto-detect as boss skill over Galvanic Rounds (Fork)"
+        );
+        assert!(
+            sheet.boss_dps.unwrap_or(0.0) > 100.0,
+            "Auto-detected Shockburst Shards boss DPS must be > 0, got {:?}",
+            sheet.boss_dps
+        );
+
+        // 2. Equipped Weapon 1 slot summary exposes real PoB2 weaponDps & attackRate!
+        let w1 = sheet.equipped_slots.get("Weapon 1").expect("Weapon 1 slot");
+        assert!(
+            w1.weapon_dps.unwrap_or(0.0) > 250.0,
+            "Weapon 1 summary must expose real PoB2 weaponDps, got {:?}",
+            w1.weapon_dps
+        );
+        assert!(w1.attack_rate.unwrap_or(0.0) > 1.2);
+
+        // 3. Self-comparing equipped Weapon 1: ONLY Weapon 1 (no phantom Weapon 1 Swap!) & NO bogus pinnacle-rune Fair Upgrade!
+        let self_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: equipped_xbow.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("self compare");
+        assert_eq!(self_cmp.best_slot.as_deref(), Some("Weapon 1"));
+        assert!(
+            !self_cmp.all_slots.iter().any(|s| s.slot_name == "Weapon 1 Swap"),
+            "Single-weapon build must NEVER probe phantom mirrored Weapon 1 Swap slot! slots={:?}",
+            self_cmp.all_slots.iter().map(|s| &s.slot_name).collect::<Vec<_>>()
+        );
+        assert!(
+            self_cmp.fair_compare.is_none(),
+            "Self-comparing equipped Greater Storm Rune weapon must NOT emit bogus pinnacle-rune Fair Upgrade! got {:?}",
+            self_cmp.fair_compare.as_ref().map(|f| (&f.added_runes, &f.delta.verdict, f.delta.clear_dps_pct))
+        );
+
+        // 4. Comparing Agony Core: evaluates Weapon 1 ONLY, populates real bossDpsPct, and Fair Compare uses standard <=Lv30 runes (NEVER Thane Myrk's / Saqawal's)!
+        let agony_cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: agony_core.to_string(),
+                    slot_name: None,
+                    simulate_fair_sockets: true,
+                },
+                Duration::from_secs(15),
+            )
+            .expect("agony core compare");
+        assert_eq!(agony_cmp.best_slot.as_deref(), Some("Weapon 1"));
+        assert!(
+            !agony_cmp.all_slots.iter().any(|s| s.slot_name == "Weapon 1 Swap"),
+            "Agony Core must NOT probe phantom Weapon 1 Swap slot"
+        );
+        let best = agony_cmp.best.as_ref().expect("best eval");
+        assert!(
+            best.boss_dps_pct.is_some(),
+            "Agony Core compare must include Shockburst Shards bossDpsPct!"
+        );
+        let fc = agony_cmp.fair_compare.as_ref().expect("Agony Core 0S/0Q should get Fair Compare");
+        for rn in &fc.added_runes {
+            assert!(
+                !rn.contains("Thane") && !rn.contains("Saqawal") && !rn.contains("Farrul") && !rn.contains("Perfect ") && !rn.contains("Soul Core"),
+                "Fair Compare must NOT invent pinnacle/Perfect/Soul Core runes when equipped weapon uses Greater Storm Runes! got {:?}",
+                fc.added_runes
+            );
+        }
+        println!(
+            "v8.2.0 DPS Checker Verified: Clear={} Boss={:?} ({:.1} DPS) | Agony Core Raw={:+.1}% Clear / {:+.1}% Boss | Fair({:?})={:+.1}% Clear / {:+.1}% Boss ({})",
+            sheet.clear_skill_name,
+            sheet.boss_skill_name,
+            sheet.boss_dps.unwrap_or(0.0),
+            best.clear_dps_pct,
+            best.boss_dps_pct.unwrap_or(0.0),
+            fc.added_runes,
+            fc.delta.clear_dps_pct,
+            fc.delta.boss_dps_pct.unwrap_or(0.0),
+            fc.delta.verdict,
+        );
+
+        handle.shutdown();
+    }
 }

@@ -6,7 +6,7 @@
   "guideVersion": "2.1.0",
   "gameVersion": "1.0",
   "sourceUrl": "",
-  "description": "ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)\n100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, Gem Studded 10R=10G=10B triple-tie, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!\n1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)\n* Tie 10 Red = 10 Green = 10 Blue supports across all skills (use 0-Spirit utility sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) -> activates ALL 3 Gem Studded bonuses (+1 All Skills, 40% LESS Move Penalty, 30% LESS Skill Cost!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!\n* 100 Campaign Spirit (Acts 4-6): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once you reach 120+ Spirit!\n1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK\n* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).\n* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!\n* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.\nLEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)\n\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"",
+  "description": "ARC OVERDRIVE v2.1 // HUMAN RHOA MAX-AS GEMLING (1-100)\n100% PoE 2 1.0 (Conquerors of Wraeclast) verified! 103 Main + 20 WS1 + 20 WS2 = exact 123-pt Lv 100 cap, zero orphaned nodes, EXACT 10R=10G=10B Gem Studded triple-tie skills, Deflection eHP layer & Grace of the Ancestors (+10% AS) anoint!\n1.0 GEM STUDDED TRIPLE-TIE (10R = 10G = 10B) + GEM ENTHUSIAST (MAIN TREE!)\n* Tie 10 Red = 10 Green = 10 Blue supports across all skills (Rapid Shot 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Emergency Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B!) -> activates ALL 3 Gem Studded bonuses (Crit-Damage Immunity [R], 40% LESS Move Penalty [G], 30% LESS Skill Cost [B]!) PLUS ALL 3 Gem Enthusiast bonuses (+5% MS, +5% Life, +5% Mana on BOTH sets!)!\n* 100 Campaign Spirit (Acts 4-6 & Early Maps): Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp. ONLY switch to Combat Frenzy (30) + Charge Regulation (30 bare) once you reach 120+ Spirit (then swap Clarity II -> Elemental Penetration [B] & Cannibalism I -> Execute II [R] on Herald to keep 10R=10G=10B!).\n1.0 COMBAT LOOP, ANOINTS & ONE-CROSSBOW LOCK\n* Set I (Clear — +15% AS Mass Hysteria + Mutewind Agility!): Hold Rapid Shot + WASD. Intricate Crossbow + \"of Unencumbrance\" = only 9.4-12.6% slowdown (140-157% base walk speed while firing!).\n* Set II (Endgame Boss Melt): 1) Voltaic Mark (W) -> 2) Galvanic Rounds (Q) -> 3) Emergency Reload (R) + Flask -> 4) Hold 5L+ 20%Q Shockburst Shards (E) point-blank (<1.5m)!\n* Anoints (NO -5% AS traps!): Budget = All Natural (Fear+Fear+Greed) | BiS = Grace of the Ancestors (Melancholy+Envy+Fear, +10.8% DPS, +10% AS) | Boss Alt = Marked for Sickness.\nLEVELING VENDOR REGEX (Ctrl+F -> Ctrl+V every level!)\n\"movement speed|attack speed|adds.*(phys|light)|projectile skills|deflection|leeched as mana\"",
   "class": {
     "baseClass": "Mercenary",
     "ascendancy": "Gemling Legionnaire",
@@ -178,7 +178,7 @@
         "title": "Gem Studded (Triple-Tie 10R=10G=10B!)",
         "levelRange": "Lv 22–26",
         "hasAttr": false,
-        "benefit": "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: +1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!",
+        "benefit": "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: Crit-Damage Immunity [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!",
         "hint": "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right. Gem Studded uses == max so an exact 3-way tie turns ON every bonus!"
       },
       {
@@ -1160,7 +1160,7 @@
         "weaponSet": 0,
         "minLevel": 22,
         "maxLevel": 100,
-        "note": "**ASCENDANCY - 1st Trial: Gem Studded - Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (+1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!) because Gem Studded uses == max!**"
+        "note": "**ASCENDANCY - 1st Trial: Gem Studded - Early campaign: keep GREEN highest (-40% firing Move Penalty). Endgame TRIPLE-TIE (10R = 10G = 10B): unlocks ALL THREE (No Crit Damage Bonus Taken [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!) because Gem Studded uses == max!**"
       },
       {
         "id": "AscendancyMercenary3Small3",
@@ -1174,7 +1174,7 @@
         "weaponSet": 0,
         "minLevel": 38,
         "maxLevel": 100,
-        "note": "**ASCENDANCY - 2nd Trial: Integrated Efficiency - +6% Skill Speed (boosts APS + Reload!) per Green support, +20% inc Dmg per Red support!**"
+        "note": "**ASCENDANCY - 2nd Trial: Integrated Efficiency - Scales per support IN THAT SKILL (+6% Skill Speed/Green, +20% inc Dmg/Red, +20% Crit/Blue) — so extra Green supports on Herald/Wind Dancer give Rapid Shot ZERO speed and break your 10R=10G=10B tie!**"
       },
       {
         "id": "AscendancyMercenary3Small1",
@@ -1259,7 +1259,7 @@
       "minLevel": 46,
       "maxLevel": 64,
       "actLabel": "Act 4–6 · Human Rhoa Push (Lv 46–64)",
-      "loopSummary": "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit! Start balancing 10R=10G=10B supports for Gem Studded triple-tie (-30% Skill Cost!).",
+      "loopSummary": "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit! Start balancing 10R=10G=10B supports for Gem Studded triple-tie (-30% Skill Cost + Crit Immunity!).",
       "clearingSteps": [
         "**Hold Right-Click — Rapid Shot + WASD (Set I):** Human Rhoa full-auto clear (Rapid Attacks II + Efficiency II or Elemental Armament II + Fresh Clip + 5L Mobility).",
         "**Tap Q — Galvanic Rounds:** Instant Shock/Electrocute/Exposure + Innervate (+25% Lightning) on tanky rares."
@@ -1269,7 +1269,7 @@
         "**Tap Q — Galvanic Rounds** to Shock & Electrocute (procs Voltaic Mark + Innervate + Exposure).",
         "**Tap R — Emergency Reload**, then **keep holding 5L Rapid Shot** on bosses until Shockburst Shards is **5L + 20% Quality + Weapon Set II**."
       ],
-      "jewellerAndSpiritNote": "**Honest 100-Sp vs 120-Sp Rule:** At 100 Spirit keep Combat Frenzy OFF and run **Herald + Wind Dancer + Clarity II + Cannibalism II (95/100)**! At **120/120 Spirit** (Overdrive, 0 headroom), swap in Combat Frenzy + Charge Regulation (bare) and NEVER socket multiplier supports like Charge Profusion (+6 Sp) or Surprise Attack (+3 Sp) without headroom!"
+      "jewellerAndSpiritNote": "**Honest 100-Sp vs 120-Sp Rule:** At 100 Spirit keep Combat Frenzy OFF and run **Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100** (do NOT upgrade to Cannibalism II/+30 with Clarity II)! At **120/120 Spirit** (Overdrive, 0 headroom), swap in Combat Frenzy + Charge Regulation (bare) and replace Clarity II/Cannibalism I on Herald with 0-Sp Blue Elemental Penetration + Red Execute II!"
     },
     {
       "minLevel": 65,
@@ -1285,7 +1285,7 @@
         "**Tap Q — Galvanic Rounds** to Shock + Electrocute + Exposure + Innervate.",
         "**Tap R — Emergency Reload** + Life Flask, then **Hold E — 5L+ 20%Q Shockburst Shards (Set II)** point-blank (<1.5m so all 8–10 frags + Pulse hit)!"
       ],
-      "jewellerAndSpiritNote": "**Endgame Triple-Tie & Spirit Order:** Balance **10R = 10G = 10B** supports across all skills (use empty sockets on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty, -30% Skill Cost & +5% MS/Life/Mana! **#1 Shockburst 20%Q** · **#2 Voltaic Mark** · **#3 Rapid Shot 20%Q (Trial 4 Adv Thaumaturgy!)** · Spirit: 120/120 exact unless +Spirit gear."
+      "jewellerAndSpiritNote": "**Endgame Triple-Tie & Spirit Order:** Balance **10R = 10G = 10B** supports (Rapid 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B) for Crit-Damage Immunity [R], -40% Move Penalty [G], -30% Skill Cost [B] & +5% MS/Life/Mana! **#1 Shockburst 20%Q** · **#2 Voltaic Mark** · **#3 Rapid Shot 20%Q (Trial 4 Adv Thaumaturgy!)** · Spirit: 95/100 (Herald+Wind+Clarity II+Cannibalism I) until 120+ Sp Overdrive."
     }
   ],
   "levelUpMilestones": [
@@ -1332,7 +1332,7 @@
     {
       "level": 58,
       "title": "120-Spirit Overdrive Online",
-      "body": "120-Spirit Overdrive Ready! At 100 Spirit keep Herald+Wind+Clarity II+Cannibalism II (95/100). Once gear hits 120+ Spirit, turn ON Charge Regulation (30 bare) + Combat Frenzy (30) + take Precision Salvo & Brinerot Ferocity!"
+      "body": "120-Spirit Overdrive Ready! At 100 Spirit keep Herald+Wind+Clarity II+Cannibalism I (95/100). Once gear hits 120+ Spirit, turn ON Charge Regulation (30 bare) + Combat Frenzy (30) + take Precision Salvo & Brinerot Ferocity!"
     },
     {
       "level": 65,
@@ -1455,7 +1455,7 @@
           "id": "up_45_t4",
           "kind": "support",
           "head": "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)",
-          "note": "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (-30% Skill Cost!)."
+          "note": "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism I) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (-30% Skill Cost + Crit Immunity!)."
         },
         {
           "id": "up_45_anoint",
@@ -1475,13 +1475,13 @@
           "id": "up_55_asc3",
           "kind": "asc",
           "head": "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!",
-          "note": "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (use 0-Sp slots on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty & -30% Skill Cost!"
+          "note": "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (Rapid 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B) for Crit-Damage Immunity, -40% Move Penalty & -30% Skill Cost!"
         },
         {
           "id": "up_58_charge",
           "kind": "spirit",
           "head": "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!",
-          "note": "Stay on Herald + Wind Dancer + Clarity II + Cannibalism II (95/100) until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (Charge Profusion needs 126+ Sp; Surprise Attack needs 129+ Sp!)."
+          "note": "Stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration/Execute II on Herald to keep 10R=10G=10B!)."
         }
       ]
     },
@@ -1495,7 +1495,7 @@
           "id": "up_65_t5",
           "kind": "support",
           "head": "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)",
-          "note": "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G, needs 126+ Sp) on Combat Frenzy. Keep 10R=10G=10B balanced for Gem Studded + Main-Tree Gem Enthusiast!"
+          "note": "Also Potent Exposure (B) on Galvanic, Eternal Mark + Efficiency II + Reprieve on Voltaic Mark, Efficiency II + Reprieve on Emergency Reload, Ele Armament II + Ele Focus + Magnified Area II on Herald, Stun I + Magnified Area II on Wind Dancer -> exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!"
         },
         {
           "id": "up_70_end",
@@ -1537,12 +1537,12 @@
       },
       {
         "maxLevel": 57,
-        "text": "Campaign 100-Sp Sustain: Herald of Thunder (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Spirit! Keep Combat Frenzy OFF until Lv 58+ AND 120+ Spirit with Charge Regulation. Keep Virtuous Barrier BARE (0 Sp).",
+        "text": "Campaign 100-Sp Sustain: Herald of Thunder (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Spirit! Keep Combat Frenzy OFF until Lv 58+ AND 120+ Spirit with Charge Regulation. Keep Virtuous Barrier BARE (0 Sp).",
         "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x)."
       },
       {
         "maxLevel": 100,
-        "text": "120-Spirit Exact Overdrive (Lv 58+ when gear reaches 120+ Sp): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! (Still at 100 Spirit? Stay on Herald + Wind + Clarity II + Cannibalism II = 95/100!) Keep Virtuous Barrier BARE (0 Sp).",
+        "text": "120-Spirit Exact Overdrive (Lv 58+ when gear reaches 120+ Sp): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! (Still at 100 Spirit? Stay on Herald + Wind + Clarity II + Cannibalism I = 95/100!) Keep Virtuous Barrier BARE (0 Sp).",
         "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding Surprise Attack (1.10x) or Charge Profusion (1.20x)."
       }
     ],
@@ -1561,7 +1561,7 @@
       },
       {
         "maxLevel": 64,
-        "text": "Cut #1: Rapid Attacks II (T4 G) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Prolonged Electrocution (T3 B on Galvanic) · #4 Balance 10R=10G=10B across Herald/Wind/Reload/Crossbow Shot for Gem Studded triple-tie (-30% Skill Cost + +1 All Skills)! Note: Mark of Siphoning only leeches off Physical hits."
+        "text": "Cut #1: Rapid Attacks II (T4 G) · #2 Lightning Exposure (T4 G on Galvanic) · #3 Prolonged Electrocution (T3 B on Galvanic) · #4 Balance 10R=10G=10B across Herald/Wind/Voltaic/Reload for Gem Studded triple-tie (Crit Immunity + -40% Move Penalty + -30% Skill Cost)! Note: Mark of Siphoning only leeches off Physical hits."
       },
       {
         "maxLevel": 100,

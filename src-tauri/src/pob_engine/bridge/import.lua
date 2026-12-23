@@ -7,6 +7,7 @@ local safe_u32 = B.safe_u32
 local extract_output_metrics = B.extract_output_metrics
 local effective_primary_dps = B.effective_primary_dps
 local refresh_warm_calculators = B.refresh_warm_calculators
+local auto_detect_boss_skill_index = B.auto_detect_boss_skill_index
 local truncate_utf8_bytes = B.truncate_utf8_bytes
 local extract_xml_config_keys = B.extract_xml_config_keys
 local extract_imported_config_inputs = B.extract_imported_config_inputs
@@ -218,8 +219,10 @@ function ARC_BRIDGE.import_pob_xml(req)
     end
 
     ARC_BRIDGE.state.mirroredSwapSlots = false
-    ARC_BRIDGE.state.clearSkillIndex = b.mainSocketGroup or 1
-    ARC_BRIDGE.state.bossSkillIndex = nil
+    local clearIdxXml = b.mainSocketGroup or 1
+    local bossIdxXml = auto_detect_boss_skill_index(b, clearIdxXml)
+    ARC_BRIDGE.state.clearSkillIndex = clearIdxXml
+    ARC_BRIDGE.state.bossSkillIndex = bossIdxXml
     refresh_warm_calculators()
 
     -- Extract allocated passive nodes + Weapon Set I/II bindings, and preserve hidden campaign
@@ -354,7 +357,7 @@ function ARC_BRIDGE.import_pob_xml(req)
             label = sg.label or "",
             enabled = sg.enabled ~= false,
             isMain = (idx == (b.mainSocketGroup or 1)),
-            isBoss = false,
+            isBoss = (bossIdxXml ~= nil and idx == bossIdxXml),
             includeInFullDPS = (sg.includeInFullDPS == true),
             weaponSet = wSet,
             gems = gems,
@@ -2075,6 +2078,9 @@ function ARC_BRIDGE.import_character_json(jsonStr)
     end
 
     if bossIdx == clearIdx then bossIdx = nil end
+    if not bossIdx then
+        bossIdx = auto_detect_boss_skill_index(b, clearIdx)
+    end
     ARC_BRIDGE.state.clearSkillIndex = clearIdx
     ARC_BRIDGE.state.bossSkillIndex = bossIdx
     b.mainSocketGroup = clearIdx

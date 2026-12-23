@@ -10,6 +10,8 @@ local normalize_attr_name = B.normalize_attr_name
 local resolve_class_ids = B.resolve_class_ids
 local extract_output_metrics = B.extract_output_metrics
 local refresh_warm_calculators = B.refresh_warm_calculators
+local auto_detect_boss_skill_index = B.auto_detect_boss_skill_index
+local round_n = B.round_n
 local get_active_skill_name = B.get_active_skill_name
 local serialize_gem_obj = B.serialize_gem_obj
 local apply_combat_config = B.apply_combat_config
@@ -108,6 +110,7 @@ function ARC_BRIDGE.get_character_sheet()
         end
         local item = slot and slot.selItemId and b.itemsTab.items[slot.selItemId]
         if item then
+            local wd = item.weaponData and item.weaponData[1]
             equippedSlots[sName] = {
                 name = item.name or item.title or item.baseName or "",
                 baseName = item.baseName or "",
@@ -117,6 +120,11 @@ function ARC_BRIDGE.get_character_sheet()
                 subType = (item.base and item.base.subType) or "",
                 sockets = safe_u32(item.itemSocketCount),
                 runes = extract_runes_list(item),
+                weaponDps = wd and round_n(wd.TotalDPS, 1) or nil,
+                physDps = wd and round_n(wd.PhysicalDPS, 1) or nil,
+                eleDps = wd and round_n(wd.ElementalDPS, 1) or nil,
+                attackRate = wd and round_n(wd.AttackRate, 2) or nil,
+                critChance = wd and round_n(wd.CritChance, 2) or nil,
             }
         end
     end
@@ -706,7 +714,12 @@ function ARC_BRIDGE.sync_character(req)
         end
     end
 
-    -- 4. Apply combat config & campaign quest bonuses
+    -- 4. Auto-detect a linked secondary Boss skill if none was explicitly tagged role="boss"
+    if ARC_BRIDGE.state.bossSkillIndex == nil then
+        ARC_BRIDGE.state.bossSkillIndex = auto_detect_boss_skill_index(b, ARC_BRIDGE.state.clearSkillIndex)
+    end
+
+    -- 5. Apply combat config & campaign quest bonuses
     apply_combat_config(b, req.config)
 
     -- 5. Build & warm calculators (single OnFrame pass!), then enforce keystone-aware weapon slot validation (R2)

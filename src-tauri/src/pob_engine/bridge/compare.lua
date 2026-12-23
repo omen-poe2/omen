@@ -404,8 +404,10 @@ end
 
 local function has_active_weapon_set(b, ws)
     if ws < 1 or ws > 3 then return false end
+    -- Skip weapon/item/node-granted implicit skills (e.g. mirrored Weapon 1 Swap's Crossbow Shot!)
+    -- so a single-weapon build NEVER mistakes an auto-granted Swap weapon skill for an active Set II!
     for idx, sg in ipairs((b and b.skillsTab and b.skillsTab.socketGroupList) or {}) do
-        if sg and sg.enabled ~= false then
+        if sg and sg.enabled ~= false and not sg.source and not sg.sourceItem and not sg.sourceNode then
             local sgWs, inAll = get_skill_group_weapon_set(b, idx)
             if sgWs == ws and not inAll then
                 return true
@@ -417,7 +419,7 @@ local function has_active_weapon_set(b, ws)
     local has1 = s1 and s1.selItemId and s1.selItemId > 0
     local has2 = s2 and s2.selItemId and s2.selItemId > 0
     if not has1 and not has2 then return false end
-    if ws == 2 and ARC_BRIDGE.state.mirroredSwapSlots == true then
+    if ws == 2 then
         local m1 = b.itemsTab.slots["Weapon 1"]
         local m2 = b.itemsTab.slots["Weapon 2"]
         local same1 = (not has1) or (m1 and m1.selItemId == s1.selItemId)
@@ -438,7 +440,9 @@ local function find_skill_for_weapon_set(b, ws, bossIdx)
         end
     end
     for idx, sg in ipairs(b.skillsTab.socketGroupList) do
-        if sg and sg.enabled ~= false and type(sg.gemList) == "table" and #sg.gemList > 0 then
+        if sg and sg.enabled ~= false and not sg.source and not sg.sourceItem and not sg.sourceNode
+            and type(sg.gemList) == "table" and #sg.gemList > 0
+        then
             local sgWs, inAll = get_skill_group_weapon_set(b, idx)
             if sgWs == ws and not inAll then
                 return idx
@@ -1048,11 +1052,13 @@ local function collect_equipped_augment_limits(b, excludeSlotName)
     return counts
 end
 
--- C5 + v7.2 P1-3 fix: Gathers BOTH runeData[baseType] and runeData[specificType],
--- checks truthy canSocketInUniqueItems/canSocketInCorruptedSanctified/canSocketInJewellery,
--- enforces SocketedSoulCoresOnly/SocketedRunesOnly, tracks limitId, AND gates SoulCore entries
--- (ModRunes.lua has levelReq=nil on all 104 Soul Cores) to charLevel >= 45 unless equipped item uses a Soul Core!
-local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, allowLowLevelSoulCores)
+-- C5 + v7.2 P1-3 + v8.2 Fair Compare Apples-to-Apples fix:
+-- Gathers BOTH runeData[baseType] and runeData[specificType], checks truthy canSocketIn* flags,
+-- enforces SocketedSoulCoresOnly/SocketedRunesOnly, tracks limitId, AND when fairOpts is supplied:
+-- restricts candidates to standard unlimited craftable Runes up to fairOpts.maxRuneLevelReq PLUS
+-- the equipped item's own exact runes (fairOpts.equippedRuneSet) — NEVER cheating with multi-Divine
+-- pinnacle/limited boss runes (Thane Myrk's, Saqawal's, Farrul's, etc.) the player does not own!
+local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, allowLowLevelSoulCores, fairOpts)
     if not item or not item.base or not b.data or not b.data.itemMods or not b.data.itemMods.Runes then
         return {}
     end
@@ -1072,7 +1078,11 @@ local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, 
     local isCorruptedOrSanctified = (item.corrupted == true or item.sanctified == true)
 
     local bestByTemplate = {}
+    local eqExactEntries = {}
     local soulCoreTypes = item.socketedSoulCoreTypes or {}
+    local eqRuneSet = (type(fairOpts) == "table" and type(fairOpts.equippedRuneSet) == "table") and fairOpts.equippedRuneSet or nil
+    local fairMaxLvl = (type(fairOpts) == "table" and opt_num(fairOpts.maxRuneLevelReq)) or nil
+    local fairAllowSoulCores = (type(fairOpts) == "table" and fairOpts.allowSoulCores == true)
 
     for runeName, runeData in pairs(b.data.itemMods.Runes) do
         local gathered = {}
@@ -1122,12 +1132,22 @@ local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, 
                 end
             end
 
-            -- P1-3: Gate SoulCore entries to charLevel >= 45 unless equipped item already uses a Soul Core
-            if augType == "SoulCore" and onlyAugType ~= "SoulCore" and not allowLowLevelSoulCores and charLevel < 45 then
+            local isEquippedMatch = (eqRuneSet ~= nil and eqRuneSet[runeName] == true)
+            if fairOpts ~= nil and not isEquippedMatch then
+                -- True apples-to-apples Fair Compare: forbid limit > 0 pinnacle/boss runes and cap tier!
+                if lim > 0 then
+                    eligible = false
+                elseif augType == "SoulCore" and onlyAugType ~= "SoulCore" and not fairAllowSoulCores then
+                    eligible = false
+                elseif fairMaxLvl ~= nil and reqLvl > fairMaxLvl then
+                    eligible = false
+                end
+            elseif augType == "SoulCore" and onlyAugType ~= "SoulCore" and not allowLowLevelSoulCores and charLevel < 45 then
+                -- P1-3: Gate SoulCore entries to charLevel >= 45 unless equipped item already uses a Soul Core
                 eligible = false
             end
 
-            local typeOk = ((not runesAndSoulCoresOnly) or (augType == "Rune" or augType == "SoulCore"))
+            local typeOk = ((not runesAndSoulCoresOnly) or isEquippedMatch or (augType == "Rune" or augType == "SoulCore"))
                 and ((not onlyAugType) or (augType == onlyAugType))
             if eligible and typeOk and reqLvl <= charLevel and #lines > 0 then
                 local summary = table.concat(lines, " / ")
@@ -1135,26 +1155,38 @@ local function list_applicable_runes(b, item, charLevel, runesAndSoulCoresOnly, 
                 local lKey = limitId or runeName
                 local limTag = (lim > 0) and ("L:" .. lKey) or "U"
                 local groupKey = augType .. "|" .. limTag .. "|" .. tpl
-                local prev = bestByTemplate[groupKey]
-                if not prev or numScore > prev.numScore or (numScore == prev.numScore and reqLvl < prev.levelReq) then
-                    bestByTemplate[groupKey] = {
-                        name = runeName,
-                        augmentType = augType,
-                        limit = lim,
-                        limitKey = lKey,
-                        isSocketBound = isSocketBound,
-                        levelReq = reqLvl,
-                        modSummary = summary,
-                        numScore = numScore,
-                    }
+                local entryObj = {
+                    name = runeName,
+                    augmentType = augType,
+                    limit = lim,
+                    limitKey = lKey,
+                    isSocketBound = isSocketBound,
+                    levelReq = reqLvl,
+                    modSummary = summary,
+                    numScore = numScore,
+                }
+                if isEquippedMatch then
+                    eqExactEntries[runeName] = entryObj
+                else
+                    local prev = bestByTemplate[groupKey]
+                    if not prev or numScore > prev.numScore or (numScore == prev.numScore and reqLvl < prev.levelReq) then
+                        bestByTemplate[groupKey] = entryObj
+                    end
                 end
             end
         end
     end
 
     local out = {}
-    for _, v in pairs(bestByTemplate) do
+    local seenNames = {}
+    for _, v in pairs(eqExactEntries) do
         out[#out + 1] = v
+        seenNames[v.name] = true
+    end
+    for _, v in pairs(bestByTemplate) do
+        if not seenNames[v.name] then
+            out[#out + 1] = v
+        end
     end
     table.sort(out, function(a, b2)
         if a.augmentType ~= b2.augmentType then
@@ -2096,7 +2128,38 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
 
     if canSimSockets then
         local eqUsesSoulCore = item_uses_soul_core(b, eqItem)
-        local applicable = list_applicable_runes(b, candItem, safe_u32(b.characterLevel or 1), true, eqUsesSoulCore)
+        local eqRuneSet = {}
+        local eqHasAnyRune = false
+        local eqMaxRuneLvl = 0
+        if eqItem and type(eqItem.runes) == "table" then
+            local runeTbl = b.data and b.data.itemMods and b.data.itemMods.Runes or {}
+            for _, rn in ipairs(eqItem.runes) do
+                if type(rn) == "string" and rn ~= "" and rn ~= "None" then
+                    eqHasAnyRune = true
+                    if not is_rune_socket_bound(b, candItem, rn) then
+                        eqRuneSet[rn] = true
+                    end
+                    local rd = runeTbl[rn]
+                    if type(rd) == "table" then
+                        for _, sm in pairs(rd) do
+                            if type(sm) == "table" then
+                                local rL = safe_u32(sm.levelReq or 0)
+                                if rL > eqMaxRuneLvl then eqMaxRuneLvl = rL end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+        local charLvl = safe_u32(b.characterLevel or 1)
+        -- Match equipped rune tier (e.g. Greater = Lv 30, Perfect = Lv 50), or standard Greater cap (<=30) if equipped has empty sockets!
+        local fairMaxRuneLvl = eqHasAnyRune and eqMaxRuneLvl or math.min(charLvl, 30)
+        local fairOpts = {
+            equippedRuneSet = eqRuneSet,
+            maxRuneLevelReq = fairMaxRuneLvl,
+            allowSoulCores = eqUsesSoulCore,
+        }
+        local applicable = list_applicable_runes(b, candItem, charLvl, true, eqUsesSoulCore, fairOpts)
         if #applicable > 0 then
             finalSockets = targetSockets
             local effBaseOut = ARC_BRIDGE.state.calcBase
@@ -2142,9 +2205,9 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     if onlyReplacedSameSocketCount and rawEval then
         local clearedBlocker = ((rawEval.verdict == "BLOCKED") and (delta.verdict ~= "BLOCKED"))
             or ((rawEval.breaksResistCap == true) and (delta.breaksResistCap ~= true))
-        local improvedScore = (delta.compositeScore or -1e9) > ((rawEval.compositeScore or -1e9) + 0.05)
-        local improvedDps = (delta.clearDpsPct or 0) > ((rawEval.clearDpsPct or 0) + 0.1)
-        local improvedEhp = (delta.ehpPct or 0) > ((rawEval.ehpPct or 0) + 0.1)
+        local improvedScore = (delta.compositeScore or -1e9) > ((rawEval.compositeScore or -1e9) + 1.0)
+        local improvedDps = (delta.clearDpsPct or 0) > ((rawEval.clearDpsPct or 0) + 1.0)
+        local improvedEhp = (delta.ehpPct or 0) > ((rawEval.ehpPct or 0) + 1.0)
         if not (clearedBlocker or improvedScore or improvedDps or improvedEhp) then
             return nil
         end

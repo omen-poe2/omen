@@ -1895,6 +1895,7 @@ async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
                     sub_type: "Warstaff".into(),
                     sockets: 0,
                     runes: Vec::new(),
+                    ..Default::default()
                 },
             );
         }

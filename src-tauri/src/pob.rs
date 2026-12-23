@@ -1271,6 +1271,12 @@ fn parse_gem_element(e: &BytesStart<'_>) -> Option<PobImportedGem> {
         quality,
         enabled,
         count,
+        color: None,
+        is_support: false,
+        spirit_cost: 0,
+        req_str: 0,
+        req_dex: 0,
+        req_int: 0,
         skill_minion,
         skill_minion_skill,
     })

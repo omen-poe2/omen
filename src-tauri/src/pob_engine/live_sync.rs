@@ -1011,6 +1011,23 @@ pub fn build_character_input_from_live(
                 let mut clear_assigned = false;
                 let mut boss_assigned = false;
                 let mut fallback_boss_idx: Option<usize> = None;
+                let has_charge_reg_in_build = sk_arr.iter().any(|sk| {
+                    let min_l = sk.get("minLevel").and_then(|v| v.as_i64()).unwrap_or(1);
+                    let max_l = sk.get("maxLevel").and_then(|v| v.as_i64()).unwrap_or(100);
+                    let id = sk.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    (level as i64) >= min_l
+                        && (level as i64) <= max_l
+                        && id.to_ascii_lowercase().contains("chargeinfusion")
+                });
+                let has_combat_frenzy_in_build = sk_arr.iter().any(|sk| {
+                    let min_l = sk.get("minLevel").and_then(|v| v.as_i64()).unwrap_or(1);
+                    let max_l = sk.get("maxLevel").and_then(|v| v.as_i64()).unwrap_or(100);
+                    let id = sk.get("id").and_then(|v| v.as_str()).unwrap_or("");
+                    (level as i64) >= min_l
+                        && (level as i64) <= max_l
+                        && id.to_ascii_lowercase().contains("combatfrenzy")
+                });
+                let mut combat_frenzy_enabled = false;
 
                 for sk in sk_arr {
                     let min_l = sk.get("minLevel").and_then(|v| v.as_i64()).unwrap_or(1);
@@ -1030,7 +1047,24 @@ pub fn build_character_input_from_live(
                         approx_gem_level_for_char_level(level),
                     );
                     if let Some(cost) = base_spirit_cost {
-                        if used_spirit + cost <= avail_spirit {
+                        // Combat Frenzy + Charge Regulation are an atomic 60-Sp Overdrive pair:
+                        // Combat Frenzy gives 0% DPS alone, and Charge Regulation has no Frenzy generator
+                        // without Combat Frenzy. Keep BOTH OFF when < 60 Sp pair headroom so 100-Sp characters
+                        // stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 Spirit!
+                        if has_charge_reg_in_build && lo.contains("combatfrenzy") {
+                            if used_spirit + cost + 30 <= avail_spirit {
+                                used_spirit += cost;
+                                combat_frenzy_enabled = true;
+                            } else {
+                                enabled = false;
+                            }
+                        } else if has_combat_frenzy_in_build && lo.contains("chargeinfusion") {
+                            if combat_frenzy_enabled && used_spirit + cost <= avail_spirit {
+                                used_spirit += cost;
+                            } else {
+                                enabled = false;
+                            }
+                        } else if used_spirit + cost <= avail_spirit {
                             used_spirit += cost;
                         } else {
                             enabled = false;
@@ -2041,7 +2075,35 @@ mod tests {
         assert!(!clarity_on, "Clarity I (+10 Spirit) must be disabled at 30 Spirit to avoid overcap");
         assert!(!cannib_on, "Cannibalism I (+15 Spirit) must be disabled at 30 Spirit to avoid overcap");
 
-        // Lv 85 with exact 120 Spirit -> all 4x 30-Spirit buffs stay ON (120/120), while Surprise Attack (1.10x) & Charge Profusion II (1.20x) are disabled!
+        // Lv 69 with 100 Campaign Spirit -> Herald (30) + Wind Dancer (30) + Clarity II (+20) + Cannibalism I (+15) = 95/100 Spirit,
+        // while Combat Frenzy + Charge Regulation stay OFF until 120+ Spirit!
+        let mut live100 = LiveState::default();
+        live100.character.class = "Gemling Legionnaire".into();
+        live100.character.level = 69;
+        live100.checked_bonuses = vec!["a1_freythorn".into(), "a3_ignagduk".into(), "a5_skull".into()];
+        let inp100 = build_character_input_from_live(&live100, Some(&build), None);
+        let find_group100 = |needle: &str| {
+            inp100
+                .skills
+                .iter()
+                .find(|g| g.gems[0].game_id.as_deref().unwrap_or("").to_ascii_lowercase().contains(needle))
+                .unwrap_or_else(|| panic!("missing group {needle} at Lv 69"))
+        };
+        let hot100 = find_group100("heraldofthunder");
+        assert!(hot100.enabled, "Herald of Thunder must stay ON at 100 Spirit");
+        assert!(
+            hot100.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("ClarityTwo") && gm.enabled),
+            "Clarity II (+20 Sp) must stay visible & ON at Lv 69 with 100 Spirit (95/100 total)"
+        );
+        assert!(
+            hot100.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Cannibalism") && gm.enabled),
+            "Cannibalism I (+15 Sp) must stay visible & ON at Lv 69 with 100 Spirit (95/100 total)"
+        );
+        assert!(find_group100("winddancer").enabled, "Wind Dancer must stay ON at 100 Spirit");
+        assert!(!find_group100("combatfrenzy").enabled, "Combat Frenzy must stay OFF at 100 Spirit without Charge Regulation");
+        assert!(!find_group100("chargeinfusion").enabled, "Charge Regulation must stay OFF at 100 Spirit");
+
+        // Lv 85 with exact 120 Spirit -> all 4x 30-Spirit buffs stay ON (120/120), while Clarity II (+20) & Cannibalism I (+15) are disabled!
         let mut live120 = LiveState::default();
         live120.character.class = "Gemling Legionnaire".into();
         live120.character.level = 85;
@@ -2058,20 +2120,40 @@ mod tests {
                 .find(|g| g.gems[0].game_id.as_deref().unwrap_or("").to_ascii_lowercase().contains(needle))
                 .unwrap_or_else(|| panic!("missing group {needle}"))
         };
-        assert!(find_group("heraldofthunder").enabled, "Herald of Thunder must stay ON at 120 Spirit");
-        let wd = find_group("winddancer");
-        assert!(wd.enabled, "Wind Dancer must stay ON at 120 Spirit");
+        let hot120 = find_group("heraldofthunder");
+        assert!(hot120.enabled, "Herald of Thunder must stay ON at 120 Spirit");
         assert!(
-            wd.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("SupportGemBlind") && !gm.enabled),
-            "Surprise Attack (1.10x = +3 Spirit) must be disabled at exact 120 Spirit"
+            hot120.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("ClarityTwo") && !gm.enabled),
+            "Clarity II (+20 Sp) must be disabled at exact 120/120 Spirit Overdrive"
         );
-        let cf = find_group("combatfrenzy");
-        assert!(cf.enabled, "Combat Frenzy must stay ON at 120 Spirit");
         assert!(
-            cf.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Profusion") && !gm.enabled),
-            "Charge Profusion II (1.20x = +6 Spirit) must be disabled at exact 120 Spirit"
+            hot120.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("Cannibalism") && !gm.enabled),
+            "Cannibalism I (+15 Sp) must be disabled at exact 120/120 Spirit Overdrive"
         );
+        assert!(find_group("winddancer").enabled, "Wind Dancer must stay ON at 120 Spirit");
+        assert!(find_group("combatfrenzy").enabled, "Combat Frenzy must stay ON at 120 Spirit");
         assert!(find_group("chargeinfusion").enabled, "Charge Regulation must stay ON at 120 Spirit");
+
+        // Also verify Pass 2 multiplier-support budgeting (Surprise Attack 1.10x, Charge Profusion II 1.20x) on an explicit `.build` fixture
+        let mult_build = json!({
+            "skills": [
+                { "id": "Metadata/Items/Gems/SkillGemHeraldOfThunder", "minLevel": 1, "maxLevel": 100, "supports": [] },
+                { "id": "Metadata/Items/Gem/SkillGemWindDancer", "minLevel": 1, "maxLevel": 100, "supports": [
+                    { "id": "Metadata/Items/Gems/SupportGemBlind", "minLevel": 1, "maxLevel": 100 }
+                ]},
+                { "id": "Metadata/Items/Gem/SkillGemCombatFrenzy", "minLevel": 1, "maxLevel": 100, "supports": [
+                    { "id": "Metadata/Items/Gems/SupportGemProfusionTwo", "minLevel": 1, "maxLevel": 100 }
+                ]},
+                { "id": "Metadata/Items/Gem/SkillGemChargeInfusion", "minLevel": 1, "maxLevel": 100, "supports": [] }
+            ]
+        });
+        let inp_mult = build_character_input_from_live(&live120, Some(&mult_build), None);
+        let wd_m = inp_mult.skills.iter().find(|g| g.gems[0].game_id.as_deref().unwrap_or("").contains("WindDancer")).unwrap();
+        let cf_m = inp_mult.skills.iter().find(|g| g.gems[0].game_id.as_deref().unwrap_or("").contains("CombatFrenzy")).unwrap();
+        assert!(wd_m.enabled && wd_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("SupportGemBlind") && !gm.enabled),
+            "Surprise Attack (1.10x = +3 Spirit) must be disabled at exact 120 Spirit");
+        assert!(cf_m.enabled && cf_m.gems.iter().any(|gm| gm.game_id.as_deref().unwrap_or("").contains("ProfusionTwo") && !gm.enabled),
+            "Charge Profusion II (1.20x = +6 Spirit) must be disabled at exact 120 Spirit");
 
         // Verify weakness banner flags BOTH strict Spirit overcap AND Boss Mana starvation
         let fake_sheet = PobCharacterSheet {
@@ -2397,5 +2479,76 @@ mod tests {
         assert_eq!(inp3.skills[0].gems[0].count, 7);
         assert_eq!(inp3.skills[0].gems[0].skill_minion.as_deref(), Some("VaalGuard"));
         assert_eq!(inp3.skills[0].gems[0].skill_minion_skill, Some(2));
+    }
+
+    #[test]
+    fn campaign_spirit_and_quest_mods_never_double_count_with_quest_reward_nodes() {
+        // Reproduces exact live Cnvert (Lv 69 Gemling) state:
+        // - All 3 campaign skulls + 4 life/res nodes exist natively in `pobImport.questRewardNodes` (100 real Spirit)
+        // - Stale `"Omen Quests & Custom"` block also left 5 overlapping lines in `pobImport.customMods`
+        // - `checkedBonuses` only has `a1_freythorn` (missing `a3_ignagduk` / `a5_skull`)
+        let mut live = LiveState::default();
+        live.character.class = "Gemling Legionnaire".into();
+        live.character.level = 69;
+        live.checked_bonuses = vec!["a1_freythorn".into()];
+        live.auto_checked_bonuses = vec!["a1_freythorn".into()];
+        live.pob_import = Some(json!({
+            "className": "Mercenary",
+            "ascendClassName": "Gemling Legionnaire",
+            "level": 69,
+            "nodes": ["100"],
+            "questRewardNodes": [7855, 9654, 14354, 17386, 22820, 30762, 34570, 46213, 48343, 49123, 49308, 52660, 55625, 61559, 61963, 64768],
+            "customMods": "+10% to Cold Resistance\n+20 to maximum Life\n+30 to Spirit\n+10% to Lightning Resistance\n+10% to Fire Resistance\nEnemies are Intimidated"
+        }));
+
+        // 1. estimate_available_spirit must read authoritative questRewardNodes (= 100), NOT 30 and NOT 130!
+        assert_eq!(
+            estimate_available_spirit(&live, &BTreeMap::new()),
+            100,
+            "3 campaign skull quest nodes (46213+14354+55625) must evaluate to exact 100 Spirit"
+        );
+
+        // 2. build_character_input_from_live must strip all 5 redundant quest stat lines from custom_mods
+        //    while keeping genuine non-quest custom mods ("Enemies are Intimidated") intact!
+        let inp = build_character_input_from_live(&live, None, None);
+        assert_eq!(
+            inp.config.custom_mods,
+            vec!["Enemies are Intimidated"],
+            "All 5 quest customMod lines covered by questRewardNodes must be stripped, keeping non-quest mods"
+        );
+        assert!(inp.quest_reward_node_ids.contains(&46213));
+        assert!(inp.quest_reward_node_ids.contains(&14354));
+        assert!(inp.quest_reward_node_ids.contains(&55625));
+
+        // 3. When questRewardNodes is EMPTY, multiset-max merging preserves stacked 2x "+30 to Spirit" + "+40 to Spirit"
+        //    (= 100 Spirit) without double-counting when BOTH checked_bonuses and pobImport.customMods list them!
+        let mut legacy = LiveState::default();
+        legacy.character.class = "Gemling Legionnaire".into();
+        legacy.character.level = 69;
+        legacy.checked_bonuses = vec!["a1_freythorn".into(), "a3_ignagduk".into(), "a5_skull".into()];
+        legacy.pob_import = Some(json!({
+            "className": "Mercenary",
+            "ascendClassName": "Gemling Legionnaire",
+            "level": 69,
+            "nodes": ["100"],
+            "questRewardNodes": [],
+            "customMods": "+30 to Spirit\n+30 to Spirit\n+40 to Spirit\nEnemies are Intimidated"
+        }));
+        let inp_legacy = build_character_input_from_live(&legacy, None, None);
+        let spirit_30_count = inp_legacy
+            .config
+            .custom_mods
+            .iter()
+            .filter(|m| m.eq_ignore_ascii_case("+30 to Spirit"))
+            .count();
+        let spirit_40_count = inp_legacy
+            .config
+            .custom_mods
+            .iter()
+            .filter(|m| m.eq_ignore_ascii_case("+40 to Spirit"))
+            .count();
+        assert_eq!(spirit_30_count, 2, "Act 1 + Act 3 skulls must produce exactly 2x '+30 to Spirit', not 4x");
+        assert_eq!(spirit_40_count, 1, "Act 5 skull must produce exactly 1x '+40 to Spirit', not 2x");
+        assert!(inp_legacy.config.custom_mods.iter().any(|m| m == "Enemies are Intimidated"));
     }
 }

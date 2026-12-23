@@ -72,7 +72,16 @@
     SupportGemPrimalArmamentTwo: "Elemental Armament II",
     SupportGemPrimalArmamentThree: "Elemental Confluence",
     SupportGemElementalFocus: "Elemental Focus",
+    SupportGemElementalPenetration: "Elemental Penetration",
     SupportGemMagnifiedEffect: "Magnified Area I",
+    SupportGemMagnifiedEffectTwo: "Magnified Area II",
+    SupportGemStripAway: "Potent Exposure",
+    SupportGemEternalMark: "Eternal Mark",
+    SupportGemReprieve: "Reprieve",
+    SupportGemOverpower: "Stun I",
+    SupportGemBludgeon: "Knockback",
+    SupportGemExecute: "Execute I",
+    SupportGemExecuteTwo: "Execute II",
     SupportGemAmmoConservation: "Ammo Conservation I",
     SupportGemAmmoConservationTwo: "Ammo Conservation II",
     SupportGemFreshClip: "Fresh Clip",
@@ -159,7 +168,7 @@
     { min: 1, max: 13, act: "Act 1 · Opener (Lvl 1–13)", loop: "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Rapid Shot unlocks at Level 14." },
     { min: 14, max: 30, act: "Act 1–2 · Minigun Online (Lvl 14–30)", loop: "Hold Rapid Shot for full-auto clear (no overheat in 1.0!). At Lvl 22 add Voltaic Mark (W) + Galvanic Rounds (Q, Electrocute + Innervate) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas." },
     { min: 31, max: 45, act: "Act 3 · 5L Rapid Shot Bossing (Lvl 31–45)", loop: "Clear & boss with 5L Rapid Shot: Voltaic Mark (W) → Galvanic Rounds (Q: Shock+Electrocute) → Emergency Reload (R at Lvl 41) → Rapid Shot! Keep using Rapid Shot on bosses until Shockburst Shards is 5L + 20%Q + WS2." },
-    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism II (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit!" },
+    { min: 46, max: 64, act: "Act 4–6 · Human Rhoa Push (Lvl 46–64)", loop: "At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp! Stay on 5L Rapid Shot for bosses until Shockburst is 5L + 20%Q + WS2. Switch to 120-Sp Overdrive ONLY once gear gives 120+ Spirit!" },
     { min: 65, max: 100, act: "Endgame · Human Rhoa Atlas (Lvl 65+)", loop: "Swap to point-blank 5L+ 20%Q Shockburst Shards (WS2) on bosses! Lock exact 10R=10G=10B triple-tie (Gem Studded + Main-Tree Gem Enthusiast), Deflection Rating gear, Intricate Crossbow + of Unencumbrance, Belmund's Bandolier & Grace of the Ancestors (+10% AS) anoint!" }
   ];
 
@@ -256,7 +265,7 @@
 
   const DEFAULT_ASC_TREE_STEPS = [
     { idx: 1, start: 1, end: 2, dir: "→ Act 2 Trial", title: "Gem Studded (Triple-Tie 10R=10G=10B!)", lvl: "Lvl 22–26", hasAttr: false,
-      benefit: "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: +1 All Skills + 40% LESS Move Penalty + 30% LESS Skill Cost!",
+      benefit: "Early: Green highest (-40% Move Penalty). Endgame 10R=10G=10B Triple-Tie activates ALL 3: Crit-Damage Immunity [R] + 40% LESS Move Penalty [G] + 30% LESS Skill Cost [B]!",
       hint: "Beat Trial of the Sekhemas, pick Gemling Legionnaire, and go right. Gem Studded uses == max so an exact 3-way tie turns ON every bonus!" },
     { idx: 2, start: 3, end: 4, dir: "↗ Act 3 Trial", title: "Integrated Efficiency", lvl: "Lvl 38+", hasAttr: false,
       benefit: "+6% Skill Speed (APS & Reload!) per Green support, +20% inc Dmg per Red support",
@@ -305,21 +314,21 @@
     {
       minLvl: 45, maxLvl: 54, label: "Lvl 45–51", title: "Act 4–5 Human Rhoa Power Spike (95–100 Spirit)",
       items: [
-        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism II) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (-30% Skill Cost!)." },
+        { id: "up_45_t4", kind: "support", head: "Upgrade Rapid Shot → Rapid Attacks II (T4 G) · Galvanic → Lightning Exposure (T4 G)", note: "Boss Mana Sustain: On Pure-Ele Crossbows (where Phys Mana Leech is tiny!), combine 95/100 Spirit (Herald + Wind Dancer + Clarity II + Cannibalism I) + Efficiency I/II (-30/-40% Cost) + work toward 10R=10G=10B Gem Studded triple-tie (Crit Immunity + -30% Skill Cost!)." },
         { id: "up_45_anoint", kind: "gear", head: "Budget 1.0 Anoint: All Natural (Fear + Fear + Greed) & Chase Belt: Belmund's Bandolier", note: "All Natural gives +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Dmg — zero -5% AS penalty!). Hunt Deflection Rating on Gloves/Boots/Helm (+9.8% eHP/slot) and ilvl 55+ Crossbow suffix 'of Unencumbrance'." }
       ]
     },
     {
       minLvl: 55, maxLvl: 64, label: "Lvl 55–58", title: "3rd Ascendancy + 120–126 Spirit Overdrive!",
       items: [
-        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (use 0-Sp slots on Herald, Wind Dancer, Emergency Reload & Crossbow Shot!) for +1 All Skills, -40% Move Penalty & -30% Skill Cost!" },
-        { id: "up_58_charge", kind: "spirit", head: "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "Stay on Herald + Wind Dancer + Clarity II + Cannibalism II (95/100) until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (Charge Profusion needs 126+ Sp; Surprise Attack needs 129+ Sp!)." }
+        { id: "up_55_asc3", kind: "asc", head: "3-Floor Sekhemas → Essence of Virtue (6/8) — Run Virtuous Barrier BARE (0 Spirit)!", note: "Do NOT socket Clarity/Vitality in Virtuous Barrier (they still cost Spirit!). Lock 10R=10G=10B supports across all skills (Rapid 2R/3G, Shockburst 2R/3G, Galvanic 3G/2B, Voltaic Mark 2R/3B, Reload 1R/1G/1B, Herald 2R/3B, Wind Dancer 1R/1B) for Crit-Damage Immunity, -40% Move Penalty & -30% Skill Cost!" },
+        { id: "up_58_charge", kind: "spirit", head: "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!", note: "Stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration/Execute II on Herald to keep 10R=10G=10B!)." }
       ]
     },
     {
       minLvl: 65, maxLvl: 100, label: "Lvl 65+", title: "Endgame Human Rhoa BIS, Trial 4 & Grace of the Ancestors",
       items: [
-        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Cooldown Recovery II (T4 G) on Emergency Reload & Voltaic Mark, Charge Profusion II (T5 G, needs 126+ Sp) on Combat Frenzy. Keep 10R=10G=10B balanced for Gem Studded + Main-Tree Gem Enthusiast!" },
+        { id: "up_65_t5", kind: "support", head: "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)", note: "Also Potent Exposure (B) on Galvanic, Eternal Mark + Efficiency II + Reprieve on Voltaic Mark, Efficiency II + Reprieve on Emergency Reload, Ele Armament II + Ele Focus + Magnified Area II on Herald, Stun I + Magnified Area II on Wind Dancer -> exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!" },,
         { id: "up_70_end", kind: "gear", head: "20%Q Rapid Shot + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Deflection Gear + Grace of the Ancestors Anoint", note: "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!" }
       ]
     }

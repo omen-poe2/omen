@@ -536,6 +536,8 @@
   let buildNotesModalOpen = false;
   let attrSwapCycleIdx = 0;
   let skillsDiffOnlyChanges = false;
+  let skillsPriorityQueueOpen = true;
+  let skillsQueueShowAllMissing = false;
   let installedGuidePacks = [];
   let userManuallyToggledMercFilters = false;
   let omenRingUid = 0;
@@ -6936,12 +6938,19 @@
     return null;
   }
 
-  function gemColorOrbClass(name) {
+  function gemColorOrbClass(nameOrGem, explicitColor = "") {
+    const rawCol = String(
+      explicitColor || (nameOrGem && typeof nameOrGem === "object" ? nameOrGem.color : "") || ""
+    ).trim().toUpperCase();
+    if (rawCol === "R" || rawCol === "RED") return "orb-r";
+    if (rawCol === "G" || rawCol === "GREEN") return "orb-g";
+    if (rawCol === "B" || rawCol === "BLUE") return "orb-b";
+    const name = (nameOrGem && typeof nameOrGem === "object") ? nameOrGem.name : nameOrGem;
     const lo = String(name || "").toLowerCase();
     const hit = lookupGemMeta(lo);
     if (hit && hit.color) return `orb-${hit.color}`;
-    if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration|meat shield|elemental army|loyalty|armour break|splinter|last gasp|flame wall|raging spirits|muster/.test(lo)) return "orb-r";
-    if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|mana leech|oisin|arcane|energy|frost bomb|spectre|skeletal|demon magus|pain offering|elemental weakness|despair|cursed ground|heightened curse|contagion|essence drain|dark effigy|convalescence|withering|feeding frenzy|controlled destruction|unleash|lightning exposure|orb of storms/.test(lo)) return "orb-b";
+    if (/fresh clip|rapid clip|elemental armament|elemental confluence|primal|cannibalism|herbalism|vitality|efficiency|lifetap|double barrel|fire attunement|prolonged duration|persistence|stoicism|brutal|heavy|heft|rage|inspiration|meat shield|elemental army|loyalty|armour break|splinter|last gasp|flame wall|raging spirits|muster|\bexecute\b|\bstun\b|knockback|overpower|bludgeon/.test(lo)) return "orb-r";
+    if (/clarity|magnified|concentrated|elemental penetration|elemental focus|mark of siphoning|prolonged electrocution|potent exposure|eternal mark|reprieve|mana leech|oisin|arcane|energy|frost bomb|spectre|skeletal|demon magus|pain offering|elemental weakness|despair|cursed ground|heightened curse|contagion|essence drain|dark effigy|convalescence|withering|feeding frenzy|controlled destruction|unleash|orb of storms/.test(lo)) return "orb-b";
     return "orb-g";
   }
   let showGuideTargetsInGPanel = true;
@@ -11222,11 +11231,32 @@
       fetchPobGemCatalog(false);
     }
 
+    const POE2_GEM_REQ_LEVELS = [0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];
+    const maxGemLvlForChar = (cLvl) => {
+      const lv = Math.max(1, Number(cLvl || 1));
+      let best = 1;
+      for (let idx = 0; idx < POE2_GEM_REQ_LEVELS.length; idx++) {
+        if (lv >= POE2_GEM_REQ_LEVELS[idx]) best = idx + 1;
+      }
+      return best;
+    };
+    const isBuiltInGrantedSkill = (nm) => /^(crossbow shot|bow shot|quarterstaff strike|mace strike|spear stab|staff strike|wand shot|unarmed|default attack|empower medallion|virtuous barrier)\b/i.test(String(nm || "").trim());
+
     const activeCatalogCnt = pobGemCatalog.filter(g => !g.isSupport).length;
     const supportCatalogCnt = pobGemCatalog.filter(g => g.isSupport).length;
-    const defaultGemLvl = Math.max(1, Math.min(20, Math.floor(((state.level || 1) + 4) / 4)));
     const curLvl = Number((pobSheet && pobSheet.level) || state.level || 1);
+    const defaultGemLvl = maxGemLvlForChar(curLvl);
     const arcMerc = isArcMercBuild();
+
+    // Strict PoE 2 Spirit headroom (computed early so Herald 100-Sp vs 120-Sp target supports stay accurate!)
+    const spInfo = getStrictSpiritInfo(pobSheet);
+    const spiritTotal = spInfo.total;
+    const spiritFree = spInfo.free;
+    const spiritUsed = spInfo.used;
+    const spiritPct = spiritTotal > 0 ? Math.min(100, Math.round((spiritUsed / spiritTotal) * 100)) : (spiritUsed > 0 ? 100 : 0);
+    const spiritOver = spInfo.overcap;
+    const liveAscName = String((pobSheet && pobSheet.ascendancyName) || state.charClass || "").toLowerCase();
+    const isGemlingAsc = liveAscName.includes("gemling");
 
     const isSpectreSkillName = isSpectreSkillNameGlobal;
     const canonicalSkillKey = canonicalSkillKeyGlobal;
@@ -11259,7 +11289,7 @@
         : (skillsIntel.sourceLabel || "Target Build");
       registerTargetEntries(convertRawTargetSkills(skillsIntel.skills));
     } else if (arcMerc && liveBuildData && liveBuildData.ok && Array.isArray(liveBuildData.skills)) {
-      targetPlanSourceLabel = (activeGuidePack && activeGuidePack.name) || "ARC Overdrive v2.0";
+      targetPlanSourceLabel = (activeGuidePack && activeGuidePack.name) || "ARC Overdrive v2.1";
       const SK_PRIO = {
         SkillGemRapidShot: { rank: 1, keyHint: "RMB", role: "clear" },
         SkillGemGalvanicShards: { rank: 2, keyHint: "E", role: "boss" },
@@ -11280,16 +11310,33 @@
         const cname = prettyGemName(sk.id);
         const targetSups = (sk.supports || [])
           .filter(sp => curLvl >= sp.minLevel && curLvl <= sp.maxLevel)
-          .map(sp => ({ name: prettyGemName(sp.id), minLevel: sp.minLevel, note: stripBuildMarkup(sp.text) }));
+          .map(sp => {
+            let sname = prettyGemName(sp.id);
+            let snote = stripBuildMarkup(sp.text);
+            // At 120+ Spirit Overdrive on Herald of Thunder, swap <120-Sp Clarity II / Cannibalism I
+            // targets to 0-Sp Blue Elemental Penetration & 0-Sp Red Execute II so 10R=10G=10B holds!
+            if (kid === "SkillGemHeraldOfThunder" && curLvl >= 65 && spiritTotal >= 120) {
+              if (/^clarity/i.test(sname)) {
+                sname = "Elemental Penetration";
+                snote = "BLUE (0 Sp · 120+ Sp swap for Clarity II — preserves exact 10B triple-tie!)";
+              } else if (/^cannibalism/i.test(sname)) {
+                sname = "Execute II";
+                snote = "RED (0 Sp · 120+ Sp swap for Cannibalism I — preserves exact 10R triple-tie!)";
+              }
+            }
+            return { name: sname, minLevel: sp.minLevel, note: snote };
+          });
+        const isOverdriveSpiritGated = (kid === "SkillGemCombatFrenzy" || kid === "SkillGemChargeInfusion") && spiritTotal < 120;
         arcEntries.push({
           name: cname,
-          label: "",
+          label: isOverdriveSpiritGated ? "Requires 120+ Spirit" : "",
           canonicalKey: canonicalSkillKey(cname),
           keyHint: (SK_PRIO[kid] && SK_PRIO[kid].keyHint) || "",
           role: (SK_PRIO[kid] && SK_PRIO[kid].role) || "",
           weaponSet: 0,
           level: 0,
-          quality: 0,
+          quality: kid === "SkillGemGalvanicShards" || kid === "SkillGemVoltaicMark" || kid === "SkillGemRapidShot" ? 20 : 0,
+          spiritGated: isOverdriveSpiritGated ? 120 : 0,
           rank: (SK_PRIO[kid] && SK_PRIO[kid].rank) || 50,
           supports: targetSups
         });
@@ -11306,21 +11353,38 @@
       return guideTargetsByExact.get(lo) || guideTargetsByKey.get(canonicalSkillKey(lo)) || null;
     };
 
-    // Tally live equipped support colors (for Gemling Gem Studded / Integrated Efficiency)
+    // Tally live equipped support colors using authoritative PoB2 gem.color (for Gemling Gem Studded / Gem Enthusiast)
     let cntG = 0, cntR = 0, cntB = 0;
     const equippedLeadNames = new Set();
     const equippedLeadKeys = new Set();
+    let hasCombatFrenzyOn = false;
+    let hasChargeRegOn = false;
+    let hasHeraldOn = false;
+    let hasWindDancerOn = false;
+    let hasClarityOn = false;
+    let hasCannibalismOn = false;
     for (const grp of groups) {
       const gems = Array.isArray(grp.gems) ? grp.gems : [];
-      if (gems[0] && gems[0].name) {
-        equippedLeadNames.add(gems[0].name.toLowerCase());
-        const ck = canonicalSkillKey(gems[0].name);
+      const leadNm = (gems[0] && gems[0].name) || "";
+      if (leadNm) {
+        const leadLo = leadNm.toLowerCase();
+        equippedLeadNames.add(leadLo);
+        const ck = canonicalSkillKey(leadNm);
         if (ck) equippedLeadKeys.add(ck);
+        if (grp.enabled !== false) {
+          if (leadLo.includes("combat frenzy")) hasCombatFrenzyOn = true;
+          if (leadLo.includes("charge regulation") || leadLo.includes("charge infusion")) hasChargeRegOn = true;
+          if (leadLo.includes("herald of thunder")) hasHeraldOn = true;
+          if (leadLo.includes("wind dancer")) hasWindDancerOn = true;
+        }
       }
       if (grp.enabled === false) continue;
       for (const sp of gems.slice(1)) {
         if (!sp || !sp.name || sp.enabled === false) continue;
-        const oc = gemColorOrbClass(sp.name);
+        const spLo = sp.name.toLowerCase();
+        if (spLo.startsWith("clarity")) hasClarityOn = true;
+        if (spLo.startsWith("cannibalism")) hasCannibalismOn = true;
+        const oc = gemColorOrbClass(sp);
         if (oc === "orb-r") cntR++;
         else if (oc === "orb-b") cntB++;
         else cntG++;
@@ -11399,13 +11463,7 @@
       });
     }
 
-    // Strict PoE 2 Spirit headroom + Real Mana/s sustain
-    const spInfo = getStrictSpiritInfo(pobSheet);
-    const spiritTotal = spInfo.total;
-    const spiritFree = spInfo.free;
-    const spiritUsed = spInfo.used;
-    const spiritPct = spiritTotal > 0 ? Math.min(100, Math.round((spiritUsed / spiritTotal) * 100)) : (spiritUsed > 0 ? 100 : 0);
-    const spiritOver = spInfo.overcap;
+    // Live DPS & Real Mana/s sustain
     const clearDpsVal = Number((pobSheet && pobSheet.metrics && pobSheet.metrics.combinedDps) || 0);
     const bossInfo = getBossDpsInfo(pobSheet);
     const bossDpsVal = bossInfo ? bossInfo.dps : Number((pobSheet && pobSheet.bossDps) || 0);
@@ -11586,6 +11644,468 @@
       </div>`;
     })() : "";
 
+    // Callout 1: Live Spirit Action Callout (all classes, ARC-aware — concise & actionable!)
+    let spiritActionCalloutHtml = "";
+    if (spiritTotal > 0 || spiritUsed > 0) {
+      let spTone = "";
+      let spIcon = ico("spirit");
+      let spTag = "";
+      let spMsg = "";
+      const missingCoreBuff = (missingGuideSkills || []).find(ms =>
+        getBaseSpiritCostForSkillName(ms.name) > 0 && !/virtuous barrier/i.test(ms.name)
+      );
+      if (spiritOver) {
+        spTone = "is-crit";
+        spIcon = ico("warn");
+        spTag = `Spirit Overcap · ${spiritUsed}/${spiritTotal} Sp`;
+        spMsg = `Over budget by <b>${Math.abs(spiritFree)} Spirit</b> — disable an aura or drop a Spirit-taxing support so PoE 2 does not automatically turn off your buff.`;
+      } else if (hasCombatFrenzyOn && !hasChargeRegOn) {
+        spTone = "is-warn";
+        spIcon = ico("warn");
+        spTag = `Spirit Action · ${spiritUsed}/${spiritTotal} Sp (${spiritFree} free)`;
+        if (spiritTotal < 120) {
+          spMsg = `<b>Combat Frenzy gives 0% DPS without Charge Regulation</b> (needs 120 Sp; you have ${spiritTotal} Sp). Turn <b>OFF</b> Combat Frenzy and slot <b>Clarity II (+20 Sp)</b> + <b>Cannibalism I (+15 Sp)</b> on Herald of Thunder (<b>95/100 Sp</b>) until you get <b>+${Math.max(1, 120 - spiritTotal)} Spirit</b> on Amulet or Body Armour!`;
+        } else {
+          spMsg = `<b>Combat Frenzy is ON without Charge Regulation</b> — enable <b>Charge Regulation (30 Sp bare)</b> to convert Frenzy Charges into Skill Speed &amp; Combat Prowess!`;
+        }
+      } else if (hasCombatFrenzyOn && hasChargeRegOn) {
+        spTone = "is-ok";
+        spIcon = ico("check");
+        spTag = `120+ Spirit Overdrive Active · ${spiritUsed}/${spiritTotal} Sp (${spiritFree} free)`;
+        spMsg = spiritFree === 0
+          ? `Combat Frenzy + Charge Regulation paired cleanly at exact <b>${spiritUsed}/${spiritTotal} Sp</b> — keep Charge Regulation &amp; Combat Frenzy bare (0 headroom).`
+          : `Combat Frenzy + Charge Regulation paired cleanly with <b>${spiritFree} Spirit</b> headroom.`;
+      } else if (spiritFree >= 30 && groups.length > 0) {
+        spTone = "is-warn";
+        spIcon = ico("spirit");
+        spTag = `Unreserved Spirit · ${spiritUsed}/${spiritTotal} Sp (${spiritFree} free)`;
+        if (arcMerc && spiritTotal < 120 && hasHeraldOn && hasWindDancerOn && (!hasClarityOn || !hasCannibalismOn)) {
+          spMsg = `You have <b>${spiritFree} free Spirit</b> — slot <b>Clarity II (+20 Sp)</b> + <b>Cannibalism I (+15 Sp)</b> on Herald of Thunder (<b>95/100 Sp</b>) until gear hits <b>120+ Spirit</b> for Overdrive!`;
+        } else if (missingCoreBuff) {
+          spMsg = `You have <b>${spiritFree} unreserved Spirit</b> — room to enable <b>${escHtml(missingCoreBuff.name)}</b> (${getBaseSpiritCostForSkillName(missingCoreBuff.name)} Sp).`;
+        } else {
+          spMsg = `You have <b>${spiritFree} unreserved Spirit</b> — room to activate another persistent buff or utility Spirit support (Clarity / Cannibalism / Vitality / Precision).`;
+        }
+      } else if (arcMerc && hasHeraldOn && hasWindDancerOn && hasClarityOn && hasCannibalismOn && spiritTotal < 120) {
+        spTone = "is-ok";
+        spIcon = ico("check");
+        spTag = `100-Sp Sustain Active · ${spiritUsed}/${spiritTotal} Sp (${spiritFree} free)`;
+        spMsg = `Herald + Wind Dancer + Clarity II + Cannibalism I running cleanly — add <b>+${Math.max(1, 120 - spiritTotal)} Spirit</b> on Amulet/Body Armour to unlock <b>120-Sp Combat Frenzy + Charge Regulation Overdrive</b>.`;
+      }
+      if (spMsg) {
+        spiritActionCalloutHtml = `
+          <div class="poe2-live-callout ${spTone}" role="status">
+            <div class="poe2-live-callout-head">
+              <span class="poe2-live-callout-ico">${spIcon}</span>
+              <span class="poe2-live-callout-tag num">${spTag}</span>
+            </div>
+            <div class="poe2-live-callout-body">${spMsg}</div>
+          </div>
+        `;
+      }
+    }
+
+    // Callout 2: Live Gemling Support Color Tracker (ONLY shown when Ascendancy is Gemling Legionnaire!)
+    let gemlingTrackerHtml = "";
+    const maxSupCol = Math.max(cntR, cntG, cntB);
+    const isTripleTie10 = cntR >= 10 && cntR === cntG && cntG === cntB;
+    const isAnyTripleTie = maxSupCol > 0 && cntR === cntG && cntG === cntB;
+    if (isGemlingAsc) {
+      const sHave = pmSk ? Math.floor(Number(pmSk.str || 0)) : 0;
+      const dHave = pmSk ? Math.floor(Number(pmSk.dex || 0)) : 0;
+      const iHave = pmSk ? Math.floor(Number(pmSk.intel || 0)) : 0;
+      const capR = Math.floor(sHave / 5);
+      const capG = Math.floor(dHave / 5);
+      const capB = Math.floor(iHave / 5);
+      const redStudded = maxSupCol > 0 && cntR === maxSupCol;
+      const greenStudded = maxSupCol > 0 && cntG === maxSupCol;
+      const blueStudded = maxSupCol > 0 && cntB === maxSupCol;
+      const needR = Math.max(0, 10 - cntR);
+      const needG = Math.max(0, 10 - cntG);
+      const needB = Math.max(0, 10 - cntB);
+      const trimR = Math.max(0, cntR - 10);
+      const trimG = Math.max(0, cntG - 10);
+      const trimB = Math.max(0, cntB - 10);
+      const attrGaps = [];
+      if (pmSk && capR < 10) attrGaps.push(`+${Math.max(1, 50 - sHave)} Str`);
+      if (pmSk && capG < 10) attrGaps.push(`+${Math.max(1, 50 - dHave)} Dex`);
+      if (pmSk && capB < 10) attrGaps.push(`+${Math.max(1, 50 - iHave)} Int`);
+
+      let actionText = "";
+      if (isTripleTie10) {
+        actionText = `<b>${cntR}R = ${cntG}G = ${cntB}B Triple-Tie Locked!</b> All 3 <b>Gem Studded</b> bonuses (Crit Immunity, -40% Move Penalty, -30% Skill Cost) &amp; all 3 <b>Gem Enthusiast</b> bonuses (+5% Life/MS/Mana) are ACTIVE.`;
+      } else {
+        const adds = [];
+        if (needR > 0) adds.push(`<b style="color:#f0a0a0;">+${needR} Red</b>`);
+        if (needG > 0) adds.push(`<b style="color:#8ee0b0;">+${needG} Green</b>`);
+        if (needB > 0) adds.push(`<b style="color:#93c5fd;">+${needB} Blue</b>`);
+        const trims = [];
+        if (trimR > 0) trims.push(`drop ${trimR} Red`);
+        if (trimG > 0) trims.push(`drop ${trimG} Green`);
+        if (trimB > 0) trims.push(`drop ${trimB} Blue`);
+        const missingBonuses = [];
+        if (!redStudded) missingBonuses.push("Crit Immunity");
+        if (!greenStudded) missingBonuses.push("-40% Move Penalty");
+        if (!blueStudded) missingBonuses.push("-30% Skill Cost");
+        const parts = [];
+        if (trims.length) parts.push(`Trim excess (${trims.join(" &amp; ")} off utility skills to hit 10)`);
+        if (adds.length) parts.push(`Add ${adds.join(" &amp; ")} (0-Spirit utility slots on Herald / Wind Dancer / Voltaic Mark / Emergency Reload)`);
+        const effSwapNote = (hasEff1 || hasEff2) && !blueStudded
+          ? ` — then swap <b>Efficiency → Elemental Armament II</b> (+25% MORE DPS)!`
+          : "";
+        const attrWarnNote = attrGaps.length
+          ? ` <span style="color:var(--gold-bright);">(Attr cap needs ${attrGaps.join(", ")} for 10/10/10!)</span>`
+          : "";
+        actionText = `${parts.join(" and ")} for <b>10R = 10G = 10B</b>${missingBonuses.length ? ` → unlocks <b>${missingBonuses.join(" &amp; ")}</b>` : ""}${effSwapNote}${attrWarnNote}`;
+      }
+
+      const capMeta = pmSk
+        ? `<span class="poe2-gemling-caps num" title="Attribute Support Capacity: 1 support per 5 Str/Dex/Int">Cap: <b style="color:${capR >= 10 ? "#f0a0a0" : "var(--crimson-bright)"};">${capR}R</b> · <b style="color:${capG >= 10 ? "#8ee0b0" : "var(--crimson-bright)"};">${capG}G</b> · <b style="color:${capB >= 10 ? "#93c5fd" : "var(--crimson-bright)"};">${capB}B</b></span>`
+        : "";
+      gemlingTrackerHtml = `
+        <div class="poe2-live-callout poe2-gemling-callout ${isTripleTie10 ? "is-ok" : "is-gold"}" role="status">
+          <div class="poe2-gemling-top">
+            <div class="poe2-live-callout-head">
+              <span class="poe2-live-callout-ico">${ico("spark")}</span>
+              <span class="poe2-live-callout-tag">Gemling Gem Studded</span>
+              <span class="poe2-gemling-counts num">
+                <span style="color:#f0a0a0;"><span class="socket-orb orb-r"></span>${cntR}R</span>
+                <span class="dim">·</span>
+                <span style="color:#8ee0b0;"><span class="socket-orb orb-g"></span>${cntG}G</span>
+                <span class="dim">·</span>
+                <span style="color:#93c5fd;"><span class="socket-orb orb-b"></span>${cntB}B</span>
+              </span>
+              ${capMeta}
+            </div>
+            <div class="poe2-gemling-badges">
+              <span class="poe2-gs-badge ${redStudded ? "is-active-r" : ""}" title="Red most numerous (or tied): Hits against you have no Critical Damage Bonus">${redStudded ? ico("check") : ""} Crit Immunity [R]</span>
+              <span class="poe2-gs-badge ${greenStudded ? "is-active-g" : ""}" title="Green most numerous (or tied): 40% less Movement Speed Penalty while using Skills">${greenStudded ? ico("check") : ""} -40% Move Pen [G]</span>
+              <span class="poe2-gs-badge ${blueStudded ? "is-active-b" : ""}" title="Blue most numerous (or tied): Skills have 30% less Cost">${blueStudded ? ico("check") : ""} -30% Cost [B]</span>
+            </div>
+          </div>
+          <div class="poe2-live-callout-body">${actionText}</div>
+        </div>
+      `;
+    }
+
+    const tallyStatusPillHtml = isGemlingAsc
+      ? (isTripleTie10
+        ? `<span class="pill pill-green pill-xs" style="font-size:9.5px;">${ico("check")} 10R=10G=10B Triple-Tie</span>`
+        : (isAnyTripleTie
+          ? `<span class="pill pill-green pill-xs" style="font-size:9.5px;">${ico("check")} ${cntR}=${cntG}=${cntB} Tied</span>`
+          : (cntG >= cntR && cntG >= cntB && cntG > 0
+            ? `<span class="pill pill-amber pill-xs" style="font-size:9.5px;">Green Highest · Tie 10/10/10</span>`
+            : `<span class="pill pill-amber pill-xs" style="font-size:9.5px;">Balance 10R=10G=10B</span>`)))
+      : "";
+
+    // Priority Missing Gems & Slot-Wise Level-Up / Quality / Links Queue (Universal + ARC-aware!)
+    const getSkillSlotPriorityRank = (leadName, grpRole, guideMatch) => {
+      if (guideMatch && Number.isFinite(Number(guideMatch.rank)) && Number(guideMatch.rank) < 50) {
+        return Number(guideMatch.rank);
+      }
+      if (grpRole === "clear") return 1;
+      if (grpRole === "boss") return 2;
+      const lo = String(leadName || "").toLowerCase();
+      if (/voltaic|mark|curse|exposure|galvanic|contagion|despair|conductivity|flammability|hypothermia|orb of storms|reload/i.test(lo)) return 4;
+      if (grpRole === "buff" || getBaseSpiritCostForSkillName(leadName) > 0) return 8;
+      return 6;
+    };
+    const getQualityPriorityInfo = (leadName, grpRole, guideMatch) => {
+      const lo = String(leadName || "").toLowerCase();
+      if (arcMerc) {
+        if (lo.includes("shockburst")) return { prio: 1, tag: "20%Q #1", note: "+2 fragments (+25% MORE boss DPS)" };
+        if (lo.includes("voltaic mark")) return { prio: 2, tag: "20%Q #2", note: "+Extra Lightning burst (Trial 4 scales!)" };
+        if (lo.includes("rapid shot")) return { prio: 3, tag: "20%Q #3", note: "Before Trial 4 Adv. Thaumaturgy (+20–26% MORE AS)" };
+        return null;
+      }
+      if (guideMatch && Number(guideMatch.quality || 0) >= 20) {
+        return { prio: grpRole === "clear" ? 1 : (grpRole === "boss" ? 2 : 3), tag: "20%Q Target", note: "Target build runs 20% Quality" };
+      }
+      if (curLvl >= 50 && (grpRole === "clear" || grpRole === "boss")) {
+        return { prio: grpRole === "clear" ? 1 : 2, tag: grpRole === "clear" ? "20%Q #1" : "20%Q #2", note: "Primary DPS skill quality" };
+      }
+      return null;
+    };
+
+    const missingGemActions = [];
+    if (hasCombatFrenzyOn && !hasChargeRegOn && spiritTotal < 120) {
+      const cfGi = groups.findIndex(g => g && g.enabled !== false && g.gems && g.gems[0] && /combat frenzy/i.test(g.gems[0].name || ""));
+      missingGemActions.push({
+        prio: 0,
+        kind: "spirit-off",
+        actionLabel: "Turn OFF",
+        pillCls: "pill-red",
+        gemName: "Combat Frenzy",
+        isSupport: false,
+        slotName: "Spirit Buff",
+        detail: `Frees 30 Sp (0% DPS without Charge Regulation at ${spiritTotal} Sp)`,
+        gi: cfGi
+      });
+    }
+    if (hasTargetSkills && showGuideTargetsInGPanel) {
+      // 1. Missing active skills (non-spirit-gated first; 120-Sp gated clearly tagged at end!)
+      missingGuideSkills.forEach(ms => {
+        const isGated = Number(ms.spiritGated || 0) > spiritTotal;
+        const isVirtBarrier = /virtuous barrier/i.test(ms.name || "");
+        if (isVirtBarrier && curLvl < 60) return;
+        const baseRank = Number(ms.rank || 50);
+        missingGemActions.push({
+          prio: isGated ? (90 + baseRank) : (baseRank * 10),
+          kind: isGated ? "gated-skill" : "missing-skill",
+          actionLabel: isGated ? `Needs ${ms.spiritGated}+ Sp` : (isVirtBarrier ? "3rd Trial" : "Cut Skill"),
+          pillCls: isGated ? "pill-amber" : "pill-pink",
+          gemName: ms.name,
+          isSupport: false,
+          slotName: ms.role === "clear" ? "Clear Slot" : (ms.role === "boss" ? "Boss Slot" : (ms.role === "buff" ? "Spirit Slot" : "Active Slot")),
+          detail: isGated
+            ? `Hold until gear hits ${ms.spiritGated}+ Spirit`
+            : (isVirtBarrier ? "Granted by 3rd Ascendancy Trial (run bare 0 Sp)" : `Cut Lv ${defaultGemLvl} Uncut Gem${ms.supports && ms.supports.length ? ` (${ms.supports.length} target links)` : ""}`),
+          gi: -1,
+          msObj: ms
+        });
+      });
+
+      // 2. Per-equipped-skill tier upgrades, missing supports & off-target swaps ordered by slot priority
+      groups.forEach((grp, gi) => {
+        const rDiff = rowDiffByGi.get(gi);
+        if (!rDiff || !rDiff.guideMatch) return;
+        const lead = (grp.gems && grp.gems[0]) || { name: "" };
+        const sups = (grp.gems || []).slice(1);
+        const slotRank = getSkillSlotPriorityRank(lead.name, grp.role, rDiff.guideMatch);
+        const isBuffRow = getBaseSpiritCostForSkillName(lead.name) > 0;
+        const baseBuffSp = isBuffRow ? getBaseSpiritCostForSkillName(lead.name) : 0;
+
+        // Tier upgrades (e.g., Cooldown Recovery I -> II)
+        sups.forEach((gm, si) => {
+          const gmi = si + 1;
+          const fam = gemBaseFamily(gm.name);
+          const famTarget = rDiff.targetByFamily.get(fam);
+          const isExact = rDiff.targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase());
+          if (!isExact && famTarget) {
+            const tm = lookupGemMeta(famTarget.name);
+            missingGemActions.push({
+              prio: slotRank * 10 + 1,
+              kind: "upgrade-sup",
+              actionLabel: "Upgrade Tier",
+              pillCls: "pill-amber",
+              gemName: famTarget.name,
+              oldName: gm.name,
+              tier: tm && tm.tier ? tm.tier : 0,
+              isSupport: true,
+              slotName: lead.name,
+              detail: `Replace ${gm.name} → ${famTarget.name}`,
+              gi,
+              gmi
+            });
+          }
+        });
+
+        // Missing target supports
+        (rDiff.missingTargetSups || []).forEach((gt, idx) => {
+          const tm = lookupGemMeta(gt.name);
+          const extraSp = isBuffRow ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+          const needLinkNum = sups.length + idx + 2; // 2 = active + 1st sup -> 5L/6L
+          const jewellerTag = needLinkNum === 5 ? " · Needs 5L (Greater Jeweller's)" : (needLinkNum >= 6 ? " · Needs 6L (Perfect Jeweller's)" : "");
+          const colOrb = gemColorOrbClass(gt.name);
+          const colLabel = colOrb === "orb-r" ? "Red" : (colOrb === "orb-b" ? "Blue" : "Green");
+          const colorTieHint = isGemlingAsc && !isTripleTie10 && ((colOrb === "orb-r" && cntR < 10) || (colOrb === "orb-b" && cntB < 10))
+            ? ` · Builds 10R=10G=10B (${colLabel})`
+            : "";
+          missingGemActions.push({
+            prio: slotRank * 10 + 2 + idx * 0.1,
+            kind: "missing-sup",
+            actionLabel: extraSp.total > 0 ? `+${extraSp.total} Sp` : "Cut & Link",
+            pillCls: extraSp.total > 0 ? "pill-blue" : "pill-gold",
+            gemName: gt.name,
+            tier: tm && tm.tier ? tm.tier : 0,
+            isSupport: true,
+            slotName: lead.name,
+            detail: `${colLabel}${tm && tm.tier ? ` T${tm.tier}` : ""}${colorTieHint}${jewellerTag}`,
+            gi,
+            spiritLocked: isBuffRow && extraSp.total > 0 && extraSp.total > spiritFree
+          });
+        });
+
+        // Off-target supports equipped (swap out)
+        sups.forEach((gm, si) => {
+          const gmi = si + 1;
+          const fam = gemBaseFamily(gm.name);
+          const famTarget = rDiff.targetByFamily.get(fam);
+          const isExact = rDiff.targetSupNames.has((gm.name || "").toLowerCase()) || (famTarget && famTarget.name.toLowerCase() === (gm.name || "").toLowerCase());
+          const isUpgrade = !isExact && !!famTarget;
+          if (!isExact && !isUpgrade) {
+            const extraSp = isBuffRow ? getSpiritSupportExtraCost(gm.name, baseBuffSp) : { total: 0 };
+            missingGemActions.push({
+              prio: extraSp.total > 0 ? 5 : (slotRank * 10 + 6),
+              kind: "swap-out",
+              actionLabel: extraSp.total > 0 ? `Drop (+${extraSp.total}Sp)` : "Swap Out",
+              pillCls: "pill-red",
+              gemName: gm.name,
+              isSupport: true,
+              slotName: lead.name,
+              detail: extraSp.total > 0
+                ? `Stealing +${extraSp.total} Spirit on ${lead.name}`
+                : (isGemlingAsc && gemColorOrbClass(gm) === "orb-g" && cntG > 10
+                  ? `Excess Green breaking 10R=10G=10B tie on ${lead.name}`
+                  : `Not in ${targetPlanSourceLabel} for ${lead.name}`),
+              gi,
+              gmi
+            });
+          }
+        });
+      });
+    }
+    missingGemActions.sort((a, b) => a.prio - b.prio);
+
+    // Slot-Wise Level-Up, Links & Quality Priority Queue (Ranked #1 -> #N across equipped active skills)
+    const slotUpgradeQueue = [];
+    groups.forEach((grp, gi) => {
+      const allGems = Array.isArray(grp.gems) ? grp.gems : [];
+      const lead = allGems[0];
+      if (!lead || !lead.name) return;
+      if (isBuiltInGrantedSkill(lead.name)) return;
+      const rDiff = rowDiffByGi.get(gi) || null;
+      const guideMatch = rDiff ? rDiff.guideMatch : null;
+      if (rDiff && rDiff.status === "off-target" && grp.enabled === false) return;
+      const slotRank = getSkillSlotPriorityRank(lead.name, grp.role, guideMatch);
+      const curGemLvl = Math.max(0, Number(lead.level || 0));
+      const curGemQual = Math.max(0, Number(lead.quality || 0));
+      const lvlCap = defaultGemLvl;
+      const lvlGap = curGemLvl > 0 ? Math.max(0, lvlCap - curGemLvl) : 0;
+      const equippedSupsCnt = allGems.slice(1).filter(s => s && s.name).length;
+      const targetSupsCnt = guideMatch && Array.isArray(guideMatch.supports) ? guideMatch.supports.length : 0;
+      const linkGap = targetSupsCnt > 0 ? Math.max(0, targetSupsCnt - equippedSupsCnt) : 0;
+      const qualInfo = getQualityPriorityInfo(lead.name, grp.role, guideMatch);
+      const needsQual = !!(qualInfo && curGemQual < 20);
+      const isSpiritGatedOff = Boolean(arcMerc && spiritTotal < 120 && /combat frenzy|charge regulation|charge infusion/i.test(lead.name));
+      slotUpgradeQueue.push({
+        gi,
+        rank: isSpiritGatedOff ? (90 + slotRank) : slotRank,
+        name: lead.name,
+        role: grp.role || "",
+        enabled: grp.enabled !== false,
+        curGemLvl,
+        lvlCap,
+        lvlGap,
+        curGemQual,
+        needsQual,
+        qualInfo,
+        equippedSupsCnt,
+        targetSupsCnt,
+        linkGap,
+        isSpiritGatedOff
+      });
+    });
+    slotUpgradeQueue.sort((a, b) => a.rank - b.rank || b.lvlGap - a.lvlGap);
+
+    const underLeveledCount = slotUpgradeQueue.filter(s => !s.isSpiritGatedOff && s.lvlGap > 0).length;
+    const missingActionableCount = missingGemActions.filter(a => a.kind !== "gated-skill").length;
+    const totalLinkGaps = slotUpgradeQueue.filter(s => !s.isSpiritGatedOff && s.linkGap > 0).length;
+    const hasQueueContent = missingGemActions.length > 0 || slotUpgradeQueue.length > 0;
+
+    let gemPriorityQueueHtml = "";
+    if (hasQueueContent) {
+      const visibleMissing = skillsQueueShowAllMissing ? missingGemActions : missingGemActions.slice(0, 8);
+      const hiddenMissingCnt = Math.max(0, missingGemActions.length - visibleMissing.length);
+      gemPriorityQueueHtml = `
+        <details id="skillsPriorityQueueDetails" class="poe2-gem-queue-panel" ${skillsPriorityQueueOpen ? "open" : ""}>
+          <summary class="poe2-gem-queue-summary">
+            <div class="poe2-gem-queue-title">
+              <span class="poe2-live-callout-ico">${ico("spark")}</span>
+              <span>Gem Priority Queue</span>
+              ${missingActionableCount > 0 ? `<span class="pill pill-amber pill-xs num">${missingActionableCount} Missing / Swap</span>` : `<span class="pill pill-green pill-xs">${ico("check")} Links Matched</span>`}
+              ${underLeveledCount > 0 ? `<span class="pill pill-pink pill-xs num">${underLeveledCount} Under Lv ${defaultGemLvl}</span>` : `<span class="pill pill-green pill-xs num">Levels Capped (Lv ${defaultGemLvl})</span>`}
+              ${totalLinkGaps > 0 ? `<span class="pill pill-blue pill-xs num">${totalLinkGaps} Need Jeweller's</span>` : ""}
+            </div>
+            <span class="dim" style="font-size:10.5px;">Click any item to jump to slot</span>
+          </summary>
+          <div class="poe2-gem-queue-grid">
+            <div class="poe2-gem-queue-col">
+              <div class="poe2-gem-queue-col-hdr">
+                <span>1. Missing &amp; Swap Order (Get In First)</span>
+                <span class="dim num">${missingGemActions.length} item${missingGemActions.length === 1 ? "" : "s"}</span>
+              </div>
+              ${visibleMissing.length ? `<div class="poe2-gem-queue-list">
+                ${visibleMissing.map((act, idx) => {
+                  const iconHtml = act.isSupport
+                    ? renderSupportGemVisual(act.gemName, 18)
+                    : resolveSkillMedallionVisual(act.gemName, 20, "default");
+                  const quickBtn = act.kind === "missing-sup" && !act.spiritLocked && act.gi >= 0
+                    ? `<button type="button" class="btn btn-sm btn-ghost pg-q-add-sup" data-gi="${act.gi}" data-gname="${escHtml(act.gemName)}" title="Slot ${escHtml(act.gemName)} into ${escHtml(act.slotName)} in PoB2 sim">+ Sim</button>`
+                    : (act.kind === "upgrade-sup" && act.gi >= 0
+                      ? `<button type="button" class="btn btn-sm btn-ghost pg-q-upg-sup" data-gi="${act.gi}" data-gmi="${act.gmi}" data-gname="${escHtml(act.gemName)}" title="Upgrade to ${escHtml(act.gemName)} in PoB2 sim">↑ Sim</button>`
+                      : (act.kind === "spirit-off" && act.gi >= 0
+                        ? `<button type="button" class="btn btn-sm btn-ghost pg-q-toggle-off" data-gi="${act.gi}" title="Disable ${escHtml(act.gemName)} in PoB2 sim">Off</button>`
+                        : ""));
+                  return `<div class="poe2-gem-q-row ${act.kind === "gated-skill" ? "is-gated" : ""}" data-q-gi="${act.gi}" data-q-kind="${escHtml(act.kind)}" role="button" tabindex="0">
+                    <span class="poe2-gem-q-rank num">#${idx + 1}</span>
+                    <span class="poe2-gem-q-ico">${iconHtml}</span>
+                    <div class="poe2-gem-q-info">
+                      <div class="poe2-gem-q-name">
+                        <b>${escHtml(act.gemName)}</b>
+                        <span class="dim">→ ${escHtml(act.slotName)}</span>
+                      </div>
+                      <div class="poe2-gem-q-sub">${escHtml(act.detail)}</div>
+                    </div>
+                    <span class="pill ${escHtml(act.pillCls)} pill-xs">${escHtml(act.actionLabel)}</span>
+                    ${quickBtn}
+                  </div>`;
+                }).join("")}
+              </div>
+              ${(hiddenMissingCnt > 0 || skillsQueueShowAllMissing && missingGemActions.length > 8) ? `<button id="skillsQueueToggleMoreBtn" type="button" class="btn btn-sm btn-ghost" style="margin-top:6px;width:100%;justify-content:center;font-size:10.5px;">${skillsQueueShowAllMissing ? "Show Top 8 Only" : `Show All ${missingGemActions.length} Missing / Swap Gems (+${hiddenMissingCnt} more)`}</button>` : ""}`
+              : `<div class="dim" style="font-size:11.5px;padding:8px 4px;">All target skills and supports are matched!</div>`}
+            </div>
+
+            <div class="poe2-gem-queue-col">
+              <div class="poe2-gem-queue-col-hdr">
+                <span>2. Level-Up, Links &amp; Quality Order (By Slot)</span>
+                <span class="dim num">Char Lv ${curLvl} → Max Gem Lv ${defaultGemLvl}</span>
+              </div>
+              ${slotUpgradeQueue.length ? `<div class="poe2-gem-queue-list">
+                ${slotUpgradeQueue.map((sq, idx) => {
+                  const roleTag = sq.role === "clear" ? "Clear" : (sq.role === "boss" ? "Boss" : (sq.role === "buff" ? "Spirit" : "Utility"));
+                  const lvlPill = sq.isSpiritGatedOff
+                    ? `<span class="pill pill-amber pill-xs">Hold (120+ Sp)</span>`
+                    : (sq.lvlGap > 0
+                      ? `<button type="button" class="poe2-gem-gap-pill is-lvl pg-quick-lvl" data-gi="${sq.gi}" data-target-lvl="${sq.lvlCap}" title="Cut Lv ${sq.lvlCap} Uncut Gem (currently Lv ${sq.curGemLvl}, -${sq.lvlGap} behind cap) — Click to preview Lv ${sq.lvlCap} in PoB2">Lv ${sq.curGemLvl}→${sq.lvlCap}</button>`
+                      : `<span class="pill pill-green pill-xs num">Lv ${sq.curGemLvl}</span>`);
+                  const linkNeedNum = sq.targetSupsCnt + 1;
+                  const jewellerName = linkNeedNum >= 6 ? "Perfect Jeweller's (6L)" : (linkNeedNum === 5 ? "Greater Jeweller's (5L)" : "Lesser Jeweller's (4L)");
+                  const linkPill = !sq.isSpiritGatedOff && sq.linkGap > 0
+                    ? `<span class="pill pill-blue pill-xs num" title="Equipped ${sq.equippedSupsCnt}/${sq.targetSupsCnt} supports — needs ${jewellerName}">${sq.equippedSupsCnt}/${sq.targetSupsCnt}L</span>`
+                    : "";
+                  const qualPill = !sq.isSpiritGatedOff && sq.needsQual && sq.qualInfo
+                    ? `<button type="button" class="poe2-gem-gap-pill is-qual pg-quick-qual" data-gi="${sq.gi}" data-target-qual="20" title="${escHtml(sq.qualInfo.note)} — Click to preview 20%Q in PoB2">${escHtml(sq.qualInfo.tag)}</button>`
+                    : (sq.curGemQual >= 20 ? `<span class="pill pill-green pill-xs num">20%Q</span>` : "");
+                  const subParts = [];
+                  if (sq.isSpiritGatedOff) subParts.push("Turn OFF until 120+ Spirit");
+                  else {
+                    if (sq.lvlGap > 0) subParts.push(`Cut Lv ${sq.lvlCap} Uncut Gem (+${sq.lvlGap} lvl${sq.lvlGap === 1 ? "" : "s"})`);
+                    if (sq.linkGap > 0) subParts.push(`Open ${sq.targetSupsCnt} links (${jewellerName})`);
+                    if (sq.needsQual && sq.qualInfo) subParts.push(sq.qualInfo.note);
+                    if (!subParts.length) subParts.push("Up to date for your level");
+                  }
+                  return `<div class="poe2-gem-q-row ${sq.isSpiritGatedOff ? "is-gated" : ""}" data-q-gi="${sq.gi}" data-q-kind="slot" role="button" tabindex="0">
+                    <span class="poe2-gem-q-rank num">#${idx + 1}</span>
+                    <span class="poe2-gem-q-ico">${resolveSkillMedallionVisual(sq.name, 20, sq.role || "default")}</span>
+                    <div class="poe2-gem-q-info">
+                      <div class="poe2-gem-q-name">
+                        <b>${escHtml(sq.name)}</b>
+                        <span class="dim">${escHtml(roleTag)}</span>
+                      </div>
+                      <div class="poe2-gem-q-sub">${escHtml(subParts.join(" · "))}</div>
+                    </div>
+                    <div class="poe2-gem-q-pills">${lvlPill}${linkPill}${qualPill}</div>
+                  </div>`;
+                }).join("")}
+              </div>`
+              : `<div class="dim" style="font-size:11.5px;padding:8px 4px;">No active skills detected yet.</div>`}
+            </div>
+          </div>
+        </details>
+      `;
+    }
+
     body.innerHTML = `
       <div class="poe2-g-topbar">
         <div class="poe2-spirit-meter" title="${escHtml(spInfo.warning || "Live strict Spirit reservation from embedded Path of Building 2")}">
@@ -11601,12 +12121,12 @@
           </div>
         </div>
         ${attrReqHtml}
-        <div class="poe2-color-tally" title="${arcMerc ? "Equipped active support colors — Gemling 'Gem Studded' requires Green ≥ Red &amp; Blue for 40% less firing move penalty" : "Equipped active support gem color tally"}">
+        <div class="poe2-color-tally" title="${isGemlingAsc ? "Equipped active support colors — Gemling 'Gem Studded' activates each color tied for highest (10R = 10G = 10B activates ALL THREE!)" : "Equipped active support gem color tally"}">
           <span class="dim" style="font-size:10px;text-transform:uppercase;letter-spacing:.04em;">Supports:</span>
-          <span class="ct-item" style="color:var(--sage);"><span class="socket-orb orb-g"></span>${cntG}</span>
           <span class="ct-item" style="color:var(--crimson);"><span class="socket-orb orb-r"></span>${cntR}</span>
+          <span class="ct-item" style="color:var(--sage);"><span class="socket-orb orb-g"></span>${cntG}</span>
           <span class="ct-item" style="color:var(--cyan);"><span class="socket-orb orb-b"></span>${cntB}</span>
-          ${arcMerc ? `<span class="pill ${cntG >= cntR && cntG >= cntB && cntG > 0 ? "pill-green" : "pill-amber"} pill-xs" style="font-size:9.5px;">${cntG >= cntR && cntG >= cntB && cntG > 0 ? `${ico("check")} Green Dominant` : "Add Green"}</span>` : ""}
+          ${tallyStatusPillHtml}
         </div>
         ${hasTargetSkills ? `<label class="pob-cfg-inline" style="font-size:11px;cursor:pointer;" title="Overlay target build skills, off-target swaps, tier upgrades, and missing ghost sockets right on each row">
           <input type="checkbox" id="toggleGuideTargetsG" ${showGuideTargetsInGPanel ? "checked" : ""} /> Show Target Diff
@@ -11614,6 +12134,9 @@
       </div>
 
       ${targetDiffBannerHtml}
+      ${spiritActionCalloutHtml}
+      ${gemlingTrackerHtml}
+      ${gemPriorityQueueHtml}
       ${guideGemNotesHtml}
       ${manaHeaderHtml}
 
@@ -11639,7 +12162,7 @@
             const allGems = Array.isArray(grp.gems) ? grp.gems : [];
             const lead = allGems[0] || { name: "", level: defaultGemLvl, quality: 0, enabled: true };
             const sups = allGems.slice(1);
-            const leadOrb = gemColorOrbClass(lead.name);
+            const leadOrb = gemColorOrbClass(lead);
             const accentCls = leadOrb === "orb-r" ? "accent-r" : (leadOrb === "orb-b" ? "accent-b" : "accent-g");
             const leadMeta = lookupGemMeta(lead.name);
             const isMinionActive = isActiveMinionSkillNameGlobal(lead.name, leadMeta);
@@ -11767,7 +12290,14 @@
                   </div>
                   <div class="poe2-skill-sub">
                     <span>Lv <input type="number" min="0" max="40" class="poe2-mini-num pg-lvl" data-gi="${gi}" data-gmi="0" value="${Number(lead.level || 0)}" title="Gem level" /></span>
+                    ${(!isBuiltInGrantedSkill(lead.name) && Number(lead.level || 0) > 0 && Number(lead.level || 0) < defaultGemLvl) ? `<button type="button" class="poe2-gem-gap-pill is-lvl pg-quick-lvl" data-gi="${gi}" data-target-lvl="${defaultGemLvl}" title="Char Lv ${curLvl} can equip Lv ${defaultGemLvl} gems (currently Lv ${Number(lead.level || 0)}) — Click to preview Lv ${defaultGemLvl} in PoB2">↑ Lv ${defaultGemLvl}</button>` : ""}
                     <span>Q <input type="number" min="0" max="30" class="poe2-mini-num pg-qual" data-gi="${gi}" data-gmi="0" value="${Number(lead.quality || 0)}" title="Gem quality %" />%</span>
+                    ${(() => {
+                      const qi = !isBuiltInGrantedSkill(lead.name) ? getQualityPriorityInfo(lead.name, grp.role, guideMatch) : null;
+                      return (qi && Number(lead.quality || 0) < 20)
+                        ? `<button type="button" class="poe2-gem-gap-pill is-qual pg-quick-qual" data-gi="${gi}" data-target-qual="20" title="${escHtml(qi.note)} — Click to preview 20%Q in PoB2">${escHtml(qi.tag)}</button>`
+                        : "";
+                    })()}
                     ${(isCountableSkill || Number(lead.count || 1) > 1 || (guideMatch && Number(guideMatch.count || 1) > 1)) ? `<span title="Active minion / totem / instance count in PoB2 DPS &amp; Spirit">×<input type="number" min="1" max="30" class="poe2-mini-num pg-cnt" data-gi="${gi}" data-gmi="0" value="${Math.max(1, Number(lead.count || 1))}" aria-label="Skill instance count" /></span>` : ""}
                     ${(guideMatch && Number(guideMatch.count || 1) > 1 && Math.max(1, Number(lead.count || 1)) !== Number(guideMatch.count)) ? `<span class="pill pill-amber pill-xs num" title="Target build uses ×${guideMatch.count} active instances">Target ×${guideMatch.count}</span>` : ""}
                     <span class="poe2-ws-group" title="Weapon Set binding (I / II / Both)">
@@ -11831,7 +12361,7 @@
                 <div class="poe2-skill-title-row">
                   <span class="poe2-skill-title" style="color:#ecc4d7;">${escHtml(ms.name)}</span>
                   ${Number(ms.count || 1) > 1 ? `<span class="pill pill-amber pill-xs num" title="Target active count">×${Number(ms.count)}</span>` : ""}
-                  <span class="pill pill-pink pill-xs">Add Skill</span>
+                  ${Number(ms.spiritGated || 0) > spiritTotal ? `<span class="pill pill-amber pill-xs" title="Hold until gear reaches ${Number(ms.spiritGated)}+ Spirit">Needs ${Number(ms.spiritGated)}+ Sp</span>` : `<span class="pill pill-pink pill-xs">Add Skill</span>`}
                   ${ms.keyHint ? `<span class="keycap" style="font-size:9px;padding:0 4px;">${escHtml(ms.keyHint)}</span>` : ""}
                 </div>
                 <div class="poe2-skill-sub">
@@ -12145,6 +12675,82 @@
     body.querySelectorAll(".pg-lvl").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].level = Math.max(0, Math.min(40, Number(el.value) || 0)); applyDraftNow("Updated gem level"); }; });
     body.querySelectorAll(".pg-qual").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].quality = Math.max(0, Math.min(30, Number(el.value) || 0)); applyDraftNow("Updated gem quality"); }; });
     body.querySelectorAll(".pg-cnt").forEach(el => { el.onchange = () => { pobSkillsDraft[Number(el.dataset.gi)].gems[Number(el.dataset.gmi)].count = Math.max(1, Math.min(30, Math.round(Number(el.value) || 1))); applyDraftNow("Updated active skill count"); }; });
+    const qDetails = document.getElementById("skillsPriorityQueueDetails");
+    if (qDetails) qDetails.ontoggle = () => { skillsPriorityQueueOpen = qDetails.open; };
+    const qMoreBtn = document.getElementById("skillsQueueToggleMoreBtn");
+    if (qMoreBtn) qMoreBtn.onclick = () => { skillsQueueShowAllMissing = !skillsQueueShowAllMissing; renderPobSkillsManager(true); };
+    body.querySelectorAll(".pg-quick-lvl").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const gi = Number(btn.dataset.gi);
+        const tLvl = Math.max(1, Math.min(20, Number(btn.dataset.targetLvl) || defaultGemLvl));
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[0]) return;
+        grp.gems[0].level = tLvl;
+        applyDraftNow(`Previewed ${grp.gems[0].name} at Lv ${tLvl}`);
+      };
+    });
+    body.querySelectorAll(".pg-quick-qual").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const gi = Number(btn.dataset.gi);
+        const tQual = Math.max(0, Math.min(30, Number(btn.dataset.targetQual) || 20));
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[0]) return;
+        grp.gems[0].quality = tQual;
+        applyDraftNow(`Previewed ${grp.gems[0].name} at ${tQual}% Quality`);
+      };
+    });
+    body.querySelectorAll(".pg-q-add-sup").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const gi = Number(btn.dataset.gi);
+        const gname = btn.dataset.gname;
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !gname || grp.gems.length >= 10) return;
+        if (grp.gems.some(x => (x.name || "").toLowerCase() === gname.toLowerCase())) return;
+        grp.gems.push({ name: gname, level: resolveSubGemLevel(gname), quality: 0, enabled: true, count: 1 });
+        applyDraftNow(`Linked ${gname} → ${(grp.gems[0] && grp.gems[0].name) || grp.label}`);
+      };
+    });
+    body.querySelectorAll(".pg-q-upg-sup").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const gi = Number(btn.dataset.gi);
+        const gmi = Number(btn.dataset.gmi);
+        const gname = btn.dataset.gname;
+        const grp = pobSkillsDraft[gi];
+        if (!grp || !grp.gems || !grp.gems[gmi] || !gname) return;
+        const oldName = grp.gems[gmi].name;
+        grp.gems[gmi] = sanitizeGemForSave({ ...grp.gems[gmi], name: gname });
+        applyDraftNow(`Upgraded ${oldName} → ${gname}`);
+      };
+    });
+    body.querySelectorAll(".pg-q-toggle-off").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const gi = Number(btn.dataset.gi);
+        const grp = pobSkillsDraft[gi];
+        if (!grp) return;
+        grp.enabled = false;
+        applyDraftNow(`Disabled ${(grp.gems && grp.gems[0] && grp.gems[0].name) || "Spirit Buff"}`);
+      };
+    });
+    body.querySelectorAll(".poe2-gem-q-row").forEach(row => {
+      const jump = (ev) => {
+        if (ev.target && ev.target.closest && ev.target.closest("button")) return;
+        const gi = Number(row.dataset.qGi);
+        const kind = row.dataset.qKind || "";
+        if (Number.isInteger(gi) && gi >= 0) {
+          focusSkillRowInGMenu(gi);
+        } else if (kind === "missing-skill" || kind === "gated-skill") {
+          const el = document.getElementById("missingTargetSkillsSection");
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      };
+      row.onclick = jump;
+      row.onkeydown = (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); jump(ev); } };
+    });
     body.querySelectorAll(".psg-del-grp").forEach(b => {
       b.onclick = () => {
         const removed = pobSkillsDraft.splice(Number(b.dataset.gi), 1)[0];
@@ -12433,11 +13039,12 @@
       });
     }
     if (recs.length < 3) {
-      if (arcMerc && !(cntG >= cntR && cntG >= cntB && cntG > 0)) {
+      const liveAscRail = String((pobSheet && pobSheet.ascendancyName) || state.charClass || "").toLowerCase();
+      if (liveAscRail.includes("gemling") && !(cntR >= 10 && cntR === cntG && cntG === cntB)) {
         recs.push({
-          title: "Gem Studded Bonus",
-          sub: `Green ${cntG} vs R${cntR}/B${cntB}`,
-          pill: "Add Green",
+          title: "Gem Studded 10/10/10",
+          sub: `Live ${cntR}R · ${cntG}G · ${cntB}B`,
+          pill: "Balance R/G/B",
           pillCls: "is-gold",
           emblemKey: "wind dancer",
           action: "focus_all"
@@ -12701,7 +13308,7 @@
     if (pbStyleEl) {
       pbStyleEl.textContent = activeGuidePack
         ? `${activeGuidePack.name} (${getActiveClassLabel()})`
-        : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.0)" : getActiveClassLabel());
+        : (arcMerc ? "WASD + Full-Auto Crossbow (ARC Overdrive v2.1)" : getActiveClassLabel());
     }
     if (pbEl && showPlaybook) {
       if (hasPackPlaybookSteps) {

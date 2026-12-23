@@ -402,7 +402,7 @@ pub struct PobOutputMetrics {
     pub ele_dps_share: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct PobEquippedSlotSummary {
     pub name: String,
@@ -417,6 +417,16 @@ pub struct PobEquippedSlotSummary {
     pub sockets: u32,
     #[serde(default)]
     pub runes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weapon_dps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phys_dps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ele_dps: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attack_rate: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crit_chance: Option<f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

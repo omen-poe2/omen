@@ -156,6 +156,15 @@ Never emit these dead `explicit.*` IDs in upgrade/shopper queries (`is_invalid_1
   - Breaking an elemental resistance cap (`75% -> 40%`) MUST NOT return `UPGRADE`.
   - Items with unparsed build-defining Unique/Mutated mods (`unparsedModCount >= 1`) MUST NOT stamp blind red `DOWNGRADE`.
 
+### 2.11 Campaign Quest Spirit & CustomMod Deduplication Invariant
+- **Root Cause (`130` vs `100` Spirit on live Atlas Lv 69 `Cnvert`):** When a character exported from Omen (carrying `<CustomModifierBlock title="Omen Quests & Custom">` with legacy synthesized quest lines like `+30 to Spirit`, `+10% to Cold/Fire/Lightning Resistance`, `+20 to maximum Life`) is round-tripped through PoB2 Desktop (which allocates the native PoE 2 `1.0` `isQuestReward=true` tree nodes `46213` +30 Sp, `14354` +30 Sp, `55625` +40 Sp, `34570`, `17386`, `49123`, `49308`), importing that XML back into Omen fed BOTH `questRewardNodeIds` (100 Spirit) AND `pobImport.customMods` (+30 Spirit) into PoB2 -> `130` Spirit (`40` free instead of `10`), plus bogus `+10%` Ele Res and `+20` max Life. Meanwhile `estimate_available_spirit()` ignored `pobImport.questRewardNodes` and only read `checked_bonuses`.
+- **Hard Invariant (`live_sync.rs` + `bridge/import.lua` + `bridge/core.lua`):**
+  1. Whenever `questRewardNodeIds` is non-empty, subtract the exact multiset of stat lines already granted by those native PoE 2 `1.0` quest reward nodes (`quest_reward_node_stat_lines()` in `live_sync.rs` AND `node.sd` in `bridge/import.lua:import_pob_xml`) from imported `customMods` before feeding PoB2 — preserving all genuine non-quest custom mods (`Enemies are Intimidated`, etc.) while guaranteeing campaign Spirit/Res/Life are NEVER double-counted.
+  2. When `questRewardNodeIds` is empty, merge `collect_quest_custom_mods(live)` and `pobImport.customMods` via multiset `max` on additive quest lines (preserving legitimately stacked `2x +30 to Spirit` without double-counting).
+  3. `estimate_available_spirit()` MUST read authoritative `pobImport.questRewardNodes` (`46213`=+30, `14354`=+30, `55625`=+40, `7753`=+10) whenever present, falling back to `checked_bonuses` only when `questRewardNodes` is empty — NEVER summing both.
+  4. `bridge/core.lua:apply_combat_config` MUST set `activeCfgSet.customModsList = {}` when `mergedCustomText == ""` so Omen never writes empty `"Omen Quests & Custom"` blocks into exported XML.
+  5. **PoE 2 `1.0` Gem Data Invariants:** `Cannibalism I` = `+15 Spirit`, `Cannibalism II` = `+30 Spirit`, `Clarity II` = `+20 Spirit` (so 100-Spirit sustain is `Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp`). `Gem Studded` (node `30996`) Red bonus is **Crit-Damage Immunity** (`Hits against you have no Critical Damage Bonus`), Green is `-40% Move Penalty`, Blue is `-30% Skill Cost`, and `CalcSetup.lua:2827-2831` checks `== max` so an exact `10R = 10G = 10B` Triple-Tie activates ALL THREE plus all three `Gem Enthusiast` bonuses (`+5% Life / +5% MS / +5% Mana`).
+
 ---
 
 ## Section 3: Chronological Release & Regression History (`v7.0.0` -> `v8.1.0`)
