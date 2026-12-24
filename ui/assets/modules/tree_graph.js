@@ -115,8 +115,13 @@
       if (cAsc && hasValidBucket(cAsc)) return cAsc;
     }
 
-    // 5. Fallback non-custom target / guide Ascendancy
-    const fallbackAsc = normalizeAscName(targetAscName || guideAscName || "", ascAliasToName);
+    // 5. Fallback target / guide Ascendancy (only when active — never let an unmatched guide hijack an unascended class)
+    const fallbackAsc = normalizeAscName(
+      (hasCustomTargetBuild ? targetAscName : "") ||
+      (hasActiveGuide ? guideAscName : "") ||
+      "",
+      ascAliasToName
+    );
     if (fallbackAsc && hasValidBucket(fallbackAsc)) return fallbackAsc;
 
     // 6. Base class match (target -> guide -> character -> onboarding)
@@ -124,8 +129,8 @@
       (hasCustomTargetBuild && targetBaseClass) ||
       (hasActiveGuide && guideBaseClass) ||
       (hasLoadedCharacter && charBaseClass) ||
-      targetBaseClass ||
-      guideBaseClass ||
+      (hasCustomTargetBuild ? targetBaseClass : "") ||
+      (hasActiveGuide ? guideBaseClass : "") ||
       onboardingClass ||
       ""
     ).trim().toLowerCase();
@@ -146,18 +151,77 @@
     const {
       charAscName = "",
       desiredAscName = "",
+      charBaseClass = "",
+      desiredBaseClass = "",
       ascAliasToName = null,
-      ascReplacesToBucket = null
+      ascReplacesToBucket = null,
+      ascList = [],
+      pobNodes = null,
+      ascNodesByName = null,
+      allStartKeys = null
     } = params || {};
     const charAsc = normalizeAscName(charAscName, ascAliasToName);
     const targetAsc = normalizeAscName(desiredAscName, ascAliasToName);
-    if (!charAsc || !targetAsc) return { mismatched: false, charAsc, targetAsc };
-    const charBucket = resolveAscBucketName(charAsc, ascAliasToName, ascReplacesToBucket).toLowerCase();
-    const targetBucket = resolveAscBucketName(targetAsc, ascAliasToName, ascReplacesToBucket).toLowerCase();
-    if (!charBucket || !targetBucket || charBucket === targetBucket) {
-      return { mismatched: false, charAsc, targetAsc };
+    const findBaseClassForAsc = (ascDisplay, fallbackBase) => {
+      const fb = String(fallbackBase || "").trim();
+      if (ascDisplay && Array.isArray(ascList) && ascList.length) {
+        const lo = ascDisplay.toLowerCase();
+        const hit = ascList.find(a => a && a.name && String(a.name).trim().toLowerCase() === lo);
+        if (hit && hit.className) return String(hit.className).trim();
+      }
+      return fb;
+    };
+    const charBase = findBaseClassForAsc(charAsc, charBaseClass);
+    const targetBase = findBaseClassForAsc(targetAsc, desiredBaseClass);
+    const sameBaseClass = !charBase || !targetBase || charBase.toLowerCase() === targetBase.toLowerCase();
+    if (!charAsc || !targetAsc) {
+      return {
+        mismatched: false,
+        charAsc,
+        targetAsc,
+        charBaseClass: charBase,
+        targetBaseClass: targetBase,
+        sameBaseClass,
+        sameBucket: false,
+        oldAscAllocCount: 0
+      };
     }
-    return { mismatched: true, charAsc, targetAsc };
+    const charBucket = resolveAscBucketName(charAsc, ascAliasToName, ascReplacesToBucket);
+    const targetBucket = resolveAscBucketName(targetAsc, ascAliasToName, ascReplacesToBucket);
+    const sameName = charAsc.toLowerCase() === targetAsc.toLowerCase();
+    const sameBucket = Boolean(charBucket && targetBucket && charBucket.toLowerCase() === targetBucket.toLowerCase());
+    if (sameName) {
+      return {
+        mismatched: false,
+        charAsc,
+        targetAsc,
+        charBaseClass: charBase,
+        targetBaseClass: targetBase,
+        sameBaseClass,
+        sameBucket: true,
+        oldAscAllocCount: 0
+      };
+    }
+    let oldAscAllocCount = 0;
+    if (!sameBucket && charBucket && pobNodes && ascNodesByName && Array.isArray(ascNodesByName[charBucket])) {
+      const pobSet = toStringSet(pobNodes);
+      const startSet = toStringSet(allStartKeys);
+      for (const n of ascNodesByName[charBucket]) {
+        if (!n || n.key == null || n.kind === "ascStart" || n.kind === "classStart") continue;
+        const nk = String(n.key);
+        if (!startSet.has(nk) && pobSet.has(nk)) oldAscAllocCount++;
+      }
+    }
+    return {
+      mismatched: true,
+      charAsc,
+      targetAsc,
+      charBaseClass: charBase,
+      targetBaseClass: targetBase,
+      sameBaseClass,
+      sameBucket,
+      oldAscAllocCount
+    };
   }
 
   function buildTreeAtlasIndex(treeRes) {

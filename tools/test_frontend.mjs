@@ -553,21 +553,32 @@ describe("tree_graph.js", () => {
     });
     assert.equal(pickedGuide, "Lich");
 
-    // 3. Mismatch detection fires for Infernalist vs Lich, stays silent for Lich vs Lich
+    // 3. Mismatch detection fires for Infernalist vs Lich (with exact 4 old-Ascendancy passives counted), stays silent for Lich vs Lich
     const mm = tg.detectAscendancyMismatch({
       charAscName: "Infernalist",
       desiredAscName: "Witch3",
       ascAliasToName: idx.ascAliasToName,
       ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+      pobNodes: importedInfNodes,
+      ascNodesByName: idx.ascNodesByName,
+      allStartKeys: idx.allStartKeys,
     });
-    assert.deepEqual(mm, { mismatched: true, charAsc: "Infernalist", targetAsc: "Lich" });
+    assert.equal(mm.mismatched, true);
+    assert.equal(mm.charAsc, "Infernalist");
+    assert.equal(mm.targetAsc, "Lich");
+    assert.equal(mm.sameBaseClass, true);
+    assert.equal(mm.sameBucket, false);
+    assert.equal(mm.oldAscAllocCount, 4);
     const noMm = tg.detectAscendancyMismatch({
       charAscName: "Lich",
       desiredAscName: "Witch3",
       ascAliasToName: idx.ascAliasToName,
       ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
     });
     assert.equal(noMm.mismatched, false);
+    assert.equal(noMm.oldAscAllocCount, 0);
 
     // 4. Manual user dropdown choice is respected
     const manualPick = tg.resolveEffectiveSelectedAscName({
@@ -614,6 +625,164 @@ describe("tree_graph.js", () => {
     assert.equal(guideDiff.matched.length, 0);
     assert.equal(guideDiff.remaining.length, 8);
     assert.equal(guideDiff.guided.guidedNextKey, "33141");
+  });
+
+  it("handles Ascendancy auto-select, Abyssal Lich replaces, old-asc refunds, cross-class notice, and stale-guide isolation across ALL 10 classes & 27 PoE 2 1.0.1 ascendancies", () => {
+    const allClasses = [
+      { name: "Witch", ascendancies: [{ name: "Infernalist", internalId: "Witch1" }, { name: "Blood Mage", internalId: "Witch2" }, { name: "Lich", internalId: "Witch3" }, { name: "Abyssal Lich", internalId: "Witch3b", replaces: "Lich" }] },
+      { name: "Ranger", ascendancies: [{ name: "Deadeye", internalId: "Ranger1" }, { name: "Pathfinder", internalId: "Ranger3" }] },
+      { name: "Duelist", ascendancies: [{ name: "Master at Arms", internalId: "Duelist1" }, { name: "Knight", internalId: "Duelist2" }] },
+      { name: "Shadow", ascendancies: [{ name: "Assassin", internalId: "Shadow1" }, { name: "Infiltrator", internalId: "Shadow2" }] },
+      { name: "Warrior", ascendancies: [{ name: "Titan", internalId: "Warrior1" }, { name: "Warbringer", internalId: "Warrior2" }, { name: "Smith of Kitava", internalId: "Warrior3" }] },
+      { name: "Sorceress", ascendancies: [{ name: "Stormweaver", internalId: "Sorceress1" }, { name: "Chronomancer", internalId: "Sorceress2" }, { name: "Disciple of Varashta", internalId: "Sorceress3" }] },
+      { name: "Huntress", ascendancies: [{ name: "Amazon", internalId: "Huntress1" }, { name: "Spirit Walker", internalId: "Huntress2" }, { name: "Ritualist", internalId: "Huntress3" }] },
+      { name: "Mercenary", ascendancies: [{ name: "Tactician", internalId: "Mercenary1" }, { name: "Witchhunter", internalId: "Mercenary2" }, { name: "Gemling Legionnaire", internalId: "Mercenary3" }] },
+      { name: "Monk", ascendancies: [{ name: "Martial Artist", internalId: "Monk1" }, { name: "Invoker", internalId: "Monk2" }, { name: "Acolyte of Chayula", internalId: "Monk3" }] },
+      { name: "Druid", ascendancies: [{ name: "Oracle", internalId: "Druid1" }, { name: "Shaman", internalId: "Druid2" }] },
+    ];
+    const nodes = [];
+    const edges = [];
+    for (const cls of allClasses) {
+      nodes.push({ key: `S_${cls.name}`, kind: "classStart", classesStart: [cls.name], name: cls.name });
+      for (const asc of cls.ascendancies) {
+        if (asc.replaces) continue; // replaces shares parent bucket nodes (Abyssal Lich -> Lich)
+        const sKey = `AS_${asc.internalId}`;
+        const n1 = `N1_${asc.internalId}`;
+        const n2 = `N2_${asc.internalId}`;
+        nodes.push(
+          { key: sKey, kind: "ascStart", asc: asc.internalId, name: asc.name },
+          { key: n1, kind: "small", asc: asc.internalId, name: `${asc.name} Small` },
+          { key: n2, kind: "notable", asc: asc.internalId, name: `${asc.name} Notable` }
+        );
+        edges.push({ a: sKey, b: n1 }, { a: n1, b: n2 });
+      }
+    }
+    const idx = tg.buildTreeAtlasIndex({ classes: allClasses, nodes, edges });
+    assert.equal(idx.ascList.length, 27);
+
+    // 1. Every same-class pair across all 10 classes auto-selects Target/Guide Ascendancy and flags sameBaseClass=true
+    for (const cls of allClasses) {
+      for (let i = 0; i < cls.ascendancies.length; i++) {
+        for (let j = 0; j < cls.ascendancies.length; j++) {
+          if (i === j) continue;
+          const charA = cls.ascendancies[i];
+          const targetA = cls.ascendancies[j];
+          const picked = tg.resolveEffectiveSelectedAscName({
+            hasLoadedCharacter: true,
+            charAscName: charA.name,
+            charBaseClass: cls.name,
+            hasCustomTargetBuild: true,
+            targetAscName: targetA.internalId,
+            targetBaseClass: cls.name,
+            ascNodesByName: idx.ascNodesByName,
+            ascAliasToName: idx.ascAliasToName,
+            ascReplacesToBucket: idx.ascReplacesToBucket,
+            ascList: idx.ascList,
+          });
+          assert.equal(picked, targetA.name, `${cls.name}: ${charA.name} -> ${targetA.name}`);
+
+          const pobNodes = charA.replaces
+            ? new Set([`S_${cls.name}`])
+            : new Set([`S_${cls.name}`, `AS_${charA.internalId}`, `N1_${charA.internalId}`, `N2_${charA.internalId}`]);
+          const mm = tg.detectAscendancyMismatch({
+            charAscName: charA.name,
+            desiredAscName: targetA.internalId,
+            ascAliasToName: idx.ascAliasToName,
+            ascReplacesToBucket: idx.ascReplacesToBucket,
+            ascList: idx.ascList,
+            pobNodes,
+            ascNodesByName: idx.ascNodesByName,
+            allStartKeys: idx.allStartKeys,
+          });
+          assert.equal(mm.mismatched, true, `mismatch expected: ${charA.name} -> ${targetA.name}`);
+          assert.equal(mm.sameBaseClass, true, `sameBaseClass expected: ${charA.name} -> ${targetA.name}`);
+          const expectedOldCnt = (!charA.replaces && !mm.sameBucket) ? 2 : 0;
+          assert.equal(mm.oldAscAllocCount, expectedOldCnt, `oldAscAllocCount for ${charA.name} -> ${targetA.name}`);
+        }
+      }
+    }
+
+    // 2. Lich <-> Abyssal Lich (`replaces="Lich"`) resolves to Lich bucket AND flags mismatch
+    assert.equal(tg.resolveAscBucketName("Abyssal Lich", idx.ascAliasToName, idx.ascReplacesToBucket), "Lich");
+    const abMm = tg.detectAscendancyMismatch({
+      charAscName: "Lich",
+      desiredAscName: "Witch3b",
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(abMm.mismatched, true);
+    assert.equal(abMm.sameBaseClass, true);
+    assert.equal(abMm.sameBucket, true);
+    assert.equal(abMm.targetAsc, "Abyssal Lich");
+
+    // 3. Cross-base-class Target Build (Mercenary/Gemling -> Witch/Lich) auto-selects Lich & flags sameBaseClass=false
+    const crossPick = tg.resolveEffectiveSelectedAscName({
+      hasLoadedCharacter: true,
+      charAscName: "Gemling Legionnaire",
+      charBaseClass: "Mercenary",
+      hasCustomTargetBuild: true,
+      targetAscName: "Lich",
+      targetBaseClass: "Witch",
+      ascNodesByName: idx.ascNodesByName,
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(crossPick, "Lich");
+    const crossMm = tg.detectAscendancyMismatch({
+      charAscName: "Gemling Legionnaire",
+      desiredAscName: "Lich",
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(crossMm.mismatched, true);
+    assert.equal(crossMm.sameBaseClass, false);
+    assert.equal(crossMm.charBaseClass, "Mercenary");
+    assert.equal(crossMm.targetBaseClass, "Witch");
+
+    // 4. Stale unmatched guide pack NEVER hijacks imported characters (or unascended classes!)
+    for (const sample of [
+      { cls: "Warrior", asc: "Titan" },
+      { cls: "Ranger", asc: "Deadeye" },
+      { cls: "Monk", asc: "Invoker" },
+      { cls: "Sorceress", asc: "Stormweaver" },
+      { cls: "Mercenary", asc: "Witchhunter" },
+      { cls: "Duelist", asc: "Knight" },
+      { cls: "Shadow", asc: "Assassin" },
+      { cls: "Druid", asc: "Oracle" },
+      { cls: "Huntress", asc: "Amazon" },
+    ]) {
+      const pickedOwn = tg.resolveEffectiveSelectedAscName({
+        hasLoadedCharacter: true,
+        charAscName: sample.asc,
+        charBaseClass: sample.cls,
+        hasCustomTargetBuild: false,
+        hasActiveGuide: false,
+        guideAscName: "Gemling Legionnaire",
+        guideBaseClass: "Mercenary",
+        ascNodesByName: idx.ascNodesByName,
+        ascAliasToName: idx.ascAliasToName,
+        ascReplacesToBucket: idx.ascReplacesToBucket,
+        ascList: idx.ascList,
+      });
+      assert.equal(pickedOwn, sample.asc, `stale guide must not hijack ${sample.asc}`);
+    }
+    const unascWarrior = tg.resolveEffectiveSelectedAscName({
+      hasLoadedCharacter: true,
+      charAscName: "",
+      charBaseClass: "Warrior",
+      hasCustomTargetBuild: false,
+      hasActiveGuide: false,
+      guideAscName: "Gemling Legionnaire",
+      guideBaseClass: "Mercenary",
+      ascNodesByName: idx.ascNodesByName,
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(unascWarrior, "Titan", "unascended Warrior must open Warrior ascendancy, not stale Gemling guide");
   });
 });
 

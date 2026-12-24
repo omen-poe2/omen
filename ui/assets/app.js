@@ -1793,9 +1793,14 @@
       }
       return false;
     }
-    // Bundled ARC Overdrive Gemling guide: match whenever arc_overdrive_v2_gemling is active OR buildProfile is arc_v2 (strictly Mercenary/Gemling only — never Witchhunter/Tactician!)
-    const arcGuideActive = state.buildProfile === "arc_v2" || Boolean(activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling");
-    if (!arcGuideActive) return false;
+    // Bundled ARC Overdrive Gemling guide:
+    // - If user explicitly activated buildProfile === "arc_v2", match ANY Mercenary (incl. Witchhunter/Tactician planning to respec to Gemling!)
+    // - Otherwise (e.g. default bundled guide lingering while buildProfile === "imported"), only match unascended Mercenary or Gemling Legionnaire
+    if (state.buildProfile === "arc_v2") {
+      return !impCls || impCls === "mercenary";
+    }
+    const arcPackActive = Boolean(activeGuidePack && activeGuidePack.id === "arc_overdrive_v2_gemling");
+    if (!arcPackActive) return false;
     if (impAsc && !/gemling/i.test(impAsc)) return false;
     return !impCls || impCls === "mercenary";
   }

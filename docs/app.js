@@ -1506,22 +1506,22 @@
     const sourceCmd = document.getElementById('source-cmd');
     const copyShaBtn = document.getElementById('copy-sha-btn');
 
-    const FULL_SHA = '23fcb0a23a41e65a71ceec815468a76494d7d9cb2e2742338568777123fc0712';
-    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v8.6.1/Omen_8.6.1_x64-setup.exe';
+    const FULL_SHA = '65599a0f139d00b33d8261c5a82999a88f10eee92faecf4e879035d2afcdf451';
+    const RELEASE_EXE_URL = 'https://github.com/omen-poe2/omen/releases/download/v8.6.2/Omen_8.6.2_x64-setup.exe';
 
     if (dlBtn && dlLabel && dlFeedback) {
       dlBtn.addEventListener('click', () => {
         if (dlBtn.disabled) return;
         dlBtn.disabled = true;
-        dlLabel.textContent = 'Starting v8.6.1 download...';
+        dlLabel.textContent = 'Starting v8.6.2 download...';
 
         window.setTimeout(() => {
           dlBtn.disabled = false;
-          dlLabel.textContent = 'Download Omen_8.6.1_x64-setup.exe';
+          dlLabel.textContent = 'Download Omen_8.6.2_x64-setup.exe';
           dlFeedback.hidden = false;
           dlFeedback.innerHTML =
-            'Windows x64 installer with Ed25519 auto-updates (<code>Omen_8.6.1_x64-setup.exe</code> &middot; 11.6 MB). ' +
-            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v8.6.1 &#8599;</a> &middot; ' +
+            'Windows x64 installer with Ed25519 auto-updates (<code>Omen_8.6.2_x64-setup.exe</code> &middot; 11.6 MB). ' +
+            'Direct link: <a href="' + RELEASE_EXE_URL + '" target="_blank" rel="noopener noreferrer">Download v8.6.2 &#8599;</a> &middot; ' +
             '<a href="https://github.com/omen-poe2/omen/releases/latest" target="_blank" rel="noopener noreferrer">All Assets &amp; Portable ZIP &#8599;</a>.';
           window.open(RELEASE_EXE_URL, '_blank', 'noopener,noreferrer');
         }, prefersReducedMotion ? 40 : 220);
