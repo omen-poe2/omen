@@ -5,8 +5,10 @@ out/
 release-artifacts/
 pob2-runtime/upstream/
 
-# Node / OS / Editor / Secrets
+# Node / Python / OS / Editor / Secrets
 node_modules/
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db
 *.log

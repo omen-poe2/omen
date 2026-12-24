@@ -67,6 +67,99 @@
     return (ascReplacesToBucket && ascReplacesToBucket[norm]) || norm;
   }
 
+  function resolveEffectiveSelectedAscName(params) {
+    const {
+      manualSelectedAscName = "",
+      hasLoadedCharacter = false,
+      charAscName = "",
+      charBaseClass = "",
+      hasCustomTargetBuild = false,
+      targetAscName = "",
+      targetBaseClass = "",
+      hasActiveGuide = false,
+      guideAscName = "",
+      guideBaseClass = "",
+      onboardingClass = "",
+      isArcMercBuild = false,
+      ascNodesByName = {},
+      ascAliasToName = null,
+      ascReplacesToBucket = null,
+      ascList = []
+    } = params || {};
+
+    const hasValidBucket = (displayName) => {
+      const b = resolveAscBucketName(displayName, ascAliasToName, ascReplacesToBucket);
+      return Boolean(b && ascNodesByName && ascNodesByName[b] && ascNodesByName[b].length);
+    };
+
+    // 1. Respect explicit user dropdown override
+    if (manualSelectedAscName && hasValidBucket(manualSelectedAscName)) {
+      return manualSelectedAscName;
+    }
+
+    // 2. Prefer Target Build Ascendancy over mismatched imported character Ascendancy
+    if (hasCustomTargetBuild) {
+      const tAsc = normalizeAscName(targetAscName, ascAliasToName);
+      if (tAsc && hasValidBucket(tAsc)) return tAsc;
+    }
+
+    // 3. Prefer Active Guide Pack Ascendancy over mismatched imported Ascendancy (e.g. Infernalist -> Lich)
+    if (hasActiveGuide) {
+      const gAsc = normalizeAscName(guideAscName, ascAliasToName);
+      if (gAsc && hasValidBucket(gAsc)) return gAsc;
+    }
+
+    // 4. Imported / live character Ascendancy
+    if (hasLoadedCharacter) {
+      const cAsc = normalizeAscName(charAscName, ascAliasToName);
+      if (cAsc && hasValidBucket(cAsc)) return cAsc;
+    }
+
+    // 5. Fallback non-custom target / guide Ascendancy
+    const fallbackAsc = normalizeAscName(targetAscName || guideAscName || "", ascAliasToName);
+    if (fallbackAsc && hasValidBucket(fallbackAsc)) return fallbackAsc;
+
+    // 6. Base class match (target -> guide -> character -> onboarding)
+    const baseCls = String(
+      (hasCustomTargetBuild && targetBaseClass) ||
+      (hasActiveGuide && guideBaseClass) ||
+      (hasLoadedCharacter && charBaseClass) ||
+      targetBaseClass ||
+      guideBaseClass ||
+      onboardingClass ||
+      ""
+    ).trim().toLowerCase();
+    if (baseCls && Array.isArray(ascList) && ascList.length) {
+      const byClass = ascList.find(a =>
+        a && a.className && a.className.trim().toLowerCase() === baseCls &&
+        hasValidBucket(a.name)
+      );
+      if (byClass) return byClass.name;
+    }
+
+    if (isArcMercBuild && hasValidBucket("Gemling Legionnaire")) return "Gemling Legionnaire";
+    const firstKey = Object.keys(ascNodesByName || {}).find(k => ascNodesByName[k] && ascNodesByName[k].length);
+    return firstKey || (isArcMercBuild ? "Gemling Legionnaire" : "");
+  }
+
+  function detectAscendancyMismatch(params) {
+    const {
+      charAscName = "",
+      desiredAscName = "",
+      ascAliasToName = null,
+      ascReplacesToBucket = null
+    } = params || {};
+    const charAsc = normalizeAscName(charAscName, ascAliasToName);
+    const targetAsc = normalizeAscName(desiredAscName, ascAliasToName);
+    if (!charAsc || !targetAsc) return { mismatched: false, charAsc, targetAsc };
+    const charBucket = resolveAscBucketName(charAsc, ascAliasToName, ascReplacesToBucket).toLowerCase();
+    const targetBucket = resolveAscBucketName(targetAsc, ascAliasToName, ascReplacesToBucket).toLowerCase();
+    if (!charBucket || !targetBucket || charBucket === targetBucket) {
+      return { mismatched: false, charAsc, targetAsc };
+    }
+    return { mismatched: true, charAsc, targetAsc };
+  }
+
   function buildTreeAtlasIndex(treeRes) {
     const nodeByKey = {};
     const mainNodes = [];
@@ -1119,6 +1212,8 @@
     treeSmoothstep,
     normalizeAscName,
     resolveAscBucketName,
+    resolveEffectiveSelectedAscName,
+    detectAscendancyMismatch,
     buildTreeAtlasIndex,
     buildMainGraphAdjacency,
     computePathToAllocateNode,

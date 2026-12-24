@@ -468,6 +468,153 @@ describe("tree_graph.js", () => {
     assert.equal(tg.resolvePrimaryAttrForClass("Mercenary", "Gemling Legionnaire"), "Strength");
     assert.equal(tg.resolvePrimaryAttrForClass("Warrior", "Titan"), "Strength");
   });
+
+  it("auto-selects Target/Guide Lich Ascendancy over mismatched Infernalist import and shows all 8 Lich nodes + 4 Trials", () => {
+    const rawWitchTree = {
+      classes: [
+        {
+          name: "Witch",
+          ascendancies: [
+            { name: "Infernalist", internalId: "Witch1" },
+            { name: "Blood Mage", internalId: "Witch2" },
+            { name: "Lich", internalId: "Witch3" },
+          ],
+        },
+      ],
+      nodes: [
+        { key: "S_WITCH", kind: "classStart", classesStart: ["Witch"], name: "Witch" },
+        // Infernalist ascendancy nodes (currently allocated on imported character)
+        { key: "INF_S", kind: "ascStart", asc: "Witch1", name: "Infernalist" },
+        { key: "INF_1", kind: "small", asc: "Witch1", name: "Inf Small 1" },
+        { key: "INF_2", kind: "notable", asc: "Witch1", name: "Loyal Hellhound" },
+        { key: "INF_3", kind: "small", asc: "Witch1", name: "Inf Small 2" },
+        { key: "INF_4", kind: "notable", asc: "Witch1", name: "Altered Flesh" },
+        // Lich ascendancy nodes (4 Trials = 8 target/guide nodes)
+        { key: "LICH_S", kind: "ascStart", asc: "Witch3", name: "Lich" },
+        { key: "33141", kind: "small", asc: "Witch3", name: "Max Life 1", build: { isAsc: true, order: 1, weaponSet: 0 } },
+        { key: "33570", kind: "notable", asc: "Witch3", name: "Soulless Form", build: { isAsc: true, order: 2, weaponSet: 0 } },
+        { key: "36696", kind: "small", asc: "Witch3", name: "Max Life 2", build: { isAsc: true, order: 3, weaponSet: 0 } },
+        { key: "28431", kind: "notable", asc: "Witch3", name: "Eternal Life", build: { isAsc: true, order: 4, weaponSet: 0 } },
+        { key: "39241", kind: "small", asc: "Witch3", name: "Max ES 1", build: { isAsc: true, order: 5, weaponSet: 0 } },
+        { key: "58932", kind: "notable", asc: "Witch3", name: "Eldritch Empowerment", build: { isAsc: true, order: 6, weaponSet: 0 } },
+        { key: "62797", kind: "small", asc: "Witch3", name: "Curse AoE 1", build: { isAsc: true, order: 7, weaponSet: 0 } },
+        { key: "23352", kind: "notable", asc: "Witch3", name: "Rupture the Soul", build: { isAsc: true, order: 8, weaponSet: 0 } },
+      ],
+      edges: [
+        { a: "INF_S", b: "INF_1" },
+        { a: "INF_1", b: "INF_2" },
+        { a: "INF_S", b: "INF_3" },
+        { a: "INF_3", b: "INF_4" },
+        { a: "LICH_S", b: "33141" },
+        { a: "33141", b: "33570" },
+        { a: "33570", b: "36696" },
+        { a: "36696", b: "28431" },
+        { a: "LICH_S", b: "39241" },
+        { a: "39241", b: "58932" },
+        { a: "LICH_S", b: "62797" },
+        { a: "62797", b: "23352" },
+      ],
+    };
+    const idx = tg.buildTreeAtlasIndex(rawWitchTree);
+    const lichTargetKeys = ["33141", "33570", "36696", "28431", "39241", "58932", "62797", "23352"];
+    const importedInfNodes = new Set(["S_WITCH", "INF_S", "INF_1", "INF_2", "INF_3", "INF_4"]);
+
+    // 1. Target Build mode: Infernalist import + Lich Target -> selects Lich
+    const pickedTarget = tg.resolveEffectiveSelectedAscName({
+      manualSelectedAscName: "",
+      hasLoadedCharacter: true,
+      charAscName: "Infernalist",
+      charBaseClass: "Witch",
+      hasCustomTargetBuild: true,
+      targetAscName: "Lich",
+      targetBaseClass: "Witch",
+      hasActiveGuide: false,
+      ascNodesByName: idx.ascNodesByName,
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(pickedTarget, "Lich");
+
+    // 2. Guide Pack mode: Infernalist import + Lich Guide -> selects Lich
+    const pickedGuide = tg.resolveEffectiveSelectedAscName({
+      manualSelectedAscName: "",
+      hasLoadedCharacter: true,
+      charAscName: "Infernalist",
+      charBaseClass: "Witch",
+      hasCustomTargetBuild: false,
+      hasActiveGuide: true,
+      guideAscName: "Witch3",
+      guideBaseClass: "Witch",
+      ascNodesByName: idx.ascNodesByName,
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(pickedGuide, "Lich");
+
+    // 3. Mismatch detection fires for Infernalist vs Lich, stays silent for Lich vs Lich
+    const mm = tg.detectAscendancyMismatch({
+      charAscName: "Infernalist",
+      desiredAscName: "Witch3",
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+    });
+    assert.deepEqual(mm, { mismatched: true, charAsc: "Infernalist", targetAsc: "Lich" });
+    const noMm = tg.detectAscendancyMismatch({
+      charAscName: "Lich",
+      desiredAscName: "Witch3",
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+    });
+    assert.equal(noMm.mismatched, false);
+
+    // 4. Manual user dropdown choice is respected
+    const manualPick = tg.resolveEffectiveSelectedAscName({
+      manualSelectedAscName: "Infernalist",
+      hasLoadedCharacter: true,
+      charAscName: "Infernalist",
+      hasCustomTargetBuild: true,
+      targetAscName: "Lich",
+      ascNodesByName: idx.ascNodesByName,
+      ascAliasToName: idx.ascAliasToName,
+      ascReplacesToBucket: idx.ascReplacesToBucket,
+      ascList: idx.ascList,
+    });
+    assert.equal(manualPick, "Infernalist");
+
+    // 5. Universal Target Diff on Lich shows all 8 Lich nodes (0 matched, 8 remaining, guided next = 33141)
+    const targetDiff = tg.computeUniversalTargetDiff({
+      forMode: "asc",
+      curAlloc: importedInfNodes,
+      targetSet: new Set(["LICH_S", ...lichTargetKeys]),
+      allStartKeys: idx.allStartKeys,
+      activeNodes: idx.ascNodesByName["Lich"],
+      adj: idx.ascAdjByName["Lich"],
+      activeStartKeys: ["LICH_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(targetDiff.matched.length, 0);
+    assert.equal(targetDiff.remaining.length, 8);
+    assert.ok(targetDiff.guided.guidedNextKey && lichTargetKeys.includes(targetDiff.guided.guidedNextKey));
+
+    // 6. Guide Pack Diff on Lich shows all 8 Lich Trial nodes + ordered Trial 1 guidedNext = 33141
+    const guideDiff = tg.computeGuidePackDiff({
+      forMode: "asc",
+      pobNodes: importedInfNodes,
+      allStartKeys: idx.allStartKeys,
+      activeNodes: idx.ascNodesByName["Lich"],
+      adj: idx.ascAdjByName["Lich"],
+      activeStartKeys: ["LICH_S"],
+      mainNodes: idx.mainNodes,
+      ascNodes: idx.ascNodesByName["Lich"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(guideDiff.totalTarget, 8);
+    assert.equal(guideDiff.matched.length, 0);
+    assert.equal(guideDiff.remaining.length, 8);
+    assert.equal(guideDiff.guided.guidedNextKey, "33141");
+  });
 });
 
 // ============================================================================

@@ -999,6 +999,10 @@
       if (nextItemSet) guideSelectedItemSetId = String(nextItemSet.id);
     }
 
+    if (lastAppliedTargetBuildHash !== prevTargetHash && targetBuildState) {
+      treeState.selectedAscName = "";
+      if (typeof treeTabMod.syncTreeAscSelectUi === "function") treeTabMod.syncTreeAscSelectUi();
+    }
     treeTabMod.resetAttrSwapCycle();
     treeTabMod.resetDirectiveSig();
     syncWeaponSetsUi(true);
@@ -2351,6 +2355,7 @@
   }
 
   function applyTargetBuildData(data, shouldFit = false) {
+    const prevTargetHash = lastAppliedTargetBuildHash;
     lastAppliedTargetBuildHash = computePobImportHash(data);
     if (!data || !Array.isArray(data.nodes) || !data.nodes.length) {
       targetBuildState = null;
@@ -2382,6 +2387,10 @@
         sourceSite: data.sourceSite || "",
         sourceUrl: data.sourceUrl || ""
       };
+    }
+    if (lastAppliedTargetBuildHash !== prevTargetHash && targetBuildState) {
+      treeState.selectedAscName = "";
+      if (typeof treeTabMod.syncTreeAscSelectUi === "function") treeTabMod.syncTreeAscSelectUi();
     }
     treeTabMod.resetAttrSwapCycle();
     treeTabMod.setCanvasDiffDismissed(false);
@@ -3770,6 +3779,8 @@
       guideSelectedSpecIndex = null;
       guideSelectedSkillSetId = "";
       guideSelectedItemSetId = "";
+      if (treeState) treeState.selectedAscName = "";
+      if (treeTabMod && typeof treeTabMod.syncTreeAscSelectUi === "function") treeTabMod.syncTreeAscSelectUi();
     }
     if (!activeGuidePack) {
       activeGuideTargetSkills = [];

@@ -191,41 +191,34 @@
     }
 
     function getEffectiveSelectedAscName() {
-      if (treeState.selectedAscName && treeState.ascNodesByName[resolveAscBucketName(treeState.selectedAscName)]) {
-        return treeState.selectedAscName;
-      }
       const hasChar = omen.hasLoadedCharacter();
-      const charAsc = normalizeAscName(
-        (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName)
+      const charAsc = (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName)
         || (omen.pobImportState && omen.pobImportState.ascendClassName)
-        || (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.ascendClassName)
-        || (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.ascendancy)
-        || (omen.targetBuildState && omen.targetBuildState.ascendClassName)
-        || ""
-      );
-      if (charAsc && treeState.ascNodesByName[resolveAscBucketName(charAsc)]) {
-        return charAsc;
-      }
-      const baseCls = String(
-        (hasChar && omen.pobSheet && omen.pobSheet.className)
+        || "";
+      const charCls = (hasChar && omen.pobSheet && omen.pobSheet.className)
         || (omen.pobImportState && omen.pobImportState.className)
-        || (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.className)
-        || (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass)
         || (omen.liveServerState && omen.liveServerState.character && omen.liveServerState.character.class)
-        || (omen.targetBuildState && omen.targetBuildState.className)
-        || (omen.state && omen.state.onboardingClass)
-        || ""
-      ).trim().toLowerCase();
-      if (baseCls && Array.isArray(treeState.ascList) && treeState.ascList.length) {
-        const byClass = treeState.ascList.find(a =>
-          a && a.className && a.className.trim().toLowerCase() === baseCls &&
-          treeState.ascNodesByName[resolveAscBucketName(a.name)]
-        );
-        if (byClass) return byClass.name;
-      }
-      if (omen.isArcMercBuild() && treeState.ascNodesByName["Gemling Legionnaire"]) return "Gemling Legionnaire";
-      const firstKey = Object.keys(treeState.ascNodesByName)[0];
-      return firstKey || (omen.isArcMercBuild() ? "Gemling Legionnaire" : "");
+        || "";
+      return tg.resolveEffectiveSelectedAscName({
+        manualSelectedAscName: treeState.selectedAscName,
+        hasLoadedCharacter: hasChar,
+        charAscName: charAsc,
+        charBaseClass: charCls,
+        hasCustomTargetBuild: omen.hasCustomTargetBuild(),
+        targetAscName: (omen.targetBuildState && omen.targetBuildState.ascendClassName) || "",
+        targetBaseClass: (omen.targetBuildState && omen.targetBuildState.className) || "",
+        hasActiveGuide: omen.isPobImportMatchingActiveGuide() || omen.hasActiveTreeGuide(),
+        guideAscName: (typeof omen.getActiveGuideAscName === "function" ? omen.getActiveGuideAscName() : "")
+          || (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.ascendancy)
+          || "",
+        guideBaseClass: (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass) || "",
+        onboardingClass: (omen.state && omen.state.onboardingClass) || "",
+        isArcMercBuild: omen.isArcMercBuild(),
+        ascNodesByName: treeState.ascNodesByName,
+        ascAliasToName: treeState.ascAliasToName,
+        ascReplacesToBucket: treeState.ascReplacesToBucket,
+        ascList: treeState.ascList
+      });
     }
 
     function syncTreeAscSelectUi() {
@@ -2181,6 +2174,21 @@
         return `<div class="target-stage-row">${stageCtrlHtml}${notesBtnHtml}</div>`;
       };
 
+      const renderAscMismatchNoticeHtml = (sourceLabel, desiredAscName) => {
+        if (!isAsc || !hasPobImport) return "";
+        const importedAsc = (omen.pobImportState && omen.pobImportState.ascendClassName)
+          || (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName)
+          || "";
+        const mm = tg.detectAscendancyMismatch({
+          charAscName: importedAsc,
+          desiredAscName,
+          ascAliasToName: treeState.ascAliasToName,
+          ascReplacesToBucket: treeState.ascReplacesToBucket
+        });
+        if (!mm.mismatched) return "";
+        return `<div class="pob-caution-box" style="margin:6px 0 4px;">${omen.ico("warn")} <span>${omen.escHtml(sourceLabel)} uses <b>${omen.escHtml(mm.targetAsc)}</b> (your imported character is currently <b>${omen.escHtml(mm.charAsc)}</b> — respec Ascendancy at the Trial altar).</span></div>`;
+      };
+
       const renderAttrSwapBlockHtml = () => {
         if (!attrMismatches.length) return "";
         return `<div style="margin-top:6px;font-size:11px;color:#fde0a8;"><b>Attribute Travel Swaps (${attrMismatches.length}):</b></div>
@@ -2312,6 +2320,7 @@
           </div>
           <div class="step-title">${omen.escHtml(tTitle)}</div>
           ${renderTreeStageRowHtml()}
+          ${renderAscMismatchNoticeHtml("Target", omen.targetBuildState && omen.targetBuildState.ascendClassName)}
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 2px;">
             <span class="pill pill-amber pill-xs num">${td.matched.length} Matched</span>
             <span class="pill ${td.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${td.refunds.length} Refund</span>
@@ -2767,6 +2776,7 @@
           </div>
           <div class="step-title">${curStep && curStep.dir ? `<span class="dir-tag">${omen.escHtml(curStep.dir)}</span>` : ""}${omen.escHtml(allComplete ? `${guideNameShort} Complete` : (curStep ? curStep.title : guideNameShort))}</div>
           ${renderTreeStageRowHtml()}
+          ${renderAscMismatchNoticeHtml("Guide", omen.getActiveGuideAscName())}
           <div style="display:flex;gap:5px;flex-wrap:wrap;margin:5px 0 3px;">
             <span class="pill pill-amber pill-xs num">${guideDiffNow.matched.length} Matched</span>
             <span class="pill ${guideDiffNow.refunds.length ? "pill-red" : "pill-green"} pill-xs num">${guideDiffNow.refunds.length} Refund</span>
@@ -2808,6 +2818,7 @@
           </div>
           <div class="step-title"><span class="dir-tag">${omen.escHtml(curStep.dir)}</span>${omen.escHtml(curStep.title)}</div>
           ${renderTreeStageRowHtml()}
+          ${renderAscMismatchNoticeHtml("Guide", omen.getActiveGuideAscName())}
           ${renderGuidedNextHeroBtnHtml(frameCtxForDir && frameCtxForDir.guided)}
           <div class="step-benefit">${omen.escHtml(curStep.benefit)}</div>
           <div class="step-hint">${omen.escHtml(curStep.hint)}</div>
