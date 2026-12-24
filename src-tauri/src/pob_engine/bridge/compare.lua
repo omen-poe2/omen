@@ -527,6 +527,22 @@ local function find_skill_for_weapon_set(b, ws, bossIdx)
     return nil
 end
 
+local function is_shield_type(t, base)
+    if t == "Shield" or t == "Buckler" or t == "Tower Shield" or t == "Crest Shield" or t == "Targe" then
+        return true
+    end
+    if type(base) == "table" and type(base.tags) == "table" and base.tags.shield == true then
+        return true
+    end
+    return false
+end
+
+local function is_shield_item(it)
+    if type(it) ~= "table" then return false end
+    local t = it.type or (it.base and it.base.type)
+    return is_shield_type(t, it.base)
+end
+
 local function get_valid_candidate_slots(b, item, explicitSlot)
     local clearWs = get_skill_group_weapon_set(b, ARC_BRIDGE.state.clearSkillIndex or b.mainSocketGroup or 1)
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
@@ -548,7 +564,7 @@ local function get_valid_candidate_slots(b, item, explicitSlot)
             local w1Name = slotName:gsub("^Weapon 2", "Weapon 1")
             local w1Slot = b.itemsTab.slots[w1Name]
             local w1Item = w1Slot and w1Slot.selItemId and b.itemsTab.items[w1Slot.selItemId]
-            if w1Item and w1Item.base and w1Item.base.type == "Staff" and w1Item.base.subType == "Warstaff" then
+            if w1Item and w1Item.base and (w1Item.base.type == "Quarterstaff" or (w1Item.base.type == "Staff" and w1Item.base.subType == "Warstaff")) then
                 return false
             end
         end
@@ -613,14 +629,14 @@ local function get_valid_candidate_slots(b, item, explicitSlot)
         for _, ij in ipairs(itemJewels) do
             probeOrder[#probeOrder + 1] = ij
         end
-    elseif item.type == "Shield" or item.type == "Focus" or item.type == "Quiver" or item.type == "Buckler" then
+    elseif is_shield_item(item) or item.type == "Focus" or item.type == "Quiver" then
         probeOrder = { weapon_slot_for_set("Weapon 2", clearWs) }
         for ws = 1, wepSetCount do
             if ws ~= clearWs and has_active_weapon_set(b, ws) and find_skill_for_weapon_set(b, ws, bossIdx) ~= nil then
                 probeOrder[#probeOrder + 1] = weapon_slot_for_set("Weapon 2", ws)
             end
         end
-    elseif item.base and (item.base.weapon or item.type == "Wand" or item.type == "Sceptre" or item.type == "Staff" or item.type == "Talisman" or item.type == "Trap") then
+    elseif item.base and (item.base.weapon or item.type == "Wand" or item.type == "Sceptre" or item.type == "Staff" or item.type == "Quarterstaff" or item.type == "Talisman" or item.type == "Trap") then
         probeOrder = { weapon_slot_for_set("Weapon 1", clearWs), weapon_slot_for_set("Weapon 2", clearWs) }
         for ws = 1, wepSetCount do
             if ws ~= clearWs and has_active_weapon_set(b, ws) and find_skill_for_weapon_set(b, ws, bossIdx) ~= nil then
@@ -711,6 +727,7 @@ local function check_weapon1_offhand_compat(b, item, slotName, swapEnv)
     local isTwoHand = (repType ~= "Sceptre") and (
         (repBase.tags and repBase.tags.twohand == true)
         or repType == "Staff"
+        or repType == "Quarterstaff"
         or repType == "Talisman"
         or repType == "Trap"
         or repType == "Crossbow"
@@ -723,20 +740,21 @@ local function check_weapon1_offhand_compat(b, item, slotName, swapEnv)
     local instrumentsOfPower = modDB and modDB:Flag(nil, "InstrumentsOfPower") or false
     local lordOfTheWilds = modDB and modDB:Flag(nil, "LordOfTheWilds") or false
     local arcaneArchery = modDB and modDB:Flag(nil, "ArcaneArchery") or false
+    local offIsShield = is_shield_type(offType, offBase)
 
     local allowOffHand = false
     if isTwoHand then
         local allowLordOfTheWilds = lordOfTheWilds and repType == "Talisman" and offType == "Sceptre" and w2Item.rarity ~= "UNIQUE" and w2Item.rarity ~= "RELIC"
         local allowInstrumentsOfPower = instrumentsOfPower and repType == "Staff" and repBase.subType ~= "Warstaff" and offType == "Focus"
         local allowGiantsBlood = giantsBlood and offType ~= "Quiver" and (repType == "Two Hand Sword" or repType == "Two Hand Axe" or repType == "Two Hand Mace")
-            and (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre"
+            and (offIsShield or offType == "Focus" or offType == "Sceptre"
                 or (offBase.tags and offBase.tags.one_hand_weapon and offType ~= "Spear")
                 or (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))
         local allowArcaneArchery = arcaneArchery and repType == "Bow" and offType == "Wand"
         local allowQuiver = (repType == "Bow" and offType == "Quiver")
         allowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery
     else
-        allowOffHand = (offType == "Shield" or offType == "Buckler" or offType == "Focus" or offType == "Sceptre")
+        allowOffHand = (offIsShield or offType == "Focus" or offType == "Sceptre")
             or (offBase.tags and offBase.tags.one_hand_weapon and repType ~= "Wand" and repType ~= "Sceptre" and offType ~= "Spear")
             or (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= "Wand" and repType ~= "Sceptre")
     end
@@ -1401,14 +1419,14 @@ local function max_natural_sockets(b, item)
         return safe_u32(item.itemSocketCount)
     end
     local t = item.type or ""
-    if t == "Body Armour" or t == "Staff" then return 2 end
+    if t == "Body Armour" or t == "Staff" or t == "Quarterstaff" then return 2 end
     if item.base.tags and item.base.tags.twohand then return 2 end
     if item.base.weapon then
         local wInfo = b.data and b.data.weaponTypeInfo and b.data.weaponTypeInfo[t]
         if wInfo and not wInfo.oneHand then return 2 end
         return 1
     end
-    if t == "Helmet" or t == "Gloves" or t == "Boots" or t == "Shield" or t == "Focus" or t == "Wand" or t == "Sceptre" then
+    if t == "Helmet" or t == "Gloves" or t == "Boots" or is_shield_type(t, item.base) or t == "Focus" or t == "Wand" or t == "Sceptre" then
         return 1
     end
     return 0
@@ -1856,7 +1874,7 @@ local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bo
 
     local itemType = item.type or (item.base and item.base.type) or ""
     local moveSpeedDeltaPct = round_n((newMetrics.moveSpeedPct or 0) - (effBaseMetrics.moveSpeedPct or 0), 1)
-    flags.isDefensiveOffhand = (itemType == "Shield" or itemType == "Buckler" or itemType == "Focus" or itemType == "Sceptre")
+    flags.isDefensiveOffhand = (is_shield_type(itemType, item.base) or itemType == "Focus" or itemType == "Sceptre")
     flags.isBoots = (slotName == "Boots")
     flags.moveSpeedDeltaPct = moveSpeedDeltaPct
     flags.effEhpFallbackPct = effEhpFallbackPct
@@ -3508,3 +3526,5 @@ B.list_applicable_runes = list_applicable_runes
 B.run_calc_with_env = run_calc_with_env
 B.compute_effective_ehp_delta = compute_effective_ehp_delta
 B.check_item_limit_blocker = check_item_limit_blocker
+B.is_shield_type = is_shield_type
+B.is_shield_item = is_shield_item

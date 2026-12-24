@@ -3699,7 +3699,7 @@
       // Respect Giant's Blood (pobSheet.weapon2Locked === false unlocks offhand even with 2H mace/sword/axe)
       const pobAllowsOffhand = !!(ctx.pobSheet && ctx.pobSheet.weapon2Locked === false);
       const w1LocallyLocksOffhand = !!(curW1 && isTwoHandClass(curW1.itemClass) && !pobAllowsOffhand);
-      const w2HasDedicatedOffhand = !!(curW2 && /shield|buckler|focus|foci|quiver/i.test(curW2.itemClass || ""));
+      const w2HasDedicatedOffhand = !!(curW2 && /shield|buckler|targe|focus|foci|quiver/i.test(curW2.itemClass || ""));
       if (t === "Weapon" && pobAllowsOffhand && /two hand (mace|sword|axe)/i.test(icLow)) {
         if (w2HasDedicatedOffhand) return "Weapon";
         return pickMultiSlot(["Weapon", "Weapon2"], item, sessionSeqMap);

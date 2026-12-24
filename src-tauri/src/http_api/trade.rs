@@ -1204,10 +1204,11 @@ pub(super) fn normalize_market_slot(raw: Option<&str>) -> Result<String, String>
     let lo = s.to_ascii_lowercase();
     let normalized = match lo.as_str() {
         "weapon 1" | "weapon1" | "weapon" | "mainhand" | "crossbow" | "bow" | "staff" | "wand"
-        | "quarterstaff" | "warstaff" | "spear" | "mace" | "sword" | "axe" | "flail" | "dagger"
-        | "claw" | "talisman" | "trap" => "Weapon 1",
-        "weapon 2" | "weapon2" | "offhand" | "shield" | "quiver" | "focus" | "sceptre"
-        | "buckler" => "Weapon 2",
+        | "quarterstaff" | "quarterstaves" | "warstaff" | "spear" | "mace" | "sword" | "axe"
+        | "flail" | "dagger" | "claw" | "talisman" | "trap" => "Weapon 1",
+        "weapon 2" | "weapon2" | "offhand" | "shield" | "shields" | "tower shield"
+        | "tower shields" | "crest shield" | "crest shields" | "targe" | "targes" | "quiver"
+        | "quivers" | "focus" | "foci" | "sceptre" | "buckler" | "bucklers" => "Weapon 2",
         "weapon 1 swap" | "weapon1swap" | "weapon swap" | "weapon swap 1" | "swap 1"
         | "mainhand swap" => "Weapon 1 Swap",
         "weapon 2 swap" | "weapon2swap" | "weapon swap 2" | "swap 2" | "offhand swap" => {
@@ -2248,4 +2249,21 @@ pub async fn fetch_active_poe2_league(client: &reqwest::Client) -> Option<String
         return Some(id.to_string());
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v860_normalize_market_slot_singular_shield_and_quarterstaff_aliases() {
+        assert_eq!(normalize_market_slot(Some("Tower Shield")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Tower Shields")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Crest Shield")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Crest Shields")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Targe")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Targes")).unwrap(), "Weapon 2");
+        assert_eq!(normalize_market_slot(Some("Quarterstaff")).unwrap(), "Weapon 1");
+        assert_eq!(normalize_market_slot(Some("Quarterstaves")).unwrap(), "Weapon 1");
+    }
 }

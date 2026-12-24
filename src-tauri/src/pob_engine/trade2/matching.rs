@@ -40,6 +40,9 @@ pub(super) fn should_prefer_local(parsed: &PobParsedItemInfo, mod_line: &str) ->
         // Local Block Chance applies ONLY to Shields & Bucklers (never Body/Boots/Helmet/Gloves/Focus/Amulet!)
         if lo.contains("block chance") {
             return parsed.item_type.eq_ignore_ascii_case("Shield")
+                || parsed.item_type.eq_ignore_ascii_case("Tower Shield")
+                || parsed.item_type.eq_ignore_ascii_case("Crest Shield")
+                || parsed.item_type.eq_ignore_ascii_case("Targe")
                 || parsed.item_type.eq_ignore_ascii_case("Buckler");
         }
         if lo.contains("runic ward") {
@@ -885,6 +888,9 @@ pub fn build_equipment_filter_defaults(parsed: &PobParsedItemInfo) -> Vec<Trade2
                 | "Focus"
                 | "Foci"
                 | "Shield"
+                | "Tower Shield"
+                | "Crest Shield"
+                | "Targe"
                 | "Buckler"
                 | "Sceptre"
                 | "Spear"

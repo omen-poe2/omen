@@ -348,6 +348,9 @@ pub fn parse_shopper_prompt(
             (r"(?i)\b(?:focus|foci)\b", "Weapon 2", Some("Focus"), Some("armour.focus")),
             (r"(?i)\b(?:quivers?)\b", "Weapon 2", Some("Quiver"), Some("armour.quiver")),
             (r"(?i)\b(?:bucklers?)\b", "Weapon 2", Some("Buckler"), Some("armour.buckler")),
+            (r"(?i)\b(?:tower\s+shields?)\b", "Weapon 2", Some("Tower Shield"), Some("armour.shield")),
+            (r"(?i)\b(?:crest\s+shields?)\b", "Weapon 2", Some("Crest Shield"), Some("armour.shield")),
+            (r"(?i)\b(?:targes?)\b", "Weapon 2", Some("Targe"), Some("armour.shield")),
             (r"(?i)\b(?:shields?)\b", "Weapon 2", Some("Shield"), Some("armour.shield")),
             (r"(?i)\b(?:bows?)\b", "Weapon 1", Some("Bow"), Some("weapon.bow")),
             (r"(?i)\b(?:spears?)\b", "Weapon 1", Some("Spear"), Some("weapon.spear")),
@@ -772,6 +775,15 @@ pub fn parse_shopper_prompt(
             "explicit.stat_774059442"
         };
         push_mod!(sid, "Runic Ward", num, None, "runic ward");
+    }
+    if let Some(m) = Regex::new(r"(?i)\bblock(?:\s+chance)?\b").unwrap().find(&lo) {
+        let num = shopper_extract_nearby_num(&lo, m.start(), m.end());
+        let sid = if eff_cat == "armour.shield" || eff_cat == "armour.buckler" {
+            "explicit.stat_2481353198"
+        } else {
+            "explicit.stat_4147897060"
+        };
+        push_mod!(sid, "% Block Chance", num, None, "block");
     }
     if let Some(m) = Regex::new(r"(?i)\b(?:mana\s+leech|leech\s+mana)\b").unwrap().find(&lo) {
         let num = shopper_extract_nearby_num(&lo, m.start(), m.end());

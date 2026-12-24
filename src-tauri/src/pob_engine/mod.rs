@@ -246,7 +246,44 @@ pub fn is_user_override_bundle(dir: &Path) -> bool {
     dir == user_dir || dir == legacy_dir
 }
 
-/// Resolves the active `pob2-runtime/bundle` directory (env -> Omen user override -> legacy ARC Overdrive user override -> shipped bundled fallback).
+/// Reads the best RFC3339 freshness timestamp (`upstream.commitDate`, falling back to `syncedAtUtc`)
+/// from a PoB2 bundle's `manifest.json` as Unix epoch seconds.
+fn read_bundle_freshness_ts(dir: &Path) -> Option<i64> {
+    let raw = std::fs::read_to_string(dir.join("manifest.json")).ok()?;
+    let val: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let ts_str = val
+        .get("upstream")
+        .and_then(|u| u.get("commitDate"))
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| {
+            val.get("syncedAtUtc")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+        })?;
+    chrono::DateTime::parse_from_rfc3339(ts_str.trim())
+        .ok()
+        .map(|dt| dt.timestamp())
+}
+
+/// Returns `true` if a writable user-override bundle should take precedence over the shipped bundle.
+/// If a newly installed Omen release ships a strictly newer PoB2 bundle (`upstream.commitDate` > user override),
+/// prefer the newer shipped bundle so users are never stuck on a stale pre-patch runtime after upgrading Omen.
+fn user_bundle_is_newer_or_equal(user_dir: &Path, bundled_dir: Option<&Path>) -> bool {
+    let Some(b_dir) = bundled_dir else {
+        return true;
+    };
+    match (
+        read_bundle_freshness_ts(user_dir),
+        read_bundle_freshness_ts(b_dir),
+    ) {
+        (Some(u_ts), Some(b_ts)) => u_ts >= b_ts,
+        (None, Some(_)) => false,
+        _ => true,
+    }
+}
+
+/// Resolves the active `pob2-runtime/bundle` directory (env -> newer user override -> shipped bundled fallback).
 pub fn resolve_pob2_bundle_dir() -> Option<PathBuf> {
     if let Ok(env_dir) = std::env::var("ARC_POB2_BUNDLE") {
         let p = PathBuf::from(env_dir);
@@ -254,9 +291,11 @@ pub fn resolve_pob2_bundle_dir() -> Option<PathBuf> {
             return Some(p);
         }
     }
+    let bundled_dir = resolve_bundled_pob2_dir();
     let user_dir = resolve_user_pob2_bundle_dir();
     if user_dir.join("src").join("HeadlessWrapper.lua").is_file()
         && user_dir.join("trade2_stats.json").is_file()
+        && user_bundle_is_newer_or_equal(&user_dir, bundled_dir.as_deref())
     {
         let _ = updater::ensure_calc_setup_patched_on_disk(&user_dir);
         return Some(user_dir);
@@ -264,11 +303,12 @@ pub fn resolve_pob2_bundle_dir() -> Option<PathBuf> {
     let legacy_dir = resolve_legacy_user_pob2_bundle_dir();
     if legacy_dir.join("src").join("HeadlessWrapper.lua").is_file()
         && legacy_dir.join("trade2_stats.json").is_file()
+        && user_bundle_is_newer_or_equal(&legacy_dir, bundled_dir.as_deref())
     {
         let _ = updater::ensure_calc_setup_patched_on_disk(&legacy_dir);
         return Some(legacy_dir);
     }
-    resolve_bundled_pob2_dir()
+    bundled_dir
 }
 
 /// Resolves an isolated writable user directory for PoB2 settings/cache (never inside `bundle_dir`).
@@ -1623,5 +1663,52 @@ Adds 18 to 34 Physical Damage
 
         // P2: preview_craft_mod succeeds cleanly with EssenceDisplayAttributes1
         assert_eq!(res["prevOk"], json!(true));
+    }
+
+    #[test]
+    fn v860_newer_shipped_bundle_beats_stale_user_override() {
+        let base = std::env::temp_dir().join(format!(
+            "omen-v860-bundle-freshness-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&base);
+        let old_user = base.join("user_old");
+        let new_user = base.join("user_new");
+        let shipped = base.join("shipped");
+        std::fs::create_dir_all(&old_user).unwrap();
+        std::fs::create_dir_all(&new_user).unwrap();
+        std::fs::create_dir_all(&shipped).unwrap();
+
+        std::fs::write(
+            old_user.join("manifest.json"),
+            r#"{"upstream":{"commitDate":"2026-12-19T23:35:19-06:00"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            shipped.join("manifest.json"),
+            r#"{"upstream":{"commitDate":"2026-12-24T07:34:34-06:00"}}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            new_user.join("manifest.json"),
+            r#"{"upstream":{"commitDate":"2026-12-26T12:00:00Z"}}"#,
+        )
+        .unwrap();
+
+        assert!(
+            !user_bundle_is_newer_or_equal(&old_user, Some(&shipped)),
+            "Stale Dec 19 user override must NOT shadow newer Dec 24 shipped 1.0.1 bundle"
+        );
+        assert!(
+            user_bundle_is_newer_or_equal(&new_user, Some(&shipped)),
+            "Newer Dec 26 in-app PoB2 update MUST beat Dec 24 shipped bundle"
+        );
+        assert!(
+            user_bundle_is_newer_or_equal(&shipped, Some(&shipped)),
+            "Equal commit timestamp keeps user override active"
+        );
+        assert!(user_bundle_is_newer_or_equal(&old_user, None));
+
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

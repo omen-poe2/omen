@@ -1297,12 +1297,13 @@ pub fn detect_equippable_slot_class(raw: &str) -> Option<&'static str> {
     }
 
     match ic.as_str() {
-        "crossbows" | "bows" | "staves" | "quarterstaves" | "warstaves" | "wands" | "sceptres"
-        | "one hand swords" | "two hand swords" | "one hand maces" | "two hand maces"
-        | "one hand axes" | "two hand axes" | "daggers" | "claws" | "spears" | "flails"
-        | "talismans" | "traps" => Some("Weapon"),
-        "shields" | "crest shields" | "tower shields" | "targes" | "bucklers" | "foci"
-        | "focus" | "quivers" => Some("Weapon2"),
+        "crossbows" | "bows" | "staves" | "quarterstaves" | "quarterstaff" | "warstaves"
+        | "wands" | "sceptres" | "one hand swords" | "two hand swords" | "one hand maces"
+        | "two hand maces" | "one hand axes" | "two hand axes" | "daggers" | "claws" | "spears"
+        | "flails" | "talismans" | "traps" => Some("Weapon"),
+        "shield" | "shields" | "crest shield" | "crest shields" | "tower shield"
+        | "tower shields" | "targe" | "targes" | "buckler" | "bucklers" | "foci" | "focus"
+        | "quivers" => Some("Weapon2"),
         "helmets" => Some("Helm"),
         "body armours" => Some("BodyArmour"),
         "gloves" => Some("Gloves"),
@@ -1352,9 +1353,9 @@ pub fn canonical_equip_slot_key(slot_or_class: &str) -> Option<String> {
         | "two hand swords" | "one hand maces" | "two hand maces" | "one hand axes"
         | "two hand axes" | "daggers" | "claws" | "spears" | "flails" | "talismans"
         | "talisman" | "traps" | "trap" => "Weapon",
-        "weapon2" | "weapon 2" | "offhand" | "shield" | "shields" | "crest shields"
-        | "tower shields" | "targes" | "buckler" | "bucklers" | "focus" | "foci" | "quiver"
-        | "quivers" => "Weapon2",
+        "weapon2" | "weapon 2" | "offhand" | "shield" | "shields" | "crest shield"
+        | "crest shields" | "tower shield" | "tower shields" | "targe" | "targes" | "buckler"
+        | "bucklers" | "focus" | "foci" | "quiver" | "quivers" => "Weapon2",
         "helm" | "helmet" | "helmets" | "head" => "Helm",
         "bodyarmour" | "body armour" | "body armours" | "body" | "chest" => "BodyArmour",
         "gloves" | "hands" => "Gloves",
@@ -2294,4 +2295,38 @@ pub(super) async fn api_gem_advice(
         "support": support,
         "bossTip": boss_tip
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn v860_singular_shield_and_quarterstaff_slot_aliases() {
+        assert_eq!(canonical_equip_slot_key("Crest Shield").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Crest Shields").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Tower Shield").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Tower Shields").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Targe").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Targes").as_deref(), Some("Weapon2"));
+        assert_eq!(canonical_equip_slot_key("Quarterstaff").as_deref(), Some("Weapon"));
+        assert_eq!(canonical_equip_slot_key("Quarterstaves").as_deref(), Some("Weapon"));
+
+        assert_eq!(
+            detect_equippable_slot_class("Item Class: Tower Shield\nRarity: Rare\nIron Bulwark\nBraced Tower Shield"),
+            Some("Weapon2")
+        );
+        assert_eq!(
+            detect_equippable_slot_class("Item Class: Crest Shield\nRarity: Rare\nAegis Ward\nSigil Crest Shield"),
+            Some("Weapon2")
+        );
+        assert_eq!(
+            detect_equippable_slot_class("Item Class: Targe\nRarity: Rare\nDusk Guard\nPelted Targe"),
+            Some("Weapon2")
+        );
+        assert_eq!(
+            detect_equippable_slot_class("Item Class: Quarterstaff\nRarity: Rare\nStorm Spire\nGothic Quarterstaff"),
+            Some("Weapon")
+        );
+    }
 }

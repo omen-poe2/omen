@@ -1,21 +1,23 @@
 {
   "schemaVersion": 1,
-  "syncedAtUtc": "2026-12-20T05:56:07.548456+00:00",
+  "syncedAtUtc": "2026-12-24T14:01:40.795671+00:00",
   "upstream": {
     "repo": "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git",
     "branch": "dev",
-    "commit": "2dbd9de53bd0c8793fb01e2d551cd8df3fc88aa2",
-    "commitDate": "2026-12-19T23:35:19-06:00",
-    "subject": "Fix dropped item sets always going to the end of the shared item set list (#2899)"
+    "commit": "4db025ba83bfc87bd0131abea829167d77731e96",
+    "commitDate": "2026-12-24T07:34:34-06:00",
+    "subject": "Reduce peak RAM usage when calculating path power (#3071)"
   },
   "bundle": {
-    "luaFileCount": 1285,
-    "luaTotalBytes": 45562483,
-    "luaTotalMB": 43.45,
+    "luaFileCount": 1296,
+    "luaTotalBytes": 46421720,
+    "luaTotalMB": 44.27,
     "normalizedCompoundOpFiles": {
+      "src/Modules/BreakdownGraph.lua": 17,
       "src/Modules/BuildExportPoE2.lua": 7,
+      "src/Modules/CalcDefence.lua": 2,
       "src/Modules/CalcOffence.lua": 5,
-      "src/Modules/CalcSetup.lua": 1,
+      "src/Modules/CalcSetup.lua": 2,
       "src/Modules/CalcTriggers.lua": 2,
       "src/Modules/ItemTools.lua": 1,
       "src/Modules/Main.lua": 1,
@@ -28,19 +30,20 @@
       "src/Classes/PassiveTreeView.lua": 3,
       "src/Classes/Tooltip.lua": 6
     },
+    "nodeNameEntries": 5459,
     "tradeStatGroups": 10,
-    "tradeStatEntries": 9497,
+    "tradeStatEntries": 9615,
     "tradeItemGroups": 10,
-    "tradeItemEntries": 4381
+    "tradeItemEntries": 4445
   },
   "coreSha256": {
     "src/HeadlessWrapper.lua": "a784dbb84753bf69",
-    "src/Modules/CalcOffence.lua": "cecdfec9edfa8fec",
-    "src/Modules/CalcDefence.lua": "8389ae1060b74df2",
-    "src/Modules/ModParser.lua": "ccada3e2dd98ac17",
-    "src/Classes/TradeQueryGenerator.lua": "245bf3717929e01a",
-    "src/Data/Misc.lua": "4fa6b9abdf3b982d",
-    "src/TreeData/1_0/tree.lua": "d475220d4f8d6cd3",
-    "trade2_stats.json": "ad9f958009b8d76a"
+    "src/Modules/CalcOffence.lua": "f7027de34bd789c7",
+    "src/Modules/CalcDefence.lua": "3fa6079d8a589e1b",
+    "src/Modules/ModParser.lua": "95885e91fe60407e",
+    "src/Classes/TradeQueryGenerator.lua": "5e2fea9847b0b15a",
+    "src/Data/Misc.lua": "f823aa6deda1f698",
+    "src/TreeData/1_0/tree.lua": "fc5d4845976460b1",
+    "trade2_stats.json": "d6d2c9da705de4a7"
   }
 }

@@ -28,6 +28,12 @@ local collect_equipped_augment_limits = B.collect_equipped_augment_limits
 local list_applicable_runes = B.list_applicable_runes
 local compute_effective_ehp_delta = B.compute_effective_ehp_delta
 local check_item_limit_blocker = B.check_item_limit_blocker
+local is_shield_type = B.is_shield_type or function(t, base)
+    if t == "Shield" or t == "Buckler" or t == "Tower Shield" or t == "Crest Shield" or t == "Targe" then
+        return true
+    end
+    return type(base) == "table" and type(base.tags) == "table" and base.tags.shield == true
+end
 
 local function safe_dps_pct_delta(baseDps, newDps)
     if safe_num(baseDps, 0) <= 0.001 then
@@ -90,6 +96,9 @@ local CATEGORY_DEFAULT_BASE = {
     ["Talisman"] = "Changeling Talisman",
     ["Trap"] = "Basket Trap",
     ["Shield"] = "Splintered Tower Shield",
+    ["TowerShield"] = "Splintered Tower Shield",
+    ["CrestShield"] = "Blazon Crest Shield",
+    ["Targe"] = "Hardwood Targe",
     ["Focus"] = "Twig Focus",
     ["Quiver"] = "Broadhead Quiver",
     ["Buckler"] = "Leather Buckler",
@@ -111,7 +120,7 @@ local CATEGORY_BASELIST_KEY = {
     ["Belt"] = "Belt",
     ["Crossbow"] = "Crossbow",
     ["Bow"] = "Bow",
-    ["Quarterstaff"] = "Staff: Warstaff",
+    ["Quarterstaff"] = "Quarterstaff",
     ["Staff"] = "Staff",
     ["Wand"] = "Wand",
     ["Sceptre"] = "Sceptre",
@@ -127,16 +136,28 @@ local CATEGORY_BASELIST_KEY = {
     ["Claw"] = "Claw",
     ["Talisman"] = "Talisman",
     ["Trap"] = "Trap",
-    ["Shield"] = "Shield: Armour",
+    ["Shield"] = "Tower Shield: Armour",
+    ["TowerShield"] = "Tower Shield: Armour",
+    ["CrestShield"] = "Crest Shield: Armour/Energy Shield",
+    ["Targe"] = "Targe: Armour/Evasion",
     ["Focus"] = "Focus",
     ["Quiver"] = "Quiver",
-    ["Buckler"] = "Shield: Evasion",
+    ["Buckler"] = "Buckler: Evasion",
     ["Jewel"] = "Jewel",
     ["Charm"] = "Charm",
     ["LifeFlask"] = "Flask: Life",
     ["ManaFlask"] = "Flask: Mana",
     ["1HWeapon"] = "One Hand Mace",
     ["2HWeapon"] = "Crossbow",
+}
+
+local CATEGORY_BASELIST_LEGACY_KEY = {
+    ["Quarterstaff"] = "Staff: Warstaff",
+    ["Shield"] = "Shield: Armour",
+    ["TowerShield"] = "Shield: Armour",
+    ["CrestShield"] = "Shield: Armour/Energy Shield",
+    ["Targe"] = "Shield: Armour/Evasion",
+    ["Buckler"] = "Shield: Evasion",
 }
 
 local ARMOUR_DEFENCE_BASES = {
@@ -243,7 +264,8 @@ local function infer_default_weapon1_category(b)
             local only = wtList[1]
             if only == "Crossbow" then return "Crossbow", "weapon.crossbow"
             elseif only == "Bow" then return "Bow", "weapon.bow"
-            elseif only == "Staff" or only == "Warstaff" then return "Quarterstaff", "weapon.warstaff"
+            elseif only == "Quarterstaff" or only == "Warstaff" then return "Quarterstaff", "weapon.warstaff"
+            elseif only == "Staff" then return "Staff", "weapon.staff"
             elseif only == "Spear" then return "Spear", "weapon.spear"
             elseif only == "Talisman" then return "Talisman", "weapon.talisman"
             elseif only == "Trap" then return "Trap", "weapon.trap"
@@ -303,7 +325,10 @@ local function resolve_blank_base(b, category, curItem)
     -- Dynamic fallback from PoB2's itemBaseLists so no category can ever fail
     if b.data and b.data.itemBaseLists then
         local listKey = CATEGORY_BASELIST_KEY[category] or category
-        local list = b.data.itemBaseLists[listKey] or b.data.itemBaseLists[category]
+        local legacyKey = CATEGORY_BASELIST_LEGACY_KEY[category]
+        local list = b.data.itemBaseLists[listKey]
+            or (legacyKey and b.data.itemBaseLists[legacyKey])
+            or b.data.itemBaseLists[category]
         if list and list[1] and list[1].name then
             return list[1].name
         end
@@ -354,27 +379,36 @@ local CATEGORY_TO_BASE_TYPES = {
         ["Claw"] = true, ["Dagger"] = true, ["Spear"] = true, ["Flail"] = true,
     },
     ["2HWeapon"] = {
-        ["Staff"] = true, ["Bow"] = true, ["Crossbow"] = true,
+        ["Staff"] = true, ["Quarterstaff"] = true, ["Bow"] = true, ["Crossbow"] = true,
         ["Two Hand Axe"] = true, ["Two Hand Sword"] = true,
         ["Two Hand Mace"] = true, ["Talisman"] = true, ["Trap"] = true,
     },
+    ["Shield"] = {
+        ["Shield"] = true, ["Tower Shield"] = true, ["Crest Shield"] = true,
+        ["Targe"] = true, ["Buckler"] = true,
+    },
+    ["TowerShield"] = { ["Tower Shield"] = true },
+    ["CrestShield"] = { ["Crest Shield"] = true },
+    ["Targe"] = { ["Targe"] = true },
+    ["Buckler"] = { ["Buckler"] = true },
 }
 
--- PoE 2 1.0 ModItem.lua live weightVal > 0 cross-check per equipment category (v7.0.8):
--- Prevents dead legacy weight=0 mods (e.g. % increased Spell Damage on Wand/Staff/Focus, flat ES on Ring)
--- and non-natural Bloodmarked/Desecrated/GenesisTree mods from stealing Trade 2 query slots.
-local function get_natural_explicit_hashes(b, category)
-    ARC_BRIDGE.state.naturalModHashesCache = ARC_BRIDGE.state.naturalModHashesCache or {}
-    local cached = ARC_BRIDGE.state.naturalModHashesCache[category]
-    if cached then
-        return cached.hashes, cached.count
+local function normalize_trade_api_category(category, tradeApiCat)
+    if category == "TowerShield" or category == "CrestShield" or category == "Targe" or category == "Shield" then
+        return "armour.shield"
+    elseif category == "Buckler" then
+        return "armour.buckler"
+    elseif category == "Quarterstaff" then
+        return "weapon.warstaff"
     end
+    return tradeApiCat
+end
 
-    local hashes = {}
-    local count = 0
+local function collect_category_mod_info(b, category)
     local itemBases = b and b.data and b.data.itemBases
     local itemModsRoot = b and b.data and b.data.itemMods
     local itemMods = nil
+    local isItemModPool = false
     if type(itemModsRoot) == "table" then
         if category == "Jewel" or category == "BaseJewel" or category == "RadiusJewel" or category == "AnyJewel" then
             itemMods = itemModsRoot.Jewel
@@ -384,26 +418,37 @@ local function get_natural_explicit_hashes(b, category)
             itemMods = itemModsRoot.Charm
         else
             itemMods = itemModsRoot.Item
+            isItemModPool = true
         end
     end
     if type(itemBases) ~= "table" or type(itemMods) ~= "table" then
-        ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = 0 }
-        return hashes, 0
+        return nil, {}, false
     end
 
-    -- Collect deduplicated natural tag sets across all non-hidden bases in this category
+    -- Collect deduplicated natural tag sets across all non-hidden, non-Demigod bases in this category
     local tagSets = {}
     local seenSigs = {}
     local multiMap = CATEGORY_TO_BASE_TYPES[category]
-    for _, base in pairs(itemBases) do
-        if type(base) == "table" and not base.hidden and type(base.tags) == "table" then
+    for baseId, base in pairs(itemBases) do
+        if type(base) == "table" and not base.hidden
+            and not (type(baseId) == "string" and baseId:find("Demigod", 1, true))
+            and type(base.tags) == "table"
+        then
             local matches = false
             if category == "Quarterstaff" then
-                matches = (base.type == "Staff" and base.subType == "Warstaff")
+                matches = (base.type == "Quarterstaff" or (base.type == "Staff" and base.subType == "Warstaff"))
             elseif category == "Staff" then
                 matches = (base.type == "Staff" and base.subType ~= "Warstaff")
             elseif category == "Buckler" then
-                matches = (base.type == "Shield" and (base.subType == "Evasion" or base.tags.buckler == true))
+                matches = (base.type == "Buckler" or (base.type == "Shield" and (base.subType == "Evasion" or base.tags.buckler == true)))
+            elseif category == "TowerShield" then
+                matches = (base.type == "Tower Shield" or (base.type == "Shield" and (base.subType == "Armour" or base.tags.str_shield == true)))
+            elseif category == "CrestShield" then
+                matches = (base.type == "Crest Shield" or (base.type == "Shield" and (base.subType == "Armour/Energy Shield" or base.tags.str_int_shield == true)))
+            elseif category == "Targe" then
+                matches = (base.type == "Targe" or (base.type == "Shield" and (base.subType == "Armour/Evasion" or base.tags.str_dex_shield == true)))
+            elseif category == "Shield" then
+                matches = (base.tags.shield == true or base.type == "Shield" or base.type == "Tower Shield" or base.type == "Crest Shield" or base.type == "Targe" or base.type == "Buckler")
             elseif category == "BaseJewel" then
                 matches = (base.type == "Jewel" and not (base.subType and base.subType:match("Radius")) and base.subType ~= "Timeless")
             elseif category == "RadiusJewel" then
@@ -444,34 +489,150 @@ local function get_natural_explicit_hashes(b, category)
             end
         end
     end
+    return itemMods, tagSets, isItemModPool
+end
 
-    if #tagSets > 0 then
+local function mod_can_spawn_for_tagsets(mod, tagSets)
+    for _, tset in ipairs(tagSets) do
+        for i, wkey in ipairs(mod.weightKey) do
+            if tset[wkey] then
+                if (mod.weightVal[i] or 0) > 0 then
+                    return true
+                end
+                break
+            end
+        end
+    end
+    return false
+end
+
+local function extract_mod_line_range(line, hashCount, invertOnNegative, tradeText)
+    if type(line) ~= "string" or line == "" then return nil, nil end
+    local tokens = {}
+    local pos = 1
+    local len = #line
+    while pos <= len do
+        local rs, re, a, b2 = line:find("%((%-?%d+%.?%d*)%-(%-?%d+%.?%d*)%)", pos)
+        local ns, ne, n = line:find("(%-?%d+%.?%d*)", pos)
+        if rs and (not ns or rs <= ns) then
+            local v1, v2 = tonumber(a), tonumber(b2)
+            if v1 and v2 then
+                if v1 > v2 then v1, v2 = v2, v1 end
+                tokens[#tokens + 1] = { v1, v2 }
+            end
+            pos = re + 1
+        elseif ns then
+            local v = tonumber(n)
+            if v then
+                tokens[#tokens + 1] = { v, v }
+            end
+            pos = ne + 1
+        else
+            break
+        end
+    end
+    if #tokens == 0 then return nil, nil end
+    local lo, hi
+    if hashCount == 2 and #tokens >= 2 then
+        lo = (tokens[1][1] + tokens[2][1]) * 0.5
+        hi = (tokens[1][2] + tokens[2][2]) * 0.5
+    else
+        lo = tokens[1][1]
+        hi = tokens[1][2]
+    end
+    if invertOnNegative and type(tradeText) == "string" then
+        local isOpposite = (tradeText:find("increased", 1, true) and line:find("reduced", 1, true))
+            or (tradeText:find("reduced", 1, true) and line:find("increased", 1, true))
+            or (tradeText:find("more", 1, true) and line:find("less", 1, true))
+            or (tradeText:find("less", 1, true) and line:find("more", 1, true))
+            or (tradeText:find("slower", 1, true) and line:find("faster", 1, true))
+            or (tradeText:find("faster", 1, true) and line:find("slower", 1, true))
+        if isOpposite then
+            lo, hi = -hi, -lo
+        end
+    end
+    return lo, hi
+end
+
+local function synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes)
+    local itemMods, tagSets, isItemModPool = collect_category_mod_info(b, natCat)
+    if not isItemModPool or type(itemMods) ~= "table" or #tagSets == 0 then
+        return
+    end
+    local rangesByHash = {}
+    for _, mod in pairs(itemMods) do
+        if type(mod) == "table"
+            and (mod.type == "Prefix" or mod.type == "Suffix")
+            and type(mod.tradeHashes) == "table"
+            and type(mod.weightKey) == "table"
+            and type(mod.weightVal) == "table"
+            and mod_can_spawn_for_tagsets(mod, tagSets)
+        then
+            for h, rawLines in pairs(mod.tradeHashes) do
+                local hs = tostring(h)
+                if not seenHashes[hs] then
+                    local entry = explicitTable[hs]
+                    if entry and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
+                        local _, hashCount = entry.tradeMod.text:gsub("#", "")
+                        if hashCount == 1 or hashCount == 2 then
+                            local lines = (type(rawLines) == "table" and #rawLines > 0) and rawLines or { mod[1] }
+                            for _, ln in ipairs(lines) do
+                                local lo, hi = extract_mod_line_range(ln, hashCount, entry.invertOnNegative, entry.tradeMod.text)
+                                if lo ~= nil and hi ~= nil then
+                                    local r = rangesByHash[hs]
+                                    if not r then
+                                        rangesByHash[hs] = { min = lo, max = hi }
+                                    else
+                                        if lo < r.min then r.min = lo end
+                                        if hi > r.max then r.max = hi end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for hs, r in pairs(rangesByHash) do
+        if r.max ~= 0 or r.min ~= 0 then
+            local effRange = r
+            if category == "Focus" and hs == "124131830" and effRange.max > 1 then
+                effRange = { min = math.min(effRange.min, 1), max = 1 }
+            end
+            outList[#outList + 1] = { entry = explicitTable[hs], range = effRange }
+            seenHashes[hs] = true
+        end
+    end
+end
+
+-- PoE 2 1.0 ModItem.lua live weightVal > 0 cross-check per equipment category (v7.0.8):
+-- Prevents dead legacy weight=0 mods (e.g. % increased Spell Damage on Wand/Staff/Focus, flat ES on Ring)
+-- and non-natural Bloodmarked/Desecrated/GenesisTree mods from stealing Trade 2 query slots.
+local function get_natural_explicit_hashes(b, category)
+    ARC_BRIDGE.state.naturalModHashesCache = ARC_BRIDGE.state.naturalModHashesCache or {}
+    local cached = ARC_BRIDGE.state.naturalModHashesCache[category]
+    if cached then
+        return cached.hashes, cached.count
+    end
+
+    local hashes = {}
+    local count = 0
+    local itemMods, tagSets = collect_category_mod_info(b, category)
+    if type(itemMods) == "table" and #tagSets > 0 then
         for _, mod in pairs(itemMods) do
             if type(mod) == "table"
                 and (mod.type == "Prefix" or mod.type == "Suffix")
                 and type(mod.tradeHashes) == "table"
                 and type(mod.weightKey) == "table"
                 and type(mod.weightVal) == "table"
+                and mod_can_spawn_for_tagsets(mod, tagSets)
             then
-                local canSpawn = false
-                for _, tset in ipairs(tagSets) do
-                    for i, wkey in ipairs(mod.weightKey) do
-                        if tset[wkey] then
-                            if (mod.weightVal[i] or 0) > 0 then
-                                canSpawn = true
-                            end
-                            break
-                        end
-                    end
-                    if canSpawn then break end
-                end
-                if canSpawn then
-                    for h, _ in pairs(mod.tradeHashes) do
-                        local hs = tostring(h)
-                        if not hashes[hs] then
-                            hashes[hs] = true
-                            count = count + 1
-                        end
+                for h, _ in pairs(mod.tradeHashes) do
+                    local hs = tostring(h)
+                    if not hashes[hs] then
+                        hashes[hs] = true
+                        count = count + 1
                     end
                 end
             end
@@ -516,11 +677,14 @@ function ARC_BRIDGE.compute_slot_weights(req)
     local tradeApiCat, inferredCat = tradeHelpers.getTradeCategory(slotName, curItem)
 
     -- Honor caller's explicit itemCategory override; for empty Weapon 1/2 infer class/skill/offhand archetype cleanly!
-    local category = opt_str(req.itemCategory) or inferredCat
+    local reqCat = opt_str(req.itemCategory)
+    if reqCat == "Tower Shield" then reqCat = "TowerShield"
+    elseif reqCat == "Crest Shield" then reqCat = "CrestShield" end
+    local category = reqCat or inferredCat
     local baseSlotForCat = slotName:gsub(" Swap$", ""):gsub(" Set 3$", "")
-    if baseSlotForCat == "Weapon 1" and curItem == nil and opt_str(req.itemCategory) == nil then
+    if baseSlotForCat == "Weapon 1" and curItem == nil and reqCat == nil then
         category, tradeApiCat = infer_default_weapon1_category(b)
-    elseif baseSlotForCat == "Weapon 2" and curItem == nil and opt_str(req.itemCategory) == nil then
+    elseif baseSlotForCat == "Weapon 2" and curItem == nil and reqCat == nil then
         local wep1SlotName = slotName:gsub("^Weapon 2", "Weapon 1")
         local wep1Slot = b.itemsTab.slots[wep1SlotName]
         local wep1 = wep1Slot and wep1Slot.selItemId and b.itemsTab.items[wep1Slot.selItemId]
@@ -551,7 +715,7 @@ function ARC_BRIDGE.compute_slot_weights(req)
         end
     end
 
-    local baseName = resolve_blank_base(b, category, (opt_str(req.itemCategory) == nil) and curItem or nil)
+    local baseName = resolve_blank_base(b, category, (reqCat == nil) and curItem or nil)
     if not baseName then
         return { error = "No valid PoE 2 base item found for category '" .. tostring(category) .. "'" }
     end
@@ -562,10 +726,13 @@ function ARC_BRIDGE.compute_slot_weights(req)
         return { error = "Failed to construct probe base item '" .. tostring(baseName) .. "'" }
     end
     -- Re-derive tradeApiCat from blankItem when caller explicitly overrode itemCategory (L2)
-    if opt_str(req.itemCategory) then
+    if reqCat then
         local overrideApiCat = tradeHelpers.getTradeCategory(slotName, blankItem)
         if overrideApiCat then tradeApiCat = overrideApiCat end
     end
+    -- Workaround upstream PoB2 v0.28.0 TradeHelpers.lua:324-326 bug
+    -- (maps Targe -> armour.focus and TowerShield/CrestShield -> armour.towershield/armour.crestshield).
+    tradeApiCat = normalize_trade_api_category(category, tradeApiCat)
 
     -- Verify the probe item is actually equippable in this slot (e.g., Shield on Weapon 2 fails if 2H Crossbow is in Weapon 1!)
     if not b.itemsTab:IsItemValidForSlot(blankItem, slotName) then
@@ -585,11 +752,9 @@ function ARC_BRIDGE.compute_slot_weights(req)
 
     local qMods = load_query_mods()
     local explicitTable = qMods and qMods["Explicit"] or {}
-    -- Map Trade categories that use different QueryMods keys (Buckler -> Shield, Jewel -> RadiusJewel/BaseJewel/AnyJewel)
+    -- Map Trade categories that use different QueryMods keys (Jewel -> RadiusJewel/BaseJewel/AnyJewel)
     local queryCategory = category
-    if category == "Buckler" then
-        queryCategory = "Shield"
-    elseif category == "Jewel" then
+    if category == "Jewel" then
         local jewelSub = (curItem and curItem.base and curItem.base.subType)
             or (blankItem and blankItem.base and blankItem.base.subType)
             or ""
@@ -599,8 +764,10 @@ function ARC_BRIDGE.compute_slot_weights(req)
         local natHashes, natCount = get_natural_explicit_hashes(b, natCat)
         local useNat = (natCount >= 5)
         local outList = {}
+        local seenHashes = {}
+        local fallbackShield = (qCat == "Buckler" or qCat == "TowerShield" or qCat == "CrestShield" or qCat == "Targe")
         for hashKey, entry in pairs(explicitTable) do
-            local range = entry[qCat]
+            local range = entry[qCat] or (fallbackShield and entry["Shield"] or nil)
             if range and entry.tradeMod and entry.tradeMod.id and entry.tradeMod.text then
                 local hashStr = tostring(hashKey)
                 local allowed = (not useNat) or (natHashes[hashStr] == true)
@@ -613,9 +780,15 @@ function ARC_BRIDGE.compute_slot_weights(req)
                             effRange = { min = math.min(effRange.min, 1), max = 1 }
                         end
                         outList[#outList + 1] = { entry = entry, range = effRange }
+                        seenHashes[hashStr] = true
                     end
                 end
             end
+        end
+        -- Workaround upstream PoB2 v0.28.0 PR #2844 QueryMods.lua["Explicit"] gap
+        -- (0 entries for Shield/TowerShield/CrestShield/Targe/Buckler, 13 Essence-only entries for Quarterstaff).
+        if #outList < 15 and natCount > 0 then
+            synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes)
         end
         return outList
     end
@@ -865,7 +1038,7 @@ function ARC_BRIDGE.simulate_uniques(req)
 
                     local uType = u.item.type or (u.item.base and u.item.base.type) or ""
                     local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
-                        isDefensiveOffhand = (uType == "Shield" or uType == "Buckler" or uType == "Focus" or uType == "Sceptre"),
+                        isDefensiveOffhand = (is_shield_type(uType, u.item.base) or uType == "Focus" or uType == "Sceptre"),
                         isBoots = (sName == "Boots"),
                         moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
                         effEhpFallbackPct = effEhpFallbackPct,

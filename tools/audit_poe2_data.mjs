@@ -3,11 +3,12 @@
 // Zero npm dependencies (Node built-ins only).
 // Exits 0 on pass, 1 on any regression.
 //
-// Audits four high-impact PoE 2 1.0 runtime data traps:
+// Audits five high-impact PoE 2 1.0 runtime data traps:
 //   1. Duplicate Trade 2 explicit.stat_* display texts vs Rust disambiguation tables
 //   2. weightVal = 0 legacy 0.1-0.4 mods, dead slot-specific guards & hardcoded stat IDs
 //   3. ModRunes.lua isSocketBound & levelReq = 0 filtering
 //   4. Support gem manaMultiplier vs reservationMultiplier / spiritReservationFlat Spirit costs
+//   5. Bundle Lua normalization integrity, poe2_node_names.json freshness & CalcSetup offhand matrix
 
 import fs from "node:fs";
 import path from "node:path";
@@ -210,6 +211,127 @@ function normalizeRustGemKey(s) {
   return String(s || "")
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+}
+
+function unescapeLuaQuotedString(s) {
+  return String(s || "").replace(/\\(["'\\])/g, "$1");
+}
+
+function findArcContInLuaStrings(text) {
+  const hits = [];
+  const n = text.length;
+  let i = 0;
+  let line = 1;
+  const matchLongBracket = (pos) => {
+    if (pos >= n || text[pos] !== "[") return -1;
+    let j = pos + 1;
+    while (j < n && text[j] === "=") j++;
+    return j < n && text[j] === "[" ? j - pos - 1 : -1;
+  };
+  const corruptRe = /(?:\bgoto\s+__arc_cont_\d+\b|::__arc_cont_\d+::)/;
+  while (i < n) {
+    const ch = text[i];
+    if (ch === "\n") {
+      line++;
+      i++;
+      continue;
+    }
+    // Skip Lua comments (-- line and --[=*[ block ]=*])
+    if (ch === "-" && text[i + 1] === "-") {
+      const eq = matchLongBracket(i + 2);
+      if (eq >= 0) {
+        const closeSeq = "]" + "=".repeat(eq) + "]";
+        const end = text.indexOf(closeSeq, i + 4 + eq);
+        const stop = end >= 0 ? end + closeSeq.length : n;
+        for (let k = i; k < stop; k++) if (text[k] === "\n") line++;
+        i = stop;
+        continue;
+      }
+      while (i < n && text[i] !== "\n") i++;
+      continue;
+    }
+    // Long bracket string literal [=*[ ... ]=*]
+    if (ch === "[") {
+      const eq = matchLongBracket(i);
+      if (eq >= 0) {
+        const startLine = line;
+        const closeSeq = "]" + "=".repeat(eq) + "]";
+        const bodyStart = i + 2 + eq;
+        const end = text.indexOf(closeSeq, bodyStart);
+        const bodyEnd = end >= 0 ? end : n;
+        const body = text.slice(bodyStart, bodyEnd);
+        if (corruptRe.test(body)) {
+          const snip = (body.match(/.{0,32}__arc_cont_\d+.{0,32}/) || ["__arc_cont_"])[0].trim();
+          hits.push({ line: startLine, snippet: snip });
+        }
+        const stop = end >= 0 ? end + closeSeq.length : n;
+        for (let k = i; k < stop; k++) if (text[k] === "\n") line++;
+        i = stop;
+        continue;
+      }
+    }
+    // Quoted string literal ("..." or '...'), properly handling escaped CRLF/LF line continuations
+    if (ch === '"' || ch === "'") {
+      const quote = ch;
+      const startLine = line;
+      let j = i + 1;
+      while (j < n) {
+        const c = text[j];
+        if (c === "\\") {
+          if (text[j + 1] === "\r" && text[j + 2] === "\n") {
+            line++;
+            j += 3;
+            continue;
+          }
+          if (text[j + 1] === "\n") {
+            line++;
+            j += 2;
+            continue;
+          }
+          j += 2;
+          continue;
+        }
+        if (c === quote) {
+          j++;
+          break;
+        }
+        if (c === "\n") {
+          line++;
+          j++;
+          break;
+        }
+        j++;
+      }
+      const body = text.slice(i + 1, Math.max(i + 1, j - 1));
+      if (corruptRe.test(body)) {
+        const snip = (body.match(/.{0,32}__arc_cont_\d+.{0,32}/) || ["__arc_cont_"])[0].trim();
+        hits.push({ line: startLine, snippet: snip });
+      }
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return hits;
+}
+
+function parseTreeLuaNodeNames(treeLuaPath) {
+  const txt = readText(treeLuaPath);
+  const startM = txt.match(/\r?\n\tnodes=\{\r?\n/);
+  if (!startM) return null;
+  const startIdx = startM.index + startM[0].length;
+  const endM = txt.slice(startIdx).match(/\r?\n\t\},?\r?\n/);
+  const nodesBody = endM ? txt.slice(startIdx, startIdx + endM.index) : txt.slice(startIdx);
+  const parts = ("\n" + nodesBody).split(/\r?\n\t\t\[(\d+)\]=\{\r?\n/);
+  const map = new Map();
+  for (let i = 1; i < parts.length; i += 2) {
+    const id = parts[i];
+    const body = parts[i + 1];
+    const nameM = body.match(/\r?\n\t\t\tname="((?:\\.|[^"\\])*)"/);
+    const name = nameM ? unescapeLuaQuotedString(nameM[1]).trim() : "";
+    if (name) map.set(id, name);
+  }
+  return map;
 }
 
 // ============================================================================
@@ -741,6 +863,159 @@ function recordCheck(id, title, errors, details, warnings = []) {
   recordCheck(
     "CHECK-4",
     "Support Gem manaMultiplier vs Spirit Reservation Audit",
+    errors,
+    details,
+    warnings
+  );
+}
+
+// ============================================================================
+// CHECK 5: Bundle Integrity, Node-Name Freshness & CalcSetup Offhand Matrix
+// ============================================================================
+{
+  const errors = [];
+  const warnings = [];
+  const details = [];
+
+  // 5a. Assert ZERO corrupted `goto __arc_cont_` tokens inside KeywordPopups.lua & normalized Lua string literals
+  const manifestPath = path.join(BUNDLE_DIR, "manifest.json");
+  const normalizedRelPaths = new Set(["src/Data/KeywordPopups.lua"]);
+  let normalizedDataFilesCount = 0;
+  if (!fs.existsSync(manifestPath)) {
+    errors.push("pob2-runtime/bundle/manifest.json not found");
+  } else {
+    try {
+      const manifest = JSON.parse(readText(manifestPath));
+      const normMap = (manifest && manifest.bundle && manifest.bundle.normalizedCompoundOpFiles) || {};
+      for (const rel of Object.keys(normMap)) {
+        const cleanRel = rel.replace(/\\/g, "/");
+        normalizedRelPaths.add(cleanRel);
+        if (/^src\/Data\//i.test(cleanRel)) normalizedDataFilesCount++;
+      }
+    } catch (err) {
+      errors.push(`Failed to parse pob2-runtime/bundle/manifest.json: ${err.message}`);
+    }
+  }
+
+  let corruptedStringHits = 0;
+  let scannedNormFiles = 0;
+  let kpStringHits = 0;
+  const keywordPopupsPath = path.join(DATA_DIR, "KeywordPopups.lua");
+
+  for (const rel of normalizedRelPaths) {
+    const fp = path.join(BUNDLE_DIR, rel);
+    if (!fs.existsSync(fp)) continue;
+    scannedNormFiles++;
+    const hits = findArcContInLuaStrings(readText(fp));
+    if (hits.length > 0) {
+      corruptedStringHits += hits.length;
+      if (rel === "src/Data/KeywordPopups.lua") kpStringHits = hits.length;
+      const sample = hits
+        .slice(0, 3)
+        .map((h) => `L${h.line} ("${h.snippet}")`)
+        .join("; ");
+      errors.push(`Corrupted __arc_cont_ token inside quoted string in ${rel}: ${sample}`);
+    }
+  }
+
+  if (!fs.existsSync(keywordPopupsPath)) {
+    errors.push("pob2-runtime/bundle/src/Data/KeywordPopups.lua not found");
+  } else {
+    const kpTxt = readText(keywordPopupsPath);
+    const rawCorrupt = [...kpTxt.matchAll(/(?:\bgoto\s+__arc_cont_\d+\b|::__arc_cont_\d+::)/g)];
+    if (rawCorrupt.length > kpStringHits) {
+      errors.push(
+        `KeywordPopups.lua contains ${rawCorrupt.length - kpStringHits} non-string corrupted __arc_cont_ token(s)`
+      );
+    }
+  }
+
+  // 5b. Verify src-tauri/resources/poe2_node_names.json exact sync against TreeData/1_0/tree.lua
+  const treeLuaPath = path.join(BUNDLE_DIR, "src", "TreeData", "1_0", "tree.lua");
+  const nodeNamesPath = path.join(REPO_ROOT, "src-tauri", "resources", "poe2_node_names.json");
+  let treeNodeCount = 0;
+  let jsonNodeCount = 0;
+  let staleNodeIds = [];
+  let missingNodeIds = [];
+  let renamedNodeIds = [];
+
+  if (!fs.existsSync(treeLuaPath)) {
+    errors.push("pob2-runtime/bundle/src/TreeData/1_0/tree.lua not found");
+  } else if (!fs.existsSync(nodeNamesPath)) {
+    errors.push("src-tauri/resources/poe2_node_names.json not found");
+  } else {
+    const treeNodes = parseTreeLuaNodeNames(treeLuaPath);
+    if (!treeNodes || treeNodes.size === 0) {
+      errors.push("Failed to parse numeric nodes table from TreeData/1_0/tree.lua");
+    } else {
+      treeNodeCount = treeNodes.size;
+      const nodeNames = JSON.parse(readText(nodeNamesPath));
+      const jsonKeys = Object.keys(nodeNames);
+      jsonNodeCount = jsonKeys.length;
+      for (const id of jsonKeys) {
+        if (!treeNodes.has(id)) {
+          staleNodeIds.push(id);
+        } else {
+          const expected = treeNodes.get(id);
+          const actual = String(nodeNames[id] || "").trim();
+          if (actual !== expected) {
+            renamedNodeIds.push(`${id} ("${actual}" != "${expected}")`);
+          }
+        }
+      }
+      for (const id of treeNodes.keys()) {
+        if (!Object.prototype.hasOwnProperty.call(nodeNames, id)) {
+          missingNodeIds.push(id);
+        }
+      }
+      if (staleNodeIds.length > 0) {
+        errors.push(
+          `poe2_node_names.json has ${staleNodeIds.length} removed/stale node ID(s) absent from tree.lua: ${staleNodeIds.slice(0, 10).join(", ")}`
+        );
+      }
+      if (missingNodeIds.length > 0) {
+        errors.push(
+          `poe2_node_names.json is missing ${missingNodeIds.length} node ID(s) present in tree.lua: ${missingNodeIds.slice(0, 10).join(", ")}`
+        );
+      }
+      if (renamedNodeIds.length > 0) {
+        errors.push(
+          `poe2_node_names.json has ${renamedNodeIds.length} stale node name(s) vs tree.lua: ${renamedNodeIds.slice(0, 5).join("; ")}`
+        );
+      }
+    }
+  }
+
+  // 5c. Verify pob2-runtime/bundle/src/Modules/CalcSetup.lua carries OMEN_V860_OFFHAND_MATRIX
+  const calcSetupPath = path.join(BUNDLE_DIR, "src", "Modules", "CalcSetup.lua");
+  let offhandMarkerStatus = "MISSING";
+  if (!fs.existsSync(calcSetupPath)) {
+    errors.push("pob2-runtime/bundle/src/Modules/CalcSetup.lua not found");
+  } else {
+    const csTxt = readText(calcSetupPath);
+    if (csTxt.includes("OMEN_V860_OFFHAND_MATRIX")) {
+      offhandMarkerStatus = "OMEN_V860_OFFHAND_MATRIX";
+    } else if (csTxt.includes("OMEN_V720_OFFHAND_MATRIX")) {
+      offhandMarkerStatus = "LEGACY OMEN_V720_OFFHAND_MATRIX";
+      warnings.push(
+        "CalcSetup.lua still has legacy OMEN_V720_OFFHAND_MATRIX; re-run sync_pob2_runtime.py to apply OMEN_V860_OFFHAND_MATRIX"
+      );
+      errors.push(
+        "CalcSetup.lua requires OMEN_V860_OFFHAND_MATRIX marker (found legacy OMEN_V720_OFFHAND_MATRIX)"
+      );
+    } else {
+      errors.push("CalcSetup.lua is missing required OMEN_V860_OFFHAND_MATRIX offhand matrix marker");
+    }
+  }
+
+  details.push(
+    `Normalized Lua string-literal scan: ${scannedNormFiles} file(s) (${normalizedDataFilesCount} in src/Data/*), corrupted __arc_cont_ string hits=${corruptedStringHits}`,
+    `Node names sync: tree.lua=${treeNodeCount}, poe2_node_names.json=${jsonNodeCount} (stale=${staleNodeIds.length}, missing=${missingNodeIds.length}, renamed=${renamedNodeIds.length})`,
+    `CalcSetup.lua offhand matrix marker: ${offhandMarkerStatus}`
+  );
+  recordCheck(
+    "CHECK-5",
+    "Bundle Integrity, Node-Name Freshness & CalcSetup Offhand Matrix",
     errors,
     details,
     warnings

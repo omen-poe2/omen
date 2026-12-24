@@ -165,8 +165,10 @@
       const items = poe2ItemArtMap.items;
       const lo = normalizeArtKey(rawName);
       if (!lo) return "";
-      const strippedPrefix = lo.replace(/^(?:superior|exceptional|corrupted|sanctified|mirrored|synthesised|fractured)\s+/i, "").trim();
+      const strippedPrefix = lo.replace(/^(?:superior|exceptional|corrupted|sanctified|mirrored|synthesised|fractured|runeforged|runemastered)\s+/i, "").trim();
       const tries = [lo, strippedPrefix];
+      const strippedRuneforge = strippedPrefix.replace(/^(?:runeforged|runemastered)\s+/i, "").trim();
+      if (strippedRuneforge && strippedRuneforge !== strippedPrefix) tries.push(strippedRuneforge);
       const noTier = strippedPrefix.replace(/\s*\(tier\s*\d+\)\s*$/i, "").trim();
       if (noTier && noTier !== strippedPrefix) tries.push(noTier);
       const noRuneTier = strippedPrefix.replace(/^(?:lesser|greater)\s+/i, "").trim();

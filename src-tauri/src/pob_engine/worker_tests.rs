@@ -1206,15 +1206,17 @@ fn v60_math_engine_mana_spirit_shockburst_distance_anoint_and_json_import() {
         sheet.boss_pulse_dps,
     );
 
-    // (a) Real Rapid Shot Mana/sec > 100/s on Lv 17+ and drops >= 28% with Efficiency I
+    // (a) Real Rapid Shot Mana cost & sustained burn on Lv 18+ and drops >= 28% with Efficiency I
+    // Note: PoE 2 1.0.1 cut Rapid Shot base mana cost by ~50% (Lv 21: 5 base -> 7.0 per shot after supports,
+    // ~65-80/s sustained burn vs ~14 per shot / >100/s pre-1.0.1).
     assert!(
-        sheet.metrics.mana_cost >= 8.0,
-        "Rapid Shot Lv 18+ per-shot mana cost must be reconstructed (got {})",
+        sheet.metrics.mana_cost >= 5.0 && sheet.metrics.mana_cost <= 25.0,
+        "Rapid Shot Lv 18+ per-shot mana cost must be reconstructed in [5.0, 25.0] (got {})",
         sheet.metrics.mana_cost
     );
     assert!(
-        sheet.metrics.mana_cost_per_sec > 100.0,
-        "Rapid Shot Lv 18+ sustained mana burn must exceed 100/s (got {:.1}/s)",
+        sheet.metrics.mana_cost_per_sec > 50.0,
+        "Rapid Shot Lv 18+ sustained mana burn must exceed 50/s (got {:.1}/s)",
         sheet.metrics.mana_cost_per_sec
     );
     assert!(
@@ -4101,6 +4103,331 @@ fn lua_rust_dto_contract_zero_unknown_keys() {
         )
         .expect("preview_craft_mod DTO contract");
     assert!(preview.ok, "preview_craft_mod error: {:?}", preview.error);
+
+    handle.shutdown();
+}
+
+#[test]
+fn v860_poe2_1_0_1_shield_quarterstaff_essence_and_slot_weights() {
+    let handle = PoBEngineHandle::spawn(None);
+    handle
+        .wait_until_ready(Duration::from_secs(30))
+        .expect("PoB2 worker must boot for v8.6.0 PoE 2 1.0.1 regression guard");
+
+    let make_gem = |name: &str, level: u32, quality: u32| PobGemInput {
+        name: name.to_string(),
+        game_id: None,
+        level,
+        quality,
+        enabled: true,
+        count: 1,
+        ..Default::default()
+    };
+
+    // ------------------------------------------------------------------
+    // 1. Comparing a 1H Weapon while wearing Tower Shield, Crest Shield,
+    //    and Targe MUST preserve the offhand (OMEN_V860_OFFHAND_MATRIX:
+    //    no bogus unequip warning / no Armour/ES/Block wipe!).
+    // ------------------------------------------------------------------
+    let base_mace = "Item Class: One Hand Maces\nRarity: Rare\nIron Maul\nWooden Club\n--------\nItem Level: 60\n--------\n60% increased Physical Damage\nAdds 10 to 22 Physical Damage";
+    let cand_mace = "Item Class: One Hand Maces\nRarity: Rare\nStorm Breaker\nSmithing Hammer\n--------\nItem Level: 65\n--------\n85% increased Physical Damage\nAdds 18 to 36 Physical Damage\n14% increased Attack Speed";
+
+    let tower_shield_raw = "Item Class: Shields\nRarity: Rare\nBastion Wall\nSplintered Tower Shield\n--------\nItem Level: 75\n--------\n+180 to Armour\n+65 to maximum Life\n+28% to Fire Resistance";
+    let crest_shield_raw = "Item Class: Shields\nRarity: Rare\nAegis Crest\nOmen Crest Shield\n--------\nItem Level: 75\n--------\n+120 to Armour\n+80 to maximum Energy Shield\n+65 to maximum Life\n+28% to Fire Resistance";
+    let targe_raw = "Item Class: Shields\nRarity: Rare\nIron Targe\nHardwood Targe\n--------\nItem Level: 75\n--------\n+120 to Armour\n+100 to Evasion Rating\n+65 to maximum Life\n+28% to Fire Resistance";
+    let buckler_raw = "Item Class: Bucklers\nRarity: Rare\nSwift Guard\nLeather Buckler\n--------\nItem Level: 75\n--------\n+120 to Evasion Rating\n+65 to maximum Life\n+28% to Fire Resistance";
+
+    let mut warrior_base = PobCharacterInput {
+        class_name: "Warrior".to_string(),
+        ascendancy_name: "Titan".to_string(),
+        level: 65,
+        passive_node_ids: Vec::new(),
+        passive_string_ids: Vec::new(),
+        passive_weapon_sets: BTreeMap::new(),
+        attribute_overrides: BTreeMap::new(),
+        passive_string_attr_overrides: BTreeMap::new(),
+        quest_reward_node_ids: Vec::new(),
+        variant_overrides: BTreeMap::new(),
+        equipped_gear: BTreeMap::from([("Weapon 1".to_string(), base_mace.to_string())]),
+        skills: vec![PobSkillGroupInput {
+            label: "Rolling Slam".to_string(),
+            role: "clear".to_string(),
+            enabled: true,
+            include_in_full_dps: true,
+            weapon_set: 0,
+            gems: vec![make_gem("Rolling Slam", 15, 0)],
+        }],
+        config: PobCombatConfig {
+            resistance_penalty: -60,
+            auto_resistance_penalty: false,
+            custom_mods: vec!["+60 to all Attributes".to_string()],
+            ..Default::default()
+        },
+    };
+
+    for (label, shield_raw, check_es, check_eva) in [
+        ("Tower Shield", tower_shield_raw, false, false),
+        ("Crest Shield", crest_shield_raw, true, false),
+        ("Targe", targe_raw, false, true),
+    ] {
+        let mut inp = warrior_base.clone();
+        inp.equipped_gear
+            .insert("Weapon 2".to_string(), shield_raw.to_string());
+        let sh = handle
+            .sync_character(inp, true, Duration::from_secs(15))
+            .unwrap_or_else(|e| panic!("Warrior + {label} sync failed: {e}"));
+        assert!(
+            sh.metrics.armour >= 100,
+            "{label} must contribute Armour >= 100 (got {})",
+            sh.metrics.armour
+        );
+        assert!(
+            sh.metrics.block_chance >= 20.0,
+            "{label} must contribute Block Chance >= 20% (got {})",
+            sh.metrics.block_chance
+        );
+        if check_es {
+            assert!(
+                sh.metrics.energy_shield >= 70,
+                "{label} must contribute ES >= 70 (got {})",
+                sh.metrics.energy_shield
+            );
+        }
+        if check_eva {
+            assert!(
+                sh.metrics.evasion >= 80,
+                "{label} must contribute Evasion >= 80 (got {})",
+                sh.metrics.evasion
+            );
+        }
+
+        let cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_mace.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(15),
+            )
+            .unwrap_or_else(|e| panic!("1H Mace compare with {label} failed: {e}"));
+        let best = cmp
+            .best
+            .as_ref()
+            .unwrap_or_else(|| panic!("1H Mace compare with {label} missing best delta"));
+        assert!(
+            !best.unequips_offhand,
+            "1H Mace compare while wearing {label} must NOT unequip offhand (warnings={:?})",
+            best.warnings
+        );
+        assert!(
+            best.armour_delta >= 0,
+            "1H Mace compare while wearing {label} must preserve Armour (delta={})",
+            best.armour_delta
+        );
+        assert!(
+            best.block_chance_delta >= -0.1,
+            "1H Mace compare while wearing {label} must preserve Block Chance (delta={})",
+            best.block_chance_delta
+        );
+        if check_es {
+            assert!(
+                best.es_delta >= 0,
+                "1H Mace compare while wearing {label} must preserve ES (delta={})",
+                best.es_delta
+            );
+        }
+        if check_eva {
+            assert!(
+                best.evasion_delta >= 0,
+                "1H Mace compare while wearing {label} must preserve Evasion (delta={})",
+                best.evasion_delta
+            );
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 2. analyze_craft ("full") on Tower Shield, Crest Shield, Buckler,
+    //    and Focus (1P/1S ilvl 75 Rares -> open Prefix & Suffix):
+    //    Essences > 0 on Shield subtypes + Bloodvial of Eldra!
+    // ------------------------------------------------------------------
+    let tower_shield_craft = "Item Class: Shields\nRarity: Rare\nBastion Craft\nSplintered Tower Shield\n--------\nItem Level: 75\n--------\n+65 to maximum Life\n+28% to Fire Resistance";
+    let crest_shield_craft = "Item Class: Shields\nRarity: Rare\nAegis Craft\nOmen Crest Shield\n--------\nItem Level: 75\n--------\n+65 to maximum Life\n+28% to Fire Resistance";
+    let buckler_craft = "Item Class: Bucklers\nRarity: Rare\nSwift Craft\nLeather Buckler\n--------\nItem Level: 75\n--------\n+65 to maximum Life\n+28% to Fire Resistance";
+    let focus_craft = "Item Class: Foci\nRarity: Rare\nAstral Craft\nTwig Focus\n--------\nItem Level: 75\n--------\n+65 to maximum Life\n+28% to Fire Resistance";
+
+    warrior_base
+        .equipped_gear
+        .insert("Weapon 2".to_string(), tower_shield_raw.to_string());
+    handle
+        .sync_character(warrior_base.clone(), true, Duration::from_secs(15))
+        .expect("Warrior + Tower Shield sync for craft & weights");
+
+    for (label, raw_item) in [
+        ("Tower Shield", tower_shield_craft),
+        ("Crest Shield", crest_shield_craft),
+        ("Buckler", buckler_craft),
+        ("Focus", focus_craft),
+    ] {
+        let craft = handle
+            .analyze_craft(
+                PobCraftAnalysisRequest {
+                    raw_text: raw_item.to_string(),
+                    slot_name: Some("Weapon 2".to_string()),
+                    mode: "full".to_string(),
+                },
+                Duration::from_secs(25),
+            )
+            .unwrap_or_else(|e| panic!("analyze_craft full on {label} failed: {e}"));
+        assert!(
+            craft.ok && craft.craftable,
+            "analyze_craft full on {label} must succeed & be craftable (err={:?})",
+            craft.error
+        );
+        assert!(
+            !craft.essences.is_empty(),
+            "analyze_craft full on {label} must return > 0 Essences"
+        );
+        assert!(
+            craft
+                .bloodvials
+                .iter()
+                .any(|v| v["name"].as_str() == Some("Bloodvial of Eldra")),
+            "analyze_craft full on {label} (ilvl 75 with open Suffix) must include Bloodvial of Eldra, got: {:?}",
+            craft.bloodvials
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // 3. compute_slot_weights on Weapon 2 (Tower Shield / Targe / Buckler)
+    //    returns >= 10 stat weights and canonical Trade 2 category.
+    // ------------------------------------------------------------------
+    for (label, offhand_raw, expected_trade_cat) in [
+        ("Tower Shield", tower_shield_raw, "armour.shield"),
+        ("Targe", targe_raw, "armour.shield"),
+        ("Buckler", buckler_raw, "armour.buckler"),
+    ] {
+        let mut sw_inp = warrior_base.clone();
+        sw_inp
+            .equipped_gear
+            .insert("Weapon 2".to_string(), offhand_raw.to_string());
+        handle
+            .sync_character(sw_inp, true, Duration::from_secs(15))
+            .unwrap_or_else(|e| panic!("sync for {label} slot weights failed: {e}"));
+
+        let sw = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Weapon 2".to_string(),
+                    mode: "balanced".to_string(),
+                    item_category: None,
+                    max_mods: None,
+                },
+                Duration::from_secs(25),
+            )
+            .unwrap_or_else(|e| panic!("compute_slot_weights Weapon 2 ({label}) failed: {e}"));
+        assert!(
+            sw.error.is_none(),
+            "compute_slot_weights Weapon 2 ({label}) returned error: {:?}",
+            sw.error
+        );
+        assert_eq!(
+            sw.trade_api_category, expected_trade_cat,
+            "Weapon 2 ({label}) trade_api_category mismatch"
+        );
+        assert!(
+            sw.tested_mods >= 15,
+            "Weapon 2 ({label}) must synthesize & test >= 15 natural explicit mods (got tested_mods={}, weights={})",
+            sw.tested_mods,
+            sw.weights.len()
+        );
+        assert!(
+            sw.weights.len() >= 5,
+            "Weapon 2 ({label}) must return >= 5 positive stat weights (got {}, tested_mods={})",
+            sw.weights.len(),
+            sw.tested_mods
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Quarterstaff (PR #2844): compute_slot_weights on Weapon 1
+    //    (>= 10 weights + weapon.warstaff) AND analyze_craft full (> 0 Essences)
+    // ------------------------------------------------------------------
+    let qstaff_raw = "Item Class: Quarterstaves\nRarity: Rare\nTempest Pillar\nGothic Quarterstaff\n--------\nItem Level: 75\n--------\n90% increased Physical Damage\n+25% to Fire Resistance";
+    let monk_input = PobCharacterInput {
+        class_name: "Monk".to_string(),
+        ascendancy_name: "Invoker".to_string(),
+        level: 65,
+        passive_node_ids: Vec::new(),
+        passive_string_ids: Vec::new(),
+        passive_weapon_sets: BTreeMap::new(),
+        attribute_overrides: BTreeMap::new(),
+        passive_string_attr_overrides: BTreeMap::new(),
+        quest_reward_node_ids: Vec::new(),
+        variant_overrides: BTreeMap::new(),
+        equipped_gear: BTreeMap::from([("Weapon 1".to_string(), qstaff_raw.to_string())]),
+        skills: vec![PobSkillGroupInput {
+            label: "Tempest Flurry".to_string(),
+            role: "clear".to_string(),
+            enabled: true,
+            include_in_full_dps: true,
+            weapon_set: 0,
+            gems: vec![make_gem("Tempest Flurry", 15, 0)],
+        }],
+        config: PobCombatConfig {
+            resistance_penalty: -60,
+            auto_resistance_penalty: false,
+            custom_mods: vec!["+60 to all Attributes".to_string()],
+            ..Default::default()
+        },
+    };
+    handle
+        .sync_character(monk_input, true, Duration::from_secs(15))
+        .expect("Monk Quarterstaff sync must succeed");
+
+    let qstaff_sw = handle
+        .compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: "Weapon 1".to_string(),
+                mode: "balanced".to_string(),
+                item_category: None,
+                max_mods: None,
+            },
+            Duration::from_secs(25),
+        )
+        .expect("compute_slot_weights Weapon 1 (Quarterstaff) must succeed");
+    assert!(
+        qstaff_sw.error.is_none(),
+        "Quarterstaff slot weights error: {:?}",
+        qstaff_sw.error
+    );
+    assert_eq!(qstaff_sw.trade_api_category, "weapon.warstaff");
+    assert!(
+        qstaff_sw.weights.len() >= 10,
+        "Weapon 1 Quarterstaff must return >= 10 stat weights (got {}, tested_mods={})",
+        qstaff_sw.weights.len(),
+        qstaff_sw.tested_mods
+    );
+
+    let qstaff_craft = handle
+        .analyze_craft(
+            PobCraftAnalysisRequest {
+                raw_text: qstaff_raw.to_string(),
+                slot_name: Some("Weapon 1".to_string()),
+                mode: "full".to_string(),
+            },
+            Duration::from_secs(25),
+        )
+        .expect("analyze_craft full on Quarterstaff must succeed");
+    assert!(
+        qstaff_craft.ok && qstaff_craft.craftable,
+        "Quarterstaff craft analysis error: {:?}",
+        qstaff_craft.error
+    );
+    assert!(
+        !qstaff_craft.essences.is_empty(),
+        "analyze_craft full on Quarterstaff must return > 0 Essences"
+    );
 
     handle.shutdown();
 }

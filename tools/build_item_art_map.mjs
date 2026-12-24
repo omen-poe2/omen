@@ -35,7 +35,7 @@ function fetchPage(slug) {
 const PAGES = [
   // Support & Active Gems
   "Support_Gems",
-  "Lineage_Support_Gems",
+  "Lineage_Supports",
   "Skill_Gems",
   "Spirit_Gems",
   // Weapons
@@ -80,19 +80,28 @@ const PAGES = [
   // Uniques, Socketables & Endgame
   "Unique_item",
   "Runes",
-  "Soul_Cores",
-  "Idols",
+  "Soul_Core",
+  "Idol",
   "Waystones",
   "Tablets",
-  "Distilled_Emotions",
   "Liquid_Emotions",
   "Omens",
-  "Essences",
+  "Essence",
   "Catalysts",
+  "Stackable_Currency",
+  "Conquerors_of_Wraeclast",
 ];
 
 const artMap = {};
 const supportMap = {};
+
+function decodeHtml(s) {
+  return String(s || "")
+    .replace(/&amp;/g, "&")
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .trim();
+}
 
 function extractPairs(html, isSupportPage) {
   let count = 0;
@@ -101,7 +110,7 @@ function extractPairs(html, isSupportPage) {
   let m;
   while ((m = re1.exec(html)) !== null) {
     const rel = m[1].slice(CDN_PREFIX.length);
-    const name = m[2].replace(/&amp;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+    const name = decodeHtml(m[2]);
     if (!name || name.length > 72) continue;
     const key = name.toLowerCase();
     if (isSupportPage && /support|lineage/i.test(rel)) {
@@ -113,10 +122,10 @@ function extractPairs(html, isSupportPage) {
     }
   }
   // Pattern 2 (support / unique tables where img and anchor are slightly further apart inside the same row)
-  const re2 = /(?:data-src|src)="(https:\/\/cdn\.poe2db\.tw\/image\/(?:Art\/2DItems|art\/2ditems|art\/2dart\/skillicons\/support)[^"]+\.(?:webp|png))"[\s\S]{0,240}?<a[^>]*class="[^"]*(?:whiteitem|uniqueitem|gemitem|currency)[^"]*"[^>]*>([^<]{2,80})<\/a>/gi;
+  const re2 = /(?:data-src|src)="(https:\/\/cdn\.poe2db\.tw\/image\/(?:Art\/2DItems|art\/2ditems|art\/2dart\/skillicons\/support)[^"]+\.(?:webp|png))"[\s\S]{0,240}?<a[^>]*class="[^"]*(?:whiteitem|uniqueitem|gemitem|currency|gem_)[^"]*"[^>]*>([^<]{2,80})<\/a>/gi;
   while ((m = re2.exec(html)) !== null) {
     const rel = m[1].slice(CDN_PREFIX.length);
-    const name = m[2].replace(/&amp;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+    const name = decodeHtml(m[2]);
     if (!name || name.length > 72) continue;
     const key = name.toLowerCase();
     if (isSupportPage || /support/i.test(rel)) {
@@ -129,7 +138,7 @@ function extractPairs(html, isSupportPage) {
   const re3 = /(?:data-src|src)="(https:\/\/cdn\.poe2db\.tw\/image\/(?:art\/2dart\/skillicons\/support|Art\/2DItems\/Gems)[^"]+\.(?:webp|png))"[^>]*><\/a><\/div><figcaption[^>]*><a[^>]*>([^<]{2,80})<\/a>/gi;
   while ((m = re3.exec(html)) !== null) {
     const rel = m[1].slice(CDN_PREFIX.length);
-    const name = m[2].replace(/&amp;/g, "&").replace(/&#039;|&apos;/g, "'").replace(/&quot;/g, '"').trim();
+    const name = decodeHtml(m[2]);
     if (!name || name.length > 72) continue;
     const key = name.toLowerCase();
     if (!supportMap[key]) { supportMap[key] = rel; count++; }
@@ -137,10 +146,34 @@ function extractPairs(html, isSupportPage) {
   // Pattern 4: Unique_item cards (<a class="UniqueItems..." href="Ingenuity"><img ... src=".../Uniques/Widowmaker.webp">)
   const re4 = /class="[^"]*UniqueItem[^"]*"[^>]*href="([^"]+)"[^>]*>\s*<img[^>]*src="(https:\/\/cdn\.poe2db\.tw\/image\/Art\/2DItems\/[^"]+\.(?:webp|png))"/gi;
   while ((m = re4.exec(html)) !== null) {
-    const slugName = decodeURIComponent(m[1].replace(/^\/us\//i, "")).replace(/_/g, " ").trim();
+    let rawSlug = m[1].replace(/^\/us\//i, "");
+    try { rawSlug = decodeURIComponent(rawSlug); } catch (_) {}
+    const slugName = decodeHtml(rawSlug.replace(/_/g, " "));
     const rel = m[2].slice(CDN_PREFIX.length);
     if (!slugName || slugName.length > 72) continue;
     const key = slugName.toLowerCase();
+    if (!artMap[key]) { artMap[key] = rel; count++; }
+  }
+  // Pattern 5: Inline <a ...><img ...>Name</a> used on Essence, Stackable_Currency & Conquerors_of_Wraeclast
+  const re5 = /<a[^>]*>\s*<img[^>]*?(?:data-src|src)="(https:\/\/cdn\.poe2db\.tw\/image\/(?:Art\/2DItems|art\/2ditems|art\/2dart\/skillicons\/support)[^"]+\.(?:webp|png))"[^>]*>\s*([^<]{2,80})<\/a>/gi;
+  while ((m = re5.exec(html)) !== null) {
+    const rel = m[1].slice(CDN_PREFIX.length);
+    const name = decodeHtml(m[2]);
+    if (!name || name.length > 72) continue;
+    const key = name.toLowerCase();
+    if (isSupportPage || /support/i.test(rel)) {
+      if (!supportMap[key]) { supportMap[key] = rel; count++; }
+    } else {
+      if (!artMap[key]) { artMap[key] = rel; count++; }
+    }
+  }
+  // Pattern 6: Unique item cards displaying exact punctuated name in <span class="uniqueName"> (e.g. "Zalatl's Ire")
+  const re6 = /(?:data-src|src)="(https:\/\/cdn\.poe2db\.tw\/image\/(?:Art\/2DItems|art\/2ditems)[^"]+\.(?:webp|png))"[^>]*><\/a><\/div>\s*<div[^>]*>\s*<div[^>]*>\s*<a[^>]*class="[^"]*UniqueItem[^"]*"[^>]*>\s*<span class="uniqueName">([^<]{2,80})<\/span>/gi;
+  while ((m = re6.exec(html)) !== null) {
+    const rel = m[1].slice(CDN_PREFIX.length);
+    const name = decodeHtml(m[2]);
+    if (!name || name.length > 72) continue;
+    const key = name.toLowerCase();
     if (!artMap[key]) { artMap[key] = rel; count++; }
   }
   return count;
@@ -156,6 +189,8 @@ async function worker() {
     if (r.status === 200 && r.data.length > 500) {
       const n = extractPairs(r.data, isSup);
       if (n > 0) console.log(`  ${slug}: +${n}`);
+    } else {
+      console.warn(`  [WARN] ${slug}: HTTP ${r.status} (${r.data.length} bytes)`);
     }
   }
 }

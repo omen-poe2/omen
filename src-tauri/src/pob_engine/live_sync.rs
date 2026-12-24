@@ -299,8 +299,9 @@ pub fn normalize_gear_slot_key(k: &str) -> String {
     let trimmed = k.trim();
     match trimmed.to_ascii_lowercase().as_str() {
         "weapon" | "weapon1" | "weapon 1" | "mainhand" | "crossbow" | "trap" | "traps"
-        | "warstaff" | "warstaves" => "Weapon 1".to_string(),
-        "weapon2" | "weapon 2" | "offhand" | "shield" | "quiver" | "focus" | "buckler" => {
+        | "quarterstaff" | "quarterstaves" | "warstaff" | "warstaves" => "Weapon 1".to_string(),
+        "weapon2" | "weapon 2" | "offhand" | "shield" | "tower shield" | "crest shield"
+        | "targe" | "quiver" | "focus" | "buckler" => {
             "Weapon 2".to_string()
         }
         "helmet" | "helm" => "Helmet".to_string(),
@@ -1750,10 +1751,14 @@ mod tests {
             "C2: Explicit 0% resistance penalty override must be honored"
         );
 
-        // C5: Original casing preserved for dynamic PoB2 slots + plural "Charms" mapped
+        // C5: Original casing preserved for dynamic PoB2 slots + plural "Charms" + PR #2844 subtypes mapped
         assert_eq!(normalize_gear_slot_key("Jewel 26725"), "Jewel 26725");
         assert_eq!(normalize_gear_slot_key("Weapon 1 Swap"), "Weapon 1 Swap");
         assert_eq!(normalize_gear_slot_key("Charms"), "Charm 1");
+        assert_eq!(normalize_gear_slot_key("Tower Shield"), "Weapon 2");
+        assert_eq!(normalize_gear_slot_key("Crest Shield"), "Weapon 2");
+        assert_eq!(normalize_gear_slot_key("Targe"), "Weapon 2");
+        assert_eq!(normalize_gear_slot_key("Quarterstaff"), "Weapon 1");
 
         // M4: Spirit estimation handles Sceptre "Spirit: 100", "+45 to maximum Spirit", and "{crafted}+40 to Spirit"
         let mut gear = BTreeMap::new();
@@ -1964,7 +1969,9 @@ mod tests {
         assert_eq!(b_ilvl.composite_score, 0.0);
 
         // Remediation #2: Fresh post-swap env in evaluate_item_in_slot must compute TRUE post-swap manaCost
-        // when removing "+4 to Level of all Projectile Skills" from Weapon 1 (not stale mainEnv!)
+        // (not stale mainEnv!). In PoE 2 1.0.1 Galvanic Rounds mana cost was cut ~62% so dropping +4 Proj
+        // Levels at Lv 19->23 rounds to 7 -> 7; verify DPS drops and manaCost never rises on -4 Proj Levels,
+        // AND verify a +10 Proj Levels candidate raises post-swap manaCost cleanly from the fresh swapEnv.
         let xbow_no_proj_levels = "Item Class: Crossbows\nRarity: Rare\nStorm Sovereign\nBombard Crossbow\n--------\nItem Level: 82\n--------\n40% increased Physical Damage (rune)\n--------\n145% increased Physical Damage\nAdds 32 to 68 Physical Damage\nAdds 12 to 110 Lightning Damage\n22% increased Attack Speed";
         let cmp_no_proj = handle
             .compare_item(
@@ -1976,12 +1983,42 @@ mod tests {
                 Duration::from_secs(10),
             )
             .expect("xbow without +Proj levels compare must succeed");
-        let after_no_proj = &cmp_no_proj.best.as_ref().unwrap().after_metrics;
+        let best_no_proj = cmp_no_proj.best.as_ref().unwrap();
+        let after_no_proj = &best_no_proj.after_metrics;
         assert!(
-            after_no_proj.mana_cost < eg_sheet.metrics.mana_cost,
-            "Remediation #2: Dropping +4 Proj Levels must lower post-swap manaCost (before={}, after={})",
+            eg_sheet.metrics.mana_cost > 0.0,
+            "Baseline endgame Galvanic Rounds manaCost must be reconstructed > 0 (got {})",
+            eg_sheet.metrics.mana_cost
+        );
+        assert!(
+            after_no_proj.mana_cost <= eg_sheet.metrics.mana_cost,
+            "Remediation #2: Dropping +4 Proj Levels must not increase post-swap manaCost (before={}, after={})",
             eg_sheet.metrics.mana_cost,
             after_no_proj.mana_cost
+        );
+        assert!(
+            best_no_proj.clear_dps_pct < -5.0,
+            "Dropping +4 Proj Levels must noticeably reduce Clear DPS (got {:+.2}%)",
+            best_no_proj.clear_dps_pct
+        );
+
+        let xbow_high_proj_levels = "Item Class: Crossbows\nRarity: Rare\nStorm Sovereign\nBombard Crossbow\n--------\nItem Level: 82\n--------\n40% increased Physical Damage (rune)\n--------\n145% increased Physical Damage\nAdds 32 to 68 Physical Damage\nAdds 12 to 110 Lightning Damage\n22% increased Attack Speed\n+10 to Level of all Projectile Skills";
+        let cmp_high_proj = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: xbow_high_proj_levels.to_string(),
+                    slot_name: Some("Weapon 1".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("xbow with +10 Proj levels compare must succeed");
+        let after_high_proj = &cmp_high_proj.best.as_ref().unwrap().after_metrics;
+        assert!(
+            after_high_proj.mana_cost > eg_sheet.metrics.mana_cost,
+            "Remediation #2: Fresh swapEnv must raise post-swap manaCost on +10 Proj Levels (before={}, after={})",
+            eg_sheet.metrics.mana_cost,
+            after_high_proj.mana_cost
         );
 
         // Remediation #5a: import_character_json MUST reject GGG error / malformed payloads BEFORE arc_new_build()

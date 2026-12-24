@@ -1016,10 +1016,12 @@ local function resolve_craft_slot(b, item, explicitSlot)
     if primary and b.itemsTab.slots[primary] then
         return primary, false
     end
-    if baseType == "Shield" or baseType == "Focus" or baseType == "Quiver" or baseType == "Buckler" then
+    if baseType == "Shield" or baseType == "Tower Shield" or baseType == "Crest Shield" or baseType == "Targe"
+        or baseType == "Focus" or baseType == "Quiver" or baseType == "Buckler"
+        or (item.base and item.base.tags and item.base.tags.shield == true) then
         if b.itemsTab.slots["Weapon 2"] then return "Weapon 2", false end
     end
-    if item.base and (item.base.weapon or baseType == "Wand" or baseType == "Staff" or baseType == "Sceptre") then
+    if item.base and (item.base.weapon or baseType == "Wand" or baseType == "Staff" or baseType == "Quarterstaff" or baseType == "Sceptre") then
         if b.itemsTab.slots["Weapon 1"] then return "Weapon 1", false end
     end
     return nil, false
@@ -1444,9 +1446,13 @@ end
 local function resolve_essence_item_key(item)
     if not item or not item.base then return nil end
     local t = item.type or item.base.type or ""
-    if t == "Staff" and item.base.subType == "Warstaff" then
+    if t == "Quarterstaff" or (t == "Staff" and item.base.subType == "Warstaff") then
         return "Warstaff"
     end
+    if t == "Tower Shield" then return "TowerShield" end
+    if t == "Crest Shield" then return "CrestShield" end
+    if t == "Buckler" then return "Buckler" end
+    if t == "Targe" then return "Targe" end
     if t == "Shield" then
         local tags = item.base.tags or {}
         if tags.dex_shield then return "Buckler" end
@@ -1516,7 +1522,7 @@ local function select_bone_names(item)
     if t == "Ring" or t == "Amulet" or t == "Belt" then
         return "Preserved Collarbone", "Ancient Collarbone", "Gnawed Collarbone"
     end
-    if (item and item.base and item.base.weapon) or t == "Wand" or t == "Staff" or t == "Sceptre" or t == "Quiver" then
+    if (item and item.base and item.base.weapon) or t == "Wand" or t == "Staff" or t == "Quarterstaff" or t == "Sceptre" or t == "Quiver" then
         return "Preserved Jawbone", "Ancient Jawbone", "Gnawed Jawbone"
     end
     return "Preserved Rib", "Ancient Rib", "Gnawed Rib"

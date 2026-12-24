@@ -1723,3 +1723,134 @@ fn v850_duplicate_hash_preferences_spirit_attributes_and_belt_charm_slot() {
         "Real Belt implicit.stat_1416292992 must remain valid for accessory.belt"
     );
 }
+
+#[test]
+fn v860_shield_subtypes_and_quarterstaff_categories_local_block_and_shopper() {
+    let catalog = Trade2StatCatalog::global();
+    assert!(catalog.total_entries >= 9000);
+
+    // 1. PR #2844 Trade 2 category mappings
+    assert_eq!(item_type_to_trade_category("Tower Shield", "Armour"), "armour.shield");
+    assert_eq!(item_type_to_trade_category("Crest Shield", "Armour/Energy Shield"), "armour.shield");
+    assert_eq!(item_type_to_trade_category("Targe", "Armour/Evasion"), "armour.shield");
+    assert_eq!(item_type_to_trade_category("Buckler", "Evasion"), "armour.buckler");
+    assert_eq!(item_type_to_trade_category("Quarterstaff", ""), "weapon.warstaff");
+
+    // 2. Local Block Chance hash preference + 1-socket corrupted check on all shield subtypes
+    for (item_type, base_name) in [
+        ("Tower Shield", "Splintered Tower Shield"),
+        ("Crest Shield", "Omen Crest Shield"),
+        ("Targe", "Hardwood Targe"),
+        ("Buckler", "Leather Buckler"),
+    ] {
+        let shield = PobParsedItemInfo {
+            name: "Bulwark Guard".into(),
+            title: "Bulwark Guard".into(),
+            base_name: base_name.into(),
+            rarity: "RARE".into(),
+            item_type: item_type.into(),
+            item_level: 78,
+            sockets: 2,
+            armour: Some(PobParsedArmourInfo {
+                armour: 120,
+                evasion: 40,
+                energy_shield: 30,
+                ward: 0,
+                block_chance: 32.0,
+            }),
+            mod_lines: vec![PobParsedModLine {
+                line: "38% increased Block chance".into(),
+                category: "explicit".into(),
+                parsed: true,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        assert!(
+            should_prefer_local(&shield, "38% increased Block chance"),
+            "{item_type} must prefer local Block Chance"
+        );
+        let matched = match_item_mods_to_trade2(&shield);
+        let blk = matched
+            .iter()
+            .find(|m| m.raw_line.contains("Block chance"))
+            .unwrap_or_else(|| panic!("{item_type} Block chance must match"));
+        assert_eq!(
+            blk.stat_id, "explicit.stat_2481353198",
+            "{item_type} Block chance must resolve to local explicit.stat_2481353198"
+        );
+
+        let eq_defs = build_equipment_filter_defaults(&shield);
+        assert!(
+            eq_defs.iter().any(|d| d.key == "rune_sockets" && d.default_checked),
+            "2-socket corrupted {item_type} (1-socket base) must auto-check rune_sockets"
+        );
+    }
+
+    // Quarterstaff is a 2-socket base: 2 sockets -> not auto-checked, 3 sockets -> auto-checked
+    let qstaff_2s = PobParsedItemInfo {
+        name: "Storm Pillar".into(),
+        title: "Storm Pillar".into(),
+        base_name: "Gothic Quarterstaff".into(),
+        rarity: "RARE".into(),
+        item_type: "Quarterstaff".into(),
+        item_level: 78,
+        sockets: 2,
+        ..Default::default()
+    };
+    let qs2_defs = build_equipment_filter_defaults(&qstaff_2s);
+    assert!(qs2_defs.iter().any(|d| d.key == "rune_sockets" && !d.default_checked));
+    let mut qstaff_3s = qstaff_2s;
+    qstaff_3s.sockets = 3;
+    let qs3_defs = build_equipment_filter_defaults(&qstaff_3s);
+    assert!(qs3_defs.iter().any(|d| d.key == "rune_sockets" && d.default_checked));
+
+    // 3. Shopper prompts for Targe / Tower Shield / Crest Shield
+    let p_targe = parse_shopper_prompt(
+        "targe with life and block under 10ex",
+        "Weapon 1",
+        70,
+        300.0,
+        20.0,
+        Some("weapon.onemace"),
+        None,
+    );
+    assert_eq!(p_targe.slot, "Weapon 2");
+    assert_eq!(p_targe.item_category.as_deref(), Some("Targe"));
+    assert_eq!(p_targe.trade_api_category.as_deref(), Some("armour.shield"));
+    assert_eq!(p_targe.max_price_ex, Some(10.0));
+    assert!(
+        p_targe.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_3299347043"),
+        "Targe shopper prompt must extract +Max Life"
+    );
+    assert!(
+        p_targe.wanted_mods.iter().any(|m| m.stat_id == "explicit.stat_2481353198"),
+        "Targe shopper prompt must extract local Block Chance (explicit.stat_2481353198)"
+    );
+
+    let p_tower = parse_shopper_prompt(
+        "tower shield with life under 15ex",
+        "Weapon 1",
+        70,
+        300.0,
+        20.0,
+        Some("weapon.onemace"),
+        None,
+    );
+    assert_eq!(p_tower.slot, "Weapon 2");
+    assert_eq!(p_tower.item_category.as_deref(), Some("Tower Shield"));
+    assert_eq!(p_tower.trade_api_category.as_deref(), Some("armour.shield"));
+
+    let p_crest = parse_shopper_prompt(
+        "crest shield with energy shield under 15ex",
+        "Weapon 1",
+        70,
+        300.0,
+        20.0,
+        Some("weapon.onemace"),
+        None,
+    );
+    assert_eq!(p_crest.slot, "Weapon 2");
+    assert_eq!(p_crest.item_category.as_deref(), Some("Crest Shield"));
+    assert_eq!(p_crest.trade_api_category.as_deref(), Some("armour.shield"));
+}

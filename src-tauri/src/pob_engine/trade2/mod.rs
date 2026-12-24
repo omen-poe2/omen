@@ -353,7 +353,7 @@ pub fn item_type_to_trade_category(item_type: &str, sub_type: &str) -> &'static 
         "Dagger" => "weapon.dagger",
         "Claw" => "weapon.claw",
         "Shield" if sub_type.eq_ignore_ascii_case("Evasion") => "armour.buckler",
-        "Shield" => "armour.shield",
+        "Shield" | "Tower Shield" | "Crest Shield" | "Targe" => "armour.shield",
         "Buckler" => "armour.buckler",
         "Focus" | "Foci" => "armour.focus",
         "Quiver" => "armour.quiver",

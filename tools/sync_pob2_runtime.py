@@ -23,6 +23,7 @@ UPSTREAM_DIR = RUNTIME_DIR / "upstream"
 BUNDLE_DIR = RUNTIME_DIR / "bundle"
 TRADE_STATS_PATH = RUNTIME_DIR / "trade2_stats.json"
 TRADE_ITEMS_PATH = RUNTIME_DIR / "trade2_items.json"
+NODE_NAMES_PATH = ROOT / "src-tauri" / "resources" / "poe2_node_names.json"
 
 REPO_URL = "https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2.git"
 BRANCH = "dev"
@@ -130,9 +131,13 @@ def _mask_lua(text: str) -> str:
                 if ch == "\\":
                     if out[j] not in ("\r", "\n"):
                         out[j] = " "
-                    if j + 1 < n and out[j + 1] not in ("\r", "\n"):
-                        out[j + 1] = " "
-                    j += 2
+                    if j + 2 < n and text[j + 1] == "\r" and text[j + 2] == "\n":
+                        # Escaped CRLF line continuation stays inside the quoted string
+                        j += 3
+                    else:
+                        if j + 1 < n and out[j + 1] not in ("\r", "\n"):
+                            out[j + 1] = " "
+                        j += 2
                     continue
                 if ch == quote:
                     j += 1
@@ -365,6 +370,7 @@ def _rewrite_continues(text: str, masked: str) -> tuple[str, int]:
         return text, 0
 
     tok_re = re.compile(r"\b(?:function|for|while|repeat|do|if|until|end|continue)\b")
+    ident_re = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
     stack: list[dict] = []
     expect_loop_do = False
     loop_label_counter = 0
@@ -379,20 +385,20 @@ def _rewrite_continues(text: str, masked: str) -> tuple[str, int]:
         if prev_ch in (".", ":"):
             continue
         if t in ("for", "while"):
-            stack.append({"kind": "loop", "label": None})
+            stack.append({"kind": "loop", "label": None, "repeat_body_start": None})
             expect_loop_do = True
         elif t == "repeat":
-            stack.append({"kind": "repeat", "label": None})
+            stack.append({"kind": "repeat", "label": None, "repeat_body_start": e})
             expect_loop_do = False
         elif t == "do":
             if expect_loop_do:
                 expect_loop_do = False
             else:
-                stack.append({"kind": "block", "label": None})
+                stack.append({"kind": "block", "label": None, "repeat_body_start": None})
         elif t == "if":
-            stack.append({"kind": "block", "label": None})
+            stack.append({"kind": "block", "label": None, "repeat_body_start": None})
         elif t == "function":
-            stack.append({"kind": "function", "label": None})
+            stack.append({"kind": "function", "label": None, "repeat_body_start": None})
         elif t == "continue":
             # Skip `goto continue`, `::continue::`, `local continue`, or assignments/calls like `continue = ...`
             before = masked[max(0, s - 16) : s]
@@ -420,9 +426,66 @@ def _rewrite_continues(text: str, masked: str) -> tuple[str, int]:
         elif t in ("end", "until"):
             if stack:
                 popped = stack.pop()
-                if popped["kind"] in ("loop", "repeat") and popped["label"]:
-                    # Insert label immediately before the loop's closing `end` / `until` token
-                    edits.append((s, s, f"::{popped['label']}:: "))
+                lbl = popped["label"]
+                if lbl:
+                    if popped["kind"] == "loop":
+                        edits.append((s, s, f"::{lbl}:: "))
+                    elif popped["kind"] == "repeat":
+                        # Only wrap `repeat` body in `do ... end` if a `local` was declared in the
+                        # body AND none of the body's `local` identifiers are referenced by the `until`
+                        # condition (LuaJIT keeps `repeat` locals in scope inside `until cond`).
+                        wrap_do = False
+                        body_start = popped["repeat_body_start"]
+                        if body_start is not None:
+                            body_str = masked[body_start:s]
+                            until_slice = masked[e : min(len(masked), e + 256)]
+                            nl_idx = len(until_slice)
+                            for nl_ch in ("\n", "\r"):
+                                pos_nl = until_slice.find(nl_ch)
+                                if pos_nl != -1 and pos_nl < nl_idx:
+                                    nl_idx = pos_nl
+                            until_tail = until_slice[:nl_idx]
+                            body_locals: list[str] = []
+                            saw_any_local = False
+                            collecting_locals = False
+                            expect_comma = False
+                            last_end = 0
+                            for bm in ident_re.finditer(body_str):
+                                bs, be = bm.start(), bm.end()
+                                w = bm.group(0)
+                                is_member = bs > 0 and body_str[bs - 1] in (".", ":")
+                                if collecting_locals:
+                                    if is_member:
+                                        collecting_locals = False
+                                    elif not expect_comma:
+                                        if w == "function":
+                                            last_end = be
+                                            continue
+                                        body_locals.append(w)
+                                        expect_comma = True
+                                        last_end = be
+                                        continue
+                                    elif body_str[last_end:bs].strip() == ",":
+                                        body_locals.append(w)
+                                        last_end = be
+                                        continue
+                                    else:
+                                        collecting_locals = False
+                                if not collecting_locals and not is_member and w == "local":
+                                    saw_any_local = True
+                                    collecting_locals = True
+                                    expect_comma = False
+                                    last_end = be
+                            has_body_local = saw_any_local or bool(body_locals)
+                            until_idents = set(ident_re.findall(until_tail))
+                            used_in_until = any(nm in until_idents for nm in body_locals)
+                            if has_body_local and not used_in_until:
+                                wrap_do = True
+                                edits.append((body_start, body_start, " do"))
+                        if wrap_do:
+                            edits.append((s, s, f"::{lbl}:: end "))
+                        else:
+                            edits.append((s, s, f"::{lbl}:: "))
 
     if not edits:
         return text, 0
@@ -550,6 +613,154 @@ def copy_lua_tree(src_root: Path, dst_root: Path, rel_paths: list[str]) -> tuple
     return count, total_bytes, normalized_files
 
 
+def patch_calc_setup_offhand_matrix(src: str) -> tuple[str, bool]:
+    """Auto-apply Omen's PoE 2 1.0.1 CalcSetup.lua offhand override matrix (1-to-1 mirror of updater.rs)."""
+    if "OMEN_V860_OFFHAND_MATRIX" in src:
+        return src, False
+
+    v720_marker = "-- OMEN_V720_OFFHAND_MATRIX"
+    start_needle = (
+        "local overrideTwoHand = override.repItem and override.repItem.base.type "
+        "and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand"
+    )
+    end_needle = "local allowOffHand = "
+    if_not_allow = "if not allowOffHand then"
+
+    v720_pos = src.find(v720_marker)
+    if v720_pos != -1:
+        nl = src.rfind("\n", 0, v720_pos)
+        line_start = nl + 1 if nl != -1 else 0
+        indent = ""
+        for ch in src[line_start:v720_pos]:
+            if ch in ("\t", " "):
+                indent += ch
+            else:
+                break
+        if_rel = src.find(if_not_allow, v720_pos)
+        if if_rel == -1 or (if_rel - v720_pos) > 4000:
+            return src, False
+        be_nl = src.rfind("\n", 0, if_rel)
+        block_end = be_nl + 1 if be_nl != -1 else if_rel
+        if block_end <= line_start or not src[line_start:block_end].rstrip().endswith("end"):
+            return src, False
+    else:
+        if 'repType ~= "Sceptre"' in src:
+            return src, False
+        start_pos = src.find(start_needle)
+        if start_pos == -1:
+            return src, False
+        nl = src.rfind("\n", 0, start_pos)
+        line_start = nl + 1 if nl != -1 else 0
+        indent = ""
+        for ch in src[line_start:start_pos]:
+            if ch in ("\t", " "):
+                indent += ch
+            else:
+                break
+        end_abs = src.find(end_needle, start_pos)
+        if end_abs == -1 or (end_abs - start_pos) > 2500:
+            return src, False
+        end_nl = src.find("\n", end_abs)
+        block_end = end_nl + 1 if end_nl != -1 else len(src)
+
+    if not src[block_end:].lstrip().startswith(if_not_allow):
+        return src, False
+
+    eol = "\r\n" if "\r\n" in src else "\n"
+    patch_lines = [
+        "-- OMEN_V860_OFFHAND_MATRIX: Sceptre 1H + Bow/Quiver + Quarterstaff/Warstaff + Shield subtypes offhand rules",
+        'if override.repItem and override.repItem.base and override.repSlotName and override.repSlotName:match("^Weapon 1") and slotName == override.repSlotName:gsub("^Weapon 1", "Weapon 2") and item and item.base then',
+        "\tlocal repBase = override.repItem.base",
+        "\tlocal repType = repBase.type",
+        "\tlocal offBase = item.base",
+        "\tlocal offType = offBase.type or item.type",
+        '\tlocal offIsShield = (offType == "Shield" or offType == "Buckler" or offType == "Tower Shield" or offType == "Crest Shield" or offType == "Targe" or (offBase.tags and offBase.tags.shield == true))',
+        '\tlocal isTwoHand = (repType ~= "Sceptre") and (',
+        "\t\t(repBase.tags and repBase.tags.twohand == true)",
+        '\t\tor repType == "Staff"',
+        '\t\tor repType == "Quarterstaff"',
+        '\t\tor repType == "Talisman"',
+        '\t\tor repType == "Trap"',
+        '\t\tor repType == "Crossbow"',
+        '\t\tor repType == "Bow"',
+        "\t\tor (env.data.weaponTypeInfo[repType] ~= nil and not env.data.weaponTypeInfo[repType].oneHand)",
+        "\t)",
+        "\tlocal allowOffHand = false",
+        "\tif isTwoHand then",
+        '\t\tlocal allowLordOfTheWilds = lordOfTheWilds and repType == "Talisman" and offType == "Sceptre" and item.rarity ~= "UNIQUE" and item.rarity ~= "RELIC"',
+        '\t\tlocal allowInstrumentsOfPower = instrumentsOfPower and repType == "Staff" and repBase.subType ~= "Warstaff" and offType == "Focus"',
+        '\t\tlocal allowGiantsBlood = giantsBlood and offType ~= "Quiver" and (repType == "Two Hand Sword" or repType == "Two Hand Axe" or repType == "Two Hand Mace")',
+        '\t\t\tand (offIsShield or offType == "Focus" or offType == "Sceptre"',
+        '\t\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and offType ~= "Spear")',
+        "\t\t\t\tor (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))",
+        '\t\tlocal allowArcaneArchery = weaponFlagState.arcaneArchery and repType == "Bow" and offType == "Wand"',
+        '\t\tlocal allowQuiver = (repType == "Bow" and offType == "Quiver")',
+        "\t\tallowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery",
+        "\telse",
+        '\t\tallowOffHand = (offIsShield or offType == "Focus" or offType == "Sceptre")',
+        '\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and repType ~= "Wand" and repType ~= "Sceptre" and offType ~= "Spear")',
+        '\t\t\tor (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= "Wand" and repType ~= "Sceptre")',
+        "\tend",
+    ]
+    replacement = "".join(f"{indent}{pl}{eol}" for pl in patch_lines)
+    return src[:line_start] + replacement + src[block_end:], True
+
+
+def regenerate_poe2_node_names(tree_lua_path: Path, dest_json_path: Path) -> int:
+    """Regenerate src-tauri/resources/poe2_node_names.json directly from bundle/src/TreeData/1_0/tree.lua."""
+    text = tree_lua_path.read_text(encoding="utf-8")
+    # Anchor to the top-level `\tnodes={` table (NOT nested `\t\t\tnodes={` inside `groups={}`).
+    m_nodes = re.search(r"^\tnodes\s*=\s*\{\r?\n", text, re.M)
+    if not m_nodes:
+        raise ValueError(f"Could not find top-level nodes={{ table in {tree_lua_path}")
+    m_end = re.search(r"^\t\}[,\r\n]", text[m_nodes.end() :], re.M)
+    if not m_end:
+        raise ValueError(f"Could not find closing brace for top-level nodes={{ in {tree_lua_path}")
+    nodes_block = text[m_nodes.end() : m_nodes.end() + m_end.start()]
+
+    id_re = re.compile(r"^\t\t\[(\d+)\]\s*=\s*\{$")
+    name_re = re.compile(r'^\t\t\tname\s*=\s*"((?:[^"\\]|\\.)*)",?$')
+
+    entries: dict[str, str] = {}
+    cur_id: str | None = None
+    for line in nodes_block.splitlines():
+        m_id = id_re.match(line)
+        if m_id:
+            cur_id = m_id.group(1)
+            continue
+        if line.startswith("\t\t}"):
+            cur_id = None
+            continue
+        if cur_id is not None:
+            m_name = name_re.match(line)
+            if m_name:
+                raw_nm = m_name.group(1)
+                if "\\" in raw_nm:
+                    raw_nm = (
+                        raw_nm.replace('\\"', '"')
+                        .replace("\\'", "'")
+                        .replace("\\n", " ")
+                        .replace("\\t", " ")
+                        .replace("\\\\", "\\")
+                    )
+                nm = raw_nm.strip()
+                if nm:
+                    entries[cur_id] = nm
+
+    if len(entries) < 3000:
+        raise ValueError(
+            f"Refusing to overwrite {dest_json_path}: parsed only {len(entries)} passive node names from {tree_lua_path}"
+        )
+
+    ordered = dict(sorted(entries.items(), key=lambda kv: int(kv[0])))
+    dest_json_path.parent.mkdir(parents=True, exist_ok=True)
+    dest_json_path.write_text(
+        json.dumps(ordered, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+    )
+    return len(ordered)
+
+
 def build_bundle(git_meta: dict, refresh_trade: bool = False) -> dict:
     if BUNDLE_DIR.exists():
         shutil.rmtree(BUNDLE_DIR)
@@ -575,6 +786,24 @@ def build_bundle(git_meta: dict, refresh_trade: bool = False) -> dict:
             rel_targets.append(f"src/TreeData/{old_ver}/tree.lua")
 
     lua_count, lua_bytes, normalized_files = copy_lua_tree(UPSTREAM_DIR, BUNDLE_DIR, rel_targets)
+
+    # Auto-patch CalcSetup.lua with OMEN_V860_OFFHAND_MATRIX so shipped bundle always has the offhand fix
+    calc_setup_path = BUNDLE_DIR / "src" / "Modules" / "CalcSetup.lua"
+    if calc_setup_path.exists():
+        with calc_setup_path.open("r", encoding="utf-8", errors="surrogateescape", newline="") as f:
+            raw_calc = f.read()
+        patched_calc, patched_ok = patch_calc_setup_offhand_matrix(raw_calc)
+        if patched_ok:
+            before_sz = calc_setup_path.stat().st_size
+            with calc_setup_path.open("w", encoding="utf-8", errors="surrogateescape", newline="") as f:
+                f.write(patched_calc)
+            after_sz = calc_setup_path.stat().st_size
+            lua_bytes += after_sz - before_sz
+            normalized_files["src/Modules/CalcSetup.lua"] = normalized_files.get("src/Modules/CalcSetup.lua", 0) + 1
+
+    # Regenerate src-tauri/resources/poe2_node_names.json directly from bundle/src/TreeData/1_0/tree.lua
+    tree_lua_path = BUNDLE_DIR / "src" / "TreeData" / "1_0" / "tree.lua"
+    node_name_count = regenerate_poe2_node_names(tree_lua_path, NODE_NAMES_PATH)
 
     # Validate & bundle Trade 2 schemas
     stats_json = fetch_json_if_needed("https://www.pathofexile.com/api/trade2/data/stats", TRADE_STATS_PATH, refresh_trade)
@@ -612,6 +841,7 @@ def build_bundle(git_meta: dict, refresh_trade: bool = False) -> dict:
             "luaTotalBytes": lua_bytes,
             "luaTotalMB": round(lua_bytes / (1024 * 1024), 2),
             "normalizedCompoundOpFiles": normalized_files,
+            "nodeNameEntries": node_name_count,
             "tradeStatGroups": len(stats_json["result"]),
             "tradeStatEntries": stat_entries,
             "tradeItemGroups": len(items_json["result"]),

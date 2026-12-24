@@ -380,10 +380,16 @@ fn mask_lua_chars(chars: &[char]) -> Vec<char> {
                     if out[j] != '\r' && out[j] != '\n' {
                         out[j] = ' ';
                     }
-                    if j + 1 < n && out[j + 1] != '\r' && out[j + 1] != '\n' {
-                        out[j + 1] = ' ';
+                    if j + 2 < n && chars[j + 1] == '\r' && chars[j + 2] == '\n' {
+                        // Escaped CRLF line continuation (`\\\r\n`) stays inside the quoted string
+                        // while preserving `\r\n` verbatim so line offsets stay aligned.
+                        j += 3;
+                    } else {
+                        if j + 1 < n && out[j + 1] != '\r' && out[j + 1] != '\n' {
+                            out[j + 1] = ' ';
+                        }
+                        j += 2;
                     }
-                    j += 2;
                     continue;
                 }
                 if ch == quote {
@@ -743,6 +749,8 @@ fn rewrite_compound_line(mut body: String, mut m_body: String) -> (String, usize
 
 static LUA_TOK_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\b(?:function|for|while|repeat|do|if|until|end|continue)\b").unwrap());
+static LUA_IDENT_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\b[A-Za-z_][A-Za-z0-9_]*\b").unwrap());
 static BEFORE_CONT_SKIP_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\b(?:goto|local)[ \t]+$").unwrap());
 static AFTER_CONT_SKIP_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[ \t]*(?:=|\()").unwrap());
@@ -883,23 +891,51 @@ fn rewrite_continues(text: &str, masked: &str) -> (String, usize) {
                                         .take_while(|&&c| c != '\n' && c != '\r')
                                         .collect();
                                     let mut body_locals: Vec<String> = Vec::new();
-                                    let mut prev_local = false;
-                                    for bm in LUA_TOK_RE.find_iter(&body_str) {
+                                    let mut saw_any_local = false;
+                                    let mut collecting_locals = false;
+                                    let mut expect_comma = false;
+                                    let mut last_end = 0usize;
+                                    let body_bytes = body_str.as_bytes();
+                                    for bm in LUA_IDENT_RE.find_iter(&body_str) {
+                                        let s = bm.start();
+                                        let e = bm.end();
                                         let w = bm.as_str();
-                                        if w == "local" {
-                                            prev_local = true;
-                                        } else if prev_local {
-                                            if w != "function" {
+                                        let is_member = s > 0
+                                            && (body_bytes[s - 1] == b'.'
+                                                || body_bytes[s - 1] == b':');
+                                        if collecting_locals {
+                                            if is_member {
+                                                collecting_locals = false;
+                                            } else if !expect_comma {
+                                                if w == "function" {
+                                                    // `local function foo(...)` binds `foo`
+                                                    last_end = e;
+                                                    continue;
+                                                }
                                                 body_locals.push(w.to_string());
+                                                expect_comma = true;
+                                                last_end = e;
+                                                continue;
+                                            } else if body_str[last_end..s].trim() == "," {
+                                                body_locals.push(w.to_string());
+                                                last_end = e;
+                                                continue;
+                                            } else {
+                                                collecting_locals = false;
                                             }
-                                            prev_local = false;
+                                        }
+                                        if !collecting_locals && !is_member && w == "local" {
+                                            saw_any_local = true;
+                                            collecting_locals = true;
+                                            expect_comma = false;
+                                            last_end = e;
                                         }
                                     }
-                                    let has_body_local = body_str.contains("local ");
+                                    let has_body_local = saw_any_local || !body_locals.is_empty();
                                     let used_in_until = body_locals.iter().any(|nm| {
-                                        until_tail
-                                            .split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
-                                            .any(|t| t == nm)
+                                        LUA_IDENT_RE
+                                            .find_iter(&until_tail)
+                                            .any(|m| m.as_str() == nm)
                                     });
                                     if has_body_local && !used_in_until {
                                         wrap_do = true;
@@ -1112,63 +1148,95 @@ pub fn extract_pob2_tar_gz_reader_with_limit<R: Read>(
     Ok((extracted_files, normalized_map.len(), normalized_map))
 }
 
-/// Auto-reapplies Omen's PoE 2 1.0 `CalcSetup.lua` offhand override matrix whenever upstream PoB2
+/// Auto-reapplies Omen's PoE 2 1.0.1 `CalcSetup.lua` offhand override matrix whenever upstream PoB2
 /// still ships the buggy `overrideTwoHand = not (env.data.weaponTypeInfo[...]).oneHand` check
 /// (which falsely treats `Sceptre` as 2H, leaves `Bow`+`Quiver` equipped under 1H swaps, and
-/// lets `Warstaff` Quarterstaves match `InstrumentsOfPower`).
+/// lets `Warstaff`/`Quarterstaff` match `InstrumentsOfPower`), AND upgrades existing
+/// `OMEN_V720_OFFHAND_MATRIX` blocks in-place so PoB2 PR #2844 Shield subtypes (`Tower Shield`,
+/// `Crest Shield`, `Targe`) and `Quarterstaff` are handled seamlessly on existing user bundles.
 ///
-/// Strictly idempotent and safe: if our patch is already present OR upstream has already refactored
-/// the block, returns `(src, false)` untouched.
+/// Strictly idempotent and safe: if `OMEN_V860_OFFHAND_MATRIX` is already present OR upstream has
+/// already refactored the block, returns `(src, false)` untouched.
 pub fn patch_calc_setup_offhand_matrix(src: &str) -> (String, bool) {
-    if src.contains("repType ~= \"Sceptre\"") || src.contains("OMEN_V720_OFFHAND_MATRIX") {
+    if src.contains("OMEN_V860_OFFHAND_MATRIX") {
         return (src.to_string(), false);
     }
+
+    const V720_MARKER: &str = "-- OMEN_V720_OFFHAND_MATRIX";
     const START_NEEDLE: &str = "local overrideTwoHand = override.repItem and override.repItem.base.type and not (env.data.weaponTypeInfo[override.repItem.base.type] or {}).oneHand";
     const END_NEEDLE: &str = "local allowOffHand = ";
+    const IF_NOT_ALLOW: &str = "if not allowOffHand then";
 
-    let Some(start_needle_pos) = src.find(START_NEEDLE) else {
-        return (src.to_string(), false);
-    };
-    let line_start = src[..start_needle_pos]
-        .rfind('\n')
-        .map(|i| i + 1)
-        .unwrap_or(0);
-    let indent: String = src[line_start..start_needle_pos]
-        .chars()
-        .take_while(|c| *c == '\t' || *c == ' ')
-        .collect();
+    let (line_start, indent, block_end) = if let Some(v720_pos) = src.find(V720_MARKER) {
+        let ls = src[..v720_pos].rfind('\n').map(|i| i + 1).unwrap_or(0);
+        let ind: String = src[ls..v720_pos]
+            .chars()
+            .take_while(|c| *c == '\t' || *c == ' ')
+            .collect();
+        let after_v720 = &src[v720_pos..];
+        let Some(if_rel) = after_v720.find(IF_NOT_ALLOW) else {
+            return (src.to_string(), false);
+        };
+        if if_rel > 4000 {
+            return (src.to_string(), false);
+        }
+        let if_abs = v720_pos + if_rel;
+        let be = src[..if_abs].rfind('\n').map(|i| i + 1).unwrap_or(if_abs);
+        if be <= ls || !src[ls..be].trim_end().ends_with("end") {
+            return (src.to_string(), false);
+        }
+        (ls, ind, be)
+    } else {
+        if src.contains("repType ~= \"Sceptre\"") {
+            return (src.to_string(), false);
+        }
+        let Some(start_needle_pos) = src.find(START_NEEDLE) else {
+            return (src.to_string(), false);
+        };
+        let ls = src[..start_needle_pos]
+            .rfind('\n')
+            .map(|i| i + 1)
+            .unwrap_or(0);
+        let ind: String = src[ls..start_needle_pos]
+            .chars()
+            .take_while(|c| *c == '\t' || *c == ' ')
+            .collect();
 
-    let after_start = &src[start_needle_pos..];
-    let Some(end_needle_rel) = after_start.find(END_NEEDLE) else {
-        return (src.to_string(), false);
+        let after_start = &src[start_needle_pos..];
+        let Some(end_needle_rel) = after_start.find(END_NEEDLE) else {
+            return (src.to_string(), false);
+        };
+        // Sanity bound: upstream block is ~8 lines (~1.2 KiB); abort if match spans unreasonably far.
+        if end_needle_rel > 2500 {
+            return (src.to_string(), false);
+        }
+        let end_abs = start_needle_pos + end_needle_rel;
+        let be = src[end_abs..]
+            .find('\n')
+            .map(|i| end_abs + i + 1)
+            .unwrap_or(src.len());
+        (ls, ind, be)
     };
-    // Sanity bound: upstream block is ~8 lines (~1.2 KiB); abort if match spans unreasonably far.
-    if end_needle_rel > 2500 {
-        return (src.to_string(), false);
-    }
-    let end_abs = start_needle_pos + end_needle_rel;
-    let block_end = src[end_abs..]
-        .find('\n')
-        .map(|i| end_abs + i + 1)
-        .unwrap_or(src.len());
 
     // Confirm the immediately following non-blank line is `if not allowOffHand then`
     let tail_trimmed = src[block_end..].trim_start();
-    if !tail_trimmed.starts_with("if not allowOffHand then") {
+    if !tail_trimmed.starts_with(IF_NOT_ALLOW) {
         return (src.to_string(), false);
     }
 
     let eol = if src.contains("\r\n") { "\r\n" } else { "\n" };
     let patch_lines = [
-        "-- OMEN_V720_OFFHAND_MATRIX: Sceptre 1H + Bow/Quiver + Warstaff/Keystone offhand rules",
+        "-- OMEN_V860_OFFHAND_MATRIX: Sceptre 1H + Bow/Quiver + Quarterstaff/Warstaff + Shield subtypes offhand rules",
         "if override.repItem and override.repItem.base and override.repSlotName and override.repSlotName:match(\"^Weapon 1\") and slotName == override.repSlotName:gsub(\"^Weapon 1\", \"Weapon 2\") and item and item.base then",
         "\tlocal repBase = override.repItem.base",
         "\tlocal repType = repBase.type",
         "\tlocal offBase = item.base",
         "\tlocal offType = offBase.type or item.type",
+        "\tlocal offIsShield = (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Tower Shield\" or offType == \"Crest Shield\" or offType == \"Targe\" or (offBase.tags and offBase.tags.shield == true))",
         "\tlocal isTwoHand = (repType ~= \"Sceptre\") and (",
         "\t\t(repBase.tags and repBase.tags.twohand == true)",
         "\t\tor repType == \"Staff\"",
+        "\t\tor repType == \"Quarterstaff\"",
         "\t\tor repType == \"Talisman\"",
         "\t\tor repType == \"Trap\"",
         "\t\tor repType == \"Crossbow\"",
@@ -1180,20 +1248,20 @@ pub fn patch_calc_setup_offhand_matrix(src: &str) -> (String, bool) {
         "\t\tlocal allowLordOfTheWilds = lordOfTheWilds and repType == \"Talisman\" and offType == \"Sceptre\" and item.rarity ~= \"UNIQUE\" and item.rarity ~= \"RELIC\"",
         "\t\tlocal allowInstrumentsOfPower = instrumentsOfPower and repType == \"Staff\" and repBase.subType ~= \"Warstaff\" and offType == \"Focus\"",
         "\t\tlocal allowGiantsBlood = giantsBlood and offType ~= \"Quiver\" and (repType == \"Two Hand Sword\" or repType == \"Two Hand Axe\" or repType == \"Two Hand Mace\")",
-        "\t\t\tand (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Focus\" or offType == \"Sceptre\"",
+        "\t\t\tand (offIsShield or offType == \"Focus\" or offType == \"Sceptre\"",
         "\t\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and offType ~= \"Spear\")",
         "\t\t\t\tor (offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword)))",
         "\t\tlocal allowArcaneArchery = weaponFlagState.arcaneArchery and repType == \"Bow\" and offType == \"Wand\"",
         "\t\tlocal allowQuiver = (repType == \"Bow\" and offType == \"Quiver\")",
         "\t\tallowOffHand = allowLordOfTheWilds or allowInstrumentsOfPower or allowGiantsBlood or allowQuiver or allowArcaneArchery",
         "\telse",
-        "\t\tallowOffHand = (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Focus\" or offType == \"Sceptre\")",
+        "\t\tallowOffHand = (offIsShield or offType == \"Focus\" or offType == \"Sceptre\")",
         "\t\t\tor (offBase.tags and offBase.tags.one_hand_weapon and repType ~= \"Wand\" and repType ~= \"Sceptre\" and offType ~= \"Spear\")",
         "\t\t\tor (giantsBlood and offBase.tags and (offBase.tags.axe or offBase.tags.mace or offBase.tags.sword) and repType ~= \"Wand\" and repType ~= \"Sceptre\")",
         "\tend",
     ];
 
-    let mut replacement = String::with_capacity(2048);
+    let mut replacement = String::with_capacity(2400);
     for pl in patch_lines {
         replacement.push_str(&indent);
         replacement.push_str(pl);
@@ -2247,7 +2315,12 @@ local val = obj?.nested?.x
 ";
         let (patched_lf, chg1) = patch_calc_setup_offhand_matrix(upstream_lf);
         assert!(chg1, "Upstream buggy CalcSetup.lua block must be patched");
-        assert!(patched_lf.contains("OMEN_V720_OFFHAND_MATRIX"));
+        assert!(patched_lf.contains("OMEN_V860_OFFHAND_MATRIX"));
+        assert!(patched_lf.contains("local offIsShield ="));
+        assert!(patched_lf.contains("offType == \"Tower Shield\""));
+        assert!(patched_lf.contains("offType == \"Crest Shield\""));
+        assert!(patched_lf.contains("offType == \"Targe\""));
+        assert!(patched_lf.contains("repType == \"Quarterstaff\""));
         assert!(patched_lf.contains("repType ~= \"Sceptre\""));
         assert!(patched_lf.contains("repBase.subType ~= \"Warstaff\""));
         assert!(patched_lf.contains("slotName == override.repSlotName:gsub(\"^Weapon 1\", \"Weapon 2\")"));
@@ -2295,8 +2368,120 @@ local val = obj?.nested?.x
         assert_eq!(cnt, 1);
         assert_eq!(norm_cnt, 1);
         let disk_txt = std::fs::read_to_string(tmp.join("src/Modules/CalcSetup.lua")).unwrap();
-        assert!(disk_txt.contains("OMEN_V720_OFFHAND_MATRIX"));
+        assert!(disk_txt.contains("OMEN_V860_OFFHAND_MATRIX"));
+        assert!(disk_txt.contains("local offIsShield ="));
         assert!(disk_txt.contains("repType ~= \"Sceptre\""));
         let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn v860_calc_setup_offhand_matrix_upgrade_and_crlf_string_guard() {
+        // (a) Upgrade an already-patched OMEN_V720_OFFHAND_MATRIX CalcSetup.lua block in-place -> OMEN_V860_OFFHAND_MATRIX
+        let v720_patched = "\
+\t\t\t-- if we are replacing the main hand weapon, we should unequip the off hand weapon if it's not allowed
+\t\t\t-- OMEN_V720_OFFHAND_MATRIX: Sceptre 1H + Bow/Quiver + Warstaff/Keystone offhand rules
+\t\t\tif override.repItem and override.repItem.base and override.repSlotName and override.repSlotName:match(\"^Weapon 1\") and slotName == override.repSlotName:gsub(\"^Weapon 1\", \"Weapon 2\") and item and item.base then
+\t\t\t\tlocal repBase = override.repItem.base
+\t\t\t\tlocal repType = repBase.type
+\t\t\t\tlocal offBase = item.base
+\t\t\t\tlocal offType = offBase.type or item.type
+\t\t\t\tlocal isTwoHand = (repType ~= \"Sceptre\") and (
+\t\t\t\t\t(repBase.tags and repBase.tags.twohand == true)
+\t\t\t\t\tor repType == \"Staff\"
+\t\t\t\t\tor repType == \"Talisman\"
+\t\t\t\t\tor repType == \"Trap\"
+\t\t\t\t\tor repType == \"Crossbow\"
+\t\t\t\t\tor repType == \"Bow\"
+\t\t\t\t\tor (env.data.weaponTypeInfo[repType] ~= nil and not env.data.weaponTypeInfo[repType].oneHand)
+\t\t\t\t)
+\t\t\t\tlocal allowOffHand = false
+\t\t\t\tif isTwoHand then
+\t\t\t\t\tallowOffHand = false
+\t\t\t\telse
+\t\t\t\t\tallowOffHand = (offType == \"Shield\" or offType == \"Buckler\" or offType == \"Focus\" or offType == \"Sceptre\")
+\t\t\t\tend
+\t\t\t\tif not allowOffHand then
+\t\t\t\t\tgoto continue
+\t\t\t\tend
+\t\t\tend
+";
+        let (upgraded, chg_up) = patch_calc_setup_offhand_matrix(v720_patched);
+        assert!(chg_up, "Existing OMEN_V720_OFFHAND_MATRIX block must upgrade in-place");
+        assert!(upgraded.contains("OMEN_V860_OFFHAND_MATRIX"));
+        assert!(!upgraded.contains("OMEN_V720_OFFHAND_MATRIX"));
+        assert!(upgraded.contains("local offIsShield ="));
+        assert!(upgraded.contains("offType == \"Tower Shield\""));
+        assert!(upgraded.contains("offType == \"Crest Shield\""));
+        assert!(upgraded.contains("offType == \"Targe\""));
+        assert!(upgraded.contains("repType == \"Quarterstaff\""));
+        assert!(upgraded.contains("\t\t\t\tif not allowOffHand then\n\t\t\t\t\tgoto continue"));
+
+        // Verify upgraded block compiles cleanly in LuaJIT inside a loop with ::continue::
+        let lua_check = format!("for _ = 1, 1 do\n{upgraded}\n::continue::\nend\n");
+        let lua = mlua::Lua::new();
+        assert!(
+            lua.load(&lua_check).into_function().is_ok(),
+            "Upgraded OMEN_V860_OFFHAND_MATRIX block must compile cleanly in LuaJIT:\n{lua_check}"
+        );
+
+        // Strictly idempotent after upgrade (LF and CRLF)
+        let (again, chg_again) = patch_calc_setup_offhand_matrix(&upgraded);
+        assert!(!chg_again);
+        assert_eq!(again, upgraded);
+
+        let v720_crlf = v720_patched.replace('\n', "\r\n");
+        let (upgraded_crlf, chg_crlf) = patch_calc_setup_offhand_matrix(&v720_crlf);
+        assert!(chg_crlf);
+        assert!(upgraded_crlf.contains("OMEN_V860_OFFHAND_MATRIX\r\n") || upgraded_crlf.contains("OMEN_V860_OFFHAND_MATRIX"));
+        assert!(upgraded_crlf.contains("\r\n\t\t\t\tlocal offIsShield ="));
+        assert!(!upgraded_crlf.contains("OMEN_V720_OFFHAND_MATRIX"));
+
+        // (b) CRLF escaped-newline string literal guard (KeywordPopups.lua Talismans regression!)
+        let crlf_popup = concat!(
+            "return {\r\n",
+            "\t[\"Talismans\"] = {\r\n",
+            "\t\t[\"description\"] = \"Talismans allow you to Shapeshift.\\13\\\r\n",
+            "\\13\\\r\n",
+            "While you have a Talisman equipped, Persistent Skills will continue to function.\",\r\n",
+            "\t\t[\"name\"] = \"Talismans\",\r\n",
+            "\t},\r\n",
+            "}\r\n",
+        );
+        let (norm_popup, n_chg) = normalize_lua_pluto_syntax(crlf_popup);
+        assert_eq!(
+            n_chg, 0,
+            "CRLF multi-line string literal must produce 0 Pluto normalizer edits, got {n_chg}:\n{norm_popup}"
+        );
+        assert!(
+            norm_popup.contains("will continue to function."),
+            "English 'continue' inside CRLF multi-line Lua string must NEVER be corrupted:\n{norm_popup}"
+        );
+        assert!(!norm_popup.contains("goto __arc_cont_"));
+        assert!(
+            lua.load(&norm_popup).into_function().is_ok(),
+            "Normalized KeywordPopups snippet must compile cleanly in LuaJIT"
+        );
+
+        // (c) repeat...until continue local-var scan: keep `x` in scope for `until x >= 3`,
+        //     and safely wrap in `do ... end` when a body local is NOT referenced by `until`.
+        let rep_used = "local i = 0\nrepeat\n\ti = i + 1\n\tlocal done = (i >= 3)\n\tif i == 2 then continue end\nuntil done\nreturn i\n";
+        let (rep_used_fixed, n_rep1) = normalize_lua_pluto_syntax(rep_used);
+        assert_eq!(n_rep1, 1);
+        assert!(
+            !rep_used_fixed.contains("repeat do"),
+            "repeat local referenced in `until` must NOT be hidden inside `do ... end`:\n{rep_used_fixed}"
+        );
+        let f_rep1 = lua.load(&rep_used_fixed).into_function().expect("repeat used-in-until compiles");
+        assert_eq!(f_rep1.call::<i64>(()).unwrap(), 3);
+
+        let rep_unused = "local i, sum = 0, 0\nrepeat\n\ti = i + 1\n\tif i == 2 then continue end\n\tlocal step = i * 10\n\tsum = sum + step\nuntil i >= 3\nreturn sum\n";
+        let (rep_unused_fixed, n_rep2) = normalize_lua_pluto_syntax(rep_unused);
+        assert_eq!(n_rep2, 1);
+        assert!(
+            rep_unused_fixed.contains("repeat do"),
+            "repeat local declared after `continue` and NOT used in `until` MUST wrap in `do ... end`:\n{rep_unused_fixed}"
+        );
+        let f_rep2 = lua.load(&rep_unused_fixed).into_function().expect("repeat unused-in-until compiles");
+        assert_eq!(f_rep2.call::<i64>(()).unwrap(), 40);
     }
 }

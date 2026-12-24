@@ -70,14 +70,30 @@ if (-not $setupExe) { throw "NSIS setup.exe not found in $nsisDir" }
 $sigFile = "$($setupExe.FullName).sig"
 if (-not (Test-Path -LiteralPath $sigFile)) { throw "Ed25519 signature file missing: $sigFile" }
 
-# 2. Deploy locally with 3-way SHA-256 verification
-Write-Host "[2/5] Deploying local portable Omen_PoE2.exe (3-way SHA-256 check)..."
+# 2. Deploy locally with 3-way SHA-256 verification (+ sync updated pob2-runtime bundle into portable dirs!)
+Write-Host "[2/5] Deploying local portable Omen_PoE2.exe & pob2-runtime (3-way SHA-256 check)..."
 $d1 = Join-Path $repoRoot 'dist\Omen_v7.0_Portable\Omen_PoE2.exe'
 $d2 = 'C:\Users\KyleD\OneDrive\Desktop\ARC_Overdrive_PoE2_1.0_Pack\Omen_v7.0_Portable\Omen_PoE2.exe'
+$srcManifest = Join-Path $repoRoot 'pob2-runtime\bundle\manifest.json'
+$srcManifestHash = if (Test-Path -LiteralPath $srcManifest) { (Get-FileHash -LiteralPath $srcManifest -Algorithm SHA256).Hash } else { '' }
 foreach ($dst in @($d1, $d2)) {
   $parent = Split-Path -Parent $dst
   if (Test-Path -LiteralPath $parent) {
     Copy-Item -LiteralPath $exePath -Destination $dst -Force
+    $dstRuntime = Join-Path $parent 'pob2-runtime'
+    $dstBundle = Join-Path $dstRuntime 'bundle'
+    $dstManifest = Join-Path $dstBundle 'manifest.json'
+    $dstManifestHash = if (Test-Path -LiteralPath $dstManifest) { (Get-FileHash -LiteralPath $dstManifest -Algorithm SHA256).Hash } else { '' }
+    if ($srcManifestHash -and ($dstManifestHash -ne $srcManifestHash)) {
+      Write-Host "  Syncing updated pob2-runtime/bundle -> $dstRuntime"
+      New-Item -ItemType Directory -Path $dstRuntime -Force | Out-Null
+      if (Test-Path -LiteralPath $dstBundle) { Remove-Item -LiteralPath $dstBundle -Recurse -Force }
+      Copy-Item -LiteralPath (Join-Path $repoRoot 'pob2-runtime\bundle') -Destination $dstBundle -Recurse
+      Copy-Item -LiteralPath (Join-Path $repoRoot 'pob2-runtime\craft_weights.json') -Destination (Join-Path $dstRuntime 'craft_weights.json') -Force
+      foreach ($tf in (Get-ChildItem -Path (Join-Path $repoRoot 'pob2-runtime') -Filter 'trade2_*.json' -File)) {
+        Copy-Item -LiteralPath $tf.FullName -Destination (Join-Path $dstRuntime $tf.Name) -Force
+      }
+    }
   }
 }
 $h0 = (Get-FileHash -LiteralPath $exePath -Algorithm SHA256).Hash

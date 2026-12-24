@@ -443,9 +443,12 @@ fn ninja_category_slug(ninja_type: &str) -> &'static str {
         "Currency" => "currency",
         "Runes" => "runes",
         "SoulCores" => "soul_cores",
-        "Omens" => "omens",
+        "Omens" | "Ritual" => "omens",
         "Essences" => "essences",
         "Fragments" => "fragments",
+        "Idols" => "idols",
+        "Forgemarks" => "forgemarks",
+        "Abyss" | "Delirium" | "Breach" => "currency",
         _ => "currency",
     }
 }
@@ -823,18 +826,26 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         ninja_currency,
         ninja_runes,
         ninja_soul_cores,
-        ninja_omens,
+        ninja_ritual,
         ninja_essences,
         ninja_fragments,
+        ninja_idols,
+        ninja_forgemarks,
+        ninja_abyss,
+        ninja_delirium,
     ) = tokio::join!(
         primary_fut,
         fetch_poe2scout_currencies_by_category(&rt.http_client, &lg_esc, div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Currency", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Runes", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "SoulCores", div_ex, ex_per_chaos),
-        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Omens", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Ritual", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Essences", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Fragments", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Idols", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Forgemarks", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Abyss", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Delirium", div_ex, ex_per_chaos),
     );
 
     let mut by_name: HashMap<String, PriceItemRecord> = HashMap::new();
@@ -864,9 +875,13 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         ninja_currency,
         ninja_runes,
         ninja_soul_cores,
-        ninja_omens,
+        ninja_ritual,
         ninja_essences,
         ninja_fragments,
+        ninja_idols,
+        ninja_forgemarks,
+        ninja_abyss,
+        ninja_delirium,
     ] {
         for rec in batch {
             merge_record(&mut by_name, &mut by_text, rec, true);
@@ -1080,6 +1095,7 @@ pub fn build_trade2_url(
 
     let rar_low = rarity.to_lowercase();
     let cls_low = item_class.to_lowercase();
+    let name_low = name.to_lowercase();
     let is_bulk = rar_low == "currency"
         || [
             "currency",
@@ -1103,9 +1119,12 @@ pub fn build_trade2_url(
             "inscribed",
             "barya",
             "pinnacle",
+            "bloodvial",
+            "forgemark",
         ]
         .iter()
-        .any(|k| cls_low.contains(k));
+        .any(|k| cls_low.contains(k))
+        || name_low.starts_with("bloodvial of ");
 
     if rar_low == "unique" && !name.is_empty() {
         query.insert("name".to_string(), json!(name));
@@ -1407,8 +1426,8 @@ pub async fn lookup_item_price(
 
 fn normalize_economy_category_filter(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "currency" | "currencies" => "currency",
-        "rune" | "runes" => "runes",
+        "currency" | "currencies" | "forgemark" | "forgemarks" | "abyss" => "currency",
+        "rune" | "runes" | "idol" | "idols" => "runes",
         "soul_core" | "soul_cores" | "soulcore" | "soulcores" | "soul cores" => "soul_cores",
         "omen" | "omens" | "ritual" => "omens",
         "essence" | "essences" => "essences",
@@ -1425,13 +1444,21 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
     if cat.contains("soul") || name.contains("soul core") || text.contains("soul core") {
         return Some("soul_cores");
     }
-    if cat.contains("rune") || name.ends_with(" rune") || name.contains("greater rune") || name.contains("lesser rune") {
+    if cat.contains("rune")
+        || cat == "idol"
+        || cat == "idols"
+        || name.ends_with(" rune")
+        || name.contains("greater rune")
+        || name.contains("lesser rune")
+        || name.ends_with(" idol")
+        || name.starts_with("idol of ")
+    {
         return Some("runes");
     }
     if cat.contains("omen") || cat == "ritual" || name.starts_with("omen of ") {
         return Some("omens");
     }
-    if cat.contains("essence") || name.contains("essence of ") {
+    if cat.contains("essence") || name.contains("essence of ") || name.ends_with(" essence") {
         return Some("essences");
     }
     if cat.contains("fragment")
@@ -1451,6 +1478,9 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
         || cat == "catalyst"
         || cat == "catalysts"
         || cat == "delirium"
+        || cat == "abyss"
+        || cat == "forgemarks"
+        || cat == "forgemark"
         || cat.contains("emotion")
         || name.contains(" orb")
         || name.starts_with("orb of ")
@@ -1463,6 +1493,8 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
         || name.contains("whetstone")
         || name.contains("armourer's scrap")
         || name.contains("arcanist's etcher")
+        || name.starts_with("bloodvial of ")
+        || name.starts_with("sanguar ")
     {
         return Some("currency");
     }
@@ -1926,5 +1958,106 @@ mod tests {
             "Belts",
         );
         assert!(t_url.contains("securable"), "Trade 2 URL must default to securable: {t_url}");
+    }
+
+    #[test]
+    fn v860_poe_ninja_101_categories_classification_and_bloodvial_trade_url() {
+        // 1. ninja_category_slug mappings for 1.0.1 live poe.ninja categories
+        assert_eq!(ninja_category_slug("Ritual"), "omens");
+        assert_eq!(ninja_category_slug("Omens"), "omens");
+        assert_eq!(ninja_category_slug("Idols"), "idols");
+        assert_eq!(ninja_category_slug("Forgemarks"), "forgemarks");
+        assert_eq!(ninja_category_slug("Abyss"), "currency");
+        assert_eq!(ninja_category_slug("Delirium"), "currency");
+        assert_eq!(ninja_category_slug("Breach"), "currency");
+
+        // 2. normalize_economy_category_filter accepts new category slugs cleanly
+        assert_eq!(normalize_economy_category_filter("Ritual"), "omens");
+        assert_eq!(normalize_economy_category_filter("Idols"), "runes");
+        assert_eq!(normalize_economy_category_filter("idol"), "runes");
+        assert_eq!(normalize_economy_category_filter("Forgemarks"), "currency");
+        assert_eq!(normalize_economy_category_filter("forgemark"), "currency");
+        assert_eq!(normalize_economy_category_filter("Abyss"), "currency");
+
+        // 3. classify_exchange_category for 1.0.1 Essences, Idols, Forgemarks/Bloodvials & Omens
+        let mk_rec = |name: &str, cat: &str| PriceItemRecord {
+            name: name.to_string(),
+            text: name.to_string(),
+            current_price: 100.0,
+            category_api_id: cat.to_string(),
+            icon_url: String::new(),
+            item_id: None,
+            chaos_price: 5.0,
+            divine_price: 0.33,
+            sparkline_7d: Vec::new(),
+            change_7d_pct: None,
+            volume: Some(10),
+            source: "poe.ninja".to_string(),
+        };
+
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Essence of the Sanguar", "")),
+            Some("essences")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Bloodbound Essence", "")),
+            Some("essences")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Bat Idol", "idols")),
+            Some("runes")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Bat Idol", "")),
+            Some("runes")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Idol of Sirrius", "")),
+            Some("runes")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Bloodvial of Eldra", "forgemarks")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Bloodvial of Eldra", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Sanguar Oil", "forgemarks")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Sanguar Oil", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Omen of Whittling", "ritual")),
+            Some("omens")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Omen of Whittling", "omens")),
+            Some("omens")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Omen of the Blackblooded", "")),
+            Some("omens")
+        );
+
+        // 4. build_trade2_url emits bulk `type` query for Bloodvial of Eldra & Forgemarks
+        for (item_name, item_class) in [
+            ("Bloodvial of Eldra", "Forgemarks"),
+            ("Bloodvial of Eldra", "Bloodvial"),
+            ("Bloodvial of Eldra", ""),
+            ("Sanguar Oil", "Forgemarks"),
+        ] {
+            let url = build_trade2_url("Conquerors of Wraeclast", item_name, "", "", item_class);
+            let q_enc = url.split("?q=").nth(1).expect("missing ?q= payload");
+            let q_raw = urlencoding::decode(q_enc).expect("valid urlencoding");
+            let parsed: Value = serde_json::from_str(&q_raw).expect("valid trade2 query JSON");
+            assert_eq!(parsed["query"]["status"]["option"], "securable");
+            assert_eq!(parsed["query"]["type"], item_name);
+            assert!(parsed["query"].get("term").is_none());
+        }
     }
 }
