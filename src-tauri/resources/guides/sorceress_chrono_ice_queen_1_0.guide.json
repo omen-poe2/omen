@@ -1,0 +1,1380 @@
+{
+  "schemaVersion": 1,
+  "id": "sorceress_chrono_ice_queen_1_0",
+  "name": "Chronomancer — Ice Queen Frost Nova & Auto-Comet v1.0 (1-100)",
+  "author": "Omen PoE2 1.0 Math Lab (Beginner-Friendly 123+8)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "Beginner-friendly PoE 2 1.0.1 Ice Queen Chronomancer (123 Main + 8 Ascendancy). Cast sparkling Ice Novas & Frostbolts to freeze entire screens solid, tap Snap to shatter packs into icy confetti, and auto-rain giant Comets from the sky in maps! Ultra-forgiving defenses: Phased Form stops one-shots, Temporal Rift rewinds mistakes/HP/Mana back 4 seconds, and Convalescence instantly refills Energy Shield.",
+  "class": {
+    "baseClass": "Sorceress",
+    "ascendancy": "Chronomancer",
+    "tags": [
+      "Cold",
+      "Ice Nova",
+      "Auto-Comet",
+      "Beginner-Friendly",
+      "Energy Shield"
+    ]
+  },
+  "pobShareCode": "",
+  "tree": {
+    "bisAnoint": {
+      "name": "Brain Freeze",
+      "oils": [
+        "Greed",
+        "Ire",
+        "Suffering"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "All Natural",
+      "oils": [
+        "Fear",
+        "Fear",
+        "Greed"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 9,
+        "dir": "↑ Sorceress Start",
+        "title": "Sorceress Start: Raw Power & Pure Energy",
+        "levelRange": "Lv 1–9",
+        "hasAttr": false,
+        "benefit": "+20% Spell Damage, +30% Maximum Energy Shield & +20 Intelligence right out the gate.",
+        "hint": "Grab Raw Power first so Ice Nova & Frost Bomb chunk Act 1 packs, then Pure Energy for a big cozy Energy Shield bar!"
+      },
+      {
+        "idx": 2,
+        "start": 10,
+        "end": 13,
+        "dir": "↑ Top-center",
+        "title": "Cozy Casting & Shield: Practiced Signs, Open Mind & Dampening Shield",
+        "levelRange": "Lv 10–14",
+        "hasAttr": false,
+        "benefit": "+8% Cast Speed, +25% Mana Regen, +28% max Energy Shield & ES-based Stun/Ailment protection.",
+        "hint": "Makes Ice Nova feel super snappy and prevents enemies from interrupting her casts."
+      },
+      {
+        "idx": 3,
+        "start": 14,
+        "end": 23,
+        "dir": "↗ Right-up",
+        "title": "Mana & Elemental Core: Elemental Force, Mana Blessing & Efficient Killing",
+        "levelRange": "Lv 15–22",
+        "hasAttr": true,
+        "benefit": "+20% Elemental Damage, +3% All Res, +35% Mana Regen & Recover 2% Max Mana on every Kill!",
+        "hint": "Efficient Killing solves almost all early Mana flask spamming while clearing Act 2!"
+      },
+      {
+        "idx": 4,
+        "start": 24,
+        "end": 37,
+        "dir": "↑ Cold wheel",
+        "title": "Ice Queen Core: Breath of Ice, Echoing Frost & Stripped Defences",
+        "levelRange": "Lv 23–34",
+        "hasAttr": true,
+        "benefit": "+15% Cold Damage, 15% Cold Penetration, +30% Elemental Dmg when Chilling & stronger Frost Bomb Exposure!",
+        "hint": "Every chilled pack now melts instantly to Ice Nova + Snap."
+      },
+      {
+        "idx": 5,
+        "start": 38,
+        "end": 48,
+        "dir": "↑ Infusion wheel",
+        "title": "Cold Infusions & Mana Comfort: Principal Infusion, Frozen Limit & Efficient Casting",
+        "levelRange": "Lv 35–44",
+        "hasAttr": true,
+        "benefit": "+1 Max Cold Infusion, +30% Remnant vacuum range, +15% Mana Regen & +20% Mana Cost Efficiency!",
+        "hint": "Lets Ice Nova constantly consume Cold Infusions to blanket the floor in sparkling Chilled Ground."
+      },
+      {
+        "idx": 6,
+        "start": 49,
+        "end": 64,
+        "dir": "↗ Deep Cold cluster",
+        "title": "Endless Blizzard (+1 All Cold Skills!), Glaciation & Thin Ice",
+        "levelRange": "Lv 45–58",
+        "hasAttr": true,
+        "benefit": "+1 to Level of ALL Cold Skills, Gain 6% Ele as Extra Cold, 18% Cold Pen & +50% Hit Damage vs Frozen Enemies!",
+        "hint": "Massive Act 4–6 power spike right as Comet and Frost Wall come online!"
+      },
+      {
+        "idx": 7,
+        "start": 65,
+        "end": 69,
+        "dir": "↗ Freeze wheel + Jewel #1",
+        "title": "Frozen Res-Ignore & Jewel #1: Heavy Frost, Inescapable Cold & Jewel Socket",
+        "levelRange": "Lv 59–64",
+        "hasAttr": false,
+        "benefit": "Hits IGNORE positive Elemental Resistances of Frozen enemies + +60% Freeze Buildup + 1st Jewel Socket!",
+        "hint": "Socket a Sapphire Jewel with Cold Damage / Energy Shield / Cast Speed or Mana Regen."
+      },
+      {
+        "idx": 8,
+        "start": 70,
+        "end": 84,
+        "dir": "↖ Energy Shield Fortress",
+        "title": "Cozy Energy Shield Fortress: Melding, Insightfulness, Essence Infusion & Soul Bloom",
+        "levelRange": "Lv 65–74",
+        "hasAttr": true,
+        "benefit": "+58% max ES, +6% Int, +12% Mana Regen & +27% faster start of Energy Shield Recharge!",
+        "hint": "Pairs with Chronomancer Phased Form + Convalescence so her Energy Shield refills almost instantly!"
+      },
+      {
+        "idx": 9,
+        "start": 85,
+        "end": 92,
+        "dir": "↗ Slow-Motion Chill & Speed",
+        "title": "Ice Queen Control: Chilled to the Bone, Harsh Winter & Frostwalker",
+        "levelRange": "Lv 75–81",
+        "hasAttr": true,
+        "benefit": "+30% Chill Magnitude, +8% Cold Cast Speed & +15% Extra Cold Damage while standing on Chilled Ground!",
+        "hint": "Monsters move in slow-motion and Frostwalker reduces movement slowdown while casting Cold spells."
+      },
+      {
+        "idx": 10,
+        "start": 93,
+        "end": 102,
+        "dir": "↑ Auto-Comet & Vacuum",
+        "title": "Auto-Comet Trigger Engine: Dynamism, Empowering Remnants & Remnant Attraction",
+        "levelRange": "Lv 82–88",
+        "hasAttr": true,
+        "benefit": "+40% Damage when Auto-Comet triggers, +15% Meta Energy, +50% Remnant pickup range & 15% double Remnants!",
+        "hint": "Supercharges Cast on Elemental Ailment (Comet) so freezing packs automatically rains Comets from the sky!"
+      },
+      {
+        "idx": 11,
+        "start": 103,
+        "end": 112,
+        "dir": "↖ Endgame ES Scaling",
+        "title": "Endgame ES Scaling: Dreamcatcher, Enhanced Barrier & ES Boost",
+        "levelRange": "Lv 89–94",
+        "hasAttr": true,
+        "benefit": "+75% Energy Shield from Focus, +25% Spell Dmg on Full ES, +40% max ES & 5% Life Converted to ES!",
+        "hint": "Pushes Endgame Energy Shield into the 6,000–9,000+ range for chill, deathless T15 mapping."
+      },
+      {
+        "idx": 12,
+        "start": 113,
+        "end": 123,
+        "dir": "↗ Final Polish & Jewel #2",
+        "title": "Final Freeze Mastery & Jewel #2: Shattering, Exploit the Elements & Jewel Socket",
+        "levelRange": "Lv 95–100",
+        "hasAttr": true,
+        "benefit": "+30% Freeze Buildup, +24% Hit Damage vs Ailmented, +30% Boss Ailment Chance & 2nd Jewel Socket!",
+        "hint": "Caps out boss freeze reliability and adds a final Sapphire Jewel slot."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "→ Act 2 Trial",
+        "title": "Phased Form (30% Anti-One-Shot Shield!)",
+        "levelRange": "Lv 22–26",
+        "hasAttr": false,
+        "benefit": "Take 30% LESS damage immediately (the rest is delayed 4 seconds) — stops scary sudden deaths while learning!",
+        "hint": "Take Buff Expiry Rate -> Phased Form first at Act 2 Sekhemas."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "→ Act 3 Trial",
+        "title": "Footprints in the Sand (Temporal Rift Undo Button!)",
+        "levelRange": "Lv 38–44",
+        "hasAttr": false,
+        "benefit": "Grants Temporal Rift: 1 button rewinds your Life, Energy Shield, Mana & position back 4 seconds AND cancels Phased Form delayed damage!",
+        "hint": "Put Temporal Rift on an easy key (like Space or R) as your panic undo button!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "→ Maps Trial 3",
+        "title": "Now and Again (20% FREE Double-Casts!)",
+        "levelRange": "Lv 55–68",
+        "hasAttr": false,
+        "benefit": "Ice Nova, Frostbolt, Snap, Frost Bomb & Comet get a 20% chance to repeat an extra time for ZERO extra Mana!",
+        "hint": "Take Cast Speed -> Now and Again for sparkling free double-casts."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "→ T15 Trial 4",
+        "title": "Quicksand Hourglass (Sands of Time: Cast Speed & AoE!)",
+        "levelRange": "Lv 75–85",
+        "hasAttr": false,
+        "benefit": "Alternates between massive Cast Speed and huge Ice Nova / Comet Area of Effect! (Optional chill swap: Apex of the Moment for a 20% Slow Aura!)",
+        "hint": "Take Skill Speed & AoE -> Quicksand Hourglass."
+      }
+    ],
+    "passives": [
+      {
+        "id": "spells18",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "spells15",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "spell_criticals2__",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "spell_criticals1",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "witch_sorceress_notable1",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "cast_speed10",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "cast_speed36_",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "cast_speed15_",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "witch_sorceress_notable2",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration14",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration22_",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield10_",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield37",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental14",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold2",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold34",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield11",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana18",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence17",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence84",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration48",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration47_",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration49",
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence16",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence88",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold_penetration5",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold_penetration9",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold_penetration25",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence85",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence79",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental22",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental44",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold37",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence86",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental60",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental57",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "elemental61_",
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning6",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning34",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence6",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes21",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes57",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence57",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "infusion19_",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "infusion23",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration46",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration45",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana_regeneration50_",
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence56",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence45",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold7",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold13",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold12",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold38",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold_penetration26",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes69",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes68",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence62",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration1",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration2",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration3",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "lightning_penetration4",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold1",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold32",
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold3",
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold33",
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold10",
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze4",
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100
+      },
+      {
+        "id": "jewel_slot1976",
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield12",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield16",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield35",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield7",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield13",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield34_",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence35_",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield_recovery21",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield26",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield28_",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield_recovery16",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana22",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana21",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana24",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "mana40",
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze10",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze14",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "cold35",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence54",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "ground16",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "ground6",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "ground7",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "ground9",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "triggers6",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "triggers10",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "triggers18",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant1",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant5",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant4",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes23",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant18",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant16_",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "remnant14",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence63__",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "attributes61",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "focus6",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "focus8",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "focus10",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence53_",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield24",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield23",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield36",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "energy_shield27",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence78",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze1",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze9_",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze3",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "chill_and_freeze8",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "intelligence83",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "exploiting_elemental_ailments3",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "exploiting_elemental_ailments6",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "exploiting_elemental_ailments7",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "exploiting_elemental_ailments16",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "jewel_slot2007",
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Small1",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Notable4",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Small2",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Notable1_",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Small4",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Notable5",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Small8",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      },
+      {
+        "id": "AscendancySorceress2Notable8",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 13,
+      "actLabel": "Act 1 · Sparkly Snowflake Opener (Lv 1–13)",
+      "loopSummary": "Super chill 2-button start: Drop Frost Bomb on tougher mobs, press Ice Nova (Unleash bursts multiple icy waves!) to freeze everything around you, and tap Snap (Lv 6!) to shatter frozen packs!",
+      "clearingSteps": [
+        "**Ice Nova (Unleash):** 1 click freezes the whole pack around you and knocks scary mobs back.",
+        "**Snap (Lv 6):** Shatters every Frozen monster in a sparkling chain explosion!",
+        "**Arctic Armour (Lv 10, 30 Sp):** Turn on after Freythorn for a pretty icy defense barrier!"
+      ],
+      "bossingSteps": [
+        "Drop **Frost Bomb** under the boss to shred Cold Res + drop Cold Infusion orbs.",
+        "Spam **Ice Nova** until Frozen -> tap **Snap** for a big shatter!"
+      ],
+      "jewellerAndSpiritNote": "Turn on **Arctic Armour (30 Sp) + Clarity I (+10 Sp)** after Act 1 Freythorn (and grab a 1 ex Lifesprig wand + Goldrim + Ghostwrithe + Wanderlust!)."
+    },
+    {
+      "minLevel": 14,
+      "maxLevel": 40,
+      "actLabel": "Act 2–4 · Safe Ranged Frostbolt + Temporal Rift (Lv 14–40)",
+      "loopSummary": "Unlock Frostbolt (Lv 14) so you never have to walk near monsters! Shoot Frostbolt orbs forward -> cast Ice Nova or Snap ON the Frostbolt to blow up packs safely from across the room! Trial 1 Phased Form + Trial 2 Temporal Rift make dying almost impossible.",
+      "clearingSteps": [
+        "**Frostbolt (Multishot):** Sends gliding icy spheres through packs.",
+        "**Ice Nova / Snap at the Frostbolt:** Detonates sparkling snowflakes across the whole room from safe range!",
+        "**Frost Wall (Lv 31):** Drop crystal walls to block charging enemies & watch them shatter!"
+      ],
+      "bossingSteps": [
+        "Drop **Frost Bomb** -> box the boss in **Frost Wall** -> blast with **Ice Nova** + **Snap**.",
+        "If you ever take a scary hit or run low on Mana, tap **Temporal Rift** (Undo Button!) or **Convalescence**!"
+      ],
+      "jewellerAndSpiritNote": "100/100 Campaign Spirit: **Arctic Armour (30)** + **Clarity I (10)** + **Mana Remnants (30)** + **Convalescence (30)**!"
+    },
+    {
+      "minLevel": 41,
+      "maxLevel": 57,
+      "actLabel": "Act 4–6 · Giant Ice Comets & Endless Blizzard! (Lv 41–57)",
+      "loopSummary": "Unlock Comet (Lv 41) + Endless Blizzard (+1 to ALL Cold Skills on the passive tree)! Clear maps effortlessly with Frostbolt -> Ice Nova -> Snap, and drop giant shimmering Comets onto frozen bosses!",
+      "clearingSteps": [
+        "**Frostbolt -> Ice Nova -> Snap:** Freezes and shatters entire screens while Mana Remnants overflow your Mana bar.",
+        "**Frost Wall:** Trap elites inside exploding ice crystals."
+      ],
+      "bossingSteps": [
+        "Drop **Frost Bomb** -> freeze boss with **Ice Nova** -> call down **Comet** right on their head!"
+      ],
+      "jewellerAndSpiritNote": "Use your first **Greater Jeweller's Orb (5-link)** on **Ice Nova** (or save one for **Cast on Elemental Ailment** at Lv 58!)."
+    },
+    {
+      "minLevel": 58,
+      "maxLevel": 79,
+      "actLabel": "Early Maps · AUTO-RAINING COMETS ONLINE! (Lv 58–79)",
+      "loopSummary": "Socket Comet inside Cast on Elemental Ailment (100 Spirit)! Now every time her Ice Nova or Frostbolt freezes enemies, giant glittering Comets AUTOMATICALLY fall from the sky with ZERO extra buttons!",
+      "clearingSteps": [
+        "Just cast **Frostbolt** -> **Ice Nova** (and **Snap** when you want extra explosions).",
+        "**Cast on Elemental Ailment** automatically rains giant **Comets** onto every frozen pack!"
+      ],
+      "bossingSteps": [
+        "Drop **Frost Bomb** + **Frost Wall** -> spam **Ice Nova / Frostbolt** -> watch automatic Comets melt the boss while **Phased Form + Temporal Rift** keep you completely safe!"
+      ],
+      "jewellerAndSpiritNote": "Target **130–160 Total Spirit** (100 campaign + 30–60 on Chest/Amulet): **Cast on Elemental Ailment (100 Sp)** + **Arctic Armour (30 Sp)** + **Convalescence or Mana Remnants (30 Sp)**."
+    },
+    {
+      "minLevel": 80,
+      "maxLevel": 100,
+      "actLabel": "T15 Endgame · Unkillable 8k ES Ice Queen (Lv 80–100)",
+      "loopSummary": "Finish Energy Shield Fortress + Dreamcatcher (+75% Focus ES) + Dynamism (+40% Trigger Damage) + Quicksand Hourglass! Walk through T15 maps freezing entire screens while automatic Comets shatter everything.",
+      "clearingSteps": [
+        "**Frostbolt -> Ice Nova** freezes the whole screen -> **Auto-Comets** delete everything while Energy Shield stays capped!"
+      ],
+      "bossingSteps": [
+        "Drop **Frost Bomb** -> **Frost Wall** -> spam **Ice Nova** (Now and Again triggers free double-casts!) -> **Temporal Rift** whenever Mana dips."
+      ],
+      "jewellerAndSpiritNote": "Push **Ice Nova** and **Comet** to **Lv 20 + 20% Quality + 6-link**, and anoint **Brain Freeze** (`Greed + Ire + Suffering`)!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 1,
+      "title": "Ice Queen Starter Kit (Under 20 ex!)",
+      "body": "Equip Lifesprig wand (~1-2 ex, +1-3 Spell Skills!) at Lv 1, Goldrim (+35% All Res) at Lv 10, Ghostwrithe chest (huge Energy Shield!) + Wanderlust boots (+20% MS + Slow Immune) at Lv 11!"
+    },
+    {
+      "level": 6,
+      "title": "Snap Unlocked (Zero Cooldown Shatter!)",
+      "body": "Cut Snap (Tier 3) so you can shatter every pack frozen by Ice Nova in a chain of icy bursts!"
+    },
+    {
+      "level": 10,
+      "title": "Arctic Armour Online (30 Spirit)",
+      "body": "Clear Act 1 Freythorn and turn on Arctic Armour (+ Clarity I) for a sparkling icy defensive barrier + smooth Mana Regen."
+    },
+    {
+      "level": 14,
+      "title": "Frostbolt Unlocked (Safe Across-the-Room Blasting!)",
+      "body": "Cut Frostbolt (Tier 5) with Multishot! Cast Ice Nova or Snap near your floating Frostbolts to wipe rooms from safely across the screen."
+    },
+    {
+      "level": 22,
+      "title": "Trial 1: Phased Form (Anti-One-Shot Shield!)",
+      "body": "Clear Act 2 Trial -> Chronomancer -> Phased Form! Cuts incoming hit damage by 30% upfront so sudden spikes never one-shot you."
+    },
+    {
+      "level": 31,
+      "title": "Frost Wall Unlocked (Exploding Crystal Shield)",
+      "body": "Cut Frost Wall (Tier 9) with Splintering Ice — blocks charging monsters and explodes into sparkling ice shards!"
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Temporal Rift (1-Button Undo!)",
+      "body": "Clear Act 3 Trial -> Footprints in the Sand! Bind Temporal Rift to an easy key — press it anytime to rewind Life, Energy Shield & Mana back 4 seconds!"
+    },
+    {
+      "level": 41,
+      "title": "Comet Unlocked (Giant Ice Meteors!)",
+      "body": "Cut Comet (Tier 11) for bosses, and grab Endless Blizzard (+1 to ALL Cold Skills!) on your passive tree."
+    },
+    {
+      "level": 58,
+      "title": "Cast on Elemental Ailment (Auto-Raining Comets!)",
+      "body": "Cut Cast on Elemental Ailment (100 Spirit) and put Comet inside it! Freezing enemies now automatically drops giant Comets from the sky with zero extra buttons!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 40,
+      "label": "Lv 1–40",
+      "title": "Cozy Ice Queen Campaign Kit (~15–20 ex total)",
+      "items": [
+        {
+          "id": "iq_wand",
+          "kind": "gear",
+          "head": "Lifesprig Attuned Wand (Lv 1, ~1–2 ex)",
+          "note": "+1 to +3 Level of ALL Spell Skills + Cast Speed + Life Regen from Level 1!"
+        },
+        {
+          "id": "iq_chest",
+          "kind": "gear",
+          "head": "Ghostwrithe Tattered Robe (Lv 11, ~1–2 ex)",
+          "note": "+100 flat Energy Shield + Chaos Res + huge Life-to-ES shield through the whole campaign!"
+        },
+        {
+          "id": "iq_helm",
+          "kind": "gear",
+          "head": "Goldrim Felt Cap (Lv 10, ~10–15 ex)",
+          "note": "+30–35% to ALL Elemental Resistances — zero res stress all the way to Maps!"
+        },
+        {
+          "id": "iq_boots",
+          "kind": "gear",
+          "head": "Wanderlust Wrapped Sandals (Lv 11, ~2 ex)",
+          "note": "+20% Movement Speed + Immune to Slows (pure Int base — Sorceress wears it easily!)."
+        },
+        {
+          "id": "iq_am",
+          "kind": "gear",
+          "head": "The Everlasting Gaze (~2 ex) + Taryn's Shiver (optional Lv 25+ Staff)",
+          "note": "Effortless Mana & Mana Regen throughout the campaign."
+        }
+      ]
+    },
+    {
+      "minLevel": 41,
+      "maxLevel": 65,
+      "label": "Lv 41–65",
+      "title": "Early Map Transition & Auto-Comet Prep",
+      "items": [
+        {
+          "id": "iq_wep65",
+          "kind": "gear",
+          "head": "Rare Cold Wand (+3–4 Cold/Spell Skills + Cast Speed) + High-ES Focus (+2 Spell Skills)",
+          "note": "Dreamcatcher boosts Focus ES by +75% and gives +25% Spell Damage on Full ES!"
+        },
+        {
+          "id": "iq_sp",
+          "kind": "gear",
+          "head": "Chest or Amulet with +30–60 Spirit (130–160 Total Spirit)",
+          "note": "Lets you run Cast on Elemental Ailment (100 Sp) + Arctic Armour (30 Sp) + Convalescence/Mana Remnants (30 Sp) together!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 100,
+      "label": "T15 Maps",
+      "title": "Endgame 8k+ ES Ice Queen Upgrades",
+      "items": [
+        {
+          "id": "iq_endw",
+          "kind": "gear",
+          "head": "+5 Cold/Spell Skills Wand + +2 Spell Skills High-ES Focus (or Whispering Ice Staff)",
+          "note": "#1 DPS multiplier for Ice Nova & Auto-Comet!"
+        },
+        {
+          "id": "iq_enda",
+          "kind": "gear",
+          "head": "+2–3 Spell Skills + Spirit + % ES Amulet (Anoint: Brain Freeze)",
+          "note": "Greed + Ire + Suffering gives +20% Cold Dmg & -8% Cold Res on Frozen bosses!"
+        },
+        {
+          "id": "iq_endj",
+          "kind": "gear",
+          "head": "2x Sapphire Jewels (% Energy Shield + Cold Damage + Cast Speed / Mana Regen)",
+          "note": "Slotted into Jewel Sockets #1 & #2."
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 13,
+        "text": "Lv 1-13: Ice Nova (Unleash + Rapid Casting I + Magnified Area I + Cold Attunement) · Snap [Lv 6] (Magnified Area I + Cold Attunement) · Frost Bomb (Overabundance I)."
+      },
+      {
+        "maxLevel": 57,
+        "text": "Lv 14-57: Ice Nova (Unleash + Rapid Casting II + Magnified Area II + Cold Attunement + Freeze) · Frostbolt (Multishot II + Rapid Casting II + Freeze) · Snap (Magnified Area II + Cold Attunement + Harmonic Remnants II + Efficiency II) · Frost Bomb (Overabundance II + Cold Exposure + Cooldown Recovery II) · Frost Wall [Lv 31] (Splintering Ice + Icicle + Second Wind II) · Comet [Lv 41] (Concentrated Area + Cold Attunement + Considered Casting + Biting Frost II)."
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 58+ Maps: Keep Ice Nova (swap Freeze -> Cold Mastery at Lv 55+), Frostbolt, Snap, Frost Bomb & Frost Wall, AND put Comet INSIDE Cast on Elemental Ailment (Comet + Boundless Energy II + Energy Retention + Concentrated Area + Cold Mastery) so Comets auto-rain on frozen packs!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 57,
+        "text": "Campaign (100/100 Spirit): Arctic Armour (30 Sp + Clarity I 10 Sp = 40 Sp) + Mana Remnants (30 Sp + Harmonic Remnants II 0 Sp) + Convalescence (30 Sp + Prolonged Duration II + Cooldown Recovery II 0 Sp) = exact 100/100 Spirit!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Maps (130-160 Spirit via Chest/Amulet): Cast on Elemental Ailment (100 Sp, socket Comet + Boundless Energy II + Energy Retention + Concentrated Area + Cold Mastery, all 0 extra Sp!) + Arctic Armour (30 Sp) + Convalescence or Mana Remnants (30 Sp at 160 Spirit)!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "KEY 1.0 COLD RULES: (1) Put Unleash on Ice Nova (NOT Spell Echo — Ice Nova is Repeatable, not Cascadable!). (2) Do NOT put Biting Frost on Snap (Snap already consumes Freeze; put Biting Frost on Comet instead!). (3) Bind Temporal Rift (Trial 2) & Convalescence to comfy keys as instant safety/mana buttons!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 40,
+        "text": "Campaign Bosses: Drop Frost Bomb -> cast Frost Wall around boss -> spam Ice Nova until Frozen -> tap Snap to shatter! Press Temporal Rift if you take a big hit."
+      },
+      {
+        "maxLevel": 100,
+        "text": "Map & Pinnacle Bosses: Drop Frost Bomb (Cold Exposure!) -> cage boss with Frost Wall -> spam Frostbolt + Ice Nova so Cast on Elemental Ailment auto-rains giant Comets non-stop! Tap Temporal Rift anytime Mana or ES drops."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 40,
+          "note": "Lv 1: Lifesprig Attuned Wand (~1-2 ex, +1-3 Spell Skills!) -> Lv 25+: Taryn's Shiver Staff or +2-3 Cold/Spell Skills Rare Wand!"
+        },
+        {
+          "minLevel": 41,
+          "maxLevel": 100,
+          "note": "+3 to +5 Level of Cold/Spell Skills Wand + Spell/Cold Damage + Cast Speed + Mana Regen (or The Whispering Ice Staff!)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "High Energy Shield Focus (+1-2 Spell Skills + Spell Dmg + Res) — Dreamcatcher boosts Focus Energy Shield by +75%!"
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Ghostwrithe Tattered Robe (Lv 11, ~1-2 ex) — massive flat Energy Shield + Chaos Res through the entire campaign!"
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "600-1,000+ Energy Shield Robe + +30-60 Spirit (for Auto-Comet + Arctic Armour + Convalescence!) + Resistances."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Wanderlust Wrapped Sandals (Lv 11, ~2 ex) — +20% Move Speed + Immune to Slows!"
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "30-35% Movement Speed + High Energy Shield + Resistances."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Goldrim Felt Cap (Lv 10, ~10-15 ex) — +30-35% ALL Elemental Resistances!"
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "350-500+ Energy Shield Circlet + Life + Elemental & Chaos Resistances."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 55,
+          "note": "The Everlasting Gaze (~2 ex) — effortless Mana & Mana Regen while leveling!"
+        },
+        {
+          "minLevel": 56,
+          "maxLevel": 100,
+          "note": "+2-3 Level of all Spell Skills + Spirit + % Energy Shield + Res. BiS Anoint: Brain Freeze | Budget: All Natural."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Lifesprig",
+        "slot": "Wand (Lv 1)",
+        "note": "Best Lv 1 Caster Twink (~1-2 ex): +1-3 ALL Spell Skills + Cast Speed + Life Regen!"
+      },
+      {
+        "name": "Ghostwrithe",
+        "slot": "Body Armour (Lv 11)",
+        "note": "Cozy Energy Shield fortress (~1-2 ex): +100 flat ES + Chaos Res + Life-to-ES conversion!"
+      },
+      {
+        "name": "Goldrim",
+        "slot": "Helmet (Lv 10)",
+        "note": "+30-35% ALL Elemental Resistances so she never gets one-shot by campaign elemental bosses!"
+      },
+      {
+        "name": "Wanderlust",
+        "slot": "Boots (Lv 11)",
+        "note": "+20% Move Speed + Immune to Slows on pure Int sandals!"
+      },
+      {
+        "name": "The Everlasting Gaze",
+        "slot": "Amulet (Campaign)",
+        "note": "Massive Mana & Mana Regen so she can spam Ice Nova nonstop!"
+      },
+      {
+        "name": "The Whispering Ice",
+        "slot": "Staff (Optional Endgame)",
+        "note": "+5-7 Cold Spell Skills + Icestorm for pure blizzard fantasy if she prefers a magical staff over Wand + Focus!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala (+30% Charm Charges) or Mana Regeneration",
+    "a3_venom": "Mana Regeneration or Elemental Ailment Threshold",
+    "a4_kin": "Resistance or Energy Shield / Cast Speed Rune",
+    "a4_tattoos": "Resistance / Intelligence Tattoos"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"ent sp|cast s|to le|erg\"",
+    "waystoneOverrides": {
+      "less_recovery": "warn",
+      "ailment_threshold": "warn"
+    },
+    "readinessTargets": {
+      "minChaosRes": 30,
+      "minWorstMaxHit": 4000,
+      "minMoveSpeed": 30
+    }
+  }
+}

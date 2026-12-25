@@ -25,6 +25,13 @@ pub const BUNDLED_ARC_GUIDE_ID: &str = "arc_overdrive_v2_gemling";
 pub const BUNDLED_ARC_GUIDE_JSON: &str =
     include_str!("../resources/guides/arc_overdrive_v2_gemling.guide.json");
 
+/// Canonical ID of the bundled Chronomancer Ice Queen Sorceress beginner guide pack.
+pub const BUNDLED_ICE_QUEEN_GUIDE_ID: &str = "sorceress_chrono_ice_queen_1_0";
+
+/// Embedded Chronomancer Ice Queen Sorceress guide JSON (verified zero-HTML, schemaVersion 1).
+pub const BUNDLED_ICE_QUEEN_GUIDE_JSON: &str =
+    include_str!("../resources/guides/sorceress_chrono_ice_queen_1_0.guide.json");
+
 static RE_VALID_SLUG: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[a-z0-9_-]{3,48}$").expect("valid slug regex"));
 
@@ -639,12 +646,15 @@ impl GuideRegistry {
         if let Ok(arc) = validate_guide_pack(BUNDLED_ARC_GUIDE_JSON.as_bytes()) {
             out.push(arc);
         }
+        if let Ok(ice) = validate_guide_pack(BUNDLED_ICE_QUEEN_GUIDE_JSON.as_bytes()) {
+            out.push(ice);
+        }
         out
     }
 
     /// Check whether `id` belongs to an immutable bundled guide pack.
     pub fn is_bundled_id(id: &str) -> bool {
-        id == BUNDLED_ARC_GUIDE_ID
+        id == BUNDLED_ARC_GUIDE_ID || id == BUNDLED_ICE_QUEEN_GUIDE_ID
     }
 
     fn user_guide_path(user_guides_dir: &Path, id: &str) -> Option<PathBuf> {
@@ -1026,6 +1036,29 @@ mod tests {
     }
 
     #[test]
+    fn bundled_ice_queen_guide_passes_strict_validation_and_has_131_passives() {
+        let pack = validate_guide_pack(BUNDLED_ICE_QUEEN_GUIDE_JSON.as_bytes())
+            .expect("bundled Chronomancer Ice Queen guide must pass validate_guide_pack");
+
+        assert_eq!(pack.schema_version, 1);
+        assert_eq!(pack.id, BUNDLED_ICE_QUEEN_GUIDE_ID);
+        assert_eq!(pack.class_info.base_class, "Sorceress");
+        assert_eq!(pack.class_info.ascendancy, "Chronomancer");
+        assert_eq!(pack.tree.main_steps.len(), 12);
+        assert_eq!(pack.tree.asc_steps.len(), 4);
+        assert_eq!(pack.tree.passives.len(), 131);
+        assert_eq!(pack.stages.len(), 5);
+        assert_eq!(pack.level_up_milestones.len(), 9);
+        assert!(pack.gear_and_crafting.slots.len() >= 6);
+        assert!(pack.gear_and_crafting.chase_uniques.len() >= 5);
+
+        let sp = pack.gem_advice_for("spirit", 65).expect("Lv 65 spirit advice");
+        assert!(sp.text.contains("Cast on Elemental Ailment"));
+        let sk = pack.gem_advice_for("skill", 10).expect("Lv 10 skill advice");
+        assert!(sk.text.contains("Ice Nova"));
+    }
+
+    #[test]
     fn minimal_community_pack_loads_with_defaults() {
         let minimal = br#"{
             "schemaVersion": 1,
@@ -1166,13 +1199,15 @@ mod tests {
         let saved = GuideRegistry::import_guide_json(&raw_bytes, &dir).expect("import guide");
         assert_eq!(saved.id, "ice_strike_invoker_monk");
 
-        // 2. Verify load_all lists bundled + user guide
+        // 2. Verify load_all lists bundled guides + user guide
         let all = GuideRegistry::load_all(&dir);
-        assert_eq!(all.len(), 2);
+        assert_eq!(all.len(), 3);
         assert!(all[0].bundled);
         assert_eq!(all[0].id, BUNDLED_ARC_GUIDE_ID);
-        assert!(!all[1].bundled);
-        assert_eq!(all[1].id, "ice_strike_invoker_monk");
+        assert!(all[1].bundled);
+        assert_eq!(all[1].id, BUNDLED_ICE_QUEEN_GUIDE_ID);
+        assert!(!all[2].bundled);
+        assert_eq!(all[2].id, "ice_strike_invoker_monk");
 
         // 3. Verify load_by_id returns user pack
         let loaded = GuideRegistry::load_by_id("ice_strike_invoker_monk", &dir).expect("load user pack");

@@ -353,7 +353,7 @@
       if (sel.specIndex !== null && sel.specIndex !== undefined) payload.selectSpecIndex = Number(sel.specIndex);
       if (sel.skillSetId) payload.selectSkillSetId = String(sel.skillSetId);
       if (sel.itemSetId) payload.selectItemSetId = String(sel.itemSetId);
-      if (mode === "character") payload.activateGuide = Boolean(build.guidePackId);
+      if (build.guidePackId) payload.activateGuide = true;
 
       applyingMode = mode;
       renderPreview(build);
