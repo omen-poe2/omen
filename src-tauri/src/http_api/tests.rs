@@ -137,6 +137,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
         last_f10_press_ms: AtomicI64::new(0),
         sweep_charm_cursor: AtomicUsize::new(0),
         sweep_jewel_cursor: AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     rt.reload_active_guide();
     rt.sync_macro_registry_from_config();
@@ -1703,6 +1704,7 @@ async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
         last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
         sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
         sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 
@@ -1854,7 +1856,7 @@ async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
     let j5_out = equip_gear_sync(&rt, Some("Item Class: Jewels\nRarity: Rare\nRuby\n"), Some("Jewel 5"), false, false).unwrap();
     assert_eq!(j5_out.slot, "Jewel5");
 
-    // 7. is_market_fit_ok enforces all 7 structured blocker flags cleanly!
+    // 7. is_market_fit_ok enforces structured blocker flags cleanly (while allowing legal 2H swaps whose post-unequip metrics pass)!
     let base_ok = PobSlotDelta { verdict: "UPGRADE".into(), ..Default::default() };
     assert!(is_market_fit_ok(&base_ok, false));
     let mut d = base_ok.clone(); d.has_level_blocker = true;
@@ -1864,10 +1866,14 @@ async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
     assert!(!is_market_fit_ok(&d, true));
     let mut d = base_ok.clone(); d.has_spirit_blocker = true;
     assert!(!is_market_fit_ok(&d, true));
+    let mut d = base_ok.clone(); d.has_mana_blocker = true;
+    assert!(!is_market_fit_ok(&d, true));
     let mut d = base_ok.clone(); d.breaks_resist_cap = true;
     assert!(!is_market_fit_ok(&d, true));
     let mut d = base_ok.clone(); d.unequips_offhand = true;
-    assert!(!is_market_fit_ok(&d, true));
+    assert!(is_market_fit_ok(&d, true), "Legal 2H upgrade with clean post-unequip metrics must pass");
+    d.breaks_resist_cap = true;
+    assert!(!is_market_fit_ok(&d, true), "2H swap that breaks resist cap on offhand drop must be rejected");
     let mut d = base_ok.clone(); d.disables_main_skill = true;
     assert!(!is_market_fit_ok(&d, true));
     let mut d = base_ok.clone(); d.verdict = "BLOCKED".into();
@@ -2100,6 +2106,7 @@ async fn remediation_b_send_chat_craft_handoff_roi_fraction_and_guide_export_asc
         last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
         sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
         sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 
@@ -2529,6 +2536,7 @@ async fn v740_market_slots_advisor_pricing_f10_unpin_and_league_override() {
         last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
         sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
         sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 
@@ -2707,6 +2715,7 @@ async fn v800_copy_text_price_history_and_art_proxy_ssrf_guard() {
         last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
         sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
         sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 
@@ -2969,6 +2978,7 @@ async fn v810_starter_builds_multistage_buy_vs_craft_and_batch_waystone() {
         last_f10_press_ms: std::sync::atomic::AtomicI64::new(0),
         sweep_charm_cursor: std::sync::atomic::AtomicUsize::new(0),
         sweep_jewel_cursor: std::sync::atomic::AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 
@@ -3363,6 +3373,7 @@ async fn v850_bonuses_batch_gear_pob_nodes_and_hud_isolation() {
         last_f10_press_ms: AtomicI64::new(0),
         sweep_charm_cursor: AtomicUsize::new(0),
         sweep_jewel_cursor: AtomicUsize::new(0),
+        lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
     });
     let router = build_router(rt.clone());
 

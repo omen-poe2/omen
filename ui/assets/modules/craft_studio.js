@@ -291,6 +291,25 @@
       }
     }
 
+    function getEffectiveAffixLimits(it) {
+      if (!it) return { maxP: 0, maxS: 0 };
+      const r = (it.rarity || "NORMAL").toUpperCase();
+      const rareP = Math.max(0, Number(it.maxPrefixes) || 0);
+      const rareS = Math.max(0, Number(it.maxSuffixes) || 0);
+      if (r === "NORMAL") return { maxP: 0, maxS: 0 };
+      if (r === "MAGIC") {
+        const isJewel = String(it.itemType || "").toLowerCase() === "jewel";
+        if (!isJewel && (rareP + rareS >= 4) && !(rareP === 2 && rareS === 2)) {
+          return {
+            maxP: Math.max(0, 1 + (rareP - 3)),
+            maxS: Math.max(0, 1 + (rareS - 3))
+          };
+        }
+        return { maxP: Math.min(1, rareP || 1), maxS: Math.min(1, rareS || 1) };
+      }
+      return { maxP: rareP, maxS: rareS };
+    }
+
     function isMethodValidForCurrentItem(methodId) {
       if (!st.item) return false;
       if (st.bypassLimits) return true;
@@ -298,8 +317,9 @@
       const locked = st.item.corrupted || st.item.doubleCorrupted || st.item.sanctified || st.item.mirrored;
       if (["generate_normal", "generate_magic", "generate_rare"].includes(methodId)) return true;
       if (locked && !["vaal_cultivation", "orb_of_sacrifice", "socket_augment"].includes(methodId)) return false;
-      const openP = Math.max(0, (r === "MAGIC" ? 1 : (r === "NORMAL" ? 0 : st.item.maxPrefixes)) - countKind("Prefix"));
-      const openS = Math.max(0, (r === "MAGIC" ? 1 : (r === "NORMAL" ? 0 : st.item.maxSuffixes)) - countKind("Suffix"));
+      const lim = getEffectiveAffixLimits(st.item);
+      const openP = Math.max(0, lim.maxP - countKind("Prefix"));
+      const openS = Math.max(0, lim.maxS - countKind("Suffix"));
       if (["transmute", "greater_transmute", "perfect_transmute", "alchemy"].includes(methodId)) return r === "NORMAL";
       if (["augment", "greater_augment", "perfect_augment"].includes(methodId)) return r === "MAGIC" && (openP + openS) > 0;
       if (["regal", "greater_regal", "perfect_regal"].includes(methodId)) return r === "MAGIC";
@@ -327,9 +347,10 @@
       if (!st.item) return;
       if (isMethodValidForCurrentItem(st.armedAction)) return;
       const r = (st.item.rarity || "NORMAL").toUpperCase();
+      const lim = getEffectiveAffixLimits(st.item);
       if (r === "NORMAL") st.armedAction = "transmute";
-      else if (r === "MAGIC") st.armedAction = (countKind("Prefix") + countKind("Suffix") < 2) ? "augment" : "regal";
-      else if (r === "RARE") st.armedAction = (countKind("Prefix") < st.item.maxPrefixes || countKind("Suffix") < st.item.maxSuffixes) ? "exalt" : "chaos";
+      else if (r === "MAGIC") st.armedAction = (countKind("Prefix") < lim.maxP || countKind("Suffix") < lim.maxS) ? "augment" : "regal";
+      else if (r === "RARE") st.armedAction = (countKind("Prefix") < lim.maxP || countKind("Suffix") < lim.maxS) ? "exalt" : "chaos";
     }
 
     async function applyArmedAction(overrideAction = null) {
@@ -663,8 +684,7 @@
       const rarityCls = r === "RARE" ? "is-rare" : (r === "MAGIC" ? "is-magic" : (r === "UNIQUE" ? "is-unique" : "is-normal"));
       const pCnt = countKind("Prefix");
       const sCnt = countKind("Suffix");
-      const maxP = r === "MAGIC" ? 1 : (r === "NORMAL" ? 0 : it.maxPrefixes);
-      const maxS = r === "MAGIC" ? 1 : (r === "NORMAL" ? 0 : it.maxSuffixes);
+      const { maxP, maxS } = getEffectiveAffixLimits(it);
 
       // Pending Desecration Unveil Picker
       const pend = it.pendingUnveil;
@@ -720,7 +740,7 @@
       const armedObj = st.catalog && st.catalog.methods && st.catalog.methods.find(m => m.id === st.armedAction);
       const armedValid = isMethodValidForCurrentItem(st.armedAction);
       const spendEntries = Object.entries(st.spendMap || {}).sort((a, b) => b[1] - a[1]);
-      const divRate = (st.catalog && st.catalog.divineEx) || 150;
+      const divRate = (st.catalog && Number(st.catalog.divineEx) > 1) ? Number(st.catalog.divineEx) : 300;
 
       let rightFooterBody = "";
       if (st.rightTab === "changes") {
@@ -918,9 +938,35 @@
         return true;
       });
 
+      let pSum = 0;
+      let sSum = 0;
+      let cSum = 0;
+      for (const g of basePool) {
+        const w = Number(g.groupWeight) || 0;
+        if (w <= 0) continue;
+        if (g.kind === "Prefix") pSum += w;
+        else if (g.kind === "Suffix") sSum += w;
+        else if (g.kind === "Corrupted") cSum += w;
+      }
+      const pWeightTot = Math.max(1, pSum || (st.poolTab === "normal" ? (st.pool.totalPrefixWeight || 1) : 1));
+      const sWeightTot = Math.max(1, sSum || (st.poolTab === "normal" ? (st.pool.totalSuffixWeight || 1) : 1));
+      const cWeightTot = Math.max(1, cSum);
+      const allWeightTot = Math.max(
+        1,
+        st.poolTab === "corrupted"
+          ? cWeightTot
+          : ((pSum + sSum) > 0 ? (pSum + sSum) : (pWeightTot + sWeightTot))
+      );
+
+      const sideDenomFor = (g) => {
+        if (g.kind === "Prefix") return pWeightTot;
+        if (g.kind === "Suffix") return sWeightTot;
+        if (g.kind === "Corrupted") return cWeightTot;
+        return allWeightTot;
+      };
       const sorter = (a, b) => {
         if (st.modSort === "weight") return (b.groupWeight || 0) - (a.groupWeight || 0);
-        if (st.modSort === "odds") return (b.oddsPct || 0) - (a.oddsPct || 0);
+        if (st.modSort === "odds") return ((b.groupWeight || 0) / sideDenomFor(b)) - ((a.groupWeight || 0) / sideDenomFor(a));
         if (st.modSort === "ilvl") return (b.topLevel || 0) - (a.topLevel || 0);
         if (st.modSort === "name") return String(a.topText || a.group).localeCompare(String(b.topText || b.group));
         return (b.maxDeltaScore || 0) - (a.maxDeltaScore || 0) || (b.groupWeight || 0) - (a.groupWeight || 0);
@@ -929,9 +975,6 @@
 
       const existingIds = new Set((st.item && st.item.affixes || []).map(a => a.modId));
       const existingGroups = new Set((st.item && st.item.affixes || []).map(a => a.group));
-      const pWeightTot = Math.max(1, st.pool.totalPrefixWeight || 1);
-      const sWeightTot = Math.max(1, st.pool.totalSuffixWeight || 1);
-      const allWeightTot = Math.max(1, pWeightTot + sWeightTot);
 
       const renderGroupList = (list, sideTotalW, title) => `<div class="cs-pool-col">
         <div class="cs-pool-col-hdr">
@@ -984,7 +1027,7 @@
       const corrupted = filtered.filter(g => g.kind === "Corrupted");
 
       const poolBody = st.poolTab === "corrupted"
-        ? renderGroupList(corrupted, Math.max(1, corrupted.reduce((s, g) => s + g.groupWeight, 0)), "Corrupted Implicits")
+        ? renderGroupList(corrupted, cWeightTot, "Corrupted Implicits")
         : (st.splitModpool
           ? `<div class="cs-pool-split">${renderGroupList(prefixes, pWeightTot, "Prefixes")}${renderGroupList(suffixes, sWeightTot, "Suffixes")}</div>`
           : renderGroupList(filtered, allWeightTot, "All Modifiers"));

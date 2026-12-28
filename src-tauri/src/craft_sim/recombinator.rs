@@ -55,19 +55,47 @@ pub struct CraftRecombineResponse {
     pub mods: Vec<CraftRecombineModDetail>,
 }
 
+fn effective_rare_caps(it: &CraftItemState) -> (usize, usize) {
+    if it.max_prefixes == 0 && it.max_suffixes == 0 {
+        (3, 3)
+    } else {
+        (it.max_prefixes as usize, it.max_suffixes as usize)
+    }
+}
+
 /// PoE 2 `1.0` Recombinator formula calibrated to in-game Recombinator UI weights:
 /// Lower empirical spawn weight (e.g. T1 Phys `25` vs common `1000`) scales down
-/// transfer probability smoothly via `p_mod = clamp(0.18 + 0.54 * (w / (w + 220))^0.65, 0.14, 0.72)`,
-/// combined multiplicatively with multi-mod synergy penalty and Lucky Omen `1 - (1 - p)^2`.
+/// transfer probability smoothly via `p_mod = clamp(0.16 + 0.56 * (w / (w + 220))^0.65, 0.12, 0.72)`,
+/// combined multiplicatively with multi-mod synergy bonus and Lucky Omen `1 - (1 - p)^2`.
 pub fn evaluate_recombinator(
     req: &CraftRecombineRequest,
     pool: &CraftStudioModPool,
     prices: &CraftPriceTable,
 ) -> CraftRecombineResponse {
+    evaluate_recombinator_with_pools(req, pool, None, prices)
+}
+
+pub fn evaluate_recombinator_with_pools(
+    req: &CraftRecombineRequest,
+    pool_a: &CraftStudioModPool,
+    pool_b: Option<&CraftStudioModPool>,
+    prices: &CraftPriceTable,
+) -> CraftRecombineResponse {
+    if req.item_a.is_locked() || req.item_b.is_locked() {
+        return CraftRecombineResponse {
+            ok: false,
+            error: Some("Cannot recombine locked items (Corrupted / Double-Corrupted / Sanctified / Mirrored).".to_string()),
+            raw_success_pct: 0.0,
+            expected_cost_ex: 0.0,
+            ..Default::default()
+        };
+    }
     if req.selected_mod_ids_a.is_empty() && req.selected_mod_ids_b.is_empty() {
         return CraftRecombineResponse {
             ok: false,
             error: Some("Select at least 1 modifier from Item A or Item B to recombine.".to_string()),
+            raw_success_pct: 0.0,
+            expected_cost_ex: 0.0,
             ..Default::default()
         };
     }
@@ -77,26 +105,49 @@ pub fn evaluate_recombinator(
     let mut selected_prefixes = 0usize;
     let mut selected_suffixes = 0usize;
     let mut seen_groups = std::collections::HashSet::new();
+    let mut seen_mod_ids = std::collections::HashSet::new();
+    let mut group_conflict: Option<String> = None;
 
-    let mut push_side = |item: &CraftItemState, ids: &[String], side: &str| {
+    let mut push_side = |item: &CraftItemState,
+                         ids: &[String],
+                         side: &str,
+                         primary_pool: &CraftStudioModPool,
+                         fallback_pool: Option<&CraftStudioModPool>| {
         for mid in ids {
             if let Some(af) = item.affixes.iter().find(|a| a.mod_id == *mid) {
-                if !af.group.is_empty() && !seen_groups.insert(af.group.clone()) {
-                    warnings.push(format!("Conflict: Both items selected mod group '{}' — cannot coexist on output!", af.group));
+                if !af.group.is_empty() {
+                    if !seen_groups.insert(af.group.clone()) {
+                        warnings.push(format!(
+                            "Conflict: Mod group '{}' selected more than once -- cannot coexist on output!",
+                            af.group
+                        ));
+                        if group_conflict.is_none() {
+                            group_conflict = Some(af.group.clone());
+                        }
+                    }
+                } else if !seen_mod_ids.insert(mid.clone()) {
+                    warnings.push(format!(
+                        "Conflict: Modifier '{}' selected more than once -- cannot coexist on output!",
+                        mid
+                    ));
+                    if group_conflict.is_none() {
+                        group_conflict = Some(mid.clone());
+                    }
                 }
                 if af.kind.eq_ignore_ascii_case("Prefix") {
                     selected_prefixes += 1;
                 } else {
                     selected_suffixes += 1;
                 }
-                let w = find_tier_in_pool(pool, mid)
+                let w = find_tier_in_pool(primary_pool, mid)
+                    .or_else(|| fallback_pool.and_then(|fb| find_tier_in_pool(fb, mid)))
                     .map(|(_, t)| t.weight)
                     .unwrap_or(500.0)
                     .max(10.0);
                 let single_p = (0.16 + 0.56 * (w / (w + 220.0)).powf(0.65)).clamp(0.12, 0.72);
                 if w <= 100.0 {
                     warnings.push(format!(
-                        "Low-Weight T1 Trap ({}): weight {:.0} heavily reduces transfer odds — consider pairing with a high-weight common mod or Omen of Recombination.",
+                        "Low-Weight T1 Trap ({}): weight {:.0} heavily reduces transfer odds -- consider pairing with a high-weight common mod or Omen of Recombination.",
                         af.display_text(false),
                         w
                     ));
@@ -114,26 +165,76 @@ pub fn evaluate_recombinator(
         }
     };
 
-    push_side(&req.item_a, &req.selected_mod_ids_a, "A");
-    push_side(&req.item_b, &req.selected_mod_ids_b, "B");
+    push_side(&req.item_a, &req.selected_mod_ids_a, "A", pool_a, pool_b);
+    push_side(
+        &req.item_b,
+        &req.selected_mod_ids_b,
+        "B",
+        pool_b.unwrap_or(pool_a),
+        Some(pool_a),
+    );
 
     if details.is_empty() {
         return CraftRecombineResponse {
             ok: false,
             error: Some("Selected modifiers were not found on Item A / Item B.".to_string()),
+            raw_success_pct: 0.0,
+            expected_cost_ex: 0.0,
             ..Default::default()
         };
     }
 
-    if selected_prefixes > req.item_a.max_prefixes as usize {
-        warnings.push("Selected more Prefixes than the base item allows.".to_string());
+    if let Some(cg) = group_conflict {
+        return CraftRecombineResponse {
+            ok: false,
+            error: Some(format!(
+                "Impossible recombination: modifier group '{}' was selected more than once and cannot coexist on the output item.",
+                cg
+            )),
+            raw_success_pct: 0.0,
+            expected_cost_ex: 0.0,
+            warnings,
+            mods: details,
+            ..Default::default()
+        };
     }
-    if selected_suffixes > req.item_a.max_suffixes as usize {
-        warnings.push("Selected more Suffixes than the base item allows.".to_string());
+
+    let (max_p_a, max_s_a) = effective_rare_caps(&req.item_a);
+    let (max_p_b, max_s_b) = effective_rare_caps(&req.item_b);
+    let max_p_cap = max_p_a.min(max_p_b);
+    let max_s_cap = max_s_a.min(max_s_b);
+    if selected_prefixes > max_p_cap || selected_suffixes > max_s_cap {
+        let mut msg_parts = Vec::new();
+        if selected_prefixes > max_p_cap {
+            let m = format!(
+                "Selected {} Prefixes, exceeding base cap ({}P on Item A / {}P on Item B).",
+                selected_prefixes, max_p_a, max_p_b
+            );
+            warnings.push(m.clone());
+            msg_parts.push(m);
+        }
+        if selected_suffixes > max_s_cap {
+            let m = format!(
+                "Selected {} Suffixes, exceeding base cap ({}S on Item A / {}S on Item B).",
+                selected_suffixes, max_s_a, max_s_b
+            );
+            warnings.push(m.clone());
+            msg_parts.push(m);
+        }
+        return CraftRecombineResponse {
+            ok: false,
+            error: Some(msg_parts.join(" ")),
+            raw_success_pct: 0.0,
+            expected_cost_ex: 0.0,
+            warnings,
+            mods: details,
+            ..Default::default()
+        };
     }
+
     if !req.item_a.base_name.eq_ignore_ascii_case(&req.item_b.base_name) {
         warnings.push(format!(
-            "Mixed Bases ({} vs {}) — 50% chance to lose preferred base!",
+            "Mixed Bases ({} vs {}) -- 50% chance to lose preferred base!",
             req.item_a.base_name, req.item_b.base_name
         ));
     }
@@ -142,8 +243,10 @@ pub fn evaluate_recombinator(
     for d in &details {
         raw_p *= (d.single_transfer_pct / 100.0).clamp(0.05, 0.95);
     }
-    // Slight bonus when combining exactly 2 mods (1 from A + 1 from B) matching in-game PoE 2 feel
-    if details.len() == 2 && !req.selected_mod_ids_a.is_empty() && !req.selected_mod_ids_b.is_empty() {
+    // Slight bonus when combining exactly 2 matched mods (1 from A + 1 from B) matching in-game PoE 2 feel
+    let has_a = details.iter().any(|d| d.source == "A");
+    let has_b = details.iter().any(|d| d.source == "B");
+    if details.len() == 2 && has_a && has_b {
         raw_p = (raw_p * 1.12).min(0.85);
     }
     raw_p = raw_p.clamp(0.005, 0.92);

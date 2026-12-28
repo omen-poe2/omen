@@ -2,11 +2,10 @@
 
 use super::catalog::Trade2StatCatalog;
 use super::matching::is_invalid_1_0_explicit_mod_for_category;
-use super::query::build_public_market_upgrade_query;
+use super::query::{build_public_market_upgrade_query, build_req_filters_map_exact};
 use super::{
-    build_req_filters_map, has_meaningful_budget, normalize_jewel_base, percent_encode,
-    smart_min_floor_for_stat, ShopperParsedIntent, ShopperWantedMod, Trade2GeneratedQuery,
-    Trade2QueryOptions,
+    has_meaningful_budget, normalize_jewel_base, percent_encode, smart_min_floor_for_stat,
+    ShopperParsedIntent, ShopperWantedMod, Trade2GeneratedQuery, Trade2QueryOptions,
 };
 use crate::pob_engine::types::PobSlotWeightsResult;
 use once_cell::sync::Lazy;
@@ -967,7 +966,14 @@ pub fn build_shopper_trade2_query(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let min_spirit = opts.min_spirit.filter(|v| v.is_finite() && *v > 0.0);
+    let mut min_spirit = opts.min_spirit.filter(|v| v.is_finite() && *v > 0.0);
+    for wm in wanted_mods {
+        if wm.stat_id.trim().eq_ignore_ascii_case("equipment.spirit") {
+            if let Some(sp) = wm.min.filter(|v| v.is_finite() && *v > 0.0) {
+                min_spirit = Some(min_spirit.map(|cur| cur.max(sp)).unwrap_or(sp));
+            }
+        }
+    }
 
     if unique_name.is_none() && min_spirit.is_none() && wanted_mods.is_empty() {
         if let Some(w) = fallback_weights {
@@ -1015,7 +1021,7 @@ pub fn build_shopper_trade2_query(
         );
     }
 
-    let rf = build_req_filters_map(opts);
+    let rf = build_req_filters_map_exact(opts);
     if !rf.is_empty() {
         filters.insert(
             "req_filters".to_string(),
@@ -1046,6 +1052,9 @@ pub fn build_shopper_trade2_query(
     for wm in wanted_mods {
         if and_filters.len() >= 6 {
             break;
+        }
+        if wm.stat_id.trim().eq_ignore_ascii_case("equipment.spirit") {
+            continue;
         }
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&wm.stat_id) {
             continue;

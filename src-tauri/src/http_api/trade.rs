@@ -2,9 +2,10 @@ use super::current_league;
 use crate::pob_engine::trade2::{
     build_default_price_check_selection, build_direct_single_item_trade_url,
     build_rare_price_check_query_with_options, compute_safe_slot_attr_ceilings_with_raw,
-    compute_slot_priority_advisor_with_context, diagnose_build_issues_with_gear,
-    evaluate_candidate_fixes, normalize_jewel_base, parse_slot_stat_contribution, BuildDiagnosis,
-    CandidateFixEvaluation, SlotAttrCeilings, Trade2PriceCheckOptions,
+    compute_slot_priority_advisor_with_context, compute_unlock_steps_for_candidate,
+    diagnose_build_issues_with_gear, evaluate_candidate_fixes, is_elemental_resist_mod,
+    normalize_jewel_base, parse_slot_stat_contribution, BuildDiagnosis, CandidateFixEvaluation,
+    SlotAttrCeilings, Trade2PriceCheckOptions, UnlockStep,
 };
 use crate::pob_engine::{
     build_character_input_from_live, build_equipment_filter_defaults, build_pseudo_mods_for_item,
@@ -73,7 +74,11 @@ async fn fetch_all_poe2_leagues_cached(
         .get("https://www.pathofexile.com/api/trade2/data/leagues")
         .header(
             "User-Agent",
-            concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")),
+            concat!(
+                "Omen-PoE2-Companion/",
+                env!("CARGO_PKG_VERSION"),
+                " (contact: https://github.com/omen-poe2/omen)"
+            ),
         )
         .header("Accept", "application/json")
         .timeout(Duration::from_secs(3))
@@ -246,6 +251,18 @@ pub(super) async fn api_economy_rates(
     Json(get_economy_rates_with_force(&rt, cat, force).await)
 }
 
+pub(super) async fn api_economy_cheatsheet(
+    State(rt): State<SharedRuntime>,
+    Query(q): Query<EconomyRatesQuery>,
+) -> Json<Value> {
+    let force = q
+        .force
+        .as_deref()
+        .map(|s| s == "1" || s.eq_ignore_ascii_case("true"))
+        .unwrap_or(false);
+    Json(crate::pricing::get_economy_cheatsheet(&rt, force).await)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(super) struct CalcTradeUrlBody {
@@ -341,12 +358,7 @@ async fn resolve_trade_url_inputs(
         .any(|p| p.default_checked && p.stat_id == "pseudo.pseudo_total_elemental_resistance")
     {
         for m in &mut matched {
-            let lo = m.trade_text.to_ascii_lowercase();
-            if lo.contains("fire resistance")
-                || lo.contains("cold resistance")
-                || lo.contains("lightning resistance")
-                || lo.contains("all elemental resistances")
-            {
+            if is_elemental_resist_mod(m) {
                 m.default_checked = false;
             }
         }
@@ -737,6 +749,10 @@ pub(super) struct MarketUpgradesBody {
     sort_by: Option<String>,
     #[serde(default)]
     max_candidates: Option<usize>,
+    #[serde(default, alias = "min_spirit")]
+    min_spirit: Option<f64>,
+    #[serde(default)]
+    wanted_mods: Vec<ShopperWantedMod>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -807,6 +823,8 @@ pub(super) struct MarketUpgradeRankedItem {
     pub(super) warnings: Vec<String>,
     pub(super) fair_sockets_added: Vec<String>,
     pub(super) key_mods: Vec<String>,
+    #[serde(default)]
+    pub(super) unlock_steps: Vec<UnlockStep>,
 }
 
 pub(super) struct MarketUpgradeFilterOpts<'a> {
@@ -823,6 +841,7 @@ pub(super) struct MarketUpgradeFilterOpts<'a> {
 pub(super) struct MarketUpgradeRankContext<'a> {
     pub(super) base_sheet: Option<&'a PobCharacterSheet>,
     pub(super) base_diagnosis: Option<&'a BuildDiagnosis>,
+    pub(super) equipped_gear_raw: Option<&'a std::collections::BTreeMap<String, String>>,
     pub(super) goal: &'a str,
     pub(super) league: &'a str,
     pub(super) div_ex: f64,
@@ -1102,33 +1121,94 @@ pub(super) fn match_wanted_mods_on_lines(
             if matched_ids.contains(&wm.stat_id) {
                 continue;
             }
-            let direct_hit = if wm.stat_id == "pseudo.pseudo_total_elemental_resistance" {
-                !clean_lo.contains("minion")
-                    && !clean_lo.contains("allies")
-                    && (clean_lo.contains("to fire resistance")
-                        || clean_lo.contains("to cold resistance")
-                        || clean_lo.contains("to lightning resistance")
-                        || clean_lo.contains("to all elemental resistances")
-                        || (clean_lo.contains(" and ")
-                            && clean_lo.contains("resistance")
-                            && (clean_lo.contains("fire")
-                                || clean_lo.contains("cold")
-                                || clean_lo.contains("lightning"))))
-            } else {
-                catalog
-                    .find_stat(clean, "explicit", false, None, cat_opt)
-                    .map(|(e, _)| e.id == wm.stat_id)
-                    .unwrap_or(false)
-                    || catalog
-                        .find_stat(clean, "explicit", true, None, cat_opt)
+            let non_player_or_special_res = clean_lo.contains("minion")
+                || clean_lo.contains("allies")
+                || clean_lo.contains("enemy")
+                || clean_lo.contains("enemies")
+                || clean_lo.contains("presence")
+                || clean_lo.contains("maximum")
+                || clean_lo.contains("penetrates");
+            let direct_hit = match wm.stat_id.as_str() {
+                "pseudo.pseudo_total_elemental_resistance" => {
+                    !non_player_or_special_res
+                        && (clean_lo.contains("to fire resistance")
+                            || clean_lo.contains("to cold resistance")
+                            || clean_lo.contains("to lightning resistance")
+                            || clean_lo.contains("to all elemental resistances")
+                            || (clean_lo.contains(" and ")
+                                && clean_lo.contains("resistance")
+                                && (clean_lo.contains("fire")
+                                    || clean_lo.contains("cold")
+                                    || clean_lo.contains("lightning"))))
+                }
+                "pseudo.pseudo_total_fire_resistance" => {
+                    !non_player_or_special_res
+                        && (clean_lo.contains("to fire resistance")
+                            || clean_lo.contains("to all elemental resistances")
+                            || (clean_lo.contains(" and ")
+                                && clean_lo.contains("resistance")
+                                && clean_lo.contains("fire")))
+                }
+                "pseudo.pseudo_total_cold_resistance" => {
+                    !non_player_or_special_res
+                        && (clean_lo.contains("to cold resistance")
+                            || clean_lo.contains("to all elemental resistances")
+                            || (clean_lo.contains(" and ")
+                                && clean_lo.contains("resistance")
+                                && clean_lo.contains("cold")))
+                }
+                "pseudo.pseudo_total_lightning_resistance" => {
+                    !non_player_or_special_res
+                        && (clean_lo.contains("to lightning resistance")
+                            || clean_lo.contains("to all elemental resistances")
+                            || (clean_lo.contains(" and ")
+                                && clean_lo.contains("resistance")
+                                && clean_lo.contains("lightning")))
+                }
+                "pseudo.pseudo_total_chaos_resistance" => {
+                    !non_player_or_special_res
+                        && (clean_lo.contains("to chaos resistance")
+                            || (clean_lo.contains(" and ")
+                                && clean_lo.contains("resistance")
+                                && clean_lo.contains("chaos")))
+                }
+                "pseudo.pseudo_total_strength" => {
+                    !clean_lo.contains("per ")
+                        && !clean_lo.contains("requirement")
+                        && (clean_lo.contains("to all attributes")
+                            || clean_lo.contains("to strength")
+                            || (clean_lo.contains(" and ") && clean_lo.contains("strength")))
+                }
+                "pseudo.pseudo_total_dexterity" => {
+                    !clean_lo.contains("per ")
+                        && !clean_lo.contains("requirement")
+                        && (clean_lo.contains("to all attributes")
+                            || clean_lo.contains("to dexterity")
+                            || (clean_lo.contains(" and ") && clean_lo.contains("dexterity")))
+                }
+                "pseudo.pseudo_total_intelligence" => {
+                    !clean_lo.contains("per ")
+                        && !clean_lo.contains("requirement")
+                        && (clean_lo.contains("to all attributes")
+                            || clean_lo.contains("to intelligence")
+                            || (clean_lo.contains(" and ") && clean_lo.contains("intelligence")))
+                }
+                _ => {
+                    catalog
+                        .find_stat(clean, "explicit", false, None, cat_opt)
                         .map(|(e, _)| e.id == wm.stat_id)
                         .unwrap_or(false)
-                    || catalog
-                        .find_stat(clean, "implicit", false, None, cat_opt)
-                        .map(|(e, _)| {
-                            e.id.split('.').nth(1) == wm.stat_id.split('.').nth(1)
-                        })
-                        .unwrap_or(false)
+                        || catalog
+                            .find_stat(clean, "explicit", true, None, cat_opt)
+                            .map(|(e, _)| e.id == wm.stat_id)
+                            .unwrap_or(false)
+                        || catalog
+                            .find_stat(clean, "implicit", false, None, cat_opt)
+                            .map(|(e, _)| {
+                                e.id.split('.').nth(1) == wm.stat_id.split('.').nth(1)
+                            })
+                            .unwrap_or(false)
+                }
             };
             if direct_hit {
                 matched_ids.insert(wm.stat_id.clone());
@@ -1345,6 +1425,7 @@ fn rank_party_shopper_candidates(
             warnings: Vec::new(),
             fair_sockets_added: Vec::new(),
             key_mods: mod_lines.into_iter().take(6).collect(),
+            unlock_steps: Vec::new(),
         });
     }
 
@@ -1412,14 +1493,14 @@ pub(super) fn normalize_market_slot(raw: Option<&str>) -> Result<String, String>
 }
 
 /// Checks whether a candidate fits the character's attributes, Spirit, resist cap, main skill,
-/// offhand setup, and (when `!allow_upcoming_level`) character level requirement using structured
-/// PoB2 `PobSlotDelta` blocker flags plus fallback warning string checks.
+/// and (when `!allow_upcoming_level`) character level requirement using structured PoB2
+/// `PobSlotDelta` blocker flags plus fallback warning string checks. Legal 2H weapon swaps that
+/// unequip an offhand pass whenever post-unequip resists, attrs, spirit, skill, and verdict pass.
 pub(super) fn is_market_fit_ok(delta: &PobSlotDelta, allow_upcoming_level: bool) -> bool {
     if delta.has_attr_blocker
         || delta.has_spirit_blocker
         || delta.has_mana_blocker
         || delta.breaks_resist_cap
-        || delta.unequips_offhand
         || delta.disables_main_skill
     {
         return false;
@@ -1437,7 +1518,6 @@ pub(super) fn is_market_fit_ok(delta: &PobSlotDelta, allow_upcoming_level: bool)
         if lo.starts_with("short -")
             || lo.contains("spirit shortfall")
             || lo.contains("drops spirit")
-            || lo.contains("unequips")
             || lo.contains("disables")
             || lo.contains("breaks resist")
             || (lo.contains("breaks ") && lo.contains("resistance"))
@@ -1471,12 +1551,27 @@ pub(super) fn rank_market_upgrade_candidates(
 /// Extended PoB2-proven market upgrade ranker (v8.7.0) with post-simulation Build Issue Diff
 /// (`issuesFixed` / `issuesBroken` / `FIXES|PASS|BREAKS` / `fixScore`), zero-API-call exact
 /// direct Trade 2 links, native currency budget comparison, and `FIXES`-preserving goal sorting.
+#[allow(dead_code)]
 pub(super) fn rank_market_upgrade_candidates_with_context(
     candidates: &[Trade2UpgradeCandidate],
     batch: &PobBatchCompareResult,
     opts: &MarketUpgradeFilterOpts<'_>,
     ctx: &MarketUpgradeRankContext<'_>,
 ) -> (Vec<MarketUpgradeRankedItem>, usize) {
+    let (ranked, _unlockable, filtered_out) =
+        rank_market_upgrade_candidates_full(candidates, batch, opts, ctx);
+    (ranked, filtered_out)
+}
+
+/// Full v8.8.0 ranker returning `(ranked, unlockable_2step, filtered_out)`:
+/// High-upside `BREAKS` upgrades that only need a fixable secondary slot (Resists / Attrs / Spirit)
+/// are surfaced in `unlockable_2step` instead of being silently dropped when `require_fit == true`!
+pub(super) fn rank_market_upgrade_candidates_full(
+    candidates: &[Trade2UpgradeCandidate],
+    batch: &PobBatchCompareResult,
+    opts: &MarketUpgradeFilterOpts<'_>,
+    ctx: &MarketUpgradeRankContext<'_>,
+) -> (Vec<MarketUpgradeRankedItem>, Vec<MarketUpgradeRankedItem>, usize) {
     let catalog = Trade2StatCatalog::global();
     let mut cand_map: HashMap<&str, &Trade2UpgradeCandidate> = HashMap::with_capacity(candidates.len());
     for c in candidates {
@@ -1494,6 +1589,7 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
     );
 
     let mut ranked = Vec::new();
+    let mut unlockable = Vec::new();
     let mut filtered_out = 0usize;
 
     for ev in &batch.results {
@@ -1534,7 +1630,26 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
             .map(|m| m > opts.char_level)
             .unwrap_or(false);
         let fit_ok = is_market_fit_ok(delta, allow_upcoming_level);
-        if opts.require_fit && !fit_ok {
+        let unlock_steps = if !fit_ok || delta.breaks_resist_cap {
+            ctx.base_sheet
+                .map(|sheet| {
+                    compute_unlock_steps_for_candidate(
+                        sheet,
+                        ctx.equipped_gear_raw,
+                        &[ev.slot_name.as_str()],
+                        delta,
+                        &delta.after_metrics,
+                        fit_ok,
+                        opts.require_fit && !fit_ok,
+                    )
+                })
+                .unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+
+        let route_to_unlockable = opts.require_fit && !fit_ok;
+        if route_to_unlockable && unlock_steps.is_empty() {
             filtered_out += 1;
             continue;
         }
@@ -1569,7 +1684,8 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
         // Bug 3 fix: when `min_gain_pct <= 0.0` or goal is a fix goal (`auto_fix`/`cap_resists`/
         // `fix_spirit`/`fix_sustain`), NEVER filter out a `FIXES` candidate just because `mode_gain_pct <= 0.0`!
         let keep_fixes = fix_eval.status == "FIXES" && (opts.min_gain_pct <= 0.0 || is_fix_goal);
-        if !keep_fixes
+        if !route_to_unlockable
+            && !keep_fixes
             && (!ev.mode_gain_pct.is_finite()
                 || ev.mode_gain_pct < opts.min_gain_pct
                 || (opts.min_gain_pct > 0.0 && ev.mode_gain_pct <= 0.0))
@@ -1578,16 +1694,25 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
             continue;
         }
 
-        let gain_per_exalt = cand.exalted_equiv.filter(|&ex| ex > 0.0).map(|ex| {
-            let v = ev.mode_gain_pct / ex.max(0.5);
-            (v * 100.0).round() / 100.0
-        });
-        let dps_per_div = cand
-            .exalted_equiv
-            .filter(|&ex| ex.is_finite() && ex > 0.0 && ctx.div_ex.is_finite() && ctx.div_ex > 1.0)
-            .map(|ex| {
-                let cost_div = (ex / ctx.div_ex).max(0.01);
-                ((delta.clear_dps_pct / cost_div) * 100.0).round() / 100.0
+        let fin = |v: f64| if v.is_finite() { v } else { 0.0 };
+        let safe_mode_gain = fin(ev.mode_gain_pct);
+        let safe_clear_dps = fin(delta.clear_dps_pct);
+        let safe_ex = cand.exalted_equiv.filter(|&ex| ex.is_finite() && ex > 0.0);
+
+        let gain_per_exalt = safe_ex
+            .filter(|_| ev.mode_gain_pct.is_finite())
+            .and_then(|ex| {
+                let v = safe_mode_gain / ex.max(0.5);
+                v.is_finite().then(|| (v * 100.0).round() / 100.0)
+            });
+        let dps_per_div = safe_ex
+            .filter(|_| {
+                ctx.div_ex.is_finite() && ctx.div_ex > 1.0 && delta.clear_dps_pct.is_finite()
+            })
+            .and_then(|ex| {
+                let cost_div = ex.max(0.5) / ctx.div_ex;
+                let v = safe_clear_dps / cost_div;
+                v.is_finite().then(|| (v * 100.0).round() / 100.0)
             });
 
         let mut fair_sockets_added: Vec<String> = Vec::new();
@@ -1712,23 +1837,25 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
                 .as_ref()
                 .map(|p| p.sanctified)
                 .unwrap_or(false);
-        let life_regen_net_delta = if delta.life_regen_net_delta.abs() > 1e-6 {
+        let life_regen_net_delta = if delta.life_regen_net_delta.is_finite()
+            && delta.life_regen_net_delta.abs() > 1e-6
+        {
             delta.life_regen_net_delta
         } else {
-            ev.life_regen_net_delta
+            fin(ev.life_regen_net_delta)
         };
 
-        ranked.push(MarketUpgradeRankedItem {
+        let item_out = MarketUpgradeRankedItem {
             id: cand.id.clone(),
             item_name: cand.item_name.clone(),
             base_type: cand.base_type.clone(),
             rarity: cand.rarity.clone(),
             slot_name: ev.slot_name.clone(),
             icon_url: cand.icon_url.clone(),
-            price: cand.price,
+            price: fin(cand.price),
             currency: cand.currency.clone(),
             price_display: cand.display.clone(),
-            exalted_equiv: cand.exalted_equiv,
+            exalted_equiv: safe_ex,
             age_label: cand.age_label.clone(),
             seller: cand.seller.clone(),
             account_name: cand.account_name.clone(),
@@ -1751,20 +1878,20 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
             req_int,
             levels_away,
             sockets: cand.sockets,
-            mode_gain_pct: ev.mode_gain_pct,
+            mode_gain_pct: safe_mode_gain,
             gain_per_exalt,
             dps_per_div,
             verdict: delta.verdict.clone(),
             status: fix_eval.status,
-            fix_score: fix_eval.fix_score,
+            fix_score: fin(fix_eval.fix_score),
             issues_fixed: fix_eval.issues_fixed,
             issues_broken: fix_eval.issues_broken,
-            clear_dps_pct: delta.clear_dps_pct,
-            clear_dps_delta: delta.clear_dps_delta,
-            boss_dps_pct: delta.boss_dps_pct,
-            ehp_pct: delta.ehp_pct,
-            ehp_delta: delta.ehp_delta,
-            worst_max_hit_pct: delta.worst_max_hit_pct,
+            clear_dps_pct: safe_clear_dps,
+            clear_dps_delta: fin(delta.clear_dps_delta),
+            boss_dps_pct: delta.boss_dps_pct.filter(|v| v.is_finite()),
+            ehp_pct: fin(delta.ehp_pct),
+            ehp_delta: fin(delta.ehp_delta),
+            worst_max_hit_pct: fin(delta.worst_max_hit_pct),
             worst_max_hit_delta: delta.worst_max_hit_delta,
             life_delta: delta.life_delta,
             es_delta: delta.es_delta,
@@ -1776,15 +1903,28 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
             str_delta: delta.str_delta,
             dex_delta: delta.dex_delta,
             int_delta: delta.int_delta,
-            move_speed_delta_pct: delta.move_speed_delta_pct,
-            mana_sustain_net_delta: delta.mana_sustain_net_delta,
+            move_speed_delta_pct: fin(delta.move_speed_delta_pct),
+            mana_sustain_net_delta: fin(delta.mana_sustain_net_delta),
             life_regen_net_delta,
             fit_ok,
             warnings: delta.warnings.clone(),
             fair_sockets_added,
             key_mods,
-        });
+            unlock_steps,
+        };
+        if route_to_unlockable {
+            unlockable.push(item_out);
+        } else {
+            ranked.push(item_out);
+        }
     }
+
+    let safe_price_key = |it: &MarketUpgradeRankedItem| -> f64 {
+        it.exalted_equiv
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .unwrap_or(f64::INFINITY)
+    };
+    let safe_num_key = |v: f64| if v.is_finite() { v } else { f64::NEG_INFINITY };
 
     let sort_by_fix = opts.sort_by.eq_ignore_ascii_case("fix")
         || ctx.goal.eq_ignore_ascii_case("auto_fix");
@@ -1792,68 +1932,66 @@ pub(super) fn rank_market_upgrade_candidates_with_context(
         ranked.sort_by(|a, b| {
             candidate_status_rank(&b.status)
                 .cmp(&candidate_status_rank(&a.status))
+                .then_with(|| safe_num_key(b.fix_score).total_cmp(&safe_num_key(a.fix_score)))
                 .then_with(|| {
-                    b.fix_score
-                        .partial_cmp(&a.fix_score)
-                        .unwrap_or(std::cmp::Ordering::Equal)
+                    safe_num_key(b.mode_gain_pct).total_cmp(&safe_num_key(a.mode_gain_pct))
                 })
-                .then_with(|| {
-                    b.mode_gain_pct
-                        .partial_cmp(&a.mode_gain_pct)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .then_with(|| {
-                    let pa = a.exalted_equiv.unwrap_or(f64::MAX);
-                    let pb = b.exalted_equiv.unwrap_or(f64::MAX);
-                    pa.partial_cmp(&pb).unwrap_or(std::cmp::Ordering::Equal)
-                })
+                .then_with(|| safe_price_key(a).total_cmp(&safe_price_key(b)))
         });
     } else if opts.sort_by.eq_ignore_ascii_case("value") {
         ranked.sort_by(|a, b| {
-            let va = a.gain_per_exalt.unwrap_or(-1.0);
-            let vb = b.gain_per_exalt.unwrap_or(-1.0);
-            vb.partial_cmp(&va)
-                .unwrap_or(std::cmp::Ordering::Equal)
+            let va = a
+                .gain_per_exalt
+                .filter(|v| v.is_finite())
+                .unwrap_or(f64::NEG_INFINITY);
+            let vb = b
+                .gain_per_exalt
+                .filter(|v| v.is_finite())
+                .unwrap_or(f64::NEG_INFINITY);
+            vb.total_cmp(&va)
                 .then_with(|| {
-                    b.mode_gain_pct
-                        .partial_cmp(&a.mode_gain_pct)
-                        .unwrap_or(std::cmp::Ordering::Equal)
+                    safe_num_key(b.mode_gain_pct).total_cmp(&safe_num_key(a.mode_gain_pct))
                 })
+                .then_with(|| safe_price_key(a).total_cmp(&safe_price_key(b)))
         });
     } else if is_fix_goal {
         ranked.sort_by(|a, b| {
             candidate_status_rank(&b.status)
                 .cmp(&candidate_status_rank(&a.status))
+                .then_with(|| safe_num_key(b.fix_score).total_cmp(&safe_num_key(a.fix_score)))
                 .then_with(|| {
-                    b.fix_score
-                        .partial_cmp(&a.fix_score)
-                        .unwrap_or(std::cmp::Ordering::Equal)
+                    safe_num_key(b.mode_gain_pct).total_cmp(&safe_num_key(a.mode_gain_pct))
                 })
-                .then_with(|| {
-                    b.mode_gain_pct
-                        .partial_cmp(&a.mode_gain_pct)
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .then_with(|| {
-                    let pa = a.exalted_equiv.unwrap_or(f64::MAX);
-                    let pb = b.exalted_equiv.unwrap_or(f64::MAX);
-                    pa.partial_cmp(&pb).unwrap_or(std::cmp::Ordering::Equal)
-                })
+                .then_with(|| safe_price_key(a).total_cmp(&safe_price_key(b)))
         });
     } else {
         ranked.sort_by(|a, b| {
-            b.mode_gain_pct
-                .partial_cmp(&a.mode_gain_pct)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| {
-                    let pa = a.exalted_equiv.unwrap_or(f64::MAX);
-                    let pb = b.exalted_equiv.unwrap_or(f64::MAX);
-                    pa.partial_cmp(&pb).unwrap_or(std::cmp::Ordering::Equal)
-                })
+            safe_num_key(b.mode_gain_pct)
+                .total_cmp(&safe_num_key(a.mode_gain_pct))
+                .then_with(|| safe_price_key(a).total_cmp(&safe_price_key(b)))
         });
     }
 
-    (ranked, filtered_out)
+    let unlock_upside = |it: &MarketUpgradeRankedItem| -> f64 {
+        let fin0 = |v: f64| if v.is_finite() { v } else { 0.0 };
+        let mut best = fin0(it.clear_dps_pct);
+        if let Some(boss) = it.boss_dps_pct.filter(|v| v.is_finite()) {
+            best = best.max(boss);
+        }
+        best = best
+            .max(fin0(it.ehp_pct) * 0.65)
+            .max(fin0(it.worst_max_hit_pct) * 0.7)
+            .max(fin0(it.move_speed_delta_pct) * 0.5);
+        safe_num_key(best)
+    };
+    unlockable.sort_by(|a, b| {
+        unlock_upside(b)
+            .total_cmp(&unlock_upside(a))
+            .then_with(|| safe_price_key(a).total_cmp(&safe_price_key(b)))
+    });
+    unlockable.truncate(3);
+
+    (ranked, unlockable, filtered_out)
 }
 
 fn resolve_jewel_slots_for_pob(slot: &str, sheet: &PobCharacterSheet) -> (String, Option<String>, bool) {
@@ -2037,10 +2175,47 @@ pub(super) async fn api_calc_market_upgrades(
         .unwrap_or_else(|| "balanced".to_string());
     let mode = goal.clone();
 
+    let mut min_spirit = parsed_intent
+        .as_ref()
+        .and_then(|p| p.min_spirit)
+        .filter(|v| v.is_finite() && *v > 0.0)
+        .or_else(|| body.min_spirit.filter(|v| v.is_finite() && *v > 0.0));
+
     let mut wanted_mods: Vec<ShopperWantedMod> = parsed_intent
         .as_ref()
         .map(|p| p.wanted_mods.clone())
         .unwrap_or_default();
+    wanted_mods.retain(|wm| {
+        if wm.stat_id.trim().eq_ignore_ascii_case("equipment.spirit") {
+            if let Some(sp) = wm.min.filter(|v| v.is_finite() && *v > 0.0) {
+                min_spirit = Some(min_spirit.map(|cur| cur.max(sp)).unwrap_or(sp));
+            }
+            return false;
+        }
+        true
+    });
+    for wm in body.wanted_mods.iter().take(6) {
+        let sid = wm.stat_id.trim();
+        if sid.eq_ignore_ascii_case("equipment.spirit") {
+            if let Some(sp) = wm.min.filter(|v| v.is_finite() && *v > 0.0) {
+                min_spirit = Some(min_spirit.map(|cur| cur.max(sp)).unwrap_or(sp));
+            }
+            continue;
+        }
+        if !sid.is_empty() && !wanted_mods.iter().any(|existing| existing.stat_id == sid) {
+            wanted_mods.push(ShopperWantedMod {
+                stat_id: sid.to_string(),
+                label: if wm.label.trim().is_empty() {
+                    sid.to_string()
+                } else {
+                    wm.label.trim().to_string()
+                },
+                min: wm.min.filter(|v| v.is_finite()),
+                max: wm.max.filter(|v| v.is_finite()),
+                raw_term: wm.raw_term.trim().to_string(),
+            });
+        }
+    }
 
     let instant_buyout_only = match parsed_intent.as_ref() {
         Some(p) if !p.instant_buyout_only => false,
@@ -2062,7 +2237,6 @@ pub(super) async fn api_calc_market_upgrades(
                 .filter(|s| !s.is_empty())
                 .map(|s| s.to_string())
         });
-    let mut min_spirit = parsed_intent.as_ref().and_then(|p| p.min_spirit);
 
     let exclude_corrupted = body.exclude_corrupted.unwrap_or(false)
         || parsed_intent
@@ -2141,45 +2315,87 @@ pub(super) async fn api_calc_market_upgrades(
                     }
                 })
                 .map(String::as_str);
-            let slot_is_sceptre = slot == "Weapon 2"
-                && (eq_wep2_cat == Some("weapon.sceptre")
-                    || item_cat_opt
+            let slot_is_sceptre = (slot == "Weapon 2" && eq_wep2_cat == Some("weapon.sceptre"))
+                || (slot == "Weapon 1" && eq_wep1_cat == Some("weapon.sceptre"))
+                || ((slot == "Weapon 1" || slot == "Weapon 2")
+                    && item_cat_opt
                         .as_deref()
-                        .map(|c| c.eq_ignore_ascii_case("Sceptre"))
+                        .map(|c| {
+                            c.eq_ignore_ascii_case("Sceptre")
+                                || c.eq_ignore_ascii_case("weapon.sceptre")
+                        })
                         .unwrap_or(false));
             if slot_is_sceptre {
                 if let Some(sp) = issue.suggested_min_spirit {
                     let cur_sp = eq_slot_raw_for_fix
                         .map(|r| parse_slot_stat_contribution(r, "spirit"))
                         .unwrap_or(0.0);
-                    let eff_sp = (sp + cur_sp).min(180.0);
-                    min_spirit = Some(min_spirit.map(|cur| cur.max(eff_sp)).unwrap_or(eff_sp));
+                    let needed_sp = if cur_sp > 0.0 && issue.deficit_val.is_finite() && issue.deficit_val > 0.0 {
+                        issue.deficit_val
+                    } else {
+                        sp
+                    };
+                    let req_sp = (cur_sp + needed_sp).ceil().max(1.0);
+                    if req_sp <= 220.0 && req_sp > cur_sp {
+                        min_spirit = Some(min_spirit.map(|cur| cur.max(req_sp)).unwrap_or(req_sp));
+                    }
                 }
             }
             for sm in &issue.suggested_mods {
-                if slot_is_sceptre && sm.stat_id == "explicit.stat_3981240776" {
+                if slot_is_sceptre
+                    && (sm.stat_id == "explicit.stat_3981240776"
+                        || sm.stat_id.eq_ignore_ascii_case("equipment.spirit"))
+                {
                     continue;
                 }
-                if !wanted_mods.iter().any(|w| w.stat_id == sm.stat_id) {
+                let canonical_sid = match sm.stat_id.as_str() {
+                    "explicit.stat_3372524247" => "pseudo.pseudo_total_fire_resistance",
+                    "explicit.stat_4220027924" => "pseudo.pseudo_total_cold_resistance",
+                    "explicit.stat_1671376347" => "pseudo.pseudo_total_lightning_resistance",
+                    "explicit.stat_2923486259" => "pseudo.pseudo_total_chaos_resistance",
+                    "explicit.stat_4080418644" => "pseudo.pseudo_total_strength",
+                    "explicit.stat_3261801346" => "pseudo.pseudo_total_dexterity",
+                    "explicit.stat_328541901" => "pseudo.pseudo_total_intelligence",
+                    other => other,
+                };
+                if !wanted_mods
+                    .iter()
+                    .any(|w| w.stat_id == canonical_sid || w.stat_id == sm.stat_id)
+                {
                     let mut adj = sm.clone();
-                    if let (Some(base_min), Some(raw)) = (adj.min, eq_slot_raw_for_fix) {
-                        let cur_contrib = parse_slot_stat_contribution(raw, &adj.stat_id);
-                        if cur_contrib > 0.0 {
-                            let cap = match adj.stat_id.as_str() {
-                                "explicit.stat_3372524247"
-                                | "explicit.stat_4220027924"
-                                | "explicit.stat_1671376347" => 42.0,
-                                "explicit.stat_2923486259" => 28.0,
-                                "explicit.stat_3981240776" => 55.0,
-                                "explicit.stat_4080418644"
-                                | "explicit.stat_3261801346"
-                                | "explicit.stat_328541901" => 35.0,
-                                _ => base_min,
-                            };
-                            adj.min = Some((base_min + cur_contrib).min(cap));
+                    adj.stat_id = canonical_sid.to_string();
+                    let ceiling_opt = match adj.stat_id.as_str() {
+                        "pseudo.pseudo_total_fire_resistance"
+                        | "pseudo.pseudo_total_cold_resistance"
+                        | "pseudo.pseudo_total_lightning_resistance" => Some(65.0),
+                        "pseudo.pseudo_total_chaos_resistance" => Some(42.0),
+                        "explicit.stat_3981240776" => Some(70.0),
+                        "pseudo.pseudo_total_strength"
+                        | "pseudo.pseudo_total_dexterity"
+                        | "pseudo.pseudo_total_intelligence" => Some(45.0),
+                        _ => None,
+                    };
+                    if let (Some(base_min), Some(cap)) = (adj.min, ceiling_opt) {
+                        let cur_contrib = eq_slot_raw_for_fix
+                            .map(|raw| parse_slot_stat_contribution(raw, &adj.stat_id))
+                            .unwrap_or(0.0);
+                        let needed = if issue.deficit_val.is_finite() && issue.deficit_val > 0.0 {
+                            if cur_contrib > 0.0 {
+                                issue.deficit_val
+                            } else {
+                                base_min.max(issue.deficit_val)
+                            }
+                        } else {
+                            base_min
+                        };
+                        let req_total = (cur_contrib + needed).ceil().max(1.0);
+                        if req_total <= cap && req_total > cur_contrib {
+                            adj.min = Some(req_total);
+                            wanted_mods.push(adj);
                         }
+                    } else {
+                        wanted_mods.push(adj);
                     }
-                    wanted_mods.push(adj);
                 }
             }
         }
@@ -2214,9 +2430,8 @@ pub(super) async fn api_calc_market_upgrades(
         goal.as_str(),
         "auto_fix" | "cap_resists" | "fix_spirit" | "fix_sustain"
     );
-    let raw_min_gain = body
-        .min_gain_pct
-        .filter(|v| v.is_finite())
+    let explicit_min_gain = body.min_gain_pct.filter(|v| v.is_finite());
+    let raw_min_gain = explicit_min_gain
         .unwrap_or(if is_fix_goal || target_issue.is_some() {
             0.0
         } else {
@@ -2225,7 +2440,9 @@ pub(super) async fn api_calc_market_upgrades(
         .clamp(-100.0, 500.0);
     let min_gain_pct = if unique_name.is_some() {
         raw_min_gain.min(-100.0)
-    } else if !wanted_mods.is_empty() || min_spirit.is_some() || is_fix_goal {
+    } else if explicit_min_gain.is_none()
+        && (!wanted_mods.is_empty() || min_spirit.is_some() || is_fix_goal)
+    {
         raw_min_gain.min(-15.0)
     } else {
         raw_min_gain
@@ -2838,8 +3055,8 @@ pub(super) async fn api_calc_market_upgrades(
         }
     };
 
-    // Step 4: Filter, run post-simulation Build Issue Diff, and rank by goal + PoB2 proof!
-    let (ranked, filtered_out) = rank_market_upgrade_candidates_with_context(
+    // Step 4: Filter, run post-simulation Build Issue Diff + 2-Step Unlock planner, and rank!
+    let (ranked, unlockable_results, filtered_out) = rank_market_upgrade_candidates_full(
         &fetched.candidates,
         &batch,
         &MarketUpgradeFilterOpts {
@@ -2854,6 +3071,7 @@ pub(super) async fn api_calc_market_upgrades(
         &MarketUpgradeRankContext {
             base_sheet: Some(&sheet),
             base_diagnosis: Some(&diagnosis),
+            equipped_gear_raw: Some(&equipped_gear_raw),
             goal: &goal,
             league: &fetched.league,
             div_ex,
@@ -2894,7 +3112,8 @@ pub(super) async fn api_calc_market_upgrades(
         "rateLimited": false,
         "retryAfterSec": Value::Null,
         "calcMs": batch.calc_ms,
-        "results": ranked
+        "results": ranked,
+        "unlockableResults": unlockable_results
     }))
 }
 
@@ -2903,7 +3122,14 @@ pub(super) async fn api_calc_market_upgrades(
 pub async fn fetch_active_poe2_league(client: &reqwest::Client) -> Option<String> {
     let resp = client
         .get("https://www.pathofexile.com/api/trade2/data/leagues")
-        .header("User-Agent", concat!("Omen-PoE2-Companion/", env!("CARGO_PKG_VERSION")))
+        .header(
+            "User-Agent",
+            concat!(
+                "Omen-PoE2-Companion/",
+                env!("CARGO_PKG_VERSION"),
+                " (contact: https://github.com/omen-poe2/omen)"
+            ),
+        )
         .header("Accept", "application/json")
         .send()
         .await
@@ -3139,6 +3365,7 @@ mod tests {
             &MarketUpgradeRankContext {
                 base_sheet: Some(&base_sheet),
                 base_diagnosis: Some(&diag),
+                equipped_gear_raw: None,
                 goal: "auto_fix",
                 league: "Conquerors of Wraeclast",
                 div_ex: 300.0,
@@ -3153,5 +3380,143 @@ mod tests {
         assert!(ranked[0].direct_trade_url.contains("/H4sI"));
         assert_eq!(ranked[1].id, "c_pass_dps");
         assert_eq!(ranked[1].status, "PASS");
+    }
+
+    #[test]
+    fn v880_unlockable_results_surfaces_high_dps_resist_breaking_upgrade() {
+        let mut base_metrics = PobOutputMetrics::default();
+        base_metrics.fire_res = 75;
+        base_metrics.fire_res_max = 75;
+        base_metrics.cold_res = 75;
+        base_metrics.cold_res_max = 75;
+        base_metrics.light_res = 75;
+        base_metrics.light_res_max = 75;
+        base_metrics.chaos_res = 30;
+        base_metrics.life = 2600;
+        base_metrics.worst_max_hit = 6000;
+        base_metrics.str = 140;
+        base_metrics.dex = 140;
+        base_metrics.intel = 100;
+
+        let mut sheet = PobCharacterSheet {
+            class_name: "Duelist".into(),
+            ascendancy_name: "Master at Arms".into(),
+            level: 85,
+            tree_version: "1_0".into(),
+            allocated_passives: 95,
+            allocated_ascendancy: 8,
+            clear_skill_name: "Cyclone".into(),
+            boss_skill_name: None,
+            boss_dps: None,
+            boss_dps_single_frag: None,
+            boss_pulse_dps: None,
+            boss_proj_count: None,
+            boss_dps_merged: None,
+            metrics: base_metrics.clone(),
+            equipped_slots: BTreeMap::new(),
+            active_slots: vec!["Gloves".into(), "Ring 1".into(), "Ring 2".into(), "Belt".into()],
+            weapon_2_locked: false,
+            skills: Vec::new(),
+            config: PobCombatConfig::default(),
+            sync_ms: 0,
+        };
+        sheet.equipped_slots.insert(
+            "Ring 1".into(),
+            crate::pob_engine::types::PobEquippedSlotSummary {
+                name: "Headhunter-like Unique Ring".into(),
+                rarity: "UNIQUE".into(),
+                item_type: "Ring".into(),
+                ..Default::default()
+            },
+        );
+        sheet.equipped_slots.insert(
+            "Ring 2".into(),
+            crate::pob_engine::types::PobEquippedSlotSummary {
+                name: "Rare Loop".into(),
+                rarity: "RARE".into(),
+                item_type: "Ring".into(),
+                ..Default::default()
+            },
+        );
+        let mut gear_raw = BTreeMap::new();
+        gear_raw.insert("Ring 2".to_string(), "Item Class: Rings\nRarity: Rare\nRare Loop\nRuby Ring\n--------\n+10% to Fire Resistance".to_string());
+
+        let diag = diagnose_build_issues_with_gear(&sheet, Some(&gear_raw));
+        let mut after_break = base_metrics.clone();
+        after_break.fire_res = 47; // drops 28% below 75% cap
+
+        let cands = vec![Trade2UpgradeCandidate {
+            id: "gloves_huge_dps".into(),
+            item_name: "Storm Knuckles".into(),
+            raw_name: "Storm Knuckles".into(),
+            base_type: "Titan Mitts".into(),
+            rarity: "Rare".into(),
+            price: 1.0,
+            currency: "divine".into(),
+            display: "1 div".into(),
+            exalted_equiv: Some(300.0),
+            account_name: "SellerX".into(),
+            instant_buyout: true,
+            ilvl: 82,
+            req_level: 72,
+            ..Default::default()
+        }];
+        let batch = PobBatchCompareResult {
+            ok: true,
+            mode: "dps".into(),
+            evaluated_count: 1,
+            calc_ms: 8,
+            error: None,
+            results: vec![PobBatchItemEval {
+                id: "gloves_huge_dps".into(),
+                ok: true,
+                slot_name: "Gloves".into(),
+                mode_gain_pct: 18.5,
+                delta: Some(PobSlotDelta {
+                    slot_name: "Gloves".into(),
+                    verdict: "DPS_UPGRADE".into(),
+                    clear_dps_pct: 18.5,
+                    fire_res_delta: -28,
+                    breaks_resist_cap: true,
+                    warnings: vec!["Breaks Fire Resistance cap (75% -> 47%)".into()],
+                    after_metrics: after_break,
+                    ..Default::default()
+                }),
+                ..Default::default()
+            }],
+        };
+
+        let (ranked, unlockable, filtered_out) = rank_market_upgrade_candidates_full(
+            &cands,
+            &batch,
+            &MarketUpgradeFilterOpts {
+                char_level: 85,
+                max_req_level: Some(85),
+                max_price_ex: Some(600.0),
+                min_gain_pct: 1.0,
+                require_fit: true,
+                sort_by: "gain",
+                wanted_mods: &[],
+            },
+            &MarketUpgradeRankContext {
+                base_sheet: Some(&sheet),
+                base_diagnosis: Some(&diag),
+                equipped_gear_raw: Some(&gear_raw),
+                goal: "dps",
+                league: "Conquerors of Wraeclast",
+                div_ex: 300.0,
+                max_price_native: None,
+            },
+        );
+        assert!(ranked.is_empty(), "require_fit=true keeps breaking item out of direct ranked list");
+        assert_eq!(filtered_out, 0, "Unlockable candidate must be routed to unlockableResults, not dropped");
+        assert_eq!(unlockable.len(), 1);
+        assert_eq!(unlockable[0].status, "BREAKS");
+        assert!(!unlockable[0].unlock_steps.is_empty());
+        let step = &unlockable[0].unlock_steps[0];
+        assert_eq!(step.issue_id, "res_fire");
+        assert_ne!(step.enabler_slot, "Gloves", "Must never suggest fixing the slot being upgraded");
+        assert_ne!(step.enabler_slot, "Ring 1", "Must avoid Unique Ring 1 when Rare/empty slots exist");
+        assert_eq!(step.needed_amount, 28.0);
     }
 }

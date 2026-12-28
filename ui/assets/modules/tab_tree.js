@@ -2476,11 +2476,14 @@
             ringAlloc = cnt;
             ringMax = 8;
           } else {
-            const mainValid = new Set(treeState.mainNodes.filter(n => n.kind !== "classStart").map(n => n.key));
-            let cnt = 0;
-            for (const nk of omen.pobImportState.nodes) { if (!startKeysRing.has(nk) && mainValid.has(nk)) cnt++; }
-            ringAlloc = cnt;
-            ringMax = Math.max(cnt, total, 1);
+            const effMainRing = tg.countEffectiveMainPassives(
+              omen.pobImportState.nodes,
+              omen.pobImportState.passiveWeaponSets,
+              treeState.mainNodes,
+              startKeysRing
+            );
+            ringAlloc = effMainRing.effective;
+            ringMax = Math.max(ringAlloc, total, 1);
           }
         } else if (!isAsc && !hasGuideTree) {
           ringAlloc = (omen.state.freeformNodeIds || []).length;
@@ -2693,24 +2696,31 @@
         }
         if (hasPobImport && !pobMatchesGuide) {
           const startKeys = new Set(treeState.allStartKeys);
-          const allocNodes = omen.liveTreeData.nodes.filter(n => omen.pobImportState.nodes.has(n.key) && !startKeys.has(n.key));
+          const effMain = tg.countEffectiveMainPassives(
+            omen.pobImportState.nodes,
+            omen.pobImportState.passiveWeaponSets,
+            treeState.mainNodes,
+            startKeys
+          );
+          const effCount = effMain.effective;
+          const allocNodes = treeState.mainNodes.filter(n => omen.pobImportState.nodes.has(n.key) && n.kind !== "classStart" && !startKeys.has(n.key));
           const majors = allocNodes
             .filter(n => n.kind === "keystone" || n.kind === "notable")
             .sort((a, b) => (a.kind === "keystone" ? -1 : 0) - (b.kind === "keystone" ? -1 : 0) || (a.name || "").localeCompare(b.name || ""));
           const clsTitle = omen.pobImportState.ascendClassName || omen.pobImportState.className || "Imported PoB2 Build";
           const impLvl = omen.pobImportState.level || omen.state.level || 1;
-          earnedEl.textContent = `${allocNodes.length} Allocated`;
+          earnedEl.textContent = `${effCount} Allocated`;
           budgetEl.textContent = `${clsTitle} · Lvl ${impLvl} · Full PoE 2 Atlas`;
           pillEl.className = "pill pill-amber num";
           pillEl.textContent = `PoB2 Active`;
           if (routeTabBtnEl) routeTabBtnEl.textContent = `Notables (${majors.length})`;
-          if (progLbl) progLbl.textContent = `${clsTitle} · ${allocNodes.length} passives`;
+          if (progLbl) progLbl.textContent = `${clsTitle} · ${effCount} passives`;
           if (progPct) progPct.textContent = "PoB2";
           if (progFill) progFill.style.transform = "scaleX(1)";
           if (routeHintEl) routeHintEl.textContent = `Your allocated ${clsTitle} Keystones & Notables — set a Target Build above to see Red refunds & Pink next path, or check Optimize.`;
           latestStepPct = 100;
-          latestStepLabel = `${clsTitle} · ${allocNodes.length} pts`;
-          latestPassiveHint = `${clsTitle} · ${allocNodes.length} passives (PoB2)`;
+          latestStepLabel = `${clsTitle} · ${effCount} pts`;
+          latestPassiveHint = `${clsTitle} · ${effCount} passives (PoB2)`;
 
           dirEl.innerHTML = `
             <div class="step-meta-row">
@@ -2718,7 +2728,7 @@
               <span class="pill pill-amber">Lvl ${impLvl}</span>
             </div>
             <div class="step-title">${omen.escHtml(clsTitle)}</div>
-            <div class="step-benefit"><b>${allocNodes.length}</b> allocated nodes in Gold. Paste any guide/build below as a <b>Target Build</b> to highlight <b style="color:#f87171;">Red refunds</b> &amp; <b style="color:#ecc4d7;">Rose target path</b>.</div>
+            <div class="step-benefit"><b>${effCount}</b> allocated nodes in Gold. Paste any guide/build below as a <b>Target Build</b> to highlight <b style="color:#f87171;">Red refunds</b> &amp; <b style="color:#ecc4d7;">Rose target path</b>.</div>
             <div class="step-actions">
               <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${omen.targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
               <button id="heroFitPobBtn" class="btn" type="button">Fit</button>
@@ -2830,11 +2840,12 @@
       if (isAsc) {
         const ascNodesForBadge = getActiveTreeNodes();
         const pobSetBadge = (hasPobImport && omen.pobImportState && omen.pobImportState.nodes) ? omen.pobImportState.nodes : null;
+        const startKeysBadge = new Set(treeState.allStartKeys);
         let ascSpentBadge = alloc;
-        if (guideDiffNow) {
-          ascSpentBadge = guideDiffNow.matched.length;
-        } else if (pobSetBadge) {
-          ascSpentBadge = ascNodesForBadge.filter(n => n && n.kind !== "ascStart" && pobSetBadge.has(n.key) && !n.isFreeAllocate && !n.isMultipleChoiceOption).length;
+        if (pobSetBadge) {
+          ascSpentBadge = ascNodesForBadge.filter(
+            n => n && n.kind !== "ascStart" && !startKeysBadge.has(n.key) && pobSetBadge.has(n.key) && !n.isFreeAllocate && !n.isMultipleChoiceOption
+          ).length;
         }
         earnedEl.textContent = `${activeAscName} Ascendancy`;
         budgetEl.textContent = viewingAscGuide ? `${omen.ASC_TREE_STEPS.length} Trials · 8 Ascendancy Points` : "Full PoE 2 Atlas · 27 Ascendancies";
@@ -2906,7 +2917,16 @@
         const clsLbl = detectedCls || activeAscName || "PoB2 Build";
         const startKeys = new Set(treeState.allStartKeys);
         let allocCnt = 0;
-        for (const nk of omen.pobImportState.nodes) { if (!startKeys.has(nk)) allocCnt++; }
+        if (treeState.mainNodes && treeState.mainNodes.length) {
+          allocCnt = tg.countEffectiveMainPassives(
+            omen.pobImportState.nodes,
+            omen.pobImportState.passiveWeaponSets,
+            treeState.mainNodes,
+            startKeys
+          ).effective;
+        } else {
+          for (const nk of omen.pobImportState.nodes) { if (!startKeys.has(nk)) allocCnt++; }
+        }
         latestStepPct = 100;
         latestStepLabel = `${clsLbl} · ${allocCnt} pts`;
         latestPassiveHint = `${clsLbl} · ${allocCnt} passives (PoB2)`;
@@ -3714,11 +3734,24 @@
         const activeList = getActiveTreeNodes();
         let allocatedCnt = 0;
         let freeCnt = 0;
-        for (const n of activeList) {
-          if (!n || n.kind === "classStart" || n.kind === "ascStart" || startKeys.has(n.key)) continue;
-          if (!omen.pobImportState.nodes.has(n.key)) continue;
-          if (treeState.mode === "asc" && (n.isFreeAllocate || n.isMultipleChoiceOption)) freeCnt++;
-          else allocatedCnt++;
+        if (treeState.mode === "asc") {
+          for (const n of activeList) {
+            if (!n || n.kind === "classStart" || n.kind === "ascStart" || startKeys.has(n.key)) continue;
+            if (!omen.pobImportState.nodes.has(n.key)) continue;
+            if (n.isFreeAllocate || n.isMultipleChoiceOption) freeCnt++;
+            else allocatedCnt++;
+          }
+        } else {
+          allocatedCnt = tg.countEffectiveMainPassives(
+            omen.pobImportState.nodes,
+            omen.pobImportState.passiveWeaponSets,
+            activeList,
+            startKeys
+          ).effective;
+          for (const n of activeList) {
+            if (!n || n.kind === "classStart" || n.kind === "ascStart" || n.asc || startKeys.has(n.key)) continue;
+            if (omen.pobImportState.nodes.has(n.key) && n.isFreeAllocate) freeCnt++;
+          }
         }
         if (refLeg) refLeg.style.display = "none";
         const clsTxt = treeState.mode === "asc"

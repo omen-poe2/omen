@@ -621,6 +621,89 @@ async function main() {
     if (!runAudit || !runAudit.hasRunArchBtn || runAudit.hasPhase1DoneBtn || runAudit.archBtnCount !== 1) {
       failures.push(`Vaal Temple State 3 (After-Run Sync) check failed: ${JSON.stringify(runAudit)}`);
     }
+
+    // 6c. Tools Drawer -> Stash & Reward Lens (3-State State-Machine QA: Empty Ready -> Annotated Scan -> Exchange & Mechanics)
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.querySelector('#toolsDrawerTabs [data-tools-tab="lens"]')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`Boolean(document.getElementById("lensDemoBtn") || document.getElementById("lensDropDemoBtn"))`);
+      if (ready) break;
+      await sleep(150);
+    }
+    const lensState1 = await cdp.eval(`(() => {
+      const dz = document.getElementById("lensDropzone");
+      const r = dz ? dz.getBoundingClientRect() : null;
+      return {
+        hasDropzone: Boolean(dz),
+        hasGuideCards: document.querySelectorAll("#lensRoot .lens-guide-card").length,
+        dropBottomPx: r ? Math.round(r.bottom) : 9999,
+        viewportH: window.innerHeight
+      };
+    })()`);
+    if (!lensState1 || !lensState1.hasDropzone || lensState1.hasGuideCards < 3 || lensState1.dropBottomPx > lensState1.viewportH + 4) {
+      failures.push(`Stash Lens State 1 (Ready Dropzone) check failed: ${JSON.stringify(lensState1)}`);
+    }
+    await auditAndSnap("06c_tools_stash_lens_empty", "Tools Drawer (Stash Lens Ready)", DESKTOP[0], DESKTOP[1]);
+
+    // State 2: Click Load Demo -> Annotated Screenshot Stage + Price Pills + Inspector + Above-the-Fold Check
+    await cdp.eval(`(document.getElementById("lensDemoBtn") || document.getElementById("lensDropDemoBtn"))?.click()`);
+    for (let i = 0; i < 30; i++) {
+      const ok = await cdp.eval(`Boolean(document.getElementById("lensStageImg") && document.querySelectorAll("#lensOverlayLayer .lens-slot-box").length >= 5)`);
+      if (ok) break;
+      await sleep(120);
+    }
+    const lensState2 = await cdp.eval(`(() => {
+      const img = document.getElementById("lensStageImg");
+      const r = img ? img.getBoundingClientRect() : null;
+      const pills = document.querySelectorAll("#lensOverlayLayer .lens-slot-box");
+      const bestChip = document.querySelector("#lensRoot .lens-best-chip");
+      const insp = document.querySelector("#lensInspectorWrap .lens-inspector-card");
+      return {
+        hasImg: Boolean(img && img.complete && img.naturalWidth > 0),
+        pillCount: pills.length,
+        hasBestChip: Boolean(bestChip),
+        hasInspector: Boolean(insp),
+        stageBottomPx: r ? Math.round(r.bottom) : 9999,
+        viewportH: window.innerHeight
+      };
+    })()`);
+    if (
+      !lensState2 ||
+      !lensState2.hasImg ||
+      lensState2.pillCount < 5 ||
+      !lensState2.hasBestChip ||
+      !lensState2.hasInspector ||
+      lensState2.stageBottomPx > lensState2.viewportH + 8
+    ) {
+      failures.push(`Stash Lens State 2 (Annotated Scan) check failed: ${JSON.stringify(lensState2)}`);
+    }
+    // Click second slot pill and confirm Inspector selection reacts cleanly
+    await cdp.eval(`document.querySelectorAll("#lensOverlayLayer .lens-slot-box")[1]?.click()`);
+    await sleep(150);
+    await auditAndSnap("06c_tools_stash_lens_scan", "Tools Drawer (Stash Lens Scan)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("06c_tools_stash_lens_scan", "Tools Drawer (Stash Lens Scan)", SNAP[0], SNAP[1]);
+
+    // State 3: Switch to Exchange & Mechanics Cheat-Sheets sub-view
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.querySelector('#lensRoot [data-lens-subview="cheatsheet"]')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`Boolean(document.getElementById("lensConvAmount") && document.querySelectorAll("#lensRoot .lens-mech-tab").length >= 12 && document.querySelectorAll("#lensMechListWrap .lens-mech-row").length >= 5)`);
+      if (ready) break;
+      await sleep(150);
+    }
+    await sleep(250);
+    const lensState3 = await cdp.eval(`(() => {
+      const conv = document.getElementById("lensConvAmount");
+      const tabs = document.querySelectorAll("#lensRoot .lens-mech-tab").length;
+      const rows = document.querySelectorAll("#lensMechListWrap .lens-mech-row").length;
+      return { hasConverter: Boolean(conv), mechTabs: tabs, mechRows: rows };
+    })()`);
+    if (!lensState3 || !lensState3.hasConverter || lensState3.mechTabs < 12 || lensState3.mechRows < 5) {
+      failures.push(`Stash Lens State 3 (Exchange & Mechanics) check failed: ${JSON.stringify(lensState3)}`);
+    }
+    await auditAndSnap("06c_tools_stash_lens_exchange", "Tools Drawer (Exchange & Mechanics)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("06c_tools_stash_lens_exchange", "Tools Drawer (Exchange & Mechanics)", SNAP[0], SNAP[1]);
+
     await cdp.eval(`document.getElementById("closeToolsDrawerBtn")?.click()`);
     await sleep(250);
 

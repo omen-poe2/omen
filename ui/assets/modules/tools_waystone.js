@@ -358,10 +358,9 @@
         let safeCnt = 0;
         let riskyCnt = 0;
         let brickCnt = 0;
+        let waystoneCnt = 0;
         let dropSum = 0;
-        let dropNum = 0;
         let packSum = 0;
-        let packNum = 0;
 
         const decorated = rawBatchItemsList.map((it, idx) => {
           const ev = (it && it.eval && typeof it.eval === "object") ? it.eval : (it || {});
@@ -369,15 +368,12 @@
           if (vKey === "brick") brickCnt++;
           else if (vKey === "risky") riskyCnt++;
           else safeCnt++;
-          if (!ev.isTablet) {
-            if (Number.isFinite(Number(ev.waystoneDropPct)) && Number(ev.waystoneDropPct) > 0) {
-              dropSum += Number(ev.waystoneDropPct);
-              dropNum++;
-            }
-            if (Number.isFinite(Number(ev.packSizePct)) && Number(ev.packSizePct) > 0) {
-              packSum += Number(ev.packSizePct);
-              packNum++;
-            }
+          if (ev.isWaystone !== false && !ev.isTablet) {
+            waystoneCnt++;
+            const dp = Number(ev.waystoneDropPct);
+            if (Number.isFinite(dp) && dp > 0) dropSum += dp;
+            const ps = Number(ev.packSizePct);
+            if (Number.isFinite(ps) && ps > 0) packSum += ps;
           }
           const origIdx = Number.isInteger(it && it.sourceIndex)
             ? it.sourceIndex
@@ -389,12 +385,17 @@
         const summaryObj = (batchResult && batchResult.summary && typeof batchResult.summary === "object") ? batchResult.summary : null;
         const rawAvgDrop = summaryObj && summaryObj.avgWaystoneDropPct != null ? summaryObj.avgWaystoneDropPct : (batchResult && batchResult.avgWaystoneDropPct);
         const rawAvgPack = summaryObj && summaryObj.avgPackSizePct != null ? summaryObj.avgPackSizePct : (batchResult && batchResult.avgPackSizePct);
+        const calcBatchAvg = (sum, cnt) => {
+          if (cnt <= 0 || sum <= 0) return null;
+          const r = Math.round(sum / cnt);
+          return r > 0 ? r : null;
+        };
         const avgDrop = (Number.isFinite(Number(rawAvgDrop)) && Number(rawAvgDrop) > 0)
           ? Math.round(Number(rawAvgDrop))
-          : (dropNum > 0 ? Math.round(dropSum / dropNum) : null);
+          : calcBatchAvg(dropSum, waystoneCnt);
         const avgPack = (Number.isFinite(Number(rawAvgPack)) && Number(rawAvgPack) > 0)
           ? Math.round(Number(rawAvgPack))
-          : (packNum > 0 ? Math.round(packSum / packNum) : null);
+          : calcBatchAvg(packSum, waystoneCnt);
         const avgParts = [];
         if (avgDrop != null) avgParts.push(`Avg +${avgDrop}% Drop`);
         if (avgPack != null) avgParts.push(`+${avgPack}% Pack`);

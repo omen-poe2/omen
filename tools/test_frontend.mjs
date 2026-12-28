@@ -49,6 +49,9 @@ function extractBraceFunction(src, fnName) {
   let strCh = "";
   let inLineCmt = false;
   let inBlockCmt = false;
+  let inRegex = false;
+  let inRegexClass = false;
+  let prevNonWs = "{";
   for (let i = openIdx; i < src.length; i++) {
     const ch = src[i];
     const nxt = src[i + 1];
@@ -63,9 +66,25 @@ function extractBraceFunction(src, fnName) {
       }
       continue;
     }
+    if (inRegex) {
+      if (ch === "\\") {
+        i++;
+        continue;
+      }
+      if (ch === "[") inRegexClass = true;
+      else if (ch === "]") inRegexClass = false;
+      else if (ch === "/" && !inRegexClass) {
+        inRegex = false;
+        prevNonWs = "/";
+      }
+      continue;
+    }
     if (inStr) {
       if (ch === "\\") i++;
-      else if (ch === strCh) inStr = false;
+      else if (ch === strCh) {
+        inStr = false;
+        prevNonWs = ch;
+      }
       continue;
     }
     if (ch === "/" && nxt === "/") {
@@ -78,6 +97,11 @@ function extractBraceFunction(src, fnName) {
       i++;
       continue;
     }
+    if (ch === "/" && "(=,:[!&|?{};\n".includes(prevNonWs)) {
+      inRegex = true;
+      inRegexClass = false;
+      continue;
+    }
     if (ch === '"' || ch === "'" || ch === "`") {
       inStr = true;
       strCh = ch;
@@ -88,6 +112,7 @@ function extractBraceFunction(src, fnName) {
       depth--;
       if (depth === 0) return src.slice(m.index, i + 1);
     }
+    if (!/\s/.test(ch)) prevNonWs = ch;
   }
   throw new Error(`Unclosed brace for ${fnName}`);
 }
@@ -153,6 +178,11 @@ describe("compare_shared.js", () => {
       "formatRelativeAge",
       "buildQuickListBoTag",
       "parseStackQty",
+      "normalizeCartSlotKey",
+      "upsertVirtualCartItem",
+      "removeVirtualCartItem",
+      "summarizeVirtualCartCost",
+      "buildUnlockWantedMod",
     ];
     for (const k of expected) {
       assert.equal(typeof cs[k], "function", `missing export: ${k}`);
@@ -179,7 +209,8 @@ describe("compare_shared.js", () => {
   it("distinguishes DPS weapons from offhand/utility items and resolves Fair Compare", () => {
     assert.equal(cs.isDpsWeaponSlot("Weapon 1", { itemClass: "Crossbows" }), true);
     assert.equal(cs.isDpsWeaponSlot("Weapon 1", { itemClass: "Sceptres" }), false);
-    assert.equal(cs.isDpsWeaponSlot("Weapon 2", { itemClass: "Quivers" }), false);
+    assert.equal(cs.isDpsWeaponSlot("Weapon 2", { itemClass: "Quivers" }), true);
+    assert.equal(cs.isDpsWeaponSlot("Weapon 2", { baseName: "Broadhead Quiver" }), true);
     assert.equal(cs.isDpsWeaponSlot("Weapon 2", { itemClass: "Foci" }), false);
     assert.equal(cs.isDpsWeaponSlot("Weapon 2", { itemClass: "Shields" }), false);
     assert.equal(cs.isDpsWeaponSlot("Weapon 2", { itemClass: "One Hand Maces" }), true);
@@ -242,6 +273,32 @@ describe("compare_shared.js", () => {
       cs.shouldAutoEnableFairView(
         { slotName: "Weapon 1", verdict: "SIDEGRADE", clearDpsPct: -1, ehpPct: 0 },
         { slotName: "Weapon 1", delta: { verdict: "UPGRADE", compositeScore: 8, clearDpsPct: 6, ehpPct: 0 } },
+        xbow
+      ),
+      true
+    );
+
+    // Relaxed grade_delta parity: valid DPS_UPGRADE/SURVIVAL_UPGRADE with compositeScore >= -3.0 auto-enables Fair view
+    assert.equal(
+      cs.shouldAutoEnableFairView(
+        { slotName: "Body Armour", verdict: "SIDEGRADE", clearDpsPct: -5, ehpPct: 2 },
+        { slotName: "Body Armour", delta: { verdict: "SURVIVAL_UPGRADE", compositeScore: -2.0, clearDpsPct: -5, ehpPct: 14 } },
+        { itemClass: "Body Armours" }
+      ),
+      true
+    );
+    assert.equal(
+      cs.shouldAutoEnableFairView(
+        { slotName: "Body Armour", verdict: "SIDEGRADE", clearDpsPct: -8, ehpPct: 2 },
+        { slotName: "Body Armour", delta: { verdict: "SURVIVAL_UPGRADE", compositeScore: -3.5, clearDpsPct: -8, ehpPct: 14 } },
+        { itemClass: "Body Armours" }
+      ),
+      false
+    );
+    assert.equal(
+      cs.shouldAutoEnableFairView(
+        { slotName: "Weapon 1", verdict: "SIDEGRADE", clearDpsPct: -3, bossDpsPct: -3, ehpPct: 0 },
+        { slotName: "Weapon 1", delta: { verdict: "UPGRADE", compositeScore: 6, clearDpsPct: -1.0, bossDpsPct: -1.0, ehpPct: 18 } },
         xbow
       ),
       true
@@ -338,6 +395,100 @@ describe("compare_shared.js", () => {
     assert.match(cs.formatRelativeAge(Date.now() - 125000), /^2m ago$/);
     assert.equal(cs.isUnidentifiedCompare(null, { unidentified: true }), true);
     assert.match(cs.buildUnparsedModsNotice({ unparsedModCount: 1 }, { modLines: [{ line: "Weird Mod", parsed: false }] }), /Weird Mod/);
+  });
+
+  it("manages Virtual Swap Cart slots, cost summaries, and 2-Step Unlock wantedMods", () => {
+    assert.equal(cs.normalizeCartSlotKey("Weapon"), "Weapon 1");
+    assert.equal(cs.normalizeCartSlotKey("Offhand"), "Weapon 2");
+    assert.equal(cs.normalizeCartSlotKey("Ring2"), "Ring 2");
+    assert.equal(cs.normalizeCartSlotKey("BodyArmour"), "Body Armour");
+    assert.equal(cs.normalizeCartSlotKey("Helm"), "Helmet");
+    assert.equal(cs.normalizeCartSlotKey("jewel 2"), "Jewel 2");
+
+    let cart = [];
+    cart = cs.upsertVirtualCartItem(cart, {
+      slotName: "Gloves",
+      itemName: "DPS Gloves",
+      rawText: "Item Class: Gloves\nRarity: Rare\nDPS Gloves",
+      priceEx: 40,
+    });
+    assert.equal(cart.length, 1);
+    assert.equal(cart[0].slotName, "Gloves");
+
+    // Same slot replaces in place (1 item per slot)
+    cart = cs.upsertVirtualCartItem(cart, {
+      slotName: "gloves",
+      itemName: "Better DPS Gloves",
+      rawText: "Item Class: Gloves\nRarity: Rare\nBetter DPS Gloves",
+      priceEx: 60,
+    });
+    assert.equal(cart.length, 1);
+    assert.equal(cart[0].itemName, "Better DPS Gloves");
+
+    // Second slot appends
+    cart = cs.upsertVirtualCartItem(cart, {
+      slotName: "Ring2",
+      itemName: "Fire Res Ring",
+      rawText: "Item Class: Rings\nRarity: Rare\nFire Res Ring",
+      priceDiv: 1.5,
+    });
+    assert.equal(cart.length, 2);
+    assert.equal(cart[1].slotName, "Ring 2");
+
+    const cost = cs.summarizeVirtualCartCost(cart, 300);
+    assert.equal(cost.pricedCount, 2);
+    assert.equal(cost.unpricedCount, 0);
+    assert.equal(cost.totalEx, 510);
+    assert.equal(cost.totalDiv, 1.7);
+    assert.equal(cost.display, "~1.7 Div (510 ex)");
+
+    // Unpriced item increments unpricedCount
+    cart = cs.upsertVirtualCartItem(cart, {
+      slotName: "Belt",
+      itemName: "Crafted Belt",
+      rawText: "Item Class: Belts\nRarity: Rare\nCrafted Belt",
+    });
+    const costWithUnpriced = cs.summarizeVirtualCartCost(cart, 300);
+    assert.equal(costWithUnpriced.pricedCount, 2);
+    assert.equal(costWithUnpriced.unpricedCount, 1);
+    assert.match(costWithUnpriced.display, /\+ 1 unpriced$/);
+
+    // Removal by alias works cleanly
+    cart = cs.removeVirtualCartItem(cart, "ring2");
+    assert.equal(cart.length, 2);
+    assert.ok(!cart.some((x) => x.slotName === "Ring 2"));
+
+    // 2-Step Unlock wantedMod builder
+    const wm = cs.buildUnlockWantedMod({
+      statId: "explicit.stat_3372524247",
+      statLabel: "Fire Res",
+      searchMin: 28.2,
+      rawTerm: "fire res",
+    });
+    assert.deepEqual(wm, {
+      statId: "explicit.stat_3372524247",
+      label: "Fire Res",
+      min: 29,
+      max: null,
+      rawTerm: "fire res",
+    });
+
+    // Sceptre Spirit equipment.spirit unlock step builds cleanly with minSpirit
+    const spStep = cs.buildUnlockWantedMod({
+      statId: "equipment.spirit",
+      statLabel: "Sceptre Spirit",
+      searchMin: 145.2,
+      rawTerm: "spirit",
+    });
+    assert.deepEqual(spStep, {
+      statId: "equipment.spirit",
+      label: "Sceptre Spirit",
+      min: 146,
+      max: null,
+      rawTerm: "spirit",
+      minSpirit: 146,
+    });
+    assert.equal(cs.buildUnlockWantedMod({}), null);
   });
 });
 
@@ -1192,6 +1343,75 @@ describe("tree_graph.js", () => {
       true
     );
   });
+
+  it("countEffectiveMainPassives computes main + max(ws1, ws2, ws3) and tallyNodesStats avoids double-counting damage lines", () => {
+    const mainNodes = [
+      { key: "START", kind: "classStart", name: "Start" },
+      { key: "ASC1", kind: "notable", asc: "Mercenary3", name: "Asc Node" },
+      { key: "FREE1", kind: "notable", isFreeAllocate: true, name: "Free Node" },
+    ];
+    const alloc = new Set(["START", "ASC1", "FREE1"]);
+    const wsMap = {};
+    for (let i = 1; i <= 96; i++) {
+      const k = `M${i}`;
+      mainNodes.push({ key: k, kind: "small", name: k });
+      alloc.add(k);
+    }
+    for (let i = 1; i <= 20; i++) {
+      const k1 = `W1_${i}`;
+      const k2 = `W2_${i}`;
+      mainNodes.push({ key: k1, kind: "small", name: k1 }, { key: k2, kind: "small", name: k2 });
+      alloc.add(k1);
+      alloc.add(k2);
+      wsMap[k1] = 1;
+      wsMap[k2] = 2;
+    }
+
+    const res = tg.countEffectiveMainPassives(alloc, wsMap, mainNodes, new Set(["START"]));
+    assert.equal(res.mainCount, 96);
+    assert.equal(res.ws1, 20);
+    assert.equal(res.ws2, 20);
+    assert.equal(res.ws3, 0);
+    assert.equal(res.effective, 116, "96 shared + max(20, 20) = 116, NOT 136");
+
+    // WS3 branch dominates when larger than WS1/WS2
+    const ws3Res = tg.countEffectiveMainPassives(
+      new Set(["M1", "W1_1", "W2_1", "W3_1", "W3_2", "W3_3"]),
+      { W1_1: 1, W2_1: 2, W3_1: 3, W3_2: 3, W3_3: 3 },
+      [
+        { key: "M1", kind: "small" },
+        { key: "W1_1", kind: "small" },
+        { key: "W2_1", kind: "small" },
+        { key: "W3_1", kind: "small" },
+        { key: "W3_2", kind: "small" },
+        { key: "W3_3", kind: "small" },
+      ],
+      new Set()
+    );
+    assert.equal(ws3Res.effective, 4);
+    assert.equal(ws3Res.ws3, 3);
+
+    // tallyNodesStats: mutually exclusive damage buckets (ZERO double-counting!)
+    const tEleAtk = tg.tallyNodesStats([{ stats: ["12% increased Elemental Damage with Attacks"] }]);
+    assert.equal(tEleAtk.crossbowDmg, 12);
+    assert.equal(tEleAtk.spellDmg, 0);
+    assert.equal(tEleAtk.genericDmg, 0);
+
+    const tXbow = tg.tallyNodesStats([{ stats: ["12% increased Damage with Crossbows"] }]);
+    assert.equal(tXbow.crossbowDmg, 12);
+    assert.equal(tXbow.spellDmg, 0);
+    assert.equal(tXbow.genericDmg, 0);
+
+    const tSpell = tg.tallyNodesStats([{ stats: ["15% increased Elemental Damage"] }]);
+    assert.equal(tSpell.crossbowDmg, 0);
+    assert.equal(tSpell.spellDmg, 15);
+    assert.equal(tSpell.genericDmg, 0);
+
+    const tGen = tg.tallyNodesStats([{ stats: ["10% increased Damage"] }]);
+    assert.equal(tGen.crossbowDmg, 0);
+    assert.equal(tGen.spellDmg, 0);
+    assert.equal(tGen.genericDmg, 10);
+  });
 });
 
 // ============================================================================
@@ -1244,6 +1464,72 @@ describe("v8.7.0 tab_gear.js Shopper fixes & UI invariants", () => {
     cBox.ctx.pobSheet.metrics.spiritUnreservedStrict = 35;
     const chipsStrictOk = cBox.computeLiveShopperChips();
     assert.equal(chipsStrictOk.some((c) => /\+Spirit/i.test(c.label)), false, "healthy spiritUnreservedStrict (+35) must not show +Spirit chip");
+
+    // parseBudgetSpec preserves fractional Divines, guards divRate > 1, and drops 50ex floor
+    const parseCode = [
+      "const ctx = { liveDivinePrice: 300 };",
+      extractBraceFunction(gearSrc, "parseBudgetSpec"),
+      extractBraceFunction(gearSrc, "splitUnlockFiltersForPayload"),
+      "this.parseBudgetSpec = parseBudgetSpec;",
+      "this.splitUnlockFiltersForPayload = splitUnlockFiltersForPayload;",
+      "this.ctx = ctx;",
+    ].join("\n");
+    const pBox = {};
+    vm.runInNewContext(parseCode, pBox, { filename: "tab_gear_parse_budget_extract.js" });
+
+    const halfDiv = pBox.parseBudgetSpec("0.5div");
+    assert.equal(halfDiv.amount, 0.5);
+    assert.equal(halfDiv.currency, "divine");
+    assert.equal(halfDiv.maxPriceEx, 150);
+    assert.equal(halfDiv.key, "0.5div");
+
+    const tenthDiv = pBox.parseBudgetSpec("0.1div");
+    assert.equal(tenthDiv.amount, 0.1);
+    assert.equal(tenthDiv.maxPriceEx, 30, "0.1div must not clamp up to a 50ex floor");
+
+    const tinyDiv = pBox.parseBudgetSpec("0.01div");
+    assert.equal(tinyDiv.amount, 0.05);
+    assert.equal(tinyDiv.maxPriceEx, 15);
+
+    pBox.ctx.liveDivinePrice = 1;
+    assert.equal(pBox.parseBudgetSpec("0.5div").maxPriceEx, 150, "degenerate divRate <= 1 must fall back to 300");
+
+    // splitUnlockFiltersForPayload extracts equipment.spirit -> minSpirit while preserving stat wantedMods
+    const splitRes = pBox.splitUnlockFiltersForPayload([
+      { statId: "equipment.spirit", label: "Sceptre Spirit", min: 146, minSpirit: 146, max: null, rawTerm: "spirit" },
+      { statId: "explicit.stat_3372524247", label: "Fire Res", min: 30, max: null, rawTerm: "fire res" },
+    ]);
+    assert.equal(splitRes.minSpirit, 146);
+    assert.equal(splitRes.wantedMods.length, 1);
+    assert.equal(splitRes.wantedMods[0].statId, "explicit.stat_3372524247");
+
+    // Virtual Cart card subtitle uses simInfo.fairNotes (not nonexistent fairSummary)
+    assert.equal(gearSrc.includes("simInfo.fairSummary"), false, "tab_gear.js must not reference nonexistent simInfo.fairSummary");
+    assert.ok(gearSrc.includes("simInfo.fairNotes"), "tab_gear.js must read simInfo.fairNotes");
+
+    // app.js formatExDivPrice handles sub-1 Divines without dropping costEx to null and guards divRate > 1
+    const appSrc = fs.readFileSync(path.join(REPO_ROOT, "ui", "assets", "app.js"), "utf8");
+    const fmtBox = {};
+    vm.runInNewContext(
+      [
+        "let liveDivinePrice = 300;",
+        extractBraceFunction(appSrc, "formatExDivPrice"),
+        "this.setRate = (r) => { liveDivinePrice = r; };",
+        "this.formatExDivPrice = formatExDivPrice;",
+      ].join("\n"),
+      fmtBox,
+      { filename: "app_format_price_extract.js" }
+    );
+    const subDiv = fmtBox.formatExDivPrice(null, 0.5);
+    assert.equal(subDiv.costEx, 150);
+    assert.equal(subDiv.short, "0.5 Div");
+    assert.equal(subDiv.full, "0.5 Div (150 Ex)");
+
+    fmtBox.setRate(1);
+    assert.equal(fmtBox.formatExDivPrice(null, 0.5).costEx, 150, "divRate <= 1 must fall back to 300");
+    fmtBox.setRate(300);
+    assert.equal(fmtBox.formatExDivPrice(null, 2.5).costEx, 750);
+    assert.equal(fmtBox.formatExDivPrice(null, 2.5).full, "2.5 Div (750 Ex)");
   });
 
   it("validates syntax and zero Unicode emojis across all v8.7.0 edited frontend assets", () => {
@@ -1473,6 +1759,68 @@ describe("buy_vs_craft.js", () => {
     assert.equal(EMOJI_RE.test(miniHtml), false, "renderMiniStripHtml must emit zero emojis");
     assert.ok(miniHtml.includes("Buy vs. Craft:"));
   });
+
+  it("reads backend chaosRate/chaosDivinePrice and treats only deterministic (Magic) Essences as 1 attempt", () => {
+    // 1. Direct chaosRate from livePriceResult / craftData overrides divRate / 20 fallback
+    const mktDirect = bvc.extractMarketInfo(
+      { ok: true, chaosRate: 10, listings: [{ price: 10, currency: "chaos" }] },
+      300
+    );
+    assert.equal(mktDirect.fairEx, 100, "10 chaos * 10 ex/c = 100 ex (not 150 ex from divRate/20)");
+
+    const mktDivChaos = bvc.extractMarketInfo(
+      { ok: true, chaosDivinePrice: 25, fairDisplay: "10 Chaos" },
+      300
+    );
+    assert.equal(mktDivChaos.fairEx, 120, "10 chaos * (300/25) = 120 ex");
+
+    // 2. Magic Essence -> deterministic expectedAttempts === 1
+    const magicEss = bvc.computeVerdict(
+      {
+        rarity: "MAGIC",
+        buyVsCraft: {
+          verdict: "CRAFT",
+          singleStepCostEx: 5,
+          hitChancePct: 50,
+          bestCraftAction: {
+            id: "essence_greater_essence_of_electricity",
+            name: "Greater Essence of Electricity",
+            category: "essence",
+            poolSize: 1,
+            hitChancePct: 50,
+          },
+        },
+      },
+      null,
+      300
+    );
+    assert.equal(magicEss.expectedAttempts, 1);
+    assert.equal(magicEss.expectedHitCostEx, 5);
+
+    // 3. Rare Essence (removes 1 random mod) -> NOT deterministic; expectedAttempts reflects hitChancePct
+    const rareEss = bvc.computeVerdict(
+      {
+        rarity: "RARE",
+        buyVsCraft: {
+          verdict: "CRAFT",
+          singleStepCostEx: 20,
+          hitChancePct: 50,
+          bestCraftAction: {
+            id: "essence_perfect_essence_of_speed",
+            name: "Perfect Essence of Speed",
+            category: "essence",
+            poolSize: 1,
+            hitChancePct: 50,
+            warning: "Removes 1 random non-fractured modifier",
+          },
+        },
+      },
+      null,
+      300
+    );
+    assert.equal(rareEss.expectedAttempts, 2, "Rare Essence at 50% hit must take 2 expected attempts, not 1");
+    assert.equal(rareEss.expectedHitCostEx, 40);
+  });
 });
 
 // ============================================================================
@@ -1526,6 +1874,51 @@ describe("tab_skills.js Spirit math & tools_waystone.js helpers", () => {
     // Authoritative live catalog override check
     mockCatalog = [{ name: "Clarity I", supportSpiritFlat: 10, reservationMult: 1.0 }];
     assert.equal(calc("Clarity I", 30).total, 10);
+
+    // Cross-term ghost-socket delta with Math.round (matching PoB2 core.lua:729-731)
+    assert.equal(calc("Hulking Minions", 30, 20, 1.0).total, 15, "Math.round((30+20)*1.3) - 50 = 15 (preserves flat*mult cross-term)");
+    assert.equal(calc("Clarity II", 30, 0, 1.3).total, 26, "Math.round((30+20)*1.3) - Math.round(30*1.3) = 65 - 39 = 26");
+    assert.equal(calc("Durability", 31, 0, 1.0).total, 3, "Math.round(31*1.1=34.1) - 31 = 3 (not 4 from Math.ceil)");
+
+    // Raging Spirits stays flat 30 Sp regardless of count; Skeletal Brute scales with gem level curve
+    const fullSpiritSandbox = {
+      ctx: { pobSheet: { level: 85 }, state: { level: 85 } },
+      lookupGemMeta: () => null,
+    };
+    const spiritCode = [
+      "const POE2_GEM_REQ_LEVELS = [0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];",
+      extractBraceFunction(tabSkillsSrc, "normGemNameGlobal"),
+      extractBraceFunction(tabSkillsSrc, "isSpectreSkillNameGlobal"),
+      extractBraceFunction(tabSkillsSrc, "isMultiReservationSpiritSkill"),
+      extractBraceFunction(tabSkillsSrc, "maxGemLvlForChar"),
+      extractBraceFunction(tabSkillsSrc, "getDefaultEffectiveGemLevel"),
+      extractBraceFunction(tabSkillsSrc, "getBaseSpiritCostForSkillName"),
+      extractBraceFunction(tabSkillsSrc, "getEffectiveBaseSpiritCost"),
+      extractBraceFunction(tabSkillsSrc, "getSpiritSupportExtraCost"),
+      extractBraceFunction(tabSkillsSrc, "computeSkillGroupSpiritSummary"),
+      "this.getBaseSpiritCostForSkillName = getBaseSpiritCostForSkillName;",
+      "this.computeSkillGroupSpiritSummary = computeSkillGroupSpiritSummary;",
+      "this.isMultiReservationSpiritSkill = isMultiReservationSpiritSkill;",
+    ].join("\n");
+    vm.runInNewContext(spiritCode, fullSpiritSandbox, { filename: "tab_skills_full_spirit_extract.js" });
+
+    assert.equal(fullSpiritSandbox.isMultiReservationSpiritSkill("Raging Spirits"), false);
+    assert.equal(fullSpiritSandbox.isMultiReservationSpiritSkill("Skeletal Brute"), true);
+
+    const srsSum = fullSpiritSandbox.computeSkillGroupSpiritSummary(
+      { name: "Raging Spirits", level: 16, count: 12 },
+      []
+    );
+    assert.equal(srsSum.countN, 1);
+    assert.equal(srsSum.totalSp, 30, "Raging Spirits must stay flat 30 Sp regardless of count=12");
+
+    const bruteLv19 = fullSpiritSandbox.computeSkillGroupSpiritSummary(
+      { name: "Skeletal Brute", level: 19, count: 3 },
+      []
+    );
+    assert.equal(bruteLv19.baseSp, 48, "Lv 19 Skeletal Brute must cost 48 Sp (not Lv 1 165 Sp)");
+    assert.equal(bruteLv19.totalSp, 144, "3x Lv 19 Skeletal Brutes = 144 Sp");
+    assert.equal(fullSpiritSandbox.getBaseSpiritCostForSkillName("Skeletal Brute"), 48, "Char Lv 85 defaults to Lv 19 Brute = 48 Sp");
   });
 
   it("validates tools_waystone.js syntax, 60-map batch helpers, and <=50 char stash regex budget", async () => {
@@ -1607,6 +2000,11 @@ describe("tab_skills.js Spirit math & tools_waystone.js helpers", () => {
     assert.equal(mod.getProfile().budget, 50);
     assert.ok(mod.getVendorRegexPart1().length <= 50);
     assert.equal(EMOJI_RE.test(mockRoot.innerHTML), false, "waystone builder HTML must contain zero emojis");
+
+    // Batch average fallback filters ev.isWaystone !== false && !ev.isTablet and divides by total waystone count
+    assert.ok(wsSrc.includes("ev.isWaystone !== false && !ev.isTablet"), "tools_waystone.js must filter waystones cleanly");
+    assert.ok(wsSrc.includes("calcBatchAvg(dropSum, waystoneCnt)"), "tools_waystone.js must divide dropSum by total waystoneCnt");
+    assert.ok(wsSrc.includes("calcBatchAvg(packSum, waystoneCnt)"), "tools_waystone.js must divide packSum by total waystoneCnt");
   });
 });
 
@@ -1702,5 +2100,99 @@ describe("craft_studio.js & craft_studio_sim.js (Tab 5 Craft Studio)", () => {
     assert.match(mockRoot.innerHTML, /Desecrate/);
     assert.match(mockRoot.innerHTML, /poe2db-empirical-v2/);
     assert.equal(EMOJI_RE.test(mockRoot.innerHTML), false, "Craft Studio Workbench HTML must contain zero emojis");
+
+    // Verify Magic asymmetric ring caps (Dusk 4P/2S -> 2P/0S, Gloam 2P/4S -> 0P/2S, Jewel 2P/2S -> 1P/1S) & 300 fallback divRate
+    const csSrc = fs.readFileSync(path.join(MODULES_DIR, "craft_studio.js"), "utf8");
+    const capBox = {};
+    vm.runInNewContext(
+      `${extractBraceFunction(csSrc, "getEffectiveAffixLimits")}\nthis.getEffectiveAffixLimits = getEffectiveAffixLimits;`,
+      capBox,
+      { filename: "craft_studio_limits_extract.js" }
+    );
+    const limDusk = capBox.getEffectiveAffixLimits({ rarity: "MAGIC", itemType: "Ring", maxPrefixes: 4, maxSuffixes: 2 });
+    assert.deepEqual({ maxP: limDusk.maxP, maxS: limDusk.maxS }, { maxP: 2, maxS: 0 });
+    const limGloam = capBox.getEffectiveAffixLimits({ rarity: "MAGIC", itemType: "Ring", maxPrefixes: 2, maxSuffixes: 4 });
+    assert.deepEqual({ maxP: limGloam.maxP, maxS: limGloam.maxS }, { maxP: 0, maxS: 2 });
+    const limStd = capBox.getEffectiveAffixLimits({ rarity: "MAGIC", itemType: "Ring", maxPrefixes: 3, maxSuffixes: 3 });
+    assert.deepEqual({ maxP: limStd.maxP, maxS: limStd.maxS }, { maxP: 1, maxS: 1 });
+    const limJewel = capBox.getEffectiveAffixLimits({ rarity: "MAGIC", itemType: "Jewel", maxPrefixes: 2, maxSuffixes: 2 });
+    assert.deepEqual({ maxP: limJewel.maxP, maxS: limJewel.maxS }, { maxP: 1, maxS: 1 });
+    assert.ok(!csSrc.includes("st.catalog.divineEx) || 150"), "craft_studio.js fallback divineEx must be unified to 300");
+
+    // Verify Desecrated tab computes non-zero odds from basePool weights (NOT st.pool.totalPrefixWeight)
+    const desPool = {
+      ...mockPool,
+      pool: {
+        ...mockPool.pool,
+        totalPrefixWeight: 100000,
+        totalSuffixWeight: 100000,
+        groups: [
+          ...mockPool.pool.groups,
+          {
+            group: "DesecratedPhys", kind: "Prefix", pool: "desecrated", label: "Desecrated Phys",
+            topModId: "DesPhys1", topText: "(80-99)% increased Physical Damage",
+            topLevel: 82, totalBaseTiers: 1, eligibleTierCount: 1, groupWeight: 1, oddsPct: 0,
+            maxDeltaDpsPct: 15, maxDeltaEhpPct: 0, maxDeltaScore: 15, modTags: ["physical"],
+            tiers: [{ modId: "DesPhys1", affix: "Abyssal", text: "(80-99)% increased Physical Damage", lines: ["(80-99)% increased Physical Damage"], ranges: [{ lo: 80, hi: 99 }], level: 82, tierRank: 1, totalTiers: 1, weight: 1, oddsPct: 0, deltaDpsPct: 15, deltaEhpPct: 0, deltaScore: 15, modTags: ["physical"] }]
+          },
+          {
+            group: "DesecratedCold", kind: "Prefix", pool: "desecrated", label: "Desecrated Cold",
+            topModId: "DesCold1", topText: "Adds Cold Damage",
+            topLevel: 82, totalBaseTiers: 1, eligibleTierCount: 1, groupWeight: 1, oddsPct: 0,
+            maxDeltaDpsPct: 10, maxDeltaEhpPct: 0, maxDeltaScore: 10, modTags: ["cold"],
+            tiers: [{ modId: "DesCold1", affix: "Abyssal", text: "Adds Cold Damage", lines: ["Adds Cold Damage"], ranges: [], level: 82, tierRank: 1, totalTiers: 1, weight: 1, oddsPct: 0, deltaDpsPct: 10, deltaEhpPct: 0, deltaScore: 10, modTags: ["cold"] }]
+          }
+        ]
+      }
+    };
+    const desRoot = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
+    const desDoc = {
+      getElementById: (id) => (id === "craftStudioRoot" ? desRoot : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    let capturedPoolTabHandlers = {};
+    desRoot.querySelectorAll = (sel) => {
+      if (sel === "[data-cs-pooltab]") {
+        const btn = { dataset: { csPooltab: "desecrated" }, onclick: null };
+        capturedPoolTabHandlers.desecrated = btn;
+        return [btn];
+      }
+      return [];
+    };
+    const { window: dw1 } = loadBrowserModule("craft_studio_sim.js", { document: desDoc });
+    const { window: dw2 } = loadBrowserModule("craft_studio.js", {
+      document: desDoc,
+      window: { OmenModules: dw1.OmenModules },
+    });
+    const desStudio = dw2.OmenModules.createCraftStudio({
+      isLocalBridge: true,
+      state: { activeTab: "craft" },
+      pobEngineStatus: { ready: true },
+      escHtml: (s) => String(s || ""),
+      ico: () => "",
+      fmtPobPct: (v) => `${v >= 0 ? "+" : ""}${Number(v || 0).toFixed(1)}%`,
+      pobVerdictColor: () => "#c89e4f",
+      showToast: () => {},
+      copyText: () => {},
+      openExternalUrl: () => {},
+      setTab: () => {},
+      getEffectiveGearMap: () => ({}),
+      apiFetch: async (url) => ({
+        ok: true,
+        json: async () => {
+          if (url === "/api/craft/catalog") return mockCatalog;
+          if (url === "/api/craft/stash") return { ok: true, items: [] };
+          if (url === "/api/craft/pool") return desPool;
+          if (url === "/api/craft/eval") return { ok: true, compare: null, tradeUrl: "" };
+          return { ok: true };
+        }
+      })
+    });
+    await desStudio.ensureBooted();
+    assert.ok(capturedPoolTabHandlers.desecrated && typeof capturedPoolTabHandlers.desecrated.onclick === "function");
+    capturedPoolTabHandlers.desecrated.onclick();
+    assert.match(desRoot.innerHTML, /50\.00%/, "Desecrated tab with two equal-weight prefixes must show 50.00%, not 0.00%");
+    assert.equal(desRoot.innerHTML.includes(">0.00%<"), false, "Desecrated tab must not show 0.00% odds");
   });
 });

@@ -1467,6 +1467,7 @@ mod tests {
             last_f10_press_ms: AtomicI64::new(0),
             sweep_charm_cursor: AtomicUsize::new(0),
             sweep_jewel_cursor: AtomicUsize::new(0),
+            lens_state: std::sync::Arc::new(crate::stash_lens::LensRuntimeState::new()),
         };
         (rt, tmp_dir)
     }

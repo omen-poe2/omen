@@ -21,6 +21,21 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
+/// Preserves explicitly computed `Some(0)` attribute ceilings (`str.max = 0`) alongside `build_req_filters_map`.
+pub(super) fn build_req_filters_map_exact(opts: &Trade2QueryOptions) -> Map<String, Value> {
+    let mut rf = build_req_filters_map(opts);
+    if opts.req_str_max == Some(0) {
+        rf.insert("str".to_string(), json!({ "max": 0 }));
+    }
+    if opts.req_dex_max == Some(0) {
+        rf.insert("dex".to_string(), json!({ "max": 0 }));
+    }
+    if opts.req_int_max == Some(0) {
+        rf.insert("int".to_string(), json!({ "max": 0 }));
+    }
+    rf
+}
+
 /// Builds an official `pathofexile.com/trade2` Weighted Sum upgrade search query & URL
 /// directly from PoB2's real marginal stat weights (`PobSlotWeightsResult`), strictly respecting
 /// GGG's 200-point complexity budget and validating every stat ID against `trade2_stats.json`.
@@ -56,7 +71,7 @@ pub fn build_weighted_upgrade_query(
         filters.insert("type_filters".to_string(), json!({ "filters": tf }));
     }
 
-    let rf = build_req_filters_map(opts);
+    let rf = build_req_filters_map_exact(opts);
     if !rf.is_empty() {
         budget -= 3 * (rf.len() as i32);
         filters.insert(
@@ -88,6 +103,8 @@ pub fn build_weighted_upgrade_query(
 
     let mut weight_filters: Vec<Value> = Vec::new();
     let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut top_buckets: HashSet<&'static str> = HashSet::new();
+    let mut top_counted: usize = 0;
     let mut top_sum: f64 = 0.0;
 
     for w in &weights.weights {
@@ -118,9 +135,16 @@ pub fn build_weighted_upgrade_query(
             continue;
         }
         budget -= 4;
-        if weight_filters.len() < 3 {
-            // Signed product is always positive (negative test_val * negative weight_per_point > 0)
-            top_sum += (w.test_val * rounded_w).max(0.0);
+        if top_counted < 3 {
+            let bucket_ok = match weight_mod_bucket(&w.text) {
+                Some(bkt) => top_buckets.insert(bkt),
+                None => true,
+            };
+            if bucket_ok {
+                // Signed product is always positive (negative test_val * negative weight_per_point > 0)
+                top_sum += (w.test_val * rounded_w).max(0.0);
+                top_counted += 1;
+            }
         }
         weight_filters.push(json!({
             "id": w.stat_id,
@@ -223,7 +247,7 @@ pub fn build_public_market_upgrade_query(
         filters.insert("type_filters".to_string(), json!({ "filters": tf }));
     }
 
-    let rf = build_req_filters_map(opts);
+    let rf = build_req_filters_map_exact(opts);
     if !rf.is_empty() {
         filters.insert(
             "req_filters".to_string(),
@@ -533,13 +557,39 @@ pub fn build_rare_price_check_query_with_options(
         let add_min = m.min.filter(|v| v.is_finite());
         let add_max = m.max.filter(|v| v.is_finite());
         if let Some(&idx) = seen_idx.get(&eff_stat_id) {
-            if let Some(mn) = add_min {
-                let prev = merged_mods[idx].1.unwrap_or(0.0);
-                merged_mods[idx].1 = Some(((prev + mn) * 100.0).round() / 100.0);
-            }
-            if let Some(mx) = add_max {
-                let prev = merged_mods[idx].2.unwrap_or(0.0);
-                merged_mods[idx].2 = Some(((prev + mx) * 100.0).round() / 100.0);
+            let (prev_min, prev_max) = (merged_mods[idx].1, merged_mods[idx].2);
+            let r2 = |v: f64| (v * 100.0).round() / 100.0;
+            match (prev_min, prev_max, add_min, add_max) {
+                (Some(mn), None, None, Some(mx)) | (None, Some(mx), Some(mn), None) => {
+                    let net = r2(mn + mx);
+                    if net >= 0.0 {
+                        merged_mods[idx].1 = Some(net);
+                        merged_mods[idx].2 = None;
+                    } else {
+                        merged_mods[idx].1 = None;
+                        merged_mods[idx].2 = Some(net);
+                    }
+                }
+                _ => {
+                    if let Some(mn) = add_min {
+                        merged_mods[idx].1 = Some(r2(prev_min.unwrap_or(0.0) + mn));
+                    }
+                    if let Some(mx) = add_max {
+                        merged_mods[idx].2 = Some(r2(prev_max.unwrap_or(0.0) + mx));
+                    }
+                    if let (Some(mn), Some(mx)) = (merged_mods[idx].1, merged_mods[idx].2) {
+                        if mn > mx {
+                            let net = r2(mn + mx);
+                            if net >= 0.0 {
+                                merged_mods[idx].1 = Some(net);
+                                merged_mods[idx].2 = None;
+                            } else {
+                                merged_mods[idx].1 = None;
+                                merged_mods[idx].2 = Some(net);
+                            }
+                        }
+                    }
+                }
             }
             continue;
         }
@@ -646,9 +696,14 @@ pub fn build_unique_search_url(name: &str, base_name: &str, league: &str) -> Str
 }
 
 fn mode_weights(mode: &str) -> (f64, f64, f64) {
-    match mode.to_ascii_lowercase().as_str() {
+    match mode.trim().to_ascii_lowercase().as_str() {
         "dps" | "max_dps" => (1.8, 0.25, 0.15),
         "survival" | "ehp" => (0.25, 1.5, 1.2),
+        "max_ehp" => (0.15, 1.8, 1.5),
+        "cap_resists" => (0.35, 0.85, 0.85),
+        "fix_spirit" => (0.50, 0.45, 0.30),
+        "fix_sustain" => (0.45, 0.65, 0.40),
+        "auto_fix" => (1.0, 0.70, 0.55),
         _ => (1.0, 0.85, 0.55),
     }
 }
@@ -997,7 +1052,7 @@ pub fn enrich_unique_recommendations(
     price_cache: &PriceCache,
     league: &str,
 ) -> EnrichedUniqueAdvisorResult {
-    let div_rate = if price_cache.divine_price > 0.0 {
+    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 1.0 {
         price_cache.divine_price
     } else {
         300.0

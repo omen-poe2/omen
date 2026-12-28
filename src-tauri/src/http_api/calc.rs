@@ -1,8 +1,10 @@
 use super::current_league;
 use super::gear_skills::{parse_item_header_meta, strip_unusable_warning};
+use super::trade::is_market_fit_ok;
 use crate::pob_engine::trade2::{
     build_default_price_check_selection, build_rare_price_check_query_with_options,
-    Trade2PriceCheckOptions,
+    compute_unlock_steps_for_candidate, diagnose_build_issues_with_gear, evaluate_candidate_fixes,
+    is_elemental_resist_mod, Trade2PriceCheckOptions, UnlockStep,
 };
 use crate::pob_engine::{
     build_character_input_from_live, build_equipment_filter_defaults, build_pseudo_mods_for_item,
@@ -11,8 +13,9 @@ use crate::pob_engine::{
     match_item_mods_to_trade2, sync_live_to_pob, CraftActionEv, PobAnointRankRequest,
     PobAnointRankResult, PobBatchCompareRequest, PobBatchItemInput, PobCombatConfig,
     PobCraftAnalysisRequest, PobCraftAnalysisResult, PobCraftPreviewRequest,
-    PobItemCompareRequest, PobNodePowerRequest, PobRuneAdvisorRequest, PobRuneAdvisorResult,
-    PobSlotWeightsRequest, PobUniqueAdvisorRequest, Trade2QueryOptions, Trade2StatCatalog,
+    PobItemCompareRequest, PobMultiCompareItemInput, PobMultiCompareRequest, PobNodePowerRequest,
+    PobRuneAdvisorRequest, PobRuneAdvisorResult, PobSlotWeightsRequest, PobUniqueAdvisorRequest,
+    Trade2QueryOptions, Trade2StatCatalog,
 };
 use crate::pricing::{
     build_trade2_url, canonical_emotion_display_name, ensure_price_cache,
@@ -401,12 +404,37 @@ pub(super) async fn api_calc_compare(
         simulate_fair_sockets: body.simulate_fair_sockets.unwrap_or(true),
     };
 
+    let equipped_gear_raw = rt
+        .live
+        .read()
+        .ok()
+        .map(|l| build_character_input_from_live(&l, None, None).equipped_gear)
+        .unwrap_or_default();
+
     let calc_res = tokio::task::spawn_blocking(move || {
         // State-hash memoized (<1ms no-op when unchanged) so cleared imports or gear swaps never serve stale sheets (LOW-3)
-        sync_live_to_pob(&rt_bg, false)?;
+        let sheet = sync_live_to_pob(&rt_bg, false)?;
         let cmp = rt_bg
             .pob_engine
             .compare_item(req, Duration::from_secs(12))?;
+        let unlock_steps: Vec<UnlockStep> = if let Some(ref best) = cmp.best {
+            let fit_ok = is_market_fit_ok(best, false);
+            if !fit_ok || best.breaks_resist_cap || best.verdict.eq_ignore_ascii_case("BLOCKED") {
+                compute_unlock_steps_for_candidate(
+                    &sheet,
+                    Some(&equipped_gear_raw),
+                    &[best.slot_name.as_str()],
+                    best,
+                    &best.after_metrics,
+                    fit_ok,
+                    false,
+                )
+            } else {
+                Vec::new()
+            }
+        } else {
+            Vec::new()
+        };
         let (matched_mods, pseudo_mods, eq_defaults, default_trade_url, default_filter_count) =
             if let Some(ref parsed) = cmp.parsed_item {
                 let matched = match_item_mods_to_trade2(parsed);
@@ -427,6 +455,7 @@ pub(super) async fn api_calc_compare(
             };
         Ok::<_, String>((
             cmp,
+            unlock_steps,
             matched_mods,
             pseudo_mods,
             eq_defaults,
@@ -439,7 +468,7 @@ pub(super) async fn api_calc_compare(
     .and_then(|r| r);
 
     match calc_res {
-        Ok((cmp, matched_mods, pseudo_mods, eq_defaults, default_trade_url, default_filter_count)) => {
+        Ok((cmp, unlock_steps, matched_mods, pseudo_mods, eq_defaults, default_trade_url, default_filter_count)) => {
             // Gate #5 C3: Always price non-equippable bulk items (Currency, Runes, Soul Cores, Omens,
             // Distilled Emotions, Tablets, Fragments) even when PoB2 returns parsed_item: None!
             let price = if let Some(ref p) = cmp.parsed_item {
@@ -640,6 +669,7 @@ pub(super) async fn api_calc_compare(
                 "ready": true,
                 "error": &cmp.error,
                 "compare": cmp,
+                "unlockSteps": unlock_steps,
                 "matchedMods": matched_mods,
                 "pseudoMods": pseudo_mods,
                 "equipmentDefaults": eq_defaults,
@@ -647,6 +677,210 @@ pub(super) async fn api_calc_compare(
                 "defaultFilterCount": default_filter_count,
                 "price": price,
                 "league": league
+            }))
+        }
+        Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompareCartItemBody {
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    slot_name: Option<String>,
+    #[serde(alias = "raw")]
+    raw_text: String,
+    #[serde(default)]
+    price_ex: Option<f64>,
+    #[serde(default)]
+    price_div: Option<f64>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct CompareCartBody {
+    items: Vec<CompareCartItemBody>,
+    #[serde(default)]
+    fair_sockets: Option<bool>,
+    #[serde(default)]
+    auto_max_quality: Option<bool>,
+}
+
+/// Offline Virtual Multi-Slot Swap Cart simulation (`POST /api/calc/compare-cart`, v8.8.0):
+/// Simulates up to 12 pinned gear slots simultaneously in ONE non-destructive PoB2 LuaJIT pass
+/// and runs deterministic Build-Issue Diff + remaining 2-Step Unlock planning across unpinned slots.
+pub(super) async fn api_calc_compare_cart(
+    State(rt): State<SharedRuntime>,
+    Json(body): Json<CompareCartBody>,
+) -> Json<Value> {
+    if body.items.is_empty() {
+        return Json(json!({ "ok": false, "ready": true, "error": "Virtual Cart is empty" }));
+    }
+    let st = rt.pob_engine.status();
+    if !st.ready {
+        return Json(json!({
+            "ok": false,
+            "ready": false,
+            "booting": st.booting,
+            "error": st.error.unwrap_or_else(|| "PoB2 engine is still booting".to_string())
+        }));
+    }
+
+    ensure_price_cache(&rt, false).await;
+    let div_ex = rt
+        .price_cache
+        .read()
+        .ok()
+        .map(|c| {
+            if c.divine_price.is_finite() && c.divine_price > 1.0 {
+                c.divine_price
+            } else {
+                300.0
+            }
+        })
+        .unwrap_or(300.0);
+
+    let mut price_by_id: std::collections::HashMap<String, Option<f64>> =
+        std::collections::HashMap::new();
+    let mut multi_items = Vec::with_capacity(body.items.len().min(12));
+    for item in body.items.into_iter().take(12) {
+        let cleaned = strip_unusable_warning(&item.raw_text);
+        if cleaned.trim().is_empty() {
+            continue;
+        }
+        let eff_id = item
+            .id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(String::from)
+            .unwrap_or_else(|| (multi_items.len() + 1).to_string());
+        let item_ex = item
+            .price_ex
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .or_else(|| {
+                item.price_div
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                    .map(|dv| dv * div_ex)
+            });
+        price_by_id.insert(eff_id.clone(), item_ex);
+        multi_items.push(PobMultiCompareItemInput {
+            id: Some(eff_id),
+            slot_name: item.slot_name,
+            raw_text: cleaned,
+        });
+    }
+    if multi_items.is_empty() {
+        return Json(json!({ "ok": false, "ready": true, "error": "No valid item text in Virtual Cart" }));
+    }
+
+    let fair_sockets = body.fair_sockets.unwrap_or(true);
+    let auto_max_quality = body.auto_max_quality.unwrap_or(fair_sockets);
+    let equipped_gear_raw = rt
+        .live
+        .read()
+        .ok()
+        .map(|l| build_character_input_from_live(&l, None, None).equipped_gear)
+        .unwrap_or_default();
+    let rt_bg = rt.clone();
+    let req = PobMultiCompareRequest {
+        simulate_fair_sockets: fair_sockets,
+        auto_max_quality: Some(auto_max_quality),
+        items: multi_items,
+    };
+
+    let res = tokio::task::spawn_blocking(move || {
+        let sheet = sync_live_to_pob(&rt_bg, false)?;
+        let multi = rt_bg
+            .pob_engine
+            .compare_items_multi(req, Duration::from_secs(20))?;
+        let diag = diagnose_build_issues_with_gear(&sheet, Some(&equipped_gear_raw));
+        let (evaluation, unlock_steps, fit_ok) = if let Some(ref delta) = multi.delta {
+            let fit = is_market_fit_ok(delta, false);
+            let eval = evaluate_candidate_fixes(
+                &sheet,
+                &diag,
+                &delta.slot_name,
+                delta,
+                &delta.after_metrics,
+                delta.composite_score,
+                fit,
+                "",
+            );
+            let excluded_owned: Vec<String> = multi
+                .items
+                .iter()
+                .filter(|it| it.ok && !it.slot_name.is_empty())
+                .map(|it| it.slot_name.clone())
+                .collect();
+            let excluded_refs: Vec<&str> = excluded_owned.iter().map(String::as_str).collect();
+            let steps = if !fit
+                || delta.breaks_resist_cap
+                || eval.status.eq_ignore_ascii_case("BREAKS")
+            {
+                compute_unlock_steps_for_candidate(
+                    &sheet,
+                    Some(&equipped_gear_raw),
+                    &excluded_refs,
+                    delta,
+                    &delta.after_metrics,
+                    fit,
+                    false,
+                )
+            } else {
+                Vec::new()
+            };
+            (Some(eval), steps, fit)
+        } else {
+            (None, Vec::new(), false)
+        };
+        Ok::<_, String>((multi, evaluation, unlock_steps, fit_ok))
+    })
+    .await
+    .map_err(|e| format!("spawn_blocking join error: {e}"))
+    .and_then(|r| r);
+
+    match res {
+        Ok((multi, evaluation, unlock_steps, fit_ok)) => {
+            // Sum cart prices strictly over final applied winning entries (`ok == true`, deduped per slot)
+            let mut final_slot_ids: std::collections::HashMap<String, String> =
+                std::collections::HashMap::new();
+            for it in &multi.items {
+                if !it.ok || it.slot_name.trim().is_empty() {
+                    continue;
+                }
+                final_slot_ids.insert(it.slot_name.trim().to_ascii_lowercase(), it.id.clone());
+            }
+            let mut total_ex = 0.0_f64;
+            let mut priced_count = 0usize;
+            for winner_id in final_slot_ids.values() {
+                if let Some(Some(ex)) = price_by_id.get(winner_id) {
+                    if ex.is_finite() && *ex > 0.0 {
+                        total_ex += *ex;
+                        priced_count += 1;
+                    }
+                }
+            }
+            let total_ex_out = if priced_count > 0 { Some(round2(total_ex)) } else { None };
+            let total_div_out = if priced_count > 0 { Some(round2(total_ex / div_ex)) } else { None };
+            Json(json!({
+                "ok": multi.ok,
+                "ready": true,
+                "error": multi.error,
+                "appliedCount": multi.applied_count,
+                "pricedCount": priced_count,
+                "items": multi.items,
+                "delta": multi.delta,
+                "baseMetrics": multi.base_metrics,
+                "fitOk": fit_ok,
+                "evaluation": evaluation,
+                "unlockSteps": unlock_steps,
+                "totalEx": total_ex_out,
+                "totalDiv": total_div_out,
+                "divRate": round2(div_ex),
+                "calcMs": multi.calc_ms
             }))
         }
         Err(err) => Json(json!({ "ok": false, "ready": true, "error": err })),
@@ -704,7 +938,7 @@ pub(super) fn enrich_craft_analysis_prices(
 ) -> f64 {
     let mut div_rate = 300.0;
     if let Ok(cache) = rt.price_cache.read() {
-        if cache.divine_price.is_finite() && cache.divine_price > 0.0 {
+        if cache.divine_price.is_finite() && cache.divine_price > 1.0 {
             div_rate = cache.divine_price;
         }
 
@@ -745,7 +979,7 @@ pub(super) fn enrich_craft_analysis_prices(
                 action.cost_ex = Some(cost_ex);
                 action.cost_div = Some(cost_div);
                 if cost_ex > 0.0 && action.ev_score.is_finite() {
-                    let ratio = action.ev_score / cost_ex;
+                    let ratio = action.ev_score / cost_ex.max(0.5);
                     if ratio.is_finite() {
                         action.ev_per_exalt = Some((ratio * 1000.0).round() / 1000.0);
                     }
@@ -774,7 +1008,7 @@ pub(super) fn enrich_craft_analysis_prices(
                                     .and_then(|v| v.as_f64())
                                 {
                                     if cost_ex > 0.0 && ev.is_finite() {
-                                        let ratio = ev / cost_ex;
+                                        let ratio = ev / cost_ex.max(0.5);
                                         if ratio.is_finite() {
                                             obj.insert(
                                                 "evPerExalt".to_string(),
@@ -800,7 +1034,7 @@ pub(super) fn compute_buy_vs_craft_verdict(
     upgrade_comp: Option<&BuyUpgradeCompSnapshot>,
     div_rate: f64,
 ) -> Value {
-    let safe_div_rate = if div_rate.is_finite() && div_rate > 0.0 {
+    let safe_div_rate = if div_rate.is_finite() && div_rate > 1.0 {
         div_rate
     } else {
         300.0
@@ -850,13 +1084,29 @@ pub(super) fn compute_buy_vs_craft_verdict(
     let hit_chance_pct = best_action
         .map(|a| finite_f64(a.hit_chance_pct, 0.0).clamp(0.0, 100.0))
         .unwrap_or(0.0);
+    let is_rare_item = craft.rarity.eq_ignore_ascii_case("RARE");
     let is_deterministic_action = best_action
         .map(|a| {
-            a.pool_size == 1
-                || a.category.eq_ignore_ascii_case("essence")
-                || a.category.eq_ignore_ascii_case("emotion")
-                || a.id.starts_with("essence_")
-                || a.id.starts_with("emotion_")
+            let is_essence =
+                a.category.eq_ignore_ascii_case("essence") || a.id.starts_with("essence_");
+            let is_emotion =
+                a.category.eq_ignore_ascii_case("emotion") || a.id.starts_with("emotion_");
+            if is_essence {
+                let name_lo = a.name.to_ascii_lowercase();
+                let removes_random = a
+                    .warning
+                    .as_deref()
+                    .map(|w| w.to_ascii_lowercase().contains("removes 1 random"))
+                    .unwrap_or(false);
+                !is_rare_item
+                    && !removes_random
+                    && !name_lo.starts_with("perfect essence")
+                    && !a.brick_warning
+            } else if is_emotion {
+                true
+            } else {
+                a.pool_size == 1 && !a.brick_warning
+            }
         })
         .unwrap_or(false);
     let expected_attempts = if best_action.is_none() {
@@ -868,11 +1118,12 @@ pub(super) fn compute_buy_vs_craft_verdict(
     } else {
         (100.0 / hit_chance_pct.clamp(0.5, 100.0)).min(200.0)
     };
-    let expected_hit_cost_ex = if expected_attempts <= 0.0 {
-        0.0
+    let expected_hit_cost_ex: Option<f64> = if expected_attempts <= 0.0 {
+        None
     } else {
-        finite_f64(single_step_cost_ex * expected_attempts, 0.0).max(0.0)
+        Some(finite_f64(single_step_cost_ex * expected_attempts, 0.0).max(0.0))
     };
+    let zero_hit_non_det = best_action.is_some() && !is_deterministic_action && hit_chance_pct <= 0.0;
     let ev_dps_pct = best_action
         .map(|a| finite_f64(a.ev_dps_pct, 0.0))
         .unwrap_or(0.0);
@@ -882,16 +1133,14 @@ pub(super) fn compute_buy_vs_craft_verdict(
     let ev_score = best_action
         .map(|a| finite_f64(a.ev_score, 0.0))
         .unwrap_or(0.0);
-    let best_ev_per_ex = best_action
-        .and_then(|a| a.ev_per_exalt)
-        .filter(|v| v.is_finite())
-        .unwrap_or_else(|| {
-            if single_step_cost_ex > 0.0 {
-                finite_f64(ev_score / single_step_cost_ex, 0.0)
-            } else {
-                0.0
-            }
-        });
+    let best_ev_per_ex = if single_step_cost_ex > 0.0 {
+        finite_f64(ev_score / single_step_cost_ex.max(0.5), 0.0)
+    } else {
+        best_action
+            .and_then(|a| a.ev_per_exalt)
+            .filter(|v| v.is_finite())
+            .unwrap_or(0.0)
+    };
 
     let is_whittling_or_chaos = best_action
         .map(|a| {
@@ -933,33 +1182,54 @@ pub(super) fn compute_buy_vs_craft_verdict(
             trade_url: m.trade_url.clone(),
         });
 
+    // Normalize Buy upgrade score/Ex on Craft's exact formula: `(delta_dps_pct + 0.35 * delta_ehp_pct) / cost_ex.max(0.5)`
     let clean_upgrade: Option<BuyUpgradeCompSnapshot> = upgrade_comp
         .filter(|u| u.cost_ex.is_finite() && u.cost_ex > 0.0)
-        .map(|u| BuyUpgradeCompSnapshot {
-            cost_ex: round2(u.cost_ex),
-            delta_dps_pct: round2(finite_f64(u.delta_dps_pct, 0.0)),
-            delta_ehp_pct: round2(finite_f64(u.delta_ehp_pct, 0.0)),
-            score_per_ex: round3(finite_f64(u.score_per_ex, 0.0)),
-            item_name: u.item_name.clone(),
-            trade_url: u.trade_url.clone(),
+        .map(|u| {
+            let d_dps = finite_f64(u.delta_dps_pct, 0.0);
+            let d_ehp = finite_f64(u.delta_ehp_pct, 0.0);
+            let unified_score = if d_dps.abs() > 1e-9 || d_ehp.abs() > 1e-9 {
+                d_dps + 0.35 * d_ehp
+            } else {
+                finite_f64(u.score_per_ex, 0.0) * u.cost_ex.max(0.5)
+            };
+            let norm_score_per_ex = finite_f64(unified_score / u.cost_ex.max(0.5), 0.0);
+            BuyUpgradeCompSnapshot {
+                cost_ex: round2(u.cost_ex),
+                delta_dps_pct: round2(d_dps),
+                delta_ehp_pct: round2(d_ehp),
+                score_per_ex: round3(norm_score_per_ex),
+                item_name: u.item_name.clone(),
+                trade_url: u.trade_url.clone(),
+            }
         });
 
     let live_market_used = clean_market.is_some() || clean_upgrade.is_some();
 
-    let craft_vs_buy_ratio = if let Some(ref u) = clean_upgrade {
-        if u.cost_ex > 0.0 && expected_hit_cost_ex > 0.0 {
-            Some(round2(expected_hit_cost_ex / u.cost_ex))
-        } else {
-            None
-        }
-    } else if let Some(ref m) = clean_market {
-        if m.fair_ex > 0.0 && expected_hit_cost_ex > 0.0 {
-            Some(round2(expected_hit_cost_ex / m.fair_ex))
-        } else {
-            None
-        }
+    let craft_vs_buy_ratio = expected_hit_cost_ex
+        .filter(|&c| c > 0.0)
+        .and_then(|exp_cost| {
+            if let Some(ref u) = clean_upgrade {
+                (u.cost_ex > 0.0).then(|| round2(exp_cost / u.cost_ex))
+            } else if let Some(ref m) = clean_market {
+                (m.fair_ex > 0.0).then(|| round2(exp_cost / m.fair_ex))
+            } else {
+                None
+            }
+        });
+
+    let exp_cost_label = match expected_hit_cost_ex {
+        Some(c) if c > 0.0 => format!("~{:.0} Ex expected", c),
+        Some(_) if single_step_cost_ex <= 0.0 => "price unavailable".to_string(),
+        _ => "unreliable (0% hit odds)".to_string(),
+    };
+    let exp_attempts_label = if expected_attempts > 0.0 {
+        format!(
+            "~{:.1} attempts ({:.1}% hit odds, {})",
+            expected_attempts, hit_chance_pct, exp_cost_label
+        )
     } else {
-        None
+        format!("{:.1}% hit odds ({})", hit_chance_pct, exp_cost_label)
     };
 
     let brick_suffix = if brick_warning {
@@ -994,12 +1264,16 @@ pub(super) fn compute_buy_vs_craft_verdict(
             format!("Locked ({}).{} Use Trade 2 to compare or buy a direct upgrade.", lock_txt, market_note),
         )
     } else if let Some(buy_comp) = clean_upgrade.as_ref() {
-        if (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > buy_comp.cost_ex * 1.20)
+        if expected_hit_cost_ex
+            .map(|c| c > 0.0 && c > buy_comp.cost_ex * 1.20)
+            .unwrap_or(false)
             || (single_step_cost_ex > 0.0 && buy_comp.score_per_ex > best_ev_per_ex.max(0.0) * 1.35)
             || (ev_score <= 0.0 && buy_comp.score_per_ex > 0.0)
             || (!is_deterministic_action && hit_chance_pct < 8.0)
         {
-            let conf = if (expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > buy_comp.cost_ex * 1.50)
+            let conf = if expected_hit_cost_ex
+                .map(|c| c > 0.0 && c > buy_comp.cost_ex * 1.50)
+                .unwrap_or(false)
                 || (!is_deterministic_action && hit_chance_pct < 8.0)
             {
                 "high"
@@ -1007,26 +1281,26 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 "medium"
             };
             let headline = format!(
-                "Cheaper to buy a stronger upgrade (~{:.0} Ex) than craft (~{:.0} Ex expected)",
-                buy_comp.cost_ex, expected_hit_cost_ex
+                "Cheaper to buy a stronger upgrade (~{:.0} Ex) than craft ({})",
+                buy_comp.cost_ex, exp_cost_label
             );
             let rationale = format!(
-                "{} offers {:+.1}% DPS / {:+.1}% eHP for ~{:.0} Ex ({:.2} score/Ex), while {} averages ~{:.1} attempts ({:.1}% hit odds, ~{:.0} Ex expected).{}",
+                "{} offers {:+.1}% DPS / {:+.1}% eHP for ~{:.0} Ex ({:.2} score/Ex), while {} averages {}.{}",
                 buy_comp.item_name,
                 buy_comp.delta_dps_pct,
                 buy_comp.delta_ehp_pct,
                 buy_comp.cost_ex,
                 buy_comp.score_per_ex,
                 action_name,
-                expected_attempts,
-                hit_chance_pct,
-                expected_hit_cost_ex,
+                exp_attempts_label,
                 brick_suffix
             );
             ("BUY", conf, headline, rationale)
         } else if !brick_warning
             && ev_score > 0.0
-            && ((expected_hit_cost_ex > 0.0 && expected_hit_cost_ex <= buy_comp.cost_ex * 0.85)
+            && (expected_hit_cost_ex
+                .map(|c| c > 0.0 && c <= buy_comp.cost_ex * 0.85)
+                .unwrap_or(false)
                 || (hit_chance_pct >= 20.0
                     && clean_market
                         .as_ref()
@@ -1038,8 +1312,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 single_step_cost_ex, hit_chance_pct
             );
             let comp_note = format!(
-                " Expected hit cost (~{:.0} Ex over ~{:.1} attempts) beats buying {} (~{:.0} Ex).",
-                expected_hit_cost_ex, expected_attempts, buy_comp.item_name, buy_comp.cost_ex
+                " Expected hit cost ({} over ~{:.1} attempts) beats buying {} (~{:.0} Ex).",
+                exp_cost_label, expected_attempts, buy_comp.item_name, buy_comp.cost_ex
             );
             let rationale = format!(
                 "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% positive hit odds.{}{}",
@@ -1084,8 +1358,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 m.fair_ex
             );
             let rationale = format!(
-                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds (~{:.0} Ex expected hit cost).{}",
-                m.fair_ex, action_name, ev_score, hit_chance_pct, expected_hit_cost_ex, brick_suffix
+                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds ({}).{}",
+                m.fair_ex, action_name, ev_score, hit_chance_pct, exp_cost_label, brick_suffix
             );
             ("SELL_AND_BUY", conf, headline, rationale)
         } else {
@@ -1094,8 +1368,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 single_step_cost_ex, hit_chance_pct
             );
             let rat = format!(
-                "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over Trade 2 comps.{}",
-                action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, brick_suffix
+                "{} averages {:+.1}% DPS / {:+.1}% eHP ({}) with no overwhelming edge over Trade 2 comps.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, exp_cost_label, brick_suffix
             );
             ("HOLD_OR_CRAFT", "medium", hl, rat)
         }
@@ -1140,11 +1414,16 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 action_name, ev_dps_pct, ev_ehp_pct, hit_chance_pct, m.fair_ex, brick_suffix
             );
             ("BUY", "medium", headline, rationale)
-        } else if expected_hit_cost_ex > 0.0 && expected_hit_cost_ex > m.fair_ex * 1.15 {
+        } else if zero_hit_non_det
+            || expected_hit_cost_ex
+                .map(|c| c > 0.0 && c > m.fair_ex * 1.15)
+                .unwrap_or(false)
+        {
+            let exceeds_150 = expected_hit_cost_ex
+                .map(|c| c > m.fair_ex * 1.50)
+                .unwrap_or(zero_hit_non_det);
             if m.fair_ex >= 25.0 && hit_chance_pct < 28.0 {
-                let conf = if m.confidence.eq_ignore_ascii_case("high")
-                    || expected_hit_cost_ex > m.fair_ex * 1.50
-                {
+                let conf = if m.confidence.eq_ignore_ascii_case("high") || exceeds_150 {
                     "high"
                 } else {
                     "medium"
@@ -1154,30 +1433,26 @@ pub(super) fn compute_buy_vs_craft_verdict(
                     m.fair_ex
                 );
                 let rationale = format!(
-                    "Expected hit cost (~{:.0} Ex over ~{:.1} attempts at {:.1}% hit odds) exceeds this item's ~{:.0} Ex market value; sell as-is and buy better.{}",
-                    expected_hit_cost_ex, expected_attempts, hit_chance_pct, m.fair_ex, brick_suffix
+                    "Expected hit cost ({}) exceeds this item's ~{:.0} Ex market value; sell as-is and buy better.{}",
+                    exp_attempts_label, m.fair_ex, brick_suffix
                 );
                 ("SELL_AND_BUY", conf, headline, rationale)
             } else {
-                let conf = if expected_hit_cost_ex > m.fair_ex * 1.50 {
-                    "high"
-                } else {
-                    "medium"
-                };
+                let conf = if exceeds_150 { "high" } else { "medium" };
                 let headline = format!(
-                    "Cheaper to buy (~{:.0} Ex comp) than craft (~{:.0} Ex expected)",
-                    m.fair_ex, expected_hit_cost_ex
+                    "Cheaper to buy (~{:.0} Ex comp) than craft ({})",
+                    m.fair_ex, exp_cost_label
                 );
                 let rationale = format!(
-                    "{} averages ~{:.0} Ex over ~{:.1} attempts ({:.1}% hit odds) against ~{:.0} Ex Trade 2 comps — buying beats burning currency.{}",
-                    action_name, expected_hit_cost_ex, expected_attempts, hit_chance_pct, m.fair_ex, brick_suffix
+                    "{} averages {} against ~{:.0} Ex Trade 2 comps — buying beats burning currency.{}",
+                    action_name, exp_attempts_label, m.fair_ex, brick_suffix
                 );
                 ("BUY", conf, headline, rationale)
             }
         } else if !brick_warning
-            && ((expected_hit_cost_ex > 0.0
-                && expected_hit_cost_ex <= m.fair_ex * 0.78
-                && ev_score >= 0.35)
+            && (expected_hit_cost_ex
+                .map(|c| c > 0.0 && c <= m.fair_ex * 0.78 && ev_score >= 0.35)
+                .unwrap_or(false)
                 || (single_step_cost_ex > 0.0
                     && single_step_cost_ex <= m.fair_ex.max(20.0) * 0.25
                     && ev_score >= 0.75
@@ -1193,13 +1468,13 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 single_step_cost_ex, hit_chance_pct
             );
             let rationale = format!(
-                "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% hit odds (~{:.0} Ex expected) relative to ~{:.0} Ex market comp.",
+                "{} averages {:+.1}% DPS / {:+.1}% eHP (EV score {:.2}) with {:.1}% hit odds ({}) relative to ~{:.0} Ex market comp.",
                 action_name,
                 ev_dps_pct,
                 ev_ehp_pct,
                 ev_score,
                 hit_chance_pct,
-                expected_hit_cost_ex,
+                exp_cost_label,
                 m.fair_ex
             );
             ("CRAFT", conf, headline, rationale)
@@ -1216,8 +1491,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 m.fair_ex
             );
             let rationale = format!(
-                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds (~{:.0} Ex expected hit cost).{}",
-                m.fair_ex, action_name, ev_score, hit_chance_pct, expected_hit_cost_ex, brick_suffix
+                "Current item trades near ~{:.0} Ex, whereas {} only yields EV score {:.2} at {:.1}% hit odds ({}).{}",
+                m.fair_ex, action_name, ev_score, hit_chance_pct, exp_cost_label, brick_suffix
             );
             ("SELL_AND_BUY", conf, headline, rationale)
         } else {
@@ -1226,8 +1501,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 single_step_cost_ex, hit_chance_pct
             );
             let rat = format!(
-                "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over ~{:.0} Ex Trade 2 comps.{}",
-                action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, m.fair_ex, brick_suffix
+                "{} averages {:+.1}% DPS / {:+.1}% eHP ({}) with no overwhelming edge over ~{:.0} Ex Trade 2 comps.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, exp_cost_label, m.fair_ex, brick_suffix
             );
             ("HOLD_OR_CRAFT", "medium", hl, rat)
         }
@@ -1260,8 +1535,8 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 single_step_cost_ex, hit_chance_pct
             );
             let rat = format!(
-                "{} averages {:+.1}% DPS / {:+.1}% eHP (~{:.0} Ex expected hit cost) with no overwhelming edge over Trade 2 comps.{}",
-                action_name, ev_dps_pct, ev_ehp_pct, expected_hit_cost_ex, brick_suffix
+                "{} averages {:+.1}% DPS / {:+.1}% eHP ({}) with no overwhelming edge over Trade 2 comps.{}",
+                action_name, ev_dps_pct, ev_ehp_pct, exp_cost_label, brick_suffix
             );
             ("HOLD_OR_CRAFT", "medium", hl, rat)
         }
@@ -1276,12 +1551,10 @@ pub(super) fn compute_buy_vs_craft_verdict(
                 .to_string()
         };
         let rat = format!(
-            "Offline estimate for {}: ~{:.1} Ex/attempt, {:.1}% hit odds (~{:.1} attempts / ~{:.0} Ex expected). Click Check Market Comp to pull live Trade 2 pricing.{}",
+            "Offline estimate for {}: ~{:.1} Ex/attempt, {}. Click Check Market Comp to pull live Trade 2 pricing.{}",
             action_name,
             single_step_cost_ex,
-            hit_chance_pct,
-            expected_attempts,
-            expected_hit_cost_ex,
+            exp_attempts_label,
             brick_suffix
         );
         ("HOLD_OR_CRAFT", "low", hl, rat)
@@ -1311,9 +1584,10 @@ pub(super) fn compute_buy_vs_craft_verdict(
         "headline": headline,
         "rationale": rationale,
         "divRate": round2(safe_div_rate),
+        "chaosRate": round2(safe_div_rate / 20.0),
         "singleStepCostEx": round2(single_step_cost_ex),
         "expectedAttempts": round2(expected_attempts),
-        "expectedHitCostEx": round2(expected_hit_cost_ex),
+        "expectedHitCostEx": expected_hit_cost_ex.map(round2),
         "hitChancePct": round2(hit_chance_pct),
         "evDpsPct": round2(ev_dps_pct),
         "evEhpPct": round2(ev_ehp_pct),
@@ -1535,7 +1809,7 @@ pub(super) async fn api_calc_craft_analysis(
                 .market_upgrade_ehp_pct
                 .filter(|v| v.is_finite())
                 .unwrap_or(0.0);
-            let comp_score = delta_dps_pct + delta_ehp_pct * 0.5;
+            let comp_score = delta_dps_pct + 0.35 * delta_ehp_pct;
             let score_per_ex = finite_f64(comp_score / cost_ex.max(0.5), 0.0);
             BuyUpgradeCompSnapshot {
                 cost_ex,
@@ -1547,18 +1821,41 @@ pub(super) async fn api_calc_craft_analysis(
             }
         });
 
-    let buy_vs_craft = compute_buy_vs_craft_verdict(
+    let ex_per_chaos = rt
+        .price_cache
+        .read()
+        .ok()
+        .map(|c| {
+            let d = if c.divine_price.is_finite() && c.divine_price > 1.0 {
+                c.divine_price
+            } else {
+                300.0
+            };
+            let cpd = if c.chaos_divine_price.is_finite() && c.chaos_divine_price > 0.5 {
+                c.chaos_divine_price
+            } else {
+                20.0
+            };
+            round2(d / cpd)
+        })
+        .unwrap_or_else(|| round2(div_rate / 20.0));
+
+    let mut buy_vs_craft = compute_buy_vs_craft_verdict(
         &result,
         current_market.as_ref(),
         upgrade_comp.as_ref(),
         div_rate,
     );
+    if let Some(bvc_obj) = buy_vs_craft.as_object_mut() {
+        bvc_obj.insert("chaosRate".to_string(), json!(ex_per_chaos));
+    }
 
     let ok_flag = result.ok && result.error.is_none();
     let mut val = serde_json::to_value(&result).unwrap_or_else(|_| json!({}));
     if let Some(obj) = val.as_object_mut() {
         obj.insert("ok".to_string(), json!(ok_flag));
         obj.insert("ready".to_string(), json!(true));
+        obj.insert("chaosRate".to_string(), json!(ex_per_chaos));
         obj.insert("buyVsCraft".to_string(), buy_vs_craft);
     }
     Json(val)
@@ -1712,12 +2009,7 @@ pub(super) async fn api_calc_buy_vs_craft(
                 .any(|p| p.default_checked && p.stat_id == "pseudo.pseudo_total_elemental_resistance")
             {
                 for m in &mut matched {
-                    let lo = m.trade_text.to_ascii_lowercase();
-                    if lo.contains("fire resistance")
-                        || lo.contains("cold resistance")
-                        || lo.contains("lightning resistance")
-                        || lo.contains("all elemental resistances")
-                    {
+                    if is_elemental_resist_mod(m) {
                         m.default_checked = false;
                     }
                 }
@@ -1959,12 +2251,10 @@ pub(super) async fn api_calc_buy_vs_craft(
                             if let Some(cost_ex) =
                                 best.exalted_equiv.filter(|v| v.is_finite() && *v > 0.0)
                             {
-                                let score_per_ex = best
-                                    .gain_per_exalt
-                                    .filter(|v| v.is_finite())
-                                    .unwrap_or_else(|| {
-                                        finite_f64(best.mode_gain_pct / cost_ex.max(0.5), 0.0)
-                                    });
+                                let d_dps = finite_f64(best.clear_dps_pct, 0.0);
+                                let d_ehp = finite_f64(best.ehp_pct, 0.0);
+                                let score_per_ex =
+                                    finite_f64((d_dps + 0.35 * d_ehp) / cost_ex.max(0.5), 0.0);
                                 let item_name = if !best.item_name.trim().is_empty() {
                                     best.item_name.clone()
                                 } else {
@@ -1972,8 +2262,8 @@ pub(super) async fn api_calc_buy_vs_craft(
                                 };
                                 buy_upgrade_comp = Some(BuyUpgradeCompSnapshot {
                                     cost_ex: round2(cost_ex),
-                                    delta_dps_pct: round2(finite_f64(best.clear_dps_pct, 0.0)),
-                                    delta_ehp_pct: round2(finite_f64(best.ehp_pct, 0.0)),
+                                    delta_dps_pct: round2(d_dps),
+                                    delta_ehp_pct: round2(d_ehp),
                                     score_per_ex: round3(score_per_ex),
                                     item_name,
                                     trade_url: (!fetched.trade_url.trim().is_empty())
@@ -1987,17 +2277,35 @@ pub(super) async fn api_calc_buy_vs_craft(
         }
     }
 
-    let buy_vs_craft = compute_buy_vs_craft_verdict(
+    let ex_per_chaos = {
+        let d = if price_snapshot.divine_price.is_finite() && price_snapshot.divine_price > 1.0 {
+            price_snapshot.divine_price
+        } else {
+            div_rate
+        };
+        let cpd =
+            if price_snapshot.chaos_divine_price.is_finite() && price_snapshot.chaos_divine_price > 0.5 {
+                price_snapshot.chaos_divine_price
+            } else {
+                20.0
+            };
+        round2(d / cpd)
+    };
+    let mut buy_vs_craft = compute_buy_vs_craft_verdict(
         &craft,
         current_market.as_ref(),
         buy_upgrade_comp.as_ref(),
         div_rate,
     );
+    if let Some(bvc_obj) = buy_vs_craft.as_object_mut() {
+        bvc_obj.insert("chaosRate".to_string(), json!(ex_per_chaos));
+    }
 
     let ok_flag = craft.ok && craft.error.is_none();
     Json(json!({
         "ok": ok_flag,
         "ready": true,
+        "chaosRate": ex_per_chaos,
         "craft": craft,
         "currentMarket": current_market,
         "buyUpgradeComp": buy_upgrade_comp,
@@ -2138,38 +2446,39 @@ pub(super) fn enrich_rune_recommendations(
     price_cache: &crate::state::PriceCache,
     league: &str,
 ) {
-    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 0.5 {
+    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 1.0 {
         price_cache.divine_price
     } else {
         300.0
     };
-    let artificer_ex = lookup_currency_ex_sync(price_cache, "Artificer's Orb")
-        .filter(|v| v.is_finite() && *v > 0.0)
-        .unwrap_or(0.0);
+    let artificer_ex_opt = lookup_currency_ex_sync(price_cache, "Artificer's Orb")
+        .filter(|v| v.is_finite() && *v > 0.0);
     for rec in &mut advisor.recommendations {
         if let Some(rune_ex) = lookup_currency_ex_sync(price_cache, &rec.rune_name)
             .filter(|v| v.is_finite() && *v > 0.0)
         {
-            let ex = if rec.needs_artificer_orb {
-                rune_ex + artificer_ex
+            let total_ex_opt = if rec.needs_artificer_orb {
+                artificer_ex_opt.map(|art| rune_ex + art)
             } else {
-                rune_ex
+                Some(rune_ex)
             };
-            let ex_r = if ex < 1.0 {
-                (ex * 10000.0).round() / 10000.0
-            } else {
-                (ex * 100.0).round() / 100.0
-            };
-            let div_r = (ex / div_rate * 1000.0).round() / 1000.0;
-            rec.cost_ex = Some(ex_r);
-            rec.cost_div = Some(div_r);
-            let gain = if rec.composite_score > 0.0 {
-                rec.composite_score
-            } else {
-                rec.clear_dps_pct
-            };
-            if gain > 0.0 {
-                rec.gain_per_exalt = Some(((gain / ex.max(0.5)) * 100.0).round() / 100.0);
+            if let Some(ex) = total_ex_opt {
+                let ex_r = if ex < 1.0 {
+                    (ex * 10000.0).round() / 10000.0
+                } else {
+                    (ex * 100.0).round() / 100.0
+                };
+                let div_r = (ex / div_rate * 1000.0).round() / 1000.0;
+                rec.cost_ex = Some(ex_r);
+                rec.cost_div = Some(div_r);
+                let gain = if rec.composite_score > 0.0 {
+                    rec.composite_score
+                } else {
+                    rec.clear_dps_pct
+                };
+                if gain.is_finite() && gain > 0.0 {
+                    rec.gain_per_exalt = Some(((gain / ex.max(0.5)) * 100.0).round() / 100.0);
+                }
             }
         }
         let item_cls = if rec.augment_type.trim().is_empty() {
@@ -2225,7 +2534,7 @@ pub(super) fn enrich_anoint_recommendations(
     price_cache: &crate::state::PriceCache,
     league: &str,
 ) {
-    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 0.5 {
+    let div_rate = if price_cache.divine_price.is_finite() && price_cache.divine_price > 1.0 {
         price_cache.divine_price
     } else {
         300.0
@@ -2573,7 +2882,13 @@ mod tests {
         assert!(v_nan["divRate"].as_f64().unwrap().is_finite());
         assert!(v_nan["singleStepCostEx"].as_f64().unwrap().is_finite());
         assert!(v_nan["expectedAttempts"].as_f64().unwrap().is_finite());
-        assert!(v_nan["expectedHitCostEx"].as_f64().unwrap().is_finite());
+        assert!(
+            v_nan["expectedHitCostEx"].is_null()
+                || v_nan["expectedHitCostEx"]
+                    .as_f64()
+                    .map(|v| v.is_finite())
+                    .unwrap_or(false)
+        );
         assert!(v_nan["hitChancePct"].as_f64().unwrap().is_finite());
         assert!(v_nan["evDpsPct"].as_f64().unwrap().is_finite());
         assert!(v_nan["evEhpPct"].as_f64().unwrap().is_finite());

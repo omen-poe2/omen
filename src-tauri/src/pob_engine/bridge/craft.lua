@@ -1453,60 +1453,154 @@ local function eval_two_draw_ev(id, name, category, currencyItems, minLevel, tie
     }
 end
 
--- Exact 1-of-k order-statistic EV: E[max of k] = sum_b E[X | b] * (F_end^k - F_{start-1}^k)
--- Collapses contiguous equal-deltaScore blocks via weight-averaging to eliminate alphabetical tie bias.
+-- Exact 3-draw-without-group-replacement order-statistic EV over grouped tiers.
+-- For k=3 (Bone Unveil): draws 3 distinct groups sequentially weighted by remaining group weights.
+-- For k=6 (Omen of Abyssal Echoes): two independent 3-draw-without-replacement sets so F_6(x) = F_3(x)^2.
+-- Uses O(T * G) exact incremental polynomial update for F_3(x) = 0.5*A*Q - R (zero Monte Carlo, <0.1ms).
 local function eval_order_stat_ev(id, name, category, currencyItems, minLevel, tiers, kChoices)
     local filtered = {}
-    local totalW = 0
+    local groupIdxByKey = {}
+    local gW = {}
+    local totalW = 0.0
+    local G = 0
     for _, t in ipairs(tiers) do
         if t.level >= minLevel and t.weight > 0 then
-            filtered[#filtered + 1] = t
+            local gk = (t.kind or "") .. "|" .. (t.group or t.modId)
+            local gi = groupIdxByKey[gk]
+            if not gi then
+                G = G + 1
+                gi = G
+                groupIdxByKey[gk] = gi
+                gW[gi] = 0.0
+            end
+            gW[gi] = gW[gi] + t.weight
             totalW = totalW + t.weight
+            filtered[#filtered + 1] = { t = t, gi = gi }
         end
     end
-    if #filtered == 0 or totalW <= 0 then
+    if #filtered == 0 or totalW <= 0.0 or G == 0 then
         return nil
     end
     table.sort(filtered, function(a, c)
-        if a.deltaScore ~= c.deltaScore then return a.deltaScore < c.deltaScore end
-        return a.modId < c.modId
+        if a.t.deltaScore ~= c.t.deltaScore then return a.t.deltaScore < c.t.deltaScore end
+        return (a.t.modId or "") < (c.t.modId or "")
     end)
 
     local k = math.max(1, kChoices or 3)
-    local fPrev = 0.0
-    local cumW = 0.0
+    local drawPerSet, nSets
+    if k <= 3 then
+        drawPerSet = math.min(k, G)
+        nSets = 1
+    else
+        drawPerSet = math.min(3, G)
+        nSets = k / 3.0
+    end
+
+    local invW = 1.0 / totalW
+    local invRem = {}
+    local aArr, L, L2 = {}, {}, {}
+    for u = 1, G do
+        local rem1 = totalW - gW[u]
+        invRem[u] = (rem1 > 1e-12) and (1.0 / rem1) or 0.0
+        aArr[u] = 0.0
+        L[u] = 0.0
+        L2[u] = 0.0
+    end
+
+    local A, Q, R = 0.0, 0.0, 0.0
+    local fSetPrev, fPowPrev = 0.0, 0.0
+    local fMissSet, fMissBigSet = 0.0, 0.0
     local evD, evE, evS = 0.0, 0.0, 0.0
-    local missW, missBigW = 0.0, 0.0
 
     local i = 1
-    while i <= #filtered do
-        local blkScore = filtered[i].deltaScore
+    local nF = #filtered
+    while i <= nF do
+        local blkScore = filtered[i].t.deltaScore
         local blkW, blkWD, blkWE, blkWS = 0.0, 0.0, 0.0, 0.0
         local j = i
-        while j <= #filtered and filtered[j].deltaScore == blkScore do
-            local t = filtered[j]
-            blkW = blkW + t.weight
-            blkWD = blkWD + t.weight * t.deltaDpsPct
-            blkWE = blkWE + t.weight * t.deltaEhpPct
-            blkWS = blkWS + t.weight * t.deltaScore
-            if t.deltaScore < 1.0 then missW = missW + t.weight end
-            if t.deltaScore < 3.0 then missBigW = missBigW + t.weight end
+        while j <= nF and filtered[j].t.deltaScore == blkScore do
+            local entry = filtered[j]
+            local t = entry.t
+            local u = entry.gi
+            local w = t.weight
+            blkW = blkW + w
+            blkWD = blkWD + w * t.deltaDpsPct
+            blkWE = blkWE + w * t.deltaEhpPct
+            blkWS = blkWS + w * t.deltaScore
+
+            local oldA = aArr[u]
+            local newA = oldA + w
+            A = A + w
+            if drawPerSet == 3 then
+                local dSq = newA * newA - oldA * oldA
+                Q = Q + 2.0 * w * L[u]
+                R = R + dSq * L[u] + w * L2[u]
+                aArr[u] = newA
+                local wU = gW[u]
+                local invRU = invRem[u]
+                for idx = 1, G do
+                    if idx ~= u then
+                        local rem2 = totalW - wU - gW[idx]
+                        if rem2 > 1e-12 then
+                            local c = invW * (invRU + invRem[idx]) / rem2
+                            L[idx] = L[idx] + c * w
+                            L2[idx] = L2[idx] + c * dSq
+                        end
+                    end
+                end
+            elseif drawPerSet == 2 and G >= 3 then
+                Q = Q + w * L[u]
+                aArr[u] = newA
+                local invRU = invRem[u]
+                for idx = 1, G do
+                    if idx ~= u then
+                        local c2 = invW * (invRU + invRem[idx])
+                        L[idx] = L[idx] + c2 * w
+                    end
+                end
+            else
+                aArr[u] = newA
+            end
             j = j + 1
         end
-        cumW = cumW + blkW
-        local fEnd = (j > #filtered) and 1.0 or (cumW / totalW)
-        local pBlock = (fEnd ^ k) - (fPrev ^ k)
-        if blkW > 0 then
+
+        local fSet
+        if j > nF then
+            fSet = 1.0
+        elseif drawPerSet == 3 then
+            fSet = 0.5 * A * Q - R
+        elseif drawPerSet == 2 then
+            if G == 2 then
+                fSet = (aArr[1] / gW[1]) * (aArr[2] / gW[2])
+            else
+                fSet = Q
+            end
+        else
+            fSet = A * invW
+        end
+        if fSet < fSetPrev then fSet = fSetPrev elseif fSet > 1.0 then fSet = 1.0 end
+
+        local fPow = (nSets == 1) and fSet or ((nSets == 2) and (fSet * fSet) or (fSet ^ nSets))
+        local pBlock = fPow - fPowPrev
+        if blkW > 0.0 and pBlock > 0.0 then
             evD = evD + (blkWD / blkW) * pBlock
             evE = evE + (blkWE / blkW) * pBlock
             evS = evS + (blkWS / blkW) * pBlock
         end
-        fPrev = fEnd
+        if blkScore < 1.0 then fMissSet = fSet end
+        if blkScore < 3.0 then fMissBigSet = fSet end
+        fSetPrev = fSet
+        fPowPrev = fPow
         i = j
     end
 
-    local hitProb = 1.0 - ((missW / totalW) ^ k)
-    local bigProb = 1.0 - ((missBigW / totalW) ^ k)
+    local missPow = (nSets == 1) and fMissSet or ((nSets == 2) and (fMissSet * fMissSet) or (fMissSet ^ nSets))
+    local missBigPow = (nSets == 1) and fMissBigSet or ((nSets == 2) and (fMissBigSet * fMissBigSet) or (fMissBigSet ^ nSets))
+    local hitProb = 1.0 - missPow
+    local bigProb = 1.0 - missBigPow
+
+    local rawFiltered = {}
+    for idx = 1, nF do rawFiltered[idx] = filtered[idx].t end
 
     return {
         id = id,
@@ -1514,7 +1608,7 @@ local function eval_order_stat_ev(id, name, category, currencyItems, minLevel, t
         category = category,
         currencyItems = currencyItems,
         minLevel = minLevel,
-        poolSize = #filtered,
+        poolSize = nF,
         evDpsPct = round_n(evD, 2),
         evEhpPct = round_n(evE, 2),
         evScore = round_n(evS, 2),
@@ -1522,7 +1616,7 @@ local function eval_order_stat_ev(id, name, category, currencyItems, minLevel, t
         bigHitChancePct = round_n(math.max(0.0, math.min(100.0, bigProb * 100.0)), 1),
         brickWarning = false,
         warning = nil,
-        topHits = build_top_hits(filtered, totalW),
+        topHits = build_top_hits(rawFiltered, totalW),
     }
 end
 
@@ -1998,7 +2092,7 @@ local function group_priority_score(grp)
     return sc
 end
 
-local function compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, budgetSec)
+local function compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, budgetSec, openPrefixes, openSuffixes)
     local out = {}
     local bestActions = {}
     if not b.data or not b.data.essences then return out, bestActions end
@@ -2006,12 +2100,14 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
     local itemKey = resolve_essence_item_key(item)
     if not itemKey then return out, bestActions end
 
-    -- For Rare items, compute average removal loss across removable (non-fractured, non-bloodmarked) mods (<=6 probes)
-    local avgRemD, avgRemE, avgRemS = 0, 0, 0
+    local openP = (openPrefixes ~= nil) and openPrefixes or 1
+    local openS = (openSuffixes ~= nil) and openSuffixes or 1
+
+    -- For Rare items, record per-removable-mod deltas across removable (non-fractured, non-bloodmarked) mods (<=6 probes)
     local fracturedGroups = {}
+    local removableList = {}
     local removableCount = 0
     if rarity == "RARE" then
-        local remD, remE, remS = 0, 0, 0
         for _, em in ipairs(existingMods) do
             if em.fractured or em.bloodmarked then
                 if em.group ~= "" then fracturedGroups[em.group] = true end
@@ -2024,17 +2120,11 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
                 else
                     d, e, s = evaluator.evalDisabled(em.simLineIndices)
                 end
-                remD = remD + d
-                remE = remE + e
-                remS = remS + s
                 removableCount = removableCount + 1
+                removableList[removableCount] = { kind = em.kind, d = d, e = e, s = s }
             end
         end
-        if removableCount > 0 then
-            avgRemD = remD / removableCount
-            avgRemE = remE / removableCount
-            avgRemS = remS / removableCount
-        else
+        if removableCount == 0 then
             return out, bestActions
         end
     end
@@ -2070,46 +2160,111 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
         return (a.ess.name or "") < (c.ess.name or "")
     end)
 
+    local actionMeta = {}
     for _, cand in ipairs(candidates) do
         if (os.clock() - tClockStart) >= budgetSec then break end
-        local expanded = expand_essence_placeholder(cand.modId, cand.modData, item)
-        local addD, addE, addS = 0, 0, 0
-        local dispText = mod_text_display(cand.modData)
-        if expanded then
-            local sumD, sumE, sumS = 0, 0, 0
-            local nExp = 0
-            for _, linesArr in ipairs(expanded) do
-                local pe = get_parsed_craft_mod(cand.modId .. "#" .. table.concat(linesArr, "|"), cand.modData, linesArr)
-                local d, e, s = evaluator.evalParsed(pe)
-                sumD = sumD + d; sumE = sumE + e; sumS = sumS + s
-                nExp = nExp + 1
+        local modKind = cand.modData.type or "Explicit"
+        local effRem = nil
+        local sideRestricted = false
+        if rarity == "RARE" then
+            if modKind == "Prefix" and openP == 0 then
+                sideRestricted = true
+                effRem = {}
+                for _, rd in ipairs(removableList) do
+                    if rd.kind == "Prefix" then effRem[#effRem + 1] = rd end
+                end
+            elseif modKind == "Suffix" and openS == 0 then
+                sideRestricted = true
+                effRem = {}
+                for _, rd in ipairs(removableList) do
+                    if rd.kind == "Suffix" then effRem[#effRem + 1] = rd end
+                end
+            else
+                effRem = removableList
             end
-            if nExp > 0 then
-                addD, addE, addS = sumD / nExp, sumE / nExp, sumS / nExp
-                if #expanded == 1 then dispText = expanded[1][1] end
-            end
-        else
-            local pe = get_parsed_craft_mod(cand.modId, cand.modData)
-            addD, addE, addS = evaluator.evalParsed(pe)
         end
 
-        local netD = addD + ((rarity == "RARE") and avgRemD or 0)
-        local netE = addE + ((rarity == "RARE") and avgRemE or 0)
-        local netS = addS + ((rarity == "RARE") and avgRemS or 0)
-        out[#out + 1] = {
-            name = cand.ess.name,
-            essenceType = cand.ess.type or "",
-            tierLevel = safe_u32(cand.ess.tierLevel),
-            modId = cand.modId,
-            modText = dispText,
-            kind = cand.modData.type or "Explicit",
-            addDpsPct = round_n(addD, 2),
-            addEhpPct = round_n(addE, 2),
-            evDpsPct = round_n(netD, 2),
-            evEhpPct = round_n(netE, 2),
-            evScore = round_n(netS, 2),
-            deterministic = (rarity == "MAGIC"),
-        }
+        if rarity ~= "RARE" or (effRem and #effRem > 0) then
+            local expanded = expand_essence_placeholder(cand.modId, cand.modData, item)
+            local addD, addE, addS = 0, 0, 0
+            local dispText = mod_text_display(cand.modData)
+            if expanded then
+                local sumD, sumE, sumS = 0, 0, 0
+                local nExp = 0
+                for _, linesArr in ipairs(expanded) do
+                    local pe = get_parsed_craft_mod(cand.modId .. "#" .. table.concat(linesArr, "|"), cand.modData, linesArr)
+                    local d, e, s = evaluator.evalParsed(pe)
+                    sumD = sumD + d; sumE = sumE + e; sumS = sumS + s
+                    nExp = nExp + 1
+                end
+                if nExp > 0 then
+                    addD, addE, addS = sumD / nExp, sumE / nExp, sumS / nExp
+                    if #expanded == 1 then dispText = expanded[1][1] end
+                end
+            else
+                local pe = get_parsed_craft_mod(cand.modId, cand.modData)
+                addD, addE, addS = evaluator.evalParsed(pe)
+            end
+
+            local netD, netE, netS = addD, addE, addS
+            local hitPct, bigHitPct = (netS >= 1.0) and 100.0 or 0.0, (netS >= 3.0) and 100.0 or 0.0
+            local poolSz = 1
+            local brick = false
+            local warnTxt = nil
+            if rarity == "RARE" and effRem and #effRem > 0 then
+                local nRem = #effRem
+                local sumND, sumNE, sumNS = 0.0, 0.0, 0.0
+                local hitCnt, bigCnt = 0, 0
+                local worstLossD, worstLossE = 0.0, 0.0
+                for _, rd in ipairs(effRem) do
+                    local nd = addD + rd.d
+                    local ne = addE + rd.e
+                    local ns = addS + rd.s
+                    sumND = sumND + nd
+                    sumNE = sumNE + ne
+                    sumNS = sumNS + ns
+                    if ns >= 1.0 then hitCnt = hitCnt + 1 end
+                    if ns >= 3.0 then bigCnt = bigCnt + 1 end
+                    local lD, lE = math.max(0.0, -rd.d), math.max(0.0, -rd.e)
+                    if lD > worstLossD then worstLossD = lD end
+                    if lE > worstLossE then worstLossE = lE end
+                end
+                netD = sumND / nRem
+                netE = sumNE / nRem
+                netS = sumNS / nRem
+                hitPct = round_n((hitCnt / nRem) * 100.0, 1)
+                bigHitPct = round_n((bigCnt / nRem) * 100.0, 1)
+                poolSz = nRem
+                brick = (worstLossD > 3.0 or worstLossE > 3.0)
+                if sideRestricted then
+                    warnTxt = string.format("Removes 1 random non-fractured %s (%d candidates)", modKind, nRem)
+                else
+                    warnTxt = string.format("Removes 1 random non-fractured modifier (%d candidates)", nRem)
+                end
+            end
+
+            actionMeta[cand.ess.name] = {
+                poolSize = poolSz,
+                hitChancePct = hitPct,
+                bigHitChancePct = bigHitPct,
+                brickWarning = brick,
+                warning = warnTxt,
+            }
+            out[#out + 1] = {
+                name = cand.ess.name,
+                essenceType = cand.ess.type or "",
+                tierLevel = safe_u32(cand.ess.tierLevel),
+                modId = cand.modId,
+                modText = dispText,
+                kind = modKind,
+                addDpsPct = round_n(addD, 2),
+                addEhpPct = round_n(addE, 2),
+                evDpsPct = round_n(netD, 2),
+                evEhpPct = round_n(netE, 2),
+                evScore = round_n(netS, 2),
+                deterministic = (rarity == "MAGIC"),
+            }
+        end
     end
 
     table.sort(out, function(a, c)
@@ -2120,20 +2275,21 @@ local function compute_essences_full(b, item, rarity, occupiedGroups, existingMo
     for k = 1, math.min(2, #out) do
         local e = out[k]
         if e.evScore > 0.05 then
+            local meta = actionMeta[e.name] or {}
             bestActions[#bestActions + 1] = {
                 id = "essence_" .. e.name:lower():gsub("[^a-z0-9]+", "_"),
                 name = e.name,
                 category = "essence",
                 currencyItems = { e.name },
                 minLevel = e.tierLevel,
-                poolSize = 1,
+                poolSize = meta.poolSize or 1,
                 evDpsPct = e.evDpsPct,
                 evEhpPct = e.evEhpPct,
                 evScore = e.evScore,
-                hitChancePct = (e.evScore > 0.05) and 100.0 or 0.0,
-                bigHitChancePct = (e.evScore >= 3.0) and 100.0 or 0.0,
-                brickWarning = (rarity == "RARE" and (avgRemD < -3.0 or avgRemE < -3.0)),
-                warning = (rarity == "RARE") and "Removes 1 random non-fractured modifier" or nil,
+                hitChancePct = (meta.hitChancePct ~= nil) and meta.hitChancePct or ((e.evScore >= 1.0) and 100.0 or 0.0),
+                bigHitChancePct = (meta.bigHitChancePct ~= nil) and meta.bigHitChancePct or ((e.evScore >= 3.0) and 100.0 or 0.0),
+                brickWarning = meta.brickWarning == true,
+                warning = meta.warning,
                 topHits = {
                     {
                         group = e.essenceType,
@@ -2326,15 +2482,14 @@ local function append_phase0_craft_actions(ctx)
             local cOpenS = openSuffixes + ((targetKind == "Suffix") and 1 or 0)
             local bTiers, bTotW = {}, 0.0
             for _, grp in ipairs(normalGroups) do
-                if (not normalBudgetCapped) or grp._evaluated then
-                    local kindOk = (grp.kind == "Prefix" and cOpenP > 0) or (grp.kind == "Suffix" and cOpenS > 0)
-                    local grpOk = (not grp.whittleOnly) or (grp.group == em.group)
-                    if kindOk and grpOk then
-                        for _, t in ipairs(grp.tiers) do
-                            if t.level >= minLevel and t.weight > 0 then
-                                bTiers[#bTiers + 1] = t
-                                bTotW = bTotW + t.weight
-                            end
+                -- Include unevaluated groups' weights inside bTotW (with 0 delta conservative bound)
+                local kindOk = (grp.kind == "Prefix" and cOpenP > 0) or (grp.kind == "Suffix" and cOpenS > 0)
+                local grpOk = (not grp.whittleOnly) or (grp.group == em.group)
+                if kindOk and grpOk then
+                    for _, t in ipairs(grp.tiers) do
+                        if t.level >= minLevel and t.weight > 0 then
+                            bTiers[#bTiers + 1] = t
+                            bTotW = bTotW + t.weight
                         end
                     end
                 end
@@ -2481,7 +2636,7 @@ local function append_phase0_craft_actions(ctx)
     local catType, catQual = detect_catalyst_quality(ctx.rawText)
     if catType and catQual > 0 and (openPrefixes + openSuffixes) >= 1 and ctx.exaltTiers and #ctx.exaltTiers > 0 then
         local tagSet = CRAFT_CATALYST_TAG_MAP[catType]
-        local mult = 1.0 + 9.0 * math.min(1.0, catQual / 20.0)
+        local mult = 1.0 + 9.0 * math.min(2.5, catQual / 20.0)
         local boosted = {}
         local matchedAny = false
         for _, t in ipairs(ctx.exaltTiers) do
@@ -2881,6 +3036,7 @@ function ARC_BRIDGE.analyze_craft(req)
             local whittleKindsSet = {}
             local tiedCandidates = {}
             local remByMod = {}
+            local worstLossD, worstLossE, worstCombLoss, worstMod = 0.0, 0.0, -1.0, tied[1]
             for _, tm in ipairs(tied) do
                 local d, e, s = evaluator.evalDisabled(tm.simLineIndices)
                 remDSum = remDSum + d
@@ -2890,6 +3046,14 @@ function ARC_BRIDGE.analyze_craft(req)
                 if tm.group and tm.group ~= "" then whittleGroupsSet[tm.group] = true end
                 if tm.kind and tm.kind ~= "" then whittleKindsSet[tm.kind] = true end
                 remByMod[tm] = { d = d, e = e, s = s }
+                local lD = math.max(0.0, -d)
+                local lE = math.max(0.0, -e)
+                if lD > worstLossD then worstLossD = lD end
+                if lE > worstLossE then worstLossE = lE end
+                if (lD + lE) > worstCombLoss then
+                    worstCombLoss = lD + lE
+                    worstMod = tm
+                end
                 tiedCandidates[#tiedCandidates + 1] = {
                     mod = tm,
                     kind = tm.kind,
@@ -2905,14 +3069,17 @@ function ARC_BRIDGE.analyze_craft(req)
             local dpsLoss = math.max(0, -avgRemD)
             local ehpLoss = math.max(0, -avgRemE)
             local scoreLoss = math.max(0, -avgRemS)
-            local brick = (dpsLoss > 3.0) or (ehpLoss > 3.0)
-            local primaryT = tied[1]
+            local brick = (worstLossD > 3.0) or (worstLossE > 3.0)
+            local primaryT = brick and worstMod or tied[1]
             local brickReason = nil
             if brick then
+                local wRec = remByMod[primaryT]
+                local wD = (wRec and math.max(0.0, -wRec.d) or worstLossD) + 0.0
+                local wE = (wRec and math.max(0.0, -wRec.e) or worstLossE) + 0.0
                 if #tied > 1 then
-                    brickReason = string.format("Erasing '%s' loses %.1f%% DPS / %.1f%% eHP (tied across %d lowest-level mods)", primaryT.text, dpsLoss, ehpLoss, #tied)
+                    brickReason = string.format("1-in-%d risk of erasing '%s' (-%.1f%% DPS / -%.1f%% eHP) (tied across %d lowest-level mods)", #tied, primaryT.text, wD, wE, #tied)
                 else
-                    brickReason = string.format("Erasing '%s' loses %.1f%% DPS / %.1f%% eHP", primaryT.text, dpsLoss, ehpLoss)
+                    brickReason = string.format("Erasing '%s' loses %.1f%% DPS / %.1f%% eHP", primaryT.text, wD, wE)
                 end
             elseif #tied > 1 then
                 brickReason = string.format("Randomly targets '%s' (tied across %d lowest-level mods)", primaryT.text, #tied)
@@ -2948,10 +3115,34 @@ function ARC_BRIDGE.analyze_craft(req)
         end
     end
 
-    -- Stage 1: Build normal rollable groups (Respecting open P/S, Regal expansion, & Whittling replacement including mixed-kind ties!)
+    -- Stage 1: Build normal rollable groups (Respecting open P/S, Regal expansion, Whittling, & Sinistral/Dextral Erasure!)
     local postWhittleOpenP = openPrefixes + ((whittlingTarget and whittlingTarget.kindsSet and whittlingTarget.kindsSet["Prefix"]) and 1 or 0)
     local postWhittleOpenS = openSuffixes + ((whittlingTarget and whittlingTarget.kindsSet and whittlingTarget.kindsSet["Suffix"]) and 1 or 0)
     local canRegal = (rarity == "MAGIC" and not isFlaskOrCharm)
+    local erasureCtx = { openP = openPrefixes, openS = openSuffixes, groupsSet = nil }
+    do
+        local gSet = nil
+        if whittlingTarget and whittlingTarget.groupsSet then
+            gSet = {}
+            for gk in pairs(whittlingTarget.groupsSet) do gSet[gk] = true end
+        end
+        if rarity == "RARE" then
+            local hasRemP, hasRemS = false, false
+            for _, em in ipairs(existingMods or {}) do
+                if not em.fractured and not em.bloodmarked and em.simLineIndices and #em.simLineIndices > 0 then
+                    if em.kind == "Prefix" then hasRemP = true
+                    elseif em.kind == "Suffix" then hasRemS = true end
+                    if em.group and em.group ~= "" then
+                        gSet = gSet or {}
+                        gSet[em.group] = true
+                    end
+                end
+            end
+            if hasRemP then erasureCtx.openP = openPrefixes + 1 end
+            if hasRemS then erasureCtx.openS = openSuffixes + 1 end
+        end
+        erasureCtx.groupsSet = gSet
+    end
 
     local rawNormalGroups = collect_pool_groups(
         item,
@@ -2960,7 +3151,7 @@ function ARC_BRIDGE.analyze_craft(req)
         effectiveTags,
         occupiedGroups,
         effectiveIlvl,
-        whittlingTarget and whittlingTarget.groupsSet or nil,
+        erasureCtx.groupsSet,
         existingModTagsSet,
         nil
     )
@@ -2971,16 +3162,23 @@ function ARC_BRIDGE.analyze_craft(req)
             (grp.kind == "Prefix" and openPrefixes > 0)
             or (grp.kind == "Suffix" and openSuffixes > 0)
         )
-        local canWhittle = (whittlingTarget ~= nil) and (
+        local inWhittleGrp = (not grp.whittleOnly)
+            or (whittlingTarget ~= nil and whittlingTarget.groupsSet ~= nil and whittlingTarget.groupsSet[grp.group] == true)
+        local canWhittle = (whittlingTarget ~= nil) and inWhittleGrp and (
             (grp.kind == "Prefix" and postWhittleOpenP > 0)
             or (grp.kind == "Suffix" and postWhittleOpenS > 0)
         )
         local canUseRegal = canRegal and (not grp.whittleOnly)
-        if canExalt or canWhittle or canUseRegal then
+        local canErasure = (rarity == "RARE") and (
+            (grp.kind == "Prefix" and erasureCtx.openP > 0)
+            or (grp.kind == "Suffix" and erasureCtx.openS > 0)
+        )
+        if canExalt or canWhittle or canUseRegal or canErasure then
             grp.canExalt = canExalt
             grp.canWhittle = canWhittle
             grp.canRegal = canUseRegal
-            grp._prio = group_priority_score(grp)
+            grp.canErasure = canErasure
+            grp._prio = group_priority_score(grp) + ((canExalt or canWhittle or canUseRegal) and 1000 or 0)
             normalGroups[#normalGroups + 1] = grp
         end
     end
@@ -3138,22 +3336,20 @@ function ARC_BRIDGE.analyze_craft(req)
         if grp.canWhittle then
             totalWhittleWeight = totalWhittleWeight + (grp.groupWeight or 0)
         end
-        -- When budgetCapped on normalGroups, exclude unevaluated 0-delta groups from EV pools
-        -- so they never artificially dilute expected value!
-        if (not normalBudgetCapped) or grp._evaluated then
-            for _, t in ipairs(grp.tiers) do
-                if grp.canExalt then
-                    exaltTiers[#exaltTiers + 1] = t
-                    if grp.kind == "Prefix" then prefixExaltTiers[#prefixExaltTiers + 1] = t
-                    elseif grp.kind == "Suffix" then suffixExaltTiers[#suffixExaltTiers + 1] = t end
-                    if grp.homogenisingMatch then homogTiers[#homogTiers + 1] = t end
-                end
-                if grp.canWhittle then
-                    whittleTiers[#whittleTiers + 1] = t
-                end
-                if grp.canRegal then
-                    regalTiers[#regalTiers + 1] = t
-                end
+        -- Always include unevaluated groups' weights inside totalW (with conservative 0 delta)
+        -- so budget-capping never truncates low-priority filler mods from the denominator!
+        for _, t in ipairs(grp.tiers) do
+            if grp.canExalt then
+                exaltTiers[#exaltTiers + 1] = t
+                if grp.kind == "Prefix" then prefixExaltTiers[#prefixExaltTiers + 1] = t
+                elseif grp.kind == "Suffix" then suffixExaltTiers[#suffixExaltTiers + 1] = t end
+                if grp.homogenisingMatch then homogTiers[#homogTiers + 1] = t end
+            end
+            if grp.canWhittle then
+                whittleTiers[#whittleTiers + 1] = t
+            end
+            if grp.canRegal then
+                regalTiers[#regalTiers + 1] = t
             end
         end
     end
@@ -3181,7 +3377,7 @@ function ARC_BRIDGE.analyze_craft(req)
             local bTiers = {}
             local bTotW = 0.0
             for _, grp in ipairs(normalGroups) do
-                if ((not normalBudgetCapped) or grp._evaluated) and grp.canWhittle then
+                if grp.canWhittle then
                     local kindOk = (grp.kind == "Prefix" and cOpenP > 0) or (grp.kind == "Suffix" and cOpenS > 0)
                     local grpOk = (not grp.whittleOnly) or (grp.group == cand.group)
                     if kindOk and grpOk then
@@ -3341,23 +3537,21 @@ function ARC_BRIDGE.analyze_craft(req)
             local allowP = (hasUnrevealedDesecrated and unrevP > 0) or (not hasUnrevealedDesecrated and openPrefixes > 0)
             local allowS = (hasUnrevealedDesecrated and unrevS > 0) or (not hasUnrevealedDesecrated and openSuffixes > 0)
             for _, grp in ipairs(normalGroups) do
-                if ((not normalBudgetCapped) or grp._evaluated) and not grp.whittleOnly and ((grp.kind == "Prefix" and allowP) or (grp.kind == "Suffix" and allowS)) then
+                if (not grp.whittleOnly) and ((grp.kind == "Prefix" and allowP) or (grp.kind == "Suffix" and allowS)) then
                     for _, t in ipairs(grp.tiers) do bonePool[#bonePool + 1] = t end
                 end
             end
             local amanamuPool, ulamanPool, kurgalPool = {}, {}, {}
             local lordEvalCount = { Amanamu = 0, Ulaman = 0, Kurgal = 0 }
             for _, grp in ipairs(desecratedGroups) do
-                if grp._evaluated then
-                    if grp.lordTag and lordEvalCount[grp.lordTag] ~= nil then
-                        lordEvalCount[grp.lordTag] = lordEvalCount[grp.lordTag] + 1
-                    end
-                    for _, t in ipairs(grp.tiers) do
-                        bonePool[#bonePool + 1] = t
-                        if grp.lordTag == "Amanamu" then amanamuPool[#amanamuPool + 1] = t
-                        elseif grp.lordTag == "Ulaman" then ulamanPool[#ulamanPool + 1] = t
-                        elseif grp.lordTag == "Kurgal" then kurgalPool[#kurgalPool + 1] = t end
-                    end
+                if grp._evaluated and grp.lordTag and lordEvalCount[grp.lordTag] ~= nil then
+                    lordEvalCount[grp.lordTag] = lordEvalCount[grp.lordTag] + 1
+                end
+                for _, t in ipairs(grp.tiers) do
+                    bonePool[#bonePool + 1] = t
+                    if grp.lordTag == "Amanamu" then amanamuPool[#amanamuPool + 1] = t
+                    elseif grp.lordTag == "Ulaman" then ulamanPool[#ulamanPool + 1] = t
+                    elseif grp.lordTag == "Kurgal" then kurgalPool[#kurgalPool + 1] = t end
                 end
             end
             local boneLabel = (gnawedBone and itemLevel > 0 and itemLevel <= 64) and gnawedBone or preservedBone
@@ -3388,7 +3582,7 @@ function ARC_BRIDGE.analyze_craft(req)
         -- Essences (dedicated slice up to 132ms so Essences are never starved by normal groups)
         local essBudget = math.max(budgetSec - 0.018, (os.clock() - tClockStart) + 0.032)
         if not isJewel and not isFlaskOrCharm then
-            local essList, essActs = compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, essBudget)
+            local essList, essActs = compute_essences_full(b, item, rarity, occupiedGroups, existingMods, evaluator, whittlingTarget, tClockStart, essBudget, openPrefixes, openSuffixes)
             essencesOut = essList
             for _, act in ipairs(essActs) do push_action(act) end
         end
@@ -3481,7 +3675,7 @@ function ARC_BRIDGE.analyze_craft(req)
             if g.canWhittle then
                 groupsOut[#groupsOut + 1] = serialize_craft_group(g, totalWhittleWeight)
             end
-        elseif not g.whittleOnly then
+        elseif (not g.whittleOnly) and (g.canExalt or g.canRegal or g.canWhittle) then
             local denom = totalNormalExaltWeight
             if rarity == "MAGIC" then
                 if (openPrefixes + openSuffixes) == 0 then
@@ -3803,6 +3997,7 @@ end
 B.load_craft_weights_overlay = load_craft_weights_overlay
 B.resolve_overlay_weight = resolve_overlay_weight
 B.apply_pool_weights = apply_pool_weights
+B.rescale_desecrated_weights_to_normal = rescale_desecrated_weights_to_normal
 B.resolve_existing_affixes = resolve_existing_affixes
 B.compute_dynamic_affix_limits = compute_dynamic_affix_limits
 B.resolve_essence_item_key = resolve_essence_item_key

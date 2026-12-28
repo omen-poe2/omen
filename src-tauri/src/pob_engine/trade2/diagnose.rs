@@ -61,31 +61,140 @@ pub struct CandidateFixEvaluation {
     pub fix_score: f64,
 }
 
-static BOOTS_MS_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)(\d+(?:\.\d+)?)%\s+increased\s+movement\s+speed").unwrap());
-static FLAT_ALL_ATTR_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)\s+to\s+all\s+attributes\b").unwrap());
+/// Zero-API-call deterministic 2-Step Unlock recommendation for a high-upside candidate
+/// blocked only by fixable secondary shortfalls (Resists, Attributes, or Spirit) (v8.8.0).
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UnlockStep {
+    pub issue_id: String,
+    pub label: String,
+    pub needed_amount: f64,
+    pub enabler_slot: String,
+    #[serde(default)]
+    pub fallback_slots: Vec<String>,
+    pub stat_id: String,
+    pub stat_label: String,
+    pub raw_term: String,
+    pub search_min: f64,
+    pub goal_mode: String,
+    pub summary: String,
+}
+
+static CTRL_ALT_RANGE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(\d+(?:\.\d+)?)\([^)]*\)").unwrap());
+static POB_RANGE_TAG_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)\{range:([^}]+)\}").unwrap());
+static POB_PAREN_RANGE_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"\((-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\)").unwrap());
+static BRACE_TAG_RE: Lazy<Regex> = Lazy::new(|| Regex::new(r"\{[^}]*\}").unwrap());
+static TRAILING_PAREN_TAG_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(
+        r"(?i)\s*\((?:implicit|fractured|crafted|desecrated|enchant|mutated|augmented|unmet|scourge)\)\s*$",
+    )
+    .unwrap()
+});
+
+static BOOTS_MS_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+increased\s+movement\s+speed\b").unwrap()
+});
+static FLAT_ALL_ATTR_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)\s+to\s+all\s+attributes\b").unwrap()
+});
 static FLAT_DUAL_ATTR_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\+?(\d+)\s+to\s+(strength|dexterity|intelligence)\s+and\s+(strength|dexterity|intelligence)\b").unwrap()
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)\s+to\s+(strength|dexterity|intelligence)\s+and\s+(strength|dexterity|intelligence)\b").unwrap()
 });
 static FLAT_SINGLE_ATTR_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\+?(\d+)\s+to\s+(strength|dexterity|intelligence)\b").unwrap()
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)\s+to\s+(strength|dexterity|intelligence)\b").unwrap()
 });
-static ELE_ALL_RES_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)%\s+to\s+all\s+elemental\s+resistances?\b").unwrap());
-static ELE_FIRE_RES_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)%\s+to\s+fire\s+resistance\b").unwrap());
-static ELE_COLD_RES_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)%\s+to\s+cold\s+resistance\b").unwrap());
-static ELE_LIGHT_RES_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)%\s+to\s+lightning\s+resistance\b").unwrap());
-static CHAOS_RES_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)%\s+to\s+chaos\s+resistance\b").unwrap());
+static ELE_ALL_RES_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+all\s+elemental\s+resistances?\b").unwrap()
+});
+static ELE_FIRE_RES_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+fire\s+resistance\b").unwrap()
+});
+static ELE_COLD_RES_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+cold\s+resistance\b").unwrap()
+});
+static ELE_LIGHT_RES_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+lightning\s+resistance\b").unwrap()
+});
+static CHAOS_RES_RE: Lazy<Regex> = Lazy::new(|| {
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+chaos\s+resistance\b").unwrap()
+});
 static DUAL_RES_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)\+?(\d+)%\s+to\s+(fire|cold|lightning|chaos)\s+and\s+(fire|cold|lightning|chaos)\s+resistances?\b").unwrap()
+    Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)%\s+to\s+(fire|cold|lightning|chaos)\s+and\s+(fire|cold|lightning|chaos)\s+resistances?\b").unwrap()
 });
 static FLAT_SPIRIT_RE: Lazy<Regex> =
-    Lazy::new(|| Regex::new(r"(?i)\+?(\d+)\s+to\s+spirit\b").unwrap());
+    Lazy::new(|| Regex::new(r"(?i)^([+-]?\d+(?:\.\d+)?)\s+to\s+spirit\b").unwrap());
+static WARN_ATTR_SHORT_RE: Lazy<Regex> =
+    Lazy::new(|| Regex::new(r"(?i)short\s*-(\d+)\s+(str|dex|int)\b").unwrap());
+
+/// Strips PoB2 `{...}` tags, `Ctrl+Alt+C` attached roll ranges (`25(20-30)` -> `25`), and trailing
+/// `(implicit)`/`(fractured)`/`(crafted)` tags, while rejecting rune, enemy, presence, minion,
+/// ally, and header metadata lines so non-player lines can never corrupt player stat totals.
+fn clean_mod_line_for_stat_parse(raw_line: &str) -> Option<String> {
+    let t = raw_line.trim();
+    if t.is_empty() {
+        return None;
+    }
+    let lo = t.to_ascii_lowercase();
+    if lo.contains("(rune)")
+        || lo.contains("{rune}")
+        || lo.contains("enemy")
+        || lo.contains("enemies")
+        || lo.contains("presence")
+        || lo.contains("minion")
+        || lo.contains("allies")
+        || lo.starts_with("requires")
+        || lo.starts_with("rarity:")
+        || lo.starts_with("item ")
+        || lo.starts_with("rune:")
+    {
+        return None;
+    }
+    let ranges: Vec<f64> = POB_RANGE_TAG_RE
+        .captures(t)
+        .map(|c| {
+            c[1].split(',')
+                .filter_map(|p| p.trim().parse::<f64>().ok())
+                .filter(|v| v.is_finite())
+                .map(|v| v.clamp(0.0, 1.0))
+                .collect()
+        })
+        .unwrap_or_default();
+    let no_braces = BRACE_TAG_RE.replace_all(t, "");
+    let no_ranges = CTRL_ALT_RANGE_RE.replace_all(no_braces.trim(), "$1");
+    let mut r_idx = 0usize;
+    let resolved_pob = POB_PAREN_RANGE_RE.replace_all(no_ranges.trim(), |caps: &regex::Captures| {
+        let lo_v = caps[1].parse::<f64>().unwrap_or(0.0);
+        let hi_v = caps[2].parse::<f64>().unwrap_or(lo_v);
+        let r = ranges
+            .get(r_idx)
+            .copied()
+            .or_else(|| ranges.last().copied())
+            .unwrap_or(0.5);
+        r_idx += 1;
+        let val = lo_v + (hi_v - lo_v) * r;
+        if !caps[1].contains('.') && !caps[2].contains('.') {
+            format!("{}", val.round() as i64)
+        } else {
+            format!("{:.1}", val)
+        }
+    });
+    let mut s = resolved_pob.trim().to_string();
+    loop {
+        let next = TRAILING_PAREN_TAG_RE.replace(&s, "").trim().to_string();
+        if next.len() == s.len() {
+            break;
+        }
+        s = next;
+    }
+    if s.is_empty() {
+        None
+    } else {
+        Some(s)
+    }
+}
 
 /// Parses how much of a diagnosed stat (`fire_res`, `cold_res`, `light_res`, `chaos_res`,
 /// `spirit`, `str`, `dex`, `int`) an equipped item's raw text currently contributes, so
@@ -93,90 +202,125 @@ static FLAT_SPIRIT_RE: Lazy<Regex> =
 /// `current_slot_value + deficit` instead of downgrading the stat being replaced!
 pub fn parse_slot_stat_contribution(raw_text: &str, stat_key: &str) -> f64 {
     let key = stat_key.trim().to_ascii_lowercase();
-    if key == "str" || key == "explicit.stat_4080418644" {
+    if matches!(
+        key.as_str(),
+        "str" | "explicit.stat_4080418644" | "pseudo.pseudo_total_strength"
+    ) {
         return parse_flat_attr_bonuses_from_raw(raw_text).0;
     }
-    if key == "dex" || key == "explicit.stat_3261801346" {
+    if matches!(
+        key.as_str(),
+        "dex" | "explicit.stat_3261801346" | "pseudo.pseudo_total_dexterity"
+    ) {
         return parse_flat_attr_bonuses_from_raw(raw_text).1;
     }
-    if key == "int" || key == "explicit.stat_328541901" {
+    if matches!(
+        key.as_str(),
+        "int" | "explicit.stat_328541901" | "pseudo.pseudo_total_intelligence"
+    ) {
         return parse_flat_attr_bonuses_from_raw(raw_text).2;
     }
+    let is_spirit = matches!(
+        key.as_str(),
+        "spirit" | "explicit.stat_3981240776" | "equipment.spirit"
+    );
+    let mut header_spirit: Option<f64> = None;
     let mut total = 0.0_f64;
     for line in raw_text.lines() {
-        let t = line.trim();
-        let lo = t.to_ascii_lowercase();
-        if lo.starts_with("requires")
-            || lo.starts_with("rarity:")
-            || lo.starts_with("item ")
-            || lo.contains("minion")
-            || lo.contains("allies")
-            || lo.contains("maximum fire")
+        let Some(clean) = clean_mod_line_for_stat_parse(line) else {
+            continue;
+        };
+        let lo = clean.to_ascii_lowercase();
+        if lo.contains("maximum fire")
             || lo.contains("maximum cold")
             || lo.contains("maximum lightning")
             || lo.contains("maximum chaos")
             || lo.contains("maximum all")
+            || lo.contains("per ")
+            || lo.contains("requirement")
         {
             continue;
         }
-        match key.as_str() {
-            "spirit" | "explicit.stat_3981240776" => {
-                if let Some(caps) = FLAT_SPIRIT_RE.captures(t) {
-                    if let Ok(v) = caps[1].parse::<f64>() {
-                        total += v;
-                    }
-                } else if lo.starts_with("spirit:") {
-                    if let Some(num) = t.split(':').nth(1).and_then(|s| s.split_whitespace().next()) {
-                        if let Ok(v) = num.parse::<f64>() {
-                            total += v;
+        if is_spirit {
+            if lo.starts_with("spirit:") {
+                if let Some(num) = clean
+                    .split(':')
+                    .nth(1)
+                    .and_then(|s| s.split_whitespace().next())
+                {
+                    if let Ok(v) = num.parse::<f64>() {
+                        if v.is_finite() {
+                            header_spirit = Some(v);
                         }
                     }
                 }
+            } else if let Some(caps) = FLAT_SPIRIT_RE.captures(&clean) {
+                if let Ok(v) = caps[1].parse::<f64>() {
+                    if v.is_finite() {
+                        total += v;
+                    }
+                }
             }
-            "fire_res" | "explicit.stat_3372524247" => {
-                if let Some(c) = ELE_ALL_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = ELE_FIRE_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = DUAL_RES_RE.captures(t) {
+            continue;
+        }
+        match key.as_str() {
+            "fire_res"
+            | "explicit.stat_3372524247"
+            | "pseudo.pseudo_total_fire_resistance" => {
+                if let Some(c) = ELE_ALL_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = ELE_FIRE_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = DUAL_RES_RE.captures(&clean) {
                     if c[2].eq_ignore_ascii_case("fire") || c[3].eq_ignore_ascii_case("fire") {
-                        total += c[1].parse::<f64>().unwrap_or(0.0);
+                        total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
                     }
                 }
             }
-            "cold_res" | "explicit.stat_4220027924" => {
-                if let Some(c) = ELE_ALL_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = ELE_COLD_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = DUAL_RES_RE.captures(t) {
+            "cold_res"
+            | "explicit.stat_4220027924"
+            | "pseudo.pseudo_total_cold_resistance" => {
+                if let Some(c) = ELE_ALL_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = ELE_COLD_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = DUAL_RES_RE.captures(&clean) {
                     if c[2].eq_ignore_ascii_case("cold") || c[3].eq_ignore_ascii_case("cold") {
-                        total += c[1].parse::<f64>().unwrap_or(0.0);
+                        total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
                     }
                 }
             }
-            "light_res" | "explicit.stat_1671376347" => {
-                if let Some(c) = ELE_ALL_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = ELE_LIGHT_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = DUAL_RES_RE.captures(t) {
-                    if c[2].eq_ignore_ascii_case("lightning") || c[3].eq_ignore_ascii_case("lightning") {
-                        total += c[1].parse::<f64>().unwrap_or(0.0);
+            "light_res"
+            | "explicit.stat_1671376347"
+            | "pseudo.pseudo_total_lightning_resistance" => {
+                if let Some(c) = ELE_ALL_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = ELE_LIGHT_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = DUAL_RES_RE.captures(&clean) {
+                    if c[2].eq_ignore_ascii_case("lightning")
+                        || c[3].eq_ignore_ascii_case("lightning")
+                    {
+                        total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
                     }
                 }
             }
-            "chaos_res" | "explicit.stat_2923486259" => {
-                if let Some(c) = CHAOS_RES_RE.captures(t) {
-                    total += c[1].parse::<f64>().unwrap_or(0.0);
-                } else if let Some(c) = DUAL_RES_RE.captures(t) {
+            "chaos_res"
+            | "explicit.stat_2923486259"
+            | "pseudo.pseudo_total_chaos_resistance" => {
+                if let Some(c) = CHAOS_RES_RE.captures(&clean) {
+                    total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
+                } else if let Some(c) = DUAL_RES_RE.captures(&clean) {
                     if c[2].eq_ignore_ascii_case("chaos") || c[3].eq_ignore_ascii_case("chaos") {
-                        total += c[1].parse::<f64>().unwrap_or(0.0);
+                        total += c[1].parse::<f64>().ok().filter(|v| v.is_finite()).unwrap_or(0.0);
                     }
                 }
             }
             _ => {}
         }
+    }
+    if is_spirit {
+        return header_spirit.unwrap_or(total);
     }
     total
 }
@@ -243,18 +387,21 @@ fn rank_fix_slots(
     scored.into_iter().map(|x| x.3).collect()
 }
 
-/// Parses total `% increased Movement Speed` (ignoring movement speed penalty lines)
-/// from an item's raw PoE 2 / PoB2 text.
+/// Parses total `% increased Movement Speed` (ignoring movement speed penalty, rune, enemy,
+/// presence, minion, and ally lines) from an item's raw PoE 2 / PoB2 text.
 pub fn parse_boots_move_speed_pct(raw_text: &str) -> f64 {
     let mut total = 0.0_f64;
     for line in raw_text.lines() {
-        let lo = line.to_ascii_lowercase();
-        if lo.contains("penalty") || lo.contains("minion") || lo.contains("allies") {
+        let Some(clean) = clean_mod_line_for_stat_parse(line) else {
+            continue;
+        };
+        let lo = clean.to_ascii_lowercase();
+        if lo.contains("penalty") {
             continue;
         }
-        if let Some(caps) = BOOTS_MS_RE.captures(line) {
+        if let Some(caps) = BOOTS_MS_RE.captures(&clean) {
             if let Ok(v) = caps[1].parse::<f64>() {
-                if v.is_finite() && v > 0.0 {
+                if v.is_finite() {
                     total += v;
                 }
             }
@@ -263,51 +410,54 @@ pub fn parse_boots_move_speed_pct(raw_text: &str) -> f64 {
     total
 }
 
-/// Parses flat `+N` Strength / Dexterity / Intelligence / All Attributes bonuses contributed
+/// Parses flat `+N` / `-N` Strength / Dexterity / Intelligence / All Attributes bonuses contributed
 /// by an equipped slot's raw item text (used as fallback when Lua `slot_free_*` is absent).
 pub fn parse_flat_attr_bonuses_from_raw(raw_text: &str) -> (f64, f64, f64) {
     let mut add_str = 0.0_f64;
     let mut add_dex = 0.0_f64;
     let mut add_int = 0.0_f64;
     for line in raw_text.lines() {
-        let t = line.trim();
-        let lo = t.to_ascii_lowercase();
-        if lo.starts_with("requires")
-            || lo.starts_with("rarity:")
-            || lo.starts_with("item ")
-            || lo.contains("per ")
-            || lo.contains("requirement")
-        {
+        let Some(clean) = clean_mod_line_for_stat_parse(line) else {
+            continue;
+        };
+        let lo = clean.to_ascii_lowercase();
+        if lo.contains("per ") || lo.contains("requirement") {
             continue;
         }
-        if let Some(caps) = FLAT_ALL_ATTR_RE.captures(t) {
+        if let Some(caps) = FLAT_ALL_ATTR_RE.captures(&clean) {
             if let Ok(v) = caps[1].parse::<f64>() {
-                add_str += v;
-                add_dex += v;
-                add_int += v;
+                if v.is_finite() {
+                    add_str += v;
+                    add_dex += v;
+                    add_int += v;
+                }
             }
             continue;
         }
-        if let Some(caps) = FLAT_DUAL_ATTR_RE.captures(t) {
+        if let Some(caps) = FLAT_DUAL_ATTR_RE.captures(&clean) {
             if let Ok(v) = caps[1].parse::<f64>() {
-                for idx in [2, 3] {
-                    match caps[idx].to_ascii_lowercase().as_str() {
-                        "strength" => add_str += v,
-                        "dexterity" => add_dex += v,
-                        "intelligence" => add_int += v,
-                        _ => {}
+                if v.is_finite() {
+                    for idx in [2, 3] {
+                        match caps[idx].to_ascii_lowercase().as_str() {
+                            "strength" => add_str += v,
+                            "dexterity" => add_dex += v,
+                            "intelligence" => add_int += v,
+                            _ => {}
+                        }
                     }
                 }
             }
             continue;
         }
-        if let Some(caps) = FLAT_SINGLE_ATTR_RE.captures(t) {
+        if let Some(caps) = FLAT_SINGLE_ATTR_RE.captures(&clean) {
             if let Ok(v) = caps[1].parse::<f64>() {
-                match caps[2].to_ascii_lowercase().as_str() {
-                    "strength" => add_str += v,
-                    "dexterity" => add_dex += v,
-                    "intelligence" => add_int += v,
-                    _ => {}
+                if v.is_finite() {
+                    match caps[2].to_ascii_lowercase().as_str() {
+                        "strength" => add_str += v,
+                        "dexterity" => add_dex += v,
+                        "intelligence" => add_int += v,
+                        _ => {}
+                    }
                 }
             }
         }
@@ -349,17 +499,27 @@ fn slot_has_attr_requirements(sheet: &PobCharacterSheet, slot: &str) -> bool {
 
 fn slot_is_weapon_for_req_mult(sheet: &PobCharacterSheet, slot: &str) -> bool {
     let lo = slot.trim().to_ascii_lowercase();
-    if lo == "weapon 1" || lo == "weapon 1 swap" {
-        return true;
-    }
-    if lo == "weapon 2" || lo == "weapon 2 swap" {
+    if lo == "weapon 1" || lo == "weapon 1 swap" || lo == "weapon 2" || lo == "weapon 2 swap" {
         if let Some(eq) = sheet.equipped_slots.get(slot) {
-            let t = eq.item_type.as_str();
+            if eq.item_type.eq_ignore_ascii_case("Staff") {
+                return eq.sub_type.eq_ignore_ascii_case("Warstaff");
+            }
             return !matches!(
-                t,
-                "Shield" | "Tower Shield" | "Crest Shield" | "Targe" | "Buckler" | "Focus" | "Quiver"
+                eq.item_type.as_str(),
+                "Wand"
+                    | "Wands"
+                    | "Sceptre"
+                    | "Staves"
+                    | "Shield"
+                    | "Tower Shield"
+                    | "Crest Shield"
+                    | "Targe"
+                    | "Buckler"
+                    | "Focus"
+                    | "Quiver"
             );
         }
+        return false;
     }
     false
 }
@@ -379,6 +539,7 @@ fn slot_is_melee_weapon(sheet: &PobCharacterSheet, slot: &str) -> bool {
                 | "Wand"
                 | "Wands"
                 | "Sceptre"
+                | "Staves"
                 | "Trap"
                 | "Quiver"
                 | "Focus"
@@ -389,17 +550,17 @@ fn slot_is_melee_weapon(sheet: &PobCharacterSheet, slot: &str) -> bool {
                 | "Buckler"
         );
     }
-    // Empty Weapon 1 with `str_satisfies_melee` active: treat as melee weapon slot
-    true
+    false
 }
 
 fn ele_res_target(level: u32, max_cap: i64) -> i64 {
+    let cap = if max_cap > 0 { max_cap } else { 75 };
     if level >= 65 {
-        max_cap.max(75)
+        cap
     } else if level >= 45 {
-        50
+        50_i64.min(cap)
     } else {
-        30
+        30_i64.min(cap)
     }
 }
 
@@ -431,11 +592,16 @@ fn lookup_equipped_raw<'a>(
         return Some(v.as_str());
     }
     let lo = slot.to_ascii_lowercase();
+    let slot_compact: String = lo.chars().filter(|c| !c.is_whitespace()).collect();
     for (k, v) in map {
+        let k_compact: String = k
+            .to_ascii_lowercase()
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
         if k.eq_ignore_ascii_case(slot)
-            || (lo == "body armour" && k.eq_ignore_ascii_case("BodyArmour"))
-            || (lo == "weapon 1" && k.eq_ignore_ascii_case("Weapon"))
-            || (lo == "weapon 2" && k.eq_ignore_ascii_case("Weapon2"))
+            || k_compact == slot_compact
+            || (lo == "weapon 1" && k_compact == "weapon")
         {
             return Some(v.as_str());
         }
@@ -543,9 +709,9 @@ pub fn compute_safe_slot_attr_ceilings_with_raw(
         1.0
     };
 
-    let str_c = (avail_str / mult).floor().clamp(0.0, 9999.0) as u32;
-    let dex_c = (avail_dex / mult).floor().clamp(0.0, 9999.0) as u32;
-    let int_c = (avail_int / mult).floor().clamp(0.0, 9999.0) as u32;
+    let str_c = ((avail_str + 1.0) / mult - 1e-9).floor().clamp(0.0, 9999.0) as u32;
+    let dex_c = ((avail_dex + 1.0) / mult - 1e-9).floor().clamp(0.0, 9999.0) as u32;
+    let int_c = ((avail_int + 1.0) / mult - 1e-9).floor().clamp(0.0, 9999.0) as u32;
 
     let mut note_parts: Vec<String> = Vec::new();
     let (final_str, final_dex, final_int) =
@@ -562,9 +728,9 @@ pub fn compute_safe_slot_attr_ceilings_with_raw(
 
     SlotAttrCeilings {
         lvl_max,
-        str_max: final_str.filter(|&v| v > 0),
-        dex_max: final_dex.filter(|&v| v > 0),
-        int_max: final_int.filter(|&v| v > 0),
+        str_max: final_str,
+        dex_max: final_dex,
+        int_max: final_int,
         note: (!note_parts.is_empty()).then(|| note_parts.join("; ")),
     }
 }
@@ -705,11 +871,9 @@ pub fn diagnose_build_issues_with_gear(
         }
     }
 
-    // 3. Attributes (Str / Dex / Int) — respecting ignore_attr_req, gem_highest_attr, str_satisfies_melee
+    // 3. Attributes (Str / Dex / Int) — trust PoB2's already-filtered output.ReqStr/ReqDex/ReqInt directly
     if !m.ignore_attr_req {
         const ATTR_CAND_SLOTS: &[&str] = &["Ring 1", "Ring 2", "Amulet", "Belt", "Gloves"];
-        let highest_attr = m.str.max(m.dex).max(m.intel);
-        let has_melee_wep = slot_is_melee_weapon(sheet, "Weapon 1");
 
         for (short, name, have, req, stat_id) in [
             ("str", "Strength", m.str, m.req_str, "explicit.stat_4080418644"),
@@ -719,13 +883,7 @@ pub fn diagnose_build_issues_with_gear(
             if req <= 0 {
                 continue;
             }
-            let effective_have = if m.gem_highest_attr {
-                have.max(highest_attr)
-            } else if m.str_satisfies_melee && short != "str" && has_melee_wep {
-                have.max(m.str)
-            } else {
-                have
-            };
+            let effective_have = have;
             if effective_have < req {
                 let deficit = (req - effective_have) as f64;
                 let ranked_slots =
@@ -1222,38 +1380,72 @@ pub fn evaluate_candidate_fixes(
 
     let has_issue = |id: &str| base_diag.issues.iter().any(|i| i.id == id);
 
-    // 1. Elemental Resistances
-    for (id, name, b_res, p_res, cap) in [
-        ("res_fire", "Fire Res", base.fire_res, after.fire_res, base.fire_res_max),
-        ("res_cold", "Cold Res", base.cold_res, after.cold_res, base.cold_res_max),
-        ("res_light", "Light Res", base.light_res, after.light_res, base.light_res_max),
+    // 1. Elemental Resistances (aligned with after.*_res_max and Lua breaks_resist_cap)
+    for (id, name, b_res, p_res, b_max, p_max) in [
+        (
+            "res_fire",
+            "Fire Res",
+            base.fire_res,
+            after.fire_res,
+            base.fire_res_max,
+            after.fire_res_max,
+        ),
+        (
+            "res_cold",
+            "Cold Res",
+            base.cold_res,
+            after.cold_res,
+            base.cold_res_max,
+            after.cold_res_max,
+        ),
+        (
+            "res_light",
+            "Light Res",
+            base.light_res,
+            after.light_res,
+            base.light_res_max,
+            after.light_res_max,
+        ),
     ] {
-        let target = ele_res_target(lvl, cap);
+        let b_cap = if b_max > 0 { b_max } else { 75 };
+        let p_cap = if p_max > 0 { p_max } else { 75 };
+        let eff_cap = b_cap.min(p_cap);
+        let b_target = ele_res_target(lvl, b_cap);
+        let p_target = ele_res_target(lvl, p_cap);
+        let break_target = ele_res_target(lvl, eff_cap);
         let gain = p_res - b_res;
-        if b_res < target {
-            if p_res >= target {
+        if b_res < b_target {
+            if p_res >= p_target {
                 issues_fixed.push(format!("Caps {name}"));
-                fix_bonus += if (target - b_res) >= 15 { 30.0 } else { 18.0 };
+                fix_bonus += if (b_target - b_res) >= 15 { 30.0 } else { 18.0 };
             } else if gain >= 10 {
                 issues_fixed.push(format!("+{gain}% {name}"));
                 fix_bonus += (gain as f64) * 0.6;
             } else if gain <= -10 {
                 issues_broken.push(format!("Drops {name} ({gain}%)"));
             }
-        } else if p_res < target {
-            issues_broken.push(format!("Breaks {name} Cap ({p_res}%/{target}%)"));
+        } else if b_res >= b_cap && p_res < eff_cap {
+            issues_broken.push(format!("Breaks {name} Cap ({p_res}%/{eff_cap}%)"));
+        } else if p_res < break_target {
+            issues_broken.push(format!("Breaks {name} Cap ({p_res}%/{break_target}%)"));
         }
         let _ = id;
     }
-    if delta.breaks_resist_cap
-        && !issues_broken.iter().any(|s| s.contains("Res"))
-    {
-        issues_broken.push("Breaks Resist Cap".to_string());
-    }
 
-    // 2. Chaos Resistance
+    // 2. Chaos Resistance (including non-CI Chaos cap drop aligned with Lua breaks_resist_cap)
     if !base.is_chaos_inoculation && !after.is_chaos_inoculation && base.chaos_res < 100 {
-        let target = chaos_res_target(lvl).unwrap_or(0);
+        let b_chaos_cap = if base.chaos_res_max > 0 {
+            base.chaos_res_max
+        } else {
+            75
+        };
+        let p_chaos_cap = if after.chaos_res_max > 0 {
+            after.chaos_res_max
+        } else {
+            75
+        };
+        let eff_chaos_cap = b_chaos_cap.min(p_chaos_cap);
+        let target = chaos_res_target(lvl).unwrap_or(0).min(p_chaos_cap);
         let gain = after.chaos_res - base.chaos_res;
         if has_issue("res_chaos") {
             if after.chaos_res >= target {
@@ -1266,22 +1458,28 @@ pub fn evaluate_candidate_fixes(
         }
         if base.chaos_res >= 0 && after.chaos_res < 0 {
             issues_broken.push(format!("Negative Chaos Res ({}%)", after.chaos_res));
+        } else if (base.chaos_res >= b_chaos_cap
+            || (delta.breaks_resist_cap && after.chaos_res < base.chaos_res))
+            && after.chaos_res < eff_chaos_cap
+        {
+            issues_broken.push(format!(
+                "Breaks Chaos Res Cap ({}%/{}%)",
+                after.chaos_res, eff_chaos_cap
+            ));
         }
     }
+    if delta.breaks_resist_cap && !issues_broken.iter().any(|s| s.contains("Res")) {
+        issues_broken.push("Breaks Resist Cap".to_string());
+    }
 
-    // 3. Attributes
+    // 3. Attributes — trust PoB2's already-filtered output.ReqStr/ReqDex/ReqInt directly
     if !after.ignore_attr_req {
-        let post_high = after.str.max(after.dex).max(after.intel);
         for (short, name, b_have, b_req, p_have, p_req) in [
             ("str", "Str", base.str, base.req_str, after.str, after.req_str),
             ("dex", "Dex", base.dex, base.req_dex, after.dex, after.req_dex),
             ("int", "Int", base.intel, base.req_int, after.intel, after.req_int),
         ] {
-            let eff_p_have = if after.gem_highest_attr {
-                p_have.max(post_high)
-            } else {
-                p_have
-            };
+            let eff_p_have = p_have;
             let b_head = b_have - b_req;
             let p_head = eff_p_have - p_req;
             if has_issue(&format!("attr_{short}")) {
@@ -1432,4 +1630,433 @@ pub fn evaluate_candidate_fixes(
         status: status.to_string(),
         fix_score,
     }
+}
+
+fn slot_in_excluded(slot: &str, excluded_slots: &[&str]) -> bool {
+    excluded_slots
+        .iter()
+        .any(|ex| ex.trim().eq_ignore_ascii_case(slot.trim()))
+}
+
+fn rank_enabler_slots_excluding(
+    sheet: &PobCharacterSheet,
+    equipped_gear_raw: Option<&BTreeMap<String, String>>,
+    candidates: &[&str],
+    excluded_slots: &[&str],
+    stat_key: &str,
+) -> Vec<String> {
+    let filtered: Vec<&str> = candidates
+        .iter()
+        .copied()
+        .filter(|s| !slot_in_excluded(s, excluded_slots))
+        .collect();
+    if filtered.is_empty() {
+        return Vec::new();
+    }
+    rank_fix_slots(sheet, equipped_gear_raw, &filtered, Some(stat_key))
+}
+
+/// Iterates through `ranked` enabler slots in priority order and returns the FIRST slot
+/// where `req_total = (cur_contrib + needed).ceil().max(1.0)` is strictly achievable within
+/// realistic PoE 2 1.0 single-slot ceilings (`req_total <= slot_ceiling && req_total > cur_contrib`),
+/// alongside up to 2 feasible fallback slots. Returns `None` if no single slot can satisfy `needed`.
+fn pick_feasible_enabler_slot<F>(
+    ranked: &[String],
+    equipped_gear_raw: Option<&BTreeMap<String, String>>,
+    stat_key: &str,
+    needed: f64,
+    ceiling_for_slot: F,
+) -> Option<(String, f64, Vec<String>)>
+where
+    F: Fn(&str) -> f64,
+{
+    let mut chosen: Option<(usize, String, f64)> = None;
+    let mut fallbacks: Vec<String> = Vec::new();
+    for (idx, slot) in ranked.iter().enumerate() {
+        let cur_contrib = lookup_equipped_raw(equipped_gear_raw, slot)
+            .map(|r| parse_slot_stat_contribution(r, stat_key))
+            .unwrap_or(0.0);
+        let slot_ceiling = ceiling_for_slot(slot);
+        let req_total = (cur_contrib + needed).ceil().max(1.0);
+        if req_total <= slot_ceiling && req_total > cur_contrib {
+            if chosen.is_none() {
+                chosen = Some((idx, slot.clone(), req_total));
+            } else if fallbacks.len() < 2 {
+                fallbacks.push(slot.clone());
+            }
+        }
+    }
+    chosen.map(|(_, enabler, search_min)| (enabler, search_min, fallbacks))
+}
+
+/// Zero-API-call 2-Step Unlock planner (v8.8.0):
+/// When an upgrade is blocked ONLY by fixable secondary shortfalls (Elemental/Chaos Resistance,
+/// Str/Dex/Int Attribute deficit, or Spirit deficit) -- NOT Level, Mana sustain blocker, Main Skill
+/// disabled, Offhand unequip, or Unique/Augment limit -- computes the exact best feasible enabler
+/// slot (excluding `excluded_slots`, avoiding Unique slots, and preferring slots with the lowest
+/// current stat contribution) and exact `search_min = (current_enabler_slot_stat + shortfall).ceil()`.
+#[allow(clippy::too_many_arguments)]
+pub fn compute_unlock_steps_for_candidate(
+    base_sheet: &PobCharacterSheet,
+    equipped_gear_raw: Option<&BTreeMap<String, String>>,
+    excluded_slots: &[&str],
+    delta: &PobSlotDelta,
+    after: &PobOutputMetrics,
+    fit_ok: bool,
+    require_upside: bool,
+) -> Vec<UnlockStep> {
+    // Never propose a 2-step gear unlock when an unfixable hard blocker exists
+    if delta.disables_main_skill
+        || delta.unequips_offhand
+        || delta.has_level_blocker
+        || delta.has_mana_blocker
+    {
+        return Vec::new();
+    }
+    for w in &delta.warnings {
+        let lo = w.to_ascii_lowercase();
+        if lo.contains("limited to ")
+            || lo.contains("augment limit")
+            || lo.contains("cannot survive")
+            || lo.contains("requires level")
+        {
+            return Vec::new();
+        }
+    }
+
+    if require_upside {
+        let has_upside = delta.clear_dps_pct >= 2.0
+            || delta.boss_dps_pct.unwrap_or(0.0) >= 3.0
+            || delta.ehp_pct >= 5.0
+            || delta.worst_max_hit_pct >= 5.0
+            || delta.move_speed_delta_pct >= 10.0;
+        if !has_upside {
+            return Vec::new();
+        }
+    }
+
+    let base = &base_sheet.metrics;
+    let lvl = base_sheet.level;
+    let mut steps: Vec<(u8, f64, UnlockStep)> = Vec::new();
+
+    // 1. Attribute deficits (Str / Dex / Int) -- trust PoB2's already-filtered after.req_* directly
+    if !after.ignore_attr_req {
+        const ATTR_CAND_SLOTS: &[&str] = &["Ring 1", "Ring 2", "Amulet", "Belt", "Gloves"];
+        let mut warn_short: BTreeMap<&str, f64> = BTreeMap::new();
+        for w in &delta.warnings {
+            for cap in WARN_ATTR_SHORT_RE.captures_iter(w) {
+                if let Ok(val) = cap[1].parse::<f64>() {
+                    let key = match cap[2].to_ascii_lowercase().as_str() {
+                        "str" => "str",
+                        "dex" => "dex",
+                        "int" => "int",
+                        _ => continue,
+                    };
+                    let entry = warn_short.entry(key).or_insert(0.0);
+                    if val > *entry {
+                        *entry = val;
+                    }
+                }
+            }
+        }
+        for (short, name, stat_id, p_have, p_req) in [
+            (
+                "str",
+                "Strength",
+                "pseudo.pseudo_total_strength",
+                after.str,
+                after.req_str,
+            ),
+            (
+                "dex",
+                "Dexterity",
+                "pseudo.pseudo_total_dexterity",
+                after.dex,
+                after.req_dex,
+            ),
+            (
+                "int",
+                "Intelligence",
+                "pseudo.pseudo_total_intelligence",
+                after.intel,
+                after.req_int,
+            ),
+        ] {
+            let metric_def = if p_req > 0 && p_have < p_req {
+                (p_req - p_have) as f64
+            } else {
+                0.0
+            };
+            let w_def = *warn_short.get(short).unwrap_or(&0.0);
+            let needed = metric_def.max(w_def);
+            if needed > 0.0 {
+                let ranked = rank_enabler_slots_excluding(
+                    base_sheet,
+                    equipped_gear_raw,
+                    ATTR_CAND_SLOTS,
+                    excluded_slots,
+                    short,
+                );
+                if let Some((enabler, search_min, fallback)) = pick_feasible_enabler_slot(
+                    &ranked,
+                    equipped_gear_raw,
+                    short,
+                    needed,
+                    |_| 45.0,
+                ) {
+                    let label = format!("+{:.0} {}", needed.ceil(), name);
+                    let summary = format!("Shop {enabler} ({label}) to satisfy {name} requirement");
+                    steps.push((
+                        0,
+                        needed,
+                        UnlockStep {
+                            issue_id: format!("attr_{short}"),
+                            label,
+                            needed_amount: needed.ceil(),
+                            enabler_slot: enabler,
+                            fallback_slots: fallback,
+                            stat_id: stat_id.to_string(),
+                            stat_label: format!("+{name}"),
+                            raw_term: short.to_string(),
+                            search_min,
+                            goal_mode: "auto_fix".to_string(),
+                            summary,
+                        },
+                    ));
+                }
+            }
+        }
+    }
+
+    // 2. Spirit strict unreserved shortfall
+    if after.spirit_unreserved_strict < 0
+        && (base.spirit_unreserved_strict >= 0
+            || after.spirit_unreserved_strict < base.spirit_unreserved_strict
+            || delta.has_spirit_blocker)
+    {
+        let needed = (-after.spirit_unreserved_strict) as f64;
+        let mut spirit_cands: Vec<&str> = vec!["Amulet", "Body Armour"];
+        let wep2 = base_sheet.equipped_slots.get("Weapon 2");
+        let has_sceptre_off = wep2
+            .map(|s| s.item_type.eq_ignore_ascii_case("Sceptre"))
+            .unwrap_or(false);
+        let empty_caster_off = wep2.is_none()
+            && !base_sheet.weapon_2_locked
+            && matches!(base_sheet.class_name.as_str(), "Witch" | "Sorceress" | "Druid");
+        let has_sceptre_main = base_sheet
+            .equipped_slots
+            .get("Weapon 1")
+            .map(|s| s.item_type.eq_ignore_ascii_case("Sceptre"))
+            .unwrap_or(false);
+        if has_sceptre_off || empty_caster_off {
+            spirit_cands.push("Weapon 2");
+        } else if has_sceptre_main {
+            spirit_cands.push("Weapon 1");
+        }
+        let ranked = rank_enabler_slots_excluding(
+            base_sheet,
+            equipped_gear_raw,
+            &spirit_cands,
+            excluded_slots,
+            "spirit",
+        );
+        let is_sceptre_slot = |slot: &str| slot == "Weapon 1" || slot == "Weapon 2";
+        if let Some((enabler, search_min, fallback)) = pick_feasible_enabler_slot(
+            &ranked,
+            equipped_gear_raw,
+            "spirit",
+            needed,
+            |slot| if is_sceptre_slot(slot) { 220.0 } else { 70.0 },
+        ) {
+            let stat_id = if is_sceptre_slot(&enabler) {
+                "equipment.spirit"
+            } else {
+                "explicit.stat_3981240776"
+            };
+            let label = format!("+{:.0} Spirit", needed.ceil());
+            let summary = format!("Shop {enabler} ({label}) to keep Spirit buffs active");
+            steps.push((
+                0,
+                needed,
+                UnlockStep {
+                    issue_id: "spirit_deficit".to_string(),
+                    label,
+                    needed_amount: needed.ceil(),
+                    enabler_slot: enabler,
+                    fallback_slots: fallback,
+                    stat_id: stat_id.to_string(),
+                    stat_label: "+Spirit".to_string(),
+                    raw_term: "spirit".to_string(),
+                    search_min,
+                    goal_mode: "fix_spirit".to_string(),
+                    summary,
+                },
+            ));
+        }
+    }
+
+    // 3. Elemental Resistances (Fire / Cold / Lightning)
+    const ELE_CAND_SLOTS: &[&str] = &["Ring 1", "Ring 2", "Belt", "Helmet", "Gloves", "Boots"];
+    for (issue_id, short_name, stat_key, stat_id, raw_term, b_res, p_res, b_max, p_max) in [
+        (
+            "res_fire",
+            "Fire",
+            "fire_res",
+            "pseudo.pseudo_total_fire_resistance",
+            "fire res",
+            base.fire_res,
+            after.fire_res,
+            base.fire_res_max,
+            after.fire_res_max,
+        ),
+        (
+            "res_cold",
+            "Cold",
+            "cold_res",
+            "pseudo.pseudo_total_cold_resistance",
+            "cold res",
+            base.cold_res,
+            after.cold_res,
+            base.cold_res_max,
+            after.cold_res_max,
+        ),
+        (
+            "res_light",
+            "Lightning",
+            "light_res",
+            "pseudo.pseudo_total_lightning_resistance",
+            "lightning res",
+            base.light_res,
+            after.light_res,
+            base.light_res_max,
+            after.light_res_max,
+        ),
+    ] {
+        let b_cap = if b_max > 0 { b_max } else { 75 };
+        let p_cap = if p_max > 0 { p_max } else { 75 };
+        let eff_cap = b_cap.min(p_cap);
+        let b_target = ele_res_target(lvl, b_cap);
+        let eff_target = ele_res_target(lvl, eff_cap);
+        let cap_broken = b_res >= b_cap && p_res < eff_cap;
+        let goal_target = if cap_broken { eff_cap } else { eff_target };
+        let triggers = cap_broken
+            || (p_res < eff_target
+                && (b_res >= b_target
+                    || p_res <= b_res - 5
+                    || (delta.breaks_resist_cap && p_res < b_res)));
+        if triggers && p_res < goal_target {
+            let needed = (goal_target - p_res) as f64;
+            let ranked = rank_enabler_slots_excluding(
+                base_sheet,
+                equipped_gear_raw,
+                ELE_CAND_SLOTS,
+                excluded_slots,
+                stat_key,
+            );
+            if let Some((enabler, search_min, fallback)) = pick_feasible_enabler_slot(
+                &ranked,
+                equipped_gear_raw,
+                stat_key,
+                needed,
+                |_| 65.0,
+            ) {
+                let label = format!("+{:.0}% {} Res", needed.ceil(), short_name);
+                let summary = format!("Shop {enabler} ({label}) to re-cap {short_name} Resistance");
+                steps.push((
+                    1,
+                    needed,
+                    UnlockStep {
+                        issue_id: issue_id.to_string(),
+                        label,
+                        needed_amount: needed.ceil(),
+                        enabler_slot: enabler,
+                        fallback_slots: fallback,
+                        stat_id: stat_id.to_string(),
+                        stat_label: format!("{short_name} Res"),
+                        raw_term: raw_term.to_string(),
+                        search_min,
+                        goal_mode: "cap_resists".to_string(),
+                        summary,
+                    },
+                ));
+            }
+        }
+    }
+
+    // 4. Chaos Resistance cap drop or dropping negative on non-CI builds
+    if !base.is_chaos_inoculation && !after.is_chaos_inoculation && base.chaos_res < 100 {
+        let b_chaos_cap = if base.chaos_res_max > 0 {
+            base.chaos_res_max
+        } else {
+            75
+        };
+        let p_chaos_cap = if after.chaos_res_max > 0 {
+            after.chaos_res_max
+        } else {
+            75
+        };
+        let eff_chaos_cap = b_chaos_cap.min(p_chaos_cap);
+        let chaos_cap_broken = (base.chaos_res >= b_chaos_cap
+            || (delta.breaks_resist_cap && after.chaos_res < base.chaos_res))
+            && after.chaos_res < eff_chaos_cap;
+        let chaos_neg_broken = base.chaos_res >= 0 && after.chaos_res < 0;
+        if chaos_cap_broken || chaos_neg_broken {
+            const CHAOS_CAND_SLOTS: &[&str] = &["Ring 1", "Ring 2", "Belt", "Helmet", "Boots"];
+            let needed = if chaos_cap_broken {
+                (eff_chaos_cap - after.chaos_res) as f64
+            } else {
+                (-after.chaos_res) as f64
+            };
+            let ranked = rank_enabler_slots_excluding(
+                base_sheet,
+                equipped_gear_raw,
+                CHAOS_CAND_SLOTS,
+                excluded_slots,
+                "chaos_res",
+            );
+            if let Some((enabler, search_min, fallback)) = pick_feasible_enabler_slot(
+                &ranked,
+                equipped_gear_raw,
+                "chaos_res",
+                needed,
+                |_| 42.0,
+            ) {
+                let label = format!("+{:.0}% Chaos Res", needed.ceil());
+                let summary = if chaos_cap_broken {
+                    format!("Shop {enabler} ({label}) to re-cap Chaos Resistance")
+                } else {
+                    format!("Shop {enabler} ({label}) to keep Chaos Res non-negative")
+                };
+                steps.push((
+                    2,
+                    needed,
+                    UnlockStep {
+                        issue_id: "res_chaos".to_string(),
+                        label,
+                        needed_amount: needed.ceil(),
+                        enabler_slot: enabler,
+                        fallback_slots: fallback,
+                        stat_id: "pseudo.pseudo_total_chaos_resistance".to_string(),
+                        stat_label: "Chaos Res".to_string(),
+                        raw_term: "chaos res".to_string(),
+                        search_min,
+                        goal_mode: "cap_resists".to_string(),
+                        summary,
+                    },
+                ));
+            }
+        }
+    }
+
+    // If fit_ok is true AND no resist cap break / shortfall was found, nothing to unlock
+    if fit_ok && steps.is_empty() {
+        return Vec::new();
+    }
+
+    steps.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal))
+            .then_with(|| a.2.issue_id.cmp(&b.2.issue_id))
+    });
+    steps.into_iter().take(3).map(|x| x.2).collect()
 }

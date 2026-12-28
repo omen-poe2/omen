@@ -1326,6 +1326,48 @@
     return false;
   }
 
+  function countEffectiveMainPassives(nodeSet, wsMap = null, mainNodes = null, startKeys = null) {
+    const allocSet = toStringSet(nodeSet);
+    const startSet = toStringSet(startKeys);
+    const ws = (wsMap && typeof wsMap === "object") ? wsMap : {};
+    let mainCount = 0;
+    let ws1 = 0;
+    let ws2 = 0;
+    let ws3 = 0;
+    const seen = new Set();
+    if (Array.isArray(mainNodes)) {
+      for (const n of mainNodes) {
+        if (!n || n.key == null) continue;
+        if (n.kind === "classStart" || n.kind === "ascStart" || n.asc || n.isFreeAllocate) continue;
+        const nk = String(n.key);
+        if (seen.has(nk) || startSet.has(nk) || !allocSet.has(nk)) continue;
+        seen.add(nk);
+        const setId = Number(ws[nk] || 0);
+        if (setId === 1) ws1++;
+        else if (setId === 2) ws2++;
+        else if (setId === 3) ws3++;
+        else mainCount++;
+      }
+    } else {
+      for (const nk of allocSet) {
+        if (seen.has(nk) || startSet.has(nk)) continue;
+        seen.add(nk);
+        const setId = Number(ws[nk] || 0);
+        if (setId === 1) ws1++;
+        else if (setId === 2) ws2++;
+        else if (setId === 3) ws3++;
+        else mainCount++;
+      }
+    }
+    return {
+      effective: mainCount + Math.max(ws1, ws2, ws3),
+      mainCount,
+      ws1,
+      ws2,
+      ws3
+    };
+  }
+
   function tallyNodesStats(nodeList, getStatsFn = null) {
     const t = {
       attackSpeed: 0, castSpeed: 0, skillSpeed: 0, reloadSpeed: 0, crossbowDmg: 0,
@@ -1348,8 +1390,8 @@
         if ((m = s.match(/(\d+)%\s+increased Skill Speed/i))) t.skillSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased Crossbow Reload speed/i))) t.reloadSpeed += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased (?:Damage with Crossbows|Projectile Damage|Elemental Damage with Attacks|Attack Damage|Physical Damage)/i))) t.crossbowDmg += Number(m[1]);
-        if ((m = s.match(/(\d+)%\s+increased (?:Spell|Elemental|Lightning|Cold|Fire|Chaos|Minion) Damage/i))) t.spellDmg += Number(m[1]);
-        if ((m = s.match(/(\d+)%\s+increased Damage\b/i))) t.genericDmg += Number(m[1]);
+        else if ((m = s.match(/(\d+)%\s+increased (?:Spell|Elemental|Lightning|Cold|Fire|Chaos|Minion) Damage/i))) t.spellDmg += Number(m[1]);
+        else if ((m = s.match(/(\d+)%\s+increased Damage\b/i))) t.genericDmg += Number(m[1]);
         if ((m = s.match(/(\d+)%\s+increased (?:Critical Hit Chance|Spell Critical Hit Chance)/i))) t.critChance += Number(m[1]);
         if ((m = s.match(/\+?(\d+)%\s+to Critical Damage Bonus/i))) t.critBonus += Number(m[1]);
         if ((m = s.match(/Penetrates (\d+)%.*Resistance/i))) t.elePen += Number(m[1]);
@@ -1397,6 +1439,7 @@
     pickAttrOverrideForNode,
     hasWeaponSet3Passives,
     hasAnyWeaponSetPassives,
+    countEffectiveMainPassives,
     tallyNodesStats
   };
 

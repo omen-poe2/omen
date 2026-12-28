@@ -105,9 +105,9 @@
     const it = String(
       (parsedItem && (parsedItem.itemType || parsedItem.itemClass || parsedItem.baseName || parsedItem.base)) || ""
     );
-    // Never treat Shields, Bucklers, Targes, Foci, Quivers, or Sceptres as DPS weapons (matches compare.lua)
-    if (/\b(?:shields?|bucklers?|targes?|focus(?:es)?|foci|quivers?|sceptres?)\b/i.test(it)) return false;
-    if (/^Weapon\s*2\b/i.test(sl) && !/\b(?:wands?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|talismans?)\b/i.test(it)) {
+    // Never treat Shields, Bucklers, Targes, Foci, or Sceptres as DPS weapons (matches compare.lua:2041; Quivers ARE offensive DPS offhands)
+    if (/\b(?:shields?|bucklers?|targes?|focus(?:es)?|foci|sceptres?)\b/i.test(it)) return false;
+    if (/^Weapon\s*2\b/i.test(sl) && !/\b(?:quivers?|wands?|maces?|swords?|axes?|daggers?|claws?|spears?|flails?|talismans?)\b/i.test(it)) {
       return false;
     }
     return true;
@@ -133,8 +133,8 @@
     const ehpGain = fin(d.ehpPct, 0) - fin(rawDelta.ehpPct, 0);
     return Boolean(
       /UPGRADE/i.test(d.verdict || "") &&
-      fin(d.compositeScore, 0) >= 0 &&
-      (!fairIsDpsWeapon || effectiveDpsDelta(d) >= 0) && (
+      fin(d.compositeScore, 0) >= -3.0 &&
+      (!fairIsDpsWeapon || effectiveDpsDelta(d) >= -1.5) && (
         !/UPGRADE/i.test(rawDelta.verdict || "") ||
         clearGain >= 5 ||
         bossGain >= 5 ||
@@ -522,6 +522,151 @@
     return (Number.isFinite(n) && n >= 1) ? Math.min(999999, Math.floor(n)) : 1;
   }
 
+  const CART_SLOT_CANON_MAP = {
+    "weapon 1": "Weapon 1",
+    "weapon 2": "Weapon 2",
+    "weapon 1 swap": "Weapon 1 Swap",
+    "weapon 2 swap": "Weapon 2 Swap",
+    "helmet": "Helmet",
+    "body armour": "Body Armour",
+    "gloves": "Gloves",
+    "boots": "Boots",
+    "amulet": "Amulet",
+    "belt": "Belt",
+    "ring 1": "Ring 1",
+    "ring 2": "Ring 2",
+    "ring 3": "Ring 3",
+    "flask 1": "Flask 1",
+    "flask 2": "Flask 2",
+    "charm 1": "Charm 1",
+    "charm 2": "Charm 2",
+    "charm 3": "Charm 3",
+    "charm 4": "Charm 4",
+    "charm 5": "Charm 5",
+    "charm 6": "Charm 6",
+    "arm 1": "Arm 1",
+    "arm 2": "Arm 2",
+    "leg 1": "Leg 1",
+    "leg 2": "Leg 2"
+  };
+
+  function normalizeCartSlotKey(slotName) {
+    const trimmed = String(slotName || "").trim();
+    if (!trimmed) return "";
+    const low = normalizePobSlotKeyForMatch(trimmed);
+    if (CART_SLOT_CANON_MAP[low]) return CART_SLOT_CANON_MAP[low];
+    const jm = trimmed.match(/^jewel(?:\s+(\d+))?$/i);
+    if (jm) return jm[1] ? `Jewel ${jm[1]}` : "Jewel";
+    return trimmed;
+  }
+
+  function upsertVirtualCartItem(cart, entry, maxSlots = 12) {
+    const list = Array.isArray(cart) ? cart.filter(Boolean) : [];
+    if (!entry || typeof entry !== "object") return list.slice();
+    const slotName = normalizeCartSlotKey(entry.slotName || entry.slot || "");
+    const rawText = String(entry.rawText || entry.itemRaw || entry.raw || "").trim();
+    if (!slotName || !rawText) return list.slice();
+    const cap = Math.max(1, Math.min(12, Math.floor(fin(maxSlots, 12))));
+    const normSlotLow = slotName.toLowerCase();
+    const nextItem = {
+      id: String(entry.id || `${slotName}:${rawText.slice(0, 48)}`),
+      slotName,
+      itemName: String(entry.itemName || entry.name || entry.displayName || slotName).trim() || slotName,
+      baseName: String(entry.baseName || entry.base || "").trim(),
+      rarity: String(entry.rarity || "Rare").trim(),
+      rawText,
+      priceDisplay: String(entry.priceDisplay || "").trim(),
+      priceEx: (entry.priceEx != null && Number.isFinite(Number(entry.priceEx)) && Number(entry.priceEx) > 0) ? Number(entry.priceEx) : null,
+      priceDiv: (entry.priceDiv != null && Number.isFinite(Number(entry.priceDiv)) && Number(entry.priceDiv) > 0) ? Number(entry.priceDiv) : null,
+      directTradeUrl: (entry.directTradeUrl && /^https:\/\//i.test(String(entry.directTradeUrl).trim())) ? String(entry.directTradeUrl).trim() : "",
+      tradeUrl: (entry.tradeUrl && /^https:\/\//i.test(String(entry.tradeUrl).trim())) ? String(entry.tradeUrl).trim() : "",
+      iconUrl: String(entry.iconUrl || "").trim(),
+      source: String(entry.source || "shopper").trim()
+    };
+    const existingIdx = list.findIndex(it => normalizeCartSlotKey(it && it.slotName).toLowerCase() === normSlotLow);
+    const out = list.slice();
+    if (existingIdx >= 0) {
+      out[existingIdx] = nextItem;
+      return out;
+    }
+    if (out.length >= cap) return out;
+    out.push(nextItem);
+    return out;
+  }
+
+  function removeVirtualCartItem(cart, slotName) {
+    const list = Array.isArray(cart) ? cart.filter(Boolean) : [];
+    const target = normalizeCartSlotKey(slotName).toLowerCase();
+    if (!target) return list.slice();
+    return list.filter(it => normalizeCartSlotKey(it && it.slotName).toLowerCase() !== target);
+  }
+
+  function summarizeVirtualCartCost(items, divRate = 300) {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    const rate = (Number.isFinite(Number(divRate)) && Number(divRate) > 1) ? Number(divRate) : 300;
+    let totalEx = 0;
+    let pricedCount = 0;
+    let unpricedCount = 0;
+    for (const it of list) {
+      const ex = Number(it.priceEx);
+      const dv = Number(it.priceDiv);
+      if (Number.isFinite(ex) && ex > 0) {
+        totalEx += ex;
+        pricedCount++;
+      } else if (Number.isFinite(dv) && dv > 0) {
+        totalEx += dv * rate;
+        pricedCount++;
+      } else {
+        unpricedCount++;
+      }
+    }
+    const roundedEx = Math.round(totalEx * 100) / 100;
+    const totalDiv = Math.round((totalEx / rate) * 100) / 100;
+    let display = "";
+    if (pricedCount > 0) {
+      if (totalDiv >= 1) {
+        const divStr = totalDiv >= 10 ? String(Math.round(totalDiv)) : String(Number(totalDiv.toFixed(1)));
+        display = `~${divStr} Div (${Math.round(roundedEx)} ex)`;
+      } else {
+        const exStr = roundedEx >= 10 ? String(Math.round(roundedEx)) : String(Number(roundedEx.toFixed(1)));
+        display = `${exStr} ex`;
+      }
+      if (unpricedCount > 0) {
+        display += ` + ${unpricedCount} unpriced`;
+      }
+    }
+    return {
+      totalEx: roundedEx,
+      totalDiv,
+      display,
+      pricedCount,
+      unpricedCount
+    };
+  }
+
+  function buildUnlockWantedMod(step) {
+    if (!step || typeof step !== "object") return null;
+    const rawStatId = String(step.statId || "").trim();
+    const isEquipSpirit = rawStatId.toLowerCase() === "equipment.spirit";
+    const statId = isEquipSpirit ? "equipment.spirit" : rawStatId;
+    if (!statId) return null;
+    const minRaw = step.searchMin != null
+      ? Number(step.searchMin)
+      : (step.minSpirit != null ? Number(step.minSpirit) : Number(step.neededAmount));
+    const min = (Number.isFinite(minRaw) && minRaw > 0) ? Math.ceil(minRaw) : null;
+    const out = {
+      statId,
+      label: String(step.statLabel || step.label || step.rawTerm || (isEquipSpirit ? "Spirit" : statId)).trim(),
+      min,
+      max: null,
+      rawTerm: String(step.rawTerm || (isEquipSpirit ? "spirit" : "")).trim()
+    };
+    if (isEquipSpirit) {
+      out.minSpirit = min;
+    }
+    return out;
+  }
+
   const api = {
     normalizePobSlotKeyForMatch,
     isSelfEquippedSlot,
@@ -545,7 +690,12 @@
     resolveEqFilterMin,
     formatRelativeAge,
     buildQuickListBoTag,
-    parseStackQty
+    parseStackQty,
+    normalizeCartSlotKey,
+    upsertVirtualCartItem,
+    removeVirtualCartItem,
+    summarizeVirtualCartCost,
+    buildUnlockWantedMod
   };
 
   if (typeof window !== "undefined") {

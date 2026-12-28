@@ -583,8 +583,11 @@ pub fn compute_market_valuation(
     listings: &[LiveTradeListing],
     div_ex: f64,
 ) -> MarketValuationSummary {
-    let eff_div = if div_ex > 1.0 { div_ex } else { 300.0 };
-    let instant_count = listings.iter().filter(|l| l.instant_buyout).count();
+    let eff_div = if div_ex.is_finite() && div_ex > 1.0 {
+        div_ex
+    } else {
+        300.0
+    };
 
     // 1. Deduplicate by unique seller account_name (keeping cheapest listing per seller;
     //    on exact price tie, prefer instant_buyout so real buyouts are never misclassified as whisper outliers).
@@ -620,12 +623,13 @@ pub fn compute_market_valuation(
     let mut deduped: Vec<(f64, bool)> = by_seller.into_values().collect();
     deduped.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
     let unique_sellers = deduped.len();
+    let instant_count = deduped.iter().filter(|(_, is_inst)| *is_inst).count();
 
     if deduped.is_empty() {
         return MarketValuationSummary {
             min_price_display: listings.first().map(|l| l.display.clone()),
             unique_sellers: 0,
-            instant_count,
+            instant_count: 0,
             confidence: Some("low".to_string()),
             ..Default::default()
         };
@@ -634,30 +638,45 @@ pub fn compute_market_valuation(
     let all_ex: Vec<f64> = deduped.iter().map(|(v, _)| *v).collect();
     let mut price_fixer_warning: Option<String> = None;
 
-    // 2. Filter IQR / extreme low whisper-only outliers when >= 4 unique sellers exist
+    // 2. Filter IQR / extreme low whisper-only outliers (n >= 4) and extreme upper troll outliers (n >= 5)
     let clean_ex: Vec<f64> = if deduped.len() >= 4 {
         let raw_med = percentile_sorted(&all_ex, 0.50);
         let raw_q1 = percentile_sorted(&all_ex, 0.25);
         let raw_q3 = percentile_sorted(&all_ex, 0.75);
         let iqr = (raw_q3 - raw_q1).max(0.0);
         let lower_fence = raw_q1 - 1.5 * iqr;
+        let upper_fence = raw_q3 + 3.0 * iqr;
+        let check_upper = deduped.len() >= 5;
 
+        let mut low_whisper_excluded = false;
         let kept: Vec<f64> = deduped
             .iter()
             .filter(|&&(ex, is_instant)| {
+                if check_upper {
+                    let is_extreme_high = (iqr > 0.0 && ex > upper_fence)
+                        || (iqr == 0.0 && raw_med > 0.0 && ex > raw_med * 4.0);
+                    if is_extreme_high {
+                        return false;
+                    }
+                }
                 if is_instant {
                     return true;
                 }
                 let is_extreme_low = ex < 0.35 * raw_med
                     || (iqr > 0.0 && ex < lower_fence && ex < 0.55 * raw_med);
+                if is_extreme_low {
+                    low_whisper_excluded = true;
+                }
                 !is_extreme_low
             })
             .map(|(v, _)| *v)
             .collect();
 
         if kept.len() >= 2 && kept.len() < deduped.len() {
-            price_fixer_warning =
-                Some("Low whisper outlier(s) excluded from estimate".to_string());
+            if low_whisper_excluded {
+                price_fixer_warning =
+                    Some("Low whisper outlier(s) excluded from estimate".to_string());
+            }
             kept
         } else {
             all_ex
@@ -666,27 +685,34 @@ pub fn compute_market_valuation(
         all_ex
     };
 
-    let round1 = |v: f64| (v * 10.0).round() / 10.0;
+    let round_ex = |v: f64| {
+        if v < 1.0 {
+            (v * 1000.0).round() / 1000.0
+        } else {
+            (v * 10.0).round() / 10.0
+        }
+    };
     let min_v = clean_ex[0];
     let fast_v = percentile_sorted(&clean_ex, 0.25);
     let fair_v = percentile_sorted(&clean_ex, 0.50);
     let high_v = percentile_sorted(&clean_ex, 0.75);
 
+    let clean_n = clean_ex.len();
     let spread = if fast_v > 0.0 { high_v / fast_v } else { 999.0 };
-    let confidence = if unique_sellers >= 5 && spread <= 2.2 {
+    let confidence = if clean_n >= 5 && spread <= 2.2 {
         "high"
-    } else if unique_sellers >= 3 {
+    } else if clean_n >= 3 {
         "medium"
     } else {
         "low"
     };
 
     MarketValuationSummary {
-        min_ex: Some(round1(min_v)),
-        median_ex: Some(round1(fair_v)),
-        fast_ex: Some(round1(fast_v)),
-        fair_ex: Some(round1(fair_v)),
-        high_ex: Some(round1(high_v)),
+        min_ex: Some(round_ex(min_v)),
+        median_ex: Some(round_ex(fair_v)),
+        fast_ex: Some(round_ex(fast_v)),
+        fair_ex: Some(round_ex(fair_v)),
+        high_ex: Some(round_ex(high_v)),
         min_price_display: Some(format_exalted_summary(min_v, eff_div)),
         median_price_display: Some(format_exalted_summary(fair_v, eff_div)),
         fast_display: Some(format_exalted_summary(fast_v, eff_div)),
@@ -1160,7 +1186,7 @@ pub async fn fetch_live_trade2_listings(
                 price: amount,
                 display: format_currency_short(amount, &currency),
                 currency,
-                exalted_equiv: ex_eq.map(|v| (v * 10.0).round() / 10.0),
+                exalted_equiv: ex_eq,
                 age_label: format_age_label(&indexed_at),
                 indexed_at,
                 seller,
@@ -1179,12 +1205,21 @@ pub async fn fetch_live_trade2_listings(
         }
     }
 
-    let div_ex = if prices.divine_price > 1.0 {
+    let div_ex = if prices.divine_price.is_finite() && prices.divine_price > 1.0 {
         prices.divine_price
     } else {
         300.0
     };
     let val = compute_market_valuation(&listings, div_ex);
+    for l in &mut listings {
+        l.exalted_equiv = l.exalted_equiv.map(|v| {
+            if v < 1.0 {
+                (v * 1000.0).round() / 1000.0
+            } else {
+                (v * 10.0).round() / 10.0
+            }
+        });
+    }
 
     let result = LiveTradeListingsResult {
         ok: true,

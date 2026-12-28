@@ -2,6 +2,7 @@ mod calc;
 mod craft;
 mod gear_skills;
 mod imports;
+mod lens;
 mod state_hud;
 mod temple;
 #[cfg(test)]
@@ -106,6 +107,7 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/calc/sync", post(calc::api_calc_sync))
         .route("/api/calc/config", post(calc::api_calc_config))
         .route("/api/calc/compare", post(calc::api_calc_compare))
+        .route("/api/calc/compare-cart", post(calc::api_calc_compare_cart))
         .route("/api/calc/craft-analysis", post(calc::api_calc_craft_analysis))
         .route("/api/calc/craft-preview", post(calc::api_calc_craft_preview))
         .route("/api/calc/buy-vs-craft", post(calc::api_calc_buy_vs_craft))
@@ -161,6 +163,15 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/leagues", get(trade::api_leagues_get))
         .route("/api/price", get(trade::api_price))
         .route("/api/economy/rates", get(trade::api_economy_rates))
+        .route("/api/economy/cheatsheet", get(trade::api_economy_cheatsheet))
+        .route("/api/lens/status", get(lens::api_lens_status))
+        .route("/api/lens/sync-templates", post(lens::api_lens_sync_templates))
+        .route(
+            "/api/lens/scan",
+            post(lens::api_lens_scan)
+                .layer(axum::extract::DefaultBodyLimit::max(32 * 1024 * 1024)),
+        )
+        .route("/api/lens/log-to-roi", post(lens::api_lens_log_to_roi))
         .route("/api/temple/economy", get(temple::api_temple_economy))
         .route(
             "/api/temple/state",

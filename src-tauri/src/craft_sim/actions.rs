@@ -274,6 +274,7 @@ pub fn catalyst_matches_tags(cat_type: &str, mod_tags: &[String]) -> bool {
             "life" | "flesh" => t == "life",
             "lightning" | "esh" => matches!(t, "lightning" | "lightning_damage" | "lightning_resistance"),
             "mana" | "neural" => t == "mana",
+            "minion" => matches!(t, "minion" | "minion_damage" | "minion_speed" | "minion_resistance"),
             "physical" | "uul-netol" => matches!(t, "physical" | "physical_damage"),
             "resistance" => matches!(t, "resistance" | "elemental_resistance" | "chaos_resistance"),
             "speed" | "skittering" => matches!(t, "speed" | "caster_speed" | "minion_speed"),
@@ -434,6 +435,14 @@ fn pick_one_tier<'a>(
     Some(pick1)
 }
 
+fn pool_rare_caps(pool: &CraftStudioModPool) -> (u32, u32) {
+    if pool.max_prefixes == 0 && pool.max_suffixes == 0 {
+        (3, 3)
+    } else {
+        (pool.max_prefixes, pool.max_suffixes)
+    }
+}
+
 /// Core stateful PoE 2 `1.0.1.1` currency/omen transition kernel.
 /// Used identically by both the interactive Workbench Emulator and the 50,000-trial Rust Simulator!
 pub fn apply_craft_action(
@@ -454,7 +463,8 @@ pub fn apply_craft_action(
     // Generate / Reset actions work even on corrupted/locked items
     if act == "generate_normal" || act == "scour_reset" {
         if let Some(b) = base {
-            item = CraftItemState::from_base(b, item.item_level, pool.max_prefixes.max(1), pool.max_suffixes.max(1));
+            let (mp, ms) = pool_rare_caps(pool);
+            item = CraftItemState::from_base(b, item.item_level, mp, ms);
         } else {
             item.rarity = "NORMAL".to_string();
             item.affixes.clear();
@@ -472,7 +482,8 @@ pub fn apply_craft_action(
 
     if act == "generate_magic" {
         if let Some(b) = base {
-            item = CraftItemState::from_base(b, item.item_level, pool.max_prefixes.max(1), pool.max_suffixes.max(1));
+            let (mp, ms) = pool_rare_caps(pool);
+            item = CraftItemState::from_base(b, item.item_level, mp, ms);
         } else {
             item.affixes.clear();
             item.corrupted = false;
@@ -493,7 +504,8 @@ pub fn apply_craft_action(
 
     if act == "generate_rare" {
         if let Some(b) = base {
-            item = CraftItemState::from_base(b, item.item_level, pool.max_prefixes.max(1), pool.max_suffixes.max(1));
+            let (mp, ms) = pool_rare_caps(pool);
+            item = CraftItemState::from_base(b, item.item_level, mp, ms);
         } else {
             item.affixes.clear();
             item.corrupted = false;
@@ -613,8 +625,11 @@ pub fn apply_craft_action(
             let sinistral = has_omen(omens, "Omen of Sinistral Alchemy");
             let dextral = has_omen(omens, "Omen of Dextral Alchemy");
             let lucky = has_omen(omens, "Medved's Saga");
-            if sinistral { consumed.push("Omen of Sinistral Alchemy".to_string()); }
-            if dextral { consumed.push("Omen of Dextral Alchemy".to_string()); }
+            if sinistral {
+                consumed.push("Omen of Sinistral Alchemy".to_string());
+            } else if dextral {
+                consumed.push("Omen of Dextral Alchemy".to_string());
+            }
             if lucky { consumed.push("Medved's Saga".to_string()); }
             let mut added = 0;
             if sinistral {
@@ -751,6 +766,12 @@ pub fn apply_craft_action(
                 return err_outcome(before, base, "No removable modifiers match the active Chaos Omen.");
             }
 
+            if sin_erasure {
+                consumed.push("Omen of Sinistral Erasure".to_string());
+            } else if dex_erasure {
+                consumed.push("Omen of Dextral Erasure".to_string());
+            }
+
             let rm_idx = if whittle {
                 consumed.push("Omen of Whittling".to_string());
                 let min_lvl = removable
@@ -768,17 +789,20 @@ pub fn apply_craft_action(
                     .collect();
                 lowest[rng.gen_range_usize(lowest.len())]
             } else {
-                if sin_erasure { consumed.push("Omen of Sinistral Erasure".to_string()); }
-                if dex_erasure { consumed.push("Omen of Dextral Erasure".to_string()); }
                 removable[rng.gen_range_usize(removable.len())]
             };
 
             let removed = item.affixes.remove(rm_idx);
+            if !item.affixes.iter().any(|a| a.desecrated || a.unrevealed) {
+                item.desecrated = false;
+                item.pending_unveil = None;
+            }
             if lucky { consumed.push("Uhtred's Saga".to_string()); }
             let cands = collect_eligible_draw_tiers(&item, pool, "normal", min_l, 100, None, false, None, None, None, None);
-            if let Some((g, t)) = pick_one_tier(&cands, rng, lucky) {
-                item.affixes.push(roll_affix_from_tier(g, t, rng, false));
-            }
+            let Some((g, t)) = pick_one_tier(&cands, rng, lucky) else {
+                return err_outcome(before, base, "No eligible replacement modifier for this Chaos Orb / iLvl.");
+            };
+            item.affixes.push(roll_affix_from_tier(g, t, rng, false));
             consumed.push(orb_name.to_string());
             finalize_outcome(before, item, base, consumed, prices, format!("{} replaced '{}'", orb_name, removed.display_text(false)))
         }
@@ -798,9 +822,13 @@ pub fn apply_craft_action(
             } else {
                 1
             };
-            if omen_light { consumed.push("Omen of Light".to_string()); }
-            if sin_annul { consumed.push("Omen of Sinistral Annulment".to_string()); }
-            if dex_annul { consumed.push("Omen of Dextral Annulment".to_string()); }
+            if omen_light {
+                consumed.push("Omen of Light".to_string());
+            } else if sin_annul {
+                consumed.push("Omen of Sinistral Annulment".to_string());
+            } else if dex_annul {
+                consumed.push("Omen of Dextral Annulment".to_string());
+            }
 
             let mut removed_any = 0;
             for _ in 0..count {
@@ -919,6 +947,11 @@ pub fn apply_craft_action(
             let Some(ess) = pool.essences.iter().find(|e| e.essence_name.eq_ignore_ascii_case(ess_name)) else {
                 return err_outcome(before, base, "Select an Essence applicable to this base item.");
             };
+            if item.occupied_groups().contains(&ess.group) && !bypass_limits {
+                return err_outcome(before, base, "Item already has a modifier from this Essence's mod group.");
+            }
+            let ess_is_prefix = ess.kind.eq_ignore_ascii_case("Prefix");
+            let ess_is_suffix = ess.kind.eq_ignore_ascii_case("Suffix");
             let is_perfect_or_corrupt = ess.essence_name.starts_with("Perfect ") || ess.is_corrupted;
             if !is_perfect_or_corrupt {
                 // Lesser / Normal / Greater Essence upgrades Magic -> Rare adding guaranteed mod
@@ -929,6 +962,12 @@ pub fn apply_craft_action(
                 if item.name.is_empty() || item.name == item.base_name {
                     item.name = random_rare_name(rng);
                 }
+                if !bypass_limits
+                    && ((ess_is_prefix && item.open_prefixes() == 0)
+                        || (ess_is_suffix && item.open_suffixes() == 0))
+                {
+                    return err_outcome(before, base, "No open affix slot on the Essence's Prefix/Suffix side.");
+                }
             } else {
                 // Perfect / Corrupted Essence removes 1 random mod on a Rare and adds guaranteed mod
                 if rarity != "RARE" && !bypass_limits {
@@ -936,30 +975,73 @@ pub fn apply_craft_action(
                 }
                 let sin_c = has_omen(omens, "Omen of Sinistral Crystallisation");
                 let dex_c = has_omen(omens, "Omen of Dextral Crystallisation");
-                if sin_c { consumed.push("Omen of Sinistral Crystallisation".to_string()); }
-                if dex_c { consumed.push("Omen of Dextral Crystallisation".to_string()); }
+                let omen_side = if sin_c {
+                    Some("Prefix")
+                } else if dex_c {
+                    Some("Suffix")
+                } else {
+                    None
+                };
+                let side_full = (ess_is_prefix && item.open_prefixes() == 0)
+                    || (ess_is_suffix && item.open_suffixes() == 0);
+                if !bypass_limits && side_full {
+                    if let Some(os) = omen_side {
+                        if (ess_is_prefix && os != "Prefix") || (ess_is_suffix && os != "Suffix") {
+                            return err_outcome(
+                                before,
+                                base,
+                                "Essence affix side is full and incompatible with the active Crystallisation Omen.",
+                            );
+                        }
+                    }
+                }
+                let required_rm_side = if !bypass_limits && side_full {
+                    if ess_is_prefix {
+                        Some("Prefix")
+                    } else if ess_is_suffix {
+                        Some("Suffix")
+                    } else {
+                        omen_side
+                    }
+                } else {
+                    omen_side
+                };
                 let rem: Vec<usize> = item
                     .affixes
                     .iter()
                     .enumerate()
                     .filter(|(_, a)| !a.fractured && !a.bloodmarked)
                     .filter(|(_, a)| {
-                        if sin_c { a.kind.eq_ignore_ascii_case("Prefix") }
-                        else if dex_c { a.kind.eq_ignore_ascii_case("Suffix") }
-                        else { true }
+                        required_rm_side
+                            .map(|rs| a.kind.eq_ignore_ascii_case(rs))
+                            .unwrap_or(true)
                     })
                     .map(|(i, _)| i)
                     .collect();
                 if rem.is_empty() && !bypass_limits {
-                    return err_outcome(before, base, "No removable modifier for Perfect/Corrupted Essence.");
+                    return err_outcome(
+                        before,
+                        base,
+                        if side_full {
+                            "No removable modifier on the Essence's full affix side."
+                        } else {
+                            "No removable modifier for Perfect/Corrupted Essence."
+                        },
+                    );
+                }
+                if sin_c {
+                    consumed.push("Omen of Sinistral Crystallisation".to_string());
+                } else if dex_c {
+                    consumed.push("Omen of Dextral Crystallisation".to_string());
                 }
                 if !rem.is_empty() {
                     let rm_i = rem[rng.gen_range_usize(rem.len())];
                     item.affixes.remove(rm_i);
+                    if !item.affixes.iter().any(|a| a.desecrated || a.unrevealed) {
+                        item.desecrated = false;
+                        item.pending_unveil = None;
+                    }
                 }
-            }
-            if item.occupied_groups().contains(&ess.group) && !bypass_limits {
-                return err_outcome(before, base, "Item already has a modifier from this Essence's mod group.");
             }
             let vals: Vec<f64> = ess.ranges.iter().map(|r| rng.roll_range(r.lo, r.hi)).collect();
             let af = CraftAffix {
@@ -1065,16 +1147,49 @@ pub fn apply_craft_action(
             }
 
             let pool_kind = if lord_tag.is_some() { "desecrated_only" } else { "desecrate_all" };
-            let options = roll_unveil_options(&item, pool, pool_kind, min_l, max_l, force_kind, lord_tag, rng);
+            // Pre-roll a single consistent Prefix or Suffix kind (weighted by open pool weights)
+            // so all 3 unveil choices belong to the same affix side, matching PoE 2 Desecrated Prefix/Suffix mechanics.
+            let chosen_kind: &str = if let Some(fk) = force_kind {
+                fk
+            } else {
+                let all_cands = collect_eligible_draw_tiers(
+                    &item, pool, pool_kind, min_l, max_l, None, false, lord_tag, None, None, None,
+                );
+                let mut w_p = 0.0f64;
+                let mut w_s = 0.0f64;
+                for &(g, _, w) in &all_cands {
+                    if g.kind.eq_ignore_ascii_case("Prefix") {
+                        w_p += w;
+                    } else if g.kind.eq_ignore_ascii_case("Suffix") {
+                        w_s += w;
+                    }
+                }
+                if w_p <= 0.0 && w_s <= 0.0 {
+                    return err_outcome(before, base, "No eligible Desecrated modifiers for this base/Omen combination.");
+                } else if w_p <= 0.0 {
+                    "Suffix"
+                } else if w_s <= 0.0 {
+                    "Prefix"
+                } else if rng.next_f64() * (w_p + w_s) < w_p {
+                    "Prefix"
+                } else {
+                    "Suffix"
+                }
+            };
+            let options = roll_unveil_options(&item, pool, pool_kind, min_l, max_l, Some(chosen_kind), lord_tag, rng);
             if options.is_empty() {
                 return err_outcome(before, base, "No eligible Desecrated modifiers for this base/Omen combination.");
             }
-            let kind = options[0].kind.clone();
+            let kind = chosen_kind.to_string();
             item.desecrated = true;
             item.pending_unveil = Some(CraftPendingUnveil {
                 kind: kind.clone(),
                 rerolled: !has_omen(omens, "Omen of Abyssal Echoes"),
                 options,
+                pool_kind: pool_kind.to_string(),
+                lord_tag: lord_tag.map(|s| s.to_string()),
+                min_level: min_l,
+                max_level: max_l,
             });
             if has_omen(omens, "Omen of Abyssal Echoes") {
                 consumed.push("Omen of Abyssal Echoes".to_string());
@@ -1149,7 +1264,7 @@ pub fn apply_craft_action(
                 format!("Corrupted: +1 Socket (now {})", item.sockets)
             } else if roll < 0.75 {
                 // Reroll 1-3 non-fractured mods
-                let swaps = 1 + rng.gen_range_usize(2);
+                let swaps = 1 + rng.gen_range_usize(3);
                 for _ in 0..swaps {
                     let rem: Vec<usize> = item
                         .affixes
@@ -1426,7 +1541,23 @@ pub fn apply_unveil_choice(
         if pending.rerolled {
             return err_outcome(before, base, "Abyssal Echoes reroll has already been used.");
         }
-        let opts = roll_unveil_options(&item, pool, "desecrate_all", 1, 100, Some(&pending.kind), None, rng);
+        let p_kind = if pending.pool_kind.is_empty() {
+            "desecrate_all"
+        } else {
+            pending.pool_kind.as_str()
+        };
+        let min_l = pending.min_level.max(1);
+        let max_l = if pending.max_level == 0 { 100 } else { pending.max_level };
+        let opts = roll_unveil_options(
+            &item,
+            pool,
+            p_kind,
+            min_l,
+            max_l,
+            Some(&pending.kind),
+            pending.lord_tag.as_deref(),
+            rng,
+        );
         if opts.is_empty() {
             return err_outcome(before, base, "No alternative unveil options available.");
         }
@@ -1434,6 +1565,10 @@ pub fn apply_unveil_choice(
             kind: pending.kind,
             rerolled: true,
             options: opts,
+            pool_kind: p_kind.to_string(),
+            lord_tag: pending.lord_tag,
+            min_level: min_l,
+            max_level: max_l,
         });
         return finalize_outcome(before, item, base, Vec::new(), prices, "Rerolled Desecration unveil options (Abyssal Echoes)".to_string());
     }

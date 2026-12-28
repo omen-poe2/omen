@@ -246,6 +246,7 @@
     waystoneMod: { get: () => waystoneMod },
     economyMod: { get: () => economyMod },
     roiMod: { get: () => roiMod },
+    lensMod: { get: () => lensMod },
     templeMod: { get: () => templeMod },
     // Core utilities & shell actions
     apiFetch: { get: () => apiFetch },
@@ -397,6 +398,7 @@
   const economyMod = window.OmenModules.createToolsEconomy(omenCtx);
   const roiMod = window.OmenModules.createToolsRoi(omenCtx);
   const macrosMod = window.OmenModules.createToolsMacros(omenCtx);
+  const lensMod = window.OmenModules.createToolsLens(omenCtx);
   const templeMod = window.OmenModules.createToolsTemple(omenCtx);
   const stageSwitcherMod = window.OmenModules.stageSwitcher;
   const starterBrowserMod = window.OmenModules.createStarterBrowser(omenCtx);
@@ -2628,22 +2630,33 @@
 
 
   function formatExDivPrice(costEx, costDiv, fallbackDisplay = "") {
-    const divRate = (Number.isFinite(liveDivinePrice) && liveDivinePrice > 0) ? liveDivinePrice : 300;
+    const divRate = (Number.isFinite(liveDivinePrice) && liveDivinePrice > 1) ? liveDivinePrice : 300;
     const exNum = (costEx != null && Number.isFinite(Number(costEx)) && Number(costEx) > 0) ? Number(costEx) : null;
     const divNum = (costDiv != null && Number.isFinite(Number(costDiv)) && Number(costDiv) > 0)
       ? Number(costDiv)
       : (exNum != null && exNum >= divRate ? (exNum / divRate) : null);
-    if (divNum != null && (divNum >= 1 || (exNum != null && exNum >= divRate))) {
+    const effEx = exNum != null ? exNum : (divNum != null ? divNum * divRate : null);
+    if (divNum != null && (divNum >= 1 || (effEx != null && effEx >= divRate))) {
       const divStr = divNum >= 10 ? divNum.toFixed(1).replace(/\.0$/, "") : divNum.toFixed(2).replace(/\.?0+$/, "");
       return {
         short: `${divStr} Div`,
-        full: exNum != null ? `${divStr} Div (${Math.round(exNum).toLocaleString()} Ex)` : `${divStr} Div`,
-        costEx: exNum != null ? exNum : Math.round(divNum * divRate)
+        full: effEx != null ? `${divStr} Div (${Math.round(effEx).toLocaleString()} Ex)` : `${divStr} Div`,
+        costEx: exNum != null ? exNum : Math.round(effEx)
       };
     }
-    if (exNum != null) {
-      const exStr = exNum >= 10 ? `${Math.round(exNum).toLocaleString()} Ex` : `${exNum.toFixed(1).replace(/\.0$/, "")} Ex`;
-      return { short: exStr, full: exStr, costEx: exNum };
+    if (divNum != null && divNum > 0 && divNum < 1) {
+      const divStr = divNum.toFixed(2).replace(/\.?0+$/, "");
+      const exRounded = Math.round(effEx);
+      const exStr = effEx >= 10 ? `${exRounded.toLocaleString()} Ex` : `${effEx.toFixed(1).replace(/\.0$/, "")} Ex`;
+      return {
+        short: exNum != null ? exStr : `${divStr} Div`,
+        full: `${divStr} Div (${exStr})`,
+        costEx: exNum != null ? exNum : exRounded
+      };
+    }
+    if (effEx != null) {
+      const exStr = effEx >= 10 ? `${Math.round(effEx).toLocaleString()} Ex` : `${effEx.toFixed(1).replace(/\.0$/, "")} Ex`;
+      return { short: exStr, full: exStr, costEx: effEx };
     }
     return { short: fallbackDisplay || "", full: fallbackDisplay || "", costEx: null };
   }
@@ -3492,6 +3505,9 @@
         <div class="dim" style="font-size:10.5px;margin-top:5px;line-height:1.45;">
           Register your official public PKCE Client ID with Grinding Gear Games (see <code>${escHtml(guidePath)}</code>). Never spoof third-party IDs such as <code>pob</code>.
         </div>
+        <div class="dim" style="font-size:10px;margin-top:4px;opacity:0.8;">
+          This product isn&#39;t affiliated with or endorsed by Grinding Gear Games in any way.
+        </div>
         <div style="display:flex;gap:6px;margin-top:6px;">
           <input id="oauthClientIdInput" type="text" style="flex:1;padding:4px 7px;font-size:11.5px;font-family:var(--mono);" placeholder="Your registered GGG OAuth client_id…" autocomplete="off" spellcheck="false" />
           <button id="oauthSaveClientIdBtn" type="button" class="btn btn-sm btn-brass">Save</button>
@@ -3776,15 +3792,23 @@
   // --- Tools Slide-Over Drawer ---
   function setToolsDrawerTab(tab) {
     const prevTab = toolsDrawerTab;
-    toolsDrawerTab = tab === "diag" ? "diag" : (tab === "temple" ? "temple" : "utilities");
+    toolsDrawerTab =
+      tab === "diag" ? "diag" :
+      tab === "temple" ? "temple" :
+      tab === "lens" ? "lens" : "utilities";
     const ut = document.getElementById("toolsTabUtilities");
+    const ln = document.getElementById("toolsTabLens");
     const tp = document.getElementById("toolsTabTemple");
     const dg = document.getElementById("toolsTabDiag");
     const dr = document.getElementById("toolsDrawer");
     if (ut) ut.style.display = toolsDrawerTab === "utilities" ? "flex" : "none";
+    if (ln) ln.style.display = toolsDrawerTab === "lens" ? "flex" : "none";
     if (tp) tp.style.display = toolsDrawerTab === "temple" ? "flex" : "none";
     if (dg) dg.style.display = toolsDrawerTab === "diag" ? "flex" : "none";
-    if (dr) dr.classList.toggle("is-temple-wide", toolsDrawerTab === "temple");
+    if (dr) {
+      dr.classList.toggle("is-temple-wide", toolsDrawerTab === "temple");
+      dr.classList.toggle("is-lens-wide", toolsDrawerTab === "lens");
+    }
     const tabsEl = document.getElementById("toolsDrawerTabs");
     if (tabsEl) {
       tabsEl.querySelectorAll("[data-tools-tab]").forEach(b => {
@@ -3795,6 +3819,9 @@
     }
     if (prevTab === "temple" && toolsDrawerTab !== "temple" && templeMod && typeof templeMod.onTabDeactivated === "function") {
       templeMod.onTabDeactivated();
+    }
+    if (prevTab === "lens" && toolsDrawerTab !== "lens" && lensMod && typeof lensMod.onTabDeactivated === "function") {
+      lensMod.onTabDeactivated();
     }
     if (toolsDrawerTab === "diag") {
       renderAppUpdaterCard();
@@ -3807,6 +3834,10 @@
     } else if (toolsDrawerTab === "temple") {
       if (templeMod && typeof templeMod.onTabActivated === "function") {
         templeMod.onTabActivated();
+      }
+    } else if (toolsDrawerTab === "lens") {
+      if (lensMod && typeof lensMod.onTabActivated === "function") {
+        lensMod.onTabActivated();
       }
     } else {
       renderDynamicClassRegex();
@@ -3832,6 +3863,9 @@
     } else {
       if (templeMod && typeof templeMod.onTabDeactivated === "function") {
         templeMod.onTabDeactivated();
+      }
+      if (lensMod && typeof lensMod.onTabDeactivated === "function") {
+        lensMod.onTabDeactivated();
       }
     }
   }
@@ -4079,10 +4113,11 @@
     let dragDepth = 0;
     const hasFiles = (ev) => ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files");
     const isTempleOpen = () => toolsDrawerOpen && toolsDrawerTab === "temple";
+    const isLensOpen = () => toolsDrawerOpen && toolsDrawerTab === "lens";
     window.addEventListener("dragenter", (ev) => {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
-      if (isTempleOpen()) return;
+      if (isTempleOpen() || isLensOpen()) return;
       dragDepth++;
       overlay.style.display = "flex";
     });
@@ -4104,9 +4139,16 @@
       const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
       if (!file) return;
       const nm = file.name || "dropped file";
-      if (isTempleOpen() && ((file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(nm))) {
+      const isImg = (file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(nm);
+      if (isTempleOpen() && isImg) {
         if (templeMod && typeof templeMod.handleImageBlob === "function") {
           templeMod.handleImageBlob(file);
+        }
+        return;
+      }
+      if (isLensOpen() && isImg) {
+        if (lensMod && typeof lensMod.handleImageFile === "function") {
+          lensMod.handleImageFile(file);
         }
         return;
       }

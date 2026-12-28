@@ -2623,3 +2623,701 @@ fn v870_synergy_diagnosis_focus_spirit_leech_anoint_and_slot_ranking() {
     let xbow_mana = xbow_diag.issues.iter().find(|i| i.id == "mana_sustain").expect("xbow mana drain");
     assert_eq!(xbow_mana.suggested_mods[0].stat_id, "explicit.stat_1368271171", "Pure-ele attack must suggest Mana on Kill");
 }
+
+#[test]
+fn v880_two_step_unlock_planner_excludes_target_avoids_uniques_and_ignores_hard_blockers() {
+    use std::collections::BTreeMap;
+
+    let mut base_m = PobOutputMetrics::default();
+    base_m.fire_res = 75;
+    base_m.fire_res_max = 75;
+    base_m.cold_res = 75;
+    base_m.cold_res_max = 75;
+    base_m.light_res = 75;
+    base_m.light_res_max = 75;
+    base_m.chaos_res = 20;
+    base_m.str = 110;
+    base_m.dex = 130;
+    base_m.intel = 80;
+    base_m.req_str = 100;
+    base_m.req_dex = 120;
+    base_m.req_int = 70;
+    base_m.spirit = 120;
+    base_m.spirit_unreserved_strict = 10;
+
+    let mut sheet = make_test_sheet("Ranger", 85, base_m.clone());
+    for (slot, rarity) in [
+        ("Ring 1", "UNIQUE"),
+        ("Ring 2", "RARE"),
+        ("Belt", "RARE"),
+        ("Helmet", "RARE"),
+        ("Gloves", "RARE"),
+        ("Boots", "RARE"),
+        ("Amulet", "RARE"),
+        ("Body Armour", "UNIQUE"),
+    ] {
+        sheet.equipped_slots.insert(
+            slot.into(),
+            PobEquippedSlotSummary {
+                name: format!("Eq {slot}"),
+                rarity: rarity.into(),
+                item_type: slot.into(),
+                ..Default::default()
+            },
+        );
+    }
+    let mut raw = BTreeMap::new();
+    raw.insert("Ring 2".into(), "+12% to Fire Resistance\n+10 to Dexterity".into());
+    raw.insert("Belt".into(), "+35% to Fire Resistance".into());
+    raw.insert("Helmet".into(), "+30% to Fire Resistance".into());
+    raw.insert("Gloves".into(), "+25% to Fire Resistance".into());
+    raw.insert("Boots".into(), "+28% to Fire Resistance".into());
+    raw.insert("Amulet".into(), "+20 to Spirit".into());
+
+    // 1. Fire Res + Dex shortfall on Gloves -> picks Rare Ring 2 (lowest Fire Res + non-Unique), adds current contrib to search_min!
+    let mut after_m = base_m.clone();
+    after_m.fire_res = 55; // -20%
+    after_m.dex = 102; // short 18 Dex vs 120 req
+    let delta = PobSlotDelta {
+        slot_name: "Gloves".into(),
+        clear_dps_pct: 15.0,
+        breaks_resist_cap: true,
+        has_attr_blocker: true,
+        after_metrics: after_m.clone(),
+        ..Default::default()
+    };
+    let steps = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Gloves"],
+        &delta,
+        &after_m,
+        false,
+        true,
+    );
+    assert_eq!(steps.len(), 2, "Expected Dex + Fire Res unlock steps, got: {steps:?}");
+    assert_eq!(steps[0].issue_id, "attr_dex", "Critical attribute blocker must sort before resist");
+    assert_eq!(steps[0].enabler_slot, "Amulet", "Amulet has 0 Dex vs Ring 2's +10 Dex and Unique Ring 1");
+    assert_eq!(steps[0].needed_amount, 18.0);
+    assert_eq!(steps[0].search_min, 18.0);
+
+    assert_eq!(steps[1].issue_id, "res_fire");
+    assert_eq!(steps[1].enabler_slot, "Ring 2", "Ring 2 (+12% Fire) beats Belt (+35%) and Unique Ring 1");
+    assert_eq!(steps[1].needed_amount, 20.0);
+    assert_eq!(steps[1].search_min, 32.0, "search_min must be current Ring 2 Fire Res (12) + shortfall (20) = 32");
+
+    // 2. Multi-slot cart excluding Gloves + Ring 2 -> must NOT suggest Gloves or Ring 2!
+    let cart_steps = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Gloves", "Ring 2"],
+        &delta,
+        &after_m,
+        false,
+        false,
+    );
+    let fire_step = cart_steps.iter().find(|s| s.issue_id == "res_fire").expect("fire step");
+    assert_ne!(fire_step.enabler_slot, "Gloves");
+    assert_ne!(fire_step.enabler_slot, "Ring 2");
+
+    // 3. Unfixable hard blockers (Level / Main Skill disabled / Offhand unequip) MUST return empty!
+    let mut lvl_blocked = delta.clone();
+    lvl_blocked.has_level_blocker = true;
+    assert!(compute_unlock_steps_for_candidate(&sheet, Some(&raw), &["Gloves"], &lvl_blocked, &after_m, false, false).is_empty());
+
+    let mut skill_blocked = delta.clone();
+    skill_blocked.disables_main_skill = true;
+    assert!(compute_unlock_steps_for_candidate(&sheet, Some(&raw), &["Gloves"], &skill_blocked, &after_m, false, false).is_empty());
+
+    let mut off_blocked = delta.clone();
+    off_blocked.unequips_offhand = true;
+    assert!(compute_unlock_steps_for_candidate(&sheet, Some(&raw), &["Gloves"], &off_blocked, &after_m, false, false).is_empty());
+}
+
+#[test]
+fn v881_math_unlock_clamp_sceptre_ctrl_alt_c_and_res_cap_guards() {
+    use std::collections::BTreeMap;
+
+    // 1. Ctrl+Alt+C roll ranges, negative modifiers, rune/enemy/presence/minion/ally exclusions, and Sceptre Spirit no-double-count
+    let fire_raw = "\
++30(25-35)% to Fire Resistance (fractured)
+-10(-15--5)% to all Elemental Resistances
+Enemies in your Presence have -25% to Fire Resistance
+{rune}+12% to Fire Resistance
++15% to Fire Resistance (rune)";
+    assert_eq!(
+        parse_slot_stat_contribution(fire_raw, "fire_res"),
+        20.0,
+        "Ctrl+Alt+C +30 minus -10 all res = 20; enemy/presence and rune lines must be ignored"
+    );
+    assert_eq!(
+        parse_slot_stat_contribution(fire_raw, "pseudo.pseudo_total_fire_resistance"),
+        20.0,
+        "pseudo_total_fire_resistance must map to the same slot contribution"
+    );
+    assert_eq!(
+        parse_slot_stat_contribution("-18% to Fire Resistance", "fire_res"),
+        -18.0,
+        "Negative explicit Fire Resistance must subtract rather than flip positive"
+    );
+
+    let attr_raw = "\
++18(15-20) to Intelligence (implicit)
+-10 to Strength
++12(10-15) to all Attributes (crafted)
+Allies in your Presence have +20 to Strength
+{rune}+10 to Dexterity";
+    let (s, d, i) = parse_flat_attr_bonuses_from_raw(attr_raw);
+    assert_eq!((s, d, i), (2.0, 12.0, 30.0));
+    assert_eq!(
+        parse_slot_stat_contribution(attr_raw, "pseudo.pseudo_total_intelligence"),
+        30.0
+    );
+
+    let boots_raw = "\
+30(25-30)% increased Movement Speed (fractured)
+Minions have 20% increased Movement Speed
+10% increased Movement Speed (rune)";
+    assert_eq!(parse_boots_move_speed_pct(boots_raw), 30.0);
+
+    let sceptre_raw = "\
+Rarity: RARE
+Soul Sceptre
+Spirit: 130 (augmented)
++30 to Spirit
+30% increased Spirit";
+    assert_eq!(
+        parse_slot_stat_contribution(sceptre_raw, "spirit"),
+        130.0,
+        "Spirit: header must be authoritative and must not double-count explicit +30 to Spirit"
+    );
+    assert_eq!(
+        parse_slot_stat_contribution(sceptre_raw, "equipment.spirit"),
+        130.0
+    );
+
+    // 2. Unlock steps: (a) impossible +100 Int returns 0 steps rather than clamping to 35,
+    //    (b) search_min never drops <= cur_contrib (skips capped slots or returns 0 steps),
+    //    (c) feasible Int emits canonical pseudo.pseudo_total_intelligence,
+    //    (d) Sceptre Spirit emits equipment.spirit and intercepts into equipment_filters.spirit,
+    //    (e) has_mana_blocker returns 0 steps.
+    let mut base_m = PobOutputMetrics::default();
+    base_m.fire_res = 75;
+    base_m.fire_res_max = 75;
+    base_m.cold_res = 75;
+    base_m.cold_res_max = 75;
+    base_m.light_res = 75;
+    base_m.light_res_max = 75;
+    base_m.chaos_res = 75;
+    base_m.chaos_res_max = 75;
+    base_m.str = 100;
+    base_m.dex = 100;
+    base_m.intel = 150;
+    base_m.req_str = 80;
+    base_m.req_dex = 80;
+    base_m.req_int = 150;
+    base_m.spirit = 180;
+    base_m.spirit_unreserved_strict = 10;
+
+    let mut sheet = make_test_sheet("Witch", 85, base_m.clone());
+    for (slot, rarity, item_type) in [
+        ("Ring 1", "RARE", "Ring"),
+        ("Ring 2", "RARE", "Ring"),
+        ("Amulet", "RARE", "Amulet"),
+        ("Belt", "RARE", "Belt"),
+        ("Gloves", "RARE", "Gloves"),
+        ("Body Armour", "UNIQUE", "Body Armour"),
+        ("Weapon 2", "RARE", "Sceptre"),
+    ] {
+        sheet.equipped_slots.insert(
+            slot.into(),
+            PobEquippedSlotSummary {
+                name: format!("Eq {slot}"),
+                rarity: rarity.into(),
+                item_type: item_type.into(),
+                ..Default::default()
+            },
+        );
+    }
+
+    let mut raw = BTreeMap::new();
+    raw.insert("Ring 1".into(), "+40 to Intelligence".into());
+    raw.insert("Ring 2".into(), "+40 to Intelligence".into());
+    raw.insert("Amulet".into(), "+40 to Intelligence".into());
+    raw.insert("Belt".into(), "+40 to Intelligence".into());
+    raw.insert("Gloves".into(), "+40 to Intelligence".into());
+    raw.insert("Weapon 2".into(), sceptre_raw.to_string());
+
+    // (a) Impossible +100 Int deficit -> MUST return 0 steps (never clamp to 35!)
+    let mut after_impossible = base_m.clone();
+    after_impossible.intel = 50; // short 100 Int vs 150 req
+    let delta_impossible = PobSlotDelta {
+        slot_name: "Helmet".into(),
+        clear_dps_pct: 20.0,
+        has_attr_blocker: true,
+        after_metrics: after_impossible.clone(),
+        ..Default::default()
+    };
+    let steps_impossible = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Helmet"],
+        &delta_impossible,
+        &after_impossible,
+        false,
+        true,
+    );
+    assert!(
+        steps_impossible.is_empty(),
+        "Impossible +100 Int must emit 0 unlock steps, got: {steps_impossible:?}"
+    );
+
+    // (b) Every attr slot already at +40 Int with +10 Int deficit -> 40+10=50 > 45 ceiling on all slots -> 0 steps (never <= cur_contrib!)
+    let mut after_tight = base_m.clone();
+    after_tight.intel = 140; // short 10 Int
+    let delta_tight = PobSlotDelta {
+        slot_name: "Helmet".into(),
+        clear_dps_pct: 12.0,
+        has_attr_blocker: true,
+        after_metrics: after_tight.clone(),
+        ..Default::default()
+    };
+    let steps_all_capped = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Helmet"],
+        &delta_tight,
+        &after_tight,
+        false,
+        true,
+    );
+    assert!(
+        steps_all_capped.is_empty(),
+        "When every enabler slot exceeds single-slot ceiling (40+10>45), search_min must not clamp <= cur_contrib: {steps_all_capped:?}"
+    );
+
+    // Now lower Belt Int to +10 -> skips +40 slots and picks Belt with search_min = 20 (> 10) and pseudo stat ID!
+    raw.insert("Belt".into(), "+10 to Intelligence".into());
+    let steps_belt = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Helmet"],
+        &delta_tight,
+        &after_tight,
+        false,
+        true,
+    );
+    assert_eq!(steps_belt.len(), 1);
+    assert_eq!(steps_belt[0].enabler_slot, "Belt");
+    assert_eq!(steps_belt[0].stat_id, "pseudo.pseudo_total_intelligence");
+    assert_eq!(steps_belt[0].search_min, 20.0);
+    assert!(steps_belt[0].search_min > 10.0);
+
+    // (c) Sceptre Spirit unlock emits equipment.spirit with 130 + 30 = 160 (NOT explicit.stat_3981240776)
+    let mut after_spirit = base_m.clone();
+    after_spirit.spirit_unreserved_strict = -30;
+    let delta_spirit = PobSlotDelta {
+        slot_name: "Amulet".into(),
+        clear_dps_pct: 15.0,
+        has_spirit_blocker: true,
+        after_metrics: after_spirit.clone(),
+        ..Default::default()
+    };
+    let steps_spirit = compute_unlock_steps_for_candidate(
+        &sheet,
+        Some(&raw),
+        &["Amulet"],
+        &delta_spirit,
+        &after_spirit,
+        false,
+        true,
+    );
+    assert_eq!(steps_spirit.len(), 1, "Expected Weapon 2 Sceptre Spirit unlock: {steps_spirit:?}");
+    assert_eq!(steps_spirit[0].enabler_slot, "Weapon 2");
+    assert_eq!(steps_spirit[0].stat_id, "equipment.spirit");
+    assert_eq!(steps_spirit[0].search_min, 160.0);
+
+    // Verify build_shopper_trade2_query routes equipment.spirit to equipment_filters.filters.spirit
+    let sceptre_q = build_shopper_trade2_query(
+        "weapon.sceptre",
+        &[ShopperWantedMod {
+            stat_id: "equipment.spirit".into(),
+            label: "+Spirit".into(),
+            min: Some(160.0),
+            max: None,
+            raw_term: "spirit".into(),
+        }],
+        None,
+        "Standard",
+        &Trade2QueryOptions::default(),
+    );
+    assert_eq!(
+        sceptre_q.query_json["query"]["filters"]["equipment_filters"]["filters"]["spirit"]["min"]
+            .as_f64(),
+        Some(160.0),
+        "equipment.spirit wanted_mod must populate equipment_filters.filters.spirit.min"
+    );
+    assert_eq!(
+        sceptre_q.query_json["query"]["stats"][0]["filters"]
+            .as_array()
+            .map(|a| a.len()),
+        Some(0),
+        "equipment.spirit must NOT be emitted inside query.stats"
+    );
+
+    // Mana blocker guard: has_mana_blocker must return 0 unlock steps
+    let mut mana_blocked = delta_tight.clone();
+    mana_blocked.has_mana_blocker = true;
+    assert!(
+        compute_unlock_steps_for_candidate(
+            &sheet,
+            Some(&raw),
+            &["Helmet"],
+            &mana_blocked,
+            &after_tight,
+            false,
+            false
+        )
+        .is_empty(),
+        "has_mana_blocker must prevent 2-step unlock suggestions"
+    );
+
+    // 3. 4-Way Resist Cap Alignment: -5% max res (cap = 70), after.*_res_max, campaign cap break, non-CI Chaos cap drop
+    let mut m_minus_max = base_m.clone();
+    m_minus_max.fire_res = 70;
+    m_minus_max.fire_res_max = 70;
+    let sheet_minus_max = make_test_sheet("Witch", 85, m_minus_max.clone());
+    let diag_minus_max = diagnose_build_issues_with_gear(&sheet_minus_max, None);
+    assert!(
+        !diag_minus_max.issues.iter().any(|i| i.id == "res_fire"),
+        "70%/70% Fire Res (-5% max res) is capped and must not emit res_fire"
+    );
+
+    let mut m_65_of_70 = m_minus_max.clone();
+    m_65_of_70.fire_res = 65;
+    let diag_65_of_70 =
+        diagnose_build_issues_with_gear(&make_test_sheet("Witch", 85, m_65_of_70), None);
+    let fire_issue = diag_65_of_70
+        .issues
+        .iter()
+        .find(|i| i.id == "res_fire")
+        .expect("65%/70% Fire Res must emit res_fire");
+    assert_eq!(fire_issue.deficit_val, 5.0, "Deficit against cap 70 must be 5, not 10");
+
+    // evaluate_candidate_fixes with candidate lowering fire_res_max from 75 -> 70:
+    // 70/70 is still capped (no false break), while 65/70 breaks against eff_cap=70!
+    let base_diag = diagnose_build_issues_with_gear(&sheet, Some(&raw));
+    let mut after_70_70 = base_m.clone();
+    after_70_70.fire_res = 70;
+    after_70_70.fire_res_max = 70;
+    let ev_70_70 = evaluate_candidate_fixes(
+        &sheet,
+        &base_diag,
+        "Ring 1",
+        &PobSlotDelta::default(),
+        &after_70_70,
+        8.0,
+        true,
+        "",
+    );
+    assert!(
+        !ev_70_70
+            .issues_broken
+            .iter()
+            .any(|b| b.contains("Fire Res")),
+        "70/70 after -5% max res must not falsely report Breaks Fire Res Cap: {:?}",
+        ev_70_70.issues_broken
+    );
+
+    let mut after_65_70 = base_m.clone();
+    after_65_70.fire_res = 65;
+    after_65_70.fire_res_max = 70;
+    let ev_65_70 = evaluate_candidate_fixes(
+        &sheet,
+        &base_diag,
+        "Ring 1",
+        &PobSlotDelta::default(),
+        &after_65_70,
+        8.0,
+        true,
+        "",
+    );
+    assert!(
+        ev_65_70
+            .issues_broken
+            .iter()
+            .any(|b| b.contains("Breaks Fire Res Cap (65%/70%)")),
+        "65/70 must break against after.fire_res_max=70, got: {:?}",
+        ev_65_70.issues_broken
+    );
+
+    // Campaign Lv 40: 75/75 -> 60/75 breaks cap just like Lua breaks_resist_cap
+    let mut camp_sheet = make_test_sheet("Witch", 40, base_m.clone());
+    camp_sheet.equipped_slots.insert(
+        "Ring 2".into(),
+        PobEquippedSlotSummary {
+            name: "Eq Ring 2".into(),
+            rarity: "RARE".into(),
+            item_type: "Ring".into(),
+            ..Default::default()
+        },
+    );
+    let mut after_camp = base_m.clone();
+    after_camp.fire_res = 60;
+    let delta_camp = PobSlotDelta {
+        slot_name: "Ring 1".into(),
+        clear_dps_pct: 10.0,
+        breaks_resist_cap: true,
+        after_metrics: after_camp.clone(),
+        ..Default::default()
+    };
+    let steps_camp = compute_unlock_steps_for_candidate(
+        &camp_sheet,
+        None,
+        &["Ring 1"],
+        &delta_camp,
+        &after_camp,
+        true,
+        false,
+    );
+    let camp_fire = steps_camp
+        .iter()
+        .find(|s| s.issue_id == "res_fire")
+        .expect("Campaign 75/75 -> 60/75 cap break must emit Fire Res step");
+    assert_eq!(camp_fire.needed_amount, 15.0);
+    assert_eq!(camp_fire.stat_id, "pseudo.pseudo_total_fire_resistance");
+
+    // Non-CI Chaos cap drop (75/75 -> 55/75)
+    let mut after_chaos = base_m.clone();
+    after_chaos.chaos_res = 55;
+    let delta_chaos = PobSlotDelta {
+        slot_name: "Ring 1".into(),
+        clear_dps_pct: 10.0,
+        breaks_resist_cap: true,
+        after_metrics: after_chaos.clone(),
+        ..Default::default()
+    };
+    let steps_chaos = compute_unlock_steps_for_candidate(
+        &sheet,
+        None,
+        &["Ring 1"],
+        &delta_chaos,
+        &after_chaos,
+        true,
+        false,
+    );
+    let chaos_step = steps_chaos
+        .iter()
+        .find(|s| s.issue_id == "res_chaos")
+        .expect("Non-CI Chaos cap drop must emit res_chaos step");
+    assert_eq!(chaos_step.needed_amount, 20.0);
+    assert_eq!(chaos_step.stat_id, "pseudo.pseudo_total_chaos_resistance");
+
+    // 4. Attribute ceilings: Some(0) preserved, Wand/empty Weapon 1 not penalized by weapon_attr_req_mult=3.0,
+    //    and exact integer inversion ((avail + 1.0) / mult - 1e-9).floor()!
+    let mut ceil_m = PobOutputMetrics::default();
+    ceil_m.str = 100;
+    ceil_m.dex = 40;
+    ceil_m.intel = 20;
+    ceil_m.weapon_attr_req_mult = 3.0;
+    ceil_m.item_attr_req_mult = 0.75;
+    let mut ceil_sheet = make_test_sheet("Warrior", 80, ceil_m);
+    // Zero Int headroom on Helmet (20 Int - 20 Int on equipped Helmet = 0):
+    // With item_attr_req_mult=0.75, PoB2 CalcPerform computes floor(1 * 0.75) = 0 <= 0 < floor(2 * 0.75) -> exact ceiling is 1!
+    let helmet_ceil = compute_safe_slot_attr_ceilings_with_raw(
+        &ceil_sheet,
+        "Helmet",
+        None,
+        None,
+        None,
+        Some(80),
+        Some("+20 to Intelligence"),
+    );
+    assert_eq!(helmet_ceil.int_max, Some(1), "floor(1 * 0.75) == 0 <= 0 -> max raw Int req is 1");
+    // 100 Str with 0.75x item_attr_req_mult: floor(134 * 0.75) = 100, floor(135 * 0.75) = 101 -> 134!
+    assert_eq!(helmet_ceil.str_max, Some(134));
+    // With standard item_attr_req_mult=1.0 and 0 Int headroom -> exact ceiling is Some(0), preserved as max: 0 in req filter!
+    let mut std_ceil_sheet = ceil_sheet.clone();
+    std_ceil_sheet.metrics.item_attr_req_mult = 1.0;
+    let helmet_zero_ceil = compute_safe_slot_attr_ceilings_with_raw(
+        &std_ceil_sheet,
+        "Helmet",
+        None,
+        None,
+        None,
+        Some(80),
+        Some("+20 to Intelligence"),
+    );
+    assert_eq!(helmet_zero_ceil.int_max, Some(0), "Zero headroom at 1.0x mult must emit Some(0)");
+    let rf = super::query::build_req_filters_map_exact(&Trade2QueryOptions {
+        req_str_max: helmet_zero_ceil.str_max,
+        req_dex_max: helmet_zero_ceil.dex_max,
+        req_int_max: helmet_zero_ceil.int_max,
+        ..Default::default()
+    });
+    assert_eq!(rf.get("int").and_then(|v| v["max"].as_u64()), Some(0));
+
+    // Empty Weapon 1 must NOT apply martial weapon_attr_req_mult=3.0 (falls back to item_attr_req_mult=0.75 -> 134)
+    let empty_wep_ceil =
+        compute_safe_slot_attr_ceilings_with_raw(&ceil_sheet, "Weapon 1", None, None, None, None, None);
+    assert_eq!(empty_wep_ceil.str_max, Some(134));
+
+    // Wand on Weapon 1 must NOT apply martial weapon_attr_req_mult=3.0
+    ceil_sheet.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Bone Wand".into(),
+            rarity: "RARE".into(),
+            item_type: "Wand".into(),
+            ..Default::default()
+        },
+    );
+    let wand_ceil =
+        compute_safe_slot_attr_ceilings_with_raw(&ceil_sheet, "Weapon 1", None, None, None, None, None);
+    assert_eq!(wand_ceil.str_max, Some(134));
+
+    // Two Hand Mace on Weapon 1 MUST apply weapon_attr_req_mult=3.0 -> ((100+1)/3 - 1e-9).floor() = 33
+    ceil_sheet.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Goliath Maul".into(),
+            rarity: "RARE".into(),
+            item_type: "Two Hand Mace".into(),
+            ..Default::default()
+        },
+    );
+    let mace_ceil =
+        compute_safe_slot_attr_ceilings_with_raw(&ceil_sheet, "Weapon 1", None, None, None, None, None);
+    assert_eq!(mace_ceil.str_max, Some(33));
+    let mace_ceil_98 = compute_safe_slot_attr_ceilings_with_raw(
+        &ceil_sheet,
+        "Weapon 1",
+        Some(98.0),
+        Some(40.0),
+        Some(20.0),
+        None,
+        None,
+    );
+    assert_eq!(mace_ceil_98.str_max, Some(32));
+}
+
+#[test]
+fn v881_math_matching_query_bounds_and_dedup() {
+    // 1. Tightened elemental resist filter excludes maximum / penetrates / enemies / allies
+    let mk_mod = |trade_text: &str| Trade2MatchedMod {
+        stat_id: "explicit.stat_test".into(),
+        trade_text: trade_text.into(),
+        raw_line: trade_text.into(),
+        category: "explicit".into(),
+        is_local: false,
+        inverted: false,
+        bound_is_max: false,
+        value: Some(20.0),
+        min_exact: Some(20.0),
+        min_relaxed: Some(17.0),
+        max_exact: None,
+        max_relaxed: None,
+        default_checked: true,
+        mutated: false,
+    };
+    assert!(is_elemental_resist_mod(&mk_mod("+#% to Fire Resistance")));
+    assert!(is_elemental_resist_mod(&mk_mod(
+        "+#% to all Elemental Resistances"
+    )));
+    assert!(!is_elemental_resist_mod(&mk_mod(
+        "+#% to Maximum Fire Resistance"
+    )));
+    assert!(!is_elemental_resist_mod(&mk_mod(
+        "Damage Penetrates #% Fire Resistance"
+    )));
+    assert!(!is_elemental_resist_mod(&mk_mod(
+        "Enemies in your Presence have #% to Fire Resistance"
+    )));
+    assert!(!is_elemental_resist_mod(&mk_mod(
+        "Allies in your Presence have #% to Cold Resistance"
+    )));
+
+    // 2. build_rare_price_check_query_with_options nets opposing min/max on duplicate eff_stat_id
+    let dummy_ring = PobParsedItemInfo {
+        name: "Test Ring".into(),
+        title: "Test Ring".into(),
+        base_name: "Ruby Ring".into(),
+        rarity: "RARE".into(),
+        item_type: "Ring".into(),
+        ..Default::default()
+    };
+    let netted_q = build_rare_price_check_query_with_options(
+        &dummy_ring,
+        &[
+            Trade2SelectedMod {
+                stat_id: "explicit.stat_3372524247".into(),
+                min: Some(30.0),
+                max: None,
+            },
+            Trade2SelectedMod {
+                stat_id: "fractured.stat_3372524247".into(),
+                min: None,
+                max: Some(-10.0),
+            },
+        ],
+        None,
+        "Standard",
+        false,
+        &Trade2PriceCheckOptions {
+            any_explicit: Some(true),
+            ..Default::default()
+        },
+    );
+    let filters = netted_q.query_json["query"]["stats"][0]["filters"]
+        .as_array()
+        .expect("stats filters array");
+    assert_eq!(filters.len(), 1, "Duplicate rewritten stat IDs must merge into one filter");
+    assert_eq!(filters[0]["value"]["min"].as_f64(), Some(20.0));
+    assert!(filters[0]["value"].get("max").is_none());
+
+    // 3. build_weighted_upgrade_query deduplicates top_sum by mod bucket (duplicate Fire Res buckets don't triple-inflate min_weight)
+    let weights = PobSlotWeightsResult {
+        slot_name: "Ring 1".into(),
+        trade_api_category: "accessory.ring".into(),
+        weights: vec![
+            PobStatWeight {
+                stat_id: "explicit.stat_3372524247".into(),
+                text: "+#% to Fire Resistance".into(),
+                test_val: 30.0,
+                total_gain_pct: 10.0,
+                weight_per_point: 1.0,
+                dps_pct: 0.0,
+                ehp_pct: 10.0,
+                worst_max_hit_pct: 10.0,
+            },
+            PobStatWeight {
+                stat_id: "pseudo.pseudo_total_fire_resistance".into(),
+                text: "+#% total to Fire Resistance".into(),
+                test_val: 30.0,
+                total_gain_pct: 10.0,
+                weight_per_point: 1.0,
+                dps_pct: 0.0,
+                ehp_pct: 10.0,
+                worst_max_hit_pct: 10.0,
+            },
+            PobStatWeight {
+                stat_id: "explicit.stat_4220027924".into(),
+                text: "+#% to Cold Resistance".into(),
+                test_val: 30.0,
+                total_gain_pct: 9.0,
+                weight_per_point: 1.0,
+                dps_pct: 0.0,
+                ehp_pct: 9.0,
+                worst_max_hit_pct: 9.0,
+            },
+        ],
+        ..Default::default()
+    };
+    let wq = build_weighted_upgrade_query(&weights, "Standard", &Trade2QueryOptions::default());
+    // Unique buckets are fire_res (30*1=30) and cold_res (30*1=30) -> top_sum=60 -> min_w = round(60*0.35) = 21 (NOT 32 from triple-counting fire_res!)
+    assert_eq!(
+        wq.query_json["query"]["stats"][0]["value"]["min"].as_f64(),
+        Some(21.0),
+        "Duplicate fire_res bucket must not double-count in top_sum min_weight"
+    );
+}

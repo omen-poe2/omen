@@ -437,21 +437,21 @@ if ($auditRc -eq 0) {
 }
 
 # ============================================================================
-# 8. Frontend & Vaal Temple Unit Test Suites (node --test)
+# 8. Frontend, Vaal Temple & Stash Lens Unit Test Suites (node --test)
 # ============================================================================
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
-$feOut = & node --test (Join-Path $repoRoot 'tools\test_frontend.mjs') (Join-Path $repoRoot 'tools\test_temple_solver.mjs') 2>&1
+$feOut = & node --test (Join-Path $repoRoot 'tools\test_frontend.mjs') (Join-Path $repoRoot 'tools\test_temple_solver.mjs') (Join-Path $repoRoot 'tools\test_lens.mjs') 2>&1
 $feRc = $LASTEXITCODE
 $ErrorActionPreference = $prevEap
 if ($feRc -eq 0) {
   $passLine = (($feOut | Where-Object { $_ -match '(?:tests|pass)\s+\d+' } | Select-Object -First 2) | ForEach-Object { ([string]$_ -replace '^[^\w]*(?:tests|pass)', '$0').Trim() -replace '^[^A-Za-z0-9]+', '' }) -join ', '
-  if ([string]::IsNullOrWhiteSpace($passLine)) { $passLine = 'all frontend + temple tests passed' }
-  Add-GateResult '08' 'Frontend + Temple Unit Tests' 'PASS' $passLine $sw.Elapsed.TotalSeconds
+  if ([string]::IsNullOrWhiteSpace($passLine)) { $passLine = 'all frontend + temple + lens tests passed' }
+  Add-GateResult '08' 'Frontend + Temple + Lens Tests' 'PASS' $passLine $sw.Elapsed.TotalSeconds
 } else {
   Write-Host ($feOut -join "`n") -ForegroundColor Red
-  Add-GateResult '08' 'Frontend + Temple Unit Tests' 'FAIL' ("exit {0} (see output above)" -f $feRc) $sw.Elapsed.TotalSeconds
+  Add-GateResult '08' 'Frontend + Temple + Lens Tests' 'FAIL' ("exit {0} (see output above)" -f $feRc) $sw.Elapsed.TotalSeconds
 }
 
 # ============================================================================

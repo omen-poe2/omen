@@ -84,7 +84,15 @@ pub fn evaluate_goal(
     if goal.is_empty() {
         return true;
     }
-    let stats = compute_local_stats(item, base);
+    let needs_stats = goal
+        .groups
+        .iter()
+        .any(|g| g.conditions.iter().any(|c| c.cond_type.eq_ignore_ascii_case("pseudo")));
+    let stats = if needs_stats {
+        compute_local_stats(item, base)
+    } else {
+        super::CraftLocalStats::default()
+    };
     for grp in &goal.groups {
         if grp.conditions.is_empty() {
             continue;
@@ -349,18 +357,23 @@ fn try_exact_single_draw_prob(
         return None;
     }
 
-    // Check if any condition uses min_value/max_value roll sensitivity (needs sub-tier roll prob)
-    let has_value_bounds = goal
+    // Check if any condition uses min_value/max_value or pseudo roll sensitivity (needs sub-tier roll prob)
+    let has_pseudo = goal
         .groups
         .iter()
-        .any(|g| g.conditions.iter().any(|c| c.cond_type == "pseudo" || c.min_value.is_some() || c.max_value.is_some()));
+        .any(|g| g.conditions.iter().any(|c| c.cond_type.eq_ignore_ascii_case("pseudo")));
+    let has_value_bounds = has_pseudo
+        || goal
+            .groups
+            .iter()
+            .any(|g| g.conditions.iter().any(|c| c.min_value.is_some() || c.max_value.is_some()));
 
     let mut total_w = 0.0;
     let mut hit_w = 0.0;
 
     for &(grp, tier, w) in &cands {
         total_w += w;
-        if !has_value_bounds {
+        if !has_value_bounds || tier.ranges.is_empty() {
             let mut probe = test_base.clone();
             let mid_vals: Vec<f64> = tier.ranges.iter().map(|r| ((r.lo + r.hi) * 0.5).round()).collect();
             let mut af = CraftAffix::from_tier(tier, &grp.kind, &grp.pool, mid_vals);
@@ -369,33 +382,48 @@ fn try_exact_single_draw_prob(
             if evaluate_goal(&probe, base, pool, goal) {
                 hit_w += w;
             }
-        } else {
-            // Exact uniform roll probability along first range if single-range or 5-point midpoint grid
-            let samples = 5usize;
+        } else if tier.ranges.len() == 1 || !has_pseudo {
+            // Exact discrete integer enumeration for 1-range tiers (and non-pseudo min/max value checks on range[0])
+            let pts0 = range_sample_points(&tier.ranges[0], 1024);
+            let mut base_vals: Vec<f64> = tier.ranges.iter().map(|r| ((r.lo + r.hi) * 0.5).round()).collect();
+            if base_vals.is_empty() {
+                base_vals.push(0.0);
+            }
+            let mut probe = test_base.clone();
+            let mut af = CraftAffix::from_tier(tier, &grp.kind, &grp.pool, base_vals);
+            af.group = grp.group.clone();
+            probe.affixes.push(af);
+            let last_idx = probe.affixes.len() - 1;
             let mut pass = 0usize;
-            for s in 0..samples {
-                let frac = (s as f64 + 0.5) / (samples as f64);
-                let vals: Vec<f64> = tier
-                    .ranges
-                    .iter()
-                    .map(|r| {
-                        let v = r.lo + (r.hi - r.lo) * frac;
-                        if r.lo.fract().abs() < 1e-6 && r.hi.fract().abs() < 1e-6 {
-                            v.round()
-                        } else {
-                            v
-                        }
-                    })
-                    .collect();
-                let mut probe = test_base.clone();
-                let mut af = CraftAffix::from_tier(tier, &grp.kind, &grp.pool, vals);
-                af.group = grp.group.clone();
-                probe.affixes.push(af);
+            for &v0 in &pts0 {
+                probe.affixes[last_idx].values[0] = v0;
                 if evaluate_goal(&probe, base, pool, goal) {
                     pass += 1;
                 }
             }
-            hit_w += w * (pass as f64 / samples as f64);
+            hit_w += w * (pass as f64 / pts0.len().max(1) as f64);
+        } else {
+            // Independent 2D Cartesian product grid (up to 11x11) for multi-range flat damage / hybrid pseudo goals
+            let pts0 = range_sample_points(&tier.ranges[0], 11);
+            let pts1 = range_sample_points(&tier.ranges[1], 11);
+            let base_vals: Vec<f64> = tier.ranges.iter().map(|r| ((r.lo + r.hi) * 0.5).round()).collect();
+            let mut probe = test_base.clone();
+            let mut af = CraftAffix::from_tier(tier, &grp.kind, &grp.pool, base_vals);
+            af.group = grp.group.clone();
+            probe.affixes.push(af);
+            let last_idx = probe.affixes.len() - 1;
+            let mut pass = 0usize;
+            let total_pts = pts0.len() * pts1.len();
+            for &v0 in &pts0 {
+                probe.affixes[last_idx].values[0] = v0;
+                for &v1 in &pts1 {
+                    probe.affixes[last_idx].values[1] = v1;
+                    if evaluate_goal(&probe, base, pool, goal) {
+                        pass += 1;
+                    }
+                }
+            }
+            hit_w += w * (pass as f64 / total_pts.max(1) as f64);
         }
     }
 
@@ -408,6 +436,33 @@ fn try_exact_single_draw_prob(
         currencies.push(o.clone());
     }
     Some(((hit_w / total_w).clamp(0.0, 1.0), currencies))
+}
+
+fn range_sample_points(r: &crate::pob_engine::CraftModRange, max_pts: usize) -> Vec<f64> {
+    let (a, b) = if r.lo <= r.hi { (r.lo, r.hi) } else { (r.hi, r.lo) };
+    if (b - a).abs() < 1e-6 {
+        return vec![a];
+    }
+    let is_int = a.fract().abs() < 1e-6 && b.fract().abs() < 1e-6;
+    if is_int {
+        let lo_i = a.round() as i64;
+        let hi_i = b.round() as i64;
+        let count = (hi_i - lo_i + 1) as usize;
+        if count <= max_pts {
+            return (lo_i..=hi_i).map(|v| v as f64).collect();
+        }
+        let n = max_pts.max(2);
+        return (0..n)
+            .map(|i| (lo_i as f64 + (hi_i - lo_i) as f64 * (i as f64 / (n - 1) as f64)).round())
+            .collect();
+    }
+    let n = max_pts.clamp(2, 21);
+    (0..n)
+        .map(|i| {
+            let frac = (i as f64 + 0.5) / n as f64;
+            ((a + (b - a) * frac) * 100.0).round() / 100.0
+        })
+        .collect()
 }
 
 fn omen_dir<'a>(omens: &[String], suffix: &str) -> Option<&'a str> {
@@ -532,18 +587,22 @@ pub fn run_goal_calculator(
                 // Fast Rust Monte Carlo estimate (4,000 trials in ~1-3ms)
                 let trials = 4000usize;
                 let mut hits = 0usize;
-                let mut sample_cost = 0.0;
+                let mut ok_trials = 0usize;
+                let mut cost_sum = 0.0;
                 let mut rng = FastRng::from_seed(seed_base.wrapping_add((idx as u64 + 1) * 7919));
                 for t_i in 0..trials {
                     let mut out = apply_craft_action(
                         &req.item, &act, &omens, param.as_deref(), false, base, pool, prices, &mut rng,
                     );
                     if !out.ok {
-                        break;
+                        // Only abort early if deterministic failure across all first 16 trials
+                        if ok_trials == 0 && t_i >= 15 {
+                            break;
+                        }
+                        continue;
                     }
-                    if t_i == 0 {
-                        sample_cost = out.cost_ex;
-                    }
+                    ok_trials += 1;
+                    cost_sum += out.cost_ex;
                     // Auto-pick best matching unveil option if Desecrated
                     if let Some(ref pend) = out.item.pending_unveil {
                         let mut matched_opt = None;
@@ -554,29 +613,42 @@ pub fn run_goal_calculator(
                                 break;
                             }
                         }
+                        let mut final_pending_item = out.item.clone();
                         if matched_opt.is_none() && !pend.rerolled {
                             let rer = apply_unveil_choice(&out.item, None, true, base, pool, prices, &mut rng);
-                            if let Some(ref pend2) = rer.item.pending_unveil {
-                                for (oi, _) in pend2.options.iter().enumerate() {
-                                    let res = apply_unveil_choice(&rer.item, Some(oi), false, base, pool, prices, &mut rng);
-                                    if res.ok && evaluate_goal(&res.item, base, pool, &req.goal) {
-                                        matched_opt = Some(res);
-                                        break;
+                            if rer.ok {
+                                if let Some(ref pend2) = rer.item.pending_unveil {
+                                    for (oi, _) in pend2.options.iter().enumerate() {
+                                        let res = apply_unveil_choice(&rer.item, Some(oi), false, base, pool, prices, &mut rng);
+                                        if res.ok && evaluate_goal(&res.item, base, pool, &req.goal) {
+                                            matched_opt = Some(res);
+                                            break;
+                                        }
                                     }
                                 }
+                                final_pending_item = rer.item;
                             }
                         }
                         if let Some(m) = matched_opt {
                             out = m;
+                        } else {
+                            // Never evaluate an un-unveiled item as a hit: resolve fallback option 0 first.
+                            let fb = apply_unveil_choice(&final_pending_item, Some(0), false, base, pool, prices, &mut rng);
+                            if fb.ok {
+                                out = fb;
+                            } else {
+                                continue;
+                            }
                         }
                     }
                     if evaluate_goal(&out.item, base, pool, &req.goal) {
                         hits += 1;
                     }
                 }
-                if sample_cost <= 0.0 && hits == 0 {
+                if ok_trials == 0 {
                     continue;
                 }
+                let sample_cost = cost_sum / ok_trials as f64;
                 (hits as f64 / trials as f64, sample_cost, "rust_mc_4k".to_string())
             };
 
@@ -613,6 +685,7 @@ pub fn run_goal_calculator(
     if req.emulate_outcome {
         if let Some(best) = rows.first() {
             let mut rng = req.seed.map(FastRng::from_seed).unwrap_or_else(FastRng::from_entropy);
+            let mut any_ok = false;
             for attempt in 1..=50_000u32 {
                 let mut out = apply_craft_action(
                     &req.item,
@@ -626,8 +699,12 @@ pub fn run_goal_calculator(
                     &mut rng,
                 );
                 if !out.ok {
-                    break;
+                    if !any_ok && attempt >= 16 {
+                        break;
+                    }
+                    continue;
                 }
+                any_ok = true;
                 if let Some(ref pend) = out.item.pending_unveil {
                     let mut chosen = None;
                     for (oi, _) in pend.options.iter().enumerate() {
@@ -637,20 +714,31 @@ pub fn run_goal_calculator(
                             break;
                         }
                     }
+                    let mut final_pending_item = out.item.clone();
                     if chosen.is_none() && !pend.rerolled {
                         let rer = apply_unveil_choice(&out.item, None, true, base, pool, prices, &mut rng);
-                        if let Some(ref pend2) = rer.item.pending_unveil {
-                            for (oi, _) in pend2.options.iter().enumerate() {
-                                let r = apply_unveil_choice(&rer.item, Some(oi), false, base, pool, prices, &mut rng);
-                                if r.ok && evaluate_goal(&r.item, base, pool, &req.goal) {
-                                    chosen = Some(r);
-                                    break;
+                        if rer.ok {
+                            if let Some(ref pend2) = rer.item.pending_unveil {
+                                for (oi, _) in pend2.options.iter().enumerate() {
+                                    let r = apply_unveil_choice(&rer.item, Some(oi), false, base, pool, prices, &mut rng);
+                                    if r.ok && evaluate_goal(&r.item, base, pool, &req.goal) {
+                                        chosen = Some(r);
+                                        break;
+                                    }
                                 }
                             }
+                            final_pending_item = rer.item;
                         }
                     }
                     if let Some(c) = chosen {
                         out = c;
+                    } else {
+                        let fb = apply_unveil_choice(&final_pending_item, Some(0), false, base, pool, prices, &mut rng);
+                        if fb.ok {
+                            out = fb;
+                        } else {
+                            continue;
+                        }
                     }
                 }
                 if evaluate_goal(&out.item, base, pool, &req.goal) {

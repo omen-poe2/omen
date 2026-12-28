@@ -89,10 +89,22 @@
     return "HOLD_OR_CRAFT";
   }
 
-  function resolveChaosRate(rawChaosRate, divRate) {
+  function extractChaosRateFromObj(obj, safeDiv) {
+    if (!obj || typeof obj !== "object") return null;
+    const direct = firstPositiveNum(obj.chaosRate, obj.chaosEx, obj.chaosToEx, obj.exPerChaos);
+    if (direct != null) return direct;
+    const cPerDiv = firstPositiveNum(obj.chaosDivinePrice, obj.chaosPerDiv, obj.chaosPerDivine);
+    if (cPerDiv != null) return safeDiv / cPerDiv;
+    return null;
+  }
+
+  function resolveChaosRate(rawChaosRate, divRate, fallbackPayload = null) {
+    const safeDiv = resolveDivineRate(divRate);
     const c = Number(rawChaosRate);
     if (Number.isFinite(c) && c > 0) return c;
-    return resolveDivineRate(divRate) / 20;
+    const fromPayload = extractChaosRateFromObj(fallbackPayload, safeDiv);
+    if (fromPayload != null) return fromPayload;
+    return safeDiv / 20;
   }
 
   function parseDisplayEx(displayStr, divRate, chaosRate = null) {
@@ -122,13 +134,12 @@
       return empty;
     }
 
-    const safeDiv = resolveDivineRate(divRate);
+    const safeDiv = resolveDivineRate(
+      firstPositiveNum(divRate, livePriceResult.divineRate, livePriceResult.divRate, livePriceResult.divinePrice)
+    );
     const chaosRate = resolveChaosRate(
       firstPositiveNum(
-        livePriceResult.chaosRate,
-        livePriceResult.chaosEx,
-        livePriceResult.chaosToEx,
-        livePriceResult.exPerChaos,
+        extractChaosRateFromObj(livePriceResult, safeDiv),
         fallbackChaosRate
       ),
       safeDiv
@@ -223,12 +234,33 @@
     return null;
   }
 
-  function isDeterministicAction(act) {
+  function isDeterministicAction(act, craftData = null) {
     if (!act || typeof act !== "object") return false;
-    if (Number(act.poolSize) === 1) return true;
+    if (act.deterministic === true) return true;
+    if (act.deterministic === false) return false;
     const cat = String(act.category || "").trim().toLowerCase();
     const id = String(act.id || "").trim().toLowerCase();
-    return cat === "essence" || cat === "emotion" || id.startsWith("essence_") || id.startsWith("emotion_");
+    if (cat === "emotion" || id.startsWith("emotion_")) return true;
+    if (cat === "essence" || id.startsWith("essence_")) {
+      const rarity = String(act.rarity || (craftData && craftData.rarity) || "").trim().toUpperCase();
+      if (rarity === "MAGIC") return true;
+      if (rarity === "RARE") return false;
+      const warn = String(act.warning || "");
+      if (/removes?\s+1\s+random|random\s+(?:non-fractured\s+)?mod/i.test(warn)) return false;
+      if (act.brickWarning === true) return false;
+      const nameLo = String(act.name || act.label || id).toLowerCase();
+      if (/\b(?:perfect\s+essence|corrupted\s+essence|essence\s+of\s+(?:hysteria|horror|insanity|delirium|abyss))\b/.test(nameLo)
+        || /essence_(?:perfect|corrupted|of_hysteria|of_horror|of_insanity|of_delirium|of_abyss)/.test(id)) {
+        return false;
+      }
+      if (/\b(?:lesser|greater)\s+essence\b/.test(nameLo) || /essence_(?:lesser|greater)_/.test(id)) {
+        return true;
+      }
+      const hit = Number(act.hitChancePct);
+      if (Number.isFinite(hit) && hit > 0 && hit < 99.5) return false;
+      return Number(act.poolSize) === 1;
+    }
+    return Number(act.poolSize) === 1;
   }
 
   function clampHitChance(rawHit) {
@@ -237,8 +269,8 @@
     return Math.max(0, Math.min(100, n));
   }
 
-  function computeExpectedAttempts(hitChancePct, act = null) {
-    if (isDeterministicAction(act)) return 1;
+  function computeExpectedAttempts(hitChancePct, act = null, craftData = null) {
+    if (isDeterministicAction(act, craftData)) return 1;
     const safeHit = clampHitChance(hitChancePct);
     if (safeHit <= 0) return 0;
     return Math.min(200, Math.max(1, 100 / safeHit));
@@ -326,15 +358,21 @@
    * `liveMarket` display price band only as a transient preview while Rust refreshes.
    */
   function adaptBackendVerdict(craftData, livePriceResult, optsOrDivineRate) {
-    const rawDivRate = (optsOrDivineRate && typeof optsOrDivineRate === "object")
-      ? (optsOrDivineRate.divineRate ?? optsOrDivineRate.divRate)
+    const optsObj = (optsOrDivineRate && typeof optsOrDivineRate === "object") ? optsOrDivineRate : null;
+    const rawDivRate = optsObj
+      ? (optsObj.divineRate ?? optsObj.divRate)
       : optsOrDivineRate;
-    const divRate = resolveDivineRate(rawDivRate);
+    const divRate = resolveDivineRate(
+      firstPositiveNum(
+        rawDivRate,
+        craftData && craftData.buyVsCraft && (craftData.buyVsCraft.divRate ?? craftData.buyVsCraft.divineRate),
+        craftData && (craftData.divRate ?? craftData.divineRate ?? craftData.divineEx)
+      )
+    );
     const fallbackChaosRate = firstPositiveNum(
-      craftData && craftData.chaosRate,
-      craftData && craftData.chaosEx,
-      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosRate,
-      craftData && craftData.buyVsCraft && craftData.buyVsCraft.chaosEx
+      extractChaosRateFromObj(optsObj, divRate),
+      extractChaosRateFromObj(craftData && craftData.buyVsCraft, divRate),
+      extractChaosRateFromObj(craftData, divRate)
     );
     const liveMarket = extractMarketInfo(livePriceResult, divRate, fallbackChaosRate);
 
@@ -344,7 +382,7 @@
 
     const rawStepCost = resolveActionCostEx(bestAct, divRate);
     const rawHit = bestAct ? clampHitChance(bestAct.hitChancePct) : 0;
-    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit, bestAct) : 0;
+    const rawAttempts = bestAct ? computeExpectedAttempts(rawHit, bestAct, craftData) : 0;
     const rawExpectedHitCost = (rawStepCost != null && rawAttempts > 0) ? (rawStepCost * rawAttempts) : null;
     const rawEvDps = bestAct ? fin(bestAct.evDpsPct, 0) : 0;
     const rawEvEhp = bestAct ? fin(bestAct.evEhpPct, 0) : 0;
@@ -382,7 +420,7 @@
       const verdict = normalizeVerdictCode(be.verdict);
       const meta = VERDICT_META[verdict] || VERDICT_META.HOLD_OR_CRAFT;
       const effBeAct = beBestAct || bestAct;
-      const beDet = isDeterministicAction(effBeAct);
+      const beDet = isDeterministicAction(effBeAct, craftData);
       const hitChancePct = (be.hitChancePct != null && Number.isFinite(Number(be.hitChancePct)))
         ? clampHitChance(be.hitChancePct)
         : (beBestAct && Number.isFinite(Number(beBestAct.hitChancePct)) ? clampHitChance(beBestAct.hitChancePct) : rawHit);
@@ -390,7 +428,7 @@
         ? 1
         : ((be.expectedAttempts != null && Number.isFinite(Number(be.expectedAttempts)) && Number(be.expectedAttempts) > 0)
           ? (hitChancePct > 0 ? Math.min(200, Math.max(1, Number(be.expectedAttempts))) : 0)
-          : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct, effBeAct) : 0));
+          : (hitChancePct > 0 ? computeExpectedAttempts(hitChancePct, effBeAct, craftData) : 0));
       const singleStepCostEx = firstPositiveNum(
         be.singleStepCostEx,
         be.craftStepCostEx,

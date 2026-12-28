@@ -445,6 +445,7 @@ local function compute_real_mana_sustain(env, output)
         or false
 
     local activeSkill = env and env.player and env.player.mainSkill
+    local spellCostES = false
     if activeSkill and activeSkill.activeEffect and activeSkill.activeEffect.grantedEffect then
         local ge = activeSkill.activeEffect.grantedEffect
         local skillModList = activeSkill.skillModList
@@ -461,9 +462,10 @@ local function compute_real_mana_sustain(env, output)
         local intactMana = intactLevel and intactLevel.cost and opt_num(intactLevel.cost.Mana)
 
         local isNamedPerShotXbow = (ge.id == "RapidShotPlayer" or ge.id == "ShockburstShardsPlayer")
-        local spellCostES = (SkillType and skillTypes[SkillType.Spell] == true)
+        spellCostES = (SkillType and skillTypes[SkillType.Spell] == true)
             and skillModList and skillCfg
             and (skillModList:Flag(skillCfg, "SpellCostESInsteadOfMana") == true)
+            or false
         local needsReconstruct = (isCrossbowShot or isNamedPerShotXbow)
             and intactMana and intactMana > 0
             and skillModList and skillCfg
@@ -515,21 +517,23 @@ local function compute_real_mana_sustain(env, output)
             end
 
             manaCost = c
-            if not ebProtectsMana and esCostPerSec <= 0 then
+            if not ebProtectsMana and not spellCostES then
                 manaCostPerSec = manaCost * speed
             end
         elseif (isCrossbowShot or isNamedPerShotXbow) and manaCost > 0 then
-            if not ebProtectsMana and esCostPerSec <= 0 then
+            if not ebProtectsMana and not spellCostES then
                 manaCostPerSec = manaCost * speed
             end
         end
     end
 
-    if manaCostPerSec <= 0 and manaCost > 0 and speed > 0 and not ebProtectsMana and esCostPerSec <= 0 then
+    if manaCostPerSec <= 0 and manaCost > 0 and speed > 0 and not ebProtectsMana and not spellCostES and esCostPerSec <= 0 then
         manaCostPerSec = manaCost * speed
     end
 
-    local manaRegen = safe_num(output.ManaRegenRecovery or output.ManaRegen, 0)
+    local manaRegen = (output.NetManaRegen ~= nil)
+        and safe_num(output.NetManaRegen, 0)
+        or safe_num(output.ManaRegenRecovery or output.ManaRegen, 0)
     local manaLeech = safe_num(output.ManaLeechGainRate, 0)
     local bossManaRecovery = manaRegen + manaLeech
     local manaSustainNet = bossManaRecovery - manaCostPerSec
@@ -848,7 +852,11 @@ local function resolve_show_avg_combined_dps(o, statSrc, combinedDps, totalDps, 
     if isShowAvg and totalDotDpsVal > 0 then
         local combinedAvgVal = safe_num(statSrc.CombinedAvg, 0)
         if combinedAvgVal > 0 then
-            combinedDps = combinedAvgVal * cullM * resM
+            local nonAilmentDot = math.max(0, safe_num(statSrc.TotalDot, 0))
+                + math.max(0, safe_num(statSrc.BurningGroundDPS, 0))
+                + math.max(0, safe_num(statSrc.CausticGroundDPS, 0))
+                + math.max(0, safe_num(statSrc.DecayDPS, 0))
+            combinedDps = (combinedAvgVal + nonAilmentDot) * cullM * resM
         else
             local avgHitWithCull = (combinedDps > 0) and combinedDps or (avgHitVal * cullM * resM)
             local totalDotWithCull = totalDotDpsVal * cullM * resM
@@ -887,21 +895,21 @@ local function extract_output_metrics(o, env)
 
     local totalDps = safe_num(o.TotalDPS, 0)
     local combinedDps = safe_num(o.CombinedDPS, totalDps)
-    local fullDps = safe_num(o.FullDPS, combinedDps)
+    local fullDps = safe_num(o.FullDPS, 0)
     local isMinionDps = false
     -- PoB2 writes Minion DPS under o.Minion (CalcPerform.lua:1441).
     if type(o.Minion) == "table" then
         local mTotal = safe_num(o.Minion.TotalDPS, 0)
         local mComb = safe_num(o.Minion.CombinedDPS, mTotal)
         if mComb <= 0 and mTotal > 0 then mComb = mTotal end
-        local mFull = safe_num(o.Minion.FullDPS, mComb)
-        if mComb > 0 then
-            local mainSkillIsMinion = false
-            if effectiveEnv and effectiveEnv.player and effectiveEnv.player.mainSkill
-                and effectiveEnv.player.mainSkill.minion then
-                mainSkillIsMinion = true
-            end
-            if mainSkillIsMinion or combinedDps <= 0 or (env == false and mComb > combinedDps) then
+        local mDot = safe_num(o.Minion.TotalDotDPS, 0)
+        local mFull = safe_num(o.Minion.FullDPS, 0)
+        if mComb > 0 or mDot > 0 then
+            local hasEnvMainSkill = (effectiveEnv ~= nil and effectiveEnv.player ~= nil and effectiveEnv.player.mainSkill ~= nil)
+            local mainSkillIsMinion = hasEnvMainSkill and (effectiveEnv.player.mainSkill.minion ~= nil)
+            local mEff = (mComb > 0) and mComb or mDot
+            local playerHasDps = (combinedDps > 0) or (safe_num(o.TotalDotDPS, 0) > 0)
+            if mainSkillIsMinion or ((not hasEnvMainSkill) and ((not playerHasDps) or (env == false and mEff > combinedDps))) then
                 totalDps = (mTotal > 0) and mTotal or mComb
                 combinedDps = mComb
                 if mFull > fullDps then fullDps = mFull end
@@ -910,7 +918,6 @@ local function extract_output_metrics(o, env)
         end
     end
     if combinedDps <= 0 and totalDps > 0 then combinedDps = totalDps end
-    if fullDps <= 0 then fullDps = combinedDps end
 
     local effMs = safe_num(o.EffectiveMovementSpeedMod, 1.0)
     local moveSpeedPct = round_n((effMs - 1.0) * 100.0, 1)
@@ -1111,14 +1118,15 @@ local function extract_output_metrics(o, env)
     local modDB = effectiveEnv and effectiveEnv.player and effectiveEnv.player.modDB
     local hasModFlag = (modDB ~= nil and type(modDB.Flag) == "function")
     local hasMoM = (safe_num(o.sharedMindOverMatter, 0) > 0)
-        or (o.AnySpecificMindOverMatter == true)
         or (o.OnlySharedMindOverMatter == true)
         or (modDB and safe_num(modDB:Sum("BASE", nil, "DamageTakenFromManaBeforeLife"), 0) > 0)
         or false
-    local rawItemAttrMult = safe_num(o.GlobalItemAttributeRequirements, 1.0)
-    if rawItemAttrMult <= 0 then rawItemAttrMult = 1.0 end
-    local rawWeaponAttrMult = safe_num(o.GlobalWeaponAttributeRequirements, 1.0)
-    if rawWeaponAttrMult <= 0 then rawWeaponAttrMult = 1.0 end
+    local rawItemAttrMult = (o.GlobalItemAttributeRequirements ~= nil)
+        and math.max(0.0, safe_num(o.GlobalItemAttributeRequirements, 1.0))
+        or 1.0
+    local rawWeaponAttrMult = (o.GlobalWeaponAttributeRequirements ~= nil)
+        and math.max(0.0, safe_num(o.GlobalWeaponAttributeRequirements, 1.0))
+        or 1.0
 
     return {
         totalDps = round_n(totalDps, 1),
@@ -1158,16 +1166,32 @@ local function extract_output_metrics(o, env)
 
         fireRes = math.floor(safe_num(o.FireResist, 0) + 0.5),
         fireResOverCap = math.floor(safe_num(o.FireResistOverCap, 0) + 0.5),
-        fireResMax = math.floor(safe_num(o.FireResistMax, 75) + 0.5),
+        fireResMax = (type(o.FireResistMax) == "number" and o.FireResistMax == o.FireResistMax)
+            and math.floor(o.FireResistMax + 0.5)
+            or ((type(o.FireResist) == "number" and type(o.MissingFireResist) == "number")
+                and math.floor(o.FireResist + o.MissingFireResist + 0.5)
+                or 75),
         coldRes = math.floor(safe_num(o.ColdResist, 0) + 0.5),
         coldResOverCap = math.floor(safe_num(o.ColdResistOverCap, 0) + 0.5),
-        coldResMax = math.floor(safe_num(o.ColdResistMax, 75) + 0.5),
+        coldResMax = (type(o.ColdResistMax) == "number" and o.ColdResistMax == o.ColdResistMax)
+            and math.floor(o.ColdResistMax + 0.5)
+            or ((type(o.ColdResist) == "number" and type(o.MissingColdResist) == "number")
+                and math.floor(o.ColdResist + o.MissingColdResist + 0.5)
+                or 75),
         lightRes = math.floor(safe_num(o.LightningResist, 0) + 0.5),
         lightResOverCap = math.floor(safe_num(o.LightningResistOverCap, 0) + 0.5),
-        lightResMax = math.floor(safe_num(o.LightningResistMax, 75) + 0.5),
+        lightResMax = (type(o.LightningResistMax) == "number" and o.LightningResistMax == o.LightningResistMax)
+            and math.floor(o.LightningResistMax + 0.5)
+            or ((type(o.LightningResist) == "number" and type(o.MissingLightningResist) == "number")
+                and math.floor(o.LightningResist + o.MissingLightningResist + 0.5)
+                or 75),
         chaosRes = math.floor(safe_num(o.ChaosResist, 0) + 0.5),
         chaosResOverCap = math.floor(safe_num(o.ChaosResistOverCap, 0) + 0.5),
-        chaosResMax = math.floor(safe_num(o.ChaosResistMax, 75) + 0.5),
+        chaosResMax = (type(o.ChaosResistMax) == "number" and o.ChaosResistMax == o.ChaosResistMax)
+            and math.floor(o.ChaosResistMax + 0.5)
+            or ((type(o.ChaosResist) == "number" and type(o.MissingChaosResist) == "number")
+                and math.floor(o.ChaosResist + o.MissingChaosResist + 0.5)
+                or 75),
 
         totalEhp = totalEhp,
         physMaxHit = math.floor(physMax + 0.5),
@@ -1798,6 +1822,16 @@ local function extract_imported_config_inputs(b, explicitXmlKeys)
         if out[k] == nil then
             out[k] = sanitize_config_scalar(inp[k])
             count = count + 1
+        end
+    end
+    -- PoB2 CalcSetup.lua:1005 defaults nil resistancePenalty to -60 (Endgame).
+    -- Always export effective resistancePenalty so Endgame XMLs omitting default -60 never degrade to 0%.
+    if out["resistancePenalty"] == nil then
+        local effRp = sanitize_config_scalar(inp["resistancePenalty"])
+        if type(effRp) == "number" then
+            out["resistancePenalty"] = effRp
+        else
+            out["resistancePenalty"] = -60
         end
     end
     return out

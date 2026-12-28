@@ -412,6 +412,7 @@ function ARC_BRIDGE.import_pob_xml(req)
     -- v7.3: Extract imported <Config> scalar combat inputs & customMods (from customModsList and/or input.customMods)
     local importedConfigInputs = extract_imported_config_inputs(b, explicitXmlConfigKeys)
     ARC_BRIDGE.state.importedConfigInputs = next(importedConfigInputs) and importedConfigInputs or nil
+    ARC_BRIDGE.state.autoResistancePenalty = false
     local customModLines = extract_custom_mods(b)
     local importedCustomMods = nil
     if #customModLines > 0 then
@@ -2203,6 +2204,7 @@ function ARC_BRIDGE.import_character_json(jsonStr)
                 b.configTab.input["enemyDistance"] = defaultEnemyDistance
             end
         end
+        ARC_BRIDGE.state.autoResistancePenalty = true
         if b.configTab.UpdateControls then
             pcall(function() b.configTab:UpdateControls() end)
         end

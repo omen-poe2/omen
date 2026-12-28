@@ -4052,6 +4052,25 @@ fn lua_rust_dto_contract_zero_unknown_keys() {
     assert!(batch.ok);
     assert_eq!(batch.evaluated_count, 1);
 
+    // 3b. compare_items_multi -> PobMultiCompareResult (DTO contract + zero unknown keys)
+    let multi_dto = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: true,
+                auto_max_quality: Some(true),
+                items: vec![PobMultiCompareItemInput {
+                    id: Some("dto_multi_1".to_string()),
+                    slot_name: Some("Weapon 1".to_string()),
+                    raw_text: cand_xbow.to_string(),
+                }],
+            },
+            Duration::from_secs(15),
+        )
+        .expect("compare_items_multi DTO contract");
+    assert!(multi_dto.ok, "compare_items_multi error: {:?}", multi_dto.error);
+    assert_eq!(multi_dto.applied_count, 1);
+    assert!(multi_dto.delta.is_some());
+
     // 4. export_pob_xml + inspect_pob_tree + import_pob_xml
     let exp = handle
         .export_build(true, Duration::from_secs(15))
@@ -4905,6 +4924,453 @@ fn v870_metrics_tree_atlas_jewel_pools_goal_modes_and_batch_contract() {
         .expect("import_build variant XML must succeed");
     assert!(imp.error.is_none(), "import error: {:?}", imp.error);
     assert_eq!(imp.variant_overrides.get("30726"), Some(&19496));
+
+    handle.shutdown();
+}
+
+#[test]
+fn v880_multi_slot_cart_simulation_and_state_isolation() {
+    let handle = PoBEngineHandle::spawn(None);
+    handle
+        .wait_until_ready(Duration::from_secs(30))
+        .expect("PoB2 worker must boot");
+
+    // Start from Cnvert Lv 39 and cap Fire Res cleanly via Ring 1 + Gloves + Helmet
+    let mut input = sample_cnvert_input();
+    input.equipped_gear.insert(
+        "Gloves".to_string(),
+        "Item Class: Gloves\nRarity: Rare\nEmber Grip\nSombre Gloves\n--------\nEnergy Shield: 34\n--------\nRequires: Level 16, 16 Int\n--------\nItem Level: 35\n--------\n+30% to Fire Resistance\n+40 to maximum Life".to_string(),
+    );
+    let base_sheet = handle
+        .sync_character(input, true, Duration::from_secs(20))
+        .expect("sync baseline must succeed");
+    assert!(
+        base_sheet.metrics.fire_res >= 75,
+        "Baseline Fire Res should be capped >= 75%, got {}",
+        base_sheet.metrics.fire_res
+    );
+
+    // 1. High-DPS Gloves that DROP 30% Fire Res -> single swap breaks Fire Res cap!
+    let dps_gloves = "Item Class: Gloves\nRarity: Rare\nStorm Talons\nSombre Gloves\n--------\nEnergy Shield: 38\n--------\nRequires: Level 22, 16 Int\n--------\nItem Level: 45\n--------\nAdds 12 to 24 Lightning Damage to Attacks\n14% increased Attack Speed\n+55 to maximum Life";
+    let solo = handle
+        .compare_item(
+            PobItemCompareRequest {
+                raw_text: dps_gloves.to_string(),
+                slot_name: Some("Gloves".to_string()),
+                simulate_fair_sockets: false,
+            },
+            Duration::from_secs(10),
+        )
+        .expect("solo gloves compare must succeed");
+    let solo_d = solo.best.as_ref().expect("solo delta");
+    assert!(
+        solo_d.clear_dps_pct > 5.0,
+        "DPS gloves should boost DPS, got {:.2}%",
+        solo_d.clear_dps_pct
+    );
+    assert!(
+        solo_d.breaks_resist_cap,
+        "Solo DPS gloves MUST break Fire Res cap (after fireRes={})",
+        solo_d.after_metrics.fire_res
+    );
+
+    // 2. Enabler Ring 2 with +38% Fire Res & +45% Cold Res -> simultaneous cart fixes Fire Res AND gains DPS!
+    let enabler_ring2 = "Item Class: Rings\nRarity: Rare\nPhoenix Band\nRuby Ring\n--------\nRequires: Level 20\n--------\nItem Level: 45\n--------\n+25% to Fire Resistance\n--------\n+35% to Fire Resistance\n+42% to Cold Resistance\n+65 to maximum Life";
+    let cart = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![
+                    PobMultiCompareItemInput {
+                        id: Some("gloves_target".to_string()),
+                        slot_name: Some("Gloves".to_string()),
+                        raw_text: dps_gloves.to_string(),
+                    },
+                    PobMultiCompareItemInput {
+                        id: Some("ring2_enabler".to_string()),
+                        slot_name: Some("Ring 2".to_string()),
+                        raw_text: enabler_ring2.to_string(),
+                    },
+                ],
+            },
+            Duration::from_secs(15),
+        )
+        .expect("compare_items_multi must succeed");
+    assert!(cart.ok, "cart error: {:?}", cart.error);
+    assert_eq!(cart.applied_count, 2);
+    let cd = cart.delta.as_ref().expect("combined delta must exist");
+    assert!(
+        cd.clear_dps_pct > 3.0,
+        "Combined cart should keep positive DPS gain, got {:.2}%",
+        cd.clear_dps_pct
+    );
+    assert!(
+        !cd.breaks_resist_cap && cd.after_metrics.fire_res >= 75,
+        "Combined cart with enabler Ring 2 MUST restore Fire Res cap! after_fire={}, breaks_cap={}, warnings={:?}",
+        cd.after_metrics.fire_res,
+        cd.breaks_resist_cap,
+        cd.warnings
+    );
+
+    // 3. State isolation check: even after a malformed-item multi-compare, base sheet is 100% unchanged!
+    let bad_cart = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![PobMultiCompareItemInput {
+                    id: Some("bad_item".to_string()),
+                    slot_name: Some("Gloves".to_string()),
+                    raw_text: "not a valid item".to_string(),
+                }],
+            },
+            Duration::from_secs(10),
+        )
+        .expect("malformed multi-compare should return structured Err/ok=false, not crash");
+    assert!(!bad_cart.ok);
+
+    let after_sheet = handle
+        .get_character_sheet(Duration::from_secs(10))
+        .expect("get_character_sheet must succeed");
+    assert_eq!(after_sheet.metrics.fire_res, base_sheet.metrics.fire_res);
+    assert_eq!(after_sheet.metrics.cold_res, base_sheet.metrics.cold_res);
+    assert!(
+        (after_sheet.metrics.combined_dps - base_sheet.metrics.combined_dps).abs() < 0.01,
+        "Multi-slot cart MUST NOT mutate base PoB2 state! base={:.2}, after={:.2}",
+        base_sheet.metrics.combined_dps,
+        after_sheet.metrics.combined_dps
+    );
+
+    handle.shutdown();
+}
+
+#[test]
+fn v881_math_core_compare_multi_and_advisors_guards() {
+    let handle = PoBEngineHandle::spawn(None);
+    handle
+        .wait_until_ready(Duration::from_secs(30))
+        .expect("PoB2 worker must boot");
+
+    // (a) Endgame PoB2 XML omitting <Input name="resistancePenalty"/> MUST default to -60% (CalcSetup.lua:1005)
+    let endgame_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="85" targetVersion="0_1" className="Witch" ascendClassName="Infernalist" mainSocketGroup="1" />
+    <Tree activeSpec="1">
+        <Spec title="Endgame" treeVersion="1_0" classId="1" ascendClassId="1" classInternalId="1" ascendancyInternalId="Witch1" secondaryAscendClassId="0" nodes="" />
+    </Tree>
+    <Skills activeSkillSet="1"><SkillSet id="1" /></Skills>
+    <Items activeItemSet="1"><ItemSet id="1" /></Items>
+    <Config activeConfigSet="1"><ConfigSet id="1" /></Config>
+</PathOfBuilding2>"#;
+    let imp = handle
+        .import_build(
+            PobImportRequest {
+                code_or_xml: endgame_xml.to_string(),
+                name: Some("Endgame Default Res Penalty".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("import_build Endgame XML must succeed");
+    assert!(imp.error.is_none(), "Endgame XML import error: {:?}", imp.error);
+    let imp_sheet = imp.sheet.as_ref().expect("imported sheet must exist");
+    assert_eq!(
+        imp_sheet.config.resistance_penalty, -60,
+        "Endgame XML omitting resistancePenalty must report -60% in sheet.config"
+    );
+    assert_eq!(
+        imp.imported_config_inputs
+            .get("resistancePenalty")
+            .and_then(|v| v.as_i64()),
+        Some(-60),
+        "extract_imported_config_inputs must export resistancePenalty = -60 when nil"
+    );
+    assert_eq!(
+        imp_sheet.metrics.fire_res, -60,
+        "Naked Endgame Lv 85 build must evaluate at -60% Fire Resistance"
+    );
+
+    // (b) +Maximum Fire Resistance (75/75 -> 77/78) MUST NOT falsely trigger breaksResistCap!
+    // Base sample_cnvert_input() without Gloves has 51% Fire Res -> +26% on Gloves gives 77% uncapped (75/75 capped).
+    let mut base_in = sample_cnvert_input();
+    base_in.equipped_gear.insert(
+        "Gloves".to_string(),
+        "Item Class: Gloves\nRarity: Rare\nCap Gloves\nSombre Gloves\n--------\nEnergy Shield: 34\n--------\nRequires: Level 16, 16 Int\n--------\nSockets: S\n--------\nItem Level: 35\n--------\n+14% to Fire Resistance (rune)\n--------\n+12% to Fire Resistance\n+40 to maximum Life".to_string(),
+    );
+    base_in.equipped_gear.insert(
+        "Weapon 1".to_string(),
+        "Item Class: Crossbows\nRarity: Rare\nIron Repeater\nBombard Crossbow\n--------\nQuality: +10% (augmented)\nRequires: Level 20, 20 Str, 20 Dex\n--------\nSockets: S S\n--------\nItem Level: 35\n--------\n32% increased Physical Damage (rune)\n--------\n80% increased Physical Damage\nAdds 12 to 24 Physical Damage\n12% increased Attack Speed".to_string(),
+    );
+    // Set I Clear (Rapid Shot) + Set II Boss (Shockburst Shards) with useFull = false and mirrored Weapon 1 Swap
+    base_in.skills[0].weapon_set = 1;
+    base_in.skills[0].include_in_full_dps = true;
+    base_in.skills[1].weapon_set = 2;
+    base_in.skills[1].include_in_full_dps = false;
+
+    let base_sheet = handle
+        .sync_character(base_in.clone(), true, Duration::from_secs(20))
+        .expect("baseline sync must succeed");
+    assert_eq!(
+        base_sheet.metrics.fire_res, 75,
+        "Baseline Fire Res must be capped at 75, got {}",
+        base_sheet.metrics.fire_res
+    );
+    assert_eq!(base_sheet.metrics.fire_res_max, 75);
+    assert!(
+        base_sheet.boss_dps.unwrap_or(0.0) > 50.0,
+        "Baseline Set II Boss DPS must be armed via mirrored Swap, got {:?}",
+        base_sheet.boss_dps
+    );
+
+    let max_fire_gloves = "Item Class: Gloves\nRarity: Rare\nPhoenix Ward\nSombre Gloves\n--------\nEnergy Shield: 34\n--------\nRequires: Level 16, 16 Int\n--------\nItem Level: 35\n--------\n+26% to Fire Resistance\n+3% to Maximum Fire Resistance\n+40 to maximum Life";
+    let solo_max_res = handle
+        .compare_item(
+            PobItemCompareRequest {
+                raw_text: max_fire_gloves.to_string(),
+                slot_name: Some("Gloves".to_string()),
+                simulate_fair_sockets: false,
+            },
+            Duration::from_secs(10),
+        )
+        .expect("single-slot +max Fire Res compare must succeed");
+    let solo_mr = solo_max_res.best.as_ref().expect("best delta");
+    assert_eq!(solo_mr.after_metrics.fire_res, 77);
+    assert_eq!(solo_mr.after_metrics.fire_res_max, 78);
+    assert!(
+        !solo_mr.breaks_resist_cap,
+        "Gaining +3% max Fire Res (75/75 -> 77/78) must NOT trigger breaksResistCap! warnings={:?}",
+        solo_mr.warnings
+    );
+
+    let multi_max_res = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![PobMultiCompareItemInput {
+                    id: Some("max_fire_gloves".to_string()),
+                    slot_name: Some("Gloves".to_string()),
+                    raw_text: max_fire_gloves.to_string(),
+                }],
+            },
+            Duration::from_secs(10),
+        )
+        .expect("multi-slot +max Fire Res compare must succeed");
+    assert!(multi_max_res.ok, "multi max res error: {:?}", multi_max_res.error);
+    let multi_mr = multi_max_res.delta.as_ref().expect("multi delta");
+    assert_eq!(multi_mr.after_metrics.fire_res, 77);
+    assert_eq!(multi_mr.after_metrics.fire_res_max, 78);
+    assert!(
+        !multi_mr.breaks_resist_cap,
+        "Multi-slot +3% max Fire Res (75/75 -> 77/78) must NOT trigger breaksResistCap! warnings={:?}",
+        multi_mr.warnings
+    );
+
+    // (c1) compare_items_multi MUST reject illegal 2H Staff + Focus without InstrumentsOfPower keystone
+    let two_hand_staff = "Item Class: Staves\nRarity: Rare\nArcane Spire\nAshen Staff\n--------\nRequires: Level 20\n--------\nItem Level: 45\n--------\n60% increased Spell Damage";
+    let illegal_focus = "Item Class: Foci\nRarity: Rare\nForbidden Focus\nTwig Focus\n--------\nRequires: Level 16, 16 Int\n--------\nItem Level: 45\n--------\n+40 to maximum Energy Shield\n+30% to Fire Resistance";
+    let illegal_cart = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![
+                    PobMultiCompareItemInput {
+                        id: Some("staff_2h".to_string()),
+                        slot_name: Some("Weapon 1".to_string()),
+                        raw_text: two_hand_staff.to_string(),
+                    },
+                    PobMultiCompareItemInput {
+                        id: Some("focus_illegal".to_string()),
+                        slot_name: Some("Weapon 2".to_string()),
+                        raw_text: illegal_focus.to_string(),
+                    },
+                ],
+            },
+            Duration::from_secs(15),
+        )
+        .expect("illegal 2H Staff + Focus multi-compare must return cleanly");
+    let focus_report = illegal_cart
+        .items
+        .iter()
+        .find(|e| e.id == "focus_illegal")
+        .expect("Focus slot report must be present");
+    assert!(
+        !focus_report.ok,
+        "Focus paired with 2H Staff without InstrumentsOfPower MUST be rejected! report={:?}",
+        focus_report
+    );
+    assert_eq!(
+        illegal_cart.applied_count, 1,
+        "Only the 2H Staff should apply; Focus must NOT be equipped illegally"
+    );
+
+    // (c2) compare_items_multi MUST mirror Weapon 1 -> Weapon 1 Swap when mirroredSwapSlots is true
+    // even when useFull == false, so Set II Boss DPS gets a real positive delta (NOT 0%)!
+    let stronger_xbow = "Item Class: Crossbows\nRarity: Rare\nOverlord Repeater\nBombard Crossbow\n--------\nQuality: +10% (augmented)\nRequires: Level 20, 20 Str, 20 Dex\n--------\nSockets: S S\n--------\nItem Level: 35\n--------\n32% increased Physical Damage (rune)\n--------\n160% increased Physical Damage\nAdds 24 to 48 Physical Damage\n24% increased Attack Speed\n+3 to Level of all Projectile Skills";
+    let boss_mirror_cart = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![PobMultiCompareItemInput {
+                    id: Some("xbow_upgrade".to_string()),
+                    slot_name: Some("Weapon 1".to_string()),
+                    raw_text: stronger_xbow.to_string(),
+                }],
+            },
+            Duration::from_secs(15),
+        )
+        .expect("mirrored Swap multi-compare must succeed");
+    assert!(boss_mirror_cart.ok, "boss mirror cart error: {:?}", boss_mirror_cart.error);
+    let bmd = boss_mirror_cart.delta.as_ref().expect("boss mirror delta");
+    assert!(
+        bmd.boss_dps_pct.unwrap_or(0.0) > 10.0,
+        "Mirrored Swap Weapon 1 upgrade MUST yield >10% Set II Boss DPS delta (got {:?})",
+        bmd.boss_dps_pct
+    );
+
+    // (d1) prepare_multi_fair_item rune & quality parity:
+    // - Infers Iron Rune from eqItem.runeModLines ("32% increased Physical Damage (rune)") into unsocketed candidate
+    // - Matches equipped 10% quality when autoMaxQuality=false & simFair=true
+    // - Fills already-empty socket on Corrupted Gloves without modifying quality!
+    let unsocketed_xbow = "Item Class: Crossbows\nRarity: Rare\nBare Repeater\nBombard Crossbow\n--------\nRequires: Level 20, 20 Str, 20 Dex\n--------\nItem Level: 35\n--------\n80% increased Physical Damage\nAdds 12 to 24 Physical Damage\n12% increased Attack Speed";
+    let corrupted_empty_gloves = "Item Class: Gloves\nRarity: Rare\nVaal Grip\nSombre Gloves\n--------\nEnergy Shield: 34\n--------\nRequires: Level 16, 16 Int\n--------\nSockets: S\n--------\nItem Level: 35\n--------\n+14% to Fire Resistance\n+40 to maximum Life\n--------\nCorrupted";
+    let fair_cart = handle
+        .compare_items_multi(
+            PobMultiCompareRequest {
+                simulate_fair_sockets: true,
+                auto_max_quality: Some(false),
+                items: vec![
+                    PobMultiCompareItemInput {
+                        id: Some("xbow_fair".to_string()),
+                        slot_name: Some("Weapon 1".to_string()),
+                        raw_text: unsocketed_xbow.to_string(),
+                    },
+                    PobMultiCompareItemInput {
+                        id: Some("corrupted_gloves_fair".to_string()),
+                        slot_name: Some("Gloves".to_string()),
+                        raw_text: corrupted_empty_gloves.to_string(),
+                    },
+                ],
+            },
+            Duration::from_secs(15),
+        )
+        .expect("prepare_multi_fair_item parity test must succeed");
+    assert!(fair_cart.ok, "fair_cart error: {:?}", fair_cart.error);
+    let xbow_rep = fair_cart
+        .items
+        .iter()
+        .find(|e| e.id == "xbow_fair")
+        .expect("xbow_fair report");
+    assert!(
+        xbow_rep.fair_notes.iter().any(|n| n.contains("Iron Rune")),
+        "prepare_multi_fair_item must infer Iron Rune from equipped runeModLines, got: {:?}",
+        xbow_rep.fair_notes
+    );
+    assert!(
+        xbow_rep.fair_notes.iter().any(|n| n.contains("+10% Quality")),
+        "prepare_multi_fair_item with autoMaxQuality=false & simFair=true must match eqQuality (+10%), got: {:?}",
+        xbow_rep.fair_notes
+    );
+    let gloves_rep = fair_cart
+        .items
+        .iter()
+        .find(|e| e.id == "corrupted_gloves_fair")
+        .expect("corrupted_gloves_fair report");
+    assert!(
+        gloves_rep.fair_notes.iter().any(|n| n.contains("Desert Rune")),
+        "Corrupted item with already-empty socket must receive fair rune parity, got: {:?}",
+        gloves_rep.fair_notes
+    );
+    assert!(
+        !gloves_rep.fair_notes.iter().any(|n| n.contains("Quality")),
+        "Corrupted item must NOT get Quality modification, got: {:?}",
+        gloves_rep.fair_notes
+    );
+
+    // (d2) grade_delta monotonicity: severe survival trade-off (effDps >= 4, effEhp <= -25) with
+    // -8 < composite <= -4 MUST grade DOWNGRADE, never inverting up to SIDEGRADE as EHP worsens!
+    let mut mono_in = base_in.clone();
+    mono_in.equipped_gear.insert(
+        "Body Armour".to_string(),
+        "Item Class: Body Armours\nRarity: Rare\nBastion Coat\nWaxed Jacket\n--------\nRequires: Level 11, 12 Dex, 12 Int\n--------\nItem Level: 35\n--------\n+360 to maximum Life\n+35% to all Elemental Resistances".to_string(),
+    );
+    mono_in.equipped_gear.insert(
+        "Ring 2".to_string(),
+        "Item Class: Rings\nRarity: Rare\nCap Ring\nSapphire Ring\n--------\nItem Level: 35\n--------\n+25% to Cold Resistance\n--------\n+40% to Cold Resistance\n+40% to Lightning Resistance".to_string(),
+    );
+    handle
+        .sync_character(mono_in, true, Duration::from_secs(15))
+        .expect("monotonicity baseline sync must succeed");
+
+    let verdict_rank = |v: &str| -> i32 {
+        match v {
+            "UPGRADE" => 5,
+            "DPS_UPGRADE" | "SURVIVAL_UPGRADE" | "ACTIVE_BUFF" => 4,
+            "SIDEGRADE" | "UTILITY" => 3,
+            "DOWNGRADE" => 2,
+            "BLOCKED" => 1,
+            _ => 0,
+        }
+    };
+    let mut prev_score: Option<f64> = None;
+    let mut prev_rank: Option<i32> = None;
+    let mut hit_severe_downgrade_band = false;
+    for life_roll in [160_i32, 120, 90, 75, 60, 40, 0] {
+        let life_line = if life_roll > 0 {
+            format!("+{} to maximum Life\n", life_roll)
+        } else {
+            String::new()
+        };
+        let cand_body = format!(
+            "Item Class: Body Armours\nRarity: Rare\nGlass Coat {}\nWaxed Jacket\n--------\nRequires: Level 11, 12 Dex, 12 Int\n--------\nItem Level: 35\n--------\n{}+35% to all Elemental Resistances\n26% increased Attack Speed",
+            life_roll, life_line
+        );
+        let cmp = handle
+            .compare_item(
+                PobItemCompareRequest {
+                    raw_text: cand_body,
+                    slot_name: Some("Body Armour".to_string()),
+                    simulate_fair_sockets: false,
+                },
+                Duration::from_secs(10),
+            )
+            .expect("monotonicity ladder compare must succeed");
+        let d = cmp.best.as_ref().expect("ladder delta");
+        let rank = verdict_rank(&d.verdict);
+        if let (Some(ps), Some(pr)) = (prev_score, prev_rank) {
+            assert!(
+                d.composite_score <= ps + 0.05,
+                "Composite score must decrease monotonically as Life drops (prev={ps}, cur={})",
+                d.composite_score
+            );
+            assert!(
+                rank <= pr,
+                "grade_delta MUST be monotonic (no DOWNGRADE -> SIDEGRADE inversion!): life={life_roll} verdict={} (rank {rank}) after prev rank {pr}, score={:.2}, dps={:+.2}%, ehp={:+.2}%",
+                d.verdict,
+                d.composite_score,
+                d.clear_dps_pct,
+                d.ehp_pct
+            );
+        }
+        if d.composite_score <= -4.0 && !d.has_level_blocker && !d.has_attr_blocker {
+            assert_eq!(
+                d.verdict, "DOWNGRADE",
+                "Composite <= -4.0 must be DOWNGRADE (got {} at score={:.2}, dps={:+.2}%, ehp={:+.2}%)",
+                d.verdict, d.composite_score, d.clear_dps_pct, d.ehp_pct
+            );
+        }
+        if d.clear_dps_pct >= 4.0 && d.ehp_pct <= -25.0 && d.composite_score <= -4.0 {
+            hit_severe_downgrade_band = true;
+        }
+        prev_score = Some(d.composite_score);
+        prev_rank = Some(rank);
+    }
+    assert!(
+        hit_severe_downgrade_band,
+        "Monotonicity ladder should exercise the severe survival trade-off DOWNGRADE band (effDps >= 4, effEhp <= -25, composite <= -4)"
+    );
 
     handle.shutdown();
 }

@@ -66,6 +66,390 @@
     let marketScanError = "";
     let marketScanLastSig = "";
     let marketScanSeq = 0;
+    let marketScanUnlockMods = [];
+    let marketScanUnlockNote = "";
+
+    // v8.8.0: Offline Virtual Multi-Slot Swap Cart state (persisted locally, max 12 slots)
+    const VIRTUAL_CART_LS_KEY = "omen_virtual_swap_cart_v1";
+    function loadVirtualCartFromStorage() {
+      try {
+        const raw = localStorage.getItem(VIRTUAL_CART_LS_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        let out = [];
+        for (const entry of parsed) {
+          out = CS.upsertVirtualCartItem(out, entry, 12);
+        }
+        return out;
+      } catch (_) {
+        return [];
+      }
+    }
+    let virtualCartItems = loadVirtualCartFromStorage();
+    let virtualCartFairCompare = true;
+    let virtualCartLoading = false;
+    let virtualCartResult = null;
+    let virtualCartError = "";
+    let virtualCartSeq = 0;
+    let virtualCartLastStateHash = "";
+
+    function saveVirtualCartToStorage() {
+      try {
+        if (!virtualCartItems.length) localStorage.removeItem(VIRTUAL_CART_LS_KEY);
+        else localStorage.setItem(VIRTUAL_CART_LS_KEY, JSON.stringify(virtualCartItems));
+      } catch (_) {}
+    }
+
+    function isItemInVirtualCart(slotName, rawText) {
+      const normSlot = CS.normalizeCartSlotKey(slotName).toLowerCase();
+      const rawTrim = String(rawText || "").trim();
+      if (!normSlot || !rawTrim) return false;
+      return virtualCartItems.some(
+        it => CS.normalizeCartSlotKey(it.slotName).toLowerCase() === normSlot && String(it.rawText || "").trim() === rawTrim
+      );
+    }
+
+    function pinItemToVirtualCart(entry, opts = {}) {
+      if (!entry) return false;
+      const slotName = CS.normalizeCartSlotKey(entry.slotName || entry.slot || "");
+      const rawText = String(entry.rawText || entry.itemRaw || entry.raw || "").trim();
+      if (!slotName || !rawText) {
+        ctx.showToast("Item needs valid slot & clipboard text to pin to Virtual Cart");
+        return false;
+      }
+      if (opts.toggle && isItemInVirtualCart(slotName, rawText)) {
+        removeVirtualCartSlot(slotName, opts.silentToast);
+        return false;
+      }
+      const prevLen = virtualCartItems.length;
+      const hadSlot = virtualCartItems.some(it => CS.normalizeCartSlotKey(it.slotName).toLowerCase() === slotName.toLowerCase());
+      const next = CS.upsertVirtualCartItem(virtualCartItems, { ...entry, slotName, rawText }, 12);
+      if (!hadSlot && next.length === prevLen && prevLen >= 12) {
+        ctx.showToast("Virtual Swap Cart is full (max 12 slots) — remove a slot first");
+        return false;
+      }
+      virtualCartItems = next;
+      virtualCartLastStateHash = "";
+      saveVirtualCartToStorage();
+      renderVirtualCartDock();
+      renderUpgradeAdvisor(computeGearSummary());
+      if (ctx.pobEngineStatus && ctx.pobEngineStatus.ready) {
+        runVirtualCartSimulation();
+      }
+      if (!opts.silentToast) {
+        ctx.showToast(`Pinned ${entry.itemName || slotName} to Virtual Cart (${slotName})`);
+      }
+      return true;
+    }
+
+    function removeVirtualCartSlot(slotName, silentToast = false) {
+      const norm = CS.normalizeCartSlotKey(slotName);
+      virtualCartItems = CS.removeVirtualCartItem(virtualCartItems, norm);
+      virtualCartLastStateHash = "";
+      saveVirtualCartToStorage();
+      if (!virtualCartItems.length) {
+        virtualCartResult = null;
+        virtualCartError = "";
+        virtualCartLoading = false;
+      }
+      renderVirtualCartDock();
+      renderUpgradeAdvisor(computeGearSummary());
+      if (virtualCartItems.length > 0 && ctx.pobEngineStatus && ctx.pobEngineStatus.ready) {
+        runVirtualCartSimulation();
+      }
+      if (!silentToast) ctx.showToast(`Removed ${norm} from Virtual Cart`);
+    }
+
+    function clearVirtualCart() {
+      virtualCartItems = [];
+      virtualCartResult = null;
+      virtualCartError = "";
+      virtualCartLoading = false;
+      virtualCartLastStateHash = "";
+      saveVirtualCartToStorage();
+      renderVirtualCartDock();
+      renderUpgradeAdvisor(computeGearSummary());
+      ctx.showToast("Cleared Virtual Swap Cart");
+    }
+
+    async function runVirtualCartSimulation() {
+      if (!virtualCartItems.length || !ctx.isLocalBridge || !(ctx.pobEngineStatus && ctx.pobEngineStatus.ready)) {
+        return;
+      }
+      const seq = ++virtualCartSeq;
+      virtualCartLoading = true;
+      virtualCartError = "";
+      renderVirtualCartDock();
+      try {
+        const res = await (await ctx.apiFetch("/api/calc/compare-cart", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            items: virtualCartItems.map(it => ({
+              id: it.id,
+              slotName: it.slotName,
+              rawText: it.rawText,
+              priceEx: it.priceEx,
+              priceDiv: it.priceDiv
+            })),
+            fairSockets: !!virtualCartFairCompare,
+            autoMaxQuality: !!virtualCartFairCompare
+          })
+        })).json();
+        if (seq !== virtualCartSeq) return;
+        virtualCartResult = res;
+        virtualCartLastStateHash = (ctx.pobEngineStatus && ctx.pobEngineStatus.stateHash) || "init";
+        virtualCartError = (res && !res.ok && res.error) ? String(res.error) : "";
+      } catch (e) {
+        if (seq !== virtualCartSeq) return;
+        virtualCartError = String(e || "Virtual Cart simulation failed");
+      } finally {
+        if (seq === virtualCartSeq) {
+          virtualCartLoading = false;
+          renderVirtualCartDock();
+        }
+      }
+    }
+
+    function splitUnlockFiltersForPayload(unlockMods) {
+      const statMods = [];
+      let minSpirit = null;
+      if (Array.isArray(unlockMods)) {
+        for (const wm of unlockMods) {
+          if (!wm || typeof wm !== "object") continue;
+          const sid = String(wm.statId || "").trim().toLowerCase();
+          if (sid === "equipment.spirit") {
+            const spVal = Number(wm.minSpirit != null ? wm.minSpirit : wm.min);
+            if (Number.isFinite(spVal) && spVal > 0) {
+              minSpirit = minSpirit != null ? Math.max(minSpirit, Math.ceil(spVal)) : Math.ceil(spVal);
+            }
+          } else if (sid) {
+            statMods.push(wm);
+          }
+        }
+      }
+      return { wantedMods: statMods, minSpirit };
+    }
+
+    function triggerTwoStepUnlock(sourceEntry, step) {
+      if (!step || !step.enablerSlot) return;
+      if (sourceEntry && (sourceEntry.rawText || sourceEntry.itemRaw || sourceEntry.raw)) {
+        const srcSlot = CS.normalizeCartSlotKey(sourceEntry.slotName || sourceEntry.slot || "");
+        const srcRaw = String(sourceEntry.rawText || sourceEntry.itemRaw || sourceEntry.raw || "").trim();
+        if (srcSlot && srcRaw && !isItemInVirtualCart(srcSlot, srcRaw)) {
+          pinItemToVirtualCart({ ...sourceEntry, slotName: srcSlot, rawText: srcRaw }, { silentToast: true });
+        }
+      }
+      const wm = CS.buildUnlockWantedMod(step);
+      marketScanUnlockMods = wm ? [wm] : [];
+      const srcLabel = sourceEntry ? (sourceEntry.itemName || sourceEntry.slotName || "item") : "Cart";
+      marketScanUnlockNote = `${srcLabel}: ${step.summary || `${step.enablerSlot} (${step.label})`}`;
+      ctx.state.advisorView = "market";
+      const normEnabler = normalizeMarketSlotForUi(step.enablerSlot);
+      if (normEnabler) marketScanSlot = normEnabler;
+      marketScanGoal = normalizeUiShopperGoal(step.goalMode) || "auto_fix";
+      marketScanGoalUserSet = true;
+      marketScanTargetIssueId = "";
+      marketScanPrompt = "";
+      marketScanApplyAttrCeilings = true;
+      marketScanFairSockets = true;
+      marketScanAutoMaxQuality = true;
+      ctx.saveState();
+      ctx.setTab("gear");
+      renderVirtualCartDock();
+      renderUpgradeAdvisor(computeGearSummary());
+      const advCard = document.getElementById("upgradeAdvisorCard");
+      if (advCard && typeof advCard.scrollIntoView === "function") {
+        advCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (ctx.pobEngineStatus && ctx.pobEngineStatus.ready) {
+        runMarketUpgradeScan("");
+      } else {
+        ctx.showToast(`Prepared 2-Step Unlock shop for ${step.enablerSlot} (${step.label})`);
+      }
+    }
+
+    function renderVirtualCartDock() {
+      const dock = document.getElementById("virtualCartDock");
+      if (!dock) return;
+      if (!virtualCartItems.length) {
+        dock.style.display = "none";
+        dock.innerHTML = "";
+        return;
+      }
+      dock.style.display = "flex";
+
+      const curHash = (ctx.pobEngineStatus && ctx.pobEngineStatus.stateHash) || "init";
+      if (ctx.isLocalBridge && ctx.pobEngineStatus && ctx.pobEngineStatus.ready && !virtualCartLoading && virtualCartLastStateHash !== curHash) {
+        runVirtualCartSimulation();
+      }
+
+      const divRate = (virtualCartResult && Number(virtualCartResult.divRate) > 1)
+        ? Number(virtualCartResult.divRate)
+        : ((Number.isFinite(ctx.liveDivinePrice) && ctx.liveDivinePrice > 1) ? ctx.liveDivinePrice : 300);
+      const costSum = CS.summarizeVirtualCartCost(virtualCartItems, divRate);
+      const simBySlot = new Map();
+      if (virtualCartResult && Array.isArray(virtualCartResult.items)) {
+        for (const si of virtualCartResult.items) {
+          if (si && si.slotName) {
+            simBySlot.set(CS.normalizeCartSlotKey(si.slotName).toLowerCase(), si);
+          }
+        }
+      }
+
+      const cardsHtml = virtualCartItems.map((it) => {
+        const simInfo = simBySlot.get(CS.normalizeCartSlotKey(it.slotName).toLowerCase()) || null;
+        const hasErr = Boolean(simInfo && simInfo.ok === false);
+        const rarLo = String(it.rarity || "").toLowerCase();
+        const rarCls = (rarLo === "unique" || rarLo === "relic") ? "rar-unique" : (rarLo === "magic" ? "rar-magic" : "");
+        const artUrl = ctx.resolveRealItemArtUrl(it.itemName, it.baseName || "", it.iconUrl || "");
+        const href = it.directTradeUrl || it.tradeUrl || "";
+        const fairNotesTxt = (simInfo && Array.isArray(simInfo.fairNotes) && simInfo.fairNotes.length)
+          ? simInfo.fairNotes.join(", ")
+          : "";
+        const subTxt = hasErr
+          ? (simInfo.error || "Could not simulate")
+          : (fairNotesTxt ? `Fair: ${fairNotesTxt}` : (it.baseName || (it.source === "inspector" ? "From Inspector" : "Pinned Listing")));
+        return `<div class="vcart-slot-card ${hasErr ? "is-err" : ""}">
+          ${ctx.renderArtThumbFrame(artUrl, "is-sm")}
+          <div class="vcart-slot-info">
+            <div class="vcart-slot-kicker">
+              <span>${ctx.escHtml(it.slotName)}</span>
+              ${it.priceDisplay ? `<span class="pill pill-brass pill-xs num">${ctx.escHtml(it.priceDisplay)}</span>` : ""}
+            </div>
+            <div class="vcart-slot-name ${rarCls}" title="${ctx.escHtml(it.itemName)}">${ctx.escHtml(it.itemName)}</div>
+            <div class="vcart-slot-sub" title="${ctx.escHtml(subTxt)}">${ctx.escHtml(subTxt)}</div>
+          </div>
+          <div class="vcart-slot-btns">
+            ${href ? `<a href="${ctx.escHtml(href)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="padding:2px 6px;" title="Open Trade 2 listing">↗</a>` : ""}
+            <button type="button" class="btn btn-sm btn-ghost vcart-rm-btn" data-vcart-rm="${ctx.escHtml(it.slotName)}" style="padding:2px 6px;" title="Remove ${ctx.escHtml(it.slotName)} from Virtual Cart" aria-label="Remove ${ctx.escHtml(it.slotName)}">×</button>
+          </div>
+        </div>`;
+      }).join("");
+
+      let simHtml = "";
+      if (!ctx.pobEngineStatus || !ctx.pobEngineStatus.ready) {
+        simHtml = `<div class="vcart-sim-panel"><span class="dim" style="font-size:11px;">Waiting for embedded PoB2 engine to simulate combined cart…</span></div>`;
+      } else if (virtualCartLoading) {
+        simHtml = `<div class="vcart-sim-panel"><span class="dim" style="font-size:11px;">Simulating ${virtualCartItems.length} pinned slot${virtualCartItems.length === 1 ? "" : "s"} simultaneously in Path of Building 2…</span></div>`;
+      } else if (virtualCartError) {
+        simHtml = `<div class="pob-warn-box">${ctx.ico("warn")} ${ctx.escHtml(virtualCartError)}</div>`;
+      } else if (virtualCartResult && virtualCartResult.delta) {
+        const d = virtualCartResult.delta;
+        const ev = virtualCartResult.evaluation || null;
+        const statusUp = String((ev && ev.status) || (virtualCartResult.fitOk ? "PASS" : "BREAKS")).toUpperCase();
+        const panelTone = statusUp === "FIXES" ? "is-fixes" : (statusUp === "BREAKS" ? "is-breaks" : "is-pass");
+        const statusPill = statusUp === "FIXES"
+          ? `<span class="shopper-status-pill is-fixes">${ctx.ico("shieldCheck")} FIXES</span>`
+          : (statusUp === "BREAKS"
+            ? `<span class="shopper-status-pill is-breaks">${ctx.ico("warn")} BREAKS</span>`
+            : `<span class="shopper-status-pill is-pass">${ctx.ico("check")} PASS</span>`);
+        const headlineBits = formatDeltaHeadlineBits(d);
+        const headlineStr = headlineBits.length ? headlineBits.join(" · ") : "0.0% Net Change";
+        const issuesFixed = (ev && Array.isArray(ev.issuesFixed)) ? ev.issuesFixed.filter(Boolean) : [];
+        const issuesBroken = (ev && Array.isArray(ev.issuesBroken)) ? ev.issuesBroken.filter(Boolean) : [];
+        const issuesDiffHtml = (issuesFixed.length || issuesBroken.length)
+          ? `<div class="shopper-issues-diff">
+              ${issuesFixed.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("check")} ${ctx.escHtml(f)}</span>`).join("")}
+              ${issuesBroken.map(b => `<span class="shopper-issue-chip is-broken">${ctx.ico("warn")} ${ctx.escHtml(b)}</span>`).join("")}
+            </div>`
+          : "";
+        const chips = [];
+        if (Math.abs(d.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.clearDpsPct)} DPS`, good: d.clearDpsPct > 0 });
+        if (d.bossDpsPct != null && Math.abs(d.bossDpsPct) >= 0.05 && Math.abs(d.bossDpsPct - (d.clearDpsPct || 0)) >= 0.25) {
+          chips.push({ txt: `${ctx.fmtPobPct(d.bossDpsPct)} Boss`, good: d.bossDpsPct > 0 });
+        }
+        if (Math.abs(d.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(d.ehpPct)} eHP`, good: d.ehpPct > 0 });
+        if (Math.abs(d.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(d.worstMaxHitDelta)} Max Hit`, good: d.worstMaxHitDelta > 0 });
+        if (d.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lifeDelta)} Life`, good: d.lifeDelta > 0 });
+        if (d.esDelta) chips.push({ txt: `${ctx.fmtPobInt(d.esDelta)} ES`, good: d.esDelta > 0 });
+        if (d.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(d.spiritDelta)} Spirit`, good: d.spiritDelta > 0 });
+        if (d.fireResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.fireResDelta)}% Fire`, good: d.fireResDelta > 0 });
+        if (d.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.coldResDelta)}% Cold`, good: d.coldResDelta > 0 });
+        if (d.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.lightResDelta)}% Light`, good: d.lightResDelta > 0 });
+        if (d.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(d.chaosResDelta)}% Chaos`, good: d.chaosResDelta > 0 });
+        const attrBits = [];
+        if (d.strDelta) attrBits.push(`${d.strDelta > 0 ? "+" : ""}${d.strDelta} Str`);
+        if (d.dexDelta) attrBits.push(`${d.dexDelta > 0 ? "+" : ""}${d.dexDelta} Dex`);
+        if (d.intDelta) attrBits.push(`${d.intDelta > 0 ? "+" : ""}${d.intDelta} Int`);
+        if (attrBits.length) chips.push({ txt: attrBits.join(" "), good: (d.strDelta || 0) + (d.dexDelta || 0) + (d.intDelta || 0) >= 0 });
+        if (Math.abs(d.moveSpeedDeltaPct || 0) >= 0.5) chips.push({ txt: `${ctx.fmtPobInt(Math.round(d.moveSpeedDeltaPct))}% MS`, good: d.moveSpeedDeltaPct > 0 });
+        if (Math.abs(d.manaSustainNetDelta || 0) >= 1) chips.push({ txt: `${d.manaSustainNetDelta > 0 ? "+" : ""}${Math.round(d.manaSustainNetDelta)}/s Mana`, good: d.manaSustainNetDelta > 0 });
+        if (Math.abs(d.lifeRegenNetDelta || 0) >= 1) chips.push({ txt: `${d.lifeRegenNetDelta > 0 ? "+" : ""}${Math.round(d.lifeRegenNetDelta)}/s Regen`, good: d.lifeRegenNetDelta > 0 });
+
+        const cartWarns = CS.buildDeltaWarnings(d);
+        const cartUnlockSteps = Array.isArray(virtualCartResult.unlockSteps) ? virtualCartResult.unlockSteps : [];
+        const cartUnlockHtml = cartUnlockSteps.length
+          ? `<div class="shopper-unlock-bar">
+              <div class="shopper-unlock-txt">
+                <span>${ctx.ico("unlock")}</span>
+                <span><b>Next Unlock Step:</b> ${ctx.escHtml(cartUnlockSteps[0].summary || `Shop ${cartUnlockSteps[0].enablerSlot} (${cartUnlockSteps[0].label})`)}</span>
+              </div>
+              <div class="shopper-unlock-btns">
+                ${cartUnlockSteps.slice(0, 2).map((st, si) => `<button type="button" class="btn btn-sm btn-brass vcart-unlock-btn" data-vcart-unlock-idx="${si}">Shop ${ctx.escHtml(st.enablerSlot)} (${ctx.escHtml(st.label)}) →</button>`).join("")}
+              </div>
+            </div>`
+          : "";
+
+        simHtml = `<div class="vcart-sim-panel ${panelTone}">
+          <div class="vcart-sim-top">
+            <div class="vcart-sim-verdict">
+              ${statusPill}
+              <span>Combined Swap (${virtualCartResult.appliedCount || virtualCartItems.length} slot${(virtualCartResult.appliedCount || virtualCartItems.length) === 1 ? "" : "s"}):</span>
+              <span style="color:var(--gold-bright);" class="num">${ctx.escHtml(headlineStr)}</span>
+            </div>
+            <span class="dim num" style="font-size:10px;">PoB2 simulated in ${virtualCartResult.calcMs || 0}ms · Non-destructive</span>
+          </div>
+          ${issuesDiffHtml}
+          ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 14).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+          ${cartWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ctx.ico("warn")} ${cartWarns.map(w => ctx.escHtml(w)).join(" · ")}</div>` : ""}
+          ${cartUnlockHtml}
+        </div>`;
+      }
+
+      dock.innerHTML = `
+        <div class="vcart-hdr">
+          <div class="vcart-title-wrap">
+            <span class="vcart-title-ico">${ctx.ico("cart")}</span>
+            <span class="card-title" style="font-size:12.5px;">Virtual Swap Cart</span>
+            <span class="pill pill-brass pill-xs num">${virtualCartItems.length} / 12 Slot${virtualCartItems.length === 1 ? "" : "s"}</span>
+            ${costSum.display ? `<span class="pill pill-green pill-xs num" title="Total pinned listing cost">${ctx.escHtml(costSum.display)}</span>` : ""}
+          </div>
+          <div class="vcart-actions">
+            <label class="market-scope-check ${virtualCartFairCompare ? "on" : ""}" style="margin:0;" title="Simulate pinned items with 20% Quality, copied Anoints/Catalysts & legal equipped Runes">
+              <input id="vcartFairCb" type="checkbox" ${virtualCartFairCompare ? "checked" : ""} />Fair Compare
+            </label>
+            <button id="vcartSimBtn" type="button" class="btn btn-sm btn-ghost" ${virtualCartLoading ? "disabled" : ""} title="Re-run simultaneous PoB2 simulation">${ctx.ico("refresh")} Simulate</button>
+            <button id="vcartClearBtn" type="button" class="btn btn-sm btn-ghost" style="color:var(--crimson-bright);">Clear</button>
+          </div>
+        </div>
+        <div class="vcart-items-grid">${cardsHtml}</div>
+        ${simHtml}
+      `;
+
+      dock.querySelectorAll(".vcart-rm-btn").forEach(btn => {
+        btn.onclick = () => removeVirtualCartSlot(btn.dataset.vcartRm);
+      });
+      const fairCb = document.getElementById("vcartFairCb");
+      if (fairCb) {
+        fairCb.onchange = () => {
+          virtualCartFairCompare = fairCb.checked;
+          runVirtualCartSimulation();
+        };
+      }
+      const simBtn = document.getElementById("vcartSimBtn");
+      if (simBtn) simBtn.onclick = () => runVirtualCartSimulation();
+      const clrBtn = document.getElementById("vcartClearBtn");
+      if (clrBtn) clrBtn.onclick = () => clearVirtualCart();
+      dock.querySelectorAll(".vcart-unlock-btn").forEach(btn => {
+        btn.onclick = () => {
+          const steps = (virtualCartResult && Array.isArray(virtualCartResult.unlockSteps)) ? virtualCartResult.unlockSteps : [];
+          const st = steps[Number(btn.dataset.vcartUnlockIdx)];
+          if (st) triggerTwoStepUnlock(null, st);
+        };
+      });
+    }
 
     const pobSlotWeightsCache = new Map();
     let pobInspectorRangeMode = "relaxed"; // "exact" | "relaxed" | "any"
@@ -389,10 +773,15 @@
       const m = raw.match(/^(\d+(?:\.\d+)?)\s*(ex|exalt|exalted|div|divine)s?$/i);
       if (!m) return { any: true, key: "any", amount: 0, currency: "exalted", maxPriceEx: null, label: "Any" };
       const isDiv = m[2].startsWith("div");
-      const cap = isDiv ? 500 : 50000;
-      const amt = Math.max(1, Math.min(cap, Math.round(Number(m[1]) || 1)));
-      const divRate = (Number.isFinite(ctx.liveDivinePrice) && ctx.liveDivinePrice > 0) ? ctx.liveDivinePrice : 300;
-      const maxPriceEx = isDiv ? Math.max(50, Math.round(amt * divRate)) : amt;
+      const rawNum = Number(m[1]);
+      if (!Number.isFinite(rawNum) || rawNum <= 0) {
+        return { any: true, key: "any", amount: 0, currency: "exalted", maxPriceEx: null, label: "Any" };
+      }
+      const amt = isDiv
+        ? Math.max(0.05, Math.min(500, Math.round(rawNum * 100) / 100))
+        : Math.max(1, Math.min(50000, Math.round(rawNum)));
+      const divRate = (Number.isFinite(ctx.liveDivinePrice) && ctx.liveDivinePrice > 1) ? ctx.liveDivinePrice : 300;
+      const maxPriceEx = isDiv ? Math.max(1, Math.round(amt * divRate)) : amt;
       return {
         any: false,
         key: `${amt}${isDiv ? "div" : "ex"}`,
@@ -408,7 +797,7 @@
     }
 
     function getAdvisorBudgetCapEx(key) {
-      const divRate = (Number.isFinite(ctx.liveDivinePrice) && ctx.liveDivinePrice > 0) ? ctx.liveDivinePrice : 300;
+      const divRate = (Number.isFinite(ctx.liveDivinePrice) && ctx.liveDivinePrice > 1) ? ctx.liveDivinePrice : 300;
       if (key === "10ex") return 10;
       if (key === "50ex") return 50;
       if (key === "1div") return divRate;
@@ -1060,6 +1449,7 @@
         nonUnique: !!marketScanNonUnique,
         instantOnly: !!marketScanInstantOnly,
         excludeCorrupted: !!marketScanExcludeCorrupted,
+        unlockMods: marketScanUnlockMods,
         stateHash: (ctx.pobEngineStatus && ctx.pobEngineStatus.stateHash) || ""
       });
     }
@@ -1244,6 +1634,15 @@
         maxCandidates: 10
       };
       if (marketScanTargetIssueId) payload.targetIssueId = marketScanTargetIssueId;
+      if (Array.isArray(marketScanUnlockMods) && marketScanUnlockMods.length > 0) {
+        const unlockFilters = splitUnlockFiltersForPayload(marketScanUnlockMods);
+        if (unlockFilters.wantedMods.length > 0) {
+          payload.wantedMods = unlockFilters.wantedMods;
+        }
+        if (unlockFilters.minSpirit != null) {
+          payload.minSpirit = unlockFilters.minSpirit;
+        }
+      }
       if (/^jewel/i.test(slot) && marketScanJewelBase && marketScanJewelBase !== "auto") {
         payload.jewelBase = marketScanJewelBase;
       }
@@ -1340,6 +1739,7 @@
       }
 
       let bodyHtml = "";
+      const shopperItemsByKey = new Map();
       const activeErr = viewMode === "market" ? marketScanError
         : (viewMode === "uniques" ? pobUniqueAdvisorError
           : (viewMode === "augments" ? (pobRuneAdvisorError || pobAnointAdvisorError) : pobSlotAdvisorError));
@@ -1458,6 +1858,10 @@
               <span class="shopper-chips-lbl">Goal:</span>
               ${goalDefs.map(g => `<button type="button" class="shopper-goal-pill ${marketScanGoal === g.k ? "active" : ""}" data-mkt-goal="${g.k}" title="${ctx.escHtml(g.tip)}">${ctx.escHtml(g.lbl)}</button>`).join("")}
             </div>
+            ${Array.isArray(marketScanUnlockMods) && marketScanUnlockMods.length ? `<div class="shopper-unlock-filter-pill">
+              <span style="display:inline-flex;align-items:center;gap:6px;flex:1;min-width:160px;">${ctx.ico("unlock")} <b>2-Step Unlock Filter:</b> ${ctx.escHtml(marketScanUnlockNote || marketScanUnlockMods.map(w => `${w.label}${w.min != null ? ` ≥${w.min}` : ""}`).join(", "))}</span>
+              <button id="mktClearUnlockFilterBtn" type="button" class="btn btn-sm btn-ghost" style="padding:1px 7px;font-size:10.5px;">Clear Filter ×</button>
+            </div>` : ""}
             ${showQuickChips ? `<div class="shopper-gap-chips" aria-label="Quick shopping shortcuts">
               <span class="shopper-chips-lbl">Quick Shop:</span>
               ${quickChips.map((ch, ci) => `<button type="button" class="shopper-gap-chip tone-${ch.tone || "util"}" data-shopper-chip="${ci}">${ctx.escHtml(ch.label)}</button>`).join("")}
@@ -1556,6 +1960,177 @@
           ${mktScopeStale ? `<div class="subbox" style="padding:5px 10px;border-color:var(--border-brass);color:var(--gold-bright);font-size:11px;">Filters changed since last shop — press <b>Enter</b> or click <b>Shop Now</b> to refresh.</div>` : ""}
         `;
 
+        const renderShopperCardHtml = (it, listKind, idx, mr) => {
+          const cardKey = `${listKind}:${idx}`;
+          shopperItemsByKey.set(cardKey, it);
+          const isDirectRank = Boolean(mr.partyMode || mr.directShop || (it && it.verdict === "CUSTOM"));
+          const rawStatus = String((it && it.status) || "").toUpperCase();
+          const statusKind = !isDirectRank
+            ? (rawStatus === "FIXES" || rawStatus === "PASS" || rawStatus === "BREAKS"
+              ? rawStatus
+              : ((String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false) ? "BREAKS" : "PASS"))
+            : "";
+          const isShopBlocked = !isDirectRank && (statusKind === "BREAKS" || String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false);
+          const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
+          const statusBadgeHtml = statusKind === "FIXES"
+            ? `<span class="shopper-status-pill is-fixes">${ctx.ico("shieldCheck")} FIXES</span>`
+            : (statusKind === "BREAKS"
+              ? `<span class="shopper-status-pill is-breaks">${ctx.ico("warn")} BREAKS</span>`
+              : (statusKind === "PASS"
+                ? `<span class="shopper-status-pill is-pass">${ctx.ico("check")} PASS</span>`
+                : ""));
+          const buyBadge = it.instantBuyout
+            ? `<span class="pill pill-green pill-xs">Instant Buy</span>`
+            : `<span class="pill pill-amber pill-xs">Whisper</span>`;
+          const lvlBadge = isDirectRank
+            ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
+            : (it.levelsAway > 0
+              ? `<span class="pill pill-amber pill-xs num">Req Lv ${it.reqLevel} (+${it.levelsAway} lvl${it.levelsAway === 1 ? "" : "s"})</span>`
+              : (isShopBlocked
+                ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
+                : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`));
+          const reqAttrParts = [];
+          if (Number(it.reqStr || 0) > 0) reqAttrParts.push(`S${it.reqStr}`);
+          if (Number(it.reqDex || 0) > 0) reqAttrParts.push(`D${it.reqDex}`);
+          if (Number(it.reqInt || 0) > 0) reqAttrParts.push(`I${it.reqInt}`);
+          const reqAttrBadge = reqAttrParts.length
+            ? `<span class="pill pill-xs num" title="Attribute requirements: Str ${it.reqStr || 0} / Dex ${it.reqDex || 0} / Int ${it.reqInt || 0}">Req ${reqAttrParts.join("/")}</span>`
+            : "";
+
+          const issuesFixed = Array.isArray(it.issuesFixed) ? it.issuesFixed.filter(Boolean) : [];
+          const issuesBroken = Array.isArray(it.issuesBroken) ? it.issuesBroken.filter(Boolean) : [];
+          const issuesDiffHtml = (issuesFixed.length || issuesBroken.length)
+            ? `<div class="shopper-issues-diff">
+                ${issuesFixed.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("check")} ${ctx.escHtml(f)}</span>`).join("")}
+                ${issuesBroken.map(b => `<span class="shopper-issue-chip is-broken">${ctx.ico("warn")} ${ctx.escHtml(b)}</span>`).join("")}
+              </div>`
+            : "";
+
+          const chips = [];
+          if (!isDirectRank) {
+            if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.clearDpsPct)} DPS`, good: it.clearDpsPct > 0 });
+            if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05 && Math.abs(it.bossDpsPct - (it.clearDpsPct || 0)) >= 0.25) {
+              chips.push({ txt: `${ctx.fmtPobPct(it.bossDpsPct)} Boss`, good: it.bossDpsPct > 0 });
+            }
+            if (Math.abs(it.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.ehpPct)} eHP`, good: it.ehpPct > 0 });
+            if (Math.abs(it.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(it.worstMaxHitDelta)} Max Hit`, good: it.worstMaxHitDelta > 0 });
+            if (it.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lifeDelta)} Life`, good: it.lifeDelta > 0 });
+            if (it.esDelta) chips.push({ txt: `${ctx.fmtPobInt(it.esDelta)} ES`, good: it.esDelta > 0 });
+            if (it.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(it.spiritDelta)} Spirit`, good: it.spiritDelta > 0 });
+            if (it.fireResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.fireResDelta)}% Fire`, good: it.fireResDelta > 0 });
+            if (it.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.coldResDelta)}% Cold`, good: it.coldResDelta > 0 });
+            if (it.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lightResDelta)}% Light`, good: it.lightResDelta > 0 });
+            if (it.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.chaosResDelta)}% Chaos`, good: it.chaosResDelta > 0 });
+            const attrBits = [];
+            if (it.strDelta) attrBits.push(`${it.strDelta > 0 ? "+" : ""}${it.strDelta} Str`);
+            if (it.dexDelta) attrBits.push(`${it.dexDelta > 0 ? "+" : ""}${it.dexDelta} Dex`);
+            if (it.intDelta) attrBits.push(`${it.intDelta > 0 ? "+" : ""}${it.intDelta} Int`);
+            if (attrBits.length) {
+              const attrNet = (it.strDelta || 0) + (it.dexDelta || 0) + (it.intDelta || 0);
+              chips.push({ txt: attrBits.join(" "), good: attrNet >= 0 });
+            }
+            if (Math.abs(it.moveSpeedDeltaPct || 0) >= 0.5) {
+              chips.push({ txt: `${ctx.fmtPobInt(Math.round(it.moveSpeedDeltaPct))}% MS`, good: it.moveSpeedDeltaPct > 0 });
+            }
+            if (Math.abs(it.manaSustainNetDelta || 0) >= 1) {
+              const msVal = Number(it.manaSustainNetDelta);
+              chips.push({ txt: `${msVal > 0 ? "+" : ""}${Math.round(msVal)}/s Mana`, good: msVal > 0 });
+            }
+            if (Math.abs(it.lifeRegenNetDelta || 0) >= 1) {
+              const lrVal = Number(it.lifeRegenNetDelta);
+              chips.push({ txt: `${lrVal > 0 ? "+" : ""}${Math.round(lrVal)}/s Regen`, good: lrVal > 0 });
+            }
+          } else if (Array.isArray(it.matchedWantedLabels) && it.matchedWantedLabels.length) {
+            it.matchedWantedLabels.forEach(lbl => chips.push({ txt: lbl, good: true }));
+          }
+          const nonLvlWarns = (it.warnings || []).filter(w => !/^Requires Level /i.test(w));
+
+          const valuePillHtml = !isDirectRank
+            ? (it.dpsPerDiv != null && Number.isFinite(Number(it.dpsPerDiv)) && Math.abs(Number(it.dpsPerDiv)) >= 0.05
+              ? `<span class="shopper-value-pill num" title="PoB2 Clear DPS % gained per Divine Orb">${Number(it.dpsPerDiv) >= 0 ? "+" : ""}${Number(it.dpsPerDiv).toFixed(1)}% DPS/Div</span>`
+              : (it.fixScore != null && Number(it.fixScore) > 0
+                ? `<span class="shopper-value-pill num" title="PoB2 Build-Fix Score">Fix Score ${Math.round(Number(it.fixScore))}</span>`
+                : (it.gainPerExalt != null && Number.isFinite(Number(it.gainPerExalt))
+                  ? `<span class="shopper-value-pill num">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}%/ex</span>`
+                  : "")))
+            : "";
+
+          const isCompositeScoreGoal = ["auto_fix", "cap_resists", "fix_spirit", "fix_sustain"].includes(normalizeUiShopperGoal(mr.goal || marketScanGoal));
+          const heroScoreNum = Number(it.modeGainPct || 0);
+          const heroPrimaryTxt = isCompositeScoreGoal
+            ? `${heroScoreNum >= 0 ? "+" : ""}${heroScoreNum.toFixed(1)} Score`
+            : ctx.fmtPobPct(heroScoreNum);
+          const heroHtml = isDirectRank
+            ? `<div class="market-gain-hero">
+                <span class="market-gain-pct">${ctx.escHtml(it.priceDisplay || "—")}</span>
+                <span class="dim" style="font-size:9.5px;">${it.totalWantedCount > 0 ? `${it.matchedWantedCount}/${it.totalWantedCount} Mods` : "Matched"}</span>
+              </div>`
+            : `<div class="market-gain-hero" title="${isCompositeScoreGoal ? "Composite PoB2 goal score (DPS + eHP + diagnosed issue fix bonus)" : "PoB2 mode gain %"}">
+                ${statusBadgeHtml}
+                <span class="market-gain-pct" style="${heroScoreNum < 0 ? "color:var(--amber);" : ""}">${heroPrimaryTxt}</span>
+                ${valuePillHtml}
+              </div>`;
+          const mktArtUrl = ctx.resolveRealItemArtUrl(it.itemName, it.baseName || it.baseType || "", it.iconUrl || it.icon || "");
+          const directUrl = (it.directTradeUrl && /^https:\/\//i.test(String(it.directTradeUrl).trim())) ? String(it.directTradeUrl).trim() : "";
+          const broadUrl = (mr.tradeUrl && /^https:\/\//i.test(String(mr.tradeUrl).trim())) ? String(mr.tradeUrl).trim() : "";
+          const primaryTradeHref = directUrl || broadUrl;
+          const showBroadSecondary = Boolean(broadUrl && directUrl && broadUrl !== directUrl);
+          const cardStateCls = statusKind === "FIXES"
+            ? "is-fixes"
+            : (statusKind === "BREAKS" ? "is-breaks" : (listKind === "main" && idx === 0 && !isShopBlocked ? "top-pick" : ""));
+          const itemSlotForCart = CS.normalizeCartSlotKey(it.slotName || mr.slot || marketScanSlot || "");
+          const inCartNow = Boolean(it.itemRaw && itemSlotForCart && isItemInVirtualCart(itemSlotForCart, it.itemRaw));
+          const unlockSteps = (!isDirectRank && Array.isArray(it.unlockSteps)) ? it.unlockSteps : [];
+          const unlockBarHtml = unlockSteps.length
+            ? `<div class="shopper-unlock-bar">
+                <div class="shopper-unlock-txt">
+                  <span>${ctx.ico("unlock")}</span>
+                  <span><b>2-Step Unlock:</b> ${ctx.escHtml(unlockSteps[0].summary || `Shop ${unlockSteps[0].enablerSlot} (${unlockSteps[0].label})`)}</span>
+                </div>
+                <div class="shopper-unlock-btns">
+                  <button type="button" class="btn btn-sm btn-brass shopper-unlock-btn" data-shopper-unlock-key="${cardKey}" data-unlock-step-idx="0" title="Pin this item to Virtual Swap Cart and shop ${ctx.escHtml(unlockSteps[0].enablerSlot)} to cover ${ctx.escHtml(unlockSteps[0].label)}">Pin &amp; Shop ${ctx.escHtml(unlockSteps[0].enablerSlot)} (${ctx.escHtml(unlockSteps[0].label)}) →</button>
+                </div>
+              </div>`
+            : "";
+
+          return `<div class="market-item-card ${cardStateCls}">
+            ${it.shopperVerdict ? `<div class="shopper-verdict-line">${ctx.escHtml(it.shopperVerdict)}</div>` : ""}
+            <div class="market-item-top">
+              ${ctx.renderArtThumbFrame(mktArtUrl, "is-md")}
+              <div style="min-width:0;flex:1;">
+                <div class="market-item-name ${rarCls}">${listKind === "unlockable" ? "2-Step " : ""}#${idx + 1} ${ctx.escHtml(it.itemName)}</div>
+                <div class="market-meta-row" style="margin-top:3px;">
+                  ${buyBadge}
+                  <span class="pill pill-brass pill-xs num">${ctx.escHtml(it.priceDisplay || "—")}</span>
+                  ${lvlBadge}
+                  ${reqAttrBadge}
+                  ${Number(it.quality || 0) > 0 ? `<span class="pill pill-xs num">Q${it.quality}%</span>` : ""}
+                  ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
+                  ${it.mirrored ? `<span class="pill pill-blue pill-xs">Mirrored</span>` : ""}
+                  ${it.sanctified ? `<span class="pill pill-amber pill-xs">Sanctified</span>` : ""}
+                  ${it.ageLabel ? `<span class="dim">${ctx.escHtml(it.ageLabel)}</span>` : ""}
+                  ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
+                </div>
+              </div>
+              ${heroHtml}
+            </div>
+            ${issuesDiffHtml}
+            ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 12).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+            ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Compare: ${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
+            ${nonLvlWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ctx.ico("warn")} ${nonLvlWarns.map(w => ctx.escHtml(w)).join(" · ")}</div>` : ""}
+            ${unlockBarHtml}
+            ${Array.isArray(it.keyMods) && it.keyMods.length ? `<div class="market-mods-list">${it.keyMods.slice(0, 6).map(m => `<div>${ctx.escHtml(m)}</div>`).join("")}</div>` : ""}
+            <div class="shopper-card-actions">
+              ${primaryTradeHref ? `<a href="${ctx.escHtml(primaryTradeHref)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" title="${directUrl ? `Open exact Trade 2 listing${it.seller ? ` (${it.seller})` : ""}` : "Open Trade 2 search"}">${directUrl ? "Direct Listing" : "Trade 2"}${it.seller && !directUrl ? ` (${ctx.escHtml(it.seller)})` : ""} ↗</a>` : ""}
+              ${showBroadSecondary ? `<a href="${ctx.escHtml(broadUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" title="Open full Trade 2 search query">Broad Search ↗</a>` : ""}
+              ${it.itemRaw && itemSlotForCart ? `<button type="button" class="btn btn-sm btn-ghost shopper-cart-btn ${inCartNow ? "is-in-cart" : ""}" data-shopper-cart-key="${cardKey}" title="${inCartNow ? "Remove from Virtual Swap Cart" : `Pin to Virtual Swap Cart (${itemSlotForCart}) to simulate multi-slot swaps together`}">${ctx.ico("cart")} ${inCartNow ? "In Cart" : "+ Cart"}</button>` : ""}
+              ${!it.instantBuyout && it.whisper ? `<button type="button" class="btn btn-sm btn-ghost shopper-whisper-btn" data-shopper-whisper-key="${cardKey}">Copy Whisper</button>` : ""}
+              ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-craft-btn" data-shopper-craft-key="${cardKey}">Craft Lab</button>` : ""}
+              ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-copy-btn" data-shopper-copy-key="${cardKey}">Copy Item</button>` : ""}
+            </div>
+          </div>`;
+        };
+
         let mktContent = "";
         if (marketScanLoading) {
           const shopDesc = (marketScanPrompt || "").trim()
@@ -1565,6 +2140,7 @@
         } else if (marketScanResult) {
           const mr = marketScanResult;
           const items = Array.isArray(mr.results) ? mr.results : [];
+          const unlockableItems = Array.isArray(mr.unlockableResults) ? mr.unlockableResults : [];
           const pills = (Array.isArray(mr.filterPills) ? mr.filterPills : []).filter(p => {
             const s = String(p || "").trim();
             if (!s) return false;
@@ -1588,176 +2164,45 @@
           const activeGoalLbl = goalLabelMap[normalizeUiShopperGoal(mr.goal || marketScanGoal)] || (mr.mode || advMode);
           const summaryLine = mr.ok
             ? `<div class="dim" style="font-size:11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span><b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : (mr.directShop ? " (Direct Shop)" : ` (${ctx.escHtml(activeGoalLbl)})`)} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> in <b>${ctx.escHtml(mr.league || "")}</b> · Simulated <b>${mr.evaluatedCount || 0}</b>${!isDirectShopResp ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (cache)" : ""} · <b>${items.length}</b> shown</span>
+                <span><b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : (mr.directShop ? " (Direct Shop)" : ` (${ctx.escHtml(activeGoalLbl)})`)} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> in <b>${ctx.escHtml(mr.league || "")}</b> · Simulated <b>${mr.evaluatedCount || 0}</b>${!isDirectShopResp ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (cache)" : ""} · <b>${items.length}</b> shown${unlockableItems.length ? ` · <b>${unlockableItems.length}</b> 2-step unlockable` : ""}</span>
                 <span style="font-size:10px;opacity:0.75;">ToS-safe public Trade 2 · PoB2 simulated locally</span>
+              </div>`
+            : "";
+          const unlockableSecHtml = unlockableItems.length
+            ? `<div class="shopper-unlockable-sec">
+                <div class="shopper-unlockable-hdr">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="color:var(--gold-bright);display:inline-flex;align-items:center;">${ctx.ico("unlock")}</span>
+                    <b style="color:var(--gold-bright);font-size:12px;">Unlockable Upgrades (2-Step · ${unlockableItems.length})</b>
+                    <span class="dim" style="font-size:10.5px;">High-upside items needing 1 secondary slot swap — click <b>Pin &amp; Shop</b> to solve both together</span>
+                  </div>
+                </div>
+                <div class="market-results-grid">
+                  ${unlockableItems.map((it, idx) => renderShopperCardHtml(it, "unlockable", idx, mr)).join("")}
+                </div>
               </div>`
             : "";
           if (mr.rateLimited) {
             mktContent = `${pillsHtml}<div class="pob-warn-box">${ctx.ico("clock")} GGG Trade 2 rate-limit cooldown (${mr.retryAfterSec || 5}s) — click <b>Broad Search ↗</b> or retry shortly.</div>`;
           } else if (!mr.ok) {
             mktContent = `${pillsHtml}${errBannerHtml}`;
-          } else if (!items.length) {
+          } else if (!items.length && !unlockableItems.length) {
             mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}<div class="subbox muted" style="text-align:center;padding:16px;">
               No listings in the top ${mr.fetchedCount || 0} Trade 2 matches met your ${mr.instantBuyoutOnly ? "<b>Instant Buyout</b> / " : ""}level / budget${isDirectShopResp ? "" : " / fit"} criteria for <b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>.<br/>
               Try raising <b>Budget</b>, loosening one mod roll, toggling off <b>Instant Buy</b>, or opening the broad search on Trade 2.
             </div>`;
+          } else if (!items.length && unlockableItems.length) {
+            mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}
+              <div class="subbox muted" style="text-align:center;padding:11px;font-size:11.5px;">
+                0 standalone drop-in listings fit without breaking a secondary stat — <b>${unlockableItems.length}</b> high-upside <b>2-Step Unlock</b> upgrade${unlockableItems.length === 1 ? "" : "s"} surfaced below!
+              </div>
+              ${unlockableSecHtml}`;
           } else {
             mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}
               <div class="market-results-grid">
-                ${items.map((it, idx) => {
-                  const isDirectRank = Boolean(mr.partyMode || mr.directShop || (it && it.verdict === "CUSTOM"));
-                  const rawStatus = String((it && it.status) || "").toUpperCase();
-                  const statusKind = !isDirectRank
-                    ? (rawStatus === "FIXES" || rawStatus === "PASS" || rawStatus === "BREAKS"
-                      ? rawStatus
-                      : ((String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false) ? "BREAKS" : "PASS"))
-                    : "";
-                  const isShopBlocked = !isDirectRank && (statusKind === "BREAKS" || String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false);
-                  const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
-                  const statusBadgeHtml = statusKind === "FIXES"
-                    ? `<span class="shopper-status-pill is-fixes">${ctx.ico("shieldCheck")} FIXES</span>`
-                    : (statusKind === "BREAKS"
-                      ? `<span class="shopper-status-pill is-breaks">${ctx.ico("warn")} BREAKS</span>`
-                      : (statusKind === "PASS"
-                        ? `<span class="shopper-status-pill is-pass">${ctx.ico("check")} PASS</span>`
-                        : ""));
-                  const buyBadge = it.instantBuyout
-                    ? `<span class="pill pill-green pill-xs">Instant Buy</span>`
-                    : `<span class="pill pill-amber pill-xs">Whisper</span>`;
-                  const lvlBadge = isDirectRank
-                    ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
-                    : (it.levelsAway > 0
-                      ? `<span class="pill pill-amber pill-xs num">Req Lv ${it.reqLevel} (+${it.levelsAway} lvl${it.levelsAway === 1 ? "" : "s"})</span>`
-                      : (isShopBlocked
-                        ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
-                        : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`));
-                  const reqAttrParts = [];
-                  if (Number(it.reqStr || 0) > 0) reqAttrParts.push(`S${it.reqStr}`);
-                  if (Number(it.reqDex || 0) > 0) reqAttrParts.push(`D${it.reqDex}`);
-                  if (Number(it.reqInt || 0) > 0) reqAttrParts.push(`I${it.reqInt}`);
-                  const reqAttrBadge = reqAttrParts.length
-                    ? `<span class="pill pill-xs num" title="Attribute requirements: Str ${it.reqStr || 0} / Dex ${it.reqDex || 0} / Int ${it.reqInt || 0}">Req ${reqAttrParts.join("/")}</span>`
-                    : "";
-
-                  const issuesFixed = Array.isArray(it.issuesFixed) ? it.issuesFixed.filter(Boolean) : [];
-                  const issuesBroken = Array.isArray(it.issuesBroken) ? it.issuesBroken.filter(Boolean) : [];
-                  const issuesDiffHtml = (issuesFixed.length || issuesBroken.length)
-                    ? `<div class="shopper-issues-diff">
-                        ${issuesFixed.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("check")} ${ctx.escHtml(f)}</span>`).join("")}
-                        ${issuesBroken.map(b => `<span class="shopper-issue-chip is-broken">${ctx.ico("warn")} ${ctx.escHtml(b)}</span>`).join("")}
-                      </div>`
-                    : "";
-
-                  const chips = [];
-                  if (!isDirectRank) {
-                    if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.clearDpsPct)} DPS`, good: it.clearDpsPct > 0 });
-                    if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05 && Math.abs(it.bossDpsPct - (it.clearDpsPct || 0)) >= 0.25) {
-                      chips.push({ txt: `${ctx.fmtPobPct(it.bossDpsPct)} Boss`, good: it.bossDpsPct > 0 });
-                    }
-                    if (Math.abs(it.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.ehpPct)} eHP`, good: it.ehpPct > 0 });
-                    if (Math.abs(it.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(it.worstMaxHitDelta)} Max Hit`, good: it.worstMaxHitDelta > 0 });
-                    if (it.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lifeDelta)} Life`, good: it.lifeDelta > 0 });
-                    if (it.esDelta) chips.push({ txt: `${ctx.fmtPobInt(it.esDelta)} ES`, good: it.esDelta > 0 });
-                    if (it.spiritDelta) chips.push({ txt: `${ctx.fmtPobInt(it.spiritDelta)} Spirit`, good: it.spiritDelta > 0 });
-                    if (it.fireResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.fireResDelta)}% Fire`, good: it.fireResDelta > 0 });
-                    if (it.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.coldResDelta)}% Cold`, good: it.coldResDelta > 0 });
-                    if (it.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lightResDelta)}% Light`, good: it.lightResDelta > 0 });
-                    if (it.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.chaosResDelta)}% Chaos`, good: it.chaosResDelta > 0 });
-                    const attrBits = [];
-                    if (it.strDelta) attrBits.push(`${it.strDelta > 0 ? "+" : ""}${it.strDelta} Str`);
-                    if (it.dexDelta) attrBits.push(`${it.dexDelta > 0 ? "+" : ""}${it.dexDelta} Dex`);
-                    if (it.intDelta) attrBits.push(`${it.intDelta > 0 ? "+" : ""}${it.intDelta} Int`);
-                    if (attrBits.length) {
-                      const attrNet = (it.strDelta || 0) + (it.dexDelta || 0) + (it.intDelta || 0);
-                      chips.push({ txt: attrBits.join(" "), good: attrNet >= 0 });
-                    }
-                    if (Math.abs(it.moveSpeedDeltaPct || 0) >= 0.5) {
-                      chips.push({ txt: `${ctx.fmtPobInt(Math.round(it.moveSpeedDeltaPct))}% MS`, good: it.moveSpeedDeltaPct > 0 });
-                    }
-                    if (Math.abs(it.manaSustainNetDelta || 0) >= 1) {
-                      const msVal = Number(it.manaSustainNetDelta);
-                      chips.push({ txt: `${msVal > 0 ? "+" : ""}${Math.round(msVal)}/s Mana`, good: msVal > 0 });
-                    }
-                    if (Math.abs(it.lifeRegenNetDelta || 0) >= 1) {
-                      const lrVal = Number(it.lifeRegenNetDelta);
-                      chips.push({ txt: `${lrVal > 0 ? "+" : ""}${Math.round(lrVal)}/s Regen`, good: lrVal > 0 });
-                    }
-                  } else if (Array.isArray(it.matchedWantedLabels) && it.matchedWantedLabels.length) {
-                    it.matchedWantedLabels.forEach(lbl => chips.push({ txt: lbl, good: true }));
-                  }
-                  const nonLvlWarns = (it.warnings || []).filter(w => !/^Requires Level /i.test(w));
-
-                  // Value pill: prefer DPS/Div or Fix Score when present
-                  const valuePillHtml = !isDirectRank
-                    ? (it.dpsPerDiv != null && Number.isFinite(Number(it.dpsPerDiv)) && Math.abs(Number(it.dpsPerDiv)) >= 0.05
-                      ? `<span class="shopper-value-pill num" title="PoB2 Clear DPS % gained per Divine Orb">${Number(it.dpsPerDiv) >= 0 ? "+" : ""}${Number(it.dpsPerDiv).toFixed(1)}% DPS/Div</span>`
-                      : (it.fixScore != null && Number(it.fixScore) > 0
-                        ? `<span class="shopper-value-pill num" title="PoB2 Build-Fix Score">Fix Score ${Math.round(Number(it.fixScore))}</span>`
-                        : (it.gainPerExalt != null && Number.isFinite(Number(it.gainPerExalt))
-                          ? `<span class="shopper-value-pill num">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}%/ex</span>`
-                          : "")))
-                    : "";
-
-                  const isCompositeScoreGoal = ["auto_fix", "cap_resists", "fix_spirit", "fix_sustain"].includes(normalizeUiShopperGoal(mr.goal || marketScanGoal));
-                  const heroScoreNum = Number(it.modeGainPct || 0);
-                  const heroPrimaryTxt = isCompositeScoreGoal
-                    ? `${heroScoreNum >= 0 ? "+" : ""}${heroScoreNum.toFixed(1)} Score`
-                    : ctx.fmtPobPct(heroScoreNum);
-                  const heroHtml = isDirectRank
-                    ? `<div class="market-gain-hero">
-                        <span class="market-gain-pct">${ctx.escHtml(it.priceDisplay || "—")}</span>
-                        <span class="dim" style="font-size:9.5px;">${it.totalWantedCount > 0 ? `${it.matchedWantedCount}/${it.totalWantedCount} Mods` : "Matched"}</span>
-                      </div>`
-                    : `<div class="market-gain-hero" title="${isCompositeScoreGoal ? "Composite PoB2 goal score (DPS + eHP + diagnosed issue fix bonus)" : "PoB2 mode gain %"}">
-                        ${statusBadgeHtml}
-                        <span class="market-gain-pct" style="${heroScoreNum < 0 ? "color:var(--amber);" : ""}">${heroPrimaryTxt}</span>
-                        ${valuePillHtml}
-                      </div>`;
-                  const mktArtUrl = ctx.resolveRealItemArtUrl(it.itemName, it.baseName || it.baseType || "", it.iconUrl || it.icon || "");
-                  const directUrl = (it.directTradeUrl && /^https:\/\//i.test(String(it.directTradeUrl).trim())) ? String(it.directTradeUrl).trim() : "";
-                  const broadUrl = (mr.tradeUrl && /^https:\/\//i.test(String(mr.tradeUrl).trim())) ? String(mr.tradeUrl).trim() : "";
-                  const primaryTradeHref = directUrl || broadUrl;
-                  const showBroadSecondary = Boolean(broadUrl && directUrl && broadUrl !== directUrl);
-                  const cardStateCls = statusKind === "FIXES"
-                    ? "is-fixes"
-                    : (statusKind === "BREAKS" ? "is-breaks" : (idx === 0 && !isShopBlocked ? "top-pick" : ""));
-
-                  return `<div class="market-item-card ${cardStateCls}">
-                    ${it.shopperVerdict ? `<div class="shopper-verdict-line">${ctx.escHtml(it.shopperVerdict)}</div>` : ""}
-                    <div class="market-item-top">
-                      ${ctx.renderArtThumbFrame(mktArtUrl, "is-md")}
-                      <div style="min-width:0;flex:1;">
-                        <div class="market-item-name ${rarCls}">#${idx + 1} ${ctx.escHtml(it.itemName)}</div>
-                        <div class="market-meta-row" style="margin-top:3px;">
-                          ${buyBadge}
-                          <span class="pill pill-brass pill-xs num">${ctx.escHtml(it.priceDisplay || "—")}</span>
-                          ${lvlBadge}
-                          ${reqAttrBadge}
-                          ${Number(it.quality || 0) > 0 ? `<span class="pill pill-xs num">Q${it.quality}%</span>` : ""}
-                          ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
-                          ${it.mirrored ? `<span class="pill pill-blue pill-xs">Mirrored</span>` : ""}
-                          ${it.sanctified ? `<span class="pill pill-amber pill-xs">Sanctified</span>` : ""}
-                          ${it.ageLabel ? `<span class="dim">${ctx.escHtml(it.ageLabel)}</span>` : ""}
-                          ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
-                        </div>
-                      </div>
-                      ${heroHtml}
-                    </div>
-                    ${issuesDiffHtml}
-                    ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 12).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
-                    ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Compare: ${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
-                    ${nonLvlWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ctx.ico("warn")} ${nonLvlWarns.map(w => ctx.escHtml(w)).join(" · ")}</div>` : ""}
-                    ${Array.isArray(it.keyMods) && it.keyMods.length ? `<div class="market-mods-list">${it.keyMods.slice(0, 6).map(m => `<div>${ctx.escHtml(m)}</div>`).join("")}</div>` : ""}
-                    <div class="shopper-card-actions">
-                      ${primaryTradeHref ? `<a href="${ctx.escHtml(primaryTradeHref)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" title="${directUrl ? `Open exact Trade 2 listing${it.seller ? ` (${it.seller})` : ""}` : "Open Trade 2 search"}">${directUrl ? "Direct Listing" : "Trade 2"}${it.seller && !directUrl ? ` (${ctx.escHtml(it.seller)})` : ""} ↗</a>` : ""}
-                      ${showBroadSecondary ? `<a href="${ctx.escHtml(broadUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" title="Open full Trade 2 search query">Broad Search ↗</a>` : ""}
-                      ${!it.instantBuyout && it.whisper ? `<button type="button" class="btn btn-sm btn-ghost shopper-whisper-btn" data-shopper-whisper-idx="${idx}">Copy Whisper</button>` : ""}
-                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-craft-btn" data-shopper-craft-idx="${idx}">Craft Lab</button>` : ""}
-                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-copy-btn" data-shopper-copy-idx="${idx}">Copy Item</button>` : ""}
-                    </div>
-                  </div>`;
-                }).join("")}
+                ${items.map((it, idx) => renderShopperCardHtml(it, "main", idx, mr)).join("")}
               </div>
+              ${unlockableSecHtml}
             `;
           }
         } else {
@@ -2268,9 +2713,19 @@
       if (mktPromptClearBtn) {
         mktPromptClearBtn.onclick = () => {
           marketScanPrompt = "";
+          marketScanUnlockMods = [];
+          marketScanUnlockNote = "";
           rerenderMktScope();
           const inp = document.getElementById("mktPromptInput");
           if (inp) inp.focus();
+        };
+      }
+      const mktClearUnlockBtn = document.getElementById("mktClearUnlockFilterBtn");
+      if (mktClearUnlockBtn) {
+        mktClearUnlockBtn.onclick = () => {
+          marketScanUnlockMods = [];
+          marketScanUnlockNote = "";
+          rerenderMktScope();
         };
       }
       const diagIssuesNow = (pobBuildDiagnosis && pobBuildDiagnosis.ok && Array.isArray(pobBuildDiagnosis.issues))
@@ -2289,6 +2744,8 @@
           marketScanGoal = nextGoal;
           marketScanGoalUserSet = true;
           marketScanTargetIssueId = iss.id || "";
+          marketScanUnlockMods = [];
+          marketScanUnlockNote = "";
           if (Array.isArray(iss.recommendedSlots) && iss.recommendedSlots.length) {
             const firstSlot = normalizeMarketSlotForUi(iss.recommendedSlots[0]);
             if (firstSlot) marketScanSlot = firstSlot;
@@ -2306,6 +2763,8 @@
           marketScanGoal = "max_dps";
           marketScanGoalUserSet = true;
           marketScanTargetIssueId = "";
+          marketScanUnlockMods = [];
+          marketScanUnlockNote = "";
           marketScanPrompt = "";
           runMarketUpgradeScan("");
         };
@@ -2331,6 +2790,8 @@
           if (!ch) return;
           if (ch.slot) marketScanSlot = ch.slot;
           marketScanTargetIssueId = "";
+          marketScanUnlockMods = [];
+          marketScanUnlockNote = "";
           marketScanPrompt = ch.prompt || "";
           runMarketUpgradeScan(marketScanPrompt);
         };
@@ -2352,7 +2813,13 @@
       const mktJewelBaseSel = document.getElementById("mktJewelBaseSel");
       if (mktJewelBaseSel) mktJewelBaseSel.onchange = () => { marketScanJewelBase = mktJewelBaseSel.value || "auto"; rerenderMktScope(); };
       const mktSlotSel = document.getElementById("mktSlotSel");
-      if (mktSlotSel) mktSlotSel.onchange = () => { marketScanSlot = mktSlotSel.value; marketScanTargetIssueId = ""; rerenderMktScope(); };
+      if (mktSlotSel) mktSlotSel.onchange = () => {
+        marketScanSlot = mktSlotSel.value;
+        marketScanTargetIssueId = "";
+        marketScanUnlockMods = [];
+        marketScanUnlockNote = "";
+        rerenderMktScope();
+      };
       const mktLvlSel = document.getElementById("mktLvlSel");
       if (mktLvlSel) mktLvlSel.onchange = () => { marketScanLevelMode = mktLvlSel.value; rerenderMktScope(); };
       const mktMinGainSel = document.getElementById("mktMinGainSel");
@@ -2369,22 +2836,54 @@
         if (inp) marketScanPrompt = inp.value;
         runMarketUpgradeScan();
       };
-      const mktItemsNow = (marketScanResult && Array.isArray(marketScanResult.results)) ? marketScanResult.results : [];
-      card.querySelectorAll("[data-shopper-craft-idx]").forEach(btn => {
+      const shopperEntryToCartPayload = (it) => ({
+        id: it.listingId || it.id || "",
+        slotName: CS.normalizeCartSlotKey(it.slotName || (marketScanResult && marketScanResult.slot) || marketScanSlot || ""),
+        itemName: it.itemName || "",
+        baseName: it.baseName || it.baseType || "",
+        rarity: it.rarity || "Rare",
+        rawText: it.itemRaw || "",
+        priceDisplay: it.priceDisplay || "",
+        priceEx: it.priceExalted != null ? it.priceExalted : (it.exaltedEquiv != null ? it.exaltedEquiv : null),
+        priceDiv: it.priceDivine != null ? it.priceDivine : null,
+        directTradeUrl: it.directTradeUrl || "",
+        tradeUrl: (marketScanResult && marketScanResult.tradeUrl) || "",
+        iconUrl: it.iconUrl || it.icon || "",
+        source: "shopper"
+      });
+      card.querySelectorAll("[data-shopper-cart-key]").forEach(btn => {
         btn.onclick = () => {
-          const it = mktItemsNow[Number(btn.dataset.shopperCraftIdx)];
+          const it = shopperItemsByKey.get(btn.dataset.shopperCartKey);
+          if (it && it.itemRaw) {
+            pinItemToVirtualCart(shopperEntryToCartPayload(it), { toggle: true });
+          }
+        };
+      });
+      card.querySelectorAll("[data-shopper-unlock-key]").forEach(btn => {
+        btn.onclick = () => {
+          const it = shopperItemsByKey.get(btn.dataset.shopperUnlockKey);
+          if (!it || !Array.isArray(it.unlockSteps)) return;
+          const step = it.unlockSteps[Number(btn.dataset.unlockStepIdx || 0)];
+          if (step) {
+            triggerTwoStepUnlock(shopperEntryToCartPayload(it), step);
+          }
+        };
+      });
+      card.querySelectorAll("[data-shopper-craft-key]").forEach(btn => {
+        btn.onclick = () => {
+          const it = shopperItemsByKey.get(btn.dataset.shopperCraftKey);
           if (it) openShopperItemInCraftLab(it);
         };
       });
-      card.querySelectorAll("[data-shopper-copy-idx]").forEach(btn => {
+      card.querySelectorAll("[data-shopper-copy-key]").forEach(btn => {
         btn.onclick = () => {
-          const it = mktItemsNow[Number(btn.dataset.shopperCopyIdx)];
+          const it = shopperItemsByKey.get(btn.dataset.shopperCopyKey);
           if (it && it.itemRaw) ctx.copyText(it.itemRaw, `Copied "${it.itemName || "item"}" text!`);
         };
       });
-      card.querySelectorAll("[data-shopper-whisper-idx]").forEach(btn => {
+      card.querySelectorAll("[data-shopper-whisper-key]").forEach(btn => {
         btn.onclick = () => {
-          const it = mktItemsNow[Number(btn.dataset.shopperWhisperIdx)];
+          const it = shopperItemsByKey.get(btn.dataset.shopperWhisperKey);
           if (it && it.whisper) ctx.copyText(it.whisper, `Copied whisper for ${it.seller || "seller"} — paste in PoE 2 chat!`);
         };
       });
@@ -2556,6 +3055,7 @@
 
       // Single slim Vitals row + PoB2 Config popover
       renderPobConfigBar();
+      renderVirtualCartDock();
       renderUpgradeAdvisor(sum);
       fetchPriceHistory(false);
 
@@ -3111,6 +3611,18 @@
             const warnHtml = (!isSlotAlreadyEq && warningsList.length)
               ? `<div class="pob-warn-box">${warningsList.map(w => `<div>${ctx.ico("warn")} ${ctx.escHtml(w)}</div>`).join("")}</div>`
               : "";
+            const inspUnlockSteps = (!isSlotAlreadyEq && Array.isArray(item.pobUnlockSteps)) ? item.pobUnlockSteps : [];
+            const inspUnlockHtml = inspUnlockSteps.length
+              ? `<div class="shopper-unlock-bar">
+                  <div class="shopper-unlock-txt">
+                    <span>${ctx.ico("unlock")}</span>
+                    <span><b>2-Step Unlock:</b> ${ctx.escHtml(inspUnlockSteps[0].summary || `Shop ${inspUnlockSteps[0].enablerSlot} (${inspUnlockSteps[0].label})`)}</span>
+                  </div>
+                  <div class="shopper-unlock-btns">
+                    <button id="inspUnlockStepBtn" type="button" class="btn btn-sm btn-brass">Pin &amp; Shop ${ctx.escHtml(inspUnlockSteps[0].enablerSlot)} (${ctx.escHtml(inspUnlockSteps[0].label)}) →</button>
+                  </div>
+                </div>`
+              : "";
             const unparsedDetail = CS.buildUnparsedModsNotice(d, cmp.parsedItem);
             const unparsedHtml = unparsedDetail
               ? `<div class="pob-caution-box">${ctx.ico("warn")} <span>${ctx.escHtml(unparsedDetail)}</span></div>`
@@ -3138,10 +3650,11 @@
             const swHtml = !isAlreadyEq && slots.length > 1
               ? `<div class="pob-slot-switch">${slots.map((s, idx) => `<button type="button" class="btn btn-sm ${idx === pobInspectorSlotIdx ? "btn-brass" : "btn-ghost"}" data-insp-slot-idx="${idx}">${ctx.escHtml(s.slotName)}</button>`).join("")}</div>`
               : "";
-            if (swHtml || warnHtml || unparsedHtml || fairHtml || chips.length) {
+            if (swHtml || warnHtml || inspUnlockHtml || unparsedHtml || fairHtml || chips.length) {
               pobDeltaHtml = `
                 ${swHtml}
                 ${warnHtml}
+                ${inspUnlockHtml}
                 ${unparsedHtml}
                 ${fairHtml}
                 ${chips.length ? `<div class="pob-delta-grid">${chips.map(c => `<span class="pob-delta-chip ${c.cls}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
@@ -3248,6 +3761,13 @@
       } else {
         const isFromPobImport = Boolean(matchedEqEntry && matchedEqEntry[1] && matchedEqEntry[1]._fromPobImport && !ctx.state.equippedGear[matchedEqEntry[0]]);
         eqBtns = `<span class="pill ${isFromPobImport ? "pill-blue" : "pill-green"} pill-xs">${isFromPobImport ? "PoB2 Build" : "Equipped"}</span>`;
+      }
+      const inspCartSlotName = CS.normalizeCartSlotKey(
+        activePobSlotName || item._targetSlotName || (item.slot ? ctx.toPobSlotName(item.slot) : "") || ""
+      );
+      if (!isUnidentified && !isSlotAlreadyEq && !item.isCarvedGem && item.raw && inspCartSlotName) {
+        const inspInCart = isItemInVirtualCart(inspCartSlotName, item.raw);
+        eqBtns += ` <button id="inspPinCartBtn" class="btn btn-sm btn-ghost shopper-cart-btn ${inspInCart ? "is-in-cart" : ""}" type="button" title="${inspInCart ? "Remove from Virtual Swap Cart" : `Pin to Virtual Swap Cart (${inspCartSlotName}) to simulate multi-slot swaps together`}">${ctx.ico("cart")} ${inspInCart ? "In Cart" : "+ Cart"}</button>`;
       }
       if (!isUnidentified && item.isShadowLoot) {
         eqBtns += ` <button id="copyCoopPingBtn" class="btn btn-sm" type="button">Party Ping</button>`;
@@ -3627,6 +4147,32 @@
           if (sel && sel.value) equipToSlot(item, sel.value);
         };
       }
+      const inspEntryForCart = () => ({
+        slotName: inspCartSlotName,
+        itemName: item.name || item.displayName || inspCartSlotName,
+        baseName: item.base || "",
+        rarity: item.rarity || "Rare",
+        rawText: item.raw || "",
+        priceDisplay: (item.price && item.price.found && item.price.label) ? item.price.label : "",
+        priceEx: (item.price && item.price.found) ? (item.price.exalted ?? item.price.priceExalted ?? null) : null,
+        priceDiv: (item.price && item.price.found) ? (item.price.divine ?? item.price.priceDivine ?? null) : null,
+        tradeUrl: item.pobDefaultTradeUrl || (item.price && item.price.tradeUrl) || "",
+        iconUrl: item.iconUrl || (item.price && item.price.iconUrl) || "",
+        source: "inspector"
+      });
+      const inspPinCartBtn = document.getElementById("inspPinCartBtn");
+      if (inspPinCartBtn && item && item.raw && inspCartSlotName) {
+        inspPinCartBtn.onclick = () => {
+          pinItemToVirtualCart(inspEntryForCart(), { toggle: true });
+          renderGear();
+        };
+      }
+      const inspUnlockStepBtn = document.getElementById("inspUnlockStepBtn");
+      if (inspUnlockStepBtn && item && Array.isArray(item.pobUnlockSteps) && item.pobUnlockSteps.length) {
+        inspUnlockStepBtn.onclick = () => {
+          triggerTwoStepUnlock(inspEntryForCart(), item.pobUnlockSteps[0]);
+        };
+      }
       const ccp = document.getElementById("copyCoopPingBtn");
       if (ccp) {
         ccp.onclick = () => {
@@ -3739,6 +4285,7 @@
 
         const cmp = res.compare || {};
         ctx.state.lastEvaluated.pobCompare = cmp;
+        ctx.state.lastEvaluated.pobUnlockSteps = Array.isArray(res.unlockSteps) ? res.unlockSteps : [];
         ctx.state.lastEvaluated.pobMatchedMods = res.matchedMods || [];
         ctx.state.lastEvaluated.pobPseudoMods = res.pseudoMods || [];
         ctx.state.lastEvaluated.pobEquipmentDefaults = res.equipmentDefaults || [];
@@ -4423,6 +4970,8 @@
         pobBuildDiagnosisLoadingKey = "";
         pobBuildDiagnosisError = "";
         pobSlotWeightsCache.clear();
+        virtualCartLastStateHash = "";
+        virtualCartResult = null;
       },
       isScanMode: () => scanMode,
       setScanModeState,
@@ -4439,6 +4988,8 @@
       refreshActiveCompareIfNeeded,
       computeGearSummary,
       renderPobConfigBar,
+      renderVirtualCartDock,
+      getVirtualCartItems: () => virtualCartItems.slice(),
       renderUpgradeAdvisor,
       renderGear,
       fetchPriceHistory,

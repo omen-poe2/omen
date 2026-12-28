@@ -100,6 +100,13 @@ pub fn craft_stash_path(paths: &AppPaths) -> PathBuf {
     paths.app_data_dir.join("craft_stash.json")
 }
 
+/// Returns `%APPDATA%\Omen\lens-cache`, ensuring the directory exists.
+pub fn lens_cache_dir(paths: &AppPaths) -> PathBuf {
+    let dir = paths.app_data_dir.join("lens-cache");
+    let _ = std::fs::create_dir_all(&dir);
+    dir
+}
+
 pub fn build_app_paths(resource_dir: PathBuf) -> AppPaths {
     let config_root = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     let app_data_dir = config_root.join("Omen");

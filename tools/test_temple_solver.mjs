@@ -60,6 +60,7 @@ import {
   wishes,
 } from '../ui/assets/temple/bridge.mjs'
 import { initial as upstreamInitial, restore as upstreamRestore } from '../ui/assets/temple/state.mjs'
+import { defaultFarm, reachable, valuableFarm } from '../ui/assets/temple/engine.mjs'
 import { artwork, medallionArt } from '../ui/assets/temple/icons.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -802,4 +803,60 @@ test('multi-turn deckbuilder campaign simulation across Farm Snake, Boss Rush ->
   const pathGuide = buildNoThinkingGuide(pathTestSt, await solveTemple(pathTestSt), liveEcon)
   const pStep = pathGuide.consoleSteps.find((s) => s.exits && s.mask === 5)
   assert.ok(pStep || sawPathStepExits, 'Path placement step must expose mask & compass exits metadata')
+})
+
+test('P0/P1 regression: rewardWorth returns 0 for non-restricted rooms and valuableFarm respects rules.omen', () => {
+  const omenBoosted = createOmenConfig({
+    preferredBiome: 'Forest',
+    richesOfTheEmpire: true,
+    protectedTreasures: true,
+    economyWeights: sampleEconomy.economyWeights,
+  })
+
+  // Normal T1-T4 bench rooms & dimensionless smithy multiplier MUST NOT receive vault reward scores
+  for (const [id, t] of [
+    ['corruption', 1],
+    ['corruption', 3],
+    ['sacrifice', 1],
+    ['sacrifice', 3],
+    ['alchemy', 1],
+    ['alchemy', 4],
+    ['thaumaturge', 1],
+    ['thaumaturge', 3],
+    ['smithy', 1],
+    ['smithy', 3],
+    ['garrison', 2],
+    ['access', 1],
+  ]) {
+    assert.equal(rewardWorth(tile(id, t), omenBoosted), 0, `${id} T${t} must have rewardWorth === 0`)
+  }
+
+  // Restricted vaults and preferred biome continue scoring normally
+  assert.ok(rewardWorth(tile('extraction'), omenBoosted) > 0)
+  assert.ok(rewardWorth(tile('reward'), omenBoosted) > 0)
+  assert.ok(rewardWorth(tile('Forest'), omenBoosted) >= 42)
+
+  // Board with only bench/smithy rooms must have rewardValue === 0 (no double-counting in lastingValue)
+  const benchOnlyBoard = makeBoard('E8:path D8:corruption:1 F8:smithy:3 E7:sacrifice:3 D7:alchemy:3')
+  assert.equal(rewardValue(benchOnlyBoard, undefined, { cap: 4, fullAtlas: true, omen: omenBoosted }), 0)
+
+  // valuableFarm must compare against rewardWorth({ id: 'reward' }, rules?.omen)
+  // Build a board whose farmValue * 0.2 sits strictly between 32 (no omen) and 32 * 1.15 * 1.5 = 55.2 (boosted omen)
+  const midBoard = makeBoard(
+    'E8:path E7:path E6:path E5:path D8:garrison:3 C8:commander:3 F8:garrison:3 G8:armoury:3 D7:garrison:3 F7:legion:3 D6:garrison:3 F6:armoury:3 D5:alchemy:2 F5:thaumaturge:2',
+  )
+  const baseRules = { cap: 4, fullAtlas: true }
+  const omenHighReward = createOmenConfig({
+    richesOfTheEmpire: true,
+    protectedTreasures: true,
+    economyWeights: { reward: 80 },
+  })
+  const fvBase = farmValue(midBoard, reachable(midBoard), baseRules)
+  assert.ok(fvBase * 0.2 >= rewardWorth({ id: 'reward' }), `expected midBoard farmValue*0.2 (${fvBase * 0.2}) >= 32`)
+  assert.ok(
+    fvBase * 0.2 < rewardWorth({ id: 'reward' }, omenHighReward),
+    `expected midBoard farmValue*0.2 (${fvBase * 0.2}) < ${rewardWorth({ id: 'reward' }, omenHighReward)}`,
+  )
+  assert.equal(valuableFarm(midBoard, defaultFarm, baseRules), true)
+  assert.equal(valuableFarm(midBoard, defaultFarm, { ...baseRules, omen: omenHighReward }), false)
 })

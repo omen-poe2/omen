@@ -188,7 +188,9 @@ pub struct CraftSimulateResponse {
 struct TrialAgg {
     successes: usize,
     costs: Vec<f64>,
-    bases_sum: u64,
+    total_cost_all_trials: f64,
+    total_bases_all_trials: u64,
+    total_currency_all_trials: HashMap<String, u64>,
     step_execs: Vec<u64>,
     step_ok: Vec<u64>,
     step_restarts: Vec<u64>,
@@ -214,17 +216,25 @@ fn run_one_trial(
     CraftItemState,
     Vec<CraftDebugFrame>,
 ) {
+    let (pool_max_p, pool_max_s) = if pool.max_prefixes == 0 && pool.max_suffixes == 0 {
+        (3, 3)
+    } else {
+        (pool.max_prefixes, pool.max_suffixes)
+    };
     let make_fresh = || {
         if let Some(ref st) = recipe.start_item {
             st.clone()
         } else if let Some(b) = base {
-            CraftItemState::from_base(b, recipe.item_level, pool.max_prefixes.max(1), pool.max_suffixes.max(1))
+            CraftItemState::from_base(b, recipe.item_level, pool_max_p, pool_max_s)
         } else {
             CraftItemState {
+                name: recipe.base_name.clone(),
                 base_name: recipe.base_name.clone(),
+                item_type: pool.item_type.clone(),
+                rarity: "NORMAL".to_string(),
                 item_level: recipe.item_level,
-                max_prefixes: pool.max_prefixes.max(1),
-                max_suffixes: pool.max_suffixes.max(1),
+                max_prefixes: pool_max_p,
+                max_suffixes: pool_max_s,
                 ..Default::default()
             }
         }
@@ -296,13 +306,39 @@ fn run_one_trial(
                         (best_i, false)
                     };
 
+                    let score_opt = |opt: &super::CraftUnveilOption| -> f64 {
+                        if step.unveil_strategy == "max_pob_score" {
+                            opt.delta_score + (opt.level as f64) * 1e-6
+                        } else {
+                            (opt.level as f64) + opt.delta_score * 1e-6
+                        }
+                    };
+
                     let (mut best_i, hit_goal) = pick_opt(&out.item, &pend.options, rng);
                     if !hit_goal && !pend.rerolled {
+                        let init_score = pend
+                            .options
+                            .get(best_i)
+                            .map(&score_opt)
+                            .unwrap_or(f64::NEG_INFINITY);
                         let rer = apply_unveil_choice(&out.item, None, true, base, pool, prices, rng);
                         if rer.ok {
-                            out = rer;
-                            if let Some(ref pend2) = out.item.pending_unveil {
-                                best_i = pick_opt(&out.item, &pend2.options, rng).0;
+                            let rer_pick = rer.item.pending_unveil.as_ref().map(|pend2| {
+                                let (rer_i, rer_hit) = pick_opt(&rer.item, &pend2.options, rng);
+                                let rer_score = pend2
+                                    .options
+                                    .get(rer_i)
+                                    .map(&score_opt)
+                                    .unwrap_or(f64::NEG_INFINITY);
+                                (rer_i, rer_hit, rer_score)
+                            });
+                            if let Some((rer_i, rer_hit, rer_score)) = rer_pick {
+                                // When routes are empty (max_pob_score / highest_ilvl), keep the better of initial 3 vs rerolled 3
+                                // instead of blindly discarding a strong first-3 option!
+                                if !step.routes.is_empty() || rer_hit || rer_score > init_score {
+                                    out = rer;
+                                    best_i = rer_i;
+                                }
                             }
                         }
                     }
@@ -371,6 +407,12 @@ fn run_one_trial(
                 item = make_fresh();
                 bases_used += 1;
                 total_ex += recipe.base_cost_ex.max(0.0);
+                if recipe.base_cost_ex > 0.0 {
+                    *cur_used.entry(format!("Base: {}", recipe.base_name)).or_insert(0) += 1;
+                }
+                if let Some(last_ev) = step_events.last_mut() {
+                    last_ev.3 = true;
+                }
                 cur_step_idx = 0;
                 step_loops.fill(0);
             }
@@ -384,6 +426,12 @@ fn run_one_trial(
                     item = make_fresh();
                     bases_used += 1;
                     total_ex += recipe.base_cost_ex.max(0.0);
+                    if recipe.base_cost_ex > 0.0 {
+                        *cur_used.entry(format!("Base: {}", recipe.base_name)).or_insert(0) += 1;
+                    }
+                    if let Some(last_ev) = step_events.last_mut() {
+                        last_ev.3 = true;
+                    }
                     cur_step_idx = 0;
                     step_loops.fill(0);
                     continue;
@@ -486,7 +534,9 @@ pub fn run_craft_simulation(
                 let mut agg = TrialAgg {
                     successes: 0,
                     costs: Vec::with_capacity(my_n),
-                    bases_sum: 0,
+                    total_cost_all_trials: 0.0,
+                    total_bases_all_trials: 0,
+                    total_currency_all_trials: HashMap::new(),
                     step_execs: vec![0; n_steps],
                     step_ok: vec![0; n_steps],
                     step_restarts: vec![0; n_steps],
@@ -497,6 +547,13 @@ pub fn run_craft_simulation(
                 for _ in 0..my_n {
                     let (hit, cost, bases, events, used, item, _) =
                         run_one_trial(recipe, step_map, base, pool, prices, &mut rng, false);
+                    // Unconditional renewal accounting: track ALL trials (succeeded, stopped, AND truncated)
+                    // so survivorship bias never hides failed-branch / stopped spend!
+                    agg.total_cost_all_trials += cost;
+                    agg.total_bases_all_trials += bases as u64;
+                    for (k, &v) in &used {
+                        *agg.total_currency_all_trials.entry(k.clone()).or_insert(0) += v as u64;
+                    }
                     for (si, sc, ok_step, is_rst) in events {
                         agg.step_execs[si] += 1;
                         agg.step_cost[si] += sc;
@@ -506,7 +563,6 @@ pub fn run_craft_simulation(
                     if hit {
                         agg.successes += 1;
                         agg.costs.push(cost);
-                        agg.bases_sum += bases as u64;
                         for (k, v) in used {
                             agg.currency_counts.entry(k).or_default().push(v);
                         }
@@ -523,7 +579,9 @@ pub fn run_craft_simulation(
 
     let mut all_costs: Vec<f64> = Vec::with_capacity(trials);
     let mut successes = 0usize;
-    let mut bases_sum = 0u64;
+    let mut total_cost_all_trials = 0.0f64;
+    let mut total_bases_all_trials = 0u64;
+    let mut total_cur_all_trials: HashMap<String, u64> = HashMap::new();
     let mut step_execs = vec![0u64; n_steps];
     let mut step_ok = vec![0u64; n_steps];
     let mut step_restarts = vec![0u64; n_steps];
@@ -533,7 +591,11 @@ pub fn run_craft_simulation(
 
     for a in aggs {
         successes += a.successes;
-        bases_sum += a.bases_sum;
+        total_cost_all_trials += a.total_cost_all_trials;
+        total_bases_all_trials += a.total_bases_all_trials;
+        for (k, v) in a.total_currency_all_trials {
+            *total_cur_all_trials.entry(k).or_insert(0) += v;
+        }
         all_costs.extend(a.costs);
         for i in 0..n_steps {
             step_execs[i] += a.step_execs[i];
@@ -549,14 +611,23 @@ pub fn run_craft_simulation(
 
     all_costs.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
     let n_ok = all_costs.len();
-    let mean_ex = if n_ok > 0 { all_costs.iter().sum::<f64>() / n_ok as f64 } else { 0.0 };
+    // Unconditional renewal expected cost / bases per completed craft
+    let mean_ex = if successes > 0 {
+        total_cost_all_trials / successes as f64
+    } else {
+        0.0
+    };
     let min_ex = all_costs.first().copied().unwrap_or(0.0);
     let p25 = pct_at(&all_costs, 0.25);
     let p50 = pct_at(&all_costs, 0.50);
     let p75 = pct_at(&all_costs, 0.75);
     let p90 = pct_at(&all_costs, 0.90);
     let p99 = pct_at(&all_costs, 0.99);
-    let avg_bases = if n_ok > 0 { r2(bases_sum as f64 / n_ok as f64) } else { 0.0 };
+    let avg_bases = if successes > 0 {
+        r2(total_bases_all_trials as f64 / successes as f64)
+    } else {
+        0.0
+    };
 
     let histogram = build_histogram(&all_costs, 10);
     let funnel: Vec<CraftStepFunnelRow> = recipe
@@ -573,17 +644,26 @@ pub fn run_craft_simulation(
         })
         .collect();
 
-    let mut shopping_list: Vec<CraftShoppingItem> = cur_all
+    let mut shopping_list: Vec<CraftShoppingItem> = total_cur_all_trials
         .into_iter()
-        .map(|(name, mut counts)| {
+        .map(|(name, total_qty)| {
+            let mut counts = cur_all.remove(&name).unwrap_or_default();
             // Pad missing successes with 0 so P90 reflects full success distribution
             while counts.len() < n_ok {
                 counts.push(0);
             }
             counts.sort_unstable();
-            let avg_q = if n_ok > 0 { counts.iter().map(|&c| c as f64).sum::<f64>() / n_ok as f64 } else { 0.0 };
+            let avg_q = if successes > 0 {
+                total_qty as f64 / successes as f64
+            } else {
+                0.0
+            };
             let p90_i = ((n_ok as f64 * 0.90) as usize).min(counts.len().saturating_sub(1));
-            let p90_q = counts.get(p90_i).copied().unwrap_or(0) as f64;
+            let p90_q = if n_ok > 0 {
+                counts.get(p90_i).copied().unwrap_or(0) as f64
+            } else {
+                0.0
+            };
             let unit_ex = if name.starts_with("Base: ") {
                 recipe.base_cost_ex
             } else {
@@ -660,8 +740,18 @@ fn build_histogram(sorted: &[f64], bins: usize) -> Vec<CraftCostBucket> {
         return Vec::new();
     }
     let lo = sorted[0];
-    let hi = pct_at(sorted, 0.95).max(lo + 1.0);
-    let step = ((hi - lo) / bins as f64).max(0.5);
+    let max_val = *sorted.last().unwrap();
+    if (max_val - lo).abs() < 1e-9 {
+        return vec![CraftCostBucket {
+            from_ex: r2(lo),
+            to_ex: r2(max_val),
+            count: sorted.len(),
+            pct: 100.0,
+        }];
+    }
+    let p95 = pct_at(sorted, 0.95);
+    let hi = if p95 > lo + 1e-9 { p95 } else { max_val };
+    let step = (hi - lo) / bins as f64;
     let mut counts = vec![0usize; bins];
     for &v in sorted {
         let b = (((v - lo) / step).floor() as usize).min(bins - 1);
@@ -673,7 +763,11 @@ fn build_histogram(sorted: &[f64], bins: usize) -> Vec<CraftCostBucket> {
         .enumerate()
         .map(|(i, c)| CraftCostBucket {
             from_ex: r2(lo + i as f64 * step),
-            to_ex: r2(lo + (i + 1) as f64 * step),
+            to_ex: if i + 1 == bins {
+                r2(max_val)
+            } else {
+                r2(lo + (i + 1) as f64 * step)
+            },
             count: c,
             pct: r2((c as f64 / total) * 100.0),
         })

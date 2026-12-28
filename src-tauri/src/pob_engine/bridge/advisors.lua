@@ -52,6 +52,131 @@ local function safe_ehp_pct_delta(baseOut, newOut, baseM, newM, worstPct)
     return compute_pct_delta(baseM and baseM.totalEhp, newM and newM.totalEhp), nil
 end
 
+local function is_advisor_melee_source(b, reqSource)
+    if type(reqSource) ~= "table" then return false end
+    if reqSource.source == "Item" then
+        local it = reqSource.sourceItem
+        local t = it and it.base and it.base.weapon and it.base.type
+        return (t ~= nil and b and b.data and b.data.weaponTypeInfo
+            and b.data.weaponTypeInfo[t] and b.data.weaponTypeInfo[t].melee == true) or false
+    elseif reqSource.source == "Gem" then
+        local gd = reqSource.sourceGem and reqSource.sourceGem.gemData
+        return (gd and gd.tags and gd.tags.melee == true) or false
+    end
+    return false
+end
+
+local function check_advisor_attr_blocker(b, baseOut, newOut, baseM, nm, candItem, candSlotName)
+    local mainEnv = ARC_BRIDGE.state.mainEnv or (b and b.calcsTab and b.calcsTab.mainEnv)
+    local modDB = mainEnv and mainEnv.player and mainEnv.player.modDB
+    local hasFlag = (modDB ~= nil and type(modDB.Flag) == "function")
+    local ignoreAttrReq = (nm and nm.ignoreAttrReq == true)
+        or (baseM and baseM.ignoreAttrReq == true)
+        or (hasFlag and modDB:Flag(nil, "IgnoreAttributeRequirements") == true)
+    if ignoreAttrReq then
+        return false
+    end
+    local gemHighestAttr = (nm and nm.gemHighestAttr == true)
+        or (baseM and baseM.gemHighestAttr == true)
+        or (hasFlag and modDB:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute") == true)
+    local strSatisfiesMelee = (nm and nm.strSatisfiesMelee == true)
+        or (baseM and baseM.strSatisfiesMelee == true)
+        or (hasFlag and modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills") == true)
+
+    local highBase = math.max(baseM.str or 0, baseM.dex or 0, baseM.intel or 0)
+    local highNew = math.max(nm.str or 0, nm.dex or 0, nm.intel or 0)
+
+    if candItem and candItem.requirements then
+        local baseSlotName = (candSlotName or ""):gsub(" Swap$", ""):gsub(" Set 3$", "")
+        local isWep = candItem.base and (candItem.base.weapon ~= nil)
+        local candIsMelee = isWep and b and b.data and b.data.weaponTypeInfo
+            and b.data.weaponTypeInfo[candItem.base.type]
+            and b.data.weaponTypeInfo[candItem.base.type].melee == true
+        local mult = safe_num(
+            isWep and (newOut and newOut.GlobalWeaponAttributeRequirements)
+                or (newOut and newOut.GlobalItemAttributeRequirements),
+            1.0
+        )
+        local cChecks = {
+            { k = "Str", have = nm.str or 0, raw = safe_u32(candItem.requirements.strMod or candItem.requirements.str) },
+            { k = "Dex", have = nm.dex or 0, raw = safe_u32(candItem.requirements.dexMod or candItem.requirements.dex) },
+            { k = "Int", have = nm.intel or 0, raw = safe_u32(candItem.requirements.intMod or candItem.requirements.int) },
+        }
+        for _, cc in ipairs(cChecks) do
+            local cReq = opt_num(newOut and newOut[cc.k .. "RequirementsOn" .. baseSlotName])
+            if cReq == nil then
+                cReq = math.floor(cc.raw * mult)
+            end
+            local cHave = cc.have
+            if strSatisfiesMelee and candIsMelee and cc.k ~= "Str" then
+                cHave = math.max(cHave, nm.str or 0)
+            end
+            if cReq > cHave then
+                return true
+            end
+        end
+    end
+
+    local attrs = {
+        { k = "Str", nHave = nm.str or 0, nReq = nm.reqStr or 0, bHave = baseM.str or 0, bReq = baseM.reqStr or 0 },
+        { k = "Dex", nHave = nm.dex or 0, nReq = nm.reqDex or 0, bHave = baseM.dex or 0, bReq = baseM.reqDex or 0 },
+        { k = "Int", nHave = nm.intel or 0, nReq = nm.reqInt or 0, bHave = baseM.intel or 0, bReq = baseM.reqInt or 0 },
+    }
+    for _, ac in ipairs(attrs) do
+        if ac.nReq > 0 then
+            local srcObj = newOut and newOut["Req" .. ac.k .. "Item"]
+            local bSrcObj = baseOut and baseOut["Req" .. ac.k .. "Item"]
+            local effHave = ac.nHave
+            local effBaseHave = ac.bHave
+            if gemHighestAttr then
+                if srcObj and (srcObj.source == "Gem" or srcObj.source == "Support Gems") then
+                    effHave = highNew
+                end
+                if bSrcObj and (bSrcObj.source == "Gem" or bSrcObj.source == "Support Gems") then
+                    effBaseHave = highBase
+                end
+            end
+            if strSatisfiesMelee and ac.k ~= "Str" then
+                if srcObj and is_advisor_melee_source(b, srcObj) then
+                    effHave = math.max(effHave, nm.str or 0)
+                end
+                if bSrcObj and is_advisor_melee_source(b, bSrcObj) then
+                    effBaseHave = math.max(effBaseHave, baseM.str or 0)
+                end
+            end
+            local newDef = math.max(0, ac.nReq - effHave)
+            local baseDef = math.max(0, ac.bReq - effBaseHave)
+            if newDef > 0 and newDef > baseDef then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+local function check_advisor_res_cap_break(baseM, nm, baseOut, newOut)
+    local isCI = (newOut and newOut.ChaosInoculation == true)
+        or (baseOut and baseOut.ChaosInoculation == true)
+        or (nm.life == 1 and nm.chaosRes >= 100)
+    local checks = {
+        { b = baseM.fireRes, n = nm.fireRes, bCap = baseM.fireResMax, nCap = nm.fireResMax, allowBelow = true },
+        { b = baseM.coldRes, n = nm.coldRes, bCap = baseM.coldResMax, nCap = nm.coldResMax, allowBelow = true },
+        { b = baseM.lightRes, n = nm.lightRes, bCap = baseM.lightResMax, nCap = nm.lightResMax, allowBelow = true },
+    }
+    if not isCI then
+        checks[4] = { b = baseM.chaosRes, n = nm.chaosRes, bCap = baseM.chaosResMax, nCap = nm.chaosResMax, allowBelow = false }
+    end
+    for _, rc in ipairs(checks) do
+        local effCap = math.min(rc.bCap, rc.nCap)
+        if rc.b >= rc.bCap and rc.n < effCap then
+            return true
+        elseif rc.allowBelow and rc.b < rc.bCap and (rc.n - rc.b) <= -10 then
+            return true
+        end
+    end
+    return false
+end
+
 -- Verbatim PoB2 TradeQueryGenerator.lua:160-175 antonym swap for invertOnNegative mods
 local function swap_inverse(modLine)
     if modLine:match("increased") then
@@ -607,7 +732,7 @@ local function simulate_composite_rare_benchmark(slotName, blankRaw, results, eq
     if not okB or not benchOut then
         return nil, nil, nil
     end
-    local benchM = extract_output_metrics(benchOut, false)
+    local benchM = extract_output_metrics(benchOut, ARC_BRIDGE.state.mainEnv)
     local bDps = safe_dps_pct_delta(equippedM.combinedDps, benchM.combinedDps)
     local bMax = compute_pct_delta(equippedM.worstMaxHit, benchM.worstMaxHit)
     local bEhpRaw = safe_ehp_pct_delta(equippedOut, benchOut, equippedM, benchM, bMax)
@@ -1013,8 +1138,8 @@ function ARC_BRIDGE.compute_slot_weights(req)
     local slotFreeInt = math.floor(safe_num(unequippedOut and unequippedOut.Int, 0))
 
     local baseOut = useSyntheticJewel and equippedOut or ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = blankItem }, false)
-    local baseM = extract_output_metrics(baseOut, false)
-    local equippedM = extract_output_metrics(equippedOut)
+    local baseM = extract_output_metrics(baseOut, ARC_BRIDGE.state.mainEnv)
+    local equippedM = extract_output_metrics(equippedOut, ARC_BRIDGE.state.mainEnv)
 
     local wDps, wEhp, wMaxHit
     if mode == "balanced" then
@@ -1186,7 +1311,7 @@ function ARC_BRIDGE.compute_slot_weights(req)
                     return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = testItem }, false)
                 end)
                 if okCalc and out then
-                    local m = extract_output_metrics(out, false)
+                    local m = extract_output_metrics(out, ARC_BRIDGE.state.mainEnv)
                     local dpsPct = safe_dps_pct_delta(baseM.combinedDps, m.combinedDps)
                     local maxPct = compute_pct_delta(baseM.worstMaxHit, m.worstMaxHit)
                     local ehpPctRaw = safe_ehp_pct_delta(baseOut, out, baseM, m, maxPct)
@@ -1326,7 +1451,7 @@ function ARC_BRIDGE.simulate_uniques(req)
     end
 
     local baseOut = ARC_BRIDGE.state.calcBase
-    local baseM = extract_output_metrics(baseOut)
+    local baseM = extract_output_metrics(baseOut, ARC_BRIDGE.state.mainEnv)
     local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
 
@@ -1381,9 +1506,6 @@ function ARC_BRIDGE.simulate_uniques(req)
     table.sort(uniqueList, function(a, b2) return a.name < b2.name end)
 
     local limitCheckFn = check_item_limit_blocker or B.check_item_limit_blocker
-    local baseDefStr = math.max(0, (baseM.reqStr or 0) - (baseM.str or 0))
-    local baseDefDex = math.max(0, (baseM.reqDex or 0) - (baseM.dex or 0))
-    local baseDefInt = math.max(0, (baseM.reqInt or 0) - (baseM.intel or 0))
     local baseLifeUnres = safe_num(baseOut and baseOut.LifeUnreserved, baseM.life)
 
     local ranked = {}
@@ -1400,7 +1522,7 @@ function ARC_BRIDGE.simulate_uniques(req)
                     return ARC_BRIDGE.state.calcFunc({ repSlotName = sName, repItem = u.item }, false)
                 end)
                 if okCalc and newOut then
-                    local nm = extract_output_metrics(newOut, false)
+                    local nm = extract_output_metrics(newOut, ARC_BRIDGE.state.mainEnv)
                     local dpsPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
                     local worstPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
                     local ehpPct, effEhpFallbackPct = safe_ehp_pct_delta(baseOut, newOut, baseM, nm, worstPct)
@@ -1415,26 +1537,22 @@ function ARC_BRIDGE.simulate_uniques(req)
                         end
                     end
 
-                    local newDefStr = math.max(0, (nm.reqStr or 0) - (nm.str or 0))
-                    local newDefDex = math.max(0, (nm.reqDex or 0) - (nm.dex or 0))
-                    local newDefInt = math.max(0, (nm.reqInt or 0) - (nm.intel or 0))
-                    local hasAttrBlocker = (newDefStr > 0 and newDefStr > baseDefStr)
-                        or (newDefDex > 0 and newDefDex > baseDefDex)
-                        or (newDefInt > 0 and newDefInt > baseDefInt)
+                    local hasAttrBlocker = check_advisor_attr_blocker(b, baseOut, newOut, baseM, nm, u.item, sName)
                     local hasSpiritBlocker = (nm.spiritUnreserved < 0 and nm.spiritUnreserved < baseM.spiritUnreserved)
                         or ((nm.spiritUnreservedStrict or 0) < 0 and (nm.spiritUnreservedStrict or 0) < (baseM.spiritUnreservedStrict or 0))
                     local disablesMainSkill = (baseM.combinedDps > 0.001 and nm.combinedDps <= 0.001)
                     local unreservedLifeZero = (newOut.LifeUnreserved ~= nil
                         and safe_num(newOut.LifeUnreserved, nm.life) <= 0
                         and baseLifeUnres > 0)
-                    local breaksResistCap = (baseM.fireRes >= baseM.fireResMax and nm.fireRes < nm.fireResMax)
-                        or (baseM.coldRes >= baseM.coldResMax and nm.coldRes < nm.coldResMax)
-                        or (baseM.lightRes >= baseM.lightResMax and nm.lightRes < nm.lightResMax)
+                    local breaksResistCap = check_advisor_res_cap_break(baseM, nm, baseOut, newOut)
 
                     local uType = u.item.type or (u.item.base and u.item.base.type) or ""
+                    local isDefOff = (is_shield_type(uType, u.item.base) or uType == "Focus" or uType == "Sceptre")
+                    local baseSlot = (sName or ""):gsub(" Swap$", ""):gsub(" Set 3$", "")
+                    local isWepSlot = (baseSlot == "Weapon 1" or baseSlot == "Weapon 2") and (not isDefOff)
                     local msDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1)
                     local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
-                        isDefensiveOffhand = (is_shield_type(uType, u.item.base) or uType == "Focus" or uType == "Sceptre"),
+                        isDefensiveOffhand = isDefOff,
                         isBoots = (sName == "Boots"),
                         moveSpeedDeltaPct = msDeltaPct,
                         effEhpFallbackPct = effEhpFallbackPct,
@@ -1453,7 +1571,16 @@ function ARC_BRIDGE.simulate_uniques(req)
                             modeSc = modeSc + (msDeltaPct * 0.4)
                         end
                         if breaksResistCap then
-                            modeSc = modeSc - 12.0
+                            modeSc = modeSc - 15.0
+                        end
+                        if worstPct <= -12.0 then
+                            modeSc = modeSc - math.min(25.0, math.abs(worstPct) * 0.5)
+                        end
+                        if sName == "Boots" and msDeltaPct <= -10.0 then
+                            modeSc = math.min(0.0, modeSc)
+                        end
+                        if isWepSlot and effDps <= -1.5 and verdict == "DOWNGRADE" then
+                            modeSc = math.min(0.0, modeSc)
                         end
                         score = round_n(modeSc, 2)
                     end
@@ -1521,7 +1648,8 @@ function ARC_BRIDGE.recommend_runes(req)
     local charLvl = safe_u32(b.characterLevel or 1)
 
     local baseOut = ARC_BRIDGE.state.calcBase
-    local baseM = extract_output_metrics(baseOut)
+    local baseM = extract_output_metrics(baseOut, ARC_BRIDGE.state.mainEnv)
+    local baseLifeUnres = safe_num(baseOut and baseOut.LifeUnreserved, baseM.life)
     local bossBaseDps = ARC_BRIDGE.state.bossBaseEval and ARC_BRIDGE.state.bossBaseEval.dps or nil
     local bossIdx = ARC_BRIDGE.state.bossSkillIndex
 
@@ -1605,31 +1733,39 @@ function ARC_BRIDGE.recommend_runes(req)
                                             return ARC_BRIDGE.state.calcFunc({ repSlotName = sName, repItem = simItem }, false)
                                         end)
                                         if okC and out then
-                                            local nm = extract_output_metrics(out, false)
-                                            local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
-                                            local wDelta = nm.worstMaxHit - baseM.worstMaxHit
-                                            local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
-                                            local ePct = safe_ehp_pct_delta(baseOut, out, baseM, nm, wPct)
-                                            local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
-                                            if sc > 0.25 then
-                                                slotBest[#slotBest + 1] = {
-                                                    slotName = sName,
-                                                    equippedName = eqItem.name or eqItem.title or eqItem.baseName or "",
-                                                    runeName = r.name,
-                                                    augmentType = r.augmentType,
-                                                    levelReq = r.levelReq,
-                                                    modSummary = r.modSummary,
-                                                    isEmptySocket = isEmptySocket,
-                                                    needsArtificerOrb = needsArtificer,
-                                                    replacesRune = rt.replacesRune,
-                                                    clearDpsPct = dPct,
-                                                    bossDpsPct = nil,
-                                                    ehpPct = ePct,
-                                                    worstMaxHitDelta = wDelta,
-                                                    compositeScore = round_n(sc, 2),
-                                                    _simRunes = simRunes,
-                                                    _targetSockets = rt.targetSockets,
-                                                }
+                                            local nm = extract_output_metrics(out, ARC_BRIDGE.state.mainEnv)
+                                            local hasAttrBlk = check_advisor_attr_blocker(b, baseOut, out, baseM, nm)
+                                            local hasSpiritBlk = (nm.spiritUnreserved < 0 and nm.spiritUnreserved < baseM.spiritUnreserved)
+                                                or ((nm.spiritUnreservedStrict or 0) < 0 and (nm.spiritUnreservedStrict or 0) < (baseM.spiritUnreservedStrict or 0))
+                                            local disablesMain = (baseM.combinedDps > 0.001 and nm.combinedDps <= 0.001)
+                                            local lifeZero = (out.LifeUnreserved ~= nil and safe_num(out.LifeUnreserved, nm.life) <= 0 and baseLifeUnres > 0)
+                                            local breaksCap = check_advisor_res_cap_break(baseM, nm, baseOut, out)
+                                            if not (hasAttrBlk or hasSpiritBlk or disablesMain or lifeZero or breaksCap) then
+                                                local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
+                                                local wDelta = nm.worstMaxHit - baseM.worstMaxHit
+                                                local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                                                local ePct = safe_ehp_pct_delta(baseOut, out, baseM, nm, wPct)
+                                                local sc = (dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit)
+                                                if sc > 0.25 then
+                                                    slotBest[#slotBest + 1] = {
+                                                        slotName = sName,
+                                                        equippedName = eqItem.name or eqItem.title or eqItem.baseName or "",
+                                                        runeName = r.name,
+                                                        augmentType = r.augmentType,
+                                                        levelReq = r.levelReq,
+                                                        modSummary = r.modSummary,
+                                                        isEmptySocket = isEmptySocket,
+                                                        needsArtificerOrb = needsArtificer,
+                                                        replacesRune = rt.replacesRune,
+                                                        clearDpsPct = dPct,
+                                                        bossDpsPct = nil,
+                                                        ehpPct = ePct,
+                                                        worstMaxHitDelta = wDelta,
+                                                        compositeScore = round_n(sc, 2),
+                                                        _simRunes = simRunes,
+                                                        _targetSockets = rt.targetSockets,
+                                                    }
+                                                end
                                             end
                                         end
                                     end
@@ -1773,7 +1909,7 @@ function ARC_BRIDGE.rank_anoints(req)
             collectgarbage("step", 50)
         end
         if okC and out then
-            local nm = extract_output_metrics(out, false)
+            local nm = extract_output_metrics(out, ARC_BRIDGE.state.mainEnv)
             local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
@@ -1878,7 +2014,8 @@ function ARC_BRIDGE.compute_node_power(req)
     local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
     local limit = opt_num(req.limit) or 120
     local baseOut = ARC_BRIDGE.state.calcBase
-    local baseM = extract_output_metrics(baseOut)
+    local baseM = extract_output_metrics(baseOut, ARC_BRIDGE.state.mainEnv)
+    local baseLifeUnres = safe_num(baseOut and baseOut.LifeUnreserved, baseM.life)
     local curAsc = b.spec.curAscendClassName or ""
     local granted = (b.calcsTab and b.calcsTab.mainEnv and b.calcsTab.mainEnv.grantedPassives) or {}
     local allocNodes = b.spec.allocNodes or {}
@@ -2036,7 +2173,7 @@ function ARC_BRIDGE.compute_node_power(req)
             collectgarbage("step", 50)
         end
         if okC and out then
-            local nm = extract_output_metrics(out, false)
+            local nm = extract_output_metrics(out, ARC_BRIDGE.state.mainEnv)
             local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
             local wDelta = nm.worstMaxHit - baseM.worstMaxHit
             local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
@@ -2191,26 +2328,34 @@ function ARC_BRIDGE.compute_node_power(req)
                     return ARC_BRIDGE.state.calcFunc({ removeNodes = remMap }, false)
                 end)
                 if okR and outR then
-                    local nm = extract_output_metrics(outR, false)
-                    local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
-                    local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
-                    local ePct = safe_ehp_pct_delta(baseOut, outR, baseM, nm, wPct)
-                    -- Loss is positive when removing hurts DPS/eHP; <= 0 means free/beneficial refund!
-                    local loss = -((dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit))
-                    local pts = math.max(1, #rw.removed)
-                    refundCandidates[#refundCandidates + 1] = {
-                        nodeId = safe_u32(rw.nid),
-                        stringId = tostring(rw.node.stringId or ""),
-                        name = rw.node.dn or ("Node " .. tostring(rw.nid)),
-                        nodeType = tostring(rw.node.type or "Normal"),
-                        isAsc = (rw.node.ascendancyName ~= nil and rw.node.ascendancyName ~= ""),
-                        pointsFreed = safe_u32(pts),
-                        clearDpsPct = dPct,
-                        ehpPct = ePct,
-                        compositeLoss = round_n(loss, 2),
-                        lossPerPoint = round_n(loss / pts, 2),
-                        removedNodeIds = remOut,
-                    }
+                    local nm = extract_output_metrics(outR, ARC_BRIDGE.state.mainEnv)
+                    local hasAttrBlk = check_advisor_attr_blocker(b, baseOut, outR, baseM, nm)
+                    local hasSpiritBlk = (nm.spiritUnreserved < 0 and nm.spiritUnreserved < baseM.spiritUnreserved)
+                        or ((nm.spiritUnreservedStrict or 0) < 0 and (nm.spiritUnreservedStrict or 0) < (baseM.spiritUnreservedStrict or 0))
+                    local breaksCap = check_advisor_res_cap_break(baseM, nm, baseOut, outR)
+                    local disablesMain = (baseM.combinedDps > 0.001 and nm.combinedDps <= 0.001)
+                    local lifeZero = (outR.LifeUnreserved ~= nil and safe_num(outR.LifeUnreserved, nm.life) <= 0 and baseLifeUnres > 0)
+                    if not (hasAttrBlk or hasSpiritBlk or breaksCap or disablesMain or lifeZero) then
+                        local dPct = safe_dps_pct_delta(baseM.combinedDps, nm.combinedDps)
+                        local wPct = compute_pct_delta(baseM.worstMaxHit, nm.worstMaxHit)
+                        local ePct = safe_ehp_pct_delta(baseOut, outR, baseM, nm, wPct)
+                        -- Loss is positive when removing hurts DPS/eHP; <= 0 means free/beneficial refund!
+                        local loss = -((dPct * wDps) + (ePct * wEhp) + (wPct * wMaxHit))
+                        local pts = math.max(1, #rw.removed)
+                        refundCandidates[#refundCandidates + 1] = {
+                            nodeId = safe_u32(rw.nid),
+                            stringId = tostring(rw.node.stringId or ""),
+                            name = rw.node.dn or ("Node " .. tostring(rw.nid)),
+                            nodeType = tostring(rw.node.type or "Normal"),
+                            isAsc = (rw.node.ascendancyName ~= nil and rw.node.ascendancyName ~= ""),
+                            pointsFreed = safe_u32(pts),
+                            clearDpsPct = dPct,
+                            ehpPct = ePct,
+                            compositeLoss = round_n(loss, 2),
+                            lossPerPoint = round_n(loss / pts, 2),
+                            removedNodeIds = remOut,
+                        }
+                    end
                 end
             end
 

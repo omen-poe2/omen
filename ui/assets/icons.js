@@ -532,6 +532,8 @@
     skull: svg(`<path d="M5.2 11.2a6.8 6.8 0 1 1 13.6 0c0 2.5-1.2 4.3-2.6 5.3v2.3a1 1 0 0 1-1 1H8.8a1 1 0 0 1-1-1v-2.3c-1.4-1-2.6-2.8-2.6-5.3z"/><circle cx="9.4" cy="11.2" r="1.3" fill="currentColor" stroke="none"/><circle cx="14.6" cy="11.2" r="1.3" fill="currentColor" stroke="none"/><path d="M10.5 19.8v-2.3M13.5 19.8v-2.3"/>`, "ico-inline"),
     stop: svg(`<path d="M8.1 3h7.8L21 8.1v7.8L15.9 21H8.1L3 15.9V8.1L8.1 3z"/><path d="M8.5 12h7"/>`, "ico-inline"),
     compass: svg(`<circle cx="12" cy="12" r="8.8"/><path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3"/><path d="M15.4 8.6l-2.1 4.7-4.7 2.1 2.1-4.7 4.7-2.1z"/>`, "ico-inline"),
+    cart: svg(`<path d="M4 6h2.2l2.1 9.5a1.4 1.4 0 0 0 1.37 1.1h7.6a1.4 1.4 0 0 0 1.36-1.06L20.2 9H7.2"/><circle cx="10.2" cy="20" r="1.4"/><circle cx="17.2" cy="20" r="1.4"/>`, "ico-inline"),
+    unlock: svg(`<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.8a4 4 0 0 1 7.6-1.7"/>`, "ico-inline"),
 
     // Authentic PoE 2 Elemental & Stat Icons
     fire: `<svg class="ico-stat" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M10.8 2.2c.4 2.7-1.7 4-2.1 5.8-.3 1.4.7 2.2 1.5 2.2 1.2 0 2-1.4 2.2-2.7 1.9 1.6 3.1 3.7 3.1 5.9 0 3-2.5 5.1-5.5 5.1S4.5 16.4 4.5 13.4c0-3.3 2.4-6.4 6.3-11.2z" fill="#c96e35" stroke="#e8a974" stroke-width="1"/></svg>`,

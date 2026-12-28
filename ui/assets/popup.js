@@ -1639,6 +1639,13 @@
     );
 
     const allBannerLines = warningsList.slice(0, 4).map(w => `<div>${SVG_WARN} ${esc(w)}</div>`);
+    const unlockSteps = (!isSelfEquipped && currentData && Array.isArray(currentData.unlockSteps)) ? currentData.unlockSteps : [];
+    if (unlockSteps.length && (equipBlocked || delta.breaksResistCap)) {
+      const topStep = unlockSteps[0];
+      if (topStep && topStep.enablerSlot && topStep.label) {
+        allBannerLines.push(`<div style="color:#e6c27a;">${SVG_STAR} 2-Step Unlock: Shop <b>${esc(topStep.enablerSlot)}</b> (${esc(topStep.label)}) — open Gear &amp; Trade to cart both</div>`);
+      }
+    }
     const unparsedNotice = CS.buildUnparsedModsNotice(delta, parsedItem);
     if (unparsedNotice) {
       allBannerLines.push(`<div>${SVG_WARN} ${esc(unparsedNotice)}</div>`);

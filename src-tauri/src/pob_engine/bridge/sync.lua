@@ -211,7 +211,8 @@ function ARC_BRIDGE.get_character_sheet()
         end
     end
 
-    local inp = b.configTab.input or {}
+    local activeCfgSet = b.configTab and b.configTab.configSets and b.configTab.configSets[b.configTab.activeConfigSetId]
+    local inp = (activeCfgSet and activeCfgSet.input) or (b.configTab and b.configTab.input) or {}
     return {
         className = opt_str(b.spec and b.spec.curClassName) or "",
         ascendancyName = b.spec.curAscendClassName or "",
@@ -232,7 +233,7 @@ function ARC_BRIDGE.get_character_sheet()
         weapon2Locked = wep2Locked,
         skills = skillList,
         config = {
-            resistancePenalty = math.floor(safe_num(inp["resistancePenalty"], 0) + 0.5),
+            resistancePenalty = math.floor(safe_num(inp["resistancePenalty"], -60) + 0.5),
             autoResistancePenalty = (ARC_BRIDGE.state.autoResistancePenalty ~= false),
             enemyIsBoss = opt_str(inp["enemyIsBoss"]) or "None",
             enemyLevel = opt_num(inp["enemyLevel"]) and safe_u32(inp["enemyLevel"]) or nil,

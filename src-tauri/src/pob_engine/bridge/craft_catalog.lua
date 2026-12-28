@@ -381,8 +381,11 @@ function ARC_BRIDGE.get_craft_mod_pool(req)
         corruptedGroups = B.collect_pool_groups(item, b.data.itemMods.Corruption, "corrupted", effectiveTags, {}, 999, nil, {}, nil)
     end
 
-    B.apply_pool_weights(normalGroups, weightsOverlay, effectiveTags)
-    B.apply_pool_weights(desecratedGroups, weightsOverlay, effectiveTags)
+    local normalWeightMode = B.apply_pool_weights(normalGroups, weightsOverlay, effectiveTags)
+    local desWeightMode = B.apply_pool_weights(desecratedGroups, weightsOverlay, effectiveTags)
+    if normalWeightMode == "weighted" and desWeightMode ~= "weighted" and type(B.rescale_desecrated_weights_to_normal) == "function" then
+        B.rescale_desecrated_weights_to_normal(desecratedGroups, normalGroups)
+    end
     B.apply_pool_weights(bloodmarkedGroups, weightsOverlay, effectiveTags)
     B.apply_pool_weights(corruptedGroups, weightsOverlay, effectiveTags)
 
@@ -509,7 +512,9 @@ function ARC_BRIDGE.parse_craft_item(req)
     local effectiveIlvl = (ilvl > 0) and ilvl or 82
     local rarity = (item.rarity or "NORMAL"):upper()
     local baseType = item.base.type or item.type or ""
-    local maxP, maxS = B.compute_dynamic_affix_limits(item, baseType, rarity)
+    -- Always store true Rare affix limits (with any +/-Prefix / +/-Suffix base/mod deltas)
+    -- so imported Magic items unlock full Rare caps (3P/3S, Dusk 4P/2S, Penumbra 5P/1S, etc.) on Regal.
+    local maxP, maxS = B.compute_dynamic_affix_limits(item, baseType, "RARE")
     local existingMods, unrevP, unrevS, inferred = B.resolve_existing_affixes(b, item, rawText, effectiveIlvl)
     local catType, catQual = B.detect_catalyst_quality(rawText)
 

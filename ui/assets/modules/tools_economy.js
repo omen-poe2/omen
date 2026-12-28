@@ -13,6 +13,150 @@
     let economyRatesCache = {};
     let economyRatesLoading = false;
     let economyError = "";
+    let quickConvAmount = "1";
+    let quickConvUnit = "div"; // "div" | "chaos" | "ex"
+
+    function getCurrentRatesFromData(data) {
+      const divEx = Number(
+        (data && data.divinePrice) ||
+        (economyRatesCache.currency && economyRatesCache.currency.divinePrice) ||
+        ctx.liveDivinePrice ||
+        300
+      );
+      const chaosPerDiv = Number(
+        (data && data.chaosPerDiv) ||
+        (economyRatesCache.currency && economyRatesCache.currency.chaosPerDiv) ||
+        20
+      );
+      const safeDivEx = Number.isFinite(divEx) && divEx > 0.5 ? divEx : 300;
+      const safeCpd = Number.isFinite(chaosPerDiv) && chaosPerDiv > 0.5 ? chaosPerDiv : 20;
+      return { divEx: safeDivEx, chaosPerDiv: safeCpd, exPerChaos: safeDivEx / safeCpd };
+    }
+
+    function convertQuickAmount(amount, fromUnit, divEx, chaosPerDiv) {
+      if (typeof window !== "undefined" && window.OmenLensHelpers && typeof window.OmenLensHelpers.convertCurrencyAmount === "function") {
+        return window.OmenLensHelpers.convertCurrencyAmount(amount, fromUnit, divEx, chaosPerDiv);
+      }
+      const d = Number(divEx) > 0.5 ? Number(divEx) : 300;
+      const c = Number(chaosPerDiv) > 0.5 ? Number(chaosPerDiv) : 20;
+      const epc = d / c;
+      const amt = Number(amount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        return { div: 0, chaos: 0, ex: 0, divEx: d, chaosPerDiv: c, exPerChaos: Math.round(epc * 100) / 100 };
+      }
+      const u = String(fromUnit || "div").toLowerCase();
+      const exVal = u === "chaos" ? amt * epc : (u === "ex" ? amt : amt * d);
+      return {
+        div: Math.round((exVal / d) * 10000) / 10000,
+        chaos: Math.round((exVal / epc) * 100) / 100,
+        ex: Math.round(exVal * 100) / 100,
+        divEx: d,
+        chaosPerDiv: c,
+        exPerChaos: Math.round(epc * 100) / 100
+      };
+    }
+
+    function fmtConvNum(val, maxDec = 2) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return "0";
+      if (Math.abs(n) >= 100) return Math.round(n).toLocaleString("en-US");
+      return n.toFixed(maxDec).replace(/\.0+$/, "").replace(/(\.\d*[1-9])0+$/, "$1");
+    }
+
+    function buildEconomyTradeUrl(it, league) {
+      if (it && it.tradeUrl) return String(it.tradeUrl);
+      const lg = String(league || "Standard").trim() || "Standard";
+      const term = String((it && it.name) || "").trim();
+      if (!term) return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}`;
+      const q = { query: { status: { option: "online" }, type: term }, sort: { price: "asc" } };
+      return `https://www.pathofexile.com/trade2/search/poe2/${encodeURIComponent(lg)}?q=${encodeURIComponent(JSON.stringify(q))}`;
+    }
+
+    function openLensFromPopover(subView) {
+      openEconomyPopover(false);
+      if (typeof ctx.openToolsDrawer === "function") {
+        ctx.openToolsDrawer(true, "lens");
+      }
+      if (ctx.lensMod && typeof ctx.lensMod.openSubView === "function") {
+        ctx.lensMod.openSubView(subView || "cheatsheet");
+      }
+    }
+
+    function updateQuickConverterReadout(data) {
+      const outEl = document.getElementById("econQuickConvOut");
+      const ratioTag = document.getElementById("econQuickConvRatio");
+      const rates = getCurrentRatesFromData(data);
+      if (ratioTag) {
+        ratioTag.textContent = `1 Div = ${fmtConvNum(rates.chaosPerDiv, 1)} C = ${Math.round(rates.divEx)} Ex`;
+      }
+      if (!outEl) return;
+      const conv = convertQuickAmount(quickConvAmount, quickConvUnit, rates.divEx, rates.chaosPerDiv);
+      outEl.innerHTML = `<span class="econ-qconv-chip ${quickConvUnit === "div" ? "is-src" : ""}">${fmtConvNum(conv.div, conv.div >= 10 ? 2 : 3)} Div</span>`
+        + `<span class="dim">=</span>`
+        + `<span class="econ-qconv-chip is-cyan ${quickConvUnit === "chaos" ? "is-src" : ""}">${fmtConvNum(conv.chaos, 1)} Chaos</span>`
+        + `<span class="dim">=</span>`
+        + `<span class="econ-qconv-chip ${quickConvUnit === "ex" ? "is-src" : ""}">${fmtConvNum(conv.ex, 1)} Ex</span>`;
+    }
+
+    function ensureEconomyPopoverChrome(data) {
+      const pop = document.getElementById("economyPopover");
+      const listEl = document.getElementById("econRatesList");
+      if (!pop || !listEl || typeof document.createElement !== "function") return;
+
+      let convBox = document.getElementById("econQuickConverter");
+      if (!convBox && typeof pop.insertBefore === "function") {
+        convBox = document.createElement("div");
+        convBox.id = "econQuickConverter";
+        convBox.className = "econ-quick-conv";
+        convBox.innerHTML = `
+          <div class="econ-qconv-row">
+            <input id="econQuickConvInput" class="econ-qconv-input num" type="number" min="0" step="any" value="${ctx.escHtml(quickConvAmount)}" aria-label="Quick currency converter amount" />
+            <div class="seg-group econ-qconv-units" role="tablist" aria-label="Currency unit">
+              <button type="button" class="seg-btn ${quickConvUnit === "div" ? "active" : ""}" data-qconv-unit="div">Div</button>
+              <button type="button" class="seg-btn ${quickConvUnit === "chaos" ? "active" : ""}" data-qconv-unit="chaos">Chaos</button>
+              <button type="button" class="seg-btn ${quickConvUnit === "ex" ? "active" : ""}" data-qconv-unit="ex">Ex</button>
+            </div>
+            <span id="econQuickConvRatio" class="econ-qconv-ratio dim num"></span>
+          </div>
+          <div id="econQuickConvOut" class="econ-qconv-out num"></div>
+        `;
+        pop.insertBefore(convBox, listEl);
+
+        const inp = document.getElementById("econQuickConvInput");
+        if (inp) {
+          inp.oninput = () => {
+            quickConvAmount = inp.value;
+            updateQuickConverterReadout(economyRatesCache[economyActiveCat] || null);
+          };
+        }
+        convBox.querySelectorAll("[data-qconv-unit]").forEach((b) => {
+          b.onclick = () => {
+            quickConvUnit = b.dataset.qconvUnit || "div";
+            convBox.querySelectorAll("[data-qconv-unit]").forEach((x) => {
+              x.classList.toggle("active", x.dataset.qconvUnit === quickConvUnit);
+            });
+            updateQuickConverterReadout(economyRatesCache[economyActiveCat] || null);
+          };
+        });
+      }
+      updateQuickConverterReadout(data);
+
+      let footer = document.getElementById("econLensFooter");
+      if (!footer && typeof pop.appendChild === "function") {
+        footer = document.createElement("div");
+        footer.id = "econLensFooter";
+        footer.className = "econ-lens-footer";
+        footer.innerHTML = `
+          <button id="econOpenCheatSheetBtn" type="button" class="btn btn-sm btn-brass" style="flex:1;justify-content:center;" title="Open full Currency Exchange Calculator &amp; 12-Mechanic Value Cheat-Sheets">${ctx.ico("spark")} Stash Lens &amp; Mechanic Cheat-Sheets</button>
+          <button id="econOpenScannerBtn" type="button" class="btn btn-sm btn-ghost" title="Paste a PoE 2 Stash, Inventory, or Ritual screenshot for instant price pills">${ctx.ico("camera")} Scan</button>
+        `;
+        pop.appendChild(footer);
+        const cheatBtn = document.getElementById("econOpenCheatSheetBtn");
+        if (cheatBtn) cheatBtn.onclick = () => openLensFromPopover("cheatsheet");
+        const scanBtn = document.getElementById("econOpenScannerBtn");
+        if (scanBtn) scanBtn.onclick = () => openLensFromPopover("scanner");
+      }
+    }
 
     function renderLeagueOverrideSelect() {
       const sel = document.getElementById("leagueOverrideSelect");
@@ -172,6 +316,7 @@
         return `<div class="omen-empty-state"><span>No live rates loaded yet for this category.</span><button type="button" class="btn btn-sm econ-retry-btn">${ctx.ico("refresh")} Load Rates</button></div>`;
       }
       const icons = window.ICONS || window.ARC_ICONS || {};
+      const activeLg = (data && data.league) || "Standard";
       return data.items.slice(0, 24).map(it => {
         const chg = typeof it.change7dPct === "number" && Number.isFinite(it.change7dPct) ? it.change7dPct : null;
         const isUp = chg == null ? true : chg >= 0;
@@ -181,19 +326,21 @@
         const pxCh = Number(it.unitChaos || 0);
         const priceLabel = pxDiv >= 0.8 ? `${pxDiv.toFixed(2)} Div` : `${pxEx.toFixed(pxEx >= 10 ? 1 : 2)} Ex`;
         const subLabel = pxDiv >= 0.8 ? `${pxEx.toFixed(0)} Ex` : (pxCh >= 0.1 ? `${pxCh.toFixed(1)} C` : "");
+        const tradeUrl = buildEconomyTradeUrl(it, activeLg);
         return `<div class="econ-rate-row">
           <div style="min-width:0;flex:1;">
             <div style="font-size:11.5px;font-weight:600;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${ctx.escHtml(it.name)}</div>
             <div class="dim num" style="font-size:10px;">${ctx.escHtml(it.source || "poe2scout")}${it.volume ? ` · Vol ${it.volume}` : ""}</div>
           </div>
           <div style="flex-shrink:0;">${spk}</div>
-          <div style="text-align:right;min-width:76px;" class="num">
+          <div style="text-align:right;min-width:72px;" class="num">
             <div style="font-size:11.5px;font-weight:700;color:var(--gold-bright);">${ctx.escHtml(priceLabel)}</div>
             <div style="font-size:10px;display:flex;justify-content:flex-end;gap:4px;align-items:center;">
               ${subLabel ? `<span class="dim">${ctx.escHtml(subLabel)}</span>` : ""}
               ${chg != null ? `<span class="${isUp ? "econ-delta-pos" : "econ-delta-neg"}">${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%</span>` : ""}
             </div>
           </div>
+          <button type="button" class="btn btn-icon btn-ghost econ-trade-btn" data-trade-url="${ctx.escHtml(tradeUrl)}" title="Search ${ctx.escHtml(it.name)} on PoE 2 Trade 2" aria-label="Search ${ctx.escHtml(it.name)} on Trade 2">${ctx.ico("trade")}</button>
         </div>`;
       }).join("");
     }
@@ -208,6 +355,7 @@
         });
       }
       const data = economyRatesCache[economyActiveCat] || null;
+      ensureEconomyPopoverChrome(data);
       if (ratioEl) {
         if (data) {
           const divEx = Math.round(Number(data.divinePrice || ctx.liveDivinePrice || 300));
@@ -221,6 +369,13 @@
       if (listEl) {
         listEl.innerHTML = `${renderEconomyStaleBanner(data)}<div style="display:flex;flex-direction:column;gap:5px;">${renderEconomyItemsHtml(data)}</div>`;
         listEl.querySelectorAll(".econ-retry-btn").forEach(b => { b.onclick = () => fetchEconomyRates(economyActiveCat, true); });
+        listEl.querySelectorAll(".econ-trade-btn").forEach(b => {
+          b.onclick = (ev) => {
+            if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+            const u = b.dataset.tradeUrl;
+            if (u && typeof ctx.openExternalUrl === "function") ctx.openExternalUrl(u);
+          };
+        });
       }
     }
 
@@ -254,6 +409,13 @@
       const rb = document.getElementById("diagEconRefBtn");
       if (rb) rb.onclick = () => fetchEconomyRates(economyActiveCat, true);
       root.querySelectorAll(".econ-retry-btn").forEach(b => { b.onclick = () => fetchEconomyRates(economyActiveCat, true); });
+      root.querySelectorAll(".econ-trade-btn").forEach(b => {
+        b.onclick = (ev) => {
+          if (ev && typeof ev.stopPropagation === "function") ev.stopPropagation();
+          const u = b.dataset.tradeUrl;
+          if (u && typeof ctx.openExternalUrl === "function") ctx.openExternalUrl(u);
+        };
+      });
     }
 
     return {
@@ -265,6 +427,8 @@
       renderEconomyItemsHtml,
       renderEconomyPopover,
       renderDiagEconomyTicker,
+      convertQuickAmount,
+      openLensFromPopover,
       isOpen: () => economyPopoverOpen,
       getActiveCat: () => economyActiveCat,
       setActiveCat: (cat) => { economyActiveCat = cat || "currency"; }

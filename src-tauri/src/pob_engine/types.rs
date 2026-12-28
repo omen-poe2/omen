@@ -1667,6 +1667,65 @@ pub struct PobBatchCompareResult {
     pub error: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PobMultiCompareItemInput {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_name: Option<String>,
+    pub raw_text: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PobMultiCompareRequest {
+    #[serde(default)]
+    pub simulate_fair_sockets: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_max_quality: Option<bool>,
+    pub items: Vec<PobMultiCompareItemInput>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobMultiCompareSlotEntry {
+    pub id: String,
+    #[serde(default)]
+    pub slot_name: String,
+    #[serde(default)]
+    pub item_name: String,
+    #[serde(default)]
+    pub equipped_name: String,
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default)]
+    pub fair_notes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobMultiCompareResult {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub applied_count: usize,
+    #[serde(default)]
+    pub items: Vec<PobMultiCompareSlotEntry>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delta: Option<PobSlotDelta>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_metrics: Option<PobOutputMetrics>,
+    #[serde(default)]
+    pub calc_ms: u64,
+}
+
 fn default_one_f64() -> f64 {
     1.0
 }

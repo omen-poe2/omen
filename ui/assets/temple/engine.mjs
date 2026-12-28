@@ -536,7 +536,7 @@ export function rewardWorth(c, omen) {
     if (c.id === 'gems') return 20
     return c.wanted && c.id !== 'access' ? 16 : 0
   }
-  if (c.id === 'access') return 0
+  if (c.id === 'access' || !restricted.includes(c.id)) return 0
   const weights = omen.economyWeights
   const preferred = biomes.includes(c.id) && omen.preferredBiome && c.id === omen.preferredBiome
   let base = 0
@@ -571,7 +571,7 @@ export function valuableFarm(board, farm = defaultFarm, rules = {}) {
   if (rules.smithies && [...vulnerable].some((i) => board[i].id === 'smithy' && board[i].t >= 3)) return true
   const { n, lossRate } = pace(farm)
   const risk = n >= 3 ? Math.max(0.15, Math.min(0.4, 2 * lossRate)) : 0.2
-  return farmValue(board, vulnerable, rules) * risk >= rewardWorth({ id: 'reward' })
+  return farmValue(board, vulnerable, rules) * risk >= rewardWorth({ id: 'reward' }, rules?.omen)
 }
 
 function lastingValue(board, active, rules) {

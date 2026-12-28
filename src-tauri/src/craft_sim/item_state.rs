@@ -201,6 +201,24 @@ pub struct CraftPendingUnveil {
     pub kind: String,
     pub rerolled: bool,
     pub options: Vec<CraftUnveilOption>,
+    #[serde(default = "default_unveil_pool_kind")]
+    pub pool_kind: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lord_tag: Option<String>,
+    #[serde(default = "default_unveil_min_level")]
+    pub min_level: u32,
+    #[serde(default = "default_unveil_max_level")]
+    pub max_level: u32,
+}
+
+fn default_unveil_pool_kind() -> String {
+    "desecrate_all".to_string()
+}
+fn default_unveil_min_level() -> u32 {
+    1
+}
+fn default_unveil_max_level() -> u32 {
+    100
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -414,8 +432,8 @@ impl CraftItemState {
             desecrated: parsed.desecrated,
             reforged_once: false,
             forgemark_tier: None,
-            max_prefixes: parsed.max_prefixes.max(1),
-            max_suffixes: parsed.max_suffixes.max(1),
+            max_prefixes: parsed.max_prefixes,
+            max_suffixes: parsed.max_suffixes,
             implicits: parsed.implicits.clone(),
             enchants: parsed.enchants.clone(),
             affixes,
@@ -426,7 +444,23 @@ impl CraftItemState {
 
     pub fn effective_limits(&self) -> (usize, usize) {
         if self.rarity.eq_ignore_ascii_case("MAGIC") {
-            return (1, 1);
+            if self.item_type.eq_ignore_ascii_case("Jewel") {
+                let mp = (1i32 + (self.max_prefixes as i32 - 2)).max(0) as usize;
+                let ms = (1i32 + (self.max_suffixes as i32 - 2)).max(0) as usize;
+                return (mp, ms);
+            }
+            if self.max_prefixes + self.max_suffixes >= 5
+                || self.max_prefixes > 2
+                || self.max_suffixes > 2
+            {
+                let mp = (1i32 + (self.max_prefixes as i32 - 3)).max(0) as usize;
+                let ms = (1i32 + (self.max_suffixes as i32 - 3)).max(0) as usize;
+                return (mp, ms);
+            }
+            return (
+                self.max_prefixes.min(1) as usize,
+                self.max_suffixes.min(1) as usize,
+            );
         }
         if self.rarity.eq_ignore_ascii_case("NORMAL") {
             return (0, 0);
@@ -900,14 +934,46 @@ pub fn compute_local_stats(item: &CraftItemState, base: Option<&CraftBaseEntry>)
             s.total_life += n0;
         } else if lo.contains("to maximum mana") && !lo.contains("%") {
             s.total_mana += n0;
-        } else if lo.contains("to all elemental resistances") {
+        } else if lo.contains("to all elemental resistances")
+            && !lo.contains("maximum")
+            && !lo.contains("minion")
+            && !lo.contains("enem")
+        {
             s.total_ele_res += n0 * 3.0;
-        } else if lo.contains("to fire resistance")
+        } else if lo.contains("resistances")
+            && !lo.contains("maximum")
+            && !lo.contains("minion")
+            && !lo.contains("enem")
+        {
+            let mut ele_hits = 0.0;
+            if lo.contains("fire") {
+                ele_hits += 1.0;
+            }
+            if lo.contains("cold") {
+                ele_hits += 1.0;
+            }
+            if lo.contains("lightning") {
+                ele_hits += 1.0;
+            }
+            if ele_hits > 0.0 {
+                s.total_ele_res += n0 * ele_hits;
+            }
+            if lo.contains("chaos") {
+                s.chaos_res += n0;
+            }
+        } else if (lo.contains("to fire resistance")
             || lo.contains("to cold resistance")
-            || lo.contains("to lightning resistance")
+            || lo.contains("to lightning resistance"))
+            && !lo.contains("maximum")
+            && !lo.contains("minion")
+            && !lo.contains("enem")
         {
             s.total_ele_res += n0;
-        } else if lo.contains("to chaos resistance") {
+        } else if lo.contains("to chaos resistance")
+            && !lo.contains("maximum")
+            && !lo.contains("minion")
+            && !lo.contains("enem")
+        {
             s.chaos_res += n0;
         } else if lo.contains("% increased movement speed") {
             s.move_speed += n0;

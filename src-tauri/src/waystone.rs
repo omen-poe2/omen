@@ -887,7 +887,7 @@ fn score_monster_crit(s: &WaystoneBuildSnapshot, preset: &str) -> (DangerTier, S
         (5000.0, 60.0, 35.0)
     };
 
-    if worst > 0.0 && worst < hit_thresh && evade < eva_thresh && block < blk_thresh {
+    if worst < hit_thresh && evade < eva_thresh && block < blk_thresh {
         return (
             DangerTier::Brick,
             format!(

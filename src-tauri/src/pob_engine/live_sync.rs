@@ -90,23 +90,41 @@ fn is_campaign_area_code(code_up: &str) -> bool {
 /// Computes exact PoE 2 campaign/endgame Elemental Resistance Penalty (`0` .. `-60`)
 /// matching PoB2 `ConfigOptions.lua:43` (`Act 1=0, Act 2=-10, Act 3=-20, Act 4/C1=-30, Act 5/C2=-40, Act 6/C3=-50, Endgame=-60`).
 pub fn compute_act_resistance_penalty(live: &LiveState) -> i32 {
+    let imp_level = live
+        .pob_import
+        .as_ref()
+        .and_then(|i| i.get("level"))
+        .and_then(|v| v.as_i64())
+        .unwrap_or(0) as i32;
+    let effective_level = imp_level.max(live.character.level);
+    compute_act_resistance_penalty_for_level(live, effective_level)
+}
+
+fn compute_act_resistance_penalty_for_level(live: &LiveState, effective_level: i32) -> i32 {
     let mut pen: i32 = 0;
+    let mut has_act_evidence = false;
 
     // 1. Authoritative completion achievements from Client.txt
     for ach in &live.achievements_seen {
         let a = ach.as_str();
         if a.eq_ignore_ascii_case("FRAct6Complete") {
             pen = pen.min(-60);
+            has_act_evidence = true;
         } else if a.eq_ignore_ascii_case("FRAct5Complete") {
             pen = pen.min(-50);
+            has_act_evidence = true;
         } else if a.eq_ignore_ascii_case("FRAct4Complete") {
             pen = pen.min(-40);
+            has_act_evidence = true;
         } else if a.eq_ignore_ascii_case("FRAct3Complete") {
             pen = pen.min(-30);
+            has_act_evidence = true;
         } else if a.eq_ignore_ascii_case("FRAct2Complete") {
             pen = pen.min(-20);
+            has_act_evidence = true;
         } else if a.eq_ignore_ascii_case("FRAct1Complete") {
             pen = pen.min(-10);
+            has_act_evidence = true;
         }
     }
 
@@ -119,29 +137,40 @@ pub fn compute_act_resistance_penalty(live: &LiveState) -> i32 {
         let up = code.to_ascii_uppercase();
         if is_campaign_area_code(&up) {
             in_campaign_zone = true;
+            has_act_evidence = true;
         }
         if up.starts_with("G6_") || up.starts_with("C3_") {
             pen = pen.min(-50);
+            has_act_evidence = true;
         } else if up.starts_with("G5_") || up.starts_with("C2_") {
             pen = pen.min(-40);
+            has_act_evidence = true;
         } else if up.starts_with("G4_") || up.starts_with("C1_") {
             pen = pen.min(-30);
+            has_act_evidence = true;
         } else if up.starts_with("G3_") {
             pen = pen.min(-20);
+            has_act_evidence = true;
         } else if up.starts_with("G2_") {
             pen = pen.min(-10);
+            has_act_evidence = true;
         } else if up.starts_with("MAP") || up.contains("ENDGAME") || up.contains("PINNACLE") {
             pen = pen.min(-60);
+            has_act_evidence = true;
         }
     }
 
-    // 3. Endgame map area level fallback — only when NOT still inside a campaign Act 1-6 / Cruel zone (C4!)
+    // 3. Endgame map area level fallback -- only when NOT still inside a campaign Act 1-6 / Cruel zone (C4!)
     let area_lvl = live
         .location
         .last_combat_area_level
         .or(live.location.area_level)
         .unwrap_or(0);
-    if !in_campaign_zone && area_lvl >= 65 && live.character.level >= 62 {
+    if !in_campaign_zone && area_lvl >= 65 && effective_level >= 62 {
+        pen = pen.min(-60);
+    } else if !in_campaign_zone && area_lvl == 0 && !has_act_evidence && effective_level >= 65 {
+        // Match PoB2 CalcSetup.lua:1005 Endgame default (-60%) when character is Lv 65+
+        // with no campaign zone or lower-act achievement evidence.
         pen = pen.min(-60);
     }
 
@@ -273,7 +302,11 @@ pub fn estimate_available_spirit(live: &LiveState, gear_raw: &BTreeMap<String, S
     } else {
         checked_spirit
     };
-    for raw in gear_raw.values() {
+    for (slot_key, raw) in gear_raw {
+        let key_lo = slot_key.trim().to_ascii_lowercase();
+        if key_lo.ends_with(" swap") || key_lo.ends_with(" set 3") {
+            continue;
+        }
         for line in raw.lines() {
             let trimmed = line.trim();
             if trimmed.contains('%') || trimmed.to_ascii_lowercase().contains(" per ") {
@@ -1248,7 +1281,8 @@ pub fn build_character_input_from_live(
     // When imported PoB2/Character JSON already carries authoritative campaign quest reward nodes (Skulls/Tattoos/Venom Draught),
     // skip legacy custom-mod quest bonuses AND strip overlapping quest stat lines from `pobImport.customMods`
     // so campaign +Spirit/+Res/+Life are NEVER double-counted AND NEVER lost!
-    let auto_res_pen = compute_act_resistance_penalty(live);
+    let auto_res_pen =
+        compute_act_resistance_penalty_for_level(live, imp_level.max(live.character.level));
     let mut imported_custom_lines: Vec<String> = Vec::new();
     let mut imported_config_inputs: BTreeMap<String, Value> = BTreeMap::new();
     if let Some(imp) = live.pob_import.as_ref() {
@@ -1761,14 +1795,40 @@ mod tests {
         assert_eq!(normalize_gear_slot_key("Quarterstaff"), "Weapon 1");
 
         // M4: Spirit estimation handles Sceptre "Spirit: 100", "+45 to maximum Spirit", and "{crafted}+40 to Spirit"
+        // AND skips Swap / Set 3 slots so mirrored weapon sets never double-count Spirit!
         let mut gear = BTreeMap::new();
         gear.insert(
             "Weapon 2".to_string(),
             "Spirit: 100 (augmented)\n{crafted}+40 to Spirit\n+45(30-50) to maximum Spirit\n10% increased Spirit"
                 .to_string(),
         );
+        gear.insert(
+            "Weapon 2 Swap".to_string(),
+            "Spirit: 100 (augmented)\n+40 to Spirit".to_string(),
+        );
+        gear.insert(
+            "Weapon 1 Set 3".to_string(),
+            "Spirit: 120".to_string(),
+        );
         let sp = estimate_available_spirit(&LiveState::default(), &gear);
-        assert_eq!(sp, 185, "M4: 100 + 40 + 45 = 185 Spirit (ignoring % line)");
+        assert_eq!(sp, 185, "M4: 100 + 40 + 45 = 185 Spirit (ignoring % line, Swap, and Set 3)");
+
+        // Endgame Lv 65+ imported build with no campaign zone/achievement evidence defaults to -60% res penalty
+        let mut eg_imp_live = LiveState::default();
+        eg_imp_live.character.level = 1;
+        eg_imp_live.pob_import = Some(json!({ "level": 85, "className": "Witch", "nodes": ["100"] }));
+        assert_eq!(
+            compute_act_resistance_penalty(&eg_imp_live),
+            -60,
+            "Lv 85 imported build with no campaign zone must default to -60% penalty"
+        );
+        // With lower-act achievement evidence (Act 3 complete), do NOT force -60%
+        eg_imp_live.achievements_seen = vec!["FRAct3Complete".to_string()];
+        assert_eq!(
+            compute_act_resistance_penalty(&eg_imp_live),
+            -30,
+            "Lower-act achievement evidence must stay at -30%"
+        );
     }
 
     #[test]

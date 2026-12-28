@@ -41,21 +41,54 @@
     // =========================================================================
     // SPIRIT RESERVATION HELPERS (PoB2 1.0 Gem Catalog + Offline Fallback)
     // =========================================================================
-    function getBaseSpiritCostForSkillName(skillName) {
+    const POE2_GEM_REQ_LEVELS = [0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];
+    function maxGemLvlForChar(cLvl) {
+      const lv = Math.max(1, Number(cLvl || 1));
+      let best = 1;
+      for (let idx = 0; idx < POE2_GEM_REQ_LEVELS.length; idx++) {
+        if (lv >= POE2_GEM_REQ_LEVELS[idx]) best = idx + 1;
+      }
+      return best;
+    }
+
+    function getDefaultEffectiveGemLevel() {
+      const cLvl = Number((ctx && ctx.pobSheet && ctx.pobSheet.level) || (ctx && ctx.state && ctx.state.level) || 1);
+      return maxGemLvlForChar(cLvl);
+    }
+
+    function getBaseSpiritCostForSkillName(skillName, gemLevel = null) {
       const lo = String(skillName || "").toLowerCase().trim();
       if (!lo) return 0;
       if (/virtuous barrier/.test(lo)) return 0;
-      // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) is always authoritative when available
+      const rawLvl = (gemLevel != null && Number.isFinite(Number(gemLevel)) && Number(gemLevel) > 0)
+        ? Number(gemLevel)
+        : (typeof getDefaultEffectiveGemLevel === "function" ? getDefaultEffectiveGemLevel() : 1);
+      const lvlIdx = Math.max(1, Math.min(21, Math.round(rawLvl))) - 1;
+      // 1. PoE 2 1.0 level-scaled Skeletal Minion Spirit curves (verified against Data/Skills/act_int.lua & live_sync.rs:389-406)
+      if (/skeletal brute/.test(lo)) {
+        return [165, 119, 91, 74, 63, 63, 58, 58, 58, 54, 54, 54, 51, 51, 51, 51, 48, 48, 48, 48, 46][lvlIdx];
+      }
+      if (/skeletal frost mage/.test(lo)) {
+        return [120, 87, 66, 54, 49, 49, 46, 46, 46, 43, 43, 43, 41, 41, 41, 41, 39, 39, 39, 39, 38][lvlIdx];
+      }
+      if (/skeletal storm mage/.test(lo)) {
+        return [120, 87, 66, 54, 49, 49, 45, 45, 45, 42, 42, 42, 40, 40, 40, 40, 39, 39, 39, 39, 38][lvlIdx];
+      }
+      if (/skeletal arsonist/.test(lo)) {
+        return [90, 65, 50, 47, 47, 47, 44, 44, 44, 42, 42, 42, 40, 40, 40, 40, 39, 39, 39, 39, 38][lvlIdx];
+      }
+      if (/skeletal (reaver|sniper)/.test(lo)) {
+        return [90, 65, 50, 41, 37, 37, 35, 35, 35, 33, 33, 33, 31, 31, 31, 31, 30, 30, 30, 30, 29][lvlIdx];
+      }
+      if (/skeletal (cleric|warrior)/.test(lo)) {
+        return [60, 44, 33, 27, 25, 25, 23, 23, 23, 22, 22, 22, 21, 21, 21, 21, 20, 20, 20, 20, 19][lvlIdx];
+      }
+      // 2. Live PoB2 1.0 gem catalog (/api/calc/gems) is authoritative for flat-cost skills when available
       const meta = lookupGemMeta(skillName);
       if (meta && typeof meta.spiritCost === "number" && Number.isFinite(meta.spiritCost) && meta.spiritCost > 0) {
         return Math.round(meta.spiritCost);
       }
-      // 2. Accurate PoE 2 1.0 offline fallback table (validated against Data/Skills/*.lua)
-      // Skeletal Minions
-      if (/skeletal brute/.test(lo)) return 165;
-      if (/skeletal (frost|storm) mage/.test(lo)) return 120;
-      if (/skeletal (arsonist|reaver|sniper)/.test(lo)) return 90;
-      if (/skeletal (cleric|warrior)/.test(lo)) return 60;
+      // 3. Accurate PoE 2 1.0 offline fallback table (validated against Data/Skills/*.lua)
       // 100-Spirit Meta triggers & major persistent buffs
       if (/cast on (critical|dodge|elemental ailment|freeze|ignite|shock)|archmage|trinity|rhoa mount|eternal rage|dead ringer/.test(lo)) return 100;
       // 60-Spirit triggers, invocations & buffs
@@ -71,48 +104,83 @@
       if (lead && typeof lead === "object") {
         const exact = Number(lead.spiritCost);
         if (Number.isFinite(exact) && exact > 0) return Math.round(exact);
-        return getBaseSpiritCostForSkillName(lead.name);
+        const lvl = Number(lead.level || 0);
+        return getBaseSpiritCostForSkillName(lead.name, lvl > 0 ? lvl : null);
       }
       return getBaseSpiritCostForSkillName(lead);
     }
 
-    function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30) {
+    function getSpiritSupportExtraCost(gemName, baseBuffSpirit = 30, curFlat = 0, curMult = 1.0) {
       const lo = String(gemName || "").toLowerCase().trim();
       if (!lo) return { flat: 0, mult: 1.0, total: 0 };
-      const calcMultDelta = (m) => {
-        if (m > 1.0) return Math.ceil(baseBuffSpirit * (m - 1.0) - 1e-6);
-        if (m < 1.0) return -Math.floor(baseBuffSpirit * (1.0 - m) + 1e-6);
-        return 0;
+      const base = Math.max(0, Number(baseBuffSpirit) || 0);
+      const cFlat = Math.max(0, Number(curFlat) || 0);
+      const cMult = (Number.isFinite(Number(curMult)) && Number(curMult) > 0) ? Number(curMult) : 1.0;
+      // Exact PoB2 core.lua:729-731 pob_round formula preserving (base + flat) * mult cross-terms
+      const calcDelta = (addFlat, addMult) => {
+        const before = (base > 0 || cFlat > 0) ? Math.max(0, Math.round((base + cFlat) * cMult)) : 0;
+        const after = (base > 0 || (cFlat + addFlat) > 0)
+          ? Math.max(0, Math.round((base + cFlat + addFlat) * cMult * addMult))
+          : 0;
+        return after - before;
       };
       // 1. Live PoB2 1.0 gem catalog (/api/calc/gems) is always authoritative when meta is found
       const meta = lookupGemMeta(gemName);
       if (meta) {
         const flat = Number(meta.supportSpiritFlat || 0);
         const mult = (meta.reservationMult != null && Number.isFinite(Number(meta.reservationMult))) ? Number(meta.reservationMult) : 1.0;
-        return { flat, mult, total: flat + calcMultDelta(mult) };
+        return { flat, mult, total: calcDelta(flat, mult) };
       }
       // 2. Accurate PoE 2 1.0 offline fallback table (validated against Data/Skills/sup_*.lua)
       const isT2 = /\bii$/.test(lo) || /two$/i.test(lo);
+      let flat = 0;
+      let mult = 1.0;
       // Flat Spirit supports
-      if (lo.includes("clarity")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
-      if (lo.includes("cannibalism")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
-      if (lo.includes("vitality")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
-      if (lo.includes("precision")) return { flat: isT2 ? 20 : 10, mult: 1.0, total: isT2 ? 20 : 10 };
-      if (lo.includes("herbalism") || lo.includes("mysticism") || lo.includes("upwelling") || lo.includes("puppet master") || lo.includes("puppetmaster")) return { flat: isT2 ? 30 : 15, mult: 1.0, total: isT2 ? 30 : 15 };
-      if (lo.includes("direstrike") || lo.includes("thornskin")) return { flat: isT2 ? 40 : 20, mult: 1.0, total: isT2 ? 40 : 20 };
-      if (lo.includes("warm blooded") || lo.includes("warmblooded") || lo.includes("strong hearted") || lo.includes("stronghearted") || lo.includes("cool headed") || lo.includes("coolheaded")) return { flat: 15, mult: 1.0, total: 15 };
-      if (lo.includes("deadly herald") || lo.includes("deadlyherald")) return { flat: 20, mult: 1.0, total: 20 };
-      if (lo.includes("seraph's heart") || lo.includes("seraphs heart")) return { flat: 45, mult: 1.0, total: 45 };
-      if (lo.includes("atmospheric mana") || lo.includes("arbiter's reach") || lo.includes("arbiters reach") || lo.includes("her declaration") || lo.includes("tangmazu's thurible") || lo.includes("tangmazus thurible")) return { flat: 30, mult: 1.0, total: 30 };
-      if (lo.includes("refraction") || lo.includes("subjugation") || lo.includes("healing runes")) return { flat: 10, mult: 1.0, total: 10 };
+      if (lo.includes("clarity")) flat = isT2 ? 20 : 10;
+      else if (lo.includes("cannibalism")) flat = isT2 ? 30 : 15;
+      else if (lo.includes("vitality")) flat = isT2 ? 40 : 20;
+      else if (lo.includes("precision")) flat = isT2 ? 20 : 10;
+      else if (lo.includes("herbalism") || lo.includes("mysticism") || lo.includes("upwelling") || lo.includes("puppet master") || lo.includes("puppetmaster")) flat = isT2 ? 30 : 15;
+      else if (lo.includes("direstrike") || lo.includes("thornskin")) flat = isT2 ? 40 : 20;
+      else if (lo.includes("warm blooded") || lo.includes("warmblooded") || lo.includes("strong hearted") || lo.includes("stronghearted") || lo.includes("cool headed") || lo.includes("coolheaded")) flat = 15;
+      else if (lo.includes("deadly herald") || lo.includes("deadlyherald")) flat = 20;
+      else if (lo.includes("seraph's heart") || lo.includes("seraphs heart")) flat = 45;
+      else if (lo.includes("atmospheric mana") || lo.includes("arbiter's reach") || lo.includes("arbiters reach") || lo.includes("her declaration") || lo.includes("tangmazu's thurible") || lo.includes("tangmazus thurible")) flat = 30;
+      else if (lo.includes("refraction") || lo.includes("subjugation") || lo.includes("healing runes")) flat = 10;
       // Reservation multiplier supports (including negative reduction on Dialla's Desire!)
-      if (lo.includes("heightened curse")) return { flat: 0, mult: 1.40, total: calcMultDelta(1.40) };
-      if (lo.includes("hulking minions")) return { flat: 0, mult: 1.30, total: calcMultDelta(1.30) };
-      if (lo.includes("catha's brilliance") || lo.includes("cathas brilliance")) return { flat: 0, mult: 1.25, total: calcMultDelta(1.25) };
-      if (lo.includes("find weakness") || lo.includes("khatal's rejuvenation") || lo.includes("khatals rejuvenation")) return { flat: 0, mult: 1.20, total: calcMultDelta(1.20) };
-      if (lo.includes("durability") || lo.includes("essence harvest")) return { flat: 0, mult: 1.10, total: calcMultDelta(1.10) };
-      if (lo.includes("dialla's desire") || lo.includes("diallas desire")) return { flat: 0, mult: 0.90, total: calcMultDelta(0.90) };
-      return { flat: 0, mult: 1.0, total: 0 };
+      else if (lo.includes("heightened curse")) mult = 1.40;
+      else if (lo.includes("hulking minions")) mult = 1.30;
+      else if (lo.includes("catha's brilliance") || lo.includes("cathas brilliance")) mult = 1.25;
+      else if (lo.includes("find weakness") || lo.includes("khatal's rejuvenation") || lo.includes("khatals rejuvenation")) mult = 1.20;
+      else if (lo.includes("durability") || lo.includes("essence harvest")) mult = 1.10;
+      else if (lo.includes("dialla's desire") || lo.includes("diallas desire")) mult = 0.90;
+      return { flat, mult, total: calcDelta(flat, mult) };
+    }
+
+    function computeSkillGroupSpiritSummary(lead, sups = []) {
+      if (!lead) {
+        return { baseSp: 0, flatSum: 0, multProd: 1.0, countN: 1, perUnitSp: 0, extraSp: 0, totalSp: 0, isMultiRes: false };
+      }
+      const baseSp = getEffectiveBaseSpiritCost(lead);
+      let flatSum = 0;
+      let multProd = 1.0;
+      for (const sp of (Array.isArray(sups) ? sups : [])) {
+        if (sp && sp.enabled !== false) {
+          const sc = getSpiritSupportExtraCost(sp.name, baseSp);
+          flatSum += Number(sc.flat || 0);
+          const m = Number(sc.mult);
+          if (Number.isFinite(m) && m > 0) multProd *= m;
+        }
+      }
+      const leadMeta = lookupGemMeta(lead.name);
+      const isMultiRes = isMultiReservationSpiritSkill(lead.name, leadMeta);
+      const countN = isMultiRes ? Math.max(1, Number(lead.count || 1)) : 1;
+      const perUnitSp = (baseSp > 0 || flatSum > 0)
+        ? Math.max(0, Math.round((baseSp + flatSum) * multProd))
+        : 0;
+      const extraSp = perUnitSp - baseSp;
+      const totalSp = perUnitSp * countN;
+      return { baseSp, flatSum, multProd, countN, perUnitSp, extraSp, totalSp, isMultiRes };
     }
 
     // =========================================================================
@@ -575,6 +643,16 @@
       return Boolean(meta && /\bminion\b/i.test(meta.tags || "") && !/\bmeta\b|\btrigger\b/i.test(meta.tags || ""));
     }
 
+    function isMultiReservationSpiritSkill(nm, meta = null) {
+      const lo = normGemNameGlobal(nm);
+      if (!lo || /^cast on\b/.test(lo)) return false;
+      // Raging Spirits reserves a flat 30 Spirit total (NOT MultipleReservation), even when count > 1 for DPS!
+      if (/\braging spirits?\b/i.test(lo)) return false;
+      if (isSpectreSkillNameGlobal(lo)) return true;
+      if (/\b(skeleton|skeletal|spectre|companion|cackling companions?|demon magus)\b/i.test(lo)) return true;
+      return Boolean(meta && typeof meta.tags === "string" && /\bmultiple.?reservation\b/i.test(meta.tags));
+    }
+
     function isCountableSkillNameGlobal(nm, lead = null, meta = null) {
       const lo = normGemNameGlobal(nm);
       if (!lo || /^cast on\b/.test(lo)) return false;
@@ -894,15 +972,6 @@
         fetchPobGemCatalog(false);
       }
 
-      const POE2_GEM_REQ_LEVELS = [0, 3, 6, 10, 14, 18, 22, 26, 31, 36, 41, 46, 52, 58, 64, 66, 72, 78, 84, 90];
-      const maxGemLvlForChar = (cLvl) => {
-        const lv = Math.max(1, Number(cLvl || 1));
-        let best = 1;
-        for (let idx = 0; idx < POE2_GEM_REQ_LEVELS.length; idx++) {
-          if (lv >= POE2_GEM_REQ_LEVELS[idx]) best = idx + 1;
-        }
-        return best;
-      };
       const isBuiltInGrantedSkill = (nm) => /^(crossbow shot|bow shot|quarterstaff strike|mace strike|spear stab|staff strike|wand shot|unarmed|default attack|empower medallion|virtuous barrier)\b/i.test(String(nm || "").trim());
 
       const activeCatalogCnt = pobGemCatalog.filter(g => !g.isSupport).length;
@@ -1385,7 +1454,7 @@
           if (arcMerc && spiritTotal < 120 && hasHeraldOn && hasWindDancerOn && (!hasClarityOn || !hasCannibalismOn)) {
             spMsg = `You have <b>${spiritFree} free Spirit</b> — slot <b>Clarity II (+20 Sp)</b> + <b>Cannibalism I (+15 Sp)</b> on Herald of Thunder (<b>95/100 Sp</b>) until gear hits <b>120+ Spirit</b> for Overdrive!`;
           } else if (missingCoreBuff) {
-            spMsg = `You have <b>${spiritFree} unreserved Spirit</b> — room to enable <b>${ctx.escHtml(missingCoreBuff.name)}</b> (${getBaseSpiritCostForSkillName(missingCoreBuff.name)} Sp).`;
+            spMsg = `You have <b>${spiritFree} unreserved Spirit</b> — room to enable <b>${ctx.escHtml(missingCoreBuff.name)}</b> (${getBaseSpiritCostForSkillName(missingCoreBuff.name, defaultGemLvl)} Sp).`;
           } else {
             spMsg = `You have <b>${spiritFree} unreserved Spirit</b> — room to activate another persistent buff or utility Spirit support (Clarity / Cannibalism / Vitality / Precision).`;
           }
@@ -1575,10 +1644,10 @@
           const lead = (grp.gems && grp.gems[0]) || { name: "" };
           const sups = (grp.gems || []).slice(1);
           const slotRank = getSkillSlotPriorityRank(lead.name, grp.role, rDiff.guideMatch);
-          const baseBuffSp = getEffectiveBaseSpiritCost(lead);
+          const grpSp = computeSkillGroupSpiritSummary(lead, sups);
+          const baseBuffSp = grpSp.baseSp;
           const isBuffRow = baseBuffSp > 0;
-          const isMinionRow = isActiveMinionSkillNameGlobal(lead.name);
-          const spiritCountMul = isMinionRow ? Math.max(1, Number(lead.count) || 1) : 1;
+          const spiritCountMul = grpSp.countN;
 
           // Tier upgrades (e.g., Cooldown Recovery I -> II; never downgrade II/III -> I!)
           sups.forEach((gm, si) => {
@@ -1609,7 +1678,9 @@
           // Missing target supports
           (rDiff.missingTargetSups || []).forEach((gt, idx) => {
             const tm = lookupGemMeta(gt.name);
-            const rawExtraSp = isBuffRow ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+            const rawExtraSp = isBuffRow
+              ? getSpiritSupportExtraCost(gt.name, baseBuffSp, grpSp.flatSum, grpSp.multProd)
+              : { total: 0 };
             const extraSpTotal = rawExtraSp.total * spiritCountMul;
             const needLinkNum = sups.length + idx + 2; // 2 = active + 1st sup -> 5L/6L
             const jewellerTag = needLinkNum === 5 ? " · Needs 5L (Greater Jeweller's)" : (needLinkNum >= 6 ? " · Needs 6L (Perfect Jeweller's)" : "");
@@ -1950,12 +2021,17 @@
               if (ghostsToShow.length > 0 && rowDiff && rowDiff.wrongCount > 0) {
                 slotsHtml.push(`<span class="poe2-swap-divider" title="Target supports to slot into ${ctx.escHtml(lead.name)}">Swap In</span>`);
               }
-              const ghostCountMul = isMinionActive ? Math.max(1, Number(lead.count) || 1) : 1;
+              const rowSpSummary = isSpiritSkill ? computeSkillGroupSpiritSummary(lead, sups) : null;
+              const ghostCountMul = rowSpSummary ? rowSpSummary.countN : 1;
+              const curGhostFlat = rowSpSummary ? rowSpSummary.flatSum : 0;
+              const curGhostMult = rowSpSummary ? rowSpSummary.multProd : 1.0;
               ghostsToShow.forEach((gt, gti) => {
                 if (slotsHtml.length > 0 && !(gti === 0 && rowDiff && rowDiff.wrongCount > 0)) {
                   slotsHtml.push(`<span class="poe2-link-bar dimmed"></span>`);
                 }
-                const rawExtraSp = isSpiritSkill ? getSpiritSupportExtraCost(gt.name, baseBuffSp) : { total: 0 };
+                const rawExtraSp = isSpiritSkill
+                  ? getSpiritSupportExtraCost(gt.name, baseBuffSp, curGhostFlat, curGhostMult)
+                  : { total: 0 };
                 const extraSpTotal = rawExtraSp.total * ghostCountMul;
                 const spiritLocked = isSpiritSkill && extraSpTotal > 0 && extraSpTotal > spiritFree;
                 if (spiritLocked) {
@@ -2853,23 +2929,12 @@
             </div>
             ${buffGroups.length ? buffGroups.map(({ g, gi }) => {
               const lead = g.gems[0];
-              const baseSp = getEffectiveBaseSpiritCost(lead);
-              let flatSum = 0;
-              let multProd = 1.0;
-              for (const sp of g.gems.slice(1)) {
-                if (sp && sp.enabled !== false) {
-                  const sc = getSpiritSupportExtraCost(sp.name, baseSp);
-                  flatSum += Number(sc.flat || 0);
-                  const m = Number(sc.mult);
-                  if (Number.isFinite(m) && m > 0) multProd *= m;
-                }
-              }
-              const countN = Math.max(1, Number(lead.count || 1));
-              const perUnitSp = (baseSp > 0 || flatSum > 0)
-                ? Math.max(0, Math.round((baseSp + flatSum) * multProd))
-                : 0;
-              const extraSp = perUnitSp - baseSp;
-              const totSp = perUnitSp * countN;
+              const spSum = computeSkillGroupSpiritSummary(lead, g.gems.slice(1));
+              const baseSp = spSum.baseSp;
+              const countN = spSum.countN;
+              const perUnitSp = spSum.perUnitSp;
+              const extraSp = spSum.extraSp;
+              const totSp = spSum.totalSp;
               const isOn = g.enabled !== false;
               const unitDesc = extraSp > 0 ? `Base ${baseSp} + ${extraSp} sup` : (extraSp < 0 ? `Base ${baseSp} ${extraSp} sup` : `Base ${baseSp}`);
               const supDesc = countN > 1 ? `${countN}× ${perUnitSp} Sp (${unitDesc})` : `${unitDesc} Spirit`;

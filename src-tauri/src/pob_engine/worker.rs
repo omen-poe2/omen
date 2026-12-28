@@ -62,6 +62,10 @@ enum WorkerCmd {
         req: PobBatchCompareRequest,
         reply: Reply<PobBatchCompareResult>,
     },
+    CompareItemsMulti {
+        req: PobMultiCompareRequest,
+        reply: Reply<PobMultiCompareResult>,
+    },
     ImportBuild {
         req: PobImportRequest,
         reply: Reply<PobImportResult>,
@@ -151,6 +155,9 @@ impl WorkerCmd {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::CompareItemsBatch { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::CompareItemsMulti { reply, .. } => {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::ImportBuild { reply, .. } => {
@@ -513,6 +520,15 @@ impl PoBEngineHandle {
     ) -> Result<PobBatchCompareResult, String> {
         req.items.truncate(10);
         self.send_and_wait(|reply| WorkerCmd::CompareItemsBatch { req, reply }, timeout)
+    }
+
+    pub fn compare_items_multi(
+        &self,
+        mut req: PobMultiCompareRequest,
+        timeout: Duration,
+    ) -> Result<PobMultiCompareResult, String> {
+        req.items.truncate(12);
+        self.send_and_wait(|reply| WorkerCmd::CompareItemsMulti { req, reply }, timeout)
     }
 
     pub fn import_build(
@@ -1075,6 +1091,20 @@ fn run_worker_loop(
                     if let Ok(mut st) = status.write() {
                         st.total_calcs += val.evaluated_count as u64;
                         st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::CompareItemsMulti { mut req, reply } => {
+                req.items.truncate(12);
+                let res: Result<PobMultiCompareResult, String> =
+                    call_bridge(&pob, "compare_items_multi", &req);
+                if let Ok(ref val) = res {
+                    if val.ok {
+                        if let Ok(mut st) = status.write() {
+                            st.total_calcs += 1;
+                            st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                        }
                     }
                 }
                 let _ = reply.send(res);

@@ -458,6 +458,9 @@
             <!-- Target Jewels Blueprint Card (shown when Target Build / Guide Pack defines target jewels) -->
             <div id="targetJewelsSection" class="card target-jewels-card" style="display:none;"></div>
 
+            <!-- Offline Virtual Multi-Slot Swap Cart Dock (hidden when empty, simulates pinned slots together in PoB2) -->
+            <div id="virtualCartDock" class="card virtual-cart-dock" style="display:none;"></div>
+
             <!-- 4-Tab Upgrade Advisor: Slot Upgrades · Market Scan · Uniques · Runes & Anoints -->
             <div id="upgradeAdvisorCard" class="card advisor-card"></div>
           </div>
@@ -634,11 +637,12 @@
     <div class="drawer-hdr">
       <div>
         <div class="card-title" style="font-size:14px;">Companion Tools</div>
-        <div class="dim" style="font-size:11px;">Utilities, Vaal Temple Solver, Loot Filter Overrides &amp; Diagnostics</div>
+        <div class="dim" style="font-size:11px;">Utilities, Stash &amp; Reward Lens, Vaal Temple Solver &amp; Diagnostics</div>
       </div>
       <div class="hdr-actions">
         <div class="seg-group" id="toolsDrawerTabs" role="tablist">
           <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-tools-tab="utilities">Utilities</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="lens">Stash Lens</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="temple">Vaal Temple</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="diag">Diagnostics &amp; Updates</button>
         </div>
@@ -730,7 +734,12 @@
         </div>
       </div>
 
-      <!-- DRAWER TAB 2: VAAL TEMPLE SOLVER -->
+      <!-- DRAWER TAB 2: STASH & REWARD LENS + CURRENCY EXCHANGE & MECHANIC CHEAT-SHEETS -->
+      <div id="toolsTabLens" class="drawer-tab-pane" style="display:none;">
+        <div id="lensRoot"></div>
+      </div>
+
+      <!-- DRAWER TAB 3: VAAL TEMPLE SOLVER -->
       <div id="toolsTabTemple" class="drawer-tab-pane" style="display:none;">
         <div id="templeSolverRoot"></div>
       </div>
@@ -845,6 +854,10 @@
           </div>
           <div id="configHealthList" class="grid-2"></div>
         </div>
+
+        <div class="dim" style="font-size:11px;text-align:center;padding:6px 4px 10px;opacity:0.8;">
+          This product isn&#39;t affiliated with or endorsed by Grinding Gear Games in any way.
+        </div>
       </div>
     </div>
   </aside>
@@ -918,6 +931,7 @@
   <script src="./assets/modules/buy_vs_craft.js" defer></script>
   <script src="./assets/modules/craft_lab.js" defer></script>
   <script src="./assets/modules/tools_waystone.js" defer></script>
+  <script src="./assets/modules/tools_lens.js" defer></script>
   <script src="./assets/modules/tools_economy.js" defer></script>
   <script src="./assets/modules/tools_roi.js" defer></script>
   <script src="./assets/modules/tools_macros.js" defer></script>

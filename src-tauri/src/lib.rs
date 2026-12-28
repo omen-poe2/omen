@@ -13,6 +13,7 @@ mod poe_files;
 mod pricing;
 pub mod roi_tracker;
 pub mod starter_catalog;
+pub mod stash_lens;
 mod state;
 pub mod temple;
 pub mod waystone;
@@ -463,6 +464,7 @@ pub fn run() {
                 last_f10_press_ms: AtomicI64::new(0),
                 sweep_charm_cursor: AtomicUsize::new(0),
                 sweep_jewel_cursor: AtomicUsize::new(0),
+                lens_state: Arc::new(crate::stash_lens::LensRuntimeState::new()),
             });
             runtime.reload_active_guide();
             runtime.sync_macro_registry_from_config();

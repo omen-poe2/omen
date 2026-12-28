@@ -506,6 +506,17 @@ pub struct PriceHistoryEntry {
     pub listing_count: usize,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LensIconCatalogEntry {
+    pub key: String,
+    pub name: String,
+    pub base_type: String,
+    pub category: String,
+    pub icon_url: String,
+    pub is_unique: bool,
+}
+
 #[derive(Debug, Clone)]
 pub struct PriceCache {
     pub loaded: bool,
@@ -515,6 +526,7 @@ pub struct PriceCache {
     pub chaos_divine_price: f64,
     pub by_name: HashMap<String, PriceItemRecord>,
     pub by_text: HashMap<String, PriceItemRecord>,
+    pub icon_catalog: HashMap<String, LensIconCatalogEntry>,
     pub history_lru: HashMap<u64, (DateTime<Utc>, Vec<f64>, Option<f64>)>,
     pub item_count: usize,
     pub error: String,
@@ -528,10 +540,11 @@ impl Default for PriceCache {
             loaded: false,
             loaded_at: None,
             league: "Conquerors of Wraeclast".to_string(),
-            divine_price: 306.0,
+            divine_price: 300.0,
             chaos_divine_price: 20.0,
             by_name: HashMap::new(),
             by_text: HashMap::new(),
+            icon_catalog: HashMap::new(),
             history_lru: HashMap::new(),
             item_count: 0,
             error: String::new(),
@@ -811,6 +824,8 @@ pub struct AppRuntime {
     pub sweep_charm_cursor: AtomicUsize,
     /// Round-robin cursor for F6 sweep Jewel slot cycling.
     pub sweep_jewel_cursor: AtomicUsize,
+    /// Native Rust Stash & Reward Lens template index & sync progress state (v8.8.0).
+    pub lens_state: Arc<crate::stash_lens::LensRuntimeState>,
 }
 
 pub type SharedRuntime = Arc<AppRuntime>;
@@ -1550,6 +1565,7 @@ mod tests {
             last_f10_press_ms: AtomicI64::new(0),
             sweep_charm_cursor: AtomicUsize::new(0),
             sweep_jewel_cursor: AtomicUsize::new(0),
+            lens_state: Arc::new(crate::stash_lens::LensRuntimeState::new()),
         };
 
         // Initial write at 10/10 slots
@@ -1714,6 +1730,7 @@ mod tests {
             last_f10_press_ms: AtomicI64::new(0),
             sweep_charm_cursor: AtomicUsize::new(0),
             sweep_jewel_cursor: AtomicUsize::new(0),
+            lens_state: Arc::new(crate::stash_lens::LensRuntimeState::new()),
         };
 
         // 1. LiveState version matches CARGO_PKG_VERSION

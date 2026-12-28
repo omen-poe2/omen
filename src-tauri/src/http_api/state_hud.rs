@@ -2149,6 +2149,8 @@ pub(super) fn validate_art_proxy_url(raw: &str) -> Result<(String, &'static str,
         r
     } else if let Some(r) = url.strip_prefix("https://web.poecdn.com/") {
         r
+    } else if let Some(r) = url.strip_prefix("https://assets.poe.ninja/") {
+        r
     } else {
         return Err("Art URL host/path is not in allowlist");
     };

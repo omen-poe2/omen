@@ -651,7 +651,10 @@ impl SessionLedger {
         source: impl Into<String>,
         now_ms: i64,
     ) -> LootDropRecord {
-        if self.session_started_at_ms <= 0 || now_ms < self.session_started_at_ms {
+        if (self.runs.is_empty() && self.loose_drops.is_empty())
+            || self.session_started_at_ms <= 0
+            || now_ms < self.session_started_at_ms
+        {
             self.session_started_at_ms = now_ms;
         }
 
@@ -773,10 +776,17 @@ impl SessionLedger {
         let staged = std::mem::take(&mut self.dump_stage);
         let mut committed = Vec::with_capacity(staged.len());
         for entry in staged {
+            let eff_unit = if entry.unit_ex.is_finite() && entry.unit_ex > 0.0 {
+                entry.unit_ex
+            } else if entry.total_ex.is_finite() && entry.total_ex > 0.0 {
+                entry.total_ex / entry.qty.max(1) as f64
+            } else {
+                0.0
+            };
             let rec = self.log_drop(
                 entry.item_name,
                 entry.qty,
-                entry.unit_ex,
+                eff_unit,
                 entry.category,
                 "dump_batch",
                 now_ms,
@@ -813,8 +823,9 @@ impl SessionLedger {
             300.0
         };
 
-        let total_maps = self.runs.len();
+        let total_maps = self.runs.iter().filter(|r| r.is_endgame_map).count();
         let mut active_map_time_sec = 0i64;
+        let mut endgame_map_time_sec = 0i64;
         let mut total_cost = 0.0f64;
         let mut runs_loot = 0.0f64;
         let mut total_deaths = 0i32;
@@ -836,6 +847,9 @@ impl SessionLedger {
                 run.duration_sec.max(0)
             };
             active_map_time_sec += eff_dur;
+            if run.is_endgame_map {
+                endgame_map_time_sec += eff_dur;
+            }
             total_cost += clean_nonneg(run.cost_ex);
             runs_loot += clean_nonneg(run.loot_ex);
             total_deaths += run.deaths.max(0);
@@ -876,7 +890,7 @@ impl SessionLedger {
         };
 
         let avg_clear_sec = if total_maps > 0 {
-            round1(active_map_time_sec as f64 / total_maps as f64)
+            round1(endgame_map_time_sec as f64 / total_maps as f64)
         } else {
             0.0
         };

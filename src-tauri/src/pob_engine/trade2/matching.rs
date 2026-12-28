@@ -241,6 +241,9 @@ fn compute_mod_bounds(
     match (raw_val, inverted) {
         (None, inv) => (None, inv, None, None, None, None),
         (Some(v), true) => {
+            if v < 0.0 {
+                return compute_mod_bounds(Some(-v), false, trade_text, raw_line);
+            }
             // Inverse stat (e.g. `20% reduced Attribute Requirements` -> `#% increased ...` with `max: -20`, relaxed `-17`, C4!)
             let neg = -v;
             let exact = (neg * 10.0).ceil() / 10.0;
@@ -309,8 +312,12 @@ fn compute_mod_bounds(
                 } else if v > 0.0 {
                     (v * 0.85).floor().max(1.0)
                 } else if v < 0.0 {
-                    // Negative stat (e.g. `-10% to all Elemental Resistances`): relax 15% worse -> `-12` (C4!)
-                    (v * 1.15).floor()
+                    // Negative stat (e.g. `-10% to all Elemental Resistances` or `-0.4% ...`): relax 15% worse!
+                    if v > -10.0 && !is_int {
+                        ((v * 1.15) * 10.0).floor() / 10.0
+                    } else {
+                        (v * 1.15).floor()
+                    }
                 } else {
                     0.0
                 }
@@ -320,11 +327,20 @@ fn compute_mod_bounds(
     }
 }
 
-fn is_elemental_resist_mod(m: &Trade2MatchedMod) -> bool {
+pub fn is_elemental_resist_mod(m: &Trade2MatchedMod) -> bool {
     if m.category.eq_ignore_ascii_case("rune") || m.category.eq_ignore_ascii_case("enchant") {
         return false;
     }
     let lo = m.trade_text.to_ascii_lowercase();
+    if lo.contains("maximum")
+        || lo.contains("penetrates")
+        || lo.contains("enemies")
+        || lo.contains("enemy")
+        || lo.contains("allies")
+        || lo.contains("minion")
+    {
+        return false;
+    }
     if lo.contains("chaos resistance") && !lo.contains(" and ") {
         return false;
     }
@@ -591,7 +607,8 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
     let catalog = Trade2StatCatalog::global();
     let mut out: Vec<Trade2MatchedMod> = Vec::new();
     let mut seen_idx: HashMap<String, usize> = HashMap::new();
-    let mut raw_totals: Vec<Option<f64>> = Vec::new();
+    let mut canonical_totals: Vec<Option<f64>> = Vec::new();
+    let mut ever_inverted: Vec<bool> = Vec::new();
     let item_qual = item_qualifier_hint(parsed);
     let trade_cat = item_type_to_trade_category(&parsed.item_type, &parsed.sub_type);
     let trade_cat_opt = (!trade_cat.is_empty()).then_some(trade_cat);
@@ -617,23 +634,31 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
             let raw_val =
                 extract_mod_scalar_value_for_entry(&ml.line, &entry.text, &entry.fixed_nums);
             if let Some(&idx) = seen_idx.get(&entry.id) {
-                // Accumulate Pure + Hybrid mods mapping to the same Trade 2 stat_id!
+                // Accumulate Pure + Hybrid mods mapping to the same Trade 2 stat_id in canonical sign
+                // so opposing-sign sums cleanly flip bound direction (`min` <-> `max`) instead of locking!
                 if let Some(add_v) = raw_val {
-                    let prev_signed = raw_totals[idx].unwrap_or(0.0);
-                    let add_signed = if inverted == out[idx].inverted {
-                        add_v
+                    let prev_canon = canonical_totals[idx].unwrap_or(0.0);
+                    let add_canon = if inverted { -add_v } else { add_v };
+                    let summed_canon = prev_canon + add_canon;
+                    canonical_totals[idx] = Some(summed_canon);
+                    ever_inverted[idx] = ever_inverted[idx] || inverted;
+                    let (eff_raw, eff_inverted) = if ever_inverted[idx] {
+                        if summed_canon < 0.0 {
+                            (-summed_canon, true)
+                        } else {
+                            (summed_canon, false)
+                        }
                     } else {
-                        -add_v
+                        (summed_canon, false)
                     };
-                    let summed = prev_signed + add_signed;
-                    raw_totals[idx] = Some(summed);
                     let (value, bound_is_max, min_exact, min_relaxed, max_exact, max_relaxed) =
                         compute_mod_bounds(
-                            Some(summed),
-                            out[idx].inverted,
+                            Some(eff_raw),
+                            eff_inverted,
                             &out[idx].trade_text,
                             &out[idx].raw_line,
                         );
+                    out[idx].inverted = eff_inverted;
                     out[idx].value = value;
                     out[idx].bound_is_max = bound_is_max;
                     out[idx].min_exact = min_exact;
@@ -642,7 +667,7 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
                     out[idx].max_relaxed = max_relaxed;
                     out[idx].raw_line = format!("{} + {}", out[idx].raw_line, ml.line);
                     out[idx].default_checked = out[idx].default_checked
-                        || is_high_value_default_mod(&ml.line, effective_cat, Some(summed));
+                        || is_high_value_default_mod(&ml.line, effective_cat, Some(eff_raw));
                 }
                 continue;
             }
@@ -652,7 +677,8 @@ pub fn match_item_mods_to_trade2(parsed: &PobParsedItemInfo) -> Vec<Trade2Matche
 
             let idx = out.len();
             seen_idx.insert(entry.id.clone(), idx);
-            raw_totals.push(raw_val);
+            canonical_totals.push(raw_val.map(|v| if inverted { -v } else { v }));
+            ever_inverted.push(inverted);
             out.push(Trade2MatchedMod {
                 stat_id: entry.id.clone(),
                 trade_text: entry.text.clone(),

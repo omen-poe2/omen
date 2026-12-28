@@ -4,7 +4,7 @@
 
 use crate::craft_sim::{
     apply_craft_action, apply_item_edit, apply_unveil_choice, build_method_catalog,
-    build_omen_catalog, compute_local_stats, evaluate_recombinator, load_craft_stash,
+    build_omen_catalog, compute_local_stats, evaluate_recombinator_with_pools, load_craft_stash,
     run_craft_simulation, run_goal_calculator, save_craft_stash, CraftCalculateRequest,
     CraftEditRequest, CraftEmulateRequest, CraftGoalCondition, CraftGoalGroup, CraftGoalSpec,
     CraftItemState, CraftPriceTable, CraftRecombineRequest, CraftSimulateRequest, CraftStashEntry,
@@ -29,7 +29,7 @@ use std::time::Duration;
 
 fn build_price_table(rt: &SharedRuntime) -> CraftPriceTable {
     let mut table = CraftPriceTable {
-        divine_ex: 150.0,
+        divine_ex: 300.0,
         prices_ex: HashMap::new(),
     };
     let Ok(cache) = rt.price_cache.read() else {
@@ -183,8 +183,13 @@ pub(super) async fn api_craft_pool(
             body.include_pob_impact,
             body.slot_name,
         )?;
+        let (max_p, max_s) = if pool.max_prefixes == 0 && pool.max_suffixes == 0 {
+            (3, 3)
+        } else {
+            (pool.max_prefixes, pool.max_suffixes)
+        };
         let fresh_item = base_entry.as_ref().map(|b| {
-            CraftItemState::from_base(b, pool.item_level, pool.max_prefixes.max(1), pool.max_suffixes.max(1))
+            CraftItemState::from_base(b, pool.item_level, max_p, max_s)
         });
         let fresh_stats = fresh_item
             .as_ref()
@@ -650,14 +655,34 @@ pub(super) async fn api_craft_recombine(
     let prices = build_price_table(&rt);
     let rt_bg = rt.clone();
     let res = tokio::task::spawn_blocking(move || {
-        let (_, pool) = find_base_and_pool(
+        let same_base = req.item_b.base_name.is_empty()
+            || req.item_a.base_name.eq_ignore_ascii_case(&req.item_b.base_name);
+        let pool_a_ilvl = if same_base {
+            req.item_a.item_level.max(req.item_b.item_level).max(1)
+        } else {
+            req.item_a.item_level.max(1)
+        };
+        let (_, pool_a) = find_base_and_pool(
             &rt_bg,
             &req.item_a.base_name,
-            req.item_a.item_level.max(req.item_b.item_level).max(1),
+            pool_a_ilvl,
             false,
             None,
         )?;
-        let out = evaluate_recombinator(&req, &pool, &prices);
+        let pool_b = if !same_base {
+            find_base_and_pool(
+                &rt_bg,
+                &req.item_b.base_name,
+                req.item_b.item_level.max(1),
+                false,
+                None,
+            )
+            .ok()
+            .map(|(_, p)| p)
+        } else {
+            None
+        };
+        let out = evaluate_recombinator_with_pools(&req, &pool_a, pool_b.as_ref(), &prices);
         Ok::<_, String>(serde_json::to_value(out).unwrap_or_else(|_| json!({"ok": false})))
     })
     .await
