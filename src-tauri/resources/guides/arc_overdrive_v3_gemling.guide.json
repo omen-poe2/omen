@@ -1,0 +1,1762 @@
+{
+  "schemaVersion": 1,
+  "id": "arc_overdrive_v3_gemling",
+  "name": "ARC Overdrive v3.0 — Penetration & Shockburst Gemling (1-100)",
+  "author": "Omen PoB2 1.0 Math Lab (Zero Dead Nodes + Penetration Verified)",
+  "guideVersion": "3.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "PoE 2 1.0.1 Unified Main-Tree Galvanic Rounds + Shockburst Shards Gemling (123 pts, zero dead Melee nodes, zero Weapon Set 2 confusion). Stacks 45% Tree Lightning Pen + 30% Elemental Penetration gem, Blazing Arms + Rage on Ignite (+30% MORE Attack Dmg), Jewel Socket #2 (Prism +2 Shockburst), Spray & Pray + Run & Gun, Honed Blade anoint (+10.3% Boss/Rare DPS), and Trial 4 Implanted Gems (+2 Strength Skills).",
+  "class": {
+    "baseClass": "Mercenary",
+    "ascendancy": "Gemling Legionnaire",
+    "tags": [
+      "Crossbow",
+      "Lightning",
+      "Evasion",
+      "Human Rhoa"
+    ]
+  },
+  "pobShareCode": "eNrtXNtuIzl6vhegdyAEdJBFc8fFUx069ix8arex3TOO1Zm9XNBVtMQ0i9SSLHU7wQJ5iDxhniRgHaSyVCW75yLuRXynKn78yf_jf-ChqOM_fSsVWAvrpNEnM_RTNANC56aQenEy-7fP7_-Yzv7083RyfMP98tf7s0qqUIR_nk4AOK4fgRJroU5mGZsBz-1C-N86cdFf0Qzkijv3Cy_FyeyTsLnQ3D7MAHe50MX5tuxKlErqBfgoFtJozaUVM5AvueW5F_ZjaOO08uaTKcTJ7J4rJ2ag5FLPTf5F-CtrqtXJDM3AWoqvDejz7eXlrO4oAMefZSmUcO6Ce37U9P6o7n7z-5yr3LXvz42-lwvAcy_XonmYCx-Ed8I2L4Es6ka99EqczC7EPa-U73AAHF_rVeWBrjUUWpQP1-7MODcDztua4hupNc-VmB0NV7LCSee5zsWN0Fz5hxnQVXkn7Mnsjywaq5UbXUgvjb4Mbc6XgaNiBu6MUYLrk5m3lXhe3Y9ysfRa6sXlt5VxVRiU75PyyaylXnxvrQ_S34pcaK8evrfqn6VSovjO2pUT763Q__Fwvgwm7J5ZrR7Si3aAtiOD2KbC8dHGWFqra56bh89WiNbQ5iuR920sPANvhdh4E_pr1HrTdXEyy7rf2guruWrf9fwqvCHdG67zhz5044pkBrQphDuZsSxDDCYJRZBiFkWQZWmKIKVxxCCjFCWQZjFLYEwYjmEcoQxBROMIQ5rGhEGMEsZgjCOGIEoIjSBOGYshimmaQRRlUQYJiRiBNKUUsjRCBLIoyRhkcRylkMVZkkKMcEIhyTIGESYIwZgilEFGcYohwwgziFOaQMbSCEOSoASiLMtSSCklEUyiGEMUx2kEaYpIAglJ0wQyinACSRQFISRO605ECBKWpQnEWUoJxFFKEMQ0ijKI4oRSiGlCU0gTFMMYEYRD59KgV8QiGJM0TYOACEGEEY4gQ3EUwxjTmEKUpIzCOGIRg3GShD7ROFTNMgwznDDIkojCGKM4higjJIGYZjGBBDPGYMYCoylJIpjEOIU0VA9EJ6EZnGUwjAKDBGURgYQmNIGIhd4njECS4SyFJE1R6AhCKYwxQxFkcYpSyBAhcaCVRpBkKYOMZHHNNkkgw2E8shhBhAhikKZpaJiyOIZpnCVBasYgToKJIJRiBilOMgoJooRASmiMIGZZFkHMQl8QxRGDKGNZClGaYRL0xBiiJEoSyBCNQ62YQkwSEkMSIxR-kziCjIRWKYqyGBJEKIOM0SiCJCIJhhRHcbC3OKiRsigon4bRSVCUQhKlFJIoy2KIUkRjyJIUZZDQNMUQoZgiyBhLMYwjnCaQxhiFvhJGIWMxZpBQlkTBkNMY0gxhAmlGonQT7U9vz8Gva2ELK9cCrMlPEeiS2D8jTN6mf-glggC0shBu8wqA41PvrbyrvOhKQ1r4pfHGxslax6rdqPGLxg1qB3i-ddTWUI_YDBTiW9vEnqv3nbxx5r7r9n20ccPGAxs_Ouwee27QN83GiHqmMQNS-7aT_dB7tMvi8VEIk21gDcG0-Tn_IpVyXWAND20CB0WToa9E-bGZteCo__JfK66kf2heO2PDO3f2cHEzb_PAJjq3QncmAJe6WPBS9Ma9BgKh-Z0SRSsESJ2rqhDX-n2l1FY4UPwu9KmZ2Jxue183sfOunrHUBU541ElwwuPHXa17cSXK3T40j1fK3HGFhl52ckBuKt2wtxBlkzs8L8I86tqL0h1difKo7tKVKOupxl1lnb81lS7crJsdBkJDzmzS3BVXa65lDjrU3x4RH4SFhjpYgzotS3Oj-IOwM7DmVnLt90E9c_k_0NsdzavVqrGTT9x6ydVnUa7M569moznqK37LV7IAp97z_IsD19c9zfuKt1JrdAtuNK8F95TvI9pKAfJiJNxYWXJ1akteCu1HabhUIpRzBTrok1xsqnQ1hgnZg_0IrLw39sswEU3JIb0DYsDqw-sW8XJ6bci-EVp4y8P0-6kBfwR91oD3agwQMQR7EWJ6vFxrLeyaezFMRq_4EAEb2IDWm7J9VY-bYPz_NgV1-WC-5HY0AW3zFOhwwyloC2xwI0loF_ZyPnmujBPnprzj4-G3xoAG9GTg7QkcDrk9wGsK-pFSUI-UC1PdKXHGrRXq89KKkcjUwECDA9dPEdKX2nLRyO6x0cd0RNSg14naS3rJP07q_r35rN0j_odNaG6T0X4zynOZX1mheSFGMloLAhvUgXzWYsbyWCfipYLV5beVKKQXo845XxrrwfvKiSc9s4YG5LBbbop_BJ8c2Gsf0n4DA1vcIQr2xA6M-x7mpafQc2_l6vQrfxjm4Mb4kLGfR0ADPqD9Y8CLL6turFFGL0RxqUTurcmr8ei8wYId8EFCBhsYImYQ-NK2EQ77dDiGvDXFMCsbBKghh7joCxvaXeoVv-amvcVWm3U-8d4Gx3BeaiDDSaknZWAI-m285KTxy6_3c7lamhAmR1NTwAFzDzbIJzPUjuThPLUD-iHWWeFc0nmh8_FEvY1OF1UzvxunY4PtoF2wGiRkDP2yk-rmfPWRNzyeSzeAXWcYmkJvRQ3NnLelL56trrVbyWYMxhfb9_cyl0LnD08vsjfQkdX1pvxHGPFbsbJSrEdmatvSg4vHFjUwzl3Ra-bZyzyXpbCLYAa3QhlejGSfDQp0sOEMtCNtyOV22ntBf1sIXUn_ML69Z4wqzFcNbkVu1sI-7XRdja7CyEbfDmrQAV-X6x-E5ar49f7zstJFsKJBy2xQYaqwwQ2b5o64AdPcbfB16_WHOv3bdOq9ySv3FCUt6Flk1NhDG2s14MVnCJ_4Qst7KYrL-3uR-wNz5xYHTq3gz5g4t_CAHps29yA_gi2cK24Phu6m_BmHMjVu7ECmLvwh9OVayzuupCtHFN4CwFM6b6EDNt8rfZ0t7c2W_iJ1cRE-Uh1LRwEAOsRwItrKGKC_18DLpR85tkkmn9oQk4O7X1K_eOw8U1KPbHLNK7uy0on2lOqwhrWcAR3r968Os-cwzXl28034iMu05-cdZthp-nKGola_mVf6t_TXn-Ff6_vK9be-dwagBoFbsajU7qnk40GogVvc0EDsQF4Ho7eiOd1cIfhNWl-ZyoXzfDmaTDoU2MBG9n0fSxsYlm3L7afVux0YG6b2aXvtovkmuHmoVWw_Dw6_u6-D3dJ8nXvuL-T9vbBhZ9N1fH0VfGX0zj2gULf9Avjn6eS2nnW9A7ent5fTSfi8QDgPTm0-nVxrb2XOvQDn1jh3Z75OJ-23xu8AjqaT5haTewfmYD6d3FZavAsnudwLC-be2BKEd4dK6r7UHzW_AymeTq7LlZK5DDLRdILYG2BFUeWiAJ_Mul4egPlKiAK094rAvTUlqFzYsm6_n_66lEqAsr7AM52gmL0JVm4Fd6Ha8sHJnCtwwUu-ENPJaVE4QDDwBrB0pBjRUIxiBraHmB0A0774Jqc1XZxO3rJQr9YurJi5UuDGmn8XuQ89bLo7nXwUIl8KB9ibANrpAeAOfOKad-YR-NobR7w_jlc8tLC0piqmk3NjHZcWnBvud0bwMP-PqHs8ANMJwlG_-HLNQ9ADt9zXxL_FcRTU33uPaE1Lyb_JsirBR3kvAlX1EMxX0ko_nbwl6Zvw_F7aECm7y2ShIK4Lzo0qHhUcoIfs09OY4LkVzk8n760Qd8YE0zznq-cTFE0nGTtIAUJDqra6bW3psYJ0WMG3uC1YcuN2qtTcXYhvXgQlD5JB98k4M8qDKytX08mNUdItRQHOLM-Fdd9FBkrHXaH2o7Rxoz0b96b7ZKkF1v5G8Z67PUK-zQbJjUcMB-MR-g6QxfbJqlcc4Zi_ENPJheVfhPsiNTgzxn8fW-Sgc2WHfQtFv8Ow2Jhh_Q5m4n1muiPTD4JbH3KD4haclpUS_iAXeDr5T6HzJdf-76dKmZBwHPhgdDBDxQPPbxs_2kaH58TVt_RxJYSiAc5wbWtBxOZak6tdatiMDlCSDISZVThXPeO6mE5urHQl9-H2SD2GhyPvWxS96Tq23WXb9qTzFFS7PsZP-1RNBk1_l0-NhqTao-feCr3wy4PspAM5ShlTgnMj1XRyWgq_fHD-meSQEYttOEE1J-i5cSZ-ihM8zsmIrzXEhJurSslw_nLYdLKxDPWRu-V00n3fKtSTnvSBO0ACMbYEc1XHJPwo0DRF7X1hsOBS1zOV4aQ8GkzbWDKmffwcsxi9hwbmnlsfptThCzcRrkj_ZTuPbdYnvWWNMh5I3ywH2p2Gk1lTAaD-TPsREnfIM1M8hB19U9lRMOnAH4QqhR_F0Q53pcxauFEc2zZu_Dgs7mBNFB3FJR0uOM8BndNHODyKyzbdE8r37oS3o9YuTerlSPP7F-OF-3ngZun__Nd_97-_Bf_Ey9W_gN41hoH_T2ivoYIVd06uhYPg4xpk7A8_HR817Uwnx0e7f-zwv9a4M7I=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Honed Blade",
+      "oils": [
+        "Guilt",
+        "Disgust",
+        "Ire"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Agile Succession",
+      "oils": [
+        "Greed",
+        "Greed",
+        "Disgust"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 5,
+        "dir": "→ Right-down",
+        "title": "Merc Start & Remorseless",
+        "levelRange": "Lv 1–6",
+        "hasAttr": true,
+        "benefit": "+15% Attack Dmg, +10% on Kill & +5 Str/Dex right out of Mercenary Start.",
+        "hint": "Exit right from Mercenary Start through Remorseless (skip the left defence exit)."
+      },
+      {
+        "idx": 2,
+        "start": 6,
+        "end": 10,
+        "dir": "↓ Center spine",
+        "title": "Specialised Shots (No Dead Ricochet!)",
+        "levelRange": "Lv 7–12",
+        "hasAttr": true,
+        "benefit": "+20% Crossbow Dmg & +15% Bolt Speed — removes 1.0 Melee-only Ricochet.",
+        "hint": "Drop straight into Specialised Shots. Skip Ricochet (it only boosts Melee in PoE 2 1.0!)."
+      },
+      {
+        "idx": 3,
+        "start": 11,
+        "end": 21,
+        "dir": "↓ Speed spine",
+        "title": "Adrenaline Rush & Careful Aim",
+        "levelRange": "Lv 13–24",
+        "hasAttr": true,
+        "benefit": "+8% Attack Speed & +4% Move Speed on Kill, +20% Projectile Dmg & +15% Accuracy.",
+        "hint": "Take Adrenaline Rush then path into Careful Aim for rapid campaign clearing."
+      },
+      {
+        "idx": 4,
+        "start": 22,
+        "end": 38,
+        "dir": "↙ Crossbow wing",
+        "title": "Rapid Reload, Reusable Ammo & Full Salvo",
+        "levelRange": "Lv 25–38",
+        "hasAttr": true,
+        "benefit": "+40% Crossbow Reload Speed, 30% free-ammo proc & +50% Crossbow Dmg from cycling Galvanic + Shockburst.",
+        "hint": "Grab Rapid Reload, Reusable Ammunition, and Full Salvo for non-stop firing."
+      },
+      {
+        "idx": 5,
+        "start": 39,
+        "end": 41,
+        "dir": "↙ Jewel #1",
+        "title": "Jewel Socket #1 & Efficient Loading",
+        "levelRange": "Lv 39–41",
+        "hasAttr": false,
+        "benefit": "1st Jewel Socket (Heart of the Well +13% Extra Lightning!) + 30% instant-reload proc.",
+        "hint": "Allocate the Jewel Socket for Heart of the Well and grab Efficient Loading right beside it."
+      },
+      {
+        "idx": 6,
+        "start": 42,
+        "end": 49,
+        "dir": "→ Ranger mobility",
+        "title": "Blur, Catlike Agility & Afterimage",
+        "levelRange": "Lv 42–49",
+        "hasAttr": true,
+        "benefit": "+4% Move Speed, +105% Evasion & -8% Move Speed Penalty while attacking (Human Rhoa core!).",
+        "hint": "Path right into the Ranger area through Blur, Catlike Agility, and Afterimage."
+      },
+      {
+        "idx": 7,
+        "start": 50,
+        "end": 62,
+        "dir": "→ Speed & AS",
+        "title": "Freedom of Movement, Escape Velocity & Honed Instincts",
+        "levelRange": "Lv 50–61",
+        "hasAttr": true,
+        "benefit": "+3% Move Speed, -5% Move Penalty, +50% Evasion & +8% Attack Speed (skips wasted Vile Wounds!).",
+        "hint": "Grab Freedom of Movement, Escape Velocity, and Honed Instincts — skip Vile Wounds."
+      },
+      {
+        "idx": 8,
+        "start": 63,
+        "end": 79,
+        "dir": "↗ Attack speed",
+        "title": "Precision Salvo, Brinerot Ferocity & Combat Prowess",
+        "levelRange": "Lv 62–72",
+        "hasAttr": true,
+        "benefit": "+10% Attack Speed, +12% Skill Speed (Combat Frenzy!), +8% Light Res & +8% Proj Speed.",
+        "hint": "Take Precision Salvo, Brinerot Ferocity, and Combat Prowess."
+      },
+      {
+        "idx": 9,
+        "start": 80,
+        "end": 89,
+        "dir": "↑ Penetration #1",
+        "title": "Forces of Nature & Flash Storm (+30% Penetration!)",
+        "levelRange": "Lv 73–78",
+        "hasAttr": true,
+        "benefit": "Penetrates 15% ALL Elemental Res + 15% Lightning Res + 30% Shock Chance — melts T15 resistant rares & bosses!",
+        "hint": "BIGGEST T15 DPS SPIKE: grab Forces of Nature and Flash Storm immediately!"
+      },
+      {
+        "idx": 10,
+        "start": 90,
+        "end": 100,
+        "dir": "↗ Lightning core",
+        "title": "Lightning Rod, Crystal Elixir & Catalysis",
+        "levelRange": "Lv 79–82",
+        "hasAttr": true,
+        "benefit": "30% Lucky Lightning Hits, +50% Ele Attack Dmg after Flask & +20% Ele Attack Dmg — ALL Main Tree!",
+        "hint": "Moved off Weapon Set 2 into Main Tree so Galvanic AND Shockburst get every multiplier 100% of the time!"
+      },
+      {
+        "idx": 11,
+        "start": 101,
+        "end": 105,
+        "dir": "↙ Jewel #2 & Rage",
+        "title": "Blazing Arms, Rage on Ignite & Jewel Socket #2",
+        "levelRange": "Lv 83–84",
+        "hasAttr": false,
+        "benefit": "2nd Jewel Socket (Prism of Belief +2 Shockburst = +13% Boss DPS!) + Fire/Attack Dmg + Rage on Ignite!",
+        "hint": "Fits right into your Lv 84 point budget! Socket Prism of Belief (+2 Shockburst Shards) here."
+      },
+      {
+        "idx": 12,
+        "start": 106,
+        "end": 114,
+        "dir": "← Sprint-shoot DPS",
+        "title": "Spray and Pray & Run and Gun",
+        "levelRange": "Lv 85–91",
+        "hasAttr": true,
+        "benefit": "+50% Attack Dmg while moving, 12% chance for +2 Projectiles while moving & -10% LESS Move Speed Penalty!",
+        "hint": "Huge DPS + sprint-shooting mobility! DO NOT allocate Clean Shot (Melee-only in 1.0!)."
+      },
+      {
+        "idx": 13,
+        "start": 115,
+        "end": 119,
+        "dir": "↑ Penetration #2",
+        "title": "Surging Currents (+45% Total Tree Lightning Pen!)",
+        "levelRange": "Lv 92–96",
+        "hasAttr": false,
+        "benefit": "Another +15% Lightning Penetration + 10 Dex (45% Tree Pen + 30% Gem Pen = 75% Lightning Pen!).",
+        "hint": "Shreds even +40% Elemental Resistance T15/T16 map bosses."
+      },
+      {
+        "idx": 14,
+        "start": 120,
+        "end": 123,
+        "dir": "→ Endgame AS",
+        "title": "Mass Hysteria (+6% Attack Speed Finisher)",
+        "levelRange": "Lv 97–100",
+        "hasAttr": false,
+        "benefit": "+12% total Attack Speed cluster finishing cleanly at the exact 123-point Lv 100 cap!",
+        "hint": "Finish Mass Hysteria to cap out your 123-point tree at Lv 100."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "→ Act 2 Trial",
+        "title": "Gem Studded (Green Most Numerous)",
+        "levelRange": "Lv 22–26",
+        "hasAttr": false,
+        "benefit": "40% LESS Movement Speed Penalty from using Skills while Moving (core sprint-shooting identity!).",
+        "hint": "Beat Trial 1 (Sekhemas), pick Gemling Legionnaire, and take Gem Studded."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "↗ Act 3 Trial",
+        "title": "Integrated Efficiency",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+6% Skill Speed per Green support, +20% Damage per Red support, +20% Crit per Blue support.",
+        "hint": "Beat Trial 2 (Chaos or Sekhemas) and continue up-right into Integrated Efficiency."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "← 3rd Trial",
+        "title": "Essence of Virtue (Virtuous Barrier)",
+        "levelRange": "Lv 55+",
+        "hasAttr": false,
+        "benefit": "Toggle Virtuous Barrier ON in Skills (0 Spirit!) for free stacking % Life, Evasion & Mana Regen.",
+        "hint": "Beat 3-Floor Sekhemas (use 75% Honour Res Relics) and take the left branch."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "↖ 4th Trial",
+        "title": "Implanted Gems (+2 Strength Skills!)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+2 to Level of ALL Strength-requirement Skills (Galvanic Rounds, Shockburst Shards, Voltaic Grenade & Emergency Reload = +15% MORE Clear & Boss DPS!).",
+        "hint": "Beat 4-Floor Sekhemas (Lv 75-77 4-Trial Barya with your 75% Honour Res Relics) and take Implanted Gems!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "projectiles18",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity26",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity27",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity28",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "duelist_mercenary_notable2",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity29",
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity30_",
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength37",
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow27",
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow29",
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes30_",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity13",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "movement_speed8_",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "movement_speed11",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength43",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity33",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity31",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranged1",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranged2",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranged4",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranged31",
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes42",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity73",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes46",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow11",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow12",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow13",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength82",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity79",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength81",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity77",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow1",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow2",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow3",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow14",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow15_",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow16",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow18",
+        "weaponSet": 0,
+        "minLevel": 24,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1975",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow23",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "crossbow26",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity23_",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranger_huntress_notable1",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion4",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion39",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion19",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion25",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion36",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion35",
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity22",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity21",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity20",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes29",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity34",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion19",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion30",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion17_",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "evasion31",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity19",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity18",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity15",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "ranger_huntress_notable2",
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy37",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy38",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy39",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy40",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion42_",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion39",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion41",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength36",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength38",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength39_",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength40_",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength50",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength79",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength76",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy14",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy6",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy17",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes60",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity71",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes47",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks1",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks7",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks5",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks4",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks10",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning27",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning35",
+        "weaponSet": 0,
+        "minLevel": 72,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning26_",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning25",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration14",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration16",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration28",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks2",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks9",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes36",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity12_",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks6",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental_attacks8",
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "fire56",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "fire55",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "fire57",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "rage42",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1993_",
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity64",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes19",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation9",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation10_",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation11",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation15",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation12",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation13",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation16",
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "elemental28",
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration11",
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration9",
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration13",
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "lightning_penetration26__",
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed28",
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed29",
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed4",
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed33",
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Small7_",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Notable3",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Small3",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Notable7",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Small1",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Notable1_",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Small2",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyMercenary3Notable2",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": ""
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 13,
+      "actLabel": "Act 1 · Opener (Lv 1–13)",
+      "loopSummary": "Start via the RIGHT MercStart Projectile Wing (Remorseless!). Freeze packs with Permafrost Bolts, shatter bosses with Fragmentation Rounds + Frost Bomb until Galvanic Rounds unlocks at Level 14.",
+      "clearingSteps": [
+        "**Right-Click — Permafrost Bolts:** Freeze packs safely as you move.",
+        "**Q — Fragmentation Rounds:** Shatter frozen packs & tough rares."
+      ],
+      "bossingSteps": [
+        "**Drop Frost Bomb** under the boss to strip Cold Resistance.",
+        "**Freeze with Permafrost Bolts** → blast with **Fragmentation Rounds**."
+      ],
+      "jewellerAndSpiritNote": "**Save a Level 5+ Uncut Skill Gem** for **Galvanic Rounds** (RMB · Main Clear!) at Level 14!"
+    },
+    {
+      "minLevel": 14,
+      "maxLevel": 30,
+      "actLabel": "Act 1–2 · Galvanic Online (Lv 14–30)",
+      "loopSummary": "Hold Galvanic Rounds (RMB) for chaining-lightning clear (+400% MORE Shock chance procs Herald of Thunder nonstop!). At Lv 22 add Voltaic Mark (W) + Voltaic Grenade (Q, zero ammo-swap Electrocute!) for +30% Extra Lightning boss burst! Ascend Gemling (Gem Studded) in Act 2 Sekhemas.",
+      "clearingSteps": [
+        "**Hold Right-Click — Galvanic Rounds + WASD:** Rapid-fire chaining lightning beams! Link Rapid Attacks I + Elemental Armament I (or Efficiency I if OOM) + Fresh Clip (Lv 20+, 0% mana!).",
+        "**Toss Q — Voltaic Grenade (Lv 22+):** Zero ammo-swap Electrocute blast on tough rares & bosses.",
+        "**Stop using** Permafrost Bolts, Fragmentation Rounds & Frost Bomb."
+      ],
+      "bossingSteps": [
+        "**Cast W — Voltaic Mark (Lv 22+):** Boosts Electrocute buildup & grants **+30% Gain as Extra Lightning** for 10s + +8% Phys Mana Leech!",
+        "**Toss Q — Voltaic Grenade** (zero ammo-swap!) to Electrocuted-freeze the boss & trigger Voltaic Mark.",
+        "**Hold Right-Click — Galvanic Rounds** while strafing boss slams."
+      ],
+      "jewellerAndSpiritNote": "**Upgrade & Jeweller's Order:** 1st 4-Link → **Galvanic Rounds** (#1) · Spirit (30/30) → **Herald of Thunder + Lightning Attunement** · Keep **GREEN supports** highest for Gem Studded!"
+    },
+    {
+      "minLevel": 31,
+      "maxLevel": 45,
+      "actLabel": "Act 3 · 5L Galvanic & Shockburst Setup (Lv 31–45)",
+      "loopSummary": "Clear & boss with 5L Galvanic Rounds (RMB): Voltaic Mark (W) → Voltaic Grenade (Q) → Emergency Reload (R at Lv 41) → Galvanic Rounds! Level Shockburst Shards (E) in background and push 20%Q FIRST until it is 5L + 20%Q + WS2.",
+      "clearingSteps": [
+        "**Hold Right-Click — Galvanic Rounds + WASD (Set I):** Human Rhoa sprint-clear (Rapid Attacks + Elemental Armament II / Efficiency II + Fresh Clip + Mobility + Fork!).",
+        "**Toss Q — Voltaic Grenade:** Instant boss/rare Electrocute + Jolt stacks (Prolonged Electrocution) without unloading Galvanic!"
+      ],
+      "bossingSteps": [
+        "**Cast W — Voltaic Mark** (+30% Extra Lightning + +8% Phys Mana Leech!).",
+        "**Toss Q — Voltaic Grenade** to Electrocute & activate Voltaic Mark.",
+        "**Tap R — Emergency Reload**, then **keep holding 5L Galvanic Rounds** on bosses until Shockburst Shards is **5L + 20% Quality + Weapon Set II**!"
+      ],
+      "jewellerAndSpiritNote": "**Honest Lv 31–45 Order:** 5L **Galvanic Rounds** out-DPSes 3L–4L Shockburst during campaign! Put your **1st 20% Quality** into **Shockburst Shards** (+2 fragments). At **60/60 Spirit**, run Herald (30) + Wind Dancer (30, Pin + Surprise Attack both cost 0 extra Spirit in 1.0!)."
+    },
+    {
+      "minLevel": 46,
+      "maxLevel": 64,
+      "actLabel": "Act 4–6 · Galvanic Overdrive Push (Lv 46–64)",
+      "loopSummary": "Upgrade Fresh Clip -> Rapid Clip (T4 R, +2% MORE/bolt reloaded in 4s!) on Galvanic Rounds & Short Fuse II (0.5s pop!) + Lightning Exposure + Potent Exposure (-26% Light Res!) on Voltaic Grenade! At 100 Campaign Spirit run Herald (30) + Wind Dancer (30) + Clarity II (20) + Cannibalism I (15) = 95/100 Sp!",
+      "clearingSteps": [
+        "**Hold Right-Click — Galvanic Rounds + WASD (Set I):** Rapid Attacks II + Elemental Armament II (or Efficiency II) + Rapid Clip + Mobility + Fork — chaining beams shred whole screens while sprinting!",
+        "**Toss Q — Voltaic Grenade:** 0.5s pop on tough rares triggers Electrocute, -26% Exposure & Grounding Rod Lightning Burst!"
+      ],
+      "bossingSteps": [
+        "**Cast W — Voltaic Mark** (+30% Extra Lightning! On Pure-Ele Xbows rely on 10R=10G=10B -30% Cost + Clarity II + Efficiency II!).",
+        "**Toss Q — Voltaic Grenade** (0.5s pop -> Electrocute + -26% Lightning Exposure + Jolt + Grounding Rod!).",
+        "**Tap R — Emergency Reload**, then **burn with 5L Galvanic Rounds** (or swap to **5L+ 20%Q Shockburst Shards [E]** once Weapon Set II is ready!)."
+      ],
+      "jewellerAndSpiritNote": "**Honest 100-Sp vs 120-Sp Rule:** At 100 Spirit keep Combat Frenzy OFF and run **Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100** (never Cannibalism II/+30 with Clarity II!). At **120+ Spirit**, turn ON Combat Frenzy + Charge Regulation (bare) and swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration [B] + Execute II [R] on Herald!"
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 100,
+      "actLabel": "Endgame · Galvanic Overdrive Atlas (Lv 65+)",
+      "loopSummary": "Unified WS1 Loop: Hold Galvanic Rounds (w/ Elemental Penetration) to melt T15 packs & rares -> On bosses/tanky rares: Voltaic Grenade (Exposure) + Voltaic Mark -> Emergency Reload -> Hold Shockburst Shards (w/ Elemental Armament II + Elemental Penetration so Shock/Ignite/Chill never drop!).",
+      "clearingSteps": [
+        "**Hold Right-Click — Galvanic Rounds + WASD (Set I):** Rapid Attacks II + Elemental Armament II (or Efficiency II) + Rapid Clip (+35–80%+ MORE at 0% mana!) + Mobility (-25% penalty!) + Fork (or Electrocute [G] for 1-button pack freeze!).",
+        "**Toss Q — Voltaic Grenade on tanky rares:** 0.5s Electrocute + -26% Exposure + Grounding Rod (Galvanic Chaining Beams trigger 20-radius Lightning Burst AoE!)."
+      ],
+      "bossingSteps": [
+        "**Cast W — Voltaic Mark** (+30–43% Extra Lightning at 20–24%Q w/ Trial 4 Advanced Thaumaturgy!).",
+        "**Toss Q — Voltaic Grenade** (0.5s pop -> Electrocute + -26% Lightning Exposure + Jolt + Grounding Rod!) + **1 tap Galvanic (RMB)** for Shock & Lightning Burst.",
+        "**Tap R — Emergency Reload** + Life Flask, then **Hold E — 5L+ 20%Q Shockburst Shards (Set II)** point-blank (<1.5m so all 10 frags + Pulse hit)!"
+      ],
+      "jewellerAndSpiritNote": "**Exact 10R = 10G = 10B Triple-Tie:** Galvanic (2R/3G) + Shockburst (2R/3G) + Voltaic Grenade (1R/1G/3B) + Voltaic Mark (2R/3B) + Reload (1R/1G/1B) + Herald (2R/3B) + Wind Dancer (2G) -> Crit Immunity [R], -40% Move Penalty [G], -30% Skill Cost [B] & +5% MS/Life/Mana! **20%Q Order: #1 Shockburst · #2 Voltaic Mark · #3 Galvanic Rounds (+4 bolts + Trial 4 +30–39% Shock Mag!)**"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 14,
+      "title": "Galvanic Rounds Online (Tier 5 Uncut Gem)",
+      "body": "Cut Galvanic Rounds (RMB · Set I · Main Clear!) from Tier 5 Uncut Gem — link Rapid Attacks I + Elemental Armament I + Innervate (retire Permafrost/Frag)!"
+    },
+    {
+      "level": 20,
+      "title": "Fresh Clip Multiplier Online",
+      "body": "Slot Fresh Clip (T2 Red, 0% mana!) on Galvanic Rounds (+1% MORE dmg per bolt reloaded in past 8s — huge sustained clear spike!) — see Skills & Gems tab!"
+    },
+    {
+      "level": 22,
+      "title": "1st Ascendancy + Voltaic Mark & Grenade",
+      "body": "Trial of the Sekhemas (1st Ascendancy: Gem Studded) + Cut Voltaic Mark (W) & Voltaic Grenade (Q · Short Fuse I) for instant Electrocute boss burst!"
+    },
+    {
+      "level": 31,
+      "title": "Shockburst Shards + Wind Dancer (60 Spirit)",
+      "body": "Cut Shockburst Shards (Tier 9 · E — 20%Q FIRST!) + Wind Dancer (60 Sp, Pin + Surprise Attack 0 Sp). Keep using 5L Galvanic Rounds on bosses until Shockburst is 5L+20%Q+WS2!"
+    },
+    {
+      "level": 38,
+      "title": "2nd Ascendancy + Mobility 5L",
+      "body": "2nd Ascendancy (Trial of Chaos: Integrated Efficiency) + Mobility (5L Galvanic Rounds Human Rhoa!) + Prolonged Electrocution on Voltaic Grenade!"
+    },
+    {
+      "level": 41,
+      "title": "Emergency Reload Burst",
+      "body": "Cut Emergency Reload (Tier 11 · R) + Cooldown Recovery I (never Second Wind on Instant skills!) — empowers full Galvanic & Shockburst clips!"
+    },
+    {
+      "level": 45,
+      "title": "Tier 4 Rapid Clip & Exposure Spike",
+      "body": "Tier 4 Supports: Upgrade Fresh Clip -> Rapid Clip (+2% MORE/bolt in 4s!) & Rapid Attacks II on Galvanic + Short Fuse II (0.5s pop!), Lightning Exposure & Potent Exposure on Voltaic Grenade!"
+    },
+    {
+      "level": 55,
+      "title": "3rd Ascendancy Trial + Grounding Rod",
+      "body": "3rd Trial (Essence of Virtue — run Virtuous Barrier BARE 0 Sp!) + Grounding Rod (B) on Voltaic Grenade + Rapid Attacks II on Shockburst + Honed Instincts (+6.3% DPS)!"
+    },
+    {
+      "level": 58,
+      "title": "120-Spirit Overdrive & Main-Tree Flash Storm",
+      "body": "120-Spirit Overdrive Ready! At 100 Sp stay on Herald+Wind+Clarity II+Cannibalism I (95/100). At 120+ Sp turn ON Charge Regulation + Combat Frenzy + grab Brinerot Ferocity & Main-Tree Flash Storm (+21% Light Pen)!"
+    },
+    {
+      "level": 65,
+      "title": "Endgame T5 Supports & 10R=10G=10B Lock",
+      "body": "Endgame T5 Supports on Shockburst (Close Combat II + Ele Confluence + Double Barrel III) + Main-Tree Gem Enthusiast (10R=10G=10B!) + WS1 Mass Hysteria (+15% AS) + +10% MS + Grace of the Ancestors (+10% AS) anoint!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 14,
+      "maxLevel": 19,
+      "label": "Lv 14",
+      "title": "Galvanic Rounds Online (Tier 5 Uncut Gems · 30 Spirit)",
+      "items": [
+        {
+          "id": "up_14_galv",
+          "kind": "skill",
+          "head": "Cut Galvanic Rounds (Tier 5 · RMB · Set I Main Clear!)",
+          "note": "Link: Rapid Attacks I (T1 G) + Elemental Armament I (T1 R) + Innervate (T1 G · +25% Added Lightning on Shocked kills!). Retire Permafrost/Frag/Frost Bomb."
+        },
+        {
+          "id": "up_14_hot",
+          "kind": "spirit",
+          "head": "Turn ON Herald of Thunder (30/30 Spirit — Act 1 Freythorn)",
+          "note": "Link: Lightning Attunement (T1 G · 0 Spirit!). Galvanic Rounds (+400% MORE Shock chance!) triggers Herald nonstop!"
+        }
+      ]
+    },
+    {
+      "minLevel": 20,
+      "maxLevel": 30,
+      "label": "Lv 20–22",
+      "title": "Fresh Clip + Voltaic Mark/Grenade + 1st Ascendancy (30 Sp)",
+      "items": [
+        {
+          "id": "up_20_fc",
+          "kind": "support",
+          "head": "Galvanic Rounds: Add Fresh Clip (T2 R · 0% Mana)",
+          "note": "+1% MORE Damage per bolt reloaded in past 8s at ZERO mana multiplier! Upgrades straight into Rapid Clip (T4 R · +2%/bolt!) at Lv 45!"
+        },
+        {
+          "id": "up_22_vm",
+          "kind": "skill",
+          "head": "Cut Voltaic Mark (Tier 7 · W) & Voltaic Grenade (Tier 7 · Q)",
+          "note": "Link Voltaic Mark: Mark of Siphoning I (B) + Prolonged Duration I (R). Link Voltaic Grenade: Short Fuse I (T2 R) for zero-ammo-swap boss Electrocute (+30% Extra Lightning burst!)."
+        },
+        {
+          "id": "up_22_asc1",
+          "kind": "asc",
+          "head": "Trial of the Sekhemas → Gemling: Gem Studded (2/8)",
+          "note": "Keep Green supports highest during campaign for 40% LESS firing Move Penalty!"
+        }
+      ]
+    },
+    {
+      "minLevel": 31,
+      "maxLevel": 34,
+      "label": "Lv 31",
+      "title": "5L Galvanic Clear + Shockburst Setup + Wind Dancer (60/60 Sp!)",
+      "items": [
+        {
+          "id": "up_31_shockburst",
+          "kind": "skill",
+          "head": "Cut Shockburst Shards (Tier 9 · E · Level in background + 20%Q FIRST!)",
+          "note": "Keep using 5L Galvanic Rounds on bosses (Voltaic Mark → Voltaic Grenade → Emergency Reload → Galvanic!) until Shockburst Shards is 5L + 20%Q + WS2! NEVER put Fresh/Rapid Clip on 1-bolt Shockburst."
+        },
+        {
+          "id": "up_31_wind",
+          "kind": "spirit",
+          "head": "Turn ON Wind Dancer (30 Sp → 60/60 Spirit via Act 3 Azak Bog!)",
+          "note": "Link Pin (T1 G · 0 Sp — triggers Combat Frenzy!) + Surprise Attack (T2 G · 0 Sp in 1.0!)."
+        },
+        {
+          "id": "up_31_4link",
+          "kind": "gear",
+          "head": "Act 3 Sandswept Marsh: Free Lesser Jeweller's (4-Link)",
+          "note": "4-Link #1 Galvanic Rounds (+ Fork T3 G!), #2 Shockburst Shards. Hunt Alloy Crossbow (-10–15% firing penalty!) & lock it to Sets I & II."
+        }
+      ]
+    },
+    {
+      "minLevel": 35,
+      "maxLevel": 44,
+      "label": "Lv 35–41",
+      "title": "2nd Ascendancy + Mobility 5L + Emergency Reload",
+      "items": [
+        {
+          "id": "up_35_sustain",
+          "kind": "support",
+          "head": "5-Link Galvanic Rounds FIRST (Mobility T3 G · -25% firing penalty!)",
+          "note": "Upgrade Voltaic Mark → Prolonged Duration II (T3 R) & add Prolonged Electrocution (T3 B) to Voltaic Grenade. Only add Clarity (+10/20 Sp) / Cannibalism I (+15 Sp) when Spirit headroom allows!"
+        },
+        {
+          "id": "up_38_asc2",
+          "kind": "asc",
+          "head": "Act 3 Temple of Chaos → Integrated Efficiency (4/8)",
+          "note": "+6% Skill Speed (APS & Reload!) per Green support + 20% inc Dmg per Red support (Galvanic & Shockburst both run 3G/2R = +18% Skill Speed!)."
+        },
+        {
+          "id": "up_41_reload",
+          "kind": "skill",
+          "head": "Cut Emergency Reload (Tier 11 · R) + Cooldown Recovery I (T3 G · 0 Sp)",
+          "note": "Empowers full Galvanic & Shockburst clips! (Second Wind is illegal on Instant skills.)"
+        }
+      ]
+    },
+    {
+      "minLevel": 45,
+      "maxLevel": 54,
+      "label": "Lv 45–51",
+      "title": "Tier 4 Rapid Clip + 0.5s Voltaic Grenade + 95/100 Spirit",
+      "items": [
+        {
+          "id": "up_45_t4",
+          "kind": "support",
+          "head": "Galvanic → Rapid Attacks II (T4 G) + Rapid Clip (T4 R!) · Voltaic Grenade → Short Fuse II + Lightning Exposure + Potent Exposure!",
+          "note": "Rapid Clip gives +2% MORE/bolt reloaded in 4s (+35–80%+ MORE at 0% mana!). Short Fuse II drops Grenade fuse to 0.5s! At 100 Spirit run Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 Sp."
+        },
+        {
+          "id": "up_45_anoint",
+          "kind": "gear",
+          "head": "Budget 1.0 Anoint: All Natural (Fear + Fear + Greed) & Chase Belt: Belmund's Bandolier",
+          "note": "All Natural gives +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Dmg — zero -5% AS penalty!). Hunt Deflection Rating on Gloves/Boots/Helm (+9.8% eHP/slot) and ilvl 55+ Crossbow suffix \"of Unencumbrance\"."
+        }
+      ]
+    },
+    {
+      "minLevel": 55,
+      "maxLevel": 64,
+      "label": "Lv 55–58",
+      "title": "3rd Ascendancy + Grounding Rod + 120-Sp Overdrive!",
+      "items": [
+        {
+          "id": "up_55_asc3",
+          "kind": "asc",
+          "head": "3-Floor Sekhemas → Essence of Virtue (6/8) + Grounding Rod (T3 B on Voltaic Grenade!)",
+          "note": "Run Virtuous Barrier BARE (0 Spirit!). Grounding Rod makes Galvanic Chaining Beams trigger 20-radius Lightning Burst AoE on Electrocuted bosses! Lock exact 10R=10G=10B supports across all skills for Crit Immunity, -40% Move Penalty & -30% Skill Cost!"
+        },
+        {
+          "id": "up_58_charge",
+          "kind": "spirit",
+          "head": "100-Sp Sustain (95/100) → At 120+ Spirit Turn ON Combat Frenzy (30) + Charge Regulation (30 bare)!",
+          "note": "Stay on Herald + Wind Dancer + Clarity II (+20) + Cannibalism I (+15) = 95/100 until gear reaches 120+ Spirit! At 120+ Spirit, turn ON Combat Frenzy + Charge Regulation together (swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration [B] / Execute II [R] on Herald to keep 10R=10G=10B!)."
+        }
+      ]
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 100,
+      "label": "Lv 65+",
+      "title": "Endgame Galvanic Overdrive BIS, Trial 4 & Grace of the Ancestors",
+      "items": [
+        {
+          "id": "up_65_t5",
+          "kind": "support",
+          "head": "Endgame T5 Upgrades: Shockburst → Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R · +33% Boss DPS!)",
+          "note": "Finish Eternal Mark + Efficiency II + Reprieve on Voltaic Mark, Efficiency II + Reprieve on Reload, Ele Armament II + Ele Focus + Magnified Area II on Herald -> exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!"
+        },
+        {
+          "id": "up_70_end",
+          "kind": "gear",
+          "head": "20%Q Shockburst / Voltaic Mark / Galvanic + 4th Trial (Advanced Thaumaturgy) + Intricate Crossbow + Grace of the Ancestors Anoint",
+          "note": "Grace of the Ancestors (Melancholy+Envy+Fear = +10.8% DPS, +10% AS — drops -5% AS Crushing Verdict trap! Boss Alt: Marked for Sickness). Stack Deflection Rating on Helm/Gloves/Boots (+9.8% eHP/slot), Idol of Sirrius in GLOVES (+8% AS), Alacrity in WEAPON, Stag Idol in HELMET!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 13,
+        "text": "Pre-14: Permafrost Bolts + Fragmentation Rounds (+ Frost Bomb on bosses) — save a Tier 5 Uncut Skill Gem for Galvanic Rounds at Lv 14!",
+        "warning": ""
+      },
+      {
+        "maxLevel": 21,
+        "text": "Priority #1: Galvanic Rounds (RMB · Set I Main Clear · +400% MORE Shock!) — retire Permafrost/Frag. Save TWO Tier 7 Uncut Gems for Voltaic Mark + Voltaic Grenade at Lv 22!",
+        "warning": ""
+      },
+      {
+        "maxLevel": 30,
+        "text": "Priority #1: Voltaic Mark (Tier 7 · W · +30% Extra Lightning boss burst!) · #2 Voltaic Grenade (Tier 7 · Q · zero-ammo-swap Electrocute!) · #3 Galvanic Rounds.",
+        "warning": ""
+      },
+      {
+        "maxLevel": 40,
+        "text": "Priority #1: Shockburst Shards (Tier 9 · E · push 20%Q FIRST for +2 fragments!) · #2 Galvanic Rounds (carries Act 3-5 clear & bosses until Shockburst is 5L+20%Q+WS2!) · #3 Voltaic Mark · #4 Voltaic Grenade.",
+        "warning": ""
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 84+ T15 Priority: Level 19 Galvanic Rounds (Elemental Armament II + Rapid Attacks II + Fork + Elemental Penetration + Innervate) & Level 19 Shockburst Shards (Close Combat II + Elemental Armament II + Double Barrel III + Rapid Attacks II + Elemental Penetration — NO Elemental Focus/Confluence lock!). Push Emergency Reload (Cooldown Recovery II) & Voltaic Grenade to 20%Q.",
+        "warning": ""
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 30,
+        "text": "Priority #1: Herald of Thunder (30/30 Spirit — Act 1 Freythorn; link Lightning Attunement 0 Sp). Wait for Act 3 Azak Bog (60 Spirit) before enabling a 2nd 30-Spirit aura!",
+        "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Check free Spirit before adding flat Spirit supports like Clarity (+10/20 Sp) or Cannibalism (+15/30 Sp)."
+      },
+      {
+        "maxLevel": 57,
+        "text": "Campaign 100-Sp Sustain: Herald of Thunder (30) + Wind Dancer (30, Pin + Surprise Attack both 0 Sp!) + Clarity II (+20) + Cannibalism I (+15) = 95/100 Spirit! Keep Combat Frenzy OFF until Lv 58+ AND 120+ Spirit with Charge Regulation. Keep Virtuous Barrier BARE (0 Sp).",
+        "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). Never upgrade Cannibalism I (+15) to Cannibalism II (+30) at 100 Spirit while running Clarity II (+20)!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "120-Spirit Exact Overdrive (Lv 58+ when gear reaches 120+ Sp): Herald of Thunder (30) + Wind Dancer (30) + Combat Frenzy (30) + Charge Regulation (30 bare) = 120/120 Spirit! (Still at 100 Spirit? Stay on Herald + Wind + Clarity II + Cannibalism I = 95/100!) Keep Virtuous Barrier BARE (0 Sp).",
+        "warning": "0-Headroom Spirit Rule: Never socket Clarity/Vitality in Virtuous Barrier (support reservation still applies!). At 120/120 Spirit swap Clarity II/Cannibalism I -> 0-Sp Elemental Penetration [B] + Execute II [R] on Herald!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 19,
+        "text": "Cut #1: Rapid Attacks I (G, 0% Mana) · #2 Elemental Armament I (R) · #3 Innervate (G on Galvanic) · #4 Lightning Attunement (G on Herald). Boss mana tight? Efficiency I (R, -30% Cost).",
+        "warning": ""
+      },
+      {
+        "maxLevel": 30,
+        "text": "Cut #1: Fresh Clip (T2 R on Galvanic Rounds — 0% Mana!) · #2 Short Fuse I (T2 R on Voltaic Grenade) · #3 Mark of Siphoning I (B) + Prolonged Duration I (R) on Voltaic Mark · Mana Bridge: Efficiency I (R).",
+        "warning": ""
+      },
+      {
+        "maxLevel": 44,
+        "text": "Cut #1: Elemental Armament II (T2 R) · #2 Fork (T3 G on Galvanic!) · #3 Mobility (T3 G, 5L Galvanic Human Rhoa core!) · #4 Close Combat I (T3 G on Shockburst ONLY, <1.5m) · #5 Prolonged Electrocution (T3 B on Voltaic Grenade) · #6 Cooldown Recovery I (G on Reload).",
+        "warning": ""
+      },
+      {
+        "maxLevel": 64,
+        "text": "Cut #1: Rapid Clip (T4 R on Galvanic — +2% MORE/bolt in 4s!) · #2 Rapid Attacks II (T4 G) · #3 Short Fuse II (T4 R) + Lightning Exposure (T4 G) + Potent Exposure (T2 B) + Grounding Rod (T3 B) on Voltaic Grenade! Lock 10R=10G=10B for Gem Studded triple-tie!",
+        "warning": ""
+      },
+      {
+        "maxLevel": 100,
+        "text": "T5 Endgame: Shockburst -> Close Combat II (T5 G) + Elemental Confluence (T5 R) + Double Barrel III (T5 R, +33% Boss DPS!) · Galvanic -> Rapid Attacks II + Ele Armament II + Rapid Clip + Mobility + Fork (6L) · Keep exact 10R=10G=10B for Gem Studded + Main-Tree Gem Enthusiast!",
+        "warning": ""
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 30,
+        "text": "Early Bosses: Cast Voltaic Mark (W) -> toss Voltaic Grenade (Q) for instant Electrocute -> focus-fire with Galvanic Rounds (RMB, slot Efficiency I if mana runs dry!).",
+        "warning": ""
+      },
+      {
+        "maxLevel": 64,
+        "text": "Lv 31-64 Boss Rotation: Cast Voltaic Mark (W) -> Voltaic Grenade (Q: 0.5s Electrocute + Exposure!) -> Emergency Reload (R) -> keep firing 5L Galvanic Rounds (RMB) until Shockburst Shards is 5L + 20%Q + Weapon Set II!",
+        "warning": ""
+      },
+      {
+        "maxLevel": 100,
+        "text": "Endgame Boss Nuke: 1) Voltaic Mark (W) -> 2) Voltaic Grenade (Q: 0.5s Electrocute + -26% Exposure + Jolt + Grounding Rod!) -> 3) 1 tap Galvanic Rounds (RMB: Shock + Lightning Burst!) -> 4) Emergency Reload (R) + Flask -> 5) Hold Shockburst Shards (E) point-blank (<1.5m)!",
+        "warning": ""
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Amulet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "CAMPAIGN AMULET + BUDGET 1.0 ANOINT\n1. +1 to +2 Level of all Projectile Skills & +Spirit (aim for +20-50 Spirit to hit 120-Sp Overdrive!)\n2. Maximum Life, Resistances & Mana Regen\nBUDGET 1.0 ANOINT (NO -5% AS PENALTY! — REPLACES HEAVY AMMUNITION):\nALL NATURAL (Fear + Fear + Greed) - +5.7% DPS & +4.7% eHP (+5% All Ele Res + 30% Ele Damage!)"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME AMULET + BIS 1.0 ANOINT\n1. +3 Level of all Projectile Skills & +45-50 Spirit (locks in 120-Sp Overdrive!)\n2. Maximum Life, % Evasion / Global Defences & Resistances\nBIS 1.0 HUMAN RHOA ANOINT (POB2 #1 SPEED — DROPS -5% AS CRUSHING VERDICT TRAP!):\nGRACE OF THE ANCESTORS (Melancholy + Envy + Fear) - +10.8% DPS (+10% Attack Speed + Rage Evasion!)\nPinnacle Boss Alt: Marked for Sickness (Guilt + Disgust + Isolation = +10.0% DPS & +6.3% eHP!)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "#1 CHASE CROSSBOW BELT: BELMUND'S BANDOLIER (NEW 1.0 UNIQUE!)\n+100-150% Crossbow Bolts (17->34-42 Galvanic clip for massive Rapid Clip bursts, 1->2-3 Shockburst!) + 50-75% Reload Speed + Str/Dex + Arm/Eva!\nPoB2 proved +10.2% Boss DPS & +14.7% eHP right at Lv 51 (drops reload to ~0.20s)!\nBudget Campaign Alt: Midnight Braid (50% Recoup as Mana!) or Rare Life + Dual Res + 2 Charm Slots.",
+          "uniqueName": "Belmund's Bandolier"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME BIS CROSSBOW BELT: BELMUND'S BANDOLIER\nDrops Endgame reload to ~0.11s (near-instant!), 2.5x Galvanic Rounds clip for huge Rapid Clip uptime, 2-3x Shockburst bolts!\nOther Ultra-Endgame Alts: Headhunter (map zoom), Ingenuity (boosts Breach Ring + Death Rush), or Bloodvial of Sevira 4-6 Charm Rare Belt.",
+          "uniqueName": "Belmund's Bandolier"
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 54,
+          "note": "CAMPAIGN BODY ARMOUR (LVL 1-54)\nTop Leveling Unique: Foxshade (+20% Move Speed & +100% Evasion on Full Life!)\nRare Chest Priority (Prefer Pure Evasion or Eva/Arm):\n1. +30-50 Spirit (unlocks 95-120 Spirit buffs early!)\n2. High Maximum Life + Elemental Resistances (cap 75%!)\n3. High Evasion Rating (scales massively with Wind Dancer + Afterimage!)",
+          "uniqueName": "Foxshade"
+        },
+        {
+          "minLevel": 55,
+          "maxLevel": 100,
+          "note": "ENDGAME HUMAN RHOA PURE-EVASION CHEST (+55% eHP!)\nBIS Bases: Corsair Coat (Lv 80, +5% MS!) / Falconer's Jacket (Lv 75, +5% MS!) / Exquisite Vest (Lv 61, 0% MS penalty)\n1. 1500-2200+ Pure Evasion (PoB2 proved +55% eHP via Wind Dancer + Afterimage!)\n2. +45-60 Spirit (locks in 120-Spirit Overdrive!) + 120+ Maximum Life\n3. Elemental & Chaos Resistances\nSockets & Alternate Chase:\n* Legacy of Foxshade / Resistance Runes. Alt Boss Chase: The Coming Calamity (sets Boss Ele Res to 0% + 3x Lv 20 Heralds - trades Spirit & +5% MS!)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "CAMPAIGN BOOTS (MOVE SPEED = HUMAN RHOA!)\n1. 20-30% Increased Movement Speed (NON-NEGOTIABLE!)\n2. Maximum Life & Dual Elemental Resistances\n3. Pure Evasion or Evasion/Armour Base"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME HUMAN RHOA BOOTS (MS + DEFLECTION!)\n1. 30-35% Increased Movement Speed\n2. High Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!)\n3. Maximum Life + Elemental/Chaos Resistances\nBIS 1.0 Boots Socket:\n* Farrul's Rune of the Chase (+5% Movement Speed!)"
+        }
+      ],
+      "Flasks & Charms": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "LIFE FLASK\nUpgrade base every act! Roll Instant Recovery on Low Life + Charges Gained/s. Tap before Shockburst in Endgame to proc Crystal Elixir (+50% Ele Atk for 8s)!"
+        },
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "MANA FLASK (MANDATORY!)\nHigh-AS Galvanic Rounds + Shockburst Shards drain mana fast on bosses. Always keep an up-to-date Mana Flask with Charges Gained/s alongside 10R=10G=10B (-30% Skill Cost) & Mana Leech/Clarity II!"
+        },
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "CHARM 1: THAWING CHARM (FREEZE IMMUNE)\n#1 defensive lifesaver from Act 1 to T16 maps - Freeze kills ranged crossbow builds faster than anything else."
+        },
+        {
+          "minLevel": 30,
+          "maxLevel": 100,
+          "note": "CHARM 2: STONE CHARM (STUN IMMUNE)\nPrevents Heavy Stun interruptions while sprint-firing Galvanic Rounds or shotgunning Shockburst Shards."
+        },
+        {
+          "minLevel": 55,
+          "maxLevel": 100,
+          "note": "CHARM 3: AMETHYST CHARM (CHAOS RES) OR GROUNDING CHARM\nChaos Hit protection in Endgame maps (swap to Grounding Charm on Shocked Ground waystones since we dropped Crystallised Immunities for Gem Studded 10R=10G=10B triple-tie!)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "CAMPAIGN GLOVES (AS + DEFLECTION + MANA SUSTAIN!)\nRare Gloves Priority:\n1. Increased Attack Speed (10-16%) + Flat Phys/Lightning/Cold Damage to Attacks\n2. Physical Attack Mana Leech (5-7% — mandatory on High-Phys Xbows; on Pure-Ele Xbows prioritize Life/Res/Deflection + use 10R=10G=10B -30% Skill Cost!)\n3. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP/slot!) + Maximum Life & Resistances\nCo-op Unique Alt: Lochtonial Caress (shares Frenzy Charges with Oops if Mana Leech is on a Ring!).",
+          "uniqueName": "Lochtonial Caress"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME MAX-AS + DEFLECTION GLOVES (BEATS NERFED HOWA!)\n1. T1 Increased Attack Speed (16-20%) + Flat Phys & Lightning to Attacks\n2. Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Resistances\n3. Physical Attack Mana Leech (essential on High-Phys Endgame Crossbows!)\nBIS 1.0 GLOVES-ONLY SOCKET:\n* Idol of Sirrius (+8% Increased Attack Speed - GLOVES ONLY in 1.0! Gives 24-28% total Glove AS!)"
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "CAMPAIGN HELMET\n1. High Maximum Life & Dual Elemental Resistances (cap 75%!)\n2. High Evasion + Dexterity/Strength\nBudget Fix: Goldrim (+25-35% All Ele Res) if resistances lag in Acts 2-4."
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME DEFLECTION HELMET + CHASE \"ALWAYS SURROUNDED\" VARIANT\nRare BIS: Pure Evasion + Gain Deflection Rating equal to #% of Evasion (+9.8% eHP!) + Max Life + Ele/Chaos Res + Accuracy\nBIS 1.0 HELMET-ONLY SOCKETS:\n* Stag Idol (15% chance for Projectiles to Fork!) OR Carved Mischief / Res Runes (Pure Evasion = 0 Armour; skip Armour-to-Life sockets!).\nCHASE ENDGAME UNIQUE: Constricting Command (Viper Cap, -4 Surrounded roll!)\n* Makes you ALWAYS Surrounded even vs solo Pinnacle bosses -> unlocks Thrill of Battle (+20% AS), Tactical Retreat (+10% MS), Frantic Fighter (+100% Atk Dmg) & Deflection!"
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 34,
+          "note": "EARLY CAMPAIGN RING #1\n1. Flat Physical / Lightning Damage to Attacks (HUGE early DPS!)\n2. Maximum Life & Elemental Resistances\n3. Physical Attack Mana Leech or Mana Regen (helps Galvanic Rounds sustain!)"
+        },
+        {
+          "minLevel": 35,
+          "maxLevel": 100,
+          "note": "BIS MAPPING UNIQUE: DEATH RUSH (EMERALD RING)\nGrants ONSLAUGHT on Kill (+20% Skill Speed + 10% Movement Speed permanently in maps!)\n* Built-in 5% Physical Attack Life Leech (ONLY once equipped does optional 3-pt Voracious +15% AS turn on!).\nPure Boss Swap: High flat-damage Breach Ring on zero-add Pinnacle bosses.",
+          "uniqueName": "Death Rush"
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "CAMPAIGN RING #2 (SUSTAIN + RES)\n1. Flat Physical / Lightning / Fire Damage to Attacks\n2. Mana Regeneration + Mana on Kill (Pure-Ele Xbows!) OR Physical Attack Mana Leech (High-Phys Xbows!)\n3. Maximum Life & Missing Elemental Resistances"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME BREACH / AMETHYST RING\n1. T1 Flat Physical + T1 Flat Lightning to Attacks (Attack Catalyst Quality!)\n2. Physical Attack Mana Leech + Maximum Life\n3. Chaos/Elemental Resistances + Dexterity"
+        }
+      ],
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 35,
+          "note": "ACT 1-3 CROSSBOW (#1 DPS SLOT!)\nBest Campaign Bases: Alloy Crossbow (Lv 26, -10-15% Move Penalty!) or Varnished (Lv 16, +1 Bolt, 0.60s reload)\n1. High Flat Physical + Lightning Damage (both Galvanic Rounds & Shockburst convert Phys -> Lightning!)\n2. % Increased Physical Damage & Attack Speed\n3. +1 to +3 Level of all Projectile Skills (raises Galvanic clip size too!)\nSocket Iron Runes early (or Storm Runes on flat-Lightning bases); Crimson Copper upgrades a good Phys/AS line +1 tier!"
+        },
+        {
+          "minLevel": 36,
+          "maxLevel": 64,
+          "note": "ACT 4-6 GALVANIC OVERDRIVE CROSSBOW + WEAPON LOCK\nLOCK THIS CROSSBOW TO SETS I & II:\nRight-click the I/II lock icon so ONE Crossbow drives both Galvanic Rounds (Set I) & Shockburst Shards (Set II)!\nBIS Bases: Alloy Crossbow (-10-15% firing penalty, fast 1.65 APS!) or Bleak Crossbow (Lv 62, +1 Bolt) -> Intricate (Lv 73) / Engraved (Lv 70)\n1. High Flat Phys + % Phys + Flat Lightning (High-Phys unlocks Phys Mana Leech + WS2 Electrocuting Exposure; Pure-Ele relies on 10R=10G=10B -30% Cost + Clarity II!)\n2. Attack Speed (13-22%) + ilvl 55+ suffix \"of Unencumbrance\" (-10-20% Move Penalty while firing!)\n3. Act 4 Isle of Kin: Trade Blank Greater Rune -> socket Greater Rune of Alacrity (8% Skill Speed, WEAPON ONLY!) or Soul Core of Citaqualotl (40% Ele Atk)!"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "ENDGAME GALVANIC OVERDRIVE BIS CROSSBOW (SET I & LOCKED SET II)\n#1 Clear Base: Intricate Crossbow (Lv 73, -10-15% firing Move Penalty, 1.65 APS BIS!)\nAlt Fast +1 Bolt Base: Engraved Crossbow (Lv 70, +1 Bolt, 0.60s fastest reload!)\n1. T1-2 % Physical + Flat Physical + Flat Lightning (High-Phys unlocks true Phys Mana Leech + Electrocuting Exposure + 100% Lightning scaling on BOTH skills!)\n2. 20-27% Attack Speed + suffix \"of Unencumbrance\" (-10-20% firing penalty -> ONLY 9.4-12.6% slowdown = 145-160% walk speed while firing Galvanic Rounds!!)\n3. +4 to +6 Projectile Skill Levels (boosts Galvanic clip size + Shockburst pulse damage — pair with 10R=10G=10B -30% Skill Cost!)\nWEAPON-ONLY Sockets:\n* 2x Greater Rune of Alacrity (8% Skill Speed each) OR Soul Core of Citaqualotl (40% Ele Atk) / Farrul's Rune of the Hunt (50% Atk vs Rare/Unique)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 55,
+          "maxLevel": 100,
+          "note": "WEAPON SET II (OPTIONAL DEDICATED BOSS CROSSBOW)\nDefault: Leave empty & RIGHT-CLICK LOCK Weapon 1 across both sets for 0ms tree swap!\nUltra-Endgame Boss Min-Max Base: Esoteric (Lv 61) / Extravagant Crossbow (Lv 79)\n* Implicit: (15-20)% chance to DOUBLE Projectiles of Merging Skills (works directly on Shockburst Shards!) + max +Projectile Levels & Flat Lightning!"
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Belmund's Bandolier",
+        "slot": "Belt",
+        "note": "#1 Chase Crossbow Belt! +100–150% Crossbow Bolts (17→34–42 Galvanic clip for massive Rapid Clip bursts, 1→2–3 Shockburst!) + 50–75% Reload Speed (+10.2% Boss DPS & +14.7% eHP right at Lv 51)."
+      },
+      {
+        "name": "Death Rush",
+        "slot": "Ring 1",
+        "note": "BIS Mapping Unique Ring! Permanent Onslaught on Kill (+20% Skill Speed + 10% Move Speed) + 5% Physical Attack Life Leech."
+      },
+      {
+        "name": "Foxshade",
+        "slot": "Body Armour",
+        "note": "Top Campaign Leveling Chest (Lv 1–54): +20% Move Speed & +100% Evasion on Full Life."
+      },
+      {
+        "name": "Lochtonial Caress",
+        "slot": "Gloves",
+        "note": "Optional Co-op Gloves (if Mana Leech is on a Ring): shares Frenzy Charges with your party."
+      },
+      {
+        "name": "Constricting Command",
+        "slot": "Helmet",
+        "note": "Ultra-Endgame Viper Cap (-4 Surrounded roll): makes you ALWAYS Surrounded even vs solo Pinnacle bosses (unlocks Thrill of Battle +20% AS & Frantic Fighter +100% Atk Dmg)."
+      },
+      {
+        "name": "The Coming Calamity",
+        "slot": "Body Armour",
+        "note": "Alternate Boss-Melt Chest: sets Boss Ele Res to 0% + 3× Lv 20 Heralds (trades Corsair Coat Spirit & +5% MS)."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala (+30% Charm Charges)",
+    "a3_venom": "Stun Threshold or Mana Regen",
+    "a4_kin": "Trade Blank Greater Rune → Greater Rune of Alacrity (+8% Skill Speed, Weapon Only!)",
+    "a4_tattoos": "Dexterity / Resistances (Tattoos can be respecced anytime)"
+  },
+  "zoneTipOverrides": {
+    "azak bog": "Consume Gemrot Skull (+30 Spirit = 60 total) → turn on Wind Dancer (+ Pin & Surprise Attack 0 Sp) alongside Herald of Thunder.",
+    "blighted crypt": "Consume Gemcrust Skull (+40 Spirit = 100 total). Run Herald + Wind Dancer + Clarity II + Cannibalism I until Lv 58 120-Sp Overdrive.",
+    "freythorn": "Unlocks +30 Spirit → turn on Herald of Thunder (+ Lightning Attunement 0 Sp).",
+    "isle of kin": "Trade Blank Greater Rune → Greater Rune of Alacrity (+8% Skill Speed, Weapon Only).",
+    "mausoleum of the praetor": "Unlocks Crimson Copper Crossbow crafting via Varric's Reforging Bench.",
+    "nexus of nightmare": "Cap 75% Ele Res + 5L Galvanic Rounds / 20%Q Shockburst Shards melt on The Beast.",
+    "ogham farmlands": "Check town vendors at Lv 14 for Galvanic Rounds (Tier 5 Uncut Gem — Main Clear!)",
+    "sandswept marsh": "Loot The Hanging Tree for guaranteed Lesser Jeweller's Orb → 4-link Galvanic Rounds right away!",
+    "traitor's passage": "Run Trial of the Sekhemas at Lv 22–26 for Gemling Legionnaire (Gem Studded) & cut Voltaic Mark + Voltaic Grenade."
+  },
+  "endgame": {
+    "vendorRegex50": "\"ent sp|ack sp|to le|as ma\"",
+    "waystoneOverrides": {
+      "cannot_leech": "brick",
+      "less_evasion_acc": "brick",
+      "temp_chains": "warn"
+    },
+    "readinessTargets": {
+      "minChaosRes": 20,
+      "minWorstMaxHit": 3000,
+      "minMoveSpeed": 20
+    }
+  }
+}

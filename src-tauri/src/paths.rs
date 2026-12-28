@@ -90,6 +90,16 @@ pub fn ledger_path(paths: &AppPaths) -> PathBuf {
     paths.app_data_dir.join("omen_session_ledger.json")
 }
 
+/// Returns `%APPDATA%\Omen\omen_temple_state.json`.
+pub fn temple_state_path(paths: &AppPaths) -> PathBuf {
+    paths.app_data_dir.join("omen_temple_state.json")
+}
+
+/// Returns `%APPDATA%\Omen\craft_stash.json`.
+pub fn craft_stash_path(paths: &AppPaths) -> PathBuf {
+    paths.app_data_dir.join("craft_stash.json")
+}
+
 pub fn build_app_paths(resource_dir: PathBuf) -> AppPaths {
     let config_root = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
     let app_data_dir = config_root.join("Omen");
@@ -385,6 +395,10 @@ mod tests {
         assert_eq!(
             ledger_path(&app_paths),
             root.join("Omen").join("omen_session_ledger.json")
+        );
+        assert_eq!(
+            temple_state_path(&app_paths),
+            root.join("Omen").join("omen_temple_state.json")
         );
 
         let _ = std::fs::remove_dir_all(&root);

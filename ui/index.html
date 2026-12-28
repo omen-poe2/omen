@@ -38,6 +38,7 @@
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="tree" title="Passive Tree &amp; PoB2 Node Power (2)">Passive Tree</button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="skills" title="Interactive G-Menu Skills, Mana/s &amp; Spirit Locks (3)">Skills &amp; Gems<span id="skillsDueBadge" class="tab-due-pip" style="display:none;">0</span></button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="gear" title="Equipment Paperdoll, Inspector &amp; Market Upgrades (4)">Gear &amp; Trade</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="craft" title="PoE 2 Craft Studio — Emulator, Goal Calculator, Simulator &amp; Recombinator (5)">Craft Studio</button>
       </nav>
 
       <div class="top-right">
@@ -60,7 +61,7 @@
           <svg class="ico-inline-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
           <span id="headerUpdateLabel">Update Ready</span>
         </button>
-        <button id="toolsDrawerBtn" class="btn btn-sm tools-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open Utilities, Loot Filter Overrides, Regex, Telemetry &amp; Updater (5 or ,)">
+        <button id="toolsDrawerBtn" class="btn btn-sm tools-btn" type="button" aria-haspopup="dialog" aria-expanded="false" title="Open Utilities, Loot Filter Overrides, Regex, Telemetry &amp; Updater (,)">
           <svg class="ico-inline-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span>Tools</span>
           <span id="toolsUpdateDot" class="update-dot" style="display:none;" title="PoB2 or Trade 2 data update available"></span>
@@ -462,6 +463,13 @@
           </div>
         </div>
       </section>
+
+      <!-- TAB 5: OMEN CRAFT STUDIO — MERGED POE 2 1.0.1.1 WORKBENCH, CALCULATOR, SIMULATOR & RECOMBINATOR -->
+      <section id="tab-craft" class="tab-view" role="tabpanel">
+        <div class="scroll-view">
+          <div id="craftStudioRoot" class="cs-stage"></div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -626,11 +634,12 @@
     <div class="drawer-hdr">
       <div>
         <div class="card-title" style="font-size:14px;">Companion Tools</div>
-        <div class="dim" style="font-size:11px;">Utilities, Loot Filter Overrides, Regex &amp; Diagnostics</div>
+        <div class="dim" style="font-size:11px;">Utilities, Vaal Temple Solver, Loot Filter Overrides &amp; Diagnostics</div>
       </div>
       <div class="hdr-actions">
         <div class="seg-group" id="toolsDrawerTabs" role="tablist">
           <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-tools-tab="utilities">Utilities</button>
+          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="temple">Vaal Temple</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="diag">Diagnostics &amp; Updates</button>
         </div>
         <button id="closeToolsDrawerBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Tools Drawer">×</button>
@@ -721,7 +730,12 @@
         </div>
       </div>
 
-      <!-- DRAWER TAB 2: DIAGNOSTICS & UPDATES -->
+      <!-- DRAWER TAB 2: VAAL TEMPLE SOLVER -->
+      <div id="toolsTabTemple" class="drawer-tab-pane" style="display:none;">
+        <div id="templeSolverRoot"></div>
+      </div>
+
+      <!-- DRAWER TAB 3: DIAGNOSTICS & UPDATES -->
       <div id="toolsTabDiag" class="drawer-tab-pane" style="display:none;">
         <!-- Signed Omen Desktop App Auto-Updater (GitHub Releases + Ed25519) -->
         <div id="appUpdaterCard" class="card updater-card"></div>
@@ -907,6 +921,7 @@
   <script src="./assets/modules/tools_economy.js" defer></script>
   <script src="./assets/modules/tools_roi.js" defer></script>
   <script src="./assets/modules/tools_macros.js" defer></script>
+  <script src="./assets/modules/tools_temple.js" defer></script>
   <script src="./assets/modules/stage_switcher.js" defer></script>
   <script src="./assets/modules/onboarding_wizard.js" defer></script>
   <script src="./assets/modules/starter_browser.js" defer></script>
@@ -916,6 +931,8 @@
   <script src="./assets/modules/tab_skills.js" defer></script>
   <script src="./assets/modules/compare_shared.js" defer></script>
   <script src="./assets/modules/tab_gear.js" defer></script>
+  <script src="./assets/modules/craft_studio_sim.js" defer></script>
+  <script src="./assets/modules/craft_studio.js" defer></script>
   <script src="./assets/app.js" defer></script>
 </body>
 </html>

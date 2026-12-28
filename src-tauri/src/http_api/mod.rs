@@ -1,7 +1,9 @@
 mod calc;
+mod craft;
 mod gear_skills;
 mod imports;
 mod state_hud;
+mod temple;
 #[cfg(test)]
 mod tests;
 mod tools;
@@ -107,11 +109,28 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/calc/craft-analysis", post(calc::api_calc_craft_analysis))
         .route("/api/calc/craft-preview", post(calc::api_calc_craft_preview))
         .route("/api/calc/buy-vs-craft", post(calc::api_calc_buy_vs_craft))
+        .route("/api/craft/catalog", get(craft::api_craft_catalog))
+        .route("/api/craft/pool", post(craft::api_craft_pool))
+        .route("/api/craft/parse", post(craft::api_craft_parse))
+        .route("/api/craft/emulate", post(craft::api_craft_emulate))
+        .route("/api/craft/unveil", post(craft::api_craft_unveil))
+        .route("/api/craft/edit", post(craft::api_craft_edit))
+        .route("/api/craft/eval", post(craft::api_craft_eval))
+        .route("/api/craft/calculate", post(craft::api_craft_calculate))
+        .route("/api/craft/auto-target", post(craft::api_craft_auto_target))
+        .route("/api/craft/simulate", post(craft::api_craft_simulate))
+        .route("/api/craft/recombine", post(craft::api_craft_recombine))
+        .route(
+            "/api/craft/stash",
+            get(craft::api_craft_stash_get).post(craft::api_craft_stash_save),
+        )
+        .route("/api/craft/stash/:id", delete(craft::api_craft_stash_delete))
         .route("/api/calc/trade-url", post(trade::api_calc_trade_url))
         .route("/api/trade2/price-check-query", post(trade::api_calc_trade_url))
         .route("/api/calc/trade-listings", post(trade::api_calc_trade_listings))
         .route("/api/trade2/live-price-check", post(trade::api_calc_trade_listings))
         .route("/api/calc/market-upgrades", post(trade::api_calc_market_upgrades))
+        .route("/api/calc/build-diagnosis", get(trade::api_calc_build_diagnosis))
         .route("/api/calc/slot-weights", get(trade::api_calc_slot_weights))
         .route("/api/calc/advisor/slots", get(trade::api_calc_advisor_slots))
         .route("/api/calc/advisor/uniques", get(calc::api_calc_advisor_uniques))
@@ -142,6 +161,12 @@ pub fn build_router(rt: SharedRuntime) -> Router {
         .route("/api/leagues", get(trade::api_leagues_get))
         .route("/api/price", get(trade::api_price))
         .route("/api/economy/rates", get(trade::api_economy_rates))
+        .route("/api/temple/economy", get(temple::api_temple_economy))
+        .route(
+            "/api/temple/state",
+            get(temple::api_temple_state_get).post(temple::api_temple_state_post),
+        )
+        .route("/api/temple/lookup-unique", get(temple::api_temple_lookup_unique))
         .route("/api/roi/session", get(tools::api_roi_session))
         .route("/api/roi/log-drop", post(tools::api_roi_log_drop))
         .route("/api/roi/drop/:id", delete(tools::api_roi_delete_drop))

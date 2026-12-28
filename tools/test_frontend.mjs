@@ -784,6 +784,486 @@ describe("tree_graph.js", () => {
     });
     assert.equal(unascWarrior, "Titan", "unascended Warrior must open Warrior ascendancy, not stale Gemling guide");
   });
+
+  it("v8.7.0 Lee Lv 86 Lich diff: 99 matched, 9 refunds, 1 main next (55420), 6 asc matched, 2 asc left (62797/23352), & Crystalline Phylactery jewel socket", () => {
+    const nodes = [
+      { key: "54447", kind: "classStart", classesStart: ["Witch", "Sorceress"], name: "Witch" },
+    ];
+    const edges = [];
+    const matchedMain = [];
+    for (let i = 1; i <= 99; i++) {
+      const k = `M${i}`;
+      matchedMain.push(k);
+      nodes.push({ key: k, kind: i % 10 === 0 ? "notable" : "small", name: `Main ${i}`, build: { isAsc: false, order: i, weaponSet: 0 } });
+      edges.push({ a: i === 1 ? "54447" : `M${i - 1}`, b: k });
+    }
+    // 1 remaining main node: 55420 attached to M99
+    nodes.push({ key: "55420", kind: "notable", name: "Lich Main Target", build: { isAsc: false, order: 100, weaponSet: 0 } });
+    edges.push({ a: "M99", b: "55420" });
+    // 9 off-guide/off-target main nodes to refund
+    const refundMain = [];
+    for (let i = 1; i <= 9; i++) {
+      const k = `R${i}`;
+      refundMain.push(k);
+      nodes.push({ key: k, kind: "small", name: `Off-Path ${i}` });
+      edges.push({ a: i === 1 ? "M5" : `R${i - 1}`, b: k });
+    }
+    // Lich Ascendancy (6 matched + 2 left: 62797 -> 23352) + 17788 Crystalline Phylactery (containJewelSocket)
+    nodes.push(
+      { key: "LICH_S", kind: "ascStart", asc: "Witch3", name: "Lich" },
+      { key: "33141", kind: "small", asc: "Witch3", name: "Max Life 1", build: { isAsc: true, order: 1, weaponSet: 0 } },
+      { key: "33570", kind: "notable", asc: "Witch3", name: "Soulless Form", build: { isAsc: true, order: 2, weaponSet: 0 } },
+      { key: "36696", kind: "small", asc: "Witch3", name: "Max Life 2", build: { isAsc: true, order: 3, weaponSet: 0 } },
+      { key: "28431", kind: "notable", asc: "Witch3", name: "Eternal Life", build: { isAsc: true, order: 4, weaponSet: 0 } },
+      { key: "39241", kind: "small", asc: "Witch3", name: "Max ES 1", build: { isAsc: true, order: 5, weaponSet: 0 } },
+      { key: "58932", kind: "notable", asc: "Witch3", name: "Eldritch Empowerment", build: { isAsc: true, order: 6, weaponSet: 0 } },
+      { key: "62797", kind: "small", asc: "Witch3", name: "Curse AoE 1", build: { isAsc: true, order: 7, weaponSet: 0 } },
+      { key: "23352", kind: "notable", asc: "Witch3", name: "Rupture the Soul", build: { isAsc: true, order: 8, weaponSet: 0 } },
+      { key: "17788", kind: "notable", asc: "Witch3", name: "Crystalline Phylactery", containJewelSocket: true }
+    );
+    edges.push(
+      { a: "LICH_S", b: "33141" },
+      { a: "33141", b: "33570" },
+      { a: "33570", b: "36696" },
+      { a: "36696", b: "28431" },
+      { a: "LICH_S", b: "39241" },
+      { a: "39241", b: "58932" },
+      { a: "LICH_S", b: "62797" },
+      { a: "62797", b: "23352" },
+      { a: "LICH_S", b: "17788" }
+    );
+
+    const idx = tg.buildTreeAtlasIndex({
+      classes: [{ name: "Witch", ascendancies: [{ name: "Lich", internalId: "Witch3" }] }],
+      nodes,
+      edges,
+    });
+
+    const leePob = new Set([
+      "54447", ...matchedMain, ...refundMain,
+      "LICH_S", "33141", "33570", "36696", "28431", "39241", "58932",
+    ]);
+
+    const mainDiff = tg.computeGuidePackDiff({
+      forMode: "main",
+      activeNodes: idx.mainNodes,
+      otherNodes: idx.ascNodesByName["Lich"],
+      allStartKeys: idx.allStartKeys,
+      pobNodes: leePob,
+      adj: idx.mainAdj,
+      activeStartKeys: ["54447"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(mainDiff.matched.length, 99);
+    assert.equal(mainDiff.refunds.length, 9);
+    assert.deepEqual(mainDiff.remaining, ["55420"]);
+    assert.equal(mainDiff.guided.guidedNextKey, "55420");
+    assert.equal(mainDiff.otherRefundCount, 0);
+
+    const ascDiff = tg.computeGuidePackDiff({
+      forMode: "asc",
+      activeNodes: idx.ascNodesByName["Lich"],
+      otherNodes: idx.mainNodes,
+      allStartKeys: idx.allStartKeys,
+      pobNodes: leePob,
+      adj: idx.ascAdjByName["Lich"],
+      activeStartKeys: ["LICH_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(ascDiff.matched.length, 6);
+    assert.equal(ascDiff.refunds.length, 0);
+    assert.deepEqual(ascDiff.remaining, ["62797", "23352"]);
+    assert.equal(ascDiff.guided.guidedNextKey, "62797");
+
+    // BUG-10: Crystalline Phylactery (17788) with containJewelSocket is prioritized as a Target Jewel goal
+    const jewelGuided = tg.computeGuidedNextPath({
+      mode: "asc",
+      ownedSet: new Set(["LICH_S"]),
+      remainingSet: new Set(["62797", "17788"]),
+      activeStartKeys: ["LICH_S"],
+      adj: idx.ascAdjByName["Lich"],
+      nodeByKey: idx.nodeByKey,
+      targetJewelsMap: { "17788": { title: "Target Sapphire" } },
+    });
+    assert.equal(jewelGuided.guidedNextKey, "17788");
+  });
+
+  it("v8.7.0 Kyle Duelist Master at Arms free/choice/WS-mastery asc nodes (1718, 13437) NOT marked as Refund and excluded from 8/8 count", () => {
+    const paidKeys = ["MA1", "MA2", "MA3", "MA4", "MA5", "MA6", "MA7", "MA8"];
+    const nodes = [
+      { key: "S_DUEL", kind: "classStart", classesStart: ["Duelist"], name: "Duelist" },
+      { key: "MA_S", kind: "ascStart", asc: "Duelist1", name: "Master at Arms" },
+      ...paidKeys.map((k, i) => ({
+        key: k,
+        kind: i % 2 === 1 ? "notable" : "small",
+        asc: "Duelist1",
+        name: `MaA Paid ${i + 1}`,
+        build: { isAsc: true, order: i + 1, weaponSet: 0 },
+      })),
+      { key: "1718", kind: "notable", asc: "Duelist1", name: "Vaal Artefacts", isMultipleChoiceOption: true },
+      { key: "13437", kind: "notable", asc: "Duelist1", name: "Conviction", isFreeAllocate: true, isOnlyWeaponSet: true },
+    ];
+    const edges = [
+      { a: "MA_S", b: "MA1" },
+      { a: "MA1", b: "MA2" },
+      { a: "MA2", b: "MA3" },
+      { a: "MA3", b: "MA4" },
+      { a: "MA4", b: "MA5" },
+      { a: "MA5", b: "MA6" },
+      { a: "MA6", b: "MA7" },
+      { a: "MA7", b: "MA8" },
+      { a: "MA2", b: "1718" },
+      { a: "MA_S", b: "13437" },
+    ];
+    const idx = tg.buildTreeAtlasIndex({
+      classes: [{ name: "Duelist", ascendancies: [{ name: "Master at Arms", internalId: "Duelist1" }] }],
+      nodes,
+      edges,
+    });
+    const kylePob = new Set(["S_DUEL", "MA_S", ...paidKeys, "1718", "13437"]);
+    const bundleSpecNodes = new Set(["S_DUEL", "MA_S", ...paidKeys, "1718", "13437"]);
+
+    // Guide Pack Diff: 8/8 matched, 0 refunds (neither 1718 nor 13437 flagged!)
+    const gDiff = tg.computeGuidePackDiff({
+      forMode: "asc",
+      activeNodes: idx.ascNodesByName["Master at Arms"],
+      otherNodes: idx.mainNodes,
+      allStartKeys: idx.allStartKeys,
+      bundleSpecNodes,
+      pobNodes: kylePob,
+      adj: idx.ascAdjByName["Master at Arms"],
+      activeStartKeys: ["MA_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(gDiff.matched.length, 8);
+    assert.equal(gDiff.totalTarget, 8);
+    assert.equal(gDiff.refunds.length, 0);
+    assert.equal(gDiff.refunds.includes("1718"), false);
+    assert.equal(gDiff.refunds.includes("13437"), false);
+
+    // Universal Target Diff: 8/8 paid matched, 2 freeMatchedCount, 0 refunds
+    const tDiff = tg.computeUniversalTargetDiff({
+      forMode: "asc",
+      curAlloc: kylePob,
+      targetSet: bundleSpecNodes,
+      allStartKeys: idx.allStartKeys,
+      activeNodes: idx.ascNodesByName["Master at Arms"],
+      adj: idx.ascAdjByName["Master at Arms"],
+      activeStartKeys: ["MA_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(tDiff.matched.length, 8);
+    assert.equal(tDiff.remaining.length, 0);
+    assert.equal(tDiff.refunds.length, 0);
+    assert.equal(tDiff.freeMatchedCount, 2);
+  });
+
+  it("v8.7.0 Blood Mage 8415 (Sanguimancy) mandatory free asc node is NEVER marked as Refund", () => {
+    const idx = tg.buildTreeAtlasIndex({
+      classes: [{ name: "Witch", ascendancies: [{ name: "Blood Mage", internalId: "Witch2" }] }],
+      nodes: [
+        { key: "54447", kind: "classStart", classesStart: ["Witch"], name: "Witch" },
+        { key: "BM_S", kind: "ascStart", asc: "Witch2", name: "Blood Mage" },
+        { key: "8415", kind: "notable", asc: "Witch2", name: "Sanguimancy", isFreeAllocate: true, isOnlyWeaponSet: false },
+        { key: "BM1", kind: "small", asc: "Witch2", name: "Life 1", build: { isAsc: true, order: 1, weaponSet: 0 } },
+        { key: "BM2", kind: "notable", asc: "Witch2", name: "Vitality Siphon", build: { isAsc: true, order: 2, weaponSet: 0 } },
+      ],
+      edges: [
+        { a: "BM_S", b: "8415" },
+        { a: "8415", b: "BM1" },
+        { a: "BM1", b: "BM2" },
+      ],
+    });
+    const bmPob = new Set(["54447", "BM_S", "8415", "BM1", "BM2"]);
+
+    // Guide diff where 8415 is NOT listed in guide pack's build nodes
+    const gDiff = tg.computeGuidePackDiff({
+      forMode: "asc",
+      activeNodes: idx.ascNodesByName["Blood Mage"],
+      otherNodes: idx.mainNodes,
+      allStartKeys: idx.allStartKeys,
+      pobNodes: bmPob,
+      adj: idx.ascAdjByName["Blood Mage"],
+      activeStartKeys: ["BM_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(gDiff.refunds.includes("8415"), false);
+    assert.equal(gDiff.refunds.length, 0);
+    assert.equal(gDiff.matched.length, 2);
+
+    // Universal Target diff where target omits mandatory free 8415
+    const tDiff = tg.computeUniversalTargetDiff({
+      forMode: "asc",
+      curAlloc: bmPob,
+      targetSet: new Set(["54447", "BM_S", "BM1", "BM2"]),
+      allStartKeys: idx.allStartKeys,
+      activeNodes: idx.ascNodesByName["Blood Mage"],
+      adj: idx.ascAdjByName["Blood Mage"],
+      activeStartKeys: ["BM_S"],
+      nodeByKey: idx.nodeByKey,
+    });
+    assert.equal(tDiff.refunds.includes("8415"), false);
+    assert.equal(tDiff.refunds.length, 0);
+    assert.equal(tDiff.matched.length, 2);
+  });
+
+  it("v8.7.0 Oracle unlockAsc (Unseen Path) nodes are skipped by BFS for non-Oracle classes and allowed for Oracle", () => {
+    const idx = tg.buildTreeAtlasIndex({
+      classes: [
+        { name: "Witch", ascendancies: [{ name: "Lich", internalId: "Witch3" }] },
+        { name: "Druid", ascendancies: [{ name: "Oracle", internalId: "Druid1" }] },
+      ],
+      nodes: [
+        { key: "S_WITCH", kind: "classStart", classesStart: ["Witch"], name: "Witch" },
+        { key: "S_DRUID", kind: "classStart", classesStart: ["Druid"], name: "Druid" },
+        { key: "P1", kind: "small", name: "Legal 1" },
+        { key: "P2", kind: "small", name: "Legal 2" },
+        { key: "U_ORACLE", kind: "small", name: "Unseen Shortcut", unlockAsc: "Oracle", unlockNodes: ["5571"] },
+        { key: "GOAL", kind: "notable", name: "Target Notable" },
+      ],
+      edges: [
+        { a: "S_WITCH", b: "P1" },
+        { a: "P1", b: "P2" },
+        { a: "P2", b: "GOAL" },
+        { a: "S_WITCH", b: "U_ORACLE" },
+        { a: "U_ORACLE", b: "GOAL" },
+      ],
+    });
+
+    // Non-Oracle (Lich): MUST skip U_ORACLE and route P1 -> P2 -> GOAL
+    const lichPath = tg.computeUniversalShortestPath(idx.nodeByKey["GOAL"], new Set(), {
+      adj: idx.mainAdj,
+      nodeByKey: idx.nodeByKey,
+      startKeys: ["S_WITCH"],
+      activeAscNames: ["Lich"],
+      ascAliasToName: idx.ascAliasToName,
+    });
+    assert.deepEqual(lichPath.map((n) => n.key), ["P1", "P2", "GOAL"]);
+    assert.equal(lichPath.some((n) => n.key === "U_ORACLE"), false);
+
+    const lichGuided = tg.computeGuidedNextPath({
+      mode: "main",
+      ownedSet: new Set(["S_WITCH"]),
+      remainingSet: new Set(["P1", "P2", "GOAL"]),
+      activeStartKeys: ["S_WITCH"],
+      adj: idx.mainAdj,
+      nodeByKey: idx.nodeByKey,
+      activeAscNames: ["Lich"],
+      ascAliasToName: idx.ascAliasToName,
+    });
+    assert.equal(lichGuided.guidedNextKey, "P1");
+    assert.equal(lichGuided.guidedTrailKeys.includes("U_ORACLE"), false);
+
+    // Oracle class: U_ORACLE IS unlocked and allowed as 2-hop shortcut
+    const oraclePath = tg.computeUniversalShortestPath(idx.nodeByKey["GOAL"], new Set(), {
+      adj: idx.mainAdj,
+      nodeByKey: idx.nodeByKey,
+      startKeys: ["S_WITCH"],
+      activeAscNames: ["Oracle"],
+      ascAliasToName: idx.ascAliasToName,
+    });
+    assert.deepEqual(oraclePath.map((n) => n.key), ["U_ORACLE", "GOAL"]);
+  });
+
+  it("v8.7.0 Pathfinder 12795 (Path of the Sorceress -> 54447) and 57253 (Path of the Warrior -> 47175) extra starts preserved on prune & BFS", () => {
+    const idx = tg.buildTreeAtlasIndex({
+      classes: [
+        { name: "Ranger", ascendancies: [{ name: "Pathfinder", internalId: "Ranger3" }] },
+        { name: "Witch", ascendancies: [{ name: "Lich", internalId: "Witch3" }] },
+        { name: "Warrior", ascendancies: [{ name: "Titan", internalId: "Warrior1" }] },
+      ],
+      nodes: [
+        { key: "S_RANGER", kind: "classStart", classesStart: ["Ranger"], name: "Ranger" },
+        { key: "54447", kind: "classStart", classesStart: ["Witch", "Sorceress"], name: "Sorceress/Witch" },
+        { key: "47175", kind: "classStart", classesStart: ["Warrior"], name: "Warrior" },
+        { key: "R1", kind: "small", name: "Ranger Step" },
+        { key: "SORC_N1", kind: "small", name: "Sorc Bridge 1" },
+        { key: "SORC_N2", kind: "notable", name: "Sorc Notable" },
+        { key: "WAR_N1", kind: "small", name: "Warrior Bridge 1" },
+        { key: "WAR_N2", kind: "notable", name: "Warrior Notable" },
+      ],
+      edges: [
+        { a: "S_RANGER", b: "R1" },
+        { a: "54447", b: "SORC_N1" },
+        { a: "SORC_N1", b: "SORC_N2" },
+        { a: "47175", b: "WAR_N1" },
+        { a: "WAR_N1", b: "WAR_N2" },
+      ],
+    });
+
+    // 1. Pathfinder with 12795 (Path of the Sorceress) seeds 54447
+    const probeSorc = new Set(["R1", "12795", "SORC_N1"]);
+    const startsSorc = tg.getActiveModeStartKeys({
+      forMode: "main",
+      activeNodes: idx.mainNodes,
+      mainNodes: idx.mainNodes,
+      mainAdj: idx.mainAdj,
+      ascList: idx.ascList,
+      rawClass: "Ranger",
+      probeSet: probeSorc,
+    });
+    assert.ok(startsSorc.includes("S_RANGER"));
+    assert.ok(startsSorc.includes("54447"));
+    assert.equal(startsSorc.includes("47175"), false);
+
+    // Prune preserves SORC_N1 (attached to 54447) and drops disconnected WAR_N1
+    const allocSorc = new Set(["R1", "SORC_N1", "WAR_N1"]);
+    const prunedSorc = tg.pruneDisconnectedUniversal(allocSorc, {
+      adj: idx.mainAdj,
+      activeNodes: idx.mainNodes,
+      startKeys: startsSorc,
+    });
+    assert.equal(prunedSorc, 1);
+    assert.ok(allocSorc.has("R1"));
+    assert.ok(allocSorc.has("SORC_N1"));
+    assert.equal(allocSorc.has("WAR_N1"), false);
+
+    // BFS reaches SORC_N2 cleanly from 54447
+    const bfsSorc = tg.computeUniversalShortestPath(idx.nodeByKey["SORC_N2"], new Set(["R1"]), {
+      adj: idx.mainAdj,
+      nodeByKey: idx.nodeByKey,
+      startKeys: startsSorc,
+    });
+    assert.deepEqual(bfsSorc.map((n) => n.key), ["SORC_N1", "SORC_N2"]);
+
+    // 2. Pathfinder with 57253 (Path of the Warrior) seeds 47175
+    const probeWar = new Set(["R1", "57253", "WAR_N1"]);
+    const startsWar = tg.getActiveModeStartKeys({
+      forMode: "main",
+      activeNodes: idx.mainNodes,
+      mainNodes: idx.mainNodes,
+      mainAdj: idx.mainAdj,
+      ascList: idx.ascList,
+      rawClass: "Ranger",
+      probeSet: probeWar,
+    });
+    assert.ok(startsWar.includes("S_RANGER"));
+    assert.ok(startsWar.includes("47175"));
+    assert.equal(startsWar.includes("54447"), false);
+
+    const allocWar = new Set(["R1", "WAR_N1", "SORC_N1"]);
+    const prunedWar = tg.pruneDisconnectedUniversal(allocWar, {
+      adj: idx.mainAdj,
+      activeNodes: idx.mainNodes,
+      startKeys: startsWar,
+    });
+    assert.equal(prunedWar, 1);
+    assert.ok(allocWar.has("WAR_N1"));
+    assert.equal(allocWar.has("SORC_N1"), false);
+
+    const bfsWar = tg.computeUniversalShortestPath(idx.nodeByKey["WAR_N2"], new Set(["R1"]), {
+      adj: idx.mainAdj,
+      nodeByKey: idx.nodeByKey,
+      startKeys: startsWar,
+    });
+    assert.deepEqual(bfsWar.map((n) => n.key), ["WAR_N1", "WAR_N2"]);
+  });
+
+  it("v8.7.0 resolvePrimaryAttrForClass covers Spirit Walker, Infiltrator, Martial Artist, Knight, Master at Arms and WS checks scan ascNodes", () => {
+    assert.equal(tg.resolvePrimaryAttrForClass("", "Spirit Walker"), "Dexterity");
+    assert.equal(tg.resolvePrimaryAttrForClass("", "Infiltrator"), "Dexterity");
+    assert.equal(tg.resolvePrimaryAttrForClass("", "Martial Artist"), "Dexterity");
+    assert.equal(tg.resolvePrimaryAttrForClass("", "Knight"), "Strength");
+    assert.equal(tg.resolvePrimaryAttrForClass("", "Master at Arms"), "Strength");
+
+    // hasAnyWeaponSetPassives & hasWeaponSet3Passives scan ascNodes
+    assert.equal(
+      tg.hasAnyWeaponSetPassives({
+        hasActiveTreeGuide: true,
+        mainNodes: [{ key: "1", build: { weaponSet: 0 } }],
+        ascNodes: [{ key: "13437", build: { isAsc: true, weaponSet: 1 } }],
+      }),
+      true
+    );
+    assert.equal(
+      tg.hasAnyWeaponSetPassives({
+        hasActiveTreeGuide: true,
+        mainNodes: [{ key: "1", build: { weaponSet: 0 } }],
+        ascNodes: [{ key: "13437", build: { isAsc: true, weaponSet: 0 } }],
+      }),
+      false
+    );
+    assert.equal(
+      tg.hasWeaponSet3Passives({
+        hasActiveTreeGuide: true,
+        mainNodes: [{ key: "1", build: { weaponSet: 0 } }],
+        ascNodes: [{ key: "49122", build: { isAsc: true, weaponSet: 3 } }],
+      }),
+      true
+    );
+  });
+});
+
+// ============================================================================
+// 2b. v8.7.0 Item Shopper Bug Fixes & Frontend Module Syntax / Zero-Emoji Gate
+// ============================================================================
+describe("v8.7.0 tab_gear.js Shopper fixes & UI invariants", () => {
+  it("excludes unpriced items under explicit budget cap (Bug 8) and checks strict Spirit in Quick Shop chips (Bug 10)", () => {
+    const gearSrc = fs.readFileSync(path.join(MODULES_DIR, "tab_gear.js"), "utf8");
+    new vm.Script(gearSrc, { filename: "tab_gear.js" });
+
+    // Extract matchesAdvisorBudget + getAdvisorBudgetCapEx
+    const budgetCode = [
+      "let advisorMaxBudgetKey = 'all';",
+      "const ctx = { liveDivinePrice: 300 };",
+      extractBraceFunction(gearSrc, "getAdvisorBudgetCapEx"),
+      extractBraceFunction(gearSrc, "matchesAdvisorBudget"),
+      "this.setCap = (k) => { advisorMaxBudgetKey = k; };",
+      "this.matchesAdvisorBudget = matchesAdvisorBudget;",
+    ].join("\n");
+    const bBox = {};
+    vm.runInNewContext(budgetCode, bBox, { filename: "tab_gear_budget_extract.js" });
+
+    bBox.setCap("all");
+    assert.equal(bBox.matchesAdvisorBudget(null), true);
+    assert.equal(bBox.matchesAdvisorBudget(5000), true);
+
+    bBox.setCap("50ex");
+    assert.equal(bBox.matchesAdvisorBudget(null), false, "unpriced unique must be excluded under explicit <=50ex cap");
+    assert.equal(bBox.matchesAdvisorBudget(undefined), false);
+    assert.equal(bBox.matchesAdvisorBudget(0), false);
+    assert.equal(bBox.matchesAdvisorBudget(35), true);
+    assert.equal(bBox.matchesAdvisorBudget(65), false);
+
+    // Extract computeLiveShopperChips and verify spiritUnreservedStrict precedence
+    const chipCode = [
+      "let marketScanBudget = '15ex';",
+      "let marketScanSlot = 'Body Armour';",
+      "let pobSlotAdvisor = null;",
+      "const ctx = { pobSheet: { metrics: { fireRes: 75, coldRes: 75, lightRes: 75, chaosRes: 40, moveSpeedPct: 30, spiritUnreserved: 40, spiritUnreservedStrict: -19, manaSustainNet: 20 } }, getManaSustainInfo: () => ({ net: 20 }), detectVendorArchetype: () => 'caster' };",
+      extractBraceFunction(gearSrc, "computeLiveShopperChips"),
+      "this.computeLiveShopperChips = computeLiveShopperChips;",
+      "this.ctx = ctx;",
+    ].join("\n");
+    const cBox = {};
+    vm.runInNewContext(chipCode, cBox, { filename: "tab_gear_chips_extract.js" });
+
+    const chipsStrictNeg = cBox.computeLiveShopperChips();
+    assert.ok(chipsStrictNeg.some((c) => /\+Spirit/i.test(c.label)), "negative spiritUnreservedStrict must trigger +Spirit chip even when legacy spiritUnreserved is +40");
+
+    cBox.ctx.pobSheet.metrics.spiritUnreservedStrict = 35;
+    const chipsStrictOk = cBox.computeLiveShopperChips();
+    assert.equal(chipsStrictOk.some((c) => /\+Spirit/i.test(c.label)), false, "healthy spiritUnreservedStrict (+35) must not show +Spirit chip");
+  });
+
+  it("validates syntax and zero Unicode emojis across all v8.7.0 edited frontend assets", () => {
+    const jsRelPaths = [
+      path.join("ui", "assets", "icons.js"),
+      path.join("ui", "assets", "astrolabe_canvas.js"),
+      path.join("ui", "assets", "app.js"),
+      path.join("ui", "assets", "modules", "tree_graph.js"),
+      path.join("ui", "assets", "modules", "tab_tree.js"),
+      path.join("ui", "assets", "modules", "tab_gear.js"),
+    ];
+    for (const rel of jsRelPaths) {
+      const full = path.join(REPO_ROOT, rel);
+      const src = fs.readFileSync(full, "utf8");
+      new vm.Script(src, { filename: rel });
+      assert.equal(EMOJI_RE.test(src), false, `Zero Unicode emojis allowed in ${rel}`);
+    }
+    const cssSrc = fs.readFileSync(path.join(REPO_ROOT, "ui", "assets", "app.css"), "utf8");
+    assert.equal(EMOJI_RE.test(cssSrc), false, "Zero Unicode emojis allowed in ui/assets/app.css");
+  });
 });
 
 // ============================================================================
@@ -1127,5 +1607,100 @@ describe("tab_skills.js Spirit math & tools_waystone.js helpers", () => {
     assert.equal(mod.getProfile().budget, 50);
     assert.ok(mod.getVendorRegexPart1().length <= 50);
     assert.equal(EMOJI_RE.test(mockRoot.innerHTML), false, "waystone builder HTML must contain zero emojis");
+  });
+});
+
+describe("craft_studio.js & craft_studio_sim.js (Tab 5 Craft Studio)", () => {
+  it("boots Craft Studio Workbench, renders 9 method categories, Omens, Calculator & zero emojis", async () => {
+    const mockRoot = { innerHTML: "", querySelectorAll: () => [], querySelector: () => null };
+    const doc = {
+      getElementById: (id) => (id === "craftStudioRoot" ? mockRoot : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const { window: w1 } = loadBrowserModule("craft_studio_sim.js", { document: doc });
+    const { window: w2 } = loadBrowserModule("craft_studio.js", {
+      document: doc,
+      window: { OmenModules: w1.OmenModules },
+    });
+    assert.equal(typeof w2.OmenModules.createCraftStudio, "function");
+    assert.equal(typeof w1.OmenModules.createCraftStudioSim, "function");
+
+    const mockCatalog = {
+      ok: true,
+      gamePatch: "1.0.1.1",
+      weightSource: "poe2db-empirical-v2",
+      weightCount: 1136,
+      overrideCount: 106,
+      divineEx: 150,
+      pricesEx: { "exalted orb": 1, "orb of transmutation": 0.05 },
+      bases: [{ name: "Desolate Crossbow", itemType: "Crossbow", group: "Two-Handed Weapon", reqLevel: 72, socketLimit: 2, implicit: "" }],
+      essences: [],
+      methods: [
+        { id: "transmute", name: "Orb of Transmutation", category: "Currencies", shortDesc: "Normal -> Magic", currencyName: "Orb of Transmutation", compatibleOmens: [] },
+        { id: "exalt", name: "Exalted Orb", category: "Currencies", shortDesc: "Add 1 Rare mod", currencyName: "Exalted Orb", compatibleOmens: ["Omen of Sinistral Exaltation"] }
+      ],
+      omens: [
+        { name: "Omen of Sinistral Exaltation", group: "Exalt", shortDesc: "Prefix only", appliesTo: ["exalt"], isSaga: false },
+        { name: "Aldur's Saga", group: "Saga", shortDesc: "Lucky tier", appliesTo: ["transmute"], isSaga: true }
+      ]
+    };
+    const mockPool = {
+      ok: true,
+      base: mockCatalog.bases[0],
+      pool: {
+        ok: true, baseName: "Desolate Crossbow", itemType: "Crossbow", itemLevel: 82,
+        maxPrefixes: 3, maxSuffixes: 3, socketLimit: 2, preservedBone: "Preserved Jawbone",
+        weightMode: "weighted", weightSource: "poe2db-empirical-v2", totalPrefixWeight: 1000, totalSuffixWeight: 1000,
+        pobScored: true,
+        groups: [{
+          group: "LocalPhysicalDamagePercent", kind: "Prefix", pool: "normal", label: "Phys %",
+          topModId: "LocalIncreasedPhysicalDamagePercent8", topText: "(155-169)% increased Physical Damage",
+          topLevel: 82, totalBaseTiers: 8, eligibleTierCount: 8, groupWeight: 3200, oddsPct: 12.5,
+          maxDeltaDpsPct: 38.4, maxDeltaEhpPct: 0, maxDeltaScore: 38.4, modTags: ["physical", "damage", "attack"],
+          tiers: [{ modId: "LocalIncreasedPhysicalDamagePercent8", affix: "Merciless", text: "(155-169)% increased Physical Damage", lines: ["(155-169)% increased Physical Damage"], ranges: [{ lo: 155, hi: 169 }], level: 82, tierRank: 1, totalTiers: 8, weight: 25, oddsPct: 0.4, deltaDpsPct: 38.4, deltaEhpPct: 0, deltaScore: 38.4, modTags: ["physical"] }]
+        }],
+        essences: [], augments: []
+      },
+      freshItem: {
+        name: "Desolate Crossbow", baseName: "Desolate Crossbow", itemType: "Crossbow",
+        rarity: "NORMAL", itemLevel: 82, quality: 0, sockets: 0, socketedRunes: [],
+        maxPrefixes: 3, maxSuffixes: 3, implicits: [], enchants: [], affixes: []
+      },
+      freshLocalStats: { pdps: 120, edps: 0, totalDps: 120 },
+      freshRawText: "Rarity: Normal\nDesolate Crossbow\nItem Level: 82"
+    };
+
+    const studio = w2.OmenModules.createCraftStudio({
+      isLocalBridge: true,
+      state: { activeTab: "craft" },
+      pobEngineStatus: { ready: true },
+      escHtml: (s) => String(s || ""),
+      ico: () => "",
+      fmtPobPct: (v) => `${v >= 0 ? "+" : ""}${Number(v || 0).toFixed(1)}%`,
+      pobVerdictColor: () => "#c89e4f",
+      showToast: () => {},
+      copyText: () => {},
+      openExternalUrl: () => {},
+      setTab: () => {},
+      getEffectiveGearMap: () => ({}),
+      apiFetch: async (url) => ({
+        ok: true,
+        json: async () => {
+          if (url === "/api/craft/catalog") return mockCatalog;
+          if (url === "/api/craft/stash") return { ok: true, items: [] };
+          if (url === "/api/craft/pool") return mockPool;
+          if (url === "/api/craft/eval") return { ok: true, compare: null, tradeUrl: "" };
+          return { ok: true };
+        }
+      })
+    });
+    await studio.ensureBooted();
+    assert.match(mockRoot.innerHTML, /Desolate Crossbow/);
+    assert.match(mockRoot.innerHTML, /Goal Calculator/);
+    assert.match(mockRoot.innerHTML, /Currencies/);
+    assert.match(mockRoot.innerHTML, /Desecrate/);
+    assert.match(mockRoot.innerHTML, /poe2db-empirical-v2/);
+    assert.equal(EMOJI_RE.test(mockRoot.innerHTML), false, "Craft Studio Workbench HTML must contain zero emojis");
   });
 });

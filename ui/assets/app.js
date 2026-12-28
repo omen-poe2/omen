@@ -246,6 +246,7 @@
     waystoneMod: { get: () => waystoneMod },
     economyMod: { get: () => economyMod },
     roiMod: { get: () => roiMod },
+    templeMod: { get: () => templeMod },
     // Core utilities & shell actions
     apiFetch: { get: () => apiFetch },
     getTauriInvoke: { get: () => getTauriInvoke },
@@ -351,6 +352,7 @@
     renderCraftLabPane: { get: () => renderCraftLabPane },
     renderCraftingNotesPane: { get: () => renderCraftingNotesPane },
     resetCraftLabCache: { get: () => resetCraftLabCache },
+    openCraftStudioWithItem: { get: () => openCraftStudioWithItem },
     // Cross-tab delegates (Overview / Tree / Skills / Gear)
     renderOverview: { get: () => renderOverview },
     refreshTreeAtlas: { get: () => refreshTreeAtlas },
@@ -381,6 +383,7 @@
     renderUpgradeAdvisor: { get: () => renderUpgradeAdvisor },
     renderPobConfigBar: { get: () => renderPobConfigBar },
     ensurePobSlotAdvisor: { get: () => ensurePobSlotAdvisor },
+    ensurePobBuildDiagnosis: { get: () => ensurePobBuildDiagnosis },
     setMarketScanSlot: { get: () => setMarketScanSlot },
     getActiveCompareSlotName: { get: () => getActiveCompareSlotName },
     refreshActiveCompareIfNeeded: { get: () => refreshActiveCompareIfNeeded }
@@ -394,6 +397,7 @@
   const economyMod = window.OmenModules.createToolsEconomy(omenCtx);
   const roiMod = window.OmenModules.createToolsRoi(omenCtx);
   const macrosMod = window.OmenModules.createToolsMacros(omenCtx);
+  const templeMod = window.OmenModules.createToolsTemple(omenCtx);
   const stageSwitcherMod = window.OmenModules.stageSwitcher;
   const starterBrowserMod = window.OmenModules.createStarterBrowser(omenCtx);
   const onboardingWizardMod = window.OmenModules.createOnboardingWizard(omenCtx);
@@ -401,6 +405,8 @@
   const treeTabMod = window.OmenModules.createTreeTab(omenCtx);
   const skillsTabMod = window.OmenModules.createSkillsTab(omenCtx);
   const gearTabMod = window.OmenModules.createGearTab(omenCtx);
+  const craftStudioMod = window.OmenModules.createCraftStudio(omenCtx);
+  const openCraftStudioWithItem = (...a) => craftStudioMod.openWithItem(...a);
 
   const loadPoe2ArtManifests = (...a) => artMod.loadPoe2ArtManifests(...a);
   const renderSkillGemArt = (...a) => artMod.renderSkillGemArt(...a);
@@ -491,6 +497,7 @@
   const renderGear = (...a) => gearTabMod.renderGear(...a);
   const fetchPriceHistory = (...a) => gearTabMod.fetchPriceHistory(...a);
   const ensurePobSlotAdvisor = (...a) => gearTabMod.ensurePobSlotAdvisor(...a);
+  const ensurePobBuildDiagnosis = (...a) => gearTabMod.ensurePobBuildDiagnosis(...a);
   const ensurePobUniqueAdvisor = (...a) => gearTabMod.ensurePobUniqueAdvisor(...a);
   const ensurePobRuneAdvisor = (...a) => gearTabMod.ensurePobRuneAdvisor(...a);
   const ensurePobAnointAdvisor = (...a) => gearTabMod.ensurePobAnointAdvisor(...a);
@@ -610,6 +617,17 @@
     return out;
   }
 
+  function cleanVariantOverrideMap(raw) {
+    const out = {};
+    if (raw && typeof raw === "object") {
+      for (const [k, v] of Object.entries(raw)) {
+        const vn = Number(v);
+        if (Number.isFinite(vn) && vn > 0) out[String(k)] = Math.round(vn);
+      }
+    }
+    return out;
+  }
+
   function findSpecByIndex(specs, idx) {
     if (!Array.isArray(specs) || !specs.length) return null;
     if (idx !== null && idx !== undefined && idx !== "") {
@@ -667,6 +685,7 @@
             nodes: rawNodes.map(String),
             passiveWeaponSets: cleanWeaponSetMap(sp && sp.passiveWeaponSets),
             attributeOverrides: cleanAttrOverrideMap(sp && sp.attributeOverrides),
+            variantOverrides: cleanVariantOverrideMap(sp && sp.variantOverrides),
             jewelSocketItems: normalizeTargetJewelsMap(sp && sp.jewelSocketItems, allJewelsByItemId)
           };
         })
@@ -714,6 +733,9 @@
     const passiveWeaponSets = Object.keys(cleanWeaponSetMap(data.passiveWeaponSets)).length
       ? cleanWeaponSetMap(data.passiveWeaponSets)
       : ((activeSpecObj && activeSpecObj.passiveWeaponSets) || {});
+    const variantOverrides = Object.keys(cleanVariantOverrideMap(data.variantOverrides)).length
+      ? cleanVariantOverrideMap(data.variantOverrides)
+      : ((activeSpecObj && activeSpecObj.variantOverrides) || {});
     const skills = (Array.isArray(data.skills) && data.skills.length)
       ? data.skills
       : ((activeSkillSetObj && activeSkillSetObj.skills) ? activeSkillSetObj.skills : []);
@@ -732,6 +754,7 @@
       notes,
       attributeOverrides,
       passiveWeaponSets,
+      variantOverrides,
       skills
     };
   }
@@ -767,6 +790,9 @@
       const passiveWeaponSets = activeSpec
         ? (activeSpec.passiveWeaponSets || {})
         : (tb.passiveWeaponSets || {});
+      const variantOverrides = activeSpec
+        ? (activeSpec.variantOverrides || {})
+        : (tb.variantOverrides || {});
       const skills = (activeSkillSet && Array.isArray(activeSkillSet.skills) && activeSkillSet.skills.length)
         ? activeSkillSet.skills
         : (Array.isArray(tb.skills) ? tb.skills : []);
@@ -790,6 +816,7 @@
         notes: tb.notes || "",
         attributeOverrides,
         passiveWeaponSets,
+        variantOverrides,
         skills
       };
     }
@@ -834,6 +861,9 @@
       const passiveWeaponSets = activeSpec
         ? (activeSpec.passiveWeaponSets || {})
         : ((gb && gb.passiveWeaponSets) || {});
+      const variantOverrides = activeSpec
+        ? (activeSpec.variantOverrides || {})
+        : ((gb && gb.variantOverrides) || {});
       const skills = (activeSkillSet && Array.isArray(activeSkillSet.skills) && activeSkillSet.skills.length)
         ? activeSkillSet.skills
         : ((Array.isArray(activeGuideTargetSkills) && activeGuideTargetSkills.length)
@@ -861,6 +891,7 @@
         notes,
         attributeOverrides,
         passiveWeaponSets,
+        variantOverrides,
         skills
       };
     }
@@ -884,6 +915,7 @@
       notes: "",
       attributeOverrides: {},
       passiveWeaponSets: {},
+      variantOverrides: {},
       skills: []
     };
   }
@@ -968,6 +1000,7 @@
         }
         targetBuildState.passiveWeaponSets = { ...(nextSpec.passiveWeaponSets || {}) };
         targetBuildState.attributeOverrides = { ...(nextSpec.attributeOverrides || {}) };
+        targetBuildState.variantOverrides = { ...(nextSpec.variantOverrides || {}) };
         const hasAnySpecJewels = Boolean(
           (targetBuildState.allJewelsByItemId && Object.keys(targetBuildState.allJewelsByItemId).length > 0) ||
           specs.some(s => s && s.jewelSocketItems && Object.keys(s.jewelSocketItems).length > 0)
@@ -999,7 +1032,7 @@
       if (nextItemSet) guideSelectedItemSetId = String(nextItemSet.id);
     }
 
-    if (lastAppliedTargetBuildHash !== prevTargetHash && targetBuildState) {
+    if (nextSpec && targetBuildState) {
       treeState.selectedAscName = "";
       if (typeof treeTabMod.syncTreeAscSelectUi === "function") treeTabMod.syncTreeAscSelectUi();
     }
@@ -1097,6 +1130,9 @@
       if (Array.isArray(nextSpec.nodes) && nextSpec.nodes.length) {
         pobImportState.nodes = new Set(nextSpec.nodes.map(String));
       }
+      pobImportState.passiveWeaponSets = { ...(nextSpec.passiveWeaponSets || {}) };
+      pobImportState.attributeOverrides = { ...(nextSpec.attributeOverrides || {}) };
+      pobImportState.variantOverrides = { ...(nextSpec.variantOverrides || {}) };
       if (nextSpec.title) pobImportState.specTitle = nextSpec.title;
       persistPayload.selectSpecIndex = Number(nextSpec.index);
     }
@@ -1401,6 +1437,9 @@
     const attrSig = imp.attributeOverrides && typeof imp.attributeOverrides === "object"
       ? Object.keys(imp.attributeOverrides).sort().map(k => `${k}:${imp.attributeOverrides[k]}`).join(",")
       : "";
+    const varSig = imp.variantOverrides && typeof imp.variantOverrides === "object"
+      ? Object.keys(imp.variantOverrides).sort().map(k => `${k}:${imp.variantOverrides[k]}`).join(",")
+      : "";
     const impCfgCnt = imp.importedConfigInputs && typeof imp.importedConfigInputs === "object"
       ? Object.keys(imp.importedConfigInputs).length : 0;
     const jewelCnt = imp.targetJewels && typeof imp.targetJewels === "object"
@@ -1424,6 +1463,7 @@
       typeof imp.customMods === "string" ? imp.customMods.length : 0,
       impCfgCnt,
       attrSig,
+      varSig,
       gearKeys
     ].join("|");
   }
@@ -1621,6 +1661,11 @@
         }
         if (imp.passiveWeaponSets && typeof imp.passiveWeaponSets === "object") {
           pobImportState.passiveWeaponSets = cleanWeaponSetMap(imp.passiveWeaponSets);
+        }
+        if (imp.variantOverrides && typeof imp.variantOverrides === "object") {
+          pobImportState.variantOverrides = cleanVariantOverrideMap(imp.variantOverrides);
+        } else if (imp.variantOverrides === null) {
+          pobImportState.variantOverrides = {};
         }
         if (isGearPruneOnlyUpdate) {
           pruneStalePobImportedGear(stObj);
@@ -2261,11 +2306,13 @@
       const cleanWs = cleanWeaponSetMap(data.passiveWeaponSets);
       const cleanAttr = cleanAttrOverrideMap(data.attributeOverrides);
       const charBundle = normalizeTargetBundle(data) || {};
+      const cleanVariants = cleanVariantOverrideMap(data.variantOverrides || charBundle.variantOverrides);
       pobImportState = {
         nodes: new Set(data.nodes.map(String)),
         nodeNames: data.nodeNames || {},
         passiveWeaponSets: cleanWs,
         attributeOverrides: cleanAttr,
+        variantOverrides: cleanVariants,
         specs: Array.isArray(charBundle.specs) ? charBundle.specs : [],
         activeSpecIndex: charBundle.activeSpecIndex != null ? charBundle.activeSpecIndex : 0,
         skillSets: Array.isArray(charBundle.skillSets) ? charBundle.skillSets : [],
@@ -2371,6 +2418,7 @@
         nodeNames: data.nodeNames || {},
         passiveWeaponSets: bundle.passiveWeaponSets || cleanWeaponSetMap(data.passiveWeaponSets),
         attributeOverrides: bundle.attributeOverrides || cleanAttrOverrideMap(data.attributeOverrides),
+        variantOverrides: bundle.variantOverrides || cleanVariantOverrideMap(data.variantOverrides),
         skills: Array.isArray(bundle.skills) && bundle.skills.length ? bundle.skills : (Array.isArray(data.skills) ? data.skills : []),
         specs: Array.isArray(bundle.specs) ? bundle.specs : [],
         activeSpecIndex: bundle.activeSpecIndex != null ? bundle.activeSpecIndex : 0,
@@ -2658,6 +2706,7 @@
         updateBrandProfileBadge();
         if (pobEngineStatus.ready && (state.activeTab === "overview" || state.activeTab === "gear")) {
           ensurePobSlotAdvisor(false);
+          if (state.activeTab === "gear") ensurePobBuildDiagnosis(false);
         }
         if (pobEngineStatus.ready && state.activeTab === "tree") {
           ensureTreeTopAnoint(false);
@@ -3228,6 +3277,7 @@
     treeState.selectedAscName = "";
     treeTabMod.resetDirectiveSig();
     await refreshTreeAtlas(true);
+    syncWeaponSetsUi(true);
     updateBrandProfileBadge();
     updateCoopArchetypeUi(false);
     renderAll();
@@ -3725,11 +3775,16 @@
 
   // --- Tools Slide-Over Drawer ---
   function setToolsDrawerTab(tab) {
-    toolsDrawerTab = tab === "diag" ? "diag" : "utilities";
+    const prevTab = toolsDrawerTab;
+    toolsDrawerTab = tab === "diag" ? "diag" : (tab === "temple" ? "temple" : "utilities");
     const ut = document.getElementById("toolsTabUtilities");
+    const tp = document.getElementById("toolsTabTemple");
     const dg = document.getElementById("toolsTabDiag");
+    const dr = document.getElementById("toolsDrawer");
     if (ut) ut.style.display = toolsDrawerTab === "utilities" ? "flex" : "none";
+    if (tp) tp.style.display = toolsDrawerTab === "temple" ? "flex" : "none";
     if (dg) dg.style.display = toolsDrawerTab === "diag" ? "flex" : "none";
+    if (dr) dr.classList.toggle("is-temple-wide", toolsDrawerTab === "temple");
     const tabsEl = document.getElementById("toolsDrawerTabs");
     if (tabsEl) {
       tabsEl.querySelectorAll("[data-tools-tab]").forEach(b => {
@@ -3737,6 +3792,9 @@
         b.classList.toggle("active", act);
         b.setAttribute("aria-selected", String(act));
       });
+    }
+    if (prevTab === "temple" && toolsDrawerTab !== "temple" && templeMod && typeof templeMod.onTabDeactivated === "function") {
+      templeMod.onTabDeactivated();
     }
     if (toolsDrawerTab === "diag") {
       renderAppUpdaterCard();
@@ -3746,6 +3804,10 @@
       fetchRoiSession();
       renderDiagEconomyTicker();
       if (!updatersMod.getPobUpdateStatus()) fetchPobUpdateStatus(false);
+    } else if (toolsDrawerTab === "temple") {
+      if (templeMod && typeof templeMod.onTabActivated === "function") {
+        templeMod.onTabActivated();
+      }
     } else {
       renderDynamicClassRegex();
       updateCoopArchetypeUi();
@@ -3767,6 +3829,10 @@
       if (economyMod.isOpen()) openEconomyPopover(false);
       if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
       setToolsDrawerTab(tab || toolsDrawerTab);
+    } else {
+      if (templeMod && typeof templeMod.onTabDeactivated === "function") {
+        templeMod.onTabDeactivated();
+      }
     }
   }
 
@@ -3957,6 +4023,7 @@
         }
         await fetchGuidePacksList(false);
         await refreshTreeAtlas(false);
+        syncWeaponSetsUi(true);
         fitBuildNodes(true);
         renderAll();
         showToast(`Activated Guide Pack: ${res.guide.name}!`);
@@ -4011,9 +4078,11 @@
     if (!overlay) return;
     let dragDepth = 0;
     const hasFiles = (ev) => ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files");
+    const isTempleOpen = () => toolsDrawerOpen && toolsDrawerTab === "temple";
     window.addEventListener("dragenter", (ev) => {
       if (!hasFiles(ev)) return;
       ev.preventDefault();
+      if (isTempleOpen()) return;
       dragDepth++;
       overlay.style.display = "flex";
     });
@@ -4035,6 +4104,12 @@
       const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
       if (!file) return;
       const nm = file.name || "dropped file";
+      if (isTempleOpen() && ((file.type && file.type.startsWith("image/")) || /\.(png|jpe?g|webp|bmp|gif)$/i.test(nm))) {
+        if (templeMod && typeof templeMod.handleImageBlob === "function") {
+          templeMod.handleImageBlob(file);
+        }
+        return;
+      }
       if (!/\.(xml|json|build|txt)$/i.test(nm)) {
         showToast("Unsupported file — drop a PoB2 .xml, poe_api_response.json, or .build file.");
         return;
@@ -4213,7 +4288,7 @@
       openToolsDrawer(true);
       return;
     }
-    const valid = ["overview", "tree", "skills", "gear"];
+    const valid = ["overview", "tree", "skills", "gear", "craft"];
     const resolved = valid.includes(name) ? name : "overview";
     state.activeTab = resolved;
     saveState();
@@ -4235,7 +4310,8 @@
       fetchPobSkills(false);
       renderPobSkillsManager(true);
     }
-    if (resolved === "gear") { renderGear(); fetchPriceHistory(false); }
+    if (resolved === "gear") { renderGear(); fetchPriceHistory(false); if (pobEngineStatus && pobEngineStatus.ready) ensurePobBuildDiagnosis(false); }
+    if (resolved === "craft") { craftStudioMod.ensureBooted(); }
   }
 
   function mergeServerAutoBonuses(stObj) {
@@ -4452,6 +4528,9 @@
       fileOffset = info.size || 0;
       syncWeaponSetsUi(true);
       resizeTreeCanvas();
+      if (state.activeTab === "craft") {
+        craftStudioMod.ensureBooted();
+      }
       if (!treeState.initializedCamera) { focusNextPassiveNode(false); }
       renderAll();
       ensureAnimLoop();
@@ -4510,6 +4589,8 @@
               if (typeof act.moveMode === "boolean") syncMoveHudBtnUi(act.moveMode);
             } else if (act.action === "open_craft_lab") {
               openCraftLabFromHandoff(act.rawText || act.raw || null, act.slotName || null, Number(act.ts || 0));
+            } else if (act.action === "open_craft_studio") {
+              openCraftStudioWithItem(act.rawText || act.raw || null);
             } else if (act.action === "mark_zone_done") {
               const zl = (state.currentZone || "").toLowerCase();
               const addedIds = [];
@@ -4720,12 +4801,14 @@
       return;
     }
     if (inEditable) return;
+    if (state.activeTab === "craft" && craftStudioMod.handleKeydown(e)) return;
 
     if (e.key === "1") setTab("overview");
     else if (e.key === "2") setTab("tree");
     else if (e.key === "3") setTab("skills");
     else if (e.key === "4") setTab("gear");
-    else if (e.key === "5" || e.key === ",") {
+    else if (e.key === "5") setTab("craft");
+    else if (e.key === ",") {
       e.preventDefault();
       openToolsDrawer(!toolsDrawerOpen);
     } else if (e.key === "/") {
@@ -5297,6 +5380,7 @@
           res.targetBundle || null
         );
         await refreshTreeAtlas(false);
+        syncWeaponSetsUi(true);
         fitBuildNodes(true);
         renderAll();
         showToast(res.guide ? `Activated guide pack: ${res.guide.name}` : "Switched to Freeform (no guide pack)");
@@ -5370,7 +5454,7 @@
     setTab("overview");
     openToolsDrawer(true);
   } else {
-    setTab(["overview", "tree", "skills", "gear"].includes(initialTab) ? initialTab : "overview");
+    setTab(["overview", "tree", "skills", "gear", "craft"].includes(initialTab) ? initialTab : "overview");
   }
   resizeTreeCanvas();
   renderAll();

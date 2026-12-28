@@ -38,18 +38,28 @@
     let pobAnointAdvisorKey = "";
     let pobAnointAdvisorLoadingKey = "";
     let pobAnointAdvisorError = "";
+    let pobBuildDiagnosis = null;
+    let pobBuildDiagnosisKey = "";
+    let pobBuildDiagnosisLoadingKey = "";
+    let pobBuildDiagnosisError = "";
 
     // Conversational Smart Item Shopper state (strictly user-triggered)
     let marketScanSlot = "";
     let marketScanPrompt = "";
-    let marketScanLevelMode = "now";   // "now" | "plus3" | "plus5" | "any" (Equip Now default)
-    let marketScanBudget = "15ex";     // "5ex" | "15ex" | "50ex" | "1div" | "2div" | "any"
-    let marketScanMinGain = 1;         // 1 | 3 | 5 | 10 | 20
-    let marketScanSort = "gain";       // "gain" | "value"
+    let marketScanGoal = "auto_fix";     // "auto_fix" | "max_dps" | "cap_resists" | "fix_spirit" | "max_ehp" | "fix_sustain" | "balanced"
+    let marketScanGoalUserSet = false;
+    let marketScanTargetIssueId = "";
+    let marketScanJewelBase = "auto";    // "auto" | "ruby" | "emerald" | "sapphire"
+    let marketScanLevelMode = "now";     // "now" | "plus3" | "plus5" | "any" (Equip Now default)
+    let marketScanBudget = "15ex";       // "5ex" | "15ex" | "50ex" | "1div" | "5div" | "any"
+    let marketScanMinGain = 1;           // 0 | 1 | 3 | 5 | 10 | 20
+    let marketScanSort = "gain";         // "gain" | "value"
     let marketScanRequireFit = true;
-    let marketScanFairSockets = false;
+    let marketScanApplyAttrCeilings = true; // Safe Attrs default ON
+    let marketScanFairSockets = true;       // Fair Compare (runes/anoints + 20% qual) default ON
+    let marketScanAutoMaxQuality = true;
     let marketScanNonUnique = true;
-    let marketScanInstantOnly = true;  // Instant Buyout Only ("securable") default
+    let marketScanInstantOnly = true;    // Instant Buyout Only ("securable") default ON
     let marketScanExcludeCorrupted = false;
     let marketScanLoading = false;
     let marketScanResult = null;
@@ -409,8 +419,83 @@
     function matchesAdvisorBudget(costEx) {
       const cap = getAdvisorBudgetCapEx(advisorMaxBudgetKey);
       if (cap == null) return true;
-      if (costEx == null || !Number.isFinite(Number(costEx))) return true;
+      // Bug 8: Exclude unpriced items when an explicit budget cap is selected!
+      if (costEx == null || !Number.isFinite(Number(costEx)) || Number(costEx) <= 0) return false;
       return Number(costEx) <= cap;
+    }
+
+    function normalizeUiShopperGoal(rawGoal) {
+      const g = String(rawGoal || "").trim().toLowerCase();
+      if (g === "auto_fix" || g === "autofix" || g === "fix" || g === "fix_build") return "auto_fix";
+      if (g === "dps" || g === "max_dps") return "max_dps";
+      if (g === "cap_resists" || g === "resists" || g === "fix_resists") return "cap_resists";
+      if (g === "fix_spirit" || g === "spirit") return "fix_spirit";
+      if (g === "max_ehp" || g === "survival" || g === "ehp") return "max_ehp";
+      if (g === "fix_sustain" || g === "sustain") return "fix_sustain";
+      if (g === "balanced") return "balanced";
+      return "";
+    }
+
+    function goalToLegacyMode(goal) {
+      if (goal === "max_dps") return "dps";
+      if (goal === "max_ehp" || goal === "cap_resists" || goal === "fix_spirit" || goal === "fix_sustain") return "survival";
+      return "balanced";
+    }
+
+    async function ensurePobBuildDiagnosis(force = false) {
+      if (!ctx.isLocalBridge || !ctx.pobEngineStatus.ready) return;
+      const reqKey = ctx.pobEngineStatus.stateHash || "init";
+      if (!force && (pobBuildDiagnosisKey === reqKey || pobBuildDiagnosisLoadingKey === reqKey)) return;
+      pobBuildDiagnosisLoadingKey = reqKey;
+      pobBuildDiagnosisError = "";
+      if (ctx.state.activeTab === "gear" && ctx.state.advisorView === "market") {
+        renderUpgradeAdvisor(computeGearSummary());
+      }
+      try {
+        const res = await (await ctx.apiFetch("/api/calc/build-diagnosis", { cache: "no-store" })).json();
+        if (pobBuildDiagnosisLoadingKey !== reqKey) return;
+        if (res && res.ok) {
+          pobBuildDiagnosis = res;
+          pobBuildDiagnosisKey = reqKey;
+          pobBuildDiagnosisError = "";
+          if (!marketScanGoalUserSet) {
+            const hasIssues = Array.isArray(res.issues) && res.issues.length > 0;
+            marketScanGoal = hasIssues ? "auto_fix" : (normalizeUiShopperGoal(res.topGoal) || "max_dps");
+          }
+        } else {
+          pobBuildDiagnosisError = (res && res.error) || "Build diagnosis unavailable";
+        }
+      } catch (e) {
+        if (pobBuildDiagnosisLoadingKey !== reqKey) return;
+        pobBuildDiagnosisError = String(e || "Build diagnosis failed");
+      } finally {
+        if (pobBuildDiagnosisLoadingKey === reqKey) pobBuildDiagnosisLoadingKey = "";
+        if (ctx.state.activeTab === "gear") {
+          renderUpgradeAdvisor(computeGearSummary());
+        }
+      }
+    }
+
+    function formatAttrCeilingsTooltip(slotName, charLvl) {
+      const applied = (marketScanResult && marketScanResult.appliedAttrCeilings && typeof marketScanResult.appliedAttrCeilings === "object")
+        ? marketScanResult.appliedAttrCeilings : null;
+      const diagMap = (pobBuildDiagnosis && pobBuildDiagnosis.defaultAttrCeilings && typeof pobBuildDiagnosis.defaultAttrCeilings === "object")
+        ? pobBuildDiagnosis.defaultAttrCeilings : null;
+      const slotC = (diagMap && slotName && diagMap[slotName])
+        || (diagMap && (diagMap.lvlMax != null || diagMap.strMax != null || diagMap.dexMax != null || diagMap.intMax != null) ? diagMap : null)
+        || applied;
+      const pm = (ctx.pobSheet && ctx.pobSheet.metrics) ? ctx.pobSheet.metrics : null;
+      const lvl = (slotC && (slotC.lvlMax ?? slotC.maxReqLevel ?? slotC.lvl)) ?? charLvl;
+      const str = (slotC && (slotC.strMax ?? slotC.maxReqStr ?? slotC.str)) ?? (pm ? Math.max(0, Math.floor(Number(pm.str || 0))) : null);
+      const dex = (slotC && (slotC.dexMax ?? slotC.maxReqDex ?? slotC.dex)) ?? (pm ? Math.max(0, Math.floor(Number(pm.dex || 0))) : null);
+      const intel = (slotC && (slotC.intMax ?? slotC.maxReqInt ?? slotC.int)) ?? (pm ? Math.max(0, Math.floor(Number(pm.intel || 0))) : null);
+      const parts = [];
+      if (lvl != null && Number(lvl) > 0) parts.push(`Lvl ${lvl}`);
+      if (str != null && Number(str) >= 0) parts.push(`Str ${str}`);
+      if (dex != null && Number(dex) >= 0) parts.push(`Dex ${dex}`);
+      if (intel != null && Number(intel) >= 0) parts.push(`Int ${intel}`);
+      const base = parts.length ? `Max Req: ${parts.join(" · ")}` : "Enforce safe Str/Dex/Int & level ceilings so listings never brick your build";
+      return (slotC && slotC.note) ? `${base} (${slotC.note})` : base;
     }
 
     async function updatePobCombatConfig(patch) {
@@ -466,6 +551,10 @@
           pobSlotAdvisor = res.advisor;
           pobSlotAdvisorKey = reqKey;
           pobSlotAdvisorError = "";
+          if (res.diagnosis && res.diagnosis.ok) {
+            pobBuildDiagnosis = res.diagnosis;
+            pobBuildDiagnosisKey = (ctx.pobEngineStatus && ctx.pobEngineStatus.stateHash) || "init";
+          }
         } else {
           pobSlotAdvisorError = (res && res.error) || "Slot advisor unavailable";
         }
@@ -953,16 +1042,21 @@
     // CONVERSATIONAL SMART ITEM SHOPPER & POB2 UPGRADE ADVISOR
     // -------------------------------------------------------------------------
     function currentMarketScanSig(slotOverride) {
+      const effSlot = slotOverride || marketScanSlot || "";
       return JSON.stringify({
         prompt: (marketScanPrompt || "").trim(),
-        slot: slotOverride || marketScanSlot || "",
-        mode: ctx.state.advisorMode || "balanced",
+        slot: effSlot,
+        goal: marketScanGoal || "auto_fix",
+        targetIssueId: marketScanTargetIssueId || "",
+        jewelBase: /^jewel/i.test(effSlot) ? (marketScanJewelBase || "auto") : "",
         levelMode: marketScanLevelMode,
         budget: marketScanBudget,
         minGain: Number(marketScanMinGain) || 0,
         sort: marketScanSort || "gain",
         requireFit: !!marketScanRequireFit,
+        applyAttrCeilings: !!marketScanApplyAttrCeilings,
         fairSockets: !!marketScanFairSockets,
+        autoMaxQuality: !!marketScanAutoMaxQuality,
         nonUnique: !!marketScanNonUnique,
         instantOnly: !!marketScanInstantOnly,
         excludeCorrupted: !!marketScanExcludeCorrupted,
@@ -977,9 +1071,15 @@
       const budgetLabel = marketScanBudget === "any" ? "15ex" : marketScanBudget;
       const advSlots = (pobSlotAdvisor && Array.isArray(pobSlotAdvisor.slots)) ? pobSlotAdvisor.slots : [];
 
-      // Pick a good armour/jewellery slot for resistance fixes (prefer weakest non-weapon slot from PoB2 advisor)
-      const defSlotEntry = advSlots.find(s => !/^Weapon\s*[12]$/i.test(s.slotName || ""));
-      const defSlotWord = defSlotEntry ? (defSlotEntry.slotName === "Body Armour" ? "chest" : defSlotEntry.slotName.toLowerCase()) : "helmet";
+      // Pick a good non-unique armour/jewellery slot for resistance fixes (prefer weakest non-weapon Rare slot)
+      const defSlotEntry = advSlots.find(s => !/^Weapon\s*[12]$/i.test(s.slotName || "") && !s.isUnique);
+      const defSlotWord = defSlotEntry ? (defSlotEntry.slotName === "Body Armour" ? "chest" : defSlotEntry.slotName.toLowerCase()) : "ring";
+      const preferEs = Boolean(m && (m.isChaosInoculation || Number(m.energyShield || 0) > Number(m.life || 0)));
+      const defStatWord = preferEs ? "energy shield" : "life";
+      const chestIsUnique = Boolean(
+        sheet && sheet.equippedSlots && sheet.equippedSlots["Body Armour"]
+        && String(sheet.equippedSlots["Body Armour"].rarity || "").toUpperCase() === "UNIQUE"
+      );
 
       if (m) {
         const eleGaps = [
@@ -989,31 +1089,32 @@
         ].filter(r => r.cur < r.cap - 5).sort((a, b) => (a.cur - a.cap) - (b.cur - b.cap));
 
         const chaosCur = Number(m.chaosRes || 0);
-        if (eleGaps.length >= 1 && chaosCur < 25) {
+        const needChaos = !m.isChaosInoculation && chaosCur < 25;
+        if (eleGaps.length >= 1 && needChaos) {
           const g0 = eleGaps[0];
           chips.push({
             tone: "warn",
             label: `Fix ${g0.name} (${g0.cur}%) + Chaos (${chaosCur}%)`,
-            prompt: `${defSlotWord} with ${g0.key} and chaos res and life under ${budgetLabel}`
+            prompt: `${defSlotWord} with ${g0.key} and chaos res and ${defStatWord} under ${budgetLabel}`
           });
         } else if (eleGaps.length >= 2) {
           chips.push({
             tone: "warn",
             label: `Fix ${eleGaps[0].name} (${eleGaps[0].cur}%) + ${eleGaps[1].name} (${eleGaps[1].cur}%)`,
-            prompt: `${defSlotWord} with ${eleGaps[0].key} and ${eleGaps[1].key} res and life under ${budgetLabel}`
+            prompt: `${defSlotWord} with ${eleGaps[0].key} and ${eleGaps[1].key} res and ${defStatWord} under ${budgetLabel}`
           });
         } else if (eleGaps.length === 1) {
           const g0 = eleGaps[0];
           chips.push({
             tone: "warn",
             label: `Cap ${g0.name} Res (${g0.cur}%)`,
-            prompt: `${defSlotWord} with ${g0.key} res and life under ${budgetLabel}`
+            prompt: `${defSlotWord} with ${g0.key} res and ${defStatWord} under ${budgetLabel}`
           });
-        } else if (chaosCur < 25) {
+        } else if (needChaos) {
           chips.push({
             tone: "warn",
             label: `Boost Chaos Res (${chaosCur}%)`,
-            prompt: `${defSlotWord} with chaos res and life under ${budgetLabel}`
+            prompt: `${defSlotWord} with chaos res and ${defStatWord} under ${budgetLabel}`
           });
         }
 
@@ -1021,14 +1122,19 @@
           chips.push({
             tone: "util",
             label: `Boots 25%+ MS`,
-            prompt: `boots with 25% move speed and life under ${budgetLabel}`
+            prompt: `boots with 25% move speed and ${defStatWord} under ${budgetLabel}`
           });
         }
-        if (Number(m.spiritUnreserved || 0) <= 10) {
+        // Bug 10: Prefer spiritUnreservedStrict over legacy spiritUnreserved; avoid Unique Chest!
+        const strictFreeSpirit = m.spiritUnreservedStrict != null
+          ? Number(m.spiritUnreservedStrict)
+          : (m.spiritUnreserved != null ? Number(m.spiritUnreserved) : 0);
+        if (strictFreeSpirit <= 10) {
+          const spSlot = chestIsUnique ? "amulet" : "chest";
           chips.push({
             tone: "util",
-            label: `+Spirit Chest`,
-            prompt: `chest with spirit and life under ${budgetLabel}`
+            label: chestIsUnique ? `+Spirit Amulet` : `+Spirit Chest`,
+            prompt: `${spSlot} with spirit and ${defStatWord} under ${budgetLabel}`
           });
         }
         const manaNetVal = m.manaSustainNet != null
@@ -1038,19 +1144,21 @@
           chips.push({
             tone: "util",
             label: `Mana Sustain Ring`,
-            prompt: `ring with mana regen and life under ${budgetLabel}`
+            prompt: `ring with mana regen and ${defStatWord} under ${budgetLabel}`
           });
         }
       }
 
-      const topSlot = advSlots[0] ? advSlots[0].slotName : (marketScanSlot || "Weapon 1");
+      const topRareSlot = advSlots.find(s => !s.isUnique) || advSlots[0];
+      const topSlot = topRareSlot ? topRareSlot.slotName : (marketScanSlot || "Weapon 1");
       chips.push({
         tone: "dps",
         label: `Best ${topSlot} Upgrade`,
         slot: topSlot,
         prompt: ""
       });
-      const secondSlot = advSlots[1] && advSlots[1].slotName !== topSlot ? advSlots[1].slotName : null;
+      const secondRare = advSlots.find(s => s.slotName !== topSlot && !s.isUnique) || (advSlots[1] && advSlots[1].slotName !== topSlot ? advSlots[1] : null);
+      const secondSlot = secondRare ? secondRare.slotName : null;
       if (secondSlot) {
         chips.push({
           tone: "util",
@@ -1064,7 +1172,7 @@
           ? { label: `Minion Sceptre`, prompt: `sceptre with minion skills and spirit under ${budgetLabel}` }
           : (arch === "caster"
             ? { label: `+Skill Spell Weapon`, prompt: `wand with spell skills and cast speed under ${budgetLabel}` }
-            : { label: `Life + Res Amulet`, prompt: `amulet with life and elemental resistance under ${budgetLabel}` });
+            : { label: `${preferEs ? "ES" : "Life"} + Res Amulet`, prompt: `amulet with ${defStatWord} and elemental resistance under ${budgetLabel}` });
         chips.push({ tone: "util", ...archChip });
       }
 
@@ -1119,27 +1227,34 @@
       else if (marketScanLevelMode === "plus3") maxReqLevel = Math.min(100, charLvl + 3);
       else if (marketScanLevelMode === "plus5") maxReqLevel = Math.min(100, charLvl + 5);
 
+      const effGoal = marketScanGoal || "auto_fix";
       const payload = {
         slot,
-        mode: ctx.state.advisorMode || "balanced",
+        mode: goalToLegacyMode(effGoal),
+        goal: effGoal,
         minGainPct: Number(marketScanMinGain) || 0,
         requireFit: !!marketScanRequireFit,
+        applyAttrCeilings: !!marketScanApplyAttrCeilings,
         fairSockets: !!marketScanFairSockets,
+        autoMaxQuality: !!marketScanAutoMaxQuality,
         nonUniqueOnly: !!marketScanNonUnique,
         instantBuyoutOnly: !!marketScanInstantOnly,
         excludeCorrupted: !!marketScanExcludeCorrupted,
         sortBy: marketScanSort || "gain",
         maxCandidates: 10
       };
+      if (marketScanTargetIssueId) payload.targetIssueId = marketScanTargetIssueId;
+      if (/^jewel/i.test(slot) && marketScanJewelBase && marketScanJewelBase !== "auto") {
+        payload.jewelBase = marketScanJewelBase;
+      }
       const trimmedPrompt = (marketScanPrompt || "").trim();
       if (trimmedPrompt) payload.prompt = trimmedPrompt;
       if (maxReqLevel != null) payload.maxReqLevel = maxReqLevel;
       const mktBudgetSpec = parseBudgetSpec(marketScanBudget);
       if (!mktBudgetSpec.any) {
-        if (mktBudgetSpec.currency === "divine") {
-          payload.maxPrice = mktBudgetSpec.amount;
-          payload.maxPriceCurrency = "divine";
-        } else {
+        payload.maxPrice = mktBudgetSpec.amount;
+        payload.maxPriceCurrency = mktBudgetSpec.currency;
+        if (mktBudgetSpec.currency === "exalted") {
           payload.maxPriceEx = mktBudgetSpec.amount;
         }
       }
@@ -1155,6 +1270,10 @@
         })).json();
         if (seq !== marketScanSeq) return;
         marketScanResult = res;
+        if (res && res.diagnosis && res.diagnosis.ok) {
+          pobBuildDiagnosis = res.diagnosis;
+          pobBuildDiagnosisKey = (ctx.pobEngineStatus && ctx.pobEngineStatus.stateHash) || "init";
+        }
         if (res && res.ok && res.slot && !res.partyMode) {
           marketScanSlot = res.slot;
         }
@@ -1191,24 +1310,29 @@
         { k: "augments", lbl: "Runes & Anoints" }
       ].map(v => `<button type="button" class="seg-btn ${viewMode === v.k ? "active" : ""}" data-adv-view="${v.k}">${ctx.escHtml(v.lbl)}</button>`).join("");
 
-      // Kick off lazy local PoB2 advisor computation ONLY for local views (NEVER auto-fires Market Scanner)
-      if ((ctx.state.activeTab === "gear" || ctx.state.activeTab === "overview") && ctx.pobEngineStatus.ready && viewMode !== "market") {
-        if (ctx.state.activeTab === "gear" && viewMode === "uniques") {
+      // Kick off lazy local PoB2 advisor computation (and passive Build Diagnosis on Item Shopper — NEVER auto-fires Trade 2!)
+      if ((ctx.state.activeTab === "gear" || ctx.state.activeTab === "overview") && ctx.pobEngineStatus.ready) {
+        const dKey = ctx.pobEngineStatus.stateHash || "init";
+        if (ctx.state.activeTab === "gear" && viewMode === "market") {
+          if (pobBuildDiagnosisKey !== dKey && pobBuildDiagnosisLoadingKey !== dKey && !pobBuildDiagnosisError) {
+            ensurePobBuildDiagnosis(false);
+          }
+        } else if (ctx.state.activeTab === "gear" && viewMode === "uniques") {
           const effLvl = Number((ctx.pobSheet && ctx.pobSheet.level) || ctx.state.level || 1);
-          const uKey = `${ctx.pobEngineStatus.stateHash || "init"}|${effLvl}`;
+          const uKey = `${dKey}|${effLvl}`;
           if (pobUniqueAdvisorKey !== uKey && pobUniqueAdvisorLoadingKey !== uKey && !pobUniqueAdvisorError) {
             ensurePobUniqueAdvisor(false);
           }
         } else if (ctx.state.activeTab === "gear" && viewMode === "augments") {
-          const rKey = `${ctx.pobEngineStatus.stateHash || "init"}|${advMode}`;
+          const rKey = `${dKey}|${advMode}`;
           if (pobRuneAdvisorKey !== rKey && pobRuneAdvisorLoadingKey !== rKey && !pobRuneAdvisorError) {
             ensurePobRuneAdvisor(false);
           }
           if (pobAnointAdvisorKey !== rKey && pobAnointAdvisorLoadingKey !== rKey && !pobAnointAdvisorError) {
             ensurePobAnointAdvisor(false);
           }
-        } else {
-          const sKey = `${ctx.pobEngineStatus.stateHash || "init"}|${advMode}|${budgetKey}`;
+        } else if (viewMode !== "market") {
+          const sKey = `${dKey}|${advMode}|${budgetKey}`;
           if (pobSlotAdvisorKey !== sKey && pobSlotAdvisorLoadingKey !== sKey && !pobSlotAdvisorError) {
             ensurePobSlotAdvisor(false);
           }
@@ -1238,118 +1362,217 @@
           marketScanSlot = slotChoices.includes(prioSlot) ? prioSlot : "Weapon 1";
         }
         const mktScopeStale = Boolean(marketScanResult && marketScanLastSig && currentMarketScanSig(marketScanSlot) !== marketScanLastSig);
-        const advFiltersSummary = `Min +${marketScanMinGain}% · ${marketScanSort === "value" ? "%/Exalt" : "Best %"} · ${marketScanRequireFit ? "Fit" : "Any Fit"}${marketScanFairSockets ? " · Fair Runes" : ""}${!marketScanNonUnique ? " · +Uniques" : ""}`;
+        const fairCompareOn = Boolean(marketScanFairSockets || marketScanAutoMaxQuality);
+        const advFiltersSummary = `Min +${marketScanMinGain}% · ${marketScanSort === "value" ? "Best Value" : "Best Gain"} · ${marketScanRequireFit ? "Fit" : "Any Fit"}${!marketScanNonUnique ? " · +Uniques" : ""}`;
         const quickChips = computeLiveShopperChips();
+        const isJewelSlot = /^jewel/i.test(marketScanSlot);
+        const recJewelBase = (marketScanResult && marketScanResult.recommendedJewelBase) ? String(marketScanResult.recommendedJewelBase) : "";
+        const attrCeilingsTip = formatAttrCeilingsTooltip(marketScanSlot, charLvl);
+
+        // 1. Build Diagnosis Strip (auto-fetched via GET /api/calc/build-diagnosis)
+        const diagIssues = (pobBuildDiagnosis && pobBuildDiagnosis.ok && Array.isArray(pobBuildDiagnosis.issues))
+          ? pobBuildDiagnosis.issues : [];
+        let diagStripHtml = "";
+        if (pobBuildDiagnosisLoadingKey && !pobBuildDiagnosis) {
+          diagStripHtml = `<div class="shopper-diag-strip"><span class="dim" style="font-size:11px;">Diagnosing build resistances, Spirit, attributes &amp; sustain in PoB2…</span></div>`;
+        } else if (pobBuildDiagnosis && pobBuildDiagnosis.ok) {
+          const healthScoreNum = Number.isFinite(Number(pobBuildDiagnosis.healthScore)) ? Math.round(Number(pobBuildDiagnosis.healthScore)) : null;
+          const healthTone = healthScoreNum == null ? "" : (healthScoreNum >= 85 ? "pill-green" : (healthScoreNum >= 60 ? "pill-amber" : "pill-red"));
+          if (diagIssues.length === 0) {
+            diagStripHtml = `
+              <div class="shopper-diag-strip is-healthy">
+                <div class="shopper-diag-pass">
+                  <span class="shopper-diag-pass-ico">${ctx.ico("shieldCheck")}</span>
+                  <span>All Core Checks Passing</span>
+                  ${healthScoreNum != null ? `<span class="pill ${healthTone} pill-xs num">${healthScoreNum}%</span>` : ""}
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;margin-left:auto;flex-wrap:wrap;">
+                  <button id="diagShopMaxDpsBtn" type="button" class="btn btn-sm btn-brass">Shop Max DPS</button>
+                  <button id="diagRefreshBtn" type="button" class="btn btn-sm btn-ghost" title="Re-run PoB2 Build Diagnosis" ${pobBuildDiagnosisLoadingKey ? "disabled" : ""}>${ctx.ico("refresh")}</button>
+                </div>
+              </div>
+            `;
+          } else {
+            const issuePillsHtml = diagIssues.map((iss, idx) => {
+              const sevRaw = String(iss.severity || "medium").toLowerCase();
+              const sevCls = sevRaw === "critical" ? "is-critical" : (sevRaw === "high" ? "is-high" : "is-medium");
+              const isTargeted = Boolean(marketScanTargetIssueId && iss.id && marketScanTargetIssueId === iss.id);
+              const isAnointIss = String(iss.kind || "").toLowerCase() === "anoint";
+              const bestSlot = (!isAnointIss && Array.isArray(iss.recommendedSlots) && iss.recommendedSlots.length)
+                ? iss.recommendedSlots[0] : "";
+              const recSlotsStr = Array.isArray(iss.recommendedSlots) && iss.recommendedSlots.length
+                ? ` · Slots: ${iss.recommendedSlots.slice(0, 3).join(", ")}` : "";
+              const tipTxt = `${iss.detail || iss.label || ""}${recSlotsStr}`;
+              const btnLbl = isAnointIss
+                ? `${ctx.ico("spark")} Anoint`
+                : `${ctx.ico("wrench")} Fix${bestSlot ? ` ${bestSlot}` : ""}`;
+              return `<div class="shopper-diag-pill ${sevCls} ${isTargeted ? "is-targeted" : ""}" title="${ctx.escHtml(tipTxt)}">
+                <span class="shopper-diag-pill-dot" aria-hidden="true"></span>
+                <span class="shopper-diag-pill-txt">${ctx.escHtml(iss.label || iss.kind || "Build Issue")}</span>
+                <button type="button" class="shopper-diag-fix-btn" data-diag-fix-idx="${idx}" ${marketScanLoading && !isAnointIss ? "disabled" : ""} title="${isAnointIss ? "Open Runes & Anoints Advisor to instill a notable" : `Auto-configure Shopper for ${bestSlot || "best slot"} & search Trade 2`}">${btnLbl}</button>
+              </div>`;
+            }).join("");
+            diagStripHtml = `
+              <div class="shopper-diag-strip">
+                <div class="shopper-diag-hdr">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span class="shopper-chips-lbl" style="margin:0;color:var(--gold-bright);">Build Diagnosis</span>
+                    ${healthScoreNum != null ? `<span class="pill ${healthTone} pill-xs num">Health ${healthScoreNum}%</span>` : ""}
+                    <span class="dim" style="font-size:10.5px;">${diagIssues.length} issue${diagIssues.length === 1 ? "" : "s"} — click <b>Fix</b> to shop PoB2-proven upgrades</span>
+                  </div>
+                  <button id="diagRefreshBtn" type="button" class="btn btn-sm btn-ghost" style="padding:2px 6px;" title="Re-run PoB2 Build Diagnosis" ${pobBuildDiagnosisLoadingKey ? "disabled" : ""}>${ctx.ico("refresh")}</button>
+                </div>
+                <div class="shopper-diag-pills">${issuePillsHtml}</div>
+              </div>
+            `;
+          }
+        }
+
+        const goalDefs = [
+          { k: "auto_fix", lbl: "Auto-Fix", tip: "Prioritize fixing detected build issues (Resists, Spirit, Attrs, Sustain) without breaking the build" },
+          { k: "max_dps", lbl: "Max DPS", tip: "Maximize PoB2 Clear & Boss DPS while respecting attribute ceilings" },
+          { k: "cap_resists", lbl: "Cap Resists", tip: "Target uncapped Elemental & Chaos resistances first" },
+          { k: "fix_spirit", lbl: "Fix Spirit", tip: "Target Spirit headroom to satisfy active Spirit Gem reservations" },
+          { k: "max_ehp", lbl: "Max EHP", tip: "Maximize Effective HP, Life, Energy Shield & Worst Max Hit" },
+          { k: "fix_sustain", lbl: "Fix Sustain", tip: "Fix negative net Mana or Life regeneration / leech" },
+          { k: "balanced", lbl: "Balanced", tip: "Balanced DPS + EHP + Resist upgrade scoring" }
+        ];
+        const goalLabelMap = Object.fromEntries(goalDefs.map(g => [g.k, g.lbl]));
+
+        const showQuickChips = diagIssues.length === 0 && quickChips.length > 0;
+        const bSpecScope = parseBudgetSpec(marketScanBudget);
+        const isCustomBScope = !bSpecScope.any && !["5ex", "15ex", "50ex", "1div", "5div"].includes(bSpecScope.key);
+        const curValScope = bSpecScope.any ? "" : String(bSpecScope.amount);
+        const curUnitScope = bSpecScope.any ? "div" : (bSpecScope.currency === "divine" ? "div" : "ex");
 
         const scopeHtml = `
+          ${diagStripHtml}
           <div class="shopper-prompt-wrap">
             <div class="shopper-prompt-bar">
               <span class="shopper-prompt-ico">${ctx.ico("search")}</span>
-              <input id="mktPromptInput" type="text" class="shopper-prompt-input" value="${ctx.escHtml(marketScanPrompt)}" placeholder='Ask Omen: e.g. "chest with cold res, life and spirit under 10ex" or "+3 minion rattling sceptre under 5ex for ally"' autocomplete="off" spellcheck="false" />
+              <input id="mktPromptInput" type="text" class="shopper-prompt-input" value="${ctx.escHtml(marketScanPrompt)}" placeholder='Ask Omen: e.g. "ring with fire res and cast speed under 5div" or "+3 minion sceptre under 1div"' autocomplete="off" spellcheck="false" />
               ${marketScanPrompt ? `<button id="mktPromptClearBtn" type="button" class="btn btn-sm btn-ghost shopper-clear-btn" title="Clear request">Clear</button>` : ""}
               <button id="runMarketScanBtn" type="button" class="btn btn-sm btn-brass" ${marketScanLoading ? "disabled" : ""}>${marketScanLoading ? "Shopping Trade 2…" : "Shop Now"}</button>
             </div>
-            <div class="shopper-gap-chips" aria-label="Quick build-gap shopping shortcuts">
+            <div class="shopper-goal-bar" role="group" aria-label="Item Shopper optimization goal">
+              <span class="shopper-chips-lbl">Goal:</span>
+              ${goalDefs.map(g => `<button type="button" class="shopper-goal-pill ${marketScanGoal === g.k ? "active" : ""}" data-mkt-goal="${g.k}" title="${ctx.escHtml(g.tip)}">${ctx.escHtml(g.lbl)}</button>`).join("")}
+            </div>
+            ${showQuickChips ? `<div class="shopper-gap-chips" aria-label="Quick shopping shortcuts">
               <span class="shopper-chips-lbl">Quick Shop:</span>
               ${quickChips.map((ch, ci) => `<button type="button" class="shopper-gap-chip tone-${ch.tone || "util"}" data-shopper-chip="${ci}">${ctx.escHtml(ch.label)}</button>`).join("")}
-            </div>
+            </div>` : ""}
           </div>
-          <div class="market-scope-bar">
-            <label class="market-scope-check shopper-instant-toggle ${marketScanInstantOnly ? "on" : ""}" title="Only show Instant Buyout listings (status: securable) — uncheck to include whisper / in-person trades">
-              <input id="mktInstantOnlyCb" type="checkbox" ${marketScanInstantOnly ? "checked" : ""} />Instant Buy Only
-            </label>
-            <label class="market-scope-check ${marketScanExcludeCorrupted ? "on" : ""}" title="Exclude corrupted items so you can craft/exalt/socket them">
-              <input id="mktNoCorruptCb" type="checkbox" ${marketScanExcludeCorrupted ? "checked" : ""} />No Corrupt
-            </label>
-            <label class="market-scope-field">
-              <span>Slot</span>
-              <select id="mktSlotSel" class="pob-cfg-select">
-                ${slotChoices.map(sl => `<option value="${ctx.escHtml(sl)}" ${marketScanSlot === sl ? "selected" : ""}>${ctx.escHtml(sl)}</option>`).join("")}
-              </select>
-            </label>
-            <label class="market-scope-field">
-              <span>Level</span>
-              <select id="mktLvlSel" class="pob-cfg-select">
-                <option value="now" ${marketScanLevelMode === "now" ? "selected" : ""}>Now (≤ Lv ${charLvl})</option>
-                <option value="plus3" ${marketScanLevelMode === "plus3" ? "selected" : ""}>Up to +3 (≤ Lv ${Math.min(100, charLvl + 3)})</option>
-                <option value="plus5" ${marketScanLevelMode === "plus5" ? "selected" : ""}>Up to +5 (≤ Lv ${Math.min(100, charLvl + 5)})</option>
-                <option value="any" ${marketScanLevelMode === "any" ? "selected" : ""}>Any Level</option>
-              </select>
-            </label>
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto;">
-              <div class="seg-group" role="group" aria-label="Shopper budget presets">
-                ${[["5ex", "≤5 Ex"], ["15ex", "≤15 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["5div", "≤5 Div"], ["any", "Any"]].map(([bk, bl]) =>
-                  `<button type="button" class="seg-btn ${marketScanBudget === bk ? "active" : ""}" data-mkt-budget="${bk}">${bl}</button>`
-                ).join("")}
-              </div>
-              ${(() => {
-                const bSpec = parseBudgetSpec(marketScanBudget);
-                const isCustomB = !bSpec.any && !["5ex", "15ex", "50ex", "1div", "5div"].includes(bSpec.key);
-                const curVal = bSpec.any ? "" : String(bSpec.amount);
-                const curUnit = bSpec.any ? "div" : (bSpec.currency === "divine" ? "div" : "ex");
-                return `<div class="budget-custom-group ${isCustomB ? "is-custom" : ""}" title="Custom max budget (up to 500 Div)">
+          <div class="market-scope-bar shopper-scope-compact">
+            <div class="shopper-scope-row">
+              <label class="market-scope-field">
+                <span>Slot</span>
+                <select id="mktSlotSel" class="pob-cfg-select">
+                  ${slotChoices.map(sl => `<option value="${ctx.escHtml(sl)}" ${marketScanSlot === sl ? "selected" : ""}>${ctx.escHtml(sl)}</option>`).join("")}
+                </select>
+              </label>
+              ${isJewelSlot ? `<label class="market-scope-field" title="Select PoE 2 Jewel base type (Ruby = Str/Life/Armour, Emerald = Dex/Evasion/Speed, Sapphire = Int/ES/Spell)">
+                <span>${ctx.ico("gem")} Base</span>
+                <select id="mktJewelBaseSel" class="pob-cfg-select">
+                  <option value="auto" ${marketScanJewelBase === "auto" ? "selected" : ""}>Auto${recJewelBase ? ` (${ctx.escHtml(recJewelBase)})` : ""}</option>
+                  <option value="ruby" ${marketScanJewelBase === "ruby" ? "selected" : ""}>Ruby</option>
+                  <option value="emerald" ${marketScanJewelBase === "emerald" ? "selected" : ""}>Emerald</option>
+                  <option value="sapphire" ${marketScanJewelBase === "sapphire" ? "selected" : ""}>Sapphire</option>
+                </select>
+              </label>` : ""}
+              <label class="market-scope-field">
+                <span>Level</span>
+                <select id="mktLvlSel" class="pob-cfg-select">
+                  <option value="now" ${marketScanLevelMode === "now" ? "selected" : ""}>Now (≤ Lv ${charLvl})</option>
+                  <option value="plus3" ${marketScanLevelMode === "plus3" ? "selected" : ""}>+3 (≤ Lv ${Math.min(100, charLvl + 3)})</option>
+                  <option value="plus5" ${marketScanLevelMode === "plus5" ? "selected" : ""}>+5 (≤ Lv ${Math.min(100, charLvl + 5)})</option>
+                  <option value="any" ${marketScanLevelMode === "any" ? "selected" : ""}>Any Lv</option>
+                </select>
+              </label>
+              <div class="shopper-budget-cluster">
+                <div class="seg-group" role="group" aria-label="Shopper budget presets">
+                  ${[["5ex", "≤5 Ex"], ["15ex", "≤15 Ex"], ["50ex", "≤50 Ex"], ["1div", "≤1 Div"], ["5div", "≤5 Div"], ["any", "Any"]].map(([bk, bl]) =>
+                    `<button type="button" class="seg-btn ${marketScanBudget === bk ? "active" : ""}" data-mkt-budget="${bk}">${bl}</button>`
+                  ).join("")}
+                </div>
+                <div class="budget-custom-group ${isCustomBScope ? "is-custom" : ""}" title="Custom max budget (up to 500 Div)">
                   <span class="dim" style="font-size:10px;">Max</span>
-                  <input id="mktBudgetNum" type="number" min="1" max="${curUnit === "div" ? 500 : 50000}" step="1" class="budget-num-input" value="${ctx.escHtml(curVal)}" placeholder="10" aria-label="Custom budget amount" />
+                  <input id="mktBudgetNum" type="number" min="1" max="${curUnitScope === "div" ? 500 : 50000}" step="1" class="budget-num-input" value="${ctx.escHtml(curValScope)}" placeholder="10" aria-label="Custom budget amount" />
                   <select id="mktBudgetUnit" class="pob-cfg-select" style="padding:1px 4px;font-size:10.5px;" aria-label="Custom budget currency">
-                    <option value="ex" ${curUnit === "ex" ? "selected" : ""}>Ex</option>
-                    <option value="div" ${curUnit === "div" ? "selected" : ""}>Div</option>
+                    <option value="ex" ${curUnitScope === "ex" ? "selected" : ""}>Ex</option>
+                    <option value="div" ${curUnitScope === "div" ? "selected" : ""}>Div</option>
                   </select>
-                </div>`;
-              })()}
+                </div>
+              </div>
+            </div>
+            <div class="shopper-scope-row shopper-scope-row-sub">
+              <label class="market-scope-check ${marketScanApplyAttrCeilings ? "on" : ""}" title="${ctx.escHtml(attrCeilingsTip)}">
+                <input id="mktSafeAttrsCb" type="checkbox" ${marketScanApplyAttrCeilings ? "checked" : ""} />Safe Attrs
+              </label>
+              <label class="market-scope-check ${fairCompareOn ? "on" : ""}" title="Normalize listings with 20% quality, matching runes, and anoints for fair PoB2 comparison">
+                <input id="mktFairCompareCb" type="checkbox" ${fairCompareOn ? "checked" : ""} />Fair Compare
+              </label>
+              <label class="market-scope-check shopper-instant-toggle ${marketScanInstantOnly ? "on" : ""}" title="Only show Instant Buyout listings (status: securable) — uncheck to include whisper / in-person trades">
+                <input id="mktInstantOnlyCb" type="checkbox" ${marketScanInstantOnly ? "checked" : ""} />Instant Buy
+              </label>
+              <label class="market-scope-check ${marketScanExcludeCorrupted ? "on" : ""}" title="Exclude corrupted items so you can craft/exalt/socket them">
+                <input id="mktNoCorruptCb" type="checkbox" ${marketScanExcludeCorrupted ? "checked" : ""} />No Corrupt
+              </label>
+              <details class="market-adv-details market-adv-inline">
+                <summary>
+                  <span>Advanced</span>
+                  <span class="dim num" style="font-size:10px;">${ctx.escHtml(advFiltersSummary)} ▾</span>
+                </summary>
+                <div class="pob-cfg-grid mt-8">
+                  <label class="market-scope-field">
+                    <span>Min Gain</span>
+                    <select id="mktMinGainSel" class="pob-cfg-select">
+                      <option value="0" ${Number(marketScanMinGain) === 0 ? "selected" : ""}>Any Gain</option>
+                      <option value="1" ${Number(marketScanMinGain) === 1 ? "selected" : ""}>≥ +1%</option>
+                      <option value="3" ${Number(marketScanMinGain) === 3 ? "selected" : ""}>≥ +3%</option>
+                      <option value="5" ${Number(marketScanMinGain) === 5 ? "selected" : ""}>≥ +5%</option>
+                      <option value="10" ${Number(marketScanMinGain) === 10 ? "selected" : ""}>≥ +10%</option>
+                      <option value="20" ${Number(marketScanMinGain) === 20 ? "selected" : ""}>≥ +20%</option>
+                    </select>
+                  </label>
+                  <label class="market-scope-field">
+                    <span>Sort</span>
+                    <select id="mktSortSel" class="pob-cfg-select">
+                      <option value="gain" ${marketScanSort === "gain" ? "selected" : ""}>Best Gain / Fix</option>
+                      <option value="value" ${marketScanSort === "value" ? "selected" : ""}>Best Value / Div</option>
+                    </select>
+                  </label>
+                  <label class="market-scope-check ${marketScanRequireFit ? "on" : ""}" title="Require zero Str/Dex/Int, Spirit, or offhand-unequip shortfalls">
+                    <input id="mktRequireFitCb" type="checkbox" ${marketScanRequireFit ? "checked" : ""} />Fit Build
+                  </label>
+                  <label class="market-scope-check ${!marketScanNonUnique ? "on" : ""}" title="Include Unique items in Trade 2 market scan">
+                    <input id="mktIncludeUniquesCb" type="checkbox" ${!marketScanNonUnique ? "checked" : ""} />Include Uniques
+                  </label>
+                </div>
+              </details>
+              ${marketScanResult && marketScanResult.tradeUrl ? `<a href="${ctx.escHtml(marketScanResult.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" style="margin-left:auto;padding:2px 8px;font-size:10.5px;">Broad Search ↗</a>` : ""}
             </div>
           </div>
-          <details class="market-adv-details">
-            <summary>
-              <span>Advanced Filters</span>
-              <span class="dim num" style="font-size:10.5px;">${ctx.escHtml(advFiltersSummary)} ▾</span>
-            </summary>
-            <div class="pob-cfg-grid mt-8">
-              <label class="market-scope-field">
-                <span>Min Gain</span>
-                <select id="mktMinGainSel" class="pob-cfg-select">
-                  <option value="0" ${Number(marketScanMinGain) === 0 ? "selected" : ""}>Any Gain</option>
-                  <option value="1" ${Number(marketScanMinGain) === 1 ? "selected" : ""}>≥ +1%</option>
-                  <option value="3" ${Number(marketScanMinGain) === 3 ? "selected" : ""}>≥ +3%</option>
-                  <option value="5" ${Number(marketScanMinGain) === 5 ? "selected" : ""}>≥ +5%</option>
-                  <option value="10" ${Number(marketScanMinGain) === 10 ? "selected" : ""}>≥ +10%</option>
-                  <option value="20" ${Number(marketScanMinGain) === 20 ? "selected" : ""}>≥ +20%</option>
-                </select>
-              </label>
-              <label class="market-scope-field">
-                <span>Sort</span>
-                <select id="mktSortSel" class="pob-cfg-select">
-                  <option value="gain" ${marketScanSort === "gain" ? "selected" : ""}>Best % Gain</option>
-                  <option value="value" ${marketScanSort === "value" ? "selected" : ""}>Best % / Exalt</option>
-                </select>
-              </label>
-              <label class="market-scope-check ${marketScanRequireFit ? "on" : ""}" title="Require zero Str/Dex/Int, Spirit, or offhand-unequip shortfalls">
-                <input id="mktRequireFitCb" type="checkbox" ${marketScanRequireFit ? "checked" : ""} />Fit Build
-              </label>
-              <label class="market-scope-check ${marketScanFairSockets ? "on" : ""}" title="Simulate filling empty rune sockets with best PoB2 runes">
-                <input id="mktFairSocketsCb" type="checkbox" ${marketScanFairSockets ? "checked" : ""} />Fair Runes
-              </label>
-              <label class="market-scope-check ${!marketScanNonUnique ? "on" : ""}" title="Include Unique items in Trade 2 market scan">
-                <input id="mktIncludeUniquesCb" type="checkbox" ${!marketScanNonUnique ? "checked" : ""} />Include Uniques
-              </label>
-            </div>
-          </details>
-          <div class="market-tos-note">
-            <span>100% GGG ToS-Safe: on-demand public Trade 2 lookup (max 10 listings) · PoE 2 1.0 mod-verified · simulated locally in PoB2.</span>
-            ${marketScanResult && marketScanResult.tradeUrl ? `<a href="${ctx.escHtml(marketScanResult.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost">Open Trade 2 Search ↗</a>` : ""}
-          </div>
-          ${mktScopeStale ? `<div class="subbox" style="padding:6px 10px;border-color:var(--border-brass);color:var(--gold-bright);font-size:11.5px;">Request or filters changed since last shop — press <b>Enter</b> or click <b>Shop Now</b> to refresh.</div>` : ""}
+          ${mktScopeStale ? `<div class="subbox" style="padding:5px 10px;border-color:var(--border-brass);color:var(--gold-bright);font-size:11px;">Filters changed since last shop — press <b>Enter</b> or click <b>Shop Now</b> to refresh.</div>` : ""}
         `;
 
         let mktContent = "";
         if (marketScanLoading) {
           const shopDesc = (marketScanPrompt || "").trim()
             ? `"${ctx.escHtml(marketScanPrompt.trim())}"`
-            : `<b>${ctx.escHtml(marketScanSlot)}</b>`;
-          mktContent = `<div class="subbox muted" style="text-align:center;padding:18px;">Shopping public PoE 2 Trade 2 (${marketScanInstantOnly ? "Instant Buyout Only" : "Instant + Whisper"}) for ${shopDesc} and verifying candidates locally…</div>`;
+            : `<b>${ctx.escHtml(marketScanSlot)}</b> (${ctx.escHtml(goalLabelMap[marketScanGoal] || marketScanGoal)})`;
+          mktContent = `<div class="subbox muted" style="text-align:center;padding:18px;">Shopping public PoE 2 Trade 2 (${marketScanInstantOnly ? "Instant Buyout Only" : "Instant + Whisper"}) for ${shopDesc} and proving candidates locally in PoB2…</div>`;
         } else if (marketScanResult) {
           const mr = marketScanResult;
           const items = Array.isArray(mr.results) ? mr.results : [];
-          const pills = Array.isArray(mr.filterPills) ? mr.filterPills : [];
+          const pills = (Array.isArray(mr.filterPills) ? mr.filterPills : []).filter(p => {
+            const s = String(p || "").trim();
+            if (!s) return false;
+            // Hide pills that simply echo the visible Slot / Level / Budget / Instant Buy controls above
+            if (/^(Instant Buyout Only|Any Level|<= Lv \d+|<= \d+(?:\.\d+)?\s*(?:Ex|Div|c))$/i.test(s)) return false;
+            if (mr.slot && s.toLowerCase() === String(mr.slot).toLowerCase()) return false;
+            return true;
+          });
           const pillsHtml = pills.length
             ? `<div class="shopper-parsed-pills">${pills.map(p => `<span class="shopper-pill">${ctx.escHtml(p)}</span>`).join("")}</div>`
             : "";
@@ -1362,27 +1585,42 @@
           const relaxBannerHtml = mr.relaxedNote
             ? `<div class="shopper-info-banner relax">${ctx.ico("info")} ${ctx.escHtml(mr.relaxedNote)}</div>`
             : "";
+          const activeGoalLbl = goalLabelMap[normalizeUiShopperGoal(mr.goal || marketScanGoal)] || (mr.mode || advMode);
           const summaryLine = mr.ok
-            ? `<div class="dim" style="font-size:11px;margin-bottom:6px;">
-                <b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : (mr.directShop ? " (Direct Shop)" : ` (${ctx.escHtml(mr.mode || advMode)})`)} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> listings in <b>${ctx.escHtml(mr.league || "")}</b> · Checked <b>${mr.evaluatedCount || 0}</b>${!isDirectShopResp ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (45s cache)" : ""} · <b>${items.length}</b> shown
+            ? `<div class="dim" style="font-size:11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                <span><b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>${mr.partyMode ? " (Ally / Custom)" : (mr.directShop ? " (Direct Shop)" : ` (${ctx.escHtml(activeGoalLbl)})`)} · Found <b>${Number(mr.totalMatches || 0).toLocaleString()}</b> in <b>${ctx.escHtml(mr.league || "")}</b> · Simulated <b>${mr.evaluatedCount || 0}</b>${!isDirectShopResp ? ` in <b>${mr.calcMs || 0}ms</b>` : ""}${mr.cached ? " (cache)" : ""} · <b>${items.length}</b> shown</span>
+                <span style="font-size:10px;opacity:0.75;">ToS-safe public Trade 2 · PoB2 simulated locally</span>
               </div>`
             : "";
           if (mr.rateLimited) {
-            mktContent = `${pillsHtml}<div class="pob-warn-box">${ctx.ico("clock")} GGG Trade 2 rate-limit cooldown (${mr.retryAfterSec || 5}s) — click <b>Open Trade 2 Search ↗</b> or retry shortly.</div>`;
+            mktContent = `${pillsHtml}<div class="pob-warn-box">${ctx.ico("clock")} GGG Trade 2 rate-limit cooldown (${mr.retryAfterSec || 5}s) — click <b>Broad Search ↗</b> or retry shortly.</div>`;
           } else if (!mr.ok) {
             mktContent = `${pillsHtml}${errBannerHtml}`;
           } else if (!items.length) {
             mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}<div class="subbox muted" style="text-align:center;padding:16px;">
               No listings in the top ${mr.fetchedCount || 0} Trade 2 matches met your ${mr.instantBuyoutOnly ? "<b>Instant Buyout</b> / " : ""}level / budget${isDirectShopResp ? "" : " / fit"} criteria for <b>${ctx.escHtml(mr.slot || marketScanSlot)}</b>.<br/>
-              Try raising <b>Budget</b>, loosening one mod roll, toggling off <b>Instant Buy Only</b>, or opening the search directly on Trade 2.
+              Try raising <b>Budget</b>, loosening one mod roll, toggling off <b>Instant Buy</b>, or opening the broad search on Trade 2.
             </div>`;
           } else {
             mktContent = `${errBannerHtml}${pillsHtml}${partyBannerHtml}${relaxBannerHtml}${summaryLine}
               <div class="market-results-grid">
                 ${items.map((it, idx) => {
                   const isDirectRank = Boolean(mr.partyMode || mr.directShop || (it && it.verdict === "CUSTOM"));
-                  const isShopBlocked = !isDirectRank && (String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false);
+                  const rawStatus = String((it && it.status) || "").toUpperCase();
+                  const statusKind = !isDirectRank
+                    ? (rawStatus === "FIXES" || rawStatus === "PASS" || rawStatus === "BREAKS"
+                      ? rawStatus
+                      : ((String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false) ? "BREAKS" : "PASS"))
+                    : "";
+                  const isShopBlocked = !isDirectRank && (statusKind === "BREAKS" || String((it && it.verdict) || "").toUpperCase() === "BLOCKED" || it.fitOk === false);
                   const rarCls = it.rarity === "Unique" ? "rar-unique" : (it.rarity === "Magic" ? "rar-magic" : "");
+                  const statusBadgeHtml = statusKind === "FIXES"
+                    ? `<span class="shopper-status-pill is-fixes">${ctx.ico("shieldCheck")} FIXES</span>`
+                    : (statusKind === "BREAKS"
+                      ? `<span class="shopper-status-pill is-breaks">${ctx.ico("warn")} BREAKS</span>`
+                      : (statusKind === "PASS"
+                        ? `<span class="shopper-status-pill is-pass">${ctx.ico("check")} PASS</span>`
+                        : ""));
                   const buyBadge = it.instantBuyout
                     ? `<span class="pill pill-green pill-xs">Instant Buy</span>`
                     : `<span class="pill pill-amber pill-xs">Whisper</span>`;
@@ -1393,10 +1631,29 @@
                       : (isShopBlocked
                         ? (it.reqLevel ? `<span class="pill pill-xs num">Req Lv ${it.reqLevel}</span>` : "")
                         : `<span class="pill pill-green pill-xs">Equip Now${it.reqLevel ? ` (Lv ${it.reqLevel})` : ""}</span>`));
+                  const reqAttrParts = [];
+                  if (Number(it.reqStr || 0) > 0) reqAttrParts.push(`S${it.reqStr}`);
+                  if (Number(it.reqDex || 0) > 0) reqAttrParts.push(`D${it.reqDex}`);
+                  if (Number(it.reqInt || 0) > 0) reqAttrParts.push(`I${it.reqInt}`);
+                  const reqAttrBadge = reqAttrParts.length
+                    ? `<span class="pill pill-xs num" title="Attribute requirements: Str ${it.reqStr || 0} / Dex ${it.reqDex || 0} / Int ${it.reqInt || 0}">Req ${reqAttrParts.join("/")}</span>`
+                    : "";
+
+                  const issuesFixed = Array.isArray(it.issuesFixed) ? it.issuesFixed.filter(Boolean) : [];
+                  const issuesBroken = Array.isArray(it.issuesBroken) ? it.issuesBroken.filter(Boolean) : [];
+                  const issuesDiffHtml = (issuesFixed.length || issuesBroken.length)
+                    ? `<div class="shopper-issues-diff">
+                        ${issuesFixed.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("check")} ${ctx.escHtml(f)}</span>`).join("")}
+                        ${issuesBroken.map(b => `<span class="shopper-issue-chip is-broken">${ctx.ico("warn")} ${ctx.escHtml(b)}</span>`).join("")}
+                      </div>`
+                    : "";
+
                   const chips = [];
                   if (!isDirectRank) {
-                    if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.clearDpsPct)} Clear DPS`, good: it.clearDpsPct > 0 });
-                    if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.bossDpsPct)} Boss DPS`, good: it.bossDpsPct > 0 });
+                    if (Math.abs(it.clearDpsPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.clearDpsPct)} DPS`, good: it.clearDpsPct > 0 });
+                    if (it.bossDpsPct != null && Math.abs(it.bossDpsPct) >= 0.05 && Math.abs(it.bossDpsPct - (it.clearDpsPct || 0)) >= 0.25) {
+                      chips.push({ txt: `${ctx.fmtPobPct(it.bossDpsPct)} Boss`, good: it.bossDpsPct > 0 });
+                    }
                     if (Math.abs(it.ehpPct || 0) >= 0.05) chips.push({ txt: `${ctx.fmtPobPct(it.ehpPct)} eHP`, good: it.ehpPct > 0 });
                     if (Math.abs(it.worstMaxHitDelta || 0) >= 1) chips.push({ txt: `${ctx.fmtPobInt(it.worstMaxHitDelta)} Max Hit`, good: it.worstMaxHitDelta > 0 });
                     if (it.lifeDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lifeDelta)} Life`, good: it.lifeDelta > 0 });
@@ -1406,23 +1663,66 @@
                     if (it.coldResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.coldResDelta)}% Cold`, good: it.coldResDelta > 0 });
                     if (it.lightResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.lightResDelta)}% Light`, good: it.lightResDelta > 0 });
                     if (it.chaosResDelta) chips.push({ txt: `${ctx.fmtPobInt(it.chaosResDelta)}% Chaos`, good: it.chaosResDelta > 0 });
+                    const attrBits = [];
+                    if (it.strDelta) attrBits.push(`${it.strDelta > 0 ? "+" : ""}${it.strDelta} Str`);
+                    if (it.dexDelta) attrBits.push(`${it.dexDelta > 0 ? "+" : ""}${it.dexDelta} Dex`);
+                    if (it.intDelta) attrBits.push(`${it.intDelta > 0 ? "+" : ""}${it.intDelta} Int`);
+                    if (attrBits.length) {
+                      const attrNet = (it.strDelta || 0) + (it.dexDelta || 0) + (it.intDelta || 0);
+                      chips.push({ txt: attrBits.join(" "), good: attrNet >= 0 });
+                    }
+                    if (Math.abs(it.moveSpeedDeltaPct || 0) >= 0.5) {
+                      chips.push({ txt: `${ctx.fmtPobInt(Math.round(it.moveSpeedDeltaPct))}% MS`, good: it.moveSpeedDeltaPct > 0 });
+                    }
+                    if (Math.abs(it.manaSustainNetDelta || 0) >= 1) {
+                      const msVal = Number(it.manaSustainNetDelta);
+                      chips.push({ txt: `${msVal > 0 ? "+" : ""}${Math.round(msVal)}/s Mana`, good: msVal > 0 });
+                    }
+                    if (Math.abs(it.lifeRegenNetDelta || 0) >= 1) {
+                      const lrVal = Number(it.lifeRegenNetDelta);
+                      chips.push({ txt: `${lrVal > 0 ? "+" : ""}${Math.round(lrVal)}/s Regen`, good: lrVal > 0 });
+                    }
                   } else if (Array.isArray(it.matchedWantedLabels) && it.matchedWantedLabels.length) {
                     it.matchedWantedLabels.forEach(lbl => chips.push({ txt: lbl, good: true }));
                   }
                   const nonLvlWarns = (it.warnings || []).filter(w => !/^Requires Level /i.test(w));
-                  const mktModeLbl = (mr.mode || advMode) === "dps" ? "Max DPS" : ((mr.mode || advMode) === "survival" ? "Survival" : "Balanced");
+
+                  // Value pill: prefer DPS/Div or Fix Score when present
+                  const valuePillHtml = !isDirectRank
+                    ? (it.dpsPerDiv != null && Number.isFinite(Number(it.dpsPerDiv)) && Math.abs(Number(it.dpsPerDiv)) >= 0.05
+                      ? `<span class="shopper-value-pill num" title="PoB2 Clear DPS % gained per Divine Orb">${Number(it.dpsPerDiv) >= 0 ? "+" : ""}${Number(it.dpsPerDiv).toFixed(1)}% DPS/Div</span>`
+                      : (it.fixScore != null && Number(it.fixScore) > 0
+                        ? `<span class="shopper-value-pill num" title="PoB2 Build-Fix Score">Fix Score ${Math.round(Number(it.fixScore))}</span>`
+                        : (it.gainPerExalt != null && Number.isFinite(Number(it.gainPerExalt))
+                          ? `<span class="shopper-value-pill num">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}%/ex</span>`
+                          : "")))
+                    : "";
+
+                  const isCompositeScoreGoal = ["auto_fix", "cap_resists", "fix_spirit", "fix_sustain"].includes(normalizeUiShopperGoal(mr.goal || marketScanGoal));
+                  const heroScoreNum = Number(it.modeGainPct || 0);
+                  const heroPrimaryTxt = isCompositeScoreGoal
+                    ? `${heroScoreNum >= 0 ? "+" : ""}${heroScoreNum.toFixed(1)} Score`
+                    : ctx.fmtPobPct(heroScoreNum);
                   const heroHtml = isDirectRank
                     ? `<div class="market-gain-hero">
                         <span class="market-gain-pct">${ctx.escHtml(it.priceDisplay || "—")}</span>
                         <span class="dim" style="font-size:9.5px;">${it.totalWantedCount > 0 ? `${it.matchedWantedCount}/${it.totalWantedCount} Mods` : "Matched"}</span>
                       </div>`
-                    : `<div class="market-gain-hero">
-                        <span class="market-gain-pct" style="${(it.modeGainPct || 0) < 0 ? "color:var(--amber);" : ""}">${ctx.fmtPobPct(it.modeGainPct)}</span>
-                        <span class="dim" style="font-size:9.5px;">${ctx.escHtml(mktModeLbl)}</span>
-                        ${it.gainPerExalt != null ? `<span class="dim num" style="font-size:10px;">${Number(it.gainPerExalt) >= 0 ? "+" : ""}${Number(it.gainPerExalt).toFixed(2)}% / ex</span>` : ""}
+                    : `<div class="market-gain-hero" title="${isCompositeScoreGoal ? "Composite PoB2 goal score (DPS + eHP + diagnosed issue fix bonus)" : "PoB2 mode gain %"}">
+                        ${statusBadgeHtml}
+                        <span class="market-gain-pct" style="${heroScoreNum < 0 ? "color:var(--amber);" : ""}">${heroPrimaryTxt}</span>
+                        ${valuePillHtml}
                       </div>`;
                   const mktArtUrl = ctx.resolveRealItemArtUrl(it.itemName, it.baseName || it.baseType || "", it.iconUrl || it.icon || "");
-                  return `<div class="market-item-card ${idx === 0 && !isShopBlocked ? "top-pick" : ""}">
+                  const directUrl = (it.directTradeUrl && /^https:\/\//i.test(String(it.directTradeUrl).trim())) ? String(it.directTradeUrl).trim() : "";
+                  const broadUrl = (mr.tradeUrl && /^https:\/\//i.test(String(mr.tradeUrl).trim())) ? String(mr.tradeUrl).trim() : "";
+                  const primaryTradeHref = directUrl || broadUrl;
+                  const showBroadSecondary = Boolean(broadUrl && directUrl && broadUrl !== directUrl);
+                  const cardStateCls = statusKind === "FIXES"
+                    ? "is-fixes"
+                    : (statusKind === "BREAKS" ? "is-breaks" : (idx === 0 && !isShopBlocked ? "top-pick" : ""));
+
+                  return `<div class="market-item-card ${cardStateCls}">
                     ${it.shopperVerdict ? `<div class="shopper-verdict-line">${ctx.escHtml(it.shopperVerdict)}</div>` : ""}
                     <div class="market-item-top">
                       ${ctx.renderArtThumbFrame(mktArtUrl, "is-md")}
@@ -1432,26 +1732,28 @@
                           ${buyBadge}
                           <span class="pill pill-brass pill-xs num">${ctx.escHtml(it.priceDisplay || "—")}</span>
                           ${lvlBadge}
-                          ${!isDirectRank ? (isShopBlocked
-                            ? `<span class="pill pill-red pill-xs">${ctx.ico("warn")} ${String((it && it.verdict) || "").toUpperCase() === "BLOCKED" ? "BLOCKED" : "Doesn't Fit"}</span>`
-                            : (it.fitOk ? `<span class="pill pill-green pill-xs">${ctx.ico("check")} Fits Build</span>` : "")
-                          ) : ""}
+                          ${reqAttrBadge}
+                          ${Number(it.quality || 0) > 0 ? `<span class="pill pill-xs num">Q${it.quality}%</span>` : ""}
                           ${it.corrupted ? `<span class="pill pill-red pill-xs">Corrupted</span>` : ""}
+                          ${it.mirrored ? `<span class="pill pill-blue pill-xs">Mirrored</span>` : ""}
+                          ${it.sanctified ? `<span class="pill pill-amber pill-xs">Sanctified</span>` : ""}
                           ${it.ageLabel ? `<span class="dim">${ctx.escHtml(it.ageLabel)}</span>` : ""}
                           ${it.ilvl ? `<span class="dim num">iLvl ${it.ilvl}</span>` : ""}
                         </div>
                       </div>
                       ${heroHtml}
                     </div>
-                    ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 7).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
-                    ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Runes simulated: ${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
+                    ${issuesDiffHtml}
+                    ${chips.length ? `<div class="advisor-weights">${chips.slice(0, 12).map(c => `<span class="adv-chip ${c.good ? "chip-good" : "chip-bad"}">${ctx.escHtml(c.txt)}</span>`).join("")}</div>` : ""}
+                    ${Array.isArray(it.fairSocketsAdded) && it.fairSocketsAdded.length ? `<div class="dim" style="font-size:10.5px;color:var(--sage-bright);">Fair Compare: ${ctx.escHtml(it.fairSocketsAdded.join(", "))}</div>` : ""}
                     ${nonLvlWarns.length ? `<div class="pob-warn-box" style="padding:4px 7px;font-size:10.5px;">${ctx.ico("warn")} ${nonLvlWarns.map(w => ctx.escHtml(w)).join(" · ")}</div>` : ""}
                     ${Array.isArray(it.keyMods) && it.keyMods.length ? `<div class="market-mods-list">${it.keyMods.slice(0, 6).map(m => `<div>${ctx.escHtml(m)}</div>`).join("")}</div>` : ""}
                     <div class="shopper-card-actions">
-                      ${mr.tradeUrl ? `<a href="${ctx.escHtml(mr.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Open on Trade 2${it.seller ? ` (${ctx.escHtml(it.seller)})` : ""} ↗</a>` : ""}
-                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-craft-btn" data-shopper-craft-idx="${idx}">Test in Craft Lab</button>` : ""}
-                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-copy-btn" data-shopper-copy-idx="${idx}">Copy Item</button>` : ""}
+                      ${primaryTradeHref ? `<a href="${ctx.escHtml(primaryTradeHref)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass" title="${directUrl ? `Open exact Trade 2 listing${it.seller ? ` (${it.seller})` : ""}` : "Open Trade 2 search"}">${directUrl ? "Direct Listing" : "Trade 2"}${it.seller && !directUrl ? ` (${ctx.escHtml(it.seller)})` : ""} ↗</a>` : ""}
+                      ${showBroadSecondary ? `<a href="${ctx.escHtml(broadUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-ghost" title="Open full Trade 2 search query">Broad Search ↗</a>` : ""}
                       ${!it.instantBuyout && it.whisper ? `<button type="button" class="btn btn-sm btn-ghost shopper-whisper-btn" data-shopper-whisper-idx="${idx}">Copy Whisper</button>` : ""}
+                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-craft-btn" data-shopper-craft-idx="${idx}">Craft Lab</button>` : ""}
+                      ${it.itemRaw ? `<button type="button" class="btn btn-sm btn-ghost shopper-copy-btn" data-shopper-copy-idx="${idx}">Copy Item</button>` : ""}
                     </div>
                   </div>`;
                 }).join("")}
@@ -1460,8 +1762,8 @@
           }
         } else {
           mktContent = `${errBannerHtml}<div class="subbox muted" style="text-align:center;padding:18px;line-height:1.55;">
-            Type what you need above (like <b style="color:var(--gold-bright);">"chest with cold res, life and spirit under 10ex"</b> or <b style="color:var(--gold-bright);">"+3 minion rattling sceptre under 5ex for ally"</b>), or click a <b style="color:var(--gold-bright);">Quick Shop</b> chip.<br/>
-            Defaults to <b>Instant Buyout Only</b> and <b>Equippable Now (≤ Lv ${charLvl})</b> — simulated directly in Path of Building 2!
+            Click <b style="color:var(--gold-bright);">Fix</b> on any detected Build Diagnosis issue above, pick a <b style="color:var(--gold-bright);">Goal</b>, or ask Omen in plain English.<br/>
+            Defaults to <b>Safe Attrs</b>, <b>Fair Compare</b>, <b>Instant Buy</b>, and <b>Equippable Now (≤ Lv ${charLvl})</b> — proven locally in Path of Building 2!
           </div>`;
         }
 
@@ -1737,7 +2039,19 @@
               : (h >= 5 ? { lbl: "UPGRADE", cls: "pill-blue", cardCls: "adv-tier-med" }
                 : { lbl: "SOLID", cls: "pill-green", cardCls: "adv-tier-low" }));
           const showAll = !!ctx.state.advisorShowAllSlots;
-          const barHdr = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          const slotDiagIssues = (pobBuildDiagnosis && pobBuildDiagnosis.ok && Array.isArray(pobBuildDiagnosis.issues))
+            ? pobBuildDiagnosis.issues : [];
+          const slotDiagHealth = (pobBuildDiagnosis && Number.isFinite(Number(pobBuildDiagnosis.healthScore)))
+            ? Math.round(Number(pobBuildDiagnosis.healthScore)) : null;
+          const slotDiagTone = slotDiagHealth == null ? "" : (slotDiagHealth >= 85 ? "pill-green" : (slotDiagHealth >= 60 ? "pill-amber" : "pill-red"));
+          const slotDiagBanner = slotDiagIssues.length
+            ? `<div class="slot-diag-mini-bar">
+                <span class="pill ${slotDiagTone} pill-xs num">Health ${slotDiagHealth}%</span>
+                <span class="slot-diag-mini-txt"><b>${slotDiagIssues.length} build gap${slotDiagIssues.length === 1 ? "" : "s"}:</b> ${slotDiagIssues.slice(0, 3).map(i => ctx.escHtml(i.label)).join(" · ")}</span>
+                <button type="button" id="slotDiagOpenShopperBtn" class="btn btn-sm btn-brass" style="padding:2px 8px;font-size:10.5px;flex-shrink:0;">Fix in Shopper</button>
+              </div>`
+            : "";
+          const barHdr = `${slotDiagBanner}<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
             <div class="dim" style="font-size:11px;">Bottleneck: <b style="color:var(--gold-bright);">${ctx.escHtml(pobSlotAdvisor.worstBottleneck)}</b> · Computed in ${pobSlotAdvisor.calcMs}ms (${ctx.escHtml(pobSlotAdvisor.mode)})</div>
             <button id="toggleAllSlotsBtn" type="button" class="btn btn-sm ${showAll ? "btn-brass" : ""}">${showAll ? `Showing All ${slots.length} Slots (Switch to Top 3)` : `Show All ${slots.length} Slots`}</button>
           </div>`;
@@ -1750,21 +2064,26 @@
                   const slotUiK = ctx.UI_SLOT_FROM_POB[s.slotName] || s.slotName;
                   const slotEqIt = ctx.getEffectiveGearSlot(slotUiK);
                   const slotArtUrl = ctx.resolveRealItemArtUrl(s.equippedName, (slotEqIt && slotEqIt.base) || "", (slotEqIt && (slotEqIt.iconUrl || (slotEqIt.price && slotEqIt.price.iconUrl))) || "");
+                  const fixesChips = Array.isArray(s.fixesIssues) && s.fixesIssues.length
+                    ? `<div class="slot-fixes-row">${s.fixesIssues.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("wrench")} Fixes: ${ctx.escHtml(f)}</span>`).join("")}</div>`
+                    : "";
+                  const uniqBadge = s.isUnique ? `<span class="pill pill-amber pill-xs slot-uniq-pill">UNIQUE</span>` : "";
                   const modChips = (s.topMods || []).slice(0, 5).map(w => {
                     const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
                     return `<span class="adv-chip" title="${ctx.escHtml(w.text)} (${ctx.fmtPobPct(w.dpsPct)} DPS / ${ctx.fmtPobPct(w.ehpPct)} eHP)">${ctx.escHtml(short)} (${ctx.fmtPobPct(w.totalGainPct)})</span>`;
                   }).join("");
                   return `<div class="advisor-slot-card ${b.cardCls}">
                     <div class="advisor-slot-top">
-                      <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">${ctx.renderArtThumbFrame(slotArtUrl, "is-sm")}<span class="advisor-rank">#${s.rank} ${ctx.escHtml(s.slotName)}</span></span>
+                      <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;">${ctx.renderArtThumbFrame(slotArtUrl, "is-sm")}<span class="advisor-rank">#${s.rank} ${ctx.escHtml(s.slotName)}</span>${uniqBadge}</span>
                       <span class="pill pill-xs ${b.cls}">${b.lbl} · +${s.headroomScore.toFixed(1)}%</span>
                     </div>
                     <div class="advisor-cur" title="${ctx.escHtml(s.equippedName)}">${ctx.escHtml(s.equippedName)} · <span class="dim">${ctx.escHtml(s.itemCategory)}</span></div>
+                    ${fixesChips}
                     <div class="advisor-why">${ctx.escHtml(s.reason)}</div>
                     <div class="advisor-weights">${modChips}</div>
                     <div class="advisor-actions">
                       <a href="${ctx.escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass advisor-cta">Trade 2 (${ctx.escHtml(parseBudgetSpec(budgetKey).label)}) ↗</a>
-                      <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${ctx.escHtml(s.slotName)}" title="Open On-Demand PoB2 Market Scan for ${ctx.escHtml(s.slotName)}">Scan Market</button>
+                      <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${ctx.escHtml(s.slotName)}" data-mkt-goal="${ctx.escHtml(s.recommendedGoal || "")}" title="Open On-Demand PoB2 Market Scan for ${ctx.escHtml(s.slotName)}">Scan Market</button>
                     </div>
                   </div>`;
                 }).join("")}
@@ -1778,6 +2097,10 @@
                   const slotUiK = ctx.UI_SLOT_FROM_POB[s.slotName] || s.slotName;
                   const slotEqIt = ctx.getEffectiveGearSlot(slotUiK);
                   const slotArtUrl = ctx.resolveRealItemArtUrl(s.equippedName, (slotEqIt && slotEqIt.base) || "", (slotEqIt && (slotEqIt.iconUrl || (slotEqIt.price && slotEqIt.price.iconUrl))) || "");
+                  const uniqBadge = s.isUnique ? `<span class="pill pill-amber pill-xs slot-uniq-pill">UNIQUE</span>` : "";
+                  const fixesChips = Array.isArray(s.fixesIssues) && s.fixesIssues.length
+                    ? `<div class="slot-fixes-row">${s.fixesIssues.map(f => `<span class="shopper-issue-chip is-fixed">${ctx.ico("wrench")} Fixes: ${ctx.escHtml(f)}</span>`).join("")}</div>`
+                    : "";
                   const modChips = (s.topMods || []).slice(0, 4).map(w => {
                     const short = String(w.text || "").replace("#% increased ", "+% ").replace("#% to ", "+% ").replace("Adds # to # ", "+Flat ").replace("# to maximum ", "+");
                     return `<span class="adv-chip">${ctx.escHtml(short)} (${ctx.fmtPobPct(w.totalGainPct)})</span>`;
@@ -1788,14 +2111,16 @@
                         <span class="num muted" style="width:20px;">#${s.rank}</span>
                         ${ctx.renderArtThumbFrame(slotArtUrl, "is-sm")}
                         <b style="color:var(--text);">${ctx.escHtml(s.slotName)}</b>
+                        ${uniqBadge}
                         <span class="dim" style="font-size:11.5px;">${ctx.escHtml(s.equippedName)}</span>
                         <span class="pill pill-xs ${b.cls}">${b.lbl} (+${s.headroomScore.toFixed(1)}%)</span>
                       </div>
+                      ${fixesChips}
                       <div class="adv-row-sub">${ctx.escHtml(s.reason)}</div>
                       <div class="advisor-weights" style="margin-top:4px;">${modChips}</div>
                     </div>
                     <div class="adv-row-btns">
-                      <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${ctx.escHtml(s.slotName)}">Scan</button>
+                      <button type="button" class="btn btn-sm open-market-slot-btn" data-mkt-slot="${ctx.escHtml(s.slotName)}" data-mkt-goal="${ctx.escHtml(s.recommendedGoal || "")}">Scan</button>
                       <a href="${ctx.escHtml(s.tradeUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-brass">Trade 2 ↗</a>
                     </div>
                   </div>`;
@@ -1808,9 +2133,9 @@
         }
       }
 
-      const isAdvLoading = !!(pobSlotAdvisorLoadingKey || pobUniqueAdvisorLoadingKey || pobRuneAdvisorLoadingKey || pobAnointAdvisorLoadingKey || marketScanLoading);
+      const isAdvLoading = !!(pobSlotAdvisorLoadingKey || pobUniqueAdvisorLoadingKey || pobRuneAdvisorLoadingKey || pobAnointAdvisorLoadingKey || pobBuildDiagnosisLoadingKey || marketScanLoading);
       const loadingSpinner = isAdvLoading ? " (Calculating…)" : "";
-      const showModeSel = viewMode !== "uniques";
+      const showModeSel = viewMode !== "uniques" && viewMode !== "market";
       const showBudgetSel = viewMode === "slots";
       const showRefreshBtn = viewMode !== "market";
       card.innerHTML = `
@@ -1864,9 +2189,22 @@
           renderUpgradeAdvisor(computeGearSummary());
         };
       }
+      const slotDiagOpenBtn = document.getElementById("slotDiagOpenShopperBtn");
+      if (slotDiagOpenBtn) {
+        slotDiagOpenBtn.onclick = () => {
+          ctx.state.advisorView = "market";
+          ctx.saveState();
+          renderUpgradeAdvisor(computeGearSummary());
+        };
+      }
       card.querySelectorAll(".open-market-slot-btn").forEach(btn => {
         btn.onclick = () => {
           marketScanSlot = btn.dataset.mktSlot || "Weapon 1";
+          const recG = normalizeUiShopperGoal(btn.dataset.mktGoal || "");
+          if (recG) {
+            marketScanGoal = recG;
+            marketScanGoalUserSet = true;
+          }
           marketScanPrompt = "";
           marketScanBudget = ctx.state.tradeBudget || "15ex";
           ctx.state.advisorView = "market";
@@ -1935,6 +2273,56 @@
           if (inp) inp.focus();
         };
       }
+      const diagIssuesNow = (pobBuildDiagnosis && pobBuildDiagnosis.ok && Array.isArray(pobBuildDiagnosis.issues))
+        ? pobBuildDiagnosis.issues : [];
+      card.querySelectorAll("[data-diag-fix-idx]").forEach(btn => {
+        btn.onclick = () => {
+          const iss = diagIssuesNow[Number(btn.dataset.diagFixIdx)];
+          if (!iss) return;
+          if (String(iss.kind || "").toLowerCase() === "anoint") {
+            ctx.state.advisorView = "augments";
+            ctx.saveState();
+            renderUpgradeAdvisor(computeGearSummary());
+            return;
+          }
+          const nextGoal = normalizeUiShopperGoal(iss.goalMode) || "auto_fix";
+          marketScanGoal = nextGoal;
+          marketScanGoalUserSet = true;
+          marketScanTargetIssueId = iss.id || "";
+          if (Array.isArray(iss.recommendedSlots) && iss.recommendedSlots.length) {
+            const firstSlot = normalizeMarketSlotForUi(iss.recommendedSlots[0]);
+            if (firstSlot) marketScanSlot = firstSlot;
+          }
+          marketScanApplyAttrCeilings = true;
+          marketScanFairSockets = true;
+          marketScanAutoMaxQuality = true;
+          marketScanPrompt = "";
+          runMarketUpgradeScan("");
+        };
+      });
+      const diagMaxDpsBtn = document.getElementById("diagShopMaxDpsBtn");
+      if (diagMaxDpsBtn) {
+        diagMaxDpsBtn.onclick = () => {
+          marketScanGoal = "max_dps";
+          marketScanGoalUserSet = true;
+          marketScanTargetIssueId = "";
+          marketScanPrompt = "";
+          runMarketUpgradeScan("");
+        };
+      }
+      const diagRefreshBtn = document.getElementById("diagRefreshBtn");
+      if (diagRefreshBtn) diagRefreshBtn.onclick = () => ensurePobBuildDiagnosis(true);
+
+      card.querySelectorAll("[data-mkt-goal]").forEach(btn => {
+        btn.onclick = () => {
+          const g = normalizeUiShopperGoal(btn.dataset.mktGoal);
+          if (!g) return;
+          marketScanGoal = g;
+          marketScanGoalUserSet = true;
+          marketScanTargetIssueId = "";
+          rerenderMktScope();
+        };
+      });
       const quickChipsNow = viewMode === "market" ? computeLiveShopperChips() : [];
       card.querySelectorAll("[data-shopper-chip]").forEach(btn => {
         btn.onclick = () => {
@@ -1942,6 +2330,7 @@
           const ch = quickChipsNow[idx];
           if (!ch) return;
           if (ch.slot) marketScanSlot = ch.slot;
+          marketScanTargetIssueId = "";
           marketScanPrompt = ch.prompt || "";
           runMarketUpgradeScan(marketScanPrompt);
         };
@@ -1950,8 +2339,20 @@
       if (mktInstantCb) mktInstantCb.onchange = () => { marketScanInstantOnly = mktInstantCb.checked; rerenderMktScope(); };
       const mktNoCorruptCb = document.getElementById("mktNoCorruptCb");
       if (mktNoCorruptCb) mktNoCorruptCb.onchange = () => { marketScanExcludeCorrupted = mktNoCorruptCb.checked; rerenderMktScope(); };
+      const mktSafeAttrsCb = document.getElementById("mktSafeAttrsCb");
+      if (mktSafeAttrsCb) mktSafeAttrsCb.onchange = () => { marketScanApplyAttrCeilings = mktSafeAttrsCb.checked; rerenderMktScope(); };
+      const mktFairCompareCb = document.getElementById("mktFairCompareCb");
+      if (mktFairCompareCb) {
+        mktFairCompareCb.onchange = () => {
+          marketScanFairSockets = mktFairCompareCb.checked;
+          marketScanAutoMaxQuality = mktFairCompareCb.checked;
+          rerenderMktScope();
+        };
+      }
+      const mktJewelBaseSel = document.getElementById("mktJewelBaseSel");
+      if (mktJewelBaseSel) mktJewelBaseSel.onchange = () => { marketScanJewelBase = mktJewelBaseSel.value || "auto"; rerenderMktScope(); };
       const mktSlotSel = document.getElementById("mktSlotSel");
-      if (mktSlotSel) mktSlotSel.onchange = () => { marketScanSlot = mktSlotSel.value; rerenderMktScope(); };
+      if (mktSlotSel) mktSlotSel.onchange = () => { marketScanSlot = mktSlotSel.value; marketScanTargetIssueId = ""; rerenderMktScope(); };
       const mktLvlSel = document.getElementById("mktLvlSel");
       if (mktLvlSel) mktLvlSel.onchange = () => { marketScanLevelMode = mktLvlSel.value; rerenderMktScope(); };
       const mktMinGainSel = document.getElementById("mktMinGainSel");
@@ -1960,8 +2361,6 @@
       if (mktSortSel) mktSortSel.onchange = () => { marketScanSort = mktSortSel.value; rerenderMktScope(); };
       const mktFitCb = document.getElementById("mktRequireFitCb");
       if (mktFitCb) mktFitCb.onchange = () => { marketScanRequireFit = mktFitCb.checked; rerenderMktScope(); };
-      const mktFairCb = document.getElementById("mktFairSocketsCb");
-      if (mktFairCb) mktFairCb.onchange = () => { marketScanFairSockets = mktFairCb.checked; rerenderMktScope(); };
       const mktUniqCb = document.getElementById("mktIncludeUniquesCb");
       if (mktUniqCb) mktUniqCb.onchange = () => { marketScanNonUnique = !mktUniqCb.checked; rerenderMktScope(); };
       const mktScanBtn = document.getElementById("runMarketScanBtn");
@@ -4020,6 +4419,9 @@
         pobAnointAdvisorKey = "";
         pobAnointAdvisorLoadingKey = "";
         pobAnointAdvisorError = "";
+        pobBuildDiagnosisKey = "";
+        pobBuildDiagnosisLoadingKey = "";
+        pobBuildDiagnosisError = "";
         pobSlotWeightsCache.clear();
       },
       isScanMode: () => scanMode,
@@ -4044,6 +4446,7 @@
       ensurePobUniqueAdvisor,
       ensurePobRuneAdvisor,
       ensurePobAnointAdvisor,
+      ensurePobBuildDiagnosis,
       fetchPobCompareAsync,
       evaluateItemText,
       evaluateItem,

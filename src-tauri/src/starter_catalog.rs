@@ -525,11 +525,11 @@ mod tests {
         let all = list_starter_builds(None, None, None, false);
         assert_eq!(all["ok"], true);
         assert_eq!(all["gameVersion"], "1.0");
-        assert_eq!(all["totalCount"], 14);
-        assert_eq!(all["count"], 14);
+        assert_eq!(all["totalCount"], 17);
+        assert_eq!(all["count"], 17);
 
         let builds = all["builds"].as_array().expect("builds array");
-        assert_eq!(builds.len(), 14);
+        assert_eq!(builds.len(), 17);
 
         let required_classes = [
             "Ranger",
@@ -626,17 +626,96 @@ mod tests {
         // Verify class / archetype / search filtering and includePayload=true
         let witch_only = list_starter_builds(Some("Witch"), None, None, false);
         assert_eq!(witch_only["count"], 3);
-        assert_eq!(witch_only["totalCount"], 14);
+        assert_eq!(witch_only["totalCount"], 17);
 
         let query_duelist = list_starter_builds(None, None, Some("eviscerate"), true);
-        assert_eq!(query_duelist["count"], 1);
+        assert_eq!(query_duelist["count"], 2);
         assert_eq!(
             query_duelist["builds"][0]["id"],
             "duelist_knight_eviscerate"
+        );
+        assert_eq!(
+            query_duelist["builds"][1]["id"],
+            "duelist_maa_eviscerate"
         );
         assert!(query_duelist["builds"][0]["payload"]
             .as_str()
             .map(|p| !p.is_empty())
             .unwrap_or(false));
+    }
+
+    #[test]
+    fn starter_catalog_guide_links_resolve_to_bundled_packs_and_lich_excludes_event_horizon() {
+        let loaded = Lazy::force(&STARTER_CATALOG);
+        let mut linked_count = 0usize;
+        for entry in &loaded.catalog.builds {
+            if let Some(ref gid) = entry.guide_pack_id {
+                linked_count += 1;
+                assert!(
+                    crate::guide_pack::GuideRegistry::is_bundled_id(gid),
+                    "Starter build '{}' references guidePackId '{}' which is NOT a bundled guide ID",
+                    entry.id,
+                    gid
+                );
+            }
+        }
+        assert!(
+            linked_count >= 7,
+            "Expected all 7 bundled guide packs to be linked from starter catalog, found {linked_count}"
+        );
+
+        // CRITICAL FIX verification: witch_lich_chaos_dot MUST NOT contain node 52191 (Event Horizon)!
+        let lich = get_starter_build("witch_lich_chaos_dot").expect("witch_lich_chaos_dot");
+        assert_eq!(
+            lich.guide_pack_id.as_deref(),
+            Some("oops_lich_ed_contagion_1_0")
+        );
+        let lich_bundle = crate::pob::extract_target_bundle_from_share_code_sync(&lich.payload);
+        assert_eq!(lich_bundle["ok"], true);
+        let lich_nodes = lich_bundle["nodes"].as_array().expect("lich nodes");
+        assert!(
+            !lich_nodes.iter().any(|n| n.as_str() == Some("52191")),
+            "witch_lich_chaos_dot MUST NOT allocate node 52191 (Event Horizon)!"
+        );
+
+        // Verify upgraded Shaman + 3 new team starters
+        let shaman = get_starter_build("druid_shaman_talisman").expect("druid_shaman_talisman");
+        assert_eq!(
+            shaman.guide_pack_id.as_deref(),
+            Some("kyle_shaman_rampage_bear_100div")
+        );
+        let shaman_bundle = crate::pob::extract_target_bundle_from_share_code_sync(&shaman.payload);
+        let shaman_gem_count: usize = shaman_bundle["skills"]
+            .as_array()
+            .expect("shaman skills")
+            .iter()
+            .map(|sg| sg["gems"].as_array().map(|g| g.len()).unwrap_or(0))
+            .sum();
+        assert!(
+            shaman_gem_count >= 30,
+            "druid_shaman_talisman must use full 38-gem Lv95 Shaman setup, got {shaman_gem_count} gems"
+        );
+
+        for (sid, expected_gid) in [
+            (
+                "duelist_maa_cyclone_sandblast",
+                "kyle_duelist_cyclone_sandblast_100div",
+            ),
+            ("duelist_maa_eviscerate", "duelist_maa_eviscerate_1_0"),
+            ("mercenary_gemling_arc_v3", "arc_overdrive_v3_gemling"),
+        ] {
+            let entry = get_starter_build(sid).unwrap_or_else(|| panic!("Missing starter {sid}"));
+            assert_eq!(entry.guide_pack_id.as_deref(), Some(expected_gid));
+            let bundle = crate::pob::extract_target_bundle_from_share_code_sync(&entry.payload);
+            assert_eq!(bundle["ok"], true, "Starter {sid} failed PoB2 decode");
+            assert!(
+                !bundle["nodes"].as_array().unwrap().is_empty(),
+                "Starter {sid} must have nodes"
+            );
+            assert!(
+                !bundle["skills"].as_array().unwrap().is_empty(),
+                "Starter {sid} must have skills"
+            );
+        }
     }
 }

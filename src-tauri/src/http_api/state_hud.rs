@@ -20,7 +20,7 @@ use axum::Json;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -648,7 +648,11 @@ pub(super) fn merge_guide_overlay_into_atlas(
             // like "asc_life_1" / "asc_altered_flesh" are accurately separated from main tree nodes!
             let mut atlas_is_asc_by_key: HashMap<String, bool> = HashMap::new();
             let mut atlas_is_asc_by_id: HashMap<String, bool> = HashMap::new();
+            let mut atlas_start_keys: HashSet<String> = HashSet::new();
             for n in &atlas.nodes {
+                if n.kind == "classStart" || n.kind == "ascStart" {
+                    atlas_start_keys.insert(n.key.clone());
+                }
                 let node_is_asc = !n.asc.trim().is_empty();
                 atlas_is_asc_by_key.insert(n.key.clone(), node_is_asc);
                 if !n.id.is_empty() {
@@ -668,6 +672,7 @@ pub(super) fn merge_guide_overlay_into_atlas(
             let mut main_ord: u32 = 0;
             let mut ws1_ord: u32 = 0;
             let mut ws2_ord: u32 = 0;
+            let mut ws3_ord: u32 = 0;
             let mut asc_ord: u32 = 0;
 
             if !pack.tree.passives.is_empty() {
@@ -698,6 +703,9 @@ pub(super) fn merge_guide_overlay_into_atlas(
                     } else if ws == 2 {
                         ws2_ord += 1;
                         ws2_ord
+                    } else if ws == 3 {
+                        ws3_ord += 1;
+                        ws3_ord
                     } else {
                         main_ord += 1;
                         main_ord
@@ -718,30 +726,66 @@ pub(super) fn merge_guide_overlay_into_atlas(
                     }
                 }
             } else {
-                let share_nodes =
-                    crate::pob::extract_nodes_from_share_code_sync(pack.pob_share_code.trim());
-                for nk in &share_nodes {
-                    let is_asc = atlas_is_asc_by_key.get(nk).copied().unwrap_or(false);
-                    let ord = if is_asc {
-                        asc_ord += 1;
-                        asc_ord
-                    } else {
-                        main_ord += 1;
-                        main_ord
-                    };
-                    let bval = json!({
-                        "isAsc": is_asc,
-                        "note": "",
-                        "minLevel": 1,
-                        "maxLevel": 100,
-                        "weaponSet": 0,
-                        "order": ord
-                    });
-                    build_by_key.insert(nk.clone(), bval);
+                let bundle = crate::pob::extract_target_bundle_from_share_code_sync(
+                    pack.pob_share_code.trim(),
+                );
+                let ws_map = bundle
+                    .get("passiveWeaponSets")
+                    .and_then(|v| v.as_object());
+                if let Some(share_nodes) = bundle.get("nodes").and_then(|v| v.as_array()) {
+                    for n_val in share_nodes {
+                        let Some(nk) = n_val
+                            .as_str()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                        else {
+                            continue;
+                        };
+                        if atlas_start_keys.contains(nk) {
+                            continue;
+                        }
+                        let Some(&is_asc) = atlas_is_asc_by_key.get(nk) else {
+                            continue;
+                        };
+                        let raw_ws = ws_map
+                            .and_then(|m| m.get(nk))
+                            .and_then(|v| v.as_i64())
+                            .unwrap_or(0);
+                        let ws = if matches!(raw_ws, 1 | 2 | 3) {
+                            raw_ws
+                        } else {
+                            0
+                        };
+                        let ord = if is_asc {
+                            asc_ord += 1;
+                            asc_ord
+                        } else if ws == 1 {
+                            ws1_ord += 1;
+                            ws1_ord
+                        } else if ws == 2 {
+                            ws2_ord += 1;
+                            ws2_ord
+                        } else if ws == 3 {
+                            ws3_ord += 1;
+                            ws3_ord
+                        } else {
+                            main_ord += 1;
+                            main_ord
+                        };
+                        let bval = json!({
+                            "isAsc": is_asc,
+                            "note": "",
+                            "minLevel": 1,
+                            "maxLevel": 100,
+                            "weaponSet": ws,
+                            "order": ord
+                        });
+                        build_by_key.insert(nk.to_string(), bval);
+                    }
                 }
             }
 
-            if main_ord > 0 || asc_ord > 0 || ws1_ord > 0 || ws2_ord > 0 {
+            if main_ord > 0 || asc_ord > 0 || ws1_ord > 0 || ws2_ord > 0 || ws3_ord > 0 {
                 atlas.main_count = main_ord;
                 atlas.ws1_count = ws1_ord;
                 atlas.ws2_count = ws2_ord;
@@ -783,6 +827,7 @@ pub(super) fn merge_guide_overlay_into_atlas(
                 let mut main_ord: u32 = 0;
                 let mut ws1_ord: u32 = 0;
                 let mut ws2_ord: u32 = 0;
+                let mut ws3_ord: u32 = 0;
                 let mut asc_ord: u32 = 0;
                 for p in passives {
                     let id = p["id"].as_str().unwrap_or("").trim();
@@ -800,6 +845,9 @@ pub(super) fn merge_guide_overlay_into_atlas(
                     } else if ws == 2 {
                         ws2_ord += 1;
                         ws2_ord
+                    } else if ws == 3 {
+                        ws3_ord += 1;
+                        ws3_ord
                     } else {
                         main_ord += 1;
                         main_ord
@@ -864,6 +912,36 @@ pub(super) fn merge_guide_overlay_into_atlas(
     atlas
 }
 
+fn fnv1a_update(mut hash: u64, bytes: &[u8]) -> u64 {
+    for &b in bytes {
+        hash ^= b as u64;
+        hash = hash.wrapping_mul(0x0000_0100_0000_01B3);
+    }
+    hash
+}
+
+fn guide_overlay_signature(g: &GuidePack) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    h = fnv1a_update(h, g.id.as_bytes());
+    h = fnv1a_update(h, b"|");
+    h = fnv1a_update(h, g.name.as_bytes());
+    h = fnv1a_update(h, b"|");
+    for p in &g.tree.passives {
+        h = fnv1a_update(h, p.id.as_bytes());
+        h = fnv1a_update(h, b":");
+        if let Some(nid) = p.node_id {
+            h = fnv1a_update(h, &nid.to_le_bytes());
+        }
+        h = fnv1a_update(h, &[p.weapon_set]);
+        h = fnv1a_update(h, &p.min_level.to_le_bytes());
+        h = fnv1a_update(h, &p.max_level.to_le_bytes());
+        h = fnv1a_update(h, b";");
+    }
+    h = fnv1a_update(h, b"|");
+    h = fnv1a_update(h, g.pob_share_code.trim().as_bytes());
+    format!("{}:{}:{:016x}", g.id, g.tree.passives.len(), h)
+}
+
 pub(super) async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
     let st = rt.pob_engine.status();
     let active_guide = rt.active_guide_clone();
@@ -884,7 +962,7 @@ pub(super) async fn api_tree(State(rt): State<SharedRuntime>) -> Response {
         };
         let guide_sig = active_guide
             .as_ref()
-            .map(|g| format!("{}:{}", g.id, g.tree.passives.len()))
+            .map(guide_overlay_signature)
             .unwrap_or_else(|| "none".to_string());
         let build_sig = format!(
             "{}|{}|{}|{}",
@@ -1425,6 +1503,8 @@ pub(super) struct PostPobImportNodesBody {
     #[serde(default)]
     passive_weapon_sets: Option<HashMap<String, u32>>,
     #[serde(default)]
+    variant_overrides: Option<HashMap<String, Value>>,
+    #[serde(default)]
     pub asc_allocated_count: Option<i32>,
 }
 
@@ -1525,6 +1605,27 @@ pub(super) async fn api_post_pob_import_nodes(
                 {
                     ov_obj.retain(|k, _| keep_set.contains(k.as_str()));
                 }
+                if let Some(ref var_map) = body.variant_overrides {
+                    let mut clean_var = serde_json::Map::new();
+                    for (k, v) in var_map {
+                        let kt = k.trim();
+                        let eff_id = v
+                            .as_u64()
+                            .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()));
+                        if !kt.is_empty()
+                            && keep_set.contains(kt)
+                            && eff_id.map(|n| n > 0).unwrap_or(false)
+                        {
+                            clean_var.insert(kt.to_string(), json!(eff_id.unwrap()));
+                        }
+                    }
+                    imp_obj.insert("variantOverrides".to_string(), Value::Object(clean_var));
+                } else if let Some(var_obj) = imp_obj
+                    .get_mut("variantOverrides")
+                    .and_then(|v| v.as_object_mut())
+                {
+                    var_obj.retain(|k, _| keep_set.contains(k.as_str()));
+                }
                 imp_obj.insert("nodeCount".to_string(), json!(count));
                 imp_obj.insert("nodes".to_string(), json!(edited_nodes));
                 if let Some(resolved_names) = resolved_names_opt {
@@ -1568,6 +1669,24 @@ pub(super) async fn api_post_pob_import_nodes(
                         }
                     }
                     imp_obj.insert("passiveWeaponSets".to_string(), Value::Object(clean_ws));
+                }
+            }
+            if let Some(ref var_map) = body.variant_overrides {
+                if let Some(imp_obj) = live.pob_import.as_mut().and_then(|v| v.as_object_mut()) {
+                    let mut clean_var = serde_json::Map::new();
+                    for (k, v) in var_map {
+                        let kt = k.trim();
+                        let eff_id = v
+                            .as_u64()
+                            .or_else(|| v.as_str().and_then(|s| s.trim().parse::<u64>().ok()));
+                        if !kt.is_empty()
+                            && (keep_set.is_empty() || keep_set.contains(kt))
+                            && eff_id.map(|n| n > 0).unwrap_or(false)
+                        {
+                            clean_var.insert(kt.to_string(), json!(eff_id.unwrap()));
+                        }
+                    }
+                    imp_obj.insert("variantOverrides".to_string(), Value::Object(clean_var));
                 }
             }
         }

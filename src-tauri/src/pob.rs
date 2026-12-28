@@ -801,7 +801,15 @@ pub async fn decode_pob2_target_readonly(rt: &AppRuntime, raw_input: &str) -> Va
                 if let Some(ovs) = passives.get("skill_overrides").and_then(|o| o.as_object()) {
                     for (nid, info) in ovs {
                         if let Some(nm) = info.get("name").and_then(|n| n.as_str()) {
-                            if matches!(nm, "Strength" | "Dexterity" | "Intelligence") {
+                            if matches!(
+                                nm,
+                                "Strength"
+                                    | "Dexterity"
+                                    | "Intelligence"
+                                    | "Damage"
+                                    | "Defences"
+                                    | "Cost Efficiency"
+                            ) {
                                 attr_overrides.insert(nid.clone(), Value::String(nm.to_string()));
                             }
                         }
@@ -1129,6 +1137,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
                     "nodes": nodes_str,
                     "nodeNames": Value::Object(resolved_names),
                     "attributeOverrides": insp.attribute_overrides,
+                    "variantOverrides": insp.variant_overrides,
                     "passiveWeaponSets": insp.passive_weapon_sets,
                     "skills": insp.skills,
                     "itemCount": insp.item_count,
@@ -1254,6 +1263,7 @@ async fn decode_pob2_code_inner(rt: &AppRuntime, raw_input: &str, mutate_live_en
         "nodeNames": Value::Object(resolved_names),
         "passiveWeaponSets": bundle.passive_weapon_sets,
         "attributeOverrides": bundle.attribute_overrides,
+        "variantOverrides": bundle.variant_overrides,
         "skills": bundle.skills,
         "itemCount": bundle.item_count,
         "activeSpecIndex": bundle.active_spec_index,
@@ -1328,13 +1338,157 @@ fn spec_stage_to_json(sp: &PobTargetSpecStage) -> Value {
         "index": sp.index,
         "title": sp.title,
         "treeVersion": sp.tree_version,
+        "className": sp.class_name,
+        "ascendClassName": sp.ascend_class_name,
         "nodes": stage_nodes,
         "passiveNodeIds": sp.passive_node_ids,
         "nodeCount": stage_nodes.len(),
         "passiveWeaponSets": sp.passive_weapon_sets,
         "attributeOverrides": sp.attribute_overrides,
+        "variantOverrides": sp.variant_overrides,
         "jewelSocketItems": sp.jewel_socket_items,
     })
+}
+
+fn poe2_class_name_from_integer_id(int_id: u32) -> Option<&'static str> {
+    match int_id {
+        1 => Some("Witch"),
+        2 => Some("Ranger"),
+        3 => Some("Duelist"),
+        4 => Some("Shadow"),
+        6 => Some("Warrior"),
+        7 => Some("Sorceress"),
+        8 => Some("Huntress"),
+        9 => Some("Mercenary"),
+        10 => Some("Monk"),
+        11 => Some("Druid"),
+        _ => None,
+    }
+}
+
+fn poe2_class_and_asc_from_internal_id(internal_id: &str) -> Option<(&'static str, &'static str)> {
+    match internal_id {
+        "Ranger1" => Some(("Ranger", "Deadeye")),
+        "Ranger3" => Some(("Ranger", "Pathfinder")),
+        "Huntress1" => Some(("Huntress", "Amazon")),
+        "Huntress2" => Some(("Huntress", "Spirit Walker")),
+        "Huntress3" => Some(("Huntress", "Ritualist")),
+        "Warrior1" => Some(("Warrior", "Titan")),
+        "Warrior2" => Some(("Warrior", "Warbringer")),
+        "Warrior3" => Some(("Warrior", "Smith of Kitava")),
+        "Duelist1" => Some(("Duelist", "Master at Arms")),
+        "Duelist2" => Some(("Duelist", "Knight")),
+        "Mercenary1" => Some(("Mercenary", "Tactician")),
+        "Mercenary2" => Some(("Mercenary", "Witchhunter")),
+        "Mercenary3" => Some(("Mercenary", "Gemling Legionnaire")),
+        "Druid1" => Some(("Druid", "Oracle")),
+        "Druid2" => Some(("Druid", "Shaman")),
+        "Witch1" => Some(("Witch", "Infernalist")),
+        "Witch2" => Some(("Witch", "Blood Mage")),
+        "Witch3" => Some(("Witch", "Lich")),
+        "Witch3b" => Some(("Witch", "Abyssal Lich")),
+        "Sorceress1" => Some(("Sorceress", "Stormweaver")),
+        "Sorceress2" => Some(("Sorceress", "Chronomancer")),
+        "Sorceress3" => Some(("Sorceress", "Disciple of Varashta")),
+        "Shadow1" => Some(("Shadow", "Assassin")),
+        "Shadow2" => Some(("Shadow", "Infiltrator")),
+        "Monk1" => Some(("Monk", "Martial Artist")),
+        "Monk2" => Some(("Monk", "Invoker")),
+        "Monk3" => Some(("Monk", "Acolyte of Chayula")),
+        _ => None,
+    }
+}
+
+fn resolve_spec_class_and_ascendancy(
+    tree_version: &str,
+    class_id: Option<u32>,
+    ascend_class_id: Option<u32>,
+    class_internal_id: Option<u32>,
+    ascendancy_internal_id: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let resolved_int_id = class_internal_id.or_else(|| {
+        class_id.map(|cid| match tree_version {
+            "0_1" => match cid {
+                0 => 2,
+                1 => 6,
+                2 => 9,
+                3 => 1,
+                4 => 7,
+                5 => 10,
+                other => other,
+            },
+            "0_2" | "0_3" => match cid {
+                0 => 2,
+                1 => 8,
+                2 => 6,
+                3 => 9,
+                4 => 1,
+                5 => 7,
+                6 => 10,
+                other => other,
+            },
+            _ => cid,
+        })
+    });
+
+    let mut cls_name = resolved_int_id
+        .and_then(poe2_class_name_from_integer_id)
+        .map(String::from);
+
+    let asc_name = if let Some(asc_int) = ascendancy_internal_id {
+        let trimmed = asc_int.trim();
+        if trimmed.is_empty() {
+            Some(String::new())
+        } else if let Some((c, a)) = poe2_class_and_asc_from_internal_id(trimmed) {
+            if cls_name.is_none() {
+                cls_name = Some(c.to_string());
+            }
+            Some(a.to_string())
+        } else {
+            None
+        }
+    } else if let Some(aid) = ascend_class_id {
+        if aid == 0 {
+            Some(String::new())
+        } else {
+            let legacy_04 = matches!(tree_version, "0_1" | "0_2" | "0_3" | "0_4");
+            let mapped = match (resolved_int_id, aid) {
+                (Some(2), 1) => Some("Deadeye"),
+                (Some(2), 2) => Some("Pathfinder"),
+                (Some(8), 1) => Some("Amazon"),
+                (Some(8), 2) => Some(if legacy_04 { "Ritualist" } else { "Spirit Walker" }),
+                (Some(8), 3) => Some("Ritualist"),
+                (Some(6), 1) => Some("Titan"),
+                (Some(6), 2) => Some("Warbringer"),
+                (Some(6), 3) => Some("Smith of Kitava"),
+                (Some(3), 1) => Some("Master at Arms"),
+                (Some(3), 2) => Some("Knight"),
+                (Some(9), 1) => Some("Tactician"),
+                (Some(9), 2) => Some("Witchhunter"),
+                (Some(9), 3) => Some("Gemling Legionnaire"),
+                (Some(11), 1) => Some("Oracle"),
+                (Some(11), 2) => Some("Shaman"),
+                (Some(1), 1) => Some("Infernalist"),
+                (Some(1), 2) => Some("Blood Mage"),
+                (Some(1), 3) => Some("Lich"),
+                (Some(1), 4) => Some("Abyssal Lich"),
+                (Some(7), 1) => Some("Stormweaver"),
+                (Some(7), 2) => Some("Chronomancer"),
+                (Some(7), 3) => Some("Disciple of Varashta"),
+                (Some(4), 1) => Some("Assassin"),
+                (Some(4), 2) => Some("Infiltrator"),
+                (Some(10), 1) => Some(if legacy_04 { "Invoker" } else { "Martial Artist" }),
+                (Some(10), 2) => Some(if legacy_04 { "Acolyte of Chayula" } else { "Invoker" }),
+                (Some(10), 3) => Some("Acolyte of Chayula"),
+                _ => None,
+            };
+            mapped.map(String::from)
+        }
+    } else {
+        None
+    };
+
+    (cls_name, asc_name)
 }
 
 fn parse_gem_element(e: &BytesStart<'_>) -> Option<PobImportedGem> {
@@ -1943,6 +2097,7 @@ struct ParsedTargetBundle {
     nodes: Vec<String>,
     passive_weapon_sets: BTreeMap<String, u32>,
     attribute_overrides: BTreeMap<String, String>,
+    variant_overrides: BTreeMap<String, u64>,
     active_spec_index: u32,
     specs: Vec<PobTargetSpecStage>,
     skills: Vec<PobImportedSkillGroup>,
@@ -1998,6 +2153,7 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
     let mut active_spec_1based: usize = 1;
     let mut specs: Vec<PobTargetSpecStage> = Vec::new();
     let mut specs_has_url: Vec<bool> = Vec::new();
+    let mut specs_explicit_class_asc: Vec<(bool, bool)> = Vec::new();
 
     // Skills / SkillSets
     let mut in_skills = false;
@@ -2037,20 +2193,38 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
         }
     };
 
-    let parse_spec = |e: &BytesStart<'_>, next_index: u32| -> PobTargetSpecStage {
+    let parse_spec = |e: &BytesStart<'_>, next_index: u32| -> (PobTargetSpecStage, (bool, bool)) {
         let mut title = String::new();
         let mut tree_version = String::new();
         let mut nodes_str = String::new();
+        let mut class_id: Option<u32> = None;
+        let mut ascend_class_id: Option<u32> = None;
+        let mut class_internal_id: Option<u32> = None;
+        let mut ascendancy_internal_id: Option<String> = None;
         for attr in e.attributes().flatten() {
             let k = attr.key.as_ref();
             let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
             match k {
-                b"title" => title = v.trim().to_string(),
-                b"treeVersion" => tree_version = v.trim().to_string(),
+                b"title" => title = vt.to_string(),
+                b"treeVersion" => tree_version = vt.to_string(),
                 b"nodes" => nodes_str = v.into_owned(),
+                b"classId" => class_id = vt.parse::<u32>().ok(),
+                b"ascendClassId" => ascend_class_id = vt.parse::<u32>().ok(),
+                b"classInternalId" => class_internal_id = vt.parse::<u32>().ok(),
+                b"ascendancyInternalId" => ascendancy_internal_id = Some(vt.to_string()),
                 _ => {}
             }
         }
+        let (resolved_cls, resolved_asc) = resolve_spec_class_and_ascendancy(
+            &tree_version,
+            class_id,
+            ascend_class_id,
+            class_internal_id,
+            ascendancy_internal_id.as_deref(),
+        );
+        let has_explicit_cls = resolved_cls.is_some();
+        let has_explicit_asc = resolved_asc.is_some();
         let mut seen = HashSet::new();
         let passive_node_ids: Vec<u32> = nodes_str
             .split(',')
@@ -2059,15 +2233,21 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
             .filter_map(|n| n.parse::<u32>().ok())
             .filter(|n| seen.insert(*n))
             .collect();
-        PobTargetSpecStage {
-            index: next_index,
-            title,
-            tree_version,
-            passive_node_ids,
-            passive_weapon_sets: BTreeMap::new(),
-            attribute_overrides: BTreeMap::new(),
-            jewel_socket_items: BTreeMap::new(),
-        }
+        (
+            PobTargetSpecStage {
+                index: next_index,
+                title,
+                tree_version,
+                class_name: resolved_cls.unwrap_or_default(),
+                ascend_class_name: resolved_asc.unwrap_or_default(),
+                passive_node_ids,
+                passive_weapon_sets: BTreeMap::new(),
+                attribute_overrides: BTreeMap::new(),
+                variant_overrides: BTreeMap::new(),
+                jewel_socket_items: BTreeMap::new(),
+            },
+            (has_explicit_cls, has_explicit_asc),
+        )
     };
 
     let apply_build_attrs = |e: &BytesStart<'_>,
@@ -2105,8 +2285,34 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
                 {
                     cur_spec.passive_weapon_sets.insert(nid.to_string(), ws_num);
+                    if let Ok(nid_u32) = nid.parse::<u32>() {
+                        if !cur_spec.passive_node_ids.contains(&nid_u32) {
+                            cur_spec.passive_node_ids.push(nid_u32);
+                        }
+                    }
                 }
             }
+        }
+    };
+
+    let apply_variant_override_attrs = |e: &BytesStart<'_>, cur_spec: &mut PobTargetSpecStage| {
+        let mut node_id = String::new();
+        let mut effect_id: u64 = 0;
+        for attr in e.attributes().flatten() {
+            let k = attr.key.as_ref();
+            let v = attr.unescape_value().unwrap_or_default();
+            let vt = v.trim();
+            match k {
+                b"nodeId" => node_id = vt.to_string(),
+                b"effectId" => effect_id = vt.parse::<u64>().unwrap_or(0),
+                _ => {}
+            }
+        }
+        if !node_id.is_empty()
+            && node_id.chars().all(|c| c.is_ascii_digit())
+            && effect_id > 0
+        {
+            cur_spec.variant_overrides.insert(node_id, effect_id);
         }
     };
 
@@ -2231,8 +2437,10 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     }
                     b"Spec" if in_tree => {
                         let idx = (specs.len() + 1) as u32;
-                        specs.push(parse_spec(e, idx));
+                        let (sp, expl) = parse_spec(e, idx);
+                        specs.push(sp);
                         specs_has_url.push(false);
+                        specs_explicit_class_asc.push(expl);
                         in_spec = true;
                         in_attr_override = false;
                     }
@@ -2273,6 +2481,11 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     b"other" if in_tree && in_spec && in_attr_override => {
                         if let Some(cur_spec) = specs.last_mut() {
                             apply_other_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"VariantOverride" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_variant_override_attrs(e, cur_spec);
                         }
                     }
                     b"Skills" => {
@@ -2453,8 +2666,10 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     ),
                     b"Spec" if in_tree => {
                         let idx = (specs.len() + 1) as u32;
-                        specs.push(parse_spec(e, idx));
+                        let (sp, expl) = parse_spec(e, idx);
+                        specs.push(sp);
                         specs_has_url.push(false);
+                        specs_explicit_class_asc.push(expl);
                     }
                     b"URL" if in_tree && in_spec => {
                         if let Some(flag) = specs_has_url.last_mut() {
@@ -2489,6 +2704,11 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                     b"other" if in_tree && in_spec && in_attr_override => {
                         if let Some(cur_spec) = specs.last_mut() {
                             apply_other_override_attrs(e, cur_spec);
+                        }
+                    }
+                    b"VariantOverride" if in_tree && in_spec => {
+                        if let Some(cur_spec) = specs.last_mut() {
+                            apply_variant_override_attrs(e, cur_spec);
                         }
                     }
                     b"SkillSet" if in_skills => {
@@ -2643,9 +2863,19 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
         return Err("Empty or invalid PoB2 XML document.".to_string());
     }
 
-    // Fill fallback titles for unnamed specs
+    // Fill fallback titles and inherit <Build> class/ascendancy only for specs that omitted them
     let multi_specs = specs.len() > 1;
-    for sp in &mut specs {
+    for (i, sp) in specs.iter_mut().enumerate() {
+        let (expl_cls, expl_asc) = specs_explicit_class_asc
+            .get(i)
+            .copied()
+            .unwrap_or((false, false));
+        if !expl_cls && sp.class_name.is_empty() {
+            sp.class_name = class_name.clone();
+        }
+        if !expl_asc && sp.ascend_class_name.is_empty() {
+            sp.ascend_class_name = ascend_class_name.clone();
+        }
         if sp.title.is_empty() {
             sp.title = if multi_specs {
                 format!("Tree {}", sp.index)
@@ -2676,29 +2906,49 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
                 })
                 .map(|(i, _)| i)
         });
-    let (active_spec_index, spec_title, tree_version, nodes, passive_weapon_sets, attribute_overrides, active_spec_sockets) =
-        if let Some(pos) = chosen_spec_pos {
-            let sp = &specs[pos];
-            (
-                sp.index,
-                sp.title.clone(),
-                sp.tree_version.clone(),
-                sp.passive_node_ids.iter().map(|n| n.to_string()).collect(),
-                sp.passive_weapon_sets.clone(),
-                sp.attribute_overrides.clone(),
-                sp.jewel_socket_items.clone(),
-            )
-        } else {
-            (
-                0,
-                String::new(),
-                String::new(),
-                Vec::new(),
-                BTreeMap::new(),
-                BTreeMap::new(),
-                BTreeMap::new(),
-            )
-        };
+    let (
+        active_spec_index,
+        spec_title,
+        tree_version,
+        nodes,
+        passive_weapon_sets,
+        attribute_overrides,
+        variant_overrides,
+        active_spec_sockets,
+    ) = if let Some(pos) = chosen_spec_pos {
+        let sp = &specs[pos];
+        if !sp.class_name.is_empty() && class_name.is_empty() {
+            class_name = sp.class_name.clone();
+        }
+        let expl_asc = specs_explicit_class_asc
+            .get(pos)
+            .map(|x| x.1)
+            .unwrap_or(false);
+        if expl_asc {
+            ascend_class_name = sp.ascend_class_name.clone();
+        }
+        (
+            sp.index,
+            sp.title.clone(),
+            sp.tree_version.clone(),
+            sp.passive_node_ids.iter().map(|n| n.to_string()).collect(),
+            sp.passive_weapon_sets.clone(),
+            sp.attribute_overrides.clone(),
+            sp.variant_overrides.clone(),
+            sp.jewel_socket_items.clone(),
+        )
+    } else {
+        (
+            0,
+            String::new(),
+            String::new(),
+            Vec::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+            BTreeMap::new(),
+        )
+    };
 
     // Convert raw skill groups to PobImportedSkillGroup list
     let finalize_skills = |raw_list: Vec<RawSkill>| -> Vec<PobImportedSkillGroup> {
@@ -2876,6 +3126,7 @@ fn extract_target_bundle_from_pob_xml(xml_text: &str) -> Result<ParsedTargetBund
         nodes,
         passive_weapon_sets,
         attribute_overrides,
+        variant_overrides,
         active_spec_index,
         specs,
         skills: active_skills,
@@ -2914,6 +3165,7 @@ pub fn extract_target_bundle_from_share_code_sync(raw_code: &str) -> Value {
         "nodeCount": bundle.nodes.len(),
         "passiveWeaponSets": bundle.passive_weapon_sets,
         "attributeOverrides": bundle.attribute_overrides,
+        "variantOverrides": bundle.variant_overrides,
         "activeSpecIndex": bundle.active_spec_index,
         "specs": specs_json,
         "skills": bundle.skills,
@@ -3983,5 +4235,60 @@ Implicits: 0
         assert!(raw_out.trim_start().starts_with("<?xml"));
         assert!(raw_out.contains(r#"<Tree activeSpec="2">"#));
         assert!(raw_out.contains(r#"activeSkillSet="3""#));
+    }
+
+    #[test]
+    fn v870_xml_variant_overrides_per_spec_ascendancy_and_weapon_set_nodes() {
+        let xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="88" className="Duelist" ascendClassName="Master at Arms" mainSocketGroup="1" />
+    <Tree activeSpec="2">
+        <Spec title="Act 1" treeVersion="1_0" classInternalId="3" ascendancyInternalId="" nodes="101,102" />
+        <Spec title="Master at Arms" treeVersion="1_0" classInternalId="3" ascendancyInternalId="Duelist1" nodes="30726,57008">
+            <Overrides>
+                <VariantOverride nodeId="30726" effectId="19496" />
+                <VariantOverride nodeId="57008" effectId="60964" />
+            </Overrides>
+            <WeaponSet1 nodes="9001,9002" />
+            <WeaponSet2 nodes="9003" />
+        </Spec>
+        <Spec title="Knight Respec" treeVersion="1_0" classId="3" ascendClassId="2" nodes="201,202" />
+    </Tree>
+</PathOfBuilding2>"#;
+
+        let bundle = extract_target_bundle_from_pob_xml(xml).expect("parse v870 xml");
+        assert_eq!(bundle.specs.len(), 3);
+        assert_eq!(bundle.specs[0].class_name, "Duelist");
+        assert_eq!(bundle.specs[0].ascend_class_name, "");
+        assert_eq!(bundle.specs[1].class_name, "Duelist");
+        assert_eq!(bundle.specs[1].ascend_class_name, "Master at Arms");
+        assert_eq!(bundle.specs[2].class_name, "Duelist");
+        assert_eq!(bundle.specs[2].ascend_class_name, "Knight");
+
+        // Variant overrides parsed on both active spec and bundle
+        assert_eq!(bundle.specs[1].variant_overrides.get("30726"), Some(&19496));
+        assert_eq!(bundle.specs[1].variant_overrides.get("57008"), Some(&60964));
+        assert_eq!(bundle.variant_overrides.get("30726"), Some(&19496));
+        assert_eq!(bundle.variant_overrides.get("57008"), Some(&60964));
+
+        // WeaponSet1/2 nodes automatically added to passive_node_ids AND passive_weapon_sets
+        for ws_nid in [9001u32, 9002u32, 9003u32] {
+            assert!(
+                bundle.specs[1].passive_node_ids.contains(&ws_nid),
+                "WeaponSet node {ws_nid} must be inserted into passive_node_ids"
+            );
+            assert!(
+                bundle.nodes.contains(&ws_nid.to_string()),
+                "WeaponSet node {ws_nid} must appear in bundle.nodes"
+            );
+        }
+        assert_eq!(bundle.passive_weapon_sets.get("9001"), Some(&1));
+        assert_eq!(bundle.passive_weapon_sets.get("9003"), Some(&2));
+
+        let synced = extract_target_bundle_from_share_code_sync(xml);
+        assert_eq!(synced["variantOverrides"]["30726"], json!(19496));
+        assert_eq!(synced["specs"][0]["ascendClassName"], json!(""));
+        assert_eq!(synced["specs"][1]["ascendClassName"], json!("Master at Arms"));
+        assert_eq!(synced["specs"][2]["ascendClassName"], json!("Knight"));
     }
 }

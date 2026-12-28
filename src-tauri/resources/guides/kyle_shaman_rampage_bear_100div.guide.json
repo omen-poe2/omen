@@ -1,0 +1,1388 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_shaman_rampage_bear_100div",
+  "name": "Shaman Rampage Bear + Walking Calamity (100 Div, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (5 Full Rounds Verified)",
+  "guideVersion": "1.0.1",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**DRUID SHAMAN: RAMPAGE BEAR + WALKING CALAMITY + MOLTEN CRASH (98.17 / 100 Div)**\n100% PoB2 1.0.1 LuaJIT verified (5 full A/B rounds + individual support benchmarks, ZERO OnlyImage nodes, ZERO 200+ Div Headhunter/Mageblood cheats!).\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS -50% RES)**\n* Rampage (25%Q w/ Fox Idol = 3.75s free channel): 530,810 Avg Hit (Map) / 538,056-559,751 (Boss) at +53.6% Effective MS + Rampage base run speed + Onslaught!\n* Walking Calamity (25%Q, 13.5s duration, 8m radius, up to 20 Attack-scaled Fire Meteors/s!): 104,298 Small / 261,652 Large Meteor (108.5k / 271.1k Boss w/ Molten One Gift)!\n* Molten Crash (free Lv20 from Fury of the King): 475,952 Avg Hit / 502,111 DPS (520,159 Boss DPS)!\n* Defences & Sustain: 2,594 Life / 400 ES / 12,761-14,887 Armour with 83% Armour-to-Elemental + 10% Armour-to-Chaos (Panther Idol), 77/76/75/75 overcapped Res (82/80/84/90), 15,942-17,217 Pinnacle EHP (4,085 Phys / 12,640 Fire / 12,210 Cold / 11,811 Light / 11,322 Chaos Max Hits), 307 Spirit (+7 free) running 6 simultaneous auras, 72 Max Rage (+16.9/s Regen vs -7.8/s Rampage = +9.1/s excess Glory fuel!), +91/s effective net Life recovery (Time of Need + 184/s Regen + 78/kill Cannibalism II vs 186.7 Berserk degen).\n**PROVEN 1.0.1 UPSETS**\n* Fury of the King (10 Div 3S corr) crushed a crafted 950 pDPS Runeforged Talisman by +83.7% on Walking Calamity Meteors and +95% on Boss Hit!\n* Darkness Enthroned (100% Boots: Farrul Chase + Idol of Grold = +10% MS, +20% CDR, +100% Warcry Power, +60% Glory) crushed DE Body, DE Gloves, Meginord, and Bijouborne.\n* Rigwald Ferocity (WS2 +30% MORE, -10% AS) is a ZERO-downside +30% MORE on Rampage because Rampage run speed scales off MS, NOT AS! Rapid Attacks II gives 0% MS!\n* 1.0.1 Traps Debunked: Kaom Heart (Spirit=0 bricks 6 auras), Brass Dome (-5% max res), Radiant Grief v3 (no auto-ignite), Birth of Fury v3 (no ignited ground), Abyssus (halves Phys Max Hit).",
+  "class": {
+    "baseClass": "Druid",
+    "ascendancy": "Shaman",
+    "tags": [
+      "Rampage",
+      "Walking Calamity",
+      "Bear",
+      "Shaman",
+      "Fury of the King",
+      "Fire",
+      "Speed Clear",
+      "100 Div"
+    ]
+  },
+  "pobShareCode": "eNrtXN9v2zgSfjfg_4EwUOxDeRtR1M8i6SFxkzS4Zpuzs93HBSPRNlGK9JGUU99ffyAl2bIjxcnu4rIPRoDAoj7OkN8MZ0Yy6dN__ig4WFGlmRRnI_SzNwJUZDJnYn42-vX-6h_J6J8fh4PTO2IWX2cXJeP2lv9xOADg1F0CTleUn43ScAQMUXNqvjXivN_RCGScaP0LKejZ6JMqWT4CRGdU5ONt-3RBCiJGoCBMTGX2nZprJcvl2QiNwIrRx1uZ07PR-PzLeDpymgE4vWcF5VTrT8SQk2o4J2481ecx4Zmu28dSzNgckMywFa0uptRY6Y2wTSNgeasdgNMbsSwNEG6YVNBifaMvpNYjoI1yHN0xIUjG6eiku5OimmlDREbvqCDcrEdAlMUDVWejf4ReX69MipwZJsV0QZZUL9jM0HwEHqTklIizkVElfUXfe3kuWEH4ayXcyhUT8xf2KmRBhSmLT6Qgc_paVeMFEYJy_gp9JTdsyRlVO30bdv3D_SZunE2H2D84yF81za-5VOvpd8b5jbgj2vjelGavne2lc6W5YH_ArK7vRanEy6na7XvFFL38sZS6VPQPCThXhSzVhZLfqWgJmBGueyXojKyomNP8jhPDxHxqSPZdb9kP-zo-lLPZV6E5KecL88LhlppeirxUdtmNFzYo6ddO1Jr6N6IytZ7QjArD130STk824aOOQ9V1dXGvKK1Dz3RJs3bUsdfAKEo3ARP97tUB88bGoSZ63ghDlSC8aWwFUNvkNy1EZOs21sVbfwSEzKk-GyGchCEMvciPIPbDNIbIj-MY-kkaejDCQZRC7CU4gGGcRjFEaRJjiOIoDGGEfS-Fvu8FIUQ49EKI4hDFMErSBAYJ9kKI48hPYYAwTiBGUYxhkERBChM_sBAvTmHkeSiAYZhiDLGP0gD6ief5ECVBgCAOUIJgEAa-D_0oxBClvoch8vzIgxjH2INBmuIEhihOQxjiCPvQT4LECkh8HwZxnHp2wH4IkWcHH_hB6Ft8gGEYRyiGOA691E7QRzCM_cCHKAq9COIwQJaKOPZgEKfQT5GjCYcYph6OIYrtMIIUhzHESRJG0PdiBHES-J6VGmCIvSANIEKxnUyKMLKSMIIoDSMMoxiHMECp_Y-DyDLuJSHEEfI8iP0gDqCfRgjBCOEUwwCnAbLUogBiHCQwDBNrsiDAPsSRH9rB-O5mbOeOAs9OKMYQ4zDyoR9bWX6EvACGqZdiGHpJAoM0xDEMEw9FMPQCH8MgwmECsZfGKQyCGFumsBWTYDuwNLbIILXCwjT2YIRiD8MwCJEPw8iZMkwtB2Ec-RDjxA9g4PvWftbfUOR7AQwiH2GIAhxa-1sD4SCMrbFwEsEgRXYgKfaSVu79uqJKsZzqj6fnxij2UBratNn8-0vt1k_4bpPZZqdmoXPSI5DTH7XElj-PABOmbn7qt5U7tn3CucDo5OPpyXb0mwlVtc22YdPkVqhdsc4jR4AZWrjF3i4QnqKdPVpo1I5qJ7vaTk9suKkDlA1K1UeXyHQToOzFXmnUtD2pjNwNQAV54DSvQyJgIuNlTm_EVcn5p7tp024ru_OtDlfZ7bW5is3d0NSgJpvYC7-W0mbimhb7uqvLay4fCEddjY0ckMlSuEmCecXcLTUkt4XkjaGFPrm2_9ygrmlxQYmakGLpaoW61vW9kcsXVUTf3P1PSTgz6-q-diVCfjZqCbjjZE3VCKyIYkSYvbu7tv4_zrBUcyrFtFwupTL3j3IzT9SeZg0DNzetmbYnWguocdVcnbT2dJ_oeqNJ39bVaj2S7ik3oOcn3KA6rLuv5Y0mawvdmVRzmh8y8hZ50M5baLepO5W-EQFjKWwRp4ih-bmi5Fmrt8HAop_nYV92hxv0qX8rd2DzR8JzfUWVzJhZP8tGDf5JgwZ-wC32hHfQ0ad_J3tZsX9VtvH7so3fZJuq45snm98I_87EfEw4KRzTnQmnRoEtrDvz7EnrsMS-vo-nU0PMlJobkdMfYK6IMDS_nM1oZp6gb6mhUjVSme1RPXY3QhzJf06SpecYM48x881j5iWnNpUTfq4KYj8d8opNB9D0OOgdT3R0O8lzQ3kjdu6U5NK-3flUKuLePR5gZ9MBND362ekT3s3Oc0N5I3bcK8Ov4l_2Seq5RWRxTJYajIkSu08UHd7SktqxfDp0_vn0Wj-THfPr2-VX9JflV3TMr8f8esyvx_x6zK9_9_x6-G3p3yS_3kpuqBgrohc9ubVCgBrSnVdbUjrfqW11HN-nHXPXMXf9vXPXmEtNx7J4IAd5cVBQYQ8y0pLbzUW34jdi4aYoJCeGPrtSGtDzE29QHQtjX8sxJRXVS2ZZ6okkqicpbTCgAnWnpR1JVmWHAXa1vZWviZnbA8LHat3jaDUCOESnszWQsep6sN1R8WZJSPJcPooJzeSKqvXB6FLjQdPhcIjZ09ATZ_rH8Xb1iX36Vwe-2XGoZ1xgW5hU0rq-ytnXdIw4xQVVmqrvPbFmc7dvt4C73blToOr4Rj71jRk33kOrrMEdXFwNsHtRdag7ulYxJSsyp1el6nt1WQFAhej2sK2MDidrKXizcpGoF7hZDXtBlehwfRXivq6jjxXTvZ26fZ7WwMAG1-Nve_K6vG5f5Rv53meqHghnujjkfRvgQf_bILs9sEvj0QcLe7rj6-wXanfHd3qfBQA5AxWk2_G2QjpcrqXhrQIdEYK9zN1a0MMBb4vtCXqdeo9OZ1c_4fnX2Xnvy8sKYf3uvP_tZUtMh9-1lRw5L-wu6ccF5YVNDIpqKrK-bbZtKNhiu43QJbfDGp3q-8xSX23PeVSbp6sLN7d6H7X9XG-jBo-ULKVwV_5mU7UFNBuqJ64E-QB-_eXm379eDge29rIeZhYU_IuJ-XBwrhcPRH0H927NEjEcfKFkXtIP4IoY2mC_EcKHg3rT9wcwtX_DwaQUDqdUyX_SwF42HT6XwmwAVJRFqX_aAM7nUqybuze55E2v6TqTywWxXW-KJWcZs9r84eDafgOtgePkA_hiLQh8D7Tf9w8HsffOerGiRNMcXHFSFOSBuceFW2KPQ5U5HQ7O81yDMAiBkSCKQ2APLIHqWNlwYDdMg3rb-liKFVUGJN47O767xVqzjPAaa7vvdEXhO6BoXmb2PbSxB5DAdElpPhy8x5FFT42iYm4Ww0Gt4HHBsgVQ9D-lleO-8wFzKqh98wzCuoG6dwk-0NSeHtLDgT0kxagGTIC1LNXGWcGCrChojl6duvXwxCX8py5xa7-2UuBGrFhmSl1xnYMJnRPOyL7RW2aXP5ztmus7IsyCqt02quyWATChD0yZhXOA5--1zO4NBzjYMWl1NAyCyxWxR5qAHeeloGq-BtMFo9xyjXzH9ZIpZsCSKlAfa5gxzp0xQgcoyA9WlAX4wma0E5a-szDCOdi-T59sjlvqrj5oZ7BV4Do85qeSemyHt7abnE8ua2f9xrRzv5tiSRUjHFwrSoyNOsPBv6vo9QH43nDg5LiV8wEk_q5dG5tcFlTN7RcG39hclqppvv8vKaSRP2kwlSUHY6ncMm522O5bLUmeGs1aJvYspdtrFO5bYjh479eoLCsVydZg4mp2u4gSZ5Gx5HnLELZH0l5dPeQF--RdS86IWYArpo0eDm6J1mxFwS0z9vLVzDWhbUKFfBT7sW3KlGJ2be0S9d65YhXN5Mw52y3llNYRqI5VyEUPP67CTb6JPlWQ0ZZJz3vKZOJ3WQHhnda9OFVR7PRsKe5hNNxndGqkKqwdmA2z90Tb-CGcP67oH-H0T0ePsD3XW7ly67iZbTc_3Vy-t3HoKTPbG1_YfGHsmdk91wwqn10QqQ8zGu0z6o5YgnupMksQJwqcFyWn5il9rYkjOwm8DYLWrgfc7H0Q7eAR6uAg3OHrlghic0SVrmxgmxBjp4yC5wOnZcXvZGU4OOdcZsRQDW6yBZfGFhXVdwGyh7J4n7JLe-AXXBCRDwd3ylY0hmVg4kLIAdLSQwOvVqOLNhi9cjW-r1axlb45bqhfTOoBL_Nf42XJPmWfKbEr6IuUy-HgvKBmsdbmZZShXks6qmJHlddPVZr81Uz1Z4lXkZQ-rZM-EfVdUK3BpTALJYWNIVdMUHBBudlWzROmN0Xw-cNa6_3C-dmyebwgmu5nj2slbWmzWxF_Jhr4Fm9jLpc2aV1xor9rMCdMAO9nDLLqcHpVYLjy0dYoO0UKdVs6XYpyQ7SRsJxXewbsM8dwcL9g2h0CdXI1eJCi1FSDmZLFtlP9gKKBWchyvgDMgEeiwYWURvdQjLx9RzwXc7UGk_LBPRvY_zvu53Wnz9vaeyZVFY52ngF2CnT0Eg-6tuwhJw1IUQfKz8z0zQI9KSyUXNG_dBZ1lm4_aHQlrndtOQdz-PbULTDMcPsDKnRGSm66nyrtWwMumx8y-M0hAGodD24_2HYgwfSRLA_DL2S-rqe0Bfs94M-UF9RscbgHd83lyv5GQ4MLepVL04KFPbAqB29xUQ_ORtA2RfFzuNa57KRveJS3tKatn4io7Vm_OHBr0f6szsn-7-r8D2KdLXo=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Ichlotl's Inferno",
+      "oils": [
+        "Envy",
+        "Suffering",
+        "Paranoia"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "The Molten One's Gift",
+      "oils": [
+        "Guilt",
+        "Suffering",
+        "Greed"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 5,
+        "dir": "Druid Start",
+        "title": "Devoted Protector",
+        "levelRange": "Lv 1-6",
+        "hasAttr": false,
+        "benefit": "+15% Armour, +15% Armour applies to Elemental Damage, +5 Str/Int",
+        "hint": "Immediate Druid start into Devoted Protector — sets up 83% Armour-to-Elemental mitigation early."
+      },
+      {
+        "idx": 2,
+        "start": 6,
+        "end": 8,
+        "dir": "Mana Core",
+        "title": "Sturdy Mind",
+        "levelRange": "Lv 6-9",
+        "hasAttr": false,
+        "benefit": "+30 Max Mana & +14% Mana Regeneration Rate (scales Rage Regen via Furious Wellspring!)",
+        "hint": "Every Mana Regeneration node doubles as Rage Regeneration once Trial 2 Furious Wellspring is online."
+      },
+      {
+        "idx": 3,
+        "start": 9,
+        "end": 15,
+        "dir": "Life Regen Start",
+        "title": "Resilient Soul + Relentless Vindicator",
+        "levelRange": "Lv 9-16",
+        "hasAttr": false,
+        "benefit": "+20% Life Regeneration Rate, 6% Life Recoup, +10% Damage, +5 Str/Int",
+        "hint": "Builds the Life Regen foundation that neutralizes endgame Berserk degen."
+      },
+      {
+        "idx": 4,
+        "start": 16,
+        "end": 20,
+        "dir": "Shapeshift Defence",
+        "title": "Insulating Hide",
+        "levelRange": "Lv 16-22",
+        "hasAttr": true,
+        "benefit": "+20% Armour applies to Elemental Damage while Shapeshifted (allocate 2 Dex here!)",
+        "hint": "Put the 2 early Dex travel nodes here (final split: 12 Str / 2 Dex / 7 Int)."
+      },
+      {
+        "idx": 5,
+        "start": 21,
+        "end": 23,
+        "dir": "Speed Branch",
+        "title": "Scent of Blood",
+        "levelRange": "Lv 22-26",
+        "hasAttr": false,
+        "benefit": "+5% Movement Speed (Rampage run speed scales directly off MS!)",
+        "hint": "High-efficiency 3-point MS pickup right off the Druid trunk."
+      },
+      {
+        "idx": 6,
+        "start": 24,
+        "end": 29,
+        "dir": "Rage Keystone Pool",
+        "title": "Anger Management",
+        "levelRange": "Lv 26-33",
+        "hasAttr": true,
+        "benefit": "+15 Maximum Rage (200% faster Rage loss COMPLETELY negated by Trial 2 Furious Wellspring!)",
+        "hint": "Single biggest Rage pool node on the tree — pure upside on Shaman!"
+      },
+      {
+        "idx": 7,
+        "start": 30,
+        "end": 33,
+        "dir": "Channel Core",
+        "title": "Focused Channel",
+        "levelRange": "Lv 33-38",
+        "hasAttr": false,
+        "benefit": "+50% Stun Threshold while Channelling & +25% Channelling Damage",
+        "hint": "Prevents stun-interrupts while holding Rampage through dense T15-T18 packs."
+      },
+      {
+        "idx": 8,
+        "start": 34,
+        "end": 37,
+        "dir": "Ignite Cluster",
+        "title": "Total Incineration",
+        "levelRange": "Lv 38-43",
+        "hasAttr": true,
+        "benefit": "+25% Hit Damage vs Ignited Enemies & +10% Ignite Duration",
+        "hint": "Fury of the King + Firestarter keeps every mob Ignited for 100% uptime."
+      },
+      {
+        "idx": 9,
+        "start": 38,
+        "end": 41,
+        "dir": "Bear Rage Sustain",
+        "title": "Bestial Rage",
+        "levelRange": "Lv 43-48",
+        "hasAttr": false,
+        "benefit": "Gain 1 Rage on Melee Hit & +12% Phys Damage per 10 Rage",
+        "hint": "Combines with Furious Wellspring (+16.9/s Rage Regen) to stay permanently capped at 72 Rage!"
+      },
+      {
+        "idx": 10,
+        "start": 42,
+        "end": 47,
+        "dir": "Animal Power + Socket 1",
+        "title": "Wolf Claw + Jewel Socket 1",
+        "levelRange": "Lv 48-55",
+        "hasAttr": false,
+        "benefit": "+40% Attack Damage after Shapeshifting + Ruby Jewel Socket #1 (+2 Max Rage / Fire / Mana Regen)",
+        "hint": "Socket Ruby #1 with +2 Maximum Rage, Fire Damage, Mana Regeneration Rate, and Gain 1 Rage on Melee Hit."
+      },
+      {
+        "idx": 11,
+        "start": 48,
+        "end": 55,
+        "dir": "Shapeshift Quad",
+        "title": "Wyvern Breath -> Piercing Claw",
+        "levelRange": "Lv 55-64",
+        "hasAttr": false,
+        "benefit": "Gain 8% Extra Random Ele + 8% Skill Speed + Penetrate 15% Enemy Elemental Res while Shapeshifted",
+        "hint": "Dense 8-point Shapeshift powerhouse cluster (Wyvern Breath, Hidden Forms, Swift Claw, Piercing Claw)."
+      },
+      {
+        "idx": 12,
+        "start": 56,
+        "end": 60,
+        "dir": "Dual Regen Hub",
+        "title": "Full Recovery",
+        "levelRange": "Lv 64-70",
+        "hasAttr": true,
+        "benefit": "+15% Life Regen Rate & +15% Mana Regen Rate (scales both Berserk sustain AND Rage Regen!)",
+        "hint": "Dual-duty node: pumps Gross Life Regen to 184/s AND boosts Furious Wellspring Rage Regen."
+      },
+      {
+        "idx": 13,
+        "start": 61,
+        "end": 70,
+        "dir": "Bear Mastery",
+        "title": "Hide of the Bear + Molten Claw",
+        "levelRange": "Lv 70-79",
+        "hasAttr": true,
+        "benefit": "+40% Armour, +1% Max Fire Res, +25% Stun Threshold & Gain 8% Extra Fire Damage while Shapeshifted",
+        "hint": "Core Bear form cluster (zero OnlyImage waste — every node verified clickable in tree.lua!)."
+      },
+      {
+        "idx": 14,
+        "start": 71,
+        "end": 80,
+        "dir": "Wolf Mastery",
+        "title": "Spirit of the Wolf + Lunar Boon + Blood of the Wolf",
+        "levelRange": "Lv 79-86",
+        "hasAttr": true,
+        "benefit": "Penetrate 12% Ele Res, +6% Skill Speed, +40% Mana Regen (huge Rage Regen!), +15% Life Regen & +1% Max Cold Res",
+        "hint": "Lunar Boon alone surges Furious Wellspring Rage Regen to +16.9/s — generating +9.1/s excess Rage for Walking Calamity Glory!"
+      },
+      {
+        "idx": 15,
+        "start": 81,
+        "end": 90,
+        "dir": "Wyvern & Ele Cap",
+        "title": "Spirit of the Wyvern + All Natural",
+        "levelRange": "Lv 86-91",
+        "hasAttr": true,
+        "benefit": "+20% Accuracy (hits 99% vs Pinnacle!), +55% Elemental Damage & +5% All Elemental Resistances",
+        "hint": "Locks in 99.0% Pinnacle Hit Chance without sacrificing Crit or taking Resolute Technique."
+      },
+      {
+        "idx": 16,
+        "start": 91,
+        "end": 100,
+        "dir": "Fire Shred + Socket 2",
+        "title": "Firestarter + Jewel Socket 2 + Sharpened Claw",
+        "levelRange": "Lv 91-95",
+        "hasAttr": true,
+        "benefit": "-15% Fire Res on Ignited Enemies, +80% Flammability, Ruby Jewel Socket #2 (+2 Max Rage / +1% Max Fire Res) & +30% Phys while Shapeshifted",
+        "hint": "Completes the exact 100/100 Lv95 tree (72 Max Rage, 77/76/75/75 Res, 530.8k Map / 559.8k Boss Rampage!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Druidic Champion",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "+3 Maximum Rage & gateway to Furious Wellspring",
+        "hint": "First Trial unlocks +3 Max Rage and opens the straight path into Furious Wellspring."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Furious Wellspring",
+        "levelRange": "Lv 38-55",
+        "hasAttr": false,
+        "benefit": "No inherent Rage loss, +7 Max Rage, Regenerate 6% Max Rage/s scaled by Mana Regen (+16.9 Rage/s!)",
+        "hint": "Build-defining Shaman engine! Permanently maintains 72 Rage while generating +9.1/s excess Rage during Rampage to feed Walking Calamity Glory!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Wisdom of the Maji",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "Activates ALL Bonded modifiers on Runes and Idols across your gear!",
+        "hint": "Unlocks huge Bonded bonuses on Fox Idol (+5% Skill Q), Panther Idol (Armour-to-Chaos), Idol of Sirrius, Farrul Chase, Idol of Grold, and weapon Idols."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Sacred Flow",
+        "levelRange": "Lv 78+",
+        "hasAttr": false,
+        "benefit": "+40 Spirit per empty Charm Slot (+80 Spirit with 2 empty Charm Slots -> 307 Total Spirit!)",
+        "hint": "Leave both belt Charm slots EMPTY to gain +80 Spirit and run 6 simultaneous endgame auras (Berserk + Savage Fury + Scavenged Plating + Time of Need + Herald of Ash + Overwhelming Presence)!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "sham_n13855",
+        "nodeId": 13855,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Path node toward Devoted Protector"
+      },
+      {
+        "id": "sham_n50626",
+        "nodeId": 50626,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Path node toward Devoted Protector"
+      },
+      {
+        "id": "sham_n32597",
+        "nodeId": 32597,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Path node toward Devoted Protector"
+      },
+      {
+        "id": "sham_n12777",
+        "nodeId": 12777,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Path node toward Devoted Protector"
+      },
+      {
+        "id": "sham_n28950",
+        "nodeId": 28950,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Devoted Protector): Devoted Protector - 15% increased Armour; +15% of Armour also applies to Elemental Damage; 10% faster start of Energy Shield Recharge; +5 to Strength and Intelligence"
+      },
+      {
+        "id": "sham_n63469",
+        "nodeId": 63469,
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": "Path node toward Sturdy Mind"
+      },
+      {
+        "id": "sham_n30834",
+        "nodeId": 30834,
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": "Path node toward Sturdy Mind"
+      },
+      {
+        "id": "sham_n57967",
+        "nodeId": 57967,
+        "weaponSet": 0,
+        "minLevel": 6,
+        "maxLevel": 100,
+        "note": "Step 2 (Sturdy Mind): Sturdy Mind - +30 to maximum Mana; 14% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "sham_n19873",
+        "nodeId": 19873,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Path node toward Resilient Soul + Relentless Vindicator"
+      },
+      {
+        "id": "sham_n17655",
+        "nodeId": 17655,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Path node toward Resilient Soul + Relentless Vindicator"
+      },
+      {
+        "id": "sham_n63209",
+        "nodeId": 63209,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Path node toward Resilient Soul + Relentless Vindicator"
+      },
+      {
+        "id": "sham_n22045",
+        "nodeId": 22045,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Path node toward Resilient Soul + Relentless Vindicator"
+      },
+      {
+        "id": "sham_n13505",
+        "nodeId": 13505,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Step 3 (Resilient Soul + Relentless Vindicator): Resilient Soul - 20% increased Life Regeneration rate; 6% of Damage taken Recouped as Life"
+      },
+      {
+        "id": "sham_n17517",
+        "nodeId": 17517,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Path node toward Resilient Soul + Relentless Vindicator"
+      },
+      {
+        "id": "sham_n6898",
+        "nodeId": 6898,
+        "weaponSet": 0,
+        "minLevel": 9,
+        "maxLevel": 100,
+        "note": "Step 3 (Resilient Soul + Relentless Vindicator): Relentless Vindicator - 15% increased Stun Threshold if you've been Stunned Recently; 10% increased Damage; +5 to Strength and Intelligence"
+      },
+      {
+        "id": "sham_n48305",
+        "nodeId": 48305,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Path node toward Insulating Hide [Allocate DEX]"
+      },
+      {
+        "id": "sham_n37629",
+        "nodeId": 37629,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Path node toward Insulating Hide [Allocate DEX]"
+      },
+      {
+        "id": "sham_n41338",
+        "nodeId": 41338,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Path node toward Insulating Hide"
+      },
+      {
+        "id": "sham_n31673",
+        "nodeId": 31673,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Path node toward Insulating Hide"
+      },
+      {
+        "id": "sham_n48649",
+        "nodeId": 48649,
+        "weaponSet": 0,
+        "minLevel": 15,
+        "maxLevel": 100,
+        "note": "Step 4 (Insulating Hide): Insulating Hide - 20% faster start of Energy Shield Recharge while Shapeshifted; +20% of Armour also applies to Elemental Damage while Shapeshifted"
+      },
+      {
+        "id": "sham_n8248",
+        "nodeId": 8248,
+        "weaponSet": 0,
+        "minLevel": 20,
+        "maxLevel": 100,
+        "note": "Path node toward Scent of Blood"
+      },
+      {
+        "id": "sham_n48079",
+        "nodeId": 48079,
+        "weaponSet": 0,
+        "minLevel": 20,
+        "maxLevel": 100,
+        "note": "Path node toward Scent of Blood"
+      },
+      {
+        "id": "sham_n60014",
+        "nodeId": 60014,
+        "weaponSet": 0,
+        "minLevel": 20,
+        "maxLevel": 100,
+        "note": "Step 5 (Scent of Blood): Scent of Blood - 5% increased Movement Speed; 20% increased Bleeding Duration; 40% increased Magnitude of Bleeding you inflict with Critical Hits"
+      },
+      {
+        "id": "sham_n55933",
+        "nodeId": 55933,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Anger Management [Allocate INT]"
+      },
+      {
+        "id": "sham_n32194",
+        "nodeId": 32194,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Anger Management [Allocate INT]"
+      },
+      {
+        "id": "sham_n28002",
+        "nodeId": 28002,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Anger Management [Allocate INT]"
+      },
+      {
+        "id": "sham_n18441",
+        "nodeId": 18441,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Anger Management"
+      },
+      {
+        "id": "sham_n34181",
+        "nodeId": 34181,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Path node toward Anger Management"
+      },
+      {
+        "id": "sham_n45422",
+        "nodeId": 45422,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 6 (Anger Management): Anger Management - +15 to Maximum Rage; 200% faster start of inherent Rage loss"
+      },
+      {
+        "id": "sham_n2653",
+        "nodeId": 2653,
+        "weaponSet": 0,
+        "minLevel": 28,
+        "maxLevel": 100,
+        "note": "Path node toward Focused Channel"
+      },
+      {
+        "id": "sham_n19203",
+        "nodeId": 19203,
+        "weaponSet": 0,
+        "minLevel": 28,
+        "maxLevel": 100,
+        "note": "Path node toward Focused Channel"
+      },
+      {
+        "id": "sham_n10260",
+        "nodeId": 10260,
+        "weaponSet": 0,
+        "minLevel": 28,
+        "maxLevel": 100,
+        "note": "Path node toward Focused Channel"
+      },
+      {
+        "id": "sham_n33730",
+        "nodeId": 33730,
+        "weaponSet": 0,
+        "minLevel": 28,
+        "maxLevel": 100,
+        "note": "Step 7 (Focused Channel): Focused Channel - 50% increased Stun Threshold while Channelling; Channelling Skills deal 25% increased Damage"
+      },
+      {
+        "id": "sham_n49938",
+        "nodeId": 49938,
+        "weaponSet": 0,
+        "minLevel": 32,
+        "maxLevel": 100,
+        "note": "Path node toward Total Incineration [Allocate INT]"
+      },
+      {
+        "id": "sham_n51795",
+        "nodeId": 51795,
+        "weaponSet": 0,
+        "minLevel": 32,
+        "maxLevel": 100,
+        "note": "Path node toward Total Incineration"
+      },
+      {
+        "id": "sham_n53632",
+        "nodeId": 53632,
+        "weaponSet": 0,
+        "minLevel": 32,
+        "maxLevel": 100,
+        "note": "Path node toward Total Incineration"
+      },
+      {
+        "id": "sham_n28482",
+        "nodeId": 28482,
+        "weaponSet": 0,
+        "minLevel": 32,
+        "maxLevel": 100,
+        "note": "Step 8 (Total Incineration): Total Incineration - 10% increased Ignite Duration on Enemies; 25% increased Damage with Hits against Ignited Enemies"
+      },
+      {
+        "id": "sham_n18822",
+        "nodeId": 18822,
+        "weaponSet": 0,
+        "minLevel": 36,
+        "maxLevel": 100,
+        "note": "Path node toward Bestial Rage"
+      },
+      {
+        "id": "sham_n47790",
+        "nodeId": 47790,
+        "weaponSet": 0,
+        "minLevel": 36,
+        "maxLevel": 100,
+        "note": "Path node toward Bestial Rage"
+      },
+      {
+        "id": "sham_n17625",
+        "nodeId": 17625,
+        "weaponSet": 0,
+        "minLevel": 36,
+        "maxLevel": 100,
+        "note": "Path node toward Bestial Rage"
+      },
+      {
+        "id": "sham_n10873",
+        "nodeId": 10873,
+        "weaponSet": 0,
+        "minLevel": 36,
+        "maxLevel": 100,
+        "note": "Step 9 (Bestial Rage): Bestial Rage - Gain 1 Rage on Melee Hit; Every 10 Rage also grants 12% increased Physical Damage"
+      },
+      {
+        "id": "sham_n42452",
+        "nodeId": 42452,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Path node toward Wolf Claw + Jewel Socket 1"
+      },
+      {
+        "id": "sham_n51743",
+        "nodeId": 51743,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Path node toward Wolf Claw + Jewel Socket 1"
+      },
+      {
+        "id": "sham_n57617",
+        "nodeId": 57617,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Path node toward Wolf Claw + Jewel Socket 1"
+      },
+      {
+        "id": "sham_n37509",
+        "nodeId": 37509,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Path node toward Wolf Claw + Jewel Socket 1"
+      },
+      {
+        "id": "sham_n57921",
+        "nodeId": 57921,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Step 10 (Wolf Claw + Jewel Socket 1): Wolf's Claw - 40% increased Attack Damage if you have Shapeshifted to an Animal form Recently"
+      },
+      {
+        "id": "sham_n57242",
+        "nodeId": 57242,
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": "Step 10 (Wolf Claw + Jewel Socket 1): Jewel Socket (Socket 4-mod +2 Max Rage Ruby)"
+      },
+      {
+        "id": "sham_n16506",
+        "nodeId": 16506,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Path node toward Wyvern Breath -> Piercing Claw"
+      },
+      {
+        "id": "sham_n35417",
+        "nodeId": 35417,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Step 11 (Wyvern Breath -> Piercing Claw): Wyvern's Breath - 40% increased Elemental Ailment Application if you have Shapeshifted to an Animal form Recently"
+      },
+      {
+        "id": "sham_n28770",
+        "nodeId": 28770,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Path node toward Wyvern Breath -> Piercing Claw"
+      },
+      {
+        "id": "sham_n479",
+        "nodeId": 479,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Step 11 (Wyvern Breath -> Piercing Claw): Hidden Forms - Gain 8% of Damage as Extra Damage of a random Element while Shapeshifted"
+      },
+      {
+        "id": "sham_n29126",
+        "nodeId": 29126,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Path node toward Wyvern Breath -> Piercing Claw"
+      },
+      {
+        "id": "sham_n32353",
+        "nodeId": 32353,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Step 11 (Wyvern Breath -> Piercing Claw): Swift Claw - 8% increased Skill Speed while Shapeshifted"
+      },
+      {
+        "id": "sham_n9037",
+        "nodeId": 9037,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Path node toward Wyvern Breath -> Piercing Claw"
+      },
+      {
+        "id": "sham_n17260",
+        "nodeId": 17260,
+        "weaponSet": 0,
+        "minLevel": 45,
+        "maxLevel": 100,
+        "note": "Step 11 (Wyvern Breath -> Piercing Claw): Piercing Claw - Damage Penetrates 15% of Enemy Elemental Resistances while Shapeshifted"
+      },
+      {
+        "id": "sham_n49357",
+        "nodeId": 49357,
+        "weaponSet": 0,
+        "minLevel": 53,
+        "maxLevel": 100,
+        "note": "Path node toward Full Recovery [Allocate INT]"
+      },
+      {
+        "id": "sham_n38856",
+        "nodeId": 38856,
+        "weaponSet": 0,
+        "minLevel": 53,
+        "maxLevel": 100,
+        "note": "Path node toward Full Recovery [Allocate INT]"
+      },
+      {
+        "id": "sham_n2071",
+        "nodeId": 2071,
+        "weaponSet": 0,
+        "minLevel": 53,
+        "maxLevel": 100,
+        "note": "Path node toward Full Recovery"
+      },
+      {
+        "id": "sham_n38420",
+        "nodeId": 38420,
+        "weaponSet": 0,
+        "minLevel": 53,
+        "maxLevel": 100,
+        "note": "Path node toward Full Recovery"
+      },
+      {
+        "id": "sham_n37543",
+        "nodeId": 37543,
+        "weaponSet": 0,
+        "minLevel": 53,
+        "maxLevel": 100,
+        "note": "Step 12 (Full Recovery): Full Recovery - 15% increased Life Regeneration rate; 15% increased Mana Regeneration Rate; 12% increased Cast Speed while on Full Mana"
+      },
+      {
+        "id": "sham_n30494",
+        "nodeId": 30494,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw [Allocate INT]"
+      },
+      {
+        "id": "sham_n11741",
+        "nodeId": 11741,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n39131",
+        "nodeId": 39131,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n47931",
+        "nodeId": 47931,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n19563",
+        "nodeId": 19563,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw"
+      },
+      {
+        "id": "sham_n6735",
+        "nodeId": 6735,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw"
+      },
+      {
+        "id": "sham_n41935",
+        "nodeId": 41935,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 13 (Hide of the Bear + Molten Claw): Hide of the Bear - 25% increased Stun Threshold while Shapeshifted; 40% increased Armour while Shapeshifted; +1% to Maximum Fire Resistance while Shapeshifted"
+      },
+      {
+        "id": "sham_n43460",
+        "nodeId": 43460,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw"
+      },
+      {
+        "id": "sham_n63085",
+        "nodeId": 63085,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Path node toward Hide of the Bear + Molten Claw"
+      },
+      {
+        "id": "sham_n36100",
+        "nodeId": 36100,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 13 (Hide of the Bear + Molten Claw): Molten Claw - Gain 8% of Damage as Extra Fire Damage while Shapeshifted"
+      },
+      {
+        "id": "sham_n32474",
+        "nodeId": 32474,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf [Allocate STR]"
+      },
+      {
+        "id": "sham_n29611",
+        "nodeId": 29611,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf [Allocate STR]"
+      },
+      {
+        "id": "sham_n61393",
+        "nodeId": 61393,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf"
+      },
+      {
+        "id": "sham_n43941",
+        "nodeId": 43941,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf"
+      },
+      {
+        "id": "sham_n48314",
+        "nodeId": 48314,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf"
+      },
+      {
+        "id": "sham_n3348",
+        "nodeId": 3348,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Step 14 (Spirit of the Wolf + Lunar Boon + Blood of the Wolf): Spirit of the Wolf - Damage Penetrates 12% of Enemy Elemental Resistances while Shapeshifted; 6% increased Skill Speed while Shapeshifted"
+      },
+      {
+        "id": "sham_n55897",
+        "nodeId": 55897,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf"
+      },
+      {
+        "id": "sham_n14432",
+        "nodeId": 14432,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Step 14 (Spirit of the Wolf + Lunar Boon + Blood of the Wolf): Lunar Boon - 40% increased Mana Regeneration Rate while Shapeshifted"
+      },
+      {
+        "id": "sham_n36250",
+        "nodeId": 36250,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wolf + Lunar Boon + Blood of the Wolf"
+      },
+      {
+        "id": "sham_n49214",
+        "nodeId": 49214,
+        "weaponSet": 0,
+        "minLevel": 67,
+        "maxLevel": 100,
+        "note": "Step 14 (Spirit of the Wolf + Lunar Boon + Blood of the Wolf): Blood of the Wolf - 15% increased amount of Life Leeched while Shapeshifted; 15% increased Life Regeneration rate while Shapeshifted; +1% to Maximum Cold Resistance while Shapeshifted"
+      },
+      {
+        "id": "sham_n33722",
+        "nodeId": 33722,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural [Allocate STR]"
+      },
+      {
+        "id": "sham_n4140",
+        "nodeId": 4140,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural [Allocate STR]"
+      },
+      {
+        "id": "sham_n57273",
+        "nodeId": 57273,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural"
+      },
+      {
+        "id": "sham_n33562",
+        "nodeId": 33562,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural"
+      },
+      {
+        "id": "sham_n27611",
+        "nodeId": 27611,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural"
+      },
+      {
+        "id": "sham_n26104",
+        "nodeId": 26104,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Step 15 (Spirit of the Wyvern + All Natural): Spirit of the Wyvern - 20% increased Accuracy Rating while Shapeshifted; 25% increased Elemental Damage while Shapeshifted"
+      },
+      {
+        "id": "sham_n59093",
+        "nodeId": 59093,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural [Allocate STR]"
+      },
+      {
+        "id": "sham_n5088",
+        "nodeId": 5088,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural"
+      },
+      {
+        "id": "sham_n49537",
+        "nodeId": 49537,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Path node toward Spirit of the Wyvern + All Natural"
+      },
+      {
+        "id": "sham_n58016",
+        "nodeId": 58016,
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": "Step 15 (Spirit of the Wyvern + All Natural): All Natural - +5% to all Elemental Resistances; 30% increased Elemental Damage"
+      },
+      {
+        "id": "sham_n50423",
+        "nodeId": 50423,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n46358",
+        "nodeId": 46358,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n30979",
+        "nodeId": 30979,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n44733",
+        "nodeId": 44733,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw [Allocate STR]"
+      },
+      {
+        "id": "sham_n57373",
+        "nodeId": 57373,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw"
+      },
+      {
+        "id": "sham_n38300",
+        "nodeId": 38300,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw"
+      },
+      {
+        "id": "sham_n39716",
+        "nodeId": 39716,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Firestarter + Jewel Socket 2 + Sharpened Claw"
+      },
+      {
+        "id": "sham_n54911",
+        "nodeId": 54911,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 16 (Firestarter + Jewel Socket 2 + Sharpened Claw): Firestarter - 80% increased Flammability Magnitude; Enemies Ignited by you have -15% to Fire Resistance"
+      },
+      {
+        "id": "sham_n25970",
+        "nodeId": 25970,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 16 (Firestarter + Jewel Socket 2 + Sharpened Claw): Jewel Socket (Socket 4-mod +2 Max Rage Ruby)"
+      },
+      {
+        "id": "sham_n61703",
+        "nodeId": 61703,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 16 (Firestarter + Jewel Socket 2 + Sharpened Claw): Sharpened Claw - 30% increased Physical Damage while Shapeshifted"
+      },
+      {
+        "id": "sham_asc_1_54512",
+        "nodeId": 54512,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Small: +3 Maximum Rage (path to Druidic Champion)"
+      },
+      {
+        "id": "sham_asc_2_56933",
+        "nodeId": 56933,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Druidic Champion - Every 2 Rage grants 1% more Spell Damage + gateway to Furious Wellspring"
+      },
+      {
+        "id": "sham_asc_3_35920",
+        "nodeId": 35920,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Small: +3 Maximum Rage (path to Furious Wellspring)"
+      },
+      {
+        "id": "sham_asc_4_35762",
+        "nodeId": 35762,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Furious Wellspring - No inherent Rage loss, +7 Max Rage, 6% Max Rage/s scaled by Mana Regen (+16.9/s!)"
+      },
+      {
+        "id": "sham_asc_5_33824",
+        "nodeId": 33824,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Small: +10% Armour, Evasion and Energy Shield (path to Wisdom of the Maji)"
+      },
+      {
+        "id": "sham_asc_6_42253",
+        "nodeId": 42253,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Wisdom of the Maji - Activates ALL Bonded Rune & Idol modifiers across gear!"
+      },
+      {
+        "id": "sham_asc_7_1855",
+        "nodeId": 1855,
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": "Small: +20% Flask Recovery (path to Sacred Flow)"
+      },
+      {
+        "id": "sham_asc_8_16204",
+        "nodeId": 16204,
+        "weaponSet": 0,
+        "minLevel": 78,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Sacred Flow - +40 Spirit per empty Charm Slot (+80 Spirit with 2 empty slots = 307 Spirit!)"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 69,
+      "actLabel": "Phase 1: Campaign -> 10 Div Fury of the King Starter Bear",
+      "loopSummary": "Equip Fury of the King (20 Ex uncorrupted!) + Sacred Flow (+80 Spirit from 2 empty Charm slots) as soon as possible. Start with Savage Fury + Scavenged Plating + Time of Need + Herald of Ash before turning Berserk on at 70+.",
+      "clearingSteps": [
+        "Shapeshift into Bear -> hold Rampage (scales off Movement Speed, NOT Attack Speed!) to sprint through entire zones trampling packs.",
+        "Fury of the King automatically generates 5 Glory every 2 seconds AND applies Fire Exposure in Presence!",
+        "Hit Walking Calamity whenever 50 Glory fills to blanket an 8m radius around you with up to 20 Fire Meteors per second while you keep Rampaging!"
+      ],
+      "bossingSteps": [
+        "Pop Ferocious Roar (Infernal Cry) -> trigger Walking Calamity -> slam Molten Crash (free Lv20 from Fury of the King!) and hold Rampage.",
+        "Prioritize Mana Regeneration on Rings/Amulet — Furious Wellspring converts Mana Regen directly into Rage Regen!"
+      ],
+      "jewellerAndSpiritNote": "Rampage 6L: Burgeon II + Momentum + Rageforged II + Concentrated Area + Rigwald Ferocity (locked to Weapon Set 2! Fallback on WS1: Elemental Armament II). NEVER put Rapid Attacks II (0% speed!) or Frantic Rapid Attacks (-50.5% DPS!) on Rampage!"
+    },
+    {
+      "minLevel": 70,
+      "maxLevel": 100,
+      "actLabel": "Phase 2: 40 Div -> 98.17 Div Pinnacle 6-Aura Bear (307 Spirit)",
+      "loopSummary": "307 Spirit (100 Campaign + 80 Sacred Flow [2 empty Charm slots!] + 48 Morior 4S + 59 Solar Amulet + 20 Emergent Vigour Bonded via Wisdom of the Maji) running ALL 6 auras: Berserk (60+20 Vitality II) + Savage Fury (30+20 Clarity II) + Scavenged Plating (30+20 Herbalism II) + Time of Need (30+20 Cannibalism II) + Herald of Ash (30) + Overwhelming Presence (30) = 300/307 Spirit (+7 free)!",
+      "clearingSteps": [
+        "Press Walking Calamity (13.5s duration w/ Prolonged Duration II + Glorious Carnage refills Glory on kill for near-100% uptime!) and hold Rampage (530.8k Avg Hit at +53.6% Eff. MS + Onslaught!).",
+        "Fox Idol in Morior pushes Rampage & Walking Calamity to 25% Quality (3.75s free Rampage channel before Rage cost kicks in).",
+        "Darkness Enthroned (100% Boots: Farrul Chase + Idol of Grold) adds +10% MS, +20% CDR, +100% Warcry Power, and +60% Glory generation!"
+      ],
+      "bossingSteps": [
+        "Pop Ferocious Roar (Infernal Cry + Raging Cry + CDR II) -> Walking Calamity (261.7k-271.1k Large Meteors!) -> weave Molten Crash (502k-520k DPS) + Rampage (538k-560k Avg Hit!).",
+        "For dedicated Uber/Pinnacle farming, swap amulet anoint Ichlotl Inferno -> The Molten One Gift (+4.0% more Boss DPS on Broken Armour).",
+        "HC / Unkillable Variant: Swap Rare Amulet -> Defiance of Destiny (29% missing Life recovery before hits; patch resists on rings) or drop Berserk on ugly No-Regen maps."
+      ],
+      "jewellerAndSpiritNote": "CRITICAL: Leave BOTH Charm slots on Darkness Enthroned EMPTY so Sacred Flow grants the full +80 Spirit! 4x Perfect Rebirth Runes + Vitality II + Blood of the Wolf + Resilient Soul + Full Recovery + Time of Need (+94/s) + Cannibalism II (+78/kill) fully neutralize Berserk 186.7/s Life degen!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Druidic Champion (+3 Max Rage)",
+      "body": "Opens the direct path to Furious Wellspring while boosting Max Rage."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Furious Wellspring (Infinite 72 Rage Engine)",
+      "body": "Zero inherent Rage loss + 6% Max Rage/s scaled by Mana Regen (+16.9/s!) — turns Anger Management (+15 Max Rage) into pure upside!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Wisdom of the Maji (Bonded Runes & Idols)",
+      "body": "Activates every Bonded modifier across Fox Idol, Panther Idol, Idol of Sirrius, Farrul Chase, Idol of Grold, and weapon Idols."
+    },
+    {
+      "level": 78,
+      "title": "Trial 4: Sacred Flow (+80 Spirit!) + 6-Aura Endgame",
+      "body": "Keep both Belt Charm slots empty for +80 Spirit (307 total) to run Berserk + Savage Fury + Scavenged Plating + Time of Need + Herald of Ash + Overwhelming Presence simultaneously!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 69,
+      "label": "10 Div Starter Tier",
+      "title": "Fury of the King + Darkness Enthroned Boots + Bonded Idols",
+      "items": [
+        {
+          "id": "s_fotk_start",
+          "kind": "gear",
+          "head": "Fury of the King Ashbark Talisman (20 Ex 2S -> 10 Div 3S Corrupted)",
+          "note": "Beats 950 pDPS crafted Talismans by +83.7% on Walking Calamity Meteors and +95% on Boss Hit, plus built-in Lv20 Molten Crash, Exposure, and 5 Glory/2s!"
+        },
+        {
+          "id": "s_de_belt",
+          "kind": "gear",
+          "head": "Darkness Enthroned Boots Variant (1 Ex starter -> 7.5 Div 98-100%)",
+          "note": "Socket Farrul Rune of the Chase + Idol of Grold (+10% MS, +20% CDR, +100% Warcry Power, +60% Glory!). Leave Charm slots EMPTY for Sacred Flow!"
+        },
+        {
+          "id": "s_bonded_starter",
+          "kind": "gear",
+          "head": "Core Bonded Idols (<1.5 Div total!)",
+          "note": "Fox Idol (0.14d), Panther Idol (0.02d), Farrul Hunt (0.03d), Fenumus Agony (0.03d), Idol of the Sycophant (0.06d), Idol of Sirrius (0.98d), Rune of Renown (0.15d)."
+        }
+      ]
+    },
+    {
+      "minLevel": 70,
+      "maxLevel": 100,
+      "label": "40 Div -> 98.17 Div Pinnacle Tier",
+      "title": "Morior Invictus 4S + Emergent Vigour + 4x Perfect Rebirth + +3 Solar Amulet",
+      "items": [
+        {
+          "id": "s_morior",
+          "kind": "gear",
+          "head": "Morior Invictus 4S (18 Div: Spirit + Life + AllRes + Defences)",
+          "note": "Socket Fox Idol + Panther Idol + 2x Perfect Rebirth Runes (hits 25%Q gems, 10% Armour-to-Chaos, and huge Life Regen!)."
+        },
+        {
+          "id": "s_helm_cores",
+          "kind": "gear",
+          "head": "Imperial Greathelm (4.5 Div) + Emergent Vigour (12.23 Div) + Tzamoto Ferocity (3.69 Div)",
+          "note": "Sole AncientAugment (+1 Life per 8 Helm Armour + Bonded +20 Spirit!) + +4 Max Rage to hit 72 Max Rage."
+        },
+        {
+          "id": "s_solar_amu",
+          "kind": "gear",
+          "head": "Solar Amulet (8 Div: +3 Melee / +46 Sp / 52% Mana Regen) + Ichlotl Inferno (1.37 Div)",
+          "note": "Envy + Suffering + Paranoia (+17.3% Rampage!). Boss swap: The Molten One Gift (Guilt+Suffering+Greed)."
+        },
+        {
+          "id": "s_gloves_boots",
+          "kind": "gear",
+          "head": "+2 Melee Fire Gloves (7.5 Div) + 35% MS Triple-Res Boots w/ 2x Perfect Rebirth (6 Div)",
+          "note": "Crushes Caged Mammoth by +17% DPS while capping 77/76/75/75 resists and neutralizing Berserk degen."
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 64,
+        "text": "Level Rampage, Walking Calamity, Ferocious Roar (Infernal Cry), Savage Fury, Scavenged Plating, Time of Need, Herald of Ash, Overwhelming Presence. Molten Crash Lv20 comes free from Fury of the King!",
+        "warning": "Put Rampage on Weapon Set 2 (both WS1 & WS2 share your Fury of the King!) so Rigwald Ferocity grants +30% MORE with zero speed penalty!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Fox Idol pushes all active gems to 25% Quality (Rampage gets 3.75s free channel!). Keep Berserk on once 4x Perfect Rebirth Runes + Vitality II + Time of Need are equipped.",
+        "warning": "Never equip Charms in Darkness Enthroned — empty slots power Sacred Flow (+80 Spirit)!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 64,
+        "text": "Starter 180+ Spirit (100 Campaign + 80 Sacred Flow): Savage Fury (30) + Scavenged Plating (30) + Time of Need (30) + Herald of Ash (30) + Overwhelming Presence (30) = 150 Spirit.",
+        "warning": "Wait until Morior 4S + Solar Amulet reach 307 Spirit before adding Berserk (60) + all four 20-Sp utility supports."
+      },
+      {
+        "maxLevel": 100,
+        "text": "Endgame 300 / 307 Spirit (+7 free): Berserk (60 + 20 Vitality II) + Savage Fury (30 + 20 Clarity II) + Scavenged Plating (30 + 20 Herbalism II) + Time of Need (30 + 20 Cannibalism II) + Herald of Ash (30) + Overwhelming Presence (30).",
+        "warning": "Clarity II (+50% Mana Regen) directly supercharges Furious Wellspring Rage Regen to +16.9/s!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Rampage 6L (WS2): Burgeon II (+40.5%) + Momentum (+40%) + Rageforged II (+35.4%) + Concentrated Area (+30.4%) + Rigwald Ferocity (+30%). Walking Calamity 6L: Rageforged II + Concentrated Area + Elemental Armament II + Prolonged Duration II (13.5s!) + Glorious Carnage. Molten Crash 6L: Rageforged II + Concentrated Area + Elemental Armament II + Close Combat II + Immolate.",
+        "warning": "PROVEN TRAPS: Rapid Attacks II = 0.0% speed on Rampage! Frantic Rapid Attacks = -50.5% DPS! Heavy Swing/Heft = +1-2% on Fire Fury of the King!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Pinnacle Boss Loop: Ferocious Roar (Infernal Cry + Raging Cry) -> trigger Walking Calamity (261.7k-271.1k Large Meteors raining down!) -> Molten Crash (502k-520k DPS) -> channel Rampage (538k-560k Avg Hit while dodging smoothly!).",
+        "warning": "With 14,887 Boss Armour + 83% Armour-to-Elemental + 77/76/75/75 Res, your Elemental/Chaos Max Hits sit at 11.3k-12.6k!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Fury of the King Ashbark Talisman (20 Ex 2S -> 10 Div 3S Corrupted, 545-675 Fire, 5 Glory/2s, Lv20 Molten Crash, Presence Exposure). Sockets: Farrul Hunt + Fenumus Agony + Idol of the Sycophant. (Runner-Up Phys Alt: 950 pDPS Runeforged Talisman for faster APS/leech at -45% Meteors.)"
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Imperial Greathelm 2S (4.5 Div): 88% Arm, +170 Arm, +115 Life, +270 Accuracy, +38% Cold Res, +28 Str. Sockets: Emergent Vigour (12.23 Div, sole AncientAugment: +1 Life/8 Helm Arm + Bonded +20 Spirit!) + Tzamoto Soul Core of Ferocity (3.69 Div, +4 Max Rage)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Morior Invictus Grand Regalia 4S (18 Div): 340% Defences, +12 Spirit/S, +52 Life/S, +9% AllRes/S, +10% Global Defences/S. Sockets: Fox Idol + Panther Idol + 2x Perfect Rebirth Runes. NEVER use Kaom Heart or Brass Dome!"
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Massive Mitts 2S (7.5 Div): +2 Melee Skills, 16-27 Flat Fire, +100 Life, 82% Armour, 13% AS, +38% Fire Res. Sockets: Rune of Renown (0.15 Div) + Idol of Sirrius (0.98 Div). Crushes Caged Mammoth!"
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Tasalian Greaves 2S (6.0 Div): 35% Movement Speed, 82% Armour, +100 Life, +40% Fire, +40% Light, +24% Chaos Res. Sockets: 2x Perfect Rebirth Runes (neutralizes Berserk degen!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Solar Amulet (8.0 Div): +13 Spirit implicit, +3 Melee Skills, +46 Spirit, +110 Life, 52% Mana Regen, +14% AllRes, +22% Chaos Res. Anoint: Ichlotl Inferno (Envy+Suffering+Paranoia, 1.37 Div). Boss Anoint: The Molten One Gift. HC Alt: Defiance of Destiny."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Prismatic Ring (3.0 Div): 18-31 Flat Fire, +100 Life, +16 All Attributes, 52% Mana Regen (scales Rage Regen!), +40% Light Res, +22% Chaos Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Amethyst Ring (3.0 Div): 17-30 Flat Fire, +98 Life, +16 All Attributes, 52% Mana Regen, +38% Cold Res, +22% Chaos Res."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 1,
+          "maxLevel": 100,
+          "note": "Darkness Enthroned Fine Belt — Boots Variant (7.5 Div 98-100%): Farrul Rune of the Chase + Idol of Grold (+10% MS, +20% CDR, +100% Warcry Power, +60% Glory!). Leave BOTH Charm slots EMPTY for Sacred Flow (+80 Spirit)!"
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Fury of the King (3S Corrupted)",
+        "slot": "Weapon 1 (10 Div)",
+        "note": "Undisputed 1.0.1 Bear Shaman king — beats 950 pDPS crafted Talismans by +83.7% on Walking Calamity Meteors and +95% on Boss hits."
+      },
+      {
+        "name": "Headhunter / Mageblood / Aldur Legacy (200+ Div Aspirational ONLY)",
+        "slot": "Belt / Socket Chase (185-430 Div)",
+        "note": "Excluded from 100-Div cap. Darkness Enthroned Boots + Sacred Flow already hits 307 Spirit and 530k-560k Rampage."
+      }
+    ]
+  },
+  "questChoices": {
+    "Act 2 Valley of the Titans": "30% increased Charm Charges Gained (unused once Sacred Flow empty-charm setup is active — swap to Presence AoE if available)",
+    "Act 3 Venom Draught": "25% increased Mana Regeneration Rate (BEST CHOICE: directly boosts Furious Wellspring Rage Regen!)",
+    "Campaign Permanent Rewards": "Collect all 7 permanent nodes: Gembloom (+30 Sp), Gemrot (+30 Sp), Gemcrust (+40 Sp), Winter Wolf (+10% Cold), Candlemass (+20 Life), Flame Core (+10% Fire), Garukhan (+10% Light)."
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"melee skills|mana regeneration|movement speed|maximum life|spirit|armour|fire damage\"",
+    "waystoneOverrides": {
+      "less_recovery": "CAUTION: Toggle Berserk off on severe Less Recovery / No Regen maps so 186.7/s degen stops immediately!",
+      "no_leech": "FREE MAP MOD: Zero dependency on Life/Mana Leech — 100% Regen + Time of Need + Cannibalism II sustain!",
+      "ele_res_monsters": "SAFE: Presence Fire Exposure + Firestarter (-15% Fire) + 27% Shapeshift Ele Penetration shreds Fire Res maps."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 3900,
+      "minMoveSpeed": 35
+    }
+  }
+}

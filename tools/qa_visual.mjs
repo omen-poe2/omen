@@ -30,6 +30,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIME = {
   ".html": "text/html; charset=utf-8",
   ".js": "application/javascript; charset=utf-8",
+  ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
   ".png": "image/png",
@@ -510,13 +511,88 @@ async function main() {
       "screen-waystones.jpg"
     );
     await auditAndSnap("06_tools_waystone_batch", "Tools Drawer (Waystone Batch)", SNAP[0], SNAP[1]);
+
+    // 6b. Tools Drawer -> Vaal Temple Solver (3-State State-Machine QA: Loaded Turn -> Xipocado's Console -> After-Run Sync)
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.querySelector('#toolsDrawerTabs [data-tools-tab="temple"]')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`Boolean(document.getElementById("templeDemoBtn"))`);
+      if (ready) break;
+      await sleep(150);
+    }
+    await cdp.eval(`document.getElementById("templeDemoBtn")?.click()`);
+    for (let i = 0; i < 40; i++) {
+      const stats = await cdp.eval(`({
+        cells: document.querySelectorAll("#templeBoardGrid .temple-cell").length,
+        steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length
+      })`);
+      if (stats && stats.cells === 81 && stats.steps > 0) break;
+      await sleep(150);
+    }
+    const templeStats = await cdp.eval(`(() => {
+      const grid = document.getElementById("templeBoardGrid");
+      const rect = grid ? grid.getBoundingClientRect() : null;
+      const badges = [...document.querySelectorAll("#templeBoardGrid .temple-step-badge")].map((el) => el.textContent.trim());
+      return {
+        cells: document.querySelectorAll("#templeBoardGrid .temple-cell").length,
+        steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length,
+        handPills: document.querySelectorAll("#templeSolverRoot .temple-hand-strip .temple-hand-pill").length,
+        hasMultiStepBadge: badges.some((b) => b.includes("+")),
+        boardBottomPx: rect ? Math.round(rect.bottom) : 9999,
+        viewportH: window.innerHeight
+      };
+    })()`);
+    if (
+      !templeStats ||
+      templeStats.cells !== 81 ||
+      templeStats.steps < 1 ||
+      templeStats.handPills < 6 ||
+      !templeStats.hasMultiStepBadge ||
+      templeStats.boardBottomPx > templeStats.viewportH + 4
+    ) {
+      failures.push(`Vaal Temple State 1 (Loaded Turn) check failed: ${JSON.stringify(templeStats)}`);
+    }
+    await sleep(250);
+    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", SNAP[0], SNAP[1]);
+
+    // State 2: Xipocado's Console modal — assert filtered pool (0 biomes at <36 pts) & no duplicate Phase 1 card
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.getElementById("templeArchDefeatedBtn")?.click()`);
+    await sleep(300);
+    const encAudit = await cdp.eval(`({
+      hasEncounter: Boolean(document.querySelector("#templeSolverRoot .temple-encounter-card")),
+      hasPhase1DoneBtn: Boolean(document.getElementById("templeDoneInGameBtn")),
+      biomeBtns: [...document.querySelectorAll("#templeSolverRoot .temple-enc-add-card")].filter((b) => /Terraforming/i.test(b.textContent || "")).length
+    })`);
+    if (!encAudit || !encAudit.hasEncounter || encAudit.hasPhase1DoneBtn || encAudit.biomeBtns !== 0) {
+      failures.push(`Vaal Temple State 2 (Xipocado Console) check failed: ${JSON.stringify(encAudit)}`);
+    }
+
+    // State 3: After-Run Sync — assert no duplicate Phase 1 card or duplicate Architect Defeated button
+    await cdp.eval(`document.getElementById("templeCancelEncounterBtn")?.click()`);
+    await sleep(200);
+    await cdp.eval(`document.getElementById("templeDoneInGameBtn")?.click()`);
+    await sleep(300);
+    const runAudit = await cdp.eval(`({
+      hasRunArchBtn: Boolean(document.getElementById("templeRunKilledArchBtn")),
+      hasPhase1DoneBtn: Boolean(document.getElementById("templeDoneInGameBtn")),
+      archBtnCount: [...document.querySelectorAll("#templeSolverRoot button")].filter((b) => /Architect Defeated/i.test(b.textContent || "")).length
+    })`);
+    if (!runAudit || !runAudit.hasRunArchBtn || runAudit.hasPhase1DoneBtn || runAudit.archBtnCount !== 1) {
+      failures.push(`Vaal Temple State 3 (After-Run Sync) check failed: ${JSON.stringify(runAudit)}`);
+    }
     await cdp.eval(`document.getElementById("closeToolsDrawerBtn")?.click()`);
     await sleep(250);
 
     // 7. Ctrl+D Popup at 420x620 on Agony Core
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/popup.html` });
     await cdp.setViewport(420, 620);
-    await sleep(900);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`typeof window.__omenEvaluateRaw === "function"`);
+      if (ready) break;
+      await sleep(150);
+    }
     await cdp.eval(`window.__omenEvaluateRaw(${JSON.stringify(AGONY_CORE)})`);
     await sleep(1600);
     await auditAndSnap("07_popup_agony_core", "Ctrl+D Popup (Agony Core)", 420, 620);

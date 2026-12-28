@@ -581,6 +581,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
             req_level: 41,
             sockets: 1,
             icon_url: None,
+            ..Default::default()
         },
         Trade2UpgradeCandidate {
             id: "c_hi_lvl".into(),
@@ -605,6 +606,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
             req_level: 62,
             sockets: 0,
             icon_url: None,
+            ..Default::default()
         },
         Trade2UpgradeCandidate {
             id: "c_expensive".into(),
@@ -629,6 +631,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
             req_level: 38,
             sockets: 0,
             icon_url: None,
+            ..Default::default()
         },
         Trade2UpgradeCandidate {
             id: "c_unpriced".into(),
@@ -653,6 +656,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
             req_level: 38,
             sockets: 0,
             icon_url: None,
+            ..Default::default()
         },
     ];
 
@@ -670,6 +674,7 @@ async fn pass5_http_calc_endpoints_end_to_end() {
                 slot_name: Some("Gloves".into()),
                 mode: "balanced".into(),
                 simulate_fair_sockets: false,
+                auto_max_quality: None,
                 items: batch_items,
             },
             Duration::from_secs(15),
@@ -1748,6 +1753,7 @@ async fn v720_multiclass_dehardcoding_and_1_0_api_regressions() {
             group: String::new(),
             switch_options: None,
             build: Some(json!({ "order": 1 })),
+            ..Default::default()
         }],
         edges: vec![],
         groups: vec![],
@@ -2307,24 +2313,28 @@ async fn remediation_b_send_chat_craft_handoff_roi_fraction_and_guide_export_asc
                 kind: "small".into(), asc: String::new(), classes_start: vec![],
                 x: 0.0, y: 0.0, stats: vec![], recipe: vec![],
                 glyph: String::new(), group: String::new(), switch_options: None, build: None,
+                ..Default::default()
             },
             crate::pob_engine::PobTreeNode {
                 key: "51184".into(), id: "witch_51184".into(), name: "Raw Destruction".into(),
                 kind: "notable".into(), asc: String::new(), classes_start: vec![],
                 x: 10.0, y: 0.0, stats: vec![], recipe: vec![],
                 glyph: String::new(), group: String::new(), switch_options: None, build: None,
+                ..Default::default()
             },
             crate::pob_engine::PobTreeNode {
                 key: "7793".into(), id: "inf_7793".into(), name: "Maximum Life".into(),
                 kind: "small".into(), asc: "Infernalist".into(), classes_start: vec![],
                 x: 0.0, y: 10.0, stats: vec![], recipe: vec![],
                 glyph: String::new(), group: String::new(), switch_options: None, build: None,
+                ..Default::default()
             },
             crate::pob_engine::PobTreeNode {
                 key: "18348".into(), id: "inf_18348".into(), name: "Altered Flesh".into(),
                 kind: "notable".into(), asc: "Infernalist".into(), classes_start: vec![],
                 x: 10.0, y: 10.0, stats: vec![], recipe: vec![],
                 glyph: String::new(), group: String::new(), switch_options: None, build: None,
+                ..Default::default()
             },
         ],
         edges: vec![],
@@ -2962,10 +2972,10 @@ async fn v810_starter_builds_multistage_buy_vs_craft_and_batch_waystone() {
     });
     let router = build_router(rt.clone());
 
-    // 1. GET /api/starter-builds returns all 14 curated builds across all 10 PoE 2 1.0 classes
+    // 1. GET /api/starter-builds returns all 17 curated builds across all 10 PoE 2 1.0 classes
     let list_all = call_json(&router, Method::GET, "/api/starter-builds", None).await;
     assert_eq!(list_all["ok"], true);
-    assert_eq!(list_all["count"].as_u64().unwrap_or(0), 14);
+    assert_eq!(list_all["count"].as_u64().unwrap_or(0), 17);
     let list_duelist = call_json(&router, Method::GET, "/api/starter-builds?class=Duelist", None).await;
     assert_eq!(list_duelist["ok"], true);
     assert!(list_duelist["count"].as_u64().unwrap_or(0) >= 1);

@@ -403,6 +403,34 @@ pub struct PobOutputMetrics {
     /// Fraction `[0.0..1.0]` of main skill hit damage that is Fire + Cold + Lightning.
     #[serde(default)]
     pub ele_dps_share: f64,
+
+    /// Net Life regeneration after build degens (`output.NetLifeRegen`).
+    #[serde(default)]
+    pub life_regen_net: f64,
+    /// Total self-inflicted build degen per second (`output.TotalBuildDegen`).
+    #[serde(default)]
+    pub life_degen: f64,
+    /// Net Energy Shield regeneration after build degens (`output.NetEnergyShieldRegen`).
+    #[serde(default)]
+    pub es_regen_net: f64,
+    /// True when the build ignores all attribute requirements (`IgnoreAttributeRequirements`).
+    #[serde(default)]
+    pub ignore_attr_req: bool,
+    /// True when Strength satisfies melee weapon & skill requirements (e.g. Jarngreipr).
+    #[serde(default)]
+    pub str_satisfies_melee: bool,
+    /// True when Gem attribute requirements are satisfied by the highest attribute (e.g. Gemling).
+    #[serde(default)]
+    pub gem_highest_attr: bool,
+    /// Global multiplier on item attribute requirements (`output.GlobalItemAttributeRequirements`, default 1.0).
+    #[serde(default = "default_one_f64")]
+    pub item_attr_req_mult: f64,
+    /// Global multiplier on weapon attribute requirements (`output.GlobalWeaponAttributeRequirements`, default 1.0).
+    #[serde(default = "default_one_f64")]
+    pub weapon_attr_req_mult: f64,
+    /// True when Chaos Inoculation is active (or Chaos Resistance >= 100%).
+    #[serde(default)]
+    pub is_chaos_inoculation: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -621,6 +649,8 @@ pub struct PobSlotDelta {
     pub spirit_unreserved_delta: i64,
     #[serde(default)]
     pub mana_sustain_net_delta: f64,
+    #[serde(default)]
+    pub life_regen_net_delta: f64,
     pub move_speed_delta_pct: f64,
     pub life_leech_delta: f64,
     pub mana_leech_delta: f64,
@@ -783,7 +813,7 @@ pub struct PobImportResult {
     #[serde(default)]
     pub quest_reward_node_ids: Vec<u32>,
     #[serde(default)]
-    pub variant_overrides: BTreeMap<String, u32>,
+    pub variant_overrides: BTreeMap<String, u64>,
     #[serde(default)]
     pub equipped_gear_raw: BTreeMap<String, String>,
     #[serde(default)]
@@ -838,12 +868,18 @@ pub struct PobTargetSpecStage {
     pub title: String,
     #[serde(default)]
     pub tree_version: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub class_name: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub ascend_class_name: String,
     #[serde(default)]
     pub passive_node_ids: Vec<u32>,
     #[serde(default)]
     pub passive_weapon_sets: BTreeMap<String, u32>,
     #[serde(default)]
     pub attribute_overrides: BTreeMap<String, String>,
+    #[serde(default)]
+    pub variant_overrides: BTreeMap<String, u64>,
     #[serde(default)]
     pub jewel_socket_items: BTreeMap<String, u32>,
 }
@@ -901,6 +937,8 @@ pub struct PobInspectTreeResult {
     #[serde(default)]
     pub attribute_overrides: BTreeMap<String, String>,
     #[serde(default)]
+    pub variant_overrides: BTreeMap<String, u64>,
+    #[serde(default)]
     pub skills: Vec<PobImportedSkillGroup>,
     #[serde(default)]
     pub item_count: usize,
@@ -950,6 +988,20 @@ pub struct PobSlotWeightsRequest {
     pub item_category: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_mods: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jewel_base: Option<String>,
+}
+
+impl Default for PobSlotWeightsRequest {
+    fn default() -> Self {
+        Self {
+            slot_name: String::new(),
+            mode: default_weight_mode(),
+            item_category: None,
+            max_mods: None,
+            jewel_base: None,
+        }
+    }
 }
 
 fn default_weight_mode() -> String {
@@ -970,7 +1022,7 @@ pub struct PobStatWeight {
     pub worst_max_hit_pct: f64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobSlotWeightsResult {
@@ -988,6 +1040,8 @@ pub struct PobSlotWeightsResult {
     pub tested_mods: u32,
     #[serde(default)]
     pub equipped_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub equipped_rarity: Option<String>,
     #[serde(default)]
     pub blank_delta_dps_pct: f64,
     #[serde(default)]
@@ -998,6 +1052,20 @@ pub struct PobSlotWeightsResult {
     pub equipped_over_blank_ehp_pct: f64,
     #[serde(default)]
     pub equipped_over_blank_max_hit_pct: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benchmark_upgrade_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benchmark_dps_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benchmark_ehp_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_free_str: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_free_dex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_free_int: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended_jewel_base: Option<String>,
     #[serde(default)]
     pub weights: Vec<PobStatWeight>,
     #[serde(default)]
@@ -1006,7 +1074,7 @@ pub struct PobSlotWeightsResult {
     pub cached: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PobUniqueAdvisorRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1015,6 +1083,8 @@ pub struct PobUniqueAdvisorRequest {
     pub max_level: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1314,7 +1384,27 @@ pub struct PobTreeSwitchOption {
     pub glyph: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobVariantOption {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub stats: Vec<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobVariantRequirement {
+    #[serde(default)]
+    pub node_id: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect_id: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobTreeNode {
@@ -1341,6 +1431,26 @@ pub struct PobTreeNode {
     pub group: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub switch_options: Option<BTreeMap<String, PobTreeSwitchOption>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_free_allocate: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_only_weapon_set: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_multiple_choice: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_multiple_choice_option: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_multiple_choice_variant: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_requirement: Option<PobVariantRequirement>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contain_jewel_socket: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_asc: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unlock_nodes: Option<Vec<u32>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_options: Option<BTreeMap<String, PobVariantOption>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub build: Option<serde_json::Value>,
 }
@@ -1459,10 +1569,24 @@ pub struct PobBatchCompareRequest {
     pub mode: String,
     #[serde(default)]
     pub simulate_fair_sockets: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_max_quality: Option<bool>,
     pub items: Vec<PobBatchItemInput>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+impl Default for PobBatchCompareRequest {
+    fn default() -> Self {
+        Self {
+            slot_name: None,
+            mode: default_weight_mode(),
+            simulate_fair_sockets: false,
+            auto_max_quality: None,
+            items: Vec::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct PobBatchItemEval {
@@ -1479,9 +1603,51 @@ pub struct PobBatchItemEval {
     pub fair_compare: Option<PobFairSocketCompare>,
     #[serde(default)]
     pub parsed_item: Option<PobParsedItemInfo>,
+    #[serde(default)]
+    pub str_delta: i64,
+    #[serde(default)]
+    pub dex_delta: i64,
+    #[serde(default)]
+    pub int_delta: i64,
+    #[serde(default)]
+    pub move_speed_delta_pct: f64,
+    #[serde(default)]
+    pub mana_sustain_net_delta: f64,
+    #[serde(default)]
+    pub life_regen_net_delta: f64,
+    #[serde(default)]
+    pub post_fire_res: i64,
+    #[serde(default)]
+    pub post_cold_res: i64,
+    #[serde(default)]
+    pub post_light_res: i64,
+    #[serde(default)]
+    pub post_chaos_res: i64,
+    #[serde(default)]
+    pub post_spirit_unreserved_strict: i64,
+    #[serde(default)]
+    pub post_str: i64,
+    #[serde(default)]
+    pub post_dex: i64,
+    #[serde(default)]
+    pub post_int: i64,
+    #[serde(default)]
+    pub post_req_str: i64,
+    #[serde(default)]
+    pub post_req_dex: i64,
+    #[serde(default)]
+    pub post_req_int: i64,
+    #[serde(default)]
+    pub post_life_regen_net: f64,
+    #[serde(default)]
+    pub post_mana_sustain_net: f64,
+    #[serde(default)]
+    pub post_move_speed_pct: f64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<String>,
 }
+
+pub type PobCompareBatchItem = PobBatchItemEval;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1937,4 +2103,430 @@ pub struct PobCraftAnalysisResult {
     pub elapsed_ms: u64,
     #[serde(default)]
     pub cached: bool,
+}
+
+// ============================================================================
+// Craft Studio (v9.0) — PoB2 Catalog, Mod Pool & Item Parser Bridge DTOs
+// ============================================================================
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftBaseEntry {
+    #[serde(default)]
+    pub base_id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub item_type: String,
+    #[serde(default)]
+    pub sub_type: String,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub essence_key: String,
+    #[serde(default)]
+    pub req_level: u32,
+    #[serde(default)]
+    pub req_str: u32,
+    #[serde(default)]
+    pub req_dex: u32,
+    #[serde(default)]
+    pub req_int: u32,
+    #[serde(default)]
+    pub socket_limit: u32,
+    #[serde(default)]
+    pub max_quality: u32,
+    #[serde(default)]
+    pub implicit: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
+    #[serde(default)]
+    pub armour: u32,
+    #[serde(default)]
+    pub evasion: u32,
+    #[serde(default)]
+    pub energy_shield: u32,
+    #[serde(default)]
+    pub ward: u32,
+    #[serde(default)]
+    pub block: u32,
+    #[serde(default)]
+    pub phys_min: f64,
+    #[serde(default)]
+    pub phys_max: f64,
+    #[serde(default)]
+    pub crit_chance: f64,
+    #[serde(default)]
+    pub attack_rate: f64,
+    #[serde(default)]
+    pub reload_time: f64,
+    #[serde(default)]
+    pub spirit: u32,
+    #[serde(default)]
+    pub charm_limit: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftEssenceCatalogEntry {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub tier: String,
+    #[serde(default)]
+    pub essence_type: String,
+    #[serde(default)]
+    pub tier_level: u32,
+    #[serde(default)]
+    pub is_corrupted: bool,
+    #[serde(default)]
+    pub spawns_fractured: bool,
+    #[serde(default)]
+    pub mods_by_slot: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftBaseCatalog {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub game_patch: String,
+    #[serde(default)]
+    pub weight_source: String,
+    #[serde(default)]
+    pub weight_count: usize,
+    #[serde(default)]
+    pub override_count: usize,
+    #[serde(default)]
+    pub bases: Vec<CraftBaseEntry>,
+    #[serde(default)]
+    pub essences: Vec<CraftEssenceCatalogEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PobCraftPoolRequest {
+    pub base_name: String,
+    #[serde(default = "default_craft_ilvl")]
+    pub item_level: u32,
+    #[serde(default = "default_true_flag")]
+    pub include_pob_impact: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_name: Option<String>,
+}
+
+fn default_craft_ilvl() -> u32 {
+    82
+}
+
+fn default_true_flag() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftModRange {
+    #[serde(default)]
+    pub lo: f64,
+    #[serde(default)]
+    pub hi: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftStudioModTier {
+    #[serde(default)]
+    pub mod_id: String,
+    #[serde(default)]
+    pub affix: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub lines: Vec<String>,
+    #[serde(default)]
+    pub ranges: Vec<CraftModRange>,
+    #[serde(default)]
+    pub level: u32,
+    #[serde(default)]
+    pub tier_rank: u32,
+    #[serde(default)]
+    pub total_tiers: u32,
+    #[serde(default)]
+    pub weight: f64,
+    #[serde(default)]
+    pub weight_estimated: bool,
+    #[serde(default)]
+    pub odds_pct: f64,
+    #[serde(default)]
+    pub delta_dps_pct: f64,
+    #[serde(default)]
+    pub delta_ehp_pct: f64,
+    #[serde(default)]
+    pub delta_score: f64,
+    #[serde(default)]
+    pub mod_tags: Vec<String>,
+    #[serde(default)]
+    pub granted_tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trade_hash: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftStudioModGroup {
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub pool: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub top_mod_id: String,
+    #[serde(default)]
+    pub top_text: String,
+    #[serde(default)]
+    pub top_level: u32,
+    #[serde(default)]
+    pub total_base_tiers: u32,
+    #[serde(default)]
+    pub eligible_tier_count: u32,
+    #[serde(default)]
+    pub group_weight: f64,
+    #[serde(default)]
+    pub odds_pct: f64,
+    #[serde(default)]
+    pub max_delta_dps_pct: f64,
+    #[serde(default)]
+    pub max_delta_ehp_pct: f64,
+    #[serde(default)]
+    pub max_delta_score: f64,
+    #[serde(default)]
+    pub mod_tags: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lord_tag: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bloodvial: Option<String>,
+    #[serde(default)]
+    pub tiers: Vec<CraftStudioModTier>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftStudioEssenceMod {
+    #[serde(default)]
+    pub essence_name: String,
+    #[serde(default)]
+    pub essence_type: String,
+    #[serde(default)]
+    pub tier_level: u32,
+    #[serde(default)]
+    pub is_corrupted: bool,
+    #[serde(default)]
+    pub spawns_fractured: bool,
+    #[serde(default)]
+    pub mod_id: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub affix: String,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub level: u32,
+    #[serde(default)]
+    pub lines: Vec<String>,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub ranges: Vec<CraftModRange>,
+    #[serde(default)]
+    pub mod_tags: Vec<String>,
+    #[serde(default)]
+    pub granted_tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftStudioAugmentEntry {
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub augment_type: String,
+    #[serde(default)]
+    pub level_req: u32,
+    #[serde(default)]
+    pub mod_summary: String,
+    #[serde(default)]
+    pub limit: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct CraftStudioModPool {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub base_name: String,
+    #[serde(default)]
+    pub item_type: String,
+    #[serde(default)]
+    pub sub_type: String,
+    #[serde(default)]
+    pub essence_key: String,
+    #[serde(default)]
+    pub item_level: u32,
+    #[serde(default)]
+    pub max_prefixes: u32,
+    #[serde(default)]
+    pub max_suffixes: u32,
+    #[serde(default)]
+    pub socket_limit: u32,
+    #[serde(default)]
+    pub base_tags: Vec<String>,
+    #[serde(default)]
+    pub preserved_bone: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ancient_bone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub gnawed_bone: Option<String>,
+    #[serde(default)]
+    pub weight_mode: String,
+    #[serde(default)]
+    pub weight_source: String,
+    #[serde(default)]
+    pub total_prefix_weight: f64,
+    #[serde(default)]
+    pub total_suffix_weight: f64,
+    #[serde(default)]
+    pub pob_scored: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slot_name: Option<String>,
+    #[serde(default)]
+    pub groups: Vec<CraftStudioModGroup>,
+    #[serde(default)]
+    pub essences: Vec<CraftStudioEssenceMod>,
+    #[serde(default)]
+    pub augments: Vec<CraftStudioAugmentEntry>,
+    #[serde(default)]
+    pub elapsed_ms: u64,
+    #[serde(default)]
+    pub cached: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PobCraftParseRequest {
+    pub raw_text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobCraftParsedAffix {
+    #[serde(default)]
+    pub mod_id: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub affix: String,
+    #[serde(default)]
+    pub group: String,
+    #[serde(default)]
+    pub level: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tier: Option<u32>,
+    #[serde(default)]
+    pub source_table: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub lines: Vec<String>,
+    #[serde(default)]
+    pub rolled_values: Vec<f64>,
+    #[serde(default)]
+    pub fractured: bool,
+    #[serde(default)]
+    pub desecrated: bool,
+    #[serde(default)]
+    pub bloodmarked: bool,
+    #[serde(default)]
+    pub inferred: bool,
+    #[serde(default)]
+    pub mod_tags: Vec<String>,
+    #[serde(default)]
+    pub granted_tags: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct PobCraftParsedItem {
+    #[serde(default)]
+    pub ok: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub base_name: String,
+    #[serde(default)]
+    pub item_type: String,
+    #[serde(default)]
+    pub sub_type: String,
+    #[serde(default)]
+    pub rarity: String,
+    #[serde(default)]
+    pub item_level: u32,
+    #[serde(default)]
+    pub quality: u32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalyst_type: Option<String>,
+    #[serde(default)]
+    pub catalyst_quality: u32,
+    #[serde(default)]
+    pub sockets: u32,
+    #[serde(default)]
+    pub socketed_runes: Vec<String>,
+    #[serde(default)]
+    pub corrupted: bool,
+    #[serde(default)]
+    pub double_corrupted: bool,
+    #[serde(default)]
+    pub sanctified: bool,
+    #[serde(default)]
+    pub mirrored: bool,
+    #[serde(default)]
+    pub desecrated: bool,
+    #[serde(default)]
+    pub unrevealed_prefixes: u32,
+    #[serde(default)]
+    pub unrevealed_suffixes: u32,
+    #[serde(default)]
+    pub inferred_affixes: bool,
+    #[serde(default)]
+    pub max_prefixes: u32,
+    #[serde(default)]
+    pub max_suffixes: u32,
+    #[serde(default)]
+    pub implicits: Vec<String>,
+    #[serde(default)]
+    pub enchants: Vec<String>,
+    #[serde(default)]
+    pub affixes: Vec<PobCraftParsedAffix>,
 }

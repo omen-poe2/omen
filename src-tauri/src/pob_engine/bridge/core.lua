@@ -1108,12 +1108,17 @@ local function extract_output_metrics(o, env)
 
     local manaUnresVal = math.floor(safe_num(o.ManaUnreserved, safe_num(o.Mana, 0)) + 0.5)
     local wardVal = math.floor(safe_num(o.Ward, 0) + 0.5)
+    local modDB = effectiveEnv and effectiveEnv.player and effectiveEnv.player.modDB
+    local hasModFlag = (modDB ~= nil and type(modDB.Flag) == "function")
     local hasMoM = (safe_num(o.sharedMindOverMatter, 0) > 0)
         or (o.AnySpecificMindOverMatter == true)
         or (o.OnlySharedMindOverMatter == true)
-        or (effectiveEnv and effectiveEnv.player and effectiveEnv.player.modDB
-            and safe_num(effectiveEnv.player.modDB:Sum("BASE", nil, "DamageTakenFromManaBeforeLife"), 0) > 0)
+        or (modDB and safe_num(modDB:Sum("BASE", nil, "DamageTakenFromManaBeforeLife"), 0) > 0)
         or false
+    local rawItemAttrMult = safe_num(o.GlobalItemAttributeRequirements, 1.0)
+    if rawItemAttrMult <= 0 then rawItemAttrMult = 1.0 end
+    local rawWeaponAttrMult = safe_num(o.GlobalWeaponAttributeRequirements, 1.0)
+    if rawWeaponAttrMult <= 0 then rawWeaponAttrMult = 1.0 end
 
     return {
         totalDps = round_n(totalDps, 1),
@@ -1192,6 +1197,16 @@ local function extract_output_metrics(o, env)
         esRechargeRate = esRechargeRate,
         elePenMax = elePenMax,
         eleDpsShare = eleDpsShare,
+
+        lifeRegenNet = round_n(o.NetLifeRegen ~= nil and o.NetLifeRegen or o.LifeRegenRecovery, 1),
+        lifeDegen = round_n(o.TotalBuildDegen or 0, 1),
+        esRegenNet = round_n(o.NetEnergyShieldRegen ~= nil and o.NetEnergyShieldRegen or o.EnergyShieldRegenRecovery, 1),
+        ignoreAttrReq = (hasModFlag and modDB:Flag(nil, "IgnoreAttributeRequirements")) and true or false,
+        strSatisfiesMelee = (hasModFlag and modDB:Flag(nil, "StrengthSatisfiesMeleeWeaponsAndSkills")) and true or false,
+        gemHighestAttr = (hasModFlag and modDB:Flag(nil, "GemAttributeRequirementsSatisfiedByHighestAttribute")) and true or false,
+        itemAttrReqMult = round_n(rawItemAttrMult, 3),
+        weaponAttrReqMult = round_n(rawWeaponAttrMult, 3),
+        isChaosInoculation = ((hasModFlag and modDB:Flag(nil, "ChaosInoculation")) or o.ChaosInoculation == true or safe_num(o.ChaosResist, 0) >= 100) and true or false,
     }
 end
 

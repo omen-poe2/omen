@@ -394,7 +394,15 @@
             ctx.maybeApplyBackgroundPobImport(freshSt);
           }
           if (res.guide && typeof ctx.applyActiveGuidePack === "function") {
-            ctx.applyActiveGuidePack(res.guide, res.targetSkills, res.targetBundle);
+            const targetSkills = Array.isArray(res.targetSkills) ? res.targetSkills : [];
+            const targetBundle = res.targetBundle || null;
+            ctx.applyActiveGuidePack(res.guide, targetSkills, targetBundle);
+          }
+          if (typeof ctx.fetchGuidePacksList === "function") {
+            await ctx.fetchGuidePacksList(false);
+          }
+          if (res.activatedGuideId && typeof ctx.refreshTreeAtlas === "function") {
+            await ctx.refreshTreeAtlas(false);
           }
           if (ctx.onboardingWizardMod) ctx.onboardingWizardMod.dismiss(false);
           close();

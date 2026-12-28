@@ -64,10 +64,37 @@ fn round4(v: f64) -> f64 {
     }
 }
 
+/// Returns `true` when `(zone, area_code)` is the PoE 2 `1.0.1` Level 65 Vaal Ruins Temple Console Hub
+/// (NOT a paid Waystone map).
+pub fn is_vaal_temple_hub(zone: &str, area_code: &str) -> bool {
+    let code_lo = area_code.trim().to_ascii_lowercase();
+    let zl = zone.trim().to_ascii_lowercase();
+    code_lo.contains("incursionhub") || zl == "vaal ruins" || zl.contains("vaal ruins")
+}
+
+/// Returns `true` when `(zone, area_code)` is an active Atziri's Vaal Temple run
+/// (costs 6 Energised Crystals, 0 Waystone cost; NOT a paid Waystone map).
+pub fn is_vaal_temple_run(zone: &str, area_code: &str) -> bool {
+    if is_vaal_temple_hub(zone, area_code) {
+        return false;
+    }
+    let code_lo = area_code.trim().to_ascii_lowercase();
+    let zl = zone.trim().to_ascii_lowercase();
+    code_lo.contains("incursiontemple")
+        || zl.contains("atziri's temple")
+        || zl.contains("atziris temple")
+        || zl.contains("lost temple")
+        || zl.contains("temple of atziri")
+}
+
 /// Returns `true` when `(zone, area_code)` is a PoE 2 Act 1-6 / Cruel campaign zone, town hub,
-/// hideout, or Ascendancy Trial area (so high-level campaign/Trial zones at `area_level >= 65`
+/// hideout, Vaal Temple hub/run, or Ascendancy Trial area (so non-Waystone zones at `area_level >= 65`
 /// are never billed as paid endgame Waystone maps).
 pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
+    if is_vaal_temple_hub(zone, area_code) || is_vaal_temple_run(zone, area_code) {
+        return true;
+    }
+
     let code_up = area_code.trim().to_ascii_uppercase();
     if code_up.starts_with("G1_")
         || code_up.starts_with("G2_")
@@ -81,6 +108,8 @@ pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
         || code_up.ends_with("_TOWN")
         || code_up.contains("HIDEOUT")
         || code_up.contains("MAPLEAGUEPORTAL")
+        || code_up.contains("INCURSIONHUB")
+        || code_up.contains("INCURSIONTEMPLE")
         || code_up.contains("SANCTUM")
         || code_up.contains("ULTIMATUM")
         || code_up.contains("TRIAL")
@@ -98,6 +127,9 @@ pub fn is_campaign_or_non_map_zone(zone: &str, area_code: &str) -> bool {
         || zl.contains("all that remains")
         || zl == "the realmgate"
         || zl.contains("realmgate")
+        || zl.contains("vaal ruins")
+        || zl.contains("atziri's temple")
+        || zl.contains("lost temple")
         || zl.contains("trial of the sekhemas")
         || zl.contains("trial of chaos")
         || zl.contains("temple of chaos")
@@ -1271,5 +1303,23 @@ mod tests {
         let atr = ledger.on_map_entered("All That Remains", "EndgameHub", Some(68), "h_atr", 4.0, t0 + 210_000);
         assert!(!atr.is_endgame_map);
         assert_eq!(atr.cost_ex, 0.0);
+
+        // PoE 2 1.0.1: Vaal Ruins (Temple Console Hub) and Atziri's Temple (6 Energised Crystals, 0 Waystone cost)
+        // must NOT be billed as paid Waystone maps!
+        assert!(is_vaal_temple_hub("Vaal Ruins", "IncursionHubEndgame"));
+        assert!(is_vaal_temple_hub("Vaal Ruins", "IncursionHub"));
+        assert!(!is_vaal_temple_run("Vaal Ruins", "IncursionHubEndgame"));
+        let hub = ledger.on_map_entered("Vaal Ruins", "IncursionHubEndgame", Some(65), "h_vr", 4.0, t0 + 220_000);
+        assert!(!hub.is_endgame_map);
+        assert!(hub.waystone_tier.is_none());
+        assert_eq!(hub.cost_ex, 0.0);
+
+        assert!(is_vaal_temple_run("Atziri's Temple", "IncursionTemple"));
+        assert!(is_vaal_temple_run("Lost Temple", "IncursionTempleEndgame"));
+        assert!(!is_vaal_temple_hub("Atziri's Temple", "IncursionTemple"));
+        let temple = ledger.on_map_entered("Atziri's Temple", "IncursionTemple", Some(80), "h_at", 4.0, t0 + 230_000);
+        assert!(!temple.is_endgame_map);
+        assert!(temple.waystone_tier.is_none());
+        assert_eq!(temple.cost_ex, 0.0);
     }
 }

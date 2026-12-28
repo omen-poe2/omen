@@ -114,6 +114,18 @@
       ringOuter: "rgba(182, 158, 252, 0.80)",
       label: "#ddd6fe"
     },
+    // Rich Wraeclast Teal-Emerald — Weapon Set III (Obsidian-consistent, zero neon!)
+    weapon3: {
+      core: "#3fb8a8",
+      highlight: "#d1f5ef",
+      mid: "rgba(63, 184, 168, 0.34)",
+      outer: "rgba(38, 130, 118, 0.14)",
+      auraRgb: "63, 184, 168",
+      fillInner: "#0f2624",
+      fillOuter: "#091213",
+      ringOuter: "rgba(88, 206, 190, 0.80)",
+      label: "#b5ece4"
+    },
     // Vivid Forged Crimson — Dedicated strictly to Off-Target Refund Nodes
     refund: {
       core: "#ef4444",
@@ -236,12 +248,21 @@
         return THEMES.power;
       case "weapon1":
       case "ws1":
+      case "weapon1_planned":
+      case "ws1_planned":
       case "teal":
         return THEMES.weapon1;
       case "weapon2":
       case "ws2":
+      case "weapon2_planned":
+      case "ws2_planned":
       case "cobalt":
         return THEMES.weapon2;
+      case "weapon3":
+      case "ws3":
+      case "weapon3_planned":
+      case "ws3_planned":
+        return THEMES.weapon3;
       case "refund":
       case "crimson":
         return THEMES.refund;
@@ -753,7 +774,13 @@
     const kind = String(st.kind || "small").toLowerCase();
     const pulse = finite(st.pulse, 0.5);
     const powerPct = finite(st.powerPct, 0);
-    const hasPower = state === "power" || (powerPct > 0.001 && state !== "allocated" && state !== "disabled" && state !== "refund" && state !== "weapon1" && state !== "weapon2");
+    const effectiveState = state === "hovered" ? String(st.baseState || "").toLowerCase() : state;
+    const isWsPlanned = Boolean(st.wsPlanned) || effectiveState === "ws1_planned" || effectiveState === "ws2_planned" || effectiveState === "ws3_planned" || effectiveState === "weapon1_planned" || effectiveState === "weapon2_planned" || effectiveState === "weapon3_planned";
+    const isWsAllocated = !isWsPlanned && (Boolean(st.wsAllocated) || effectiveState === "weapon1" || effectiveState === "weapon2" || effectiveState === "weapon3" || effectiveState === "ws1" || effectiveState === "ws2" || effectiveState === "ws3");
+    const hasPower = state === "power" || (
+      powerPct > 0.001 &&
+      (effectiveState === "inactive" || effectiveState === "power" || effectiveState === "")
+    );
 
     // Fast path for quiet forged iron-slate inactive small sockets (zero gradient allocation for 60fps!)
     if (state === "inactive" && kind === "small" && !hasPower && !st.label) {
@@ -824,9 +851,11 @@
     }
 
     // 3. Primary Socket Geometry by Node Kind
-    const effectiveTheme = hasPower && state !== "allocated" ? THEMES.power : theme;
+    const effectiveTheme = hasPower ? THEMES.power : theme;
     const isQuietInactive = state === "inactive" && !hasPower;
     const strokeCol = isQuietInactive ? "rgba(125, 140, 168, 0.30)" : effectiveTheme.core;
+    const socketFillInner = isWsPlanned ? THEMES.guide.fillInner : effectiveTheme.fillInner;
+    const socketFillOuter = isWsPlanned ? THEMES.guide.fillOuter : effectiveTheme.fillOuter;
 
     if (kind === "jewel") {
       // Crisp rotated diamond jewel socket with beveled inner facet
@@ -839,13 +868,15 @@
       ctx.closePath();
 
       const jg = ctx.createRadialGradient(x, y - kr * 0.2, 0, x, y, kr);
-      jg.addColorStop(0, isQuietInactive ? "#181d2a" : effectiveTheme.fillInner);
+      jg.addColorStop(0, isQuietInactive ? "#181d2a" : socketFillInner);
       jg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
       ctx.fillStyle = jg;
       ctx.fill();
       ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
       ctx.lineWidth = isQuietInactive ? 1.35 : 2.1;
+      if (isWsPlanned) ctx.setLineDash([3.5, 2.5]);
       ctx.stroke();
+      if (isWsPlanned) ctx.setLineDash([]);
 
       // Inner diamond bevel facet
       const ir = kr * 0.62;
@@ -855,14 +886,14 @@
       ctx.lineTo(x, y + ir);
       ctx.lineTo(x - ir, y);
       ctx.closePath();
-      ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.26)" : effectiveTheme.ringOuter;
-      ctx.lineWidth = 1.0;
+      ctx.strokeStyle = isQuietInactive ? "rgba(125, 140, 168, 0.26)" : (isWsAllocated ? THEMES.gold.core : (isWsPlanned ? THEMES.guide.core : effectiveTheme.ringOuter));
+      ctx.lineWidth = isWsAllocated ? 1.35 : 1.0;
       ctx.stroke();
 
       // Center jewel glint
       ctx.beginPath();
       ctx.arc(x, y, Math.max(1.6, r * 0.2), 0, Math.PI * 2);
-      ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.36)" : effectiveTheme.highlight;
+      ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.36)" : (isWsAllocated ? THEMES.gold.highlight : (isWsPlanned ? THEMES.guide.core : effectiveTheme.highlight));
       ctx.fill();
     } else if (kind === "keystone") {
       // Ornate double-notched Wraeclast keystone medallion (outer bezel fades in with bezelScale!)
@@ -897,22 +928,38 @@
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       if (bezelScale <= 0.05) {
-        ctx.fillStyle = isQuietInactive ? "#161b27" : effectiveTheme.fillInner;
+        ctx.fillStyle = isQuietInactive ? "#161b27" : socketFillInner;
       } else {
         const kg = ctx.createRadialGradient(x, y - r * 0.18, r * 0.08, x, y, r);
-        kg.addColorStop(0, isQuietInactive ? "#191f2d" : effectiveTheme.fillInner);
+        kg.addColorStop(0, isQuietInactive ? "#191f2d" : socketFillInner);
         kg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
         ctx.fillStyle = kg;
       }
       ctx.fill();
       ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
       ctx.lineWidth = isQuietInactive ? Math.max(0.85, 1.35 * bezelScale) : Math.max(1.25, 2.25 * (0.45 + 0.55 * bezelScale));
+      if (isWsPlanned) ctx.setLineDash([4, 3]);
       ctx.stroke();
+      if (isWsPlanned) ctx.setLineDash([]);
+
+      if (isWsAllocated && r >= 4.5) {
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.72, 0, Math.PI * 2);
+        ctx.strokeStyle = THEMES.gold.core;
+        ctx.lineWidth = Math.max(1.1, r * 0.11);
+        ctx.stroke();
+      } else if (isWsPlanned && r >= 4.5) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + Math.max(2.0, r * 0.22), 0, Math.PI * 2);
+        ctx.strokeStyle = effectiveTheme.ringOuter;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
 
       if (r >= 7.5) {
         drawInnerGlyph(
           ctx, x, y, r * 0.96, st.glyph || "star",
-          isQuietInactive ? "rgba(140, 154, 180, 0.44)" : effectiveTheme.highlight,
+          isQuietInactive ? "rgba(140, 154, 180, 0.44)" : (isWsAllocated ? THEMES.gold.highlight : (isWsPlanned ? THEMES.guide.label : effectiveTheme.highlight)),
           1.35
         );
       }
@@ -949,16 +996,16 @@
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       if (bezelScale <= 0.05 && !isHero) {
-        ctx.fillStyle = isQuietInactive ? "#151a26" : effectiveTheme.fillInner;
+        ctx.fillStyle = isQuietInactive ? "#151a26" : socketFillInner;
       } else {
         const ng = ctx.createRadialGradient(x, y - r * 0.16, r * 0.08, x, y, r);
         if (isQuietInactive) {
           ng.addColorStop(0, "#171c29");
           ng.addColorStop(1, "#121620");
         } else {
-          ng.addColorStop(0, `rgba(${effectiveTheme.auraRgb}, 0.28)`);
-          ng.addColorStop(0.55, effectiveTheme.fillInner);
-          ng.addColorStop(1, effectiveTheme.fillOuter);
+          ng.addColorStop(0, isWsPlanned ? `rgba(${THEMES.guide.auraRgb}, 0.22)` : `rgba(${effectiveTheme.auraRgb}, 0.28)`);
+          ng.addColorStop(0.55, socketFillInner);
+          ng.addColorStop(1, socketFillOuter);
         }
         ctx.fillStyle = ng;
       }
@@ -967,10 +1014,24 @@
       ctx.lineWidth = isHero
         ? Math.max(1.3, 2.3 * (0.5 + 0.5 * bezelScale))
         : (isQuietInactive ? Math.max(0.8, 1.25 * bezelScale) : Math.max(1.15, 1.95 * (0.48 + 0.52 * bezelScale)));
+      if (isWsPlanned) ctx.setLineDash([3.5, 2.8]);
       ctx.stroke();
+      if (isWsPlanned) ctx.setLineDash([]);
 
-      // Inner metallic rim highlight (only when zoomed in enough)
-      if (r >= 7.5 && bezelScale > 0.1) {
+      // Inner Burnished Gold ring for allocated WS notables, or outer WS ring for planned WS notables
+      if (isWsAllocated && r >= 4.0) {
+        ctx.beginPath();
+        ctx.arc(x, y, r * 0.68, 0, Math.PI * 2);
+        ctx.strokeStyle = THEMES.gold.core;
+        ctx.lineWidth = Math.max(1.1, r * 0.12);
+        ctx.stroke();
+      } else if (isWsPlanned && r >= 3.5) {
+        ctx.beginPath();
+        ctx.arc(x, y, r + Math.max(1.8, r * 0.22), 0, Math.PI * 2);
+        ctx.strokeStyle = effectiveTheme.ringOuter;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+      } else if (r >= 7.5 && bezelScale > 0.1) {
         ctx.beginPath();
         ctx.arc(x, y, r * 0.78, 0, Math.PI * 2);
         ctx.strokeStyle = isQuietInactive
@@ -981,7 +1042,7 @@
       }
 
       if (r >= 7.5) {
-        const glyphColor = isQuietInactive ? "rgba(140, 154, 180, 0.42)" : effectiveTheme.highlight;
+        const glyphColor = isQuietInactive ? "rgba(140, 154, 180, 0.42)" : (isWsAllocated ? THEMES.gold.highlight : (isWsPlanned ? THEMES.guide.label : effectiveTheme.highlight));
         drawInnerGlyph(ctx, x, y, r * 0.92, st.glyph || "star", glyphColor, isHero ? 1.5 : 1.2);
       }
     } else {
@@ -989,20 +1050,40 @@
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       if (bezelScale <= 0.05) {
-        ctx.fillStyle = isQuietInactive ? "#151a26" : effectiveTheme.fillInner;
+        ctx.fillStyle = isQuietInactive ? "#151a26" : socketFillInner;
       } else {
         const sg = ctx.createRadialGradient(x, y - r * 0.15, r * 0.08, x, y, r);
-        sg.addColorStop(0, isQuietInactive ? "#171c28" : effectiveTheme.fillInner);
+        sg.addColorStop(0, isQuietInactive ? "#171c28" : socketFillInner);
         sg.addColorStop(1, isQuietInactive ? "#121620" : "#0b0e15");
         ctx.fillStyle = sg;
       }
       ctx.fill();
       ctx.strokeStyle = state === "hovered" ? "#fff3d1" : strokeCol;
       ctx.lineWidth = Math.max(0.95, r * 0.24);
+      if (isWsPlanned) ctx.setLineDash([2.8, 2.2]);
       ctx.stroke();
+      if (isWsPlanned) ctx.setLineDash([]);
 
-      // Luminous inner core pip (only when radius >= 3.2px so tiny macro dots stay sharp!)
-      if (r >= 3.2) {
+      // Allocated WS: inner Burnished Gold pip; Planned WS: Rose core pip + crisp outer WS ring
+      if (isWsAllocated && r >= 2.2) {
+        ctx.beginPath();
+        ctx.arc(x, y, Math.max(1.3, r * 0.42), 0, Math.PI * 2);
+        ctx.fillStyle = THEMES.gold.core;
+        ctx.fill();
+      } else if (isWsPlanned) {
+        if (r >= 2.8) {
+          ctx.beginPath();
+          ctx.arc(x, y, Math.max(1.1, r * 0.30), 0, Math.PI * 2);
+          ctx.fillStyle = THEMES.guide.core;
+          ctx.fill();
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, r + Math.max(1.5, r * 0.28), 0, Math.PI * 2);
+        ctx.strokeStyle = effectiveTheme.ringOuter;
+        ctx.lineWidth = 1.05;
+        ctx.stroke();
+      } else if (r >= 3.2) {
+        // Luminous inner core pip (only when radius >= 3.2px so tiny macro dots stay sharp!)
         ctx.beginPath();
         ctx.arc(x, y, Math.max(1.2, r * 0.32), 0, Math.PI * 2);
         ctx.fillStyle = isQuietInactive ? "rgba(140, 154, 180, 0.32)" : effectiveTheme.highlight;

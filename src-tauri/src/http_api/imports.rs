@@ -2,7 +2,7 @@ use super::gear_skills::{
     canonical_equip_slot_key, imported_skills_to_inputs, parse_item_header_meta,
     sanitize_skill_groups, strip_unusable_warning,
 };
-use crate::guide_pack::{GuideRegistry, BUNDLED_ARC_GUIDE_ID};
+use crate::guide_pack::{GuidePack, GuideRegistry, BUNDLED_ARC_GUIDE_ID};
 use crate::pob::decode_pob2_code;
 use crate::pob_engine::{format_pob_weakness_note, sync_live_to_pob, PobImportedSkillGroup};
 use crate::state::{
@@ -919,6 +919,26 @@ pub(super) struct ApplyStarterBuildBody {
     activate_guide: Option<bool>,
 }
 
+fn starter_guide_target_skills_and_bundle(
+    guide: Option<&GuidePack>,
+) -> (Vec<PobImportedSkillGroup>, Value) {
+    let Some(g) = guide else {
+        return (Vec::new(), Value::Null);
+    };
+    if g.pob_share_code.trim().is_empty() {
+        return (Vec::new(), Value::Null);
+    }
+    let bundle = crate::pob::extract_target_bundle_from_share_code_sync(&g.pob_share_code);
+    if bundle.is_null() {
+        return (Vec::new(), Value::Null);
+    }
+    let skills = bundle
+        .get("skills")
+        .and_then(|v| serde_json::from_value::<Vec<PobImportedSkillGroup>>(v.clone()).ok())
+        .unwrap_or_default();
+    (skills, bundle)
+}
+
 fn activate_guide_pack_if_exists(rt: &AppRuntime, guide_id: &str) -> Option<String> {
     let gid = guide_id.trim();
     if gid.is_empty() {
@@ -1105,7 +1125,7 @@ pub(super) async fn api_starter_builds_apply(
         obj.insert("stateRev".to_string(), json!(rev));
     }
 
-    Json(json!({
+    let mut resp = json!({
         "ok": true,
         "mode": "target",
         "starterId": entry.id,
@@ -1113,7 +1133,19 @@ pub(super) async fn api_starter_builds_apply(
         "activatedGuideId": activated_guide_id,
         "stateRev": rev,
         "target": target,
-    }))
+    });
+    if activated_guide_id.is_some() {
+        let guide = rt.active_guide_clone();
+        let (target_skills, target_bundle) =
+            starter_guide_target_skills_and_bundle(guide.as_ref());
+        if let Some(obj) = resp.as_object_mut() {
+            obj.insert("guide".to_string(), json!(guide));
+            obj.insert("targetSkills".to_string(), json!(target_skills));
+            obj.insert("targetBundle".to_string(), target_bundle);
+        }
+    }
+
+    Json(resp)
 }
 
 pub(super) async fn api_sync_status(State(rt): State<SharedRuntime>) -> Json<Value> {

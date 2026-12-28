@@ -284,12 +284,14 @@ impl RateBucket {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Trade2UpgradeCandidate {
     pub id: String,
     pub item_raw: String,
     pub item_name: String,
+    #[serde(default)]
+    pub raw_name: String,
     pub base_type: String,
     pub rarity: String,
     pub price: f64,
@@ -310,8 +312,20 @@ pub struct Trade2UpgradeCandidate {
     #[serde(default)]
     pub buyout_fee: Option<u64>,
     pub corrupted: bool,
+    #[serde(default)]
+    pub mirrored: bool,
+    #[serde(default)]
+    pub sanctified: bool,
     pub ilvl: u32,
+    #[serde(default)]
+    pub quality: u32,
     pub req_level: u32,
+    #[serde(default)]
+    pub req_str: u32,
+    #[serde(default)]
+    pub req_dex: u32,
+    #[serde(default)]
+    pub req_int: u32,
     pub sockets: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_url: Option<String>,
@@ -1291,10 +1305,6 @@ fn extract_reqs_from_trade_item(item: &Value) -> TradeItemReqs {
     out
 }
 
-fn extract_req_level_from_trade_item(item: &Value) -> u32 {
-    extract_reqs_from_trade_item(item).level
-}
-
 fn is_valid_pob_line_flag(flag: &str) -> bool {
     matches!(
         flag,
@@ -1620,6 +1630,120 @@ pub fn reconstruct_poe2_item_text_from_trade_json(item: &Value) -> Option<String
     Some(lines.join("\n"))
 }
 
+/// Pure relaxation step for 0-match Trade 2 search queries (v8.7.0 Bug 5 fix):
+/// - `count` group with `min >= 2`: lowers `min` to `1` (or `min - 1` when `>= 3`).
+/// - `and` group with numeric bounds: lowers `min` / raises negative `max` by ~20%.
+/// - `and` group with `>= 3` un-numbered filters: converts to `count` with `min = (n - 1).max(2)`.
+/// - `and` group with `1..=2` un-numbered filters: converts to `count` with `min = 1`.
+/// ALWAYS preserves `status`, `base_type`, `category`, `req_filters`, and `trade_filters`.
+pub fn try_relax_zero_result_query(active_query: &mut Value) -> Option<String> {
+    let group_type = active_query
+        .pointer("/query/stats/0/type")
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+        .to_string();
+
+    if group_type == "count" {
+        let cur_min = active_query
+            .pointer("/query/stats/0/value/min")
+            .and_then(|v| v.as_u64())
+            .unwrap_or(0);
+        if cur_min >= 2 {
+            let next_min = if cur_min >= 3 { cur_min - 1 } else { 1 };
+            if let Some(vobj) = active_query
+                .pointer_mut("/query/stats/0/value")
+                .and_then(|v| v.as_object_mut())
+            {
+                vobj.insert("min".to_string(), serde_json::json!(next_min));
+                return Some(format!(
+                    "Strict {cur_min}+ mod match had 0 listings - auto-relaxed to {next_min}+ mod (kept Instant Buyout, level & budget)."
+                ));
+            }
+        }
+    } else if group_type == "and" {
+        let mut relaxed_nums = false;
+        let mut filter_count = 0usize;
+        if let Some(farr) = active_query
+            .pointer_mut("/query/stats/0/filters")
+            .and_then(|v| v.as_array_mut())
+        {
+            filter_count = farr.len();
+            for f in farr.iter_mut() {
+                if let Some(vobj) = f.get_mut("value").and_then(|v| v.as_object_mut()) {
+                    if let Some(mn) = vobj.get("min").and_then(|v| v.as_f64()) {
+                        if mn > 1.0 {
+                            let next_mn = if mn <= 5.0 {
+                                (mn - 1.0).max(1.0)
+                            } else {
+                                (mn * 0.80).floor().max(1.0)
+                            };
+                            if next_mn < mn {
+                                vobj.insert("min".to_string(), serde_json::json!(next_mn));
+                                relaxed_nums = true;
+                            }
+                        }
+                    }
+                    if let Some(mx) = vobj.get("max").and_then(|v| v.as_f64()) {
+                        if mx < -1.0 {
+                            let next_mx = (mx * 0.80).ceil().min(-1.0);
+                            if next_mx > mx {
+                                vobj.insert("max".to_string(), serde_json::json!(next_mx));
+                                relaxed_nums = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if relaxed_nums {
+            return Some(
+                "0 exact-roll listings - auto-relaxed requested mod minimums by ~20% (kept Instant Buyout, level & budget)."
+                    .to_string(),
+            );
+        } else if filter_count >= 3 {
+            let target_min = (filter_count - 1).max(2);
+            if let Some(sobj) = active_query
+                .pointer_mut("/query/stats/0")
+                .and_then(|v| v.as_object_mut())
+            {
+                sobj.insert("type".to_string(), serde_json::json!("count"));
+                sobj.insert("value".to_string(), serde_json::json!({ "min": target_min }));
+                return Some(format!(
+                    "0 listings matched all {filter_count} requested mods together - auto-relaxed to matching any {target_min} of {filter_count} (kept Instant Buyout, level & budget)."
+                ));
+            }
+        } else if filter_count >= 1 {
+            if let Some(sobj) = active_query
+                .pointer_mut("/query/stats/0")
+                .and_then(|v| v.as_object_mut())
+            {
+                sobj.insert("type".to_string(), serde_json::json!("count"));
+                sobj.insert("value".to_string(), serde_json::json!({ "min": 1 }));
+                return Some(if filter_count == 2 {
+                    "0 listings matched both requested mods together - auto-relaxed to matching at least 1 of 2 (kept Instant Buyout, level & budget).".to_string()
+                } else {
+                    "0 listings matched the strict mod group - auto-relaxed to count min: 1 (kept Instant Buyout, level & budget).".to_string()
+                });
+            }
+        }
+    }
+    None
+}
+
+/// Resolves the final Trade 2 search JSON after attempt 0/1 loop, preserving a valid
+/// attempt-0 `total: 0` response (`last_search_val`) whenever attempt 1 broke on cooldown (v8.7.0 Bug 4 fix).
+pub fn resolve_search_val_after_retry(
+    search_val_opt: Option<Value>,
+    last_search_val: Option<Value>,
+    relaxed_note: Option<String>,
+) -> Option<(Value, Option<String>)> {
+    if let Some(sv) = search_val_opt {
+        Some((sv, relaxed_note))
+    } else {
+        last_search_val.map(|sv| (sv, None))
+    }
+}
+
 /// Strictly public, user-triggered, rate-limited PoE 2 Trade 2 candidate fetcher for Pass 3 Market
 /// Upgrade Scanner: runs AT MOST 1 search + 1 single batched fetch (`<= 10` items), shares the global
 /// `LIVE_GUARD` rate-limit buckets, caches candidates for 45s (so re-filtering costs 0 GGG calls),
@@ -1689,7 +1813,9 @@ pub async fn fetch_upgrade_candidates_for_query(
     // ALWAYS preserves status ("securable"), base_type, category, level cap, and budget!
     let mut active_query = query_json.clone();
     let mut search_val_opt: Option<Value> = None;
+    let mut last_search_val: Option<Value> = None;
     let mut relaxed_note: Option<String> = None;
+    let mut pending_relaxed_note: Option<String> = None;
 
     for attempt in 0..2 {
         if attempt > 0 {
@@ -1722,6 +1848,9 @@ pub async fn fetch_upgrade_candidates_for_query(
         {
             Ok(r) => r,
             Err(e) => {
+                if last_search_val.is_some() {
+                    break;
+                }
                 return err_out(
                     fallback_trade_url.to_string(),
                     0,
@@ -1741,6 +1870,9 @@ pub async fn fetch_upgrade_candidates_for_query(
         }
 
         if status == 429 {
+            if last_search_val.is_some() {
+                break;
+            }
             let wait = cooldown.max(5);
             return err_out(
                 fallback_trade_url.to_string(),
@@ -1764,6 +1896,9 @@ pub async fn fetch_upgrade_candidates_for_query(
                 }
                 continue;
             }
+            if last_search_val.is_some() {
+                break;
+            }
             let snippet: String = err_body.chars().take(160).collect();
             return err_out(
                 fallback_trade_url.to_string(),
@@ -1778,6 +1913,9 @@ pub async fn fetch_upgrade_candidates_for_query(
         let sv: Value = match search_resp.json().await {
             Ok(v) => v,
             Err(e) => {
+                if last_search_val.is_some() {
+                    break;
+                }
                 return err_out(
                     fallback_trade_url.to_string(),
                     0,
@@ -1789,106 +1927,37 @@ pub async fn fetch_upgrade_candidates_for_query(
             }
         };
 
+        if attempt > 0 {
+            relaxed_note = pending_relaxed_note.take();
+        }
         let tot = sv["total"].as_u64().unwrap_or(0);
         if attempt == 0 && tot == 0 {
-            let group_type = active_query
-                .pointer("/query/stats/0/type")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-
-            if group_type == "count" {
-                let cur_min = active_query
-                    .pointer("/query/stats/0/value/min")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0);
-                if cur_min >= 2 {
-                    if let Some(vobj) = active_query
-                        .pointer_mut("/query/stats/0/value")
-                        .and_then(|v| v.as_object_mut())
-                    {
-                        vobj.insert("min".to_string(), serde_json::json!(1));
-                        relaxed_note = Some(
-                            "Strict 2+ mod match had 0 listings — auto-relaxed to 1+ mod (kept Instant Buyout, level & budget)."
-                                .to_string(),
-                        );
-                        continue;
-                    }
-                }
-            } else if group_type == "and" {
-                let mut relaxed_nums = false;
-                let mut filter_count = 0usize;
-                if let Some(farr) = active_query
-                    .pointer_mut("/query/stats/0/filters")
-                    .and_then(|v| v.as_array_mut())
-                {
-                    filter_count = farr.len();
-                    for f in farr.iter_mut() {
-                        if let Some(vobj) = f.get_mut("value").and_then(|v| v.as_object_mut()) {
-                            if let Some(mn) = vobj.get("min").and_then(|v| v.as_f64()) {
-                                if mn > 1.0 {
-                                    let next_mn = if mn <= 5.0 {
-                                        (mn - 1.0).max(1.0)
-                                    } else {
-                                        (mn * 0.80).floor().max(1.0)
-                                    };
-                                    if next_mn < mn {
-                                        vobj.insert("min".to_string(), serde_json::json!(next_mn));
-                                        relaxed_nums = true;
-                                    }
-                                }
-                            }
-                            if let Some(mx) = vobj.get("max").and_then(|v| v.as_f64()) {
-                                if mx < -1.0 {
-                                    let next_mx = (mx * 0.80).ceil().min(-1.0);
-                                    if next_mx > mx {
-                                        vobj.insert("max".to_string(), serde_json::json!(next_mx));
-                                        relaxed_nums = true;
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                if relaxed_nums {
-                    relaxed_note = Some(
-                        "0 exact-roll listings — auto-relaxed requested mod minimums by ~20% (kept Instant Buyout, level & budget)."
-                            .to_string(),
-                    );
-                    continue;
-                } else if filter_count >= 3 {
-                    let target_min = (filter_count - 1).max(2);
-                    if let Some(sobj) = active_query
-                        .pointer_mut("/query/stats/0")
-                        .and_then(|v| v.as_object_mut())
-                    {
-                        sobj.insert("type".to_string(), serde_json::json!("count"));
-                        sobj.insert("value".to_string(), serde_json::json!({ "min": target_min }));
-                        relaxed_note = Some(format!(
-                            "0 listings matched all {filter_count} requested mods together — auto-relaxed to matching any {target_min} of {filter_count} (kept Instant Buyout, level & budget)."
-                        ));
-                        continue;
-                    }
-                }
+            // Preserve valid attempt-0 `total: 0` response before cooldown-gated retry (Bug 4 fix!)
+            last_search_val = Some(sv.clone());
+            if let Some(note) = try_relax_zero_result_query(&mut active_query) {
+                pending_relaxed_note = Some(note);
+                continue;
             }
         }
         search_val_opt = Some(sv);
         break;
     }
 
-    let search_val = match search_val_opt {
-        Some(v) => v,
-        None => {
-            return err_out(
-                fallback_trade_url.to_string(),
-                0,
-                String::new(),
-                false,
-                None,
-                "Trade 2 search retry throttled — click Scan Market Upgrades again in a moment".to_string(),
-            );
-        }
-    };
+    let (search_val, relaxed_note) =
+        match resolve_search_val_after_retry(search_val_opt, last_search_val, relaxed_note) {
+            Some(pair) => pair,
+            None => {
+                return err_out(
+                    fallback_trade_url.to_string(),
+                    0,
+                    String::new(),
+                    false,
+                    None,
+                    "Trade 2 search retry throttled - click Scan Market Upgrades again in a moment"
+                        .to_string(),
+                );
+            }
+        };
 
     let search_id = search_val["id"].as_str().unwrap_or("").to_string();
     let total = search_val["total"].as_u64().unwrap_or(0);
@@ -2072,6 +2141,7 @@ pub async fn fetch_upgrade_candidates_for_query(
                 .unwrap_or("")
                 .to_string();
             let name = escape_ggg_string(item["name"].as_str().unwrap_or(""));
+            let raw_name = name.clone();
             let type_line = escape_ggg_string(item["typeLine"].as_str().unwrap_or(""));
             let base_type = escape_ggg_string(
                 item["baseType"]
@@ -2087,7 +2157,11 @@ pub async fn fetch_upgrade_candidates_for_query(
                 name
             };
             let rarity = decode_trade_rarity(item).unwrap_or("Rare").to_string();
-            let req_level = extract_req_level_from_trade_item(item);
+            let reqs = extract_reqs_from_trade_item(item);
+            let quality = extract_quality_from_trade_item(item);
+            let mirrored = item["mirrored"].as_bool().unwrap_or(false)
+                || item["duplicated"].as_bool().unwrap_or(false);
+            let sanctified = item["sanctified"].as_bool().unwrap_or(false);
             let sockets = item["sockets"]
                 .as_array()
                 .map(|a| a.len() as u32)
@@ -2098,6 +2172,7 @@ pub async fn fetch_upgrade_candidates_for_query(
                 id: listing_id,
                 item_raw,
                 item_name,
+                raw_name,
                 base_type,
                 rarity,
                 price: amount,
@@ -2113,8 +2188,14 @@ pub async fn fetch_upgrade_candidates_for_query(
                 whisper,
                 buyout_fee,
                 corrupted: item["corrupted"].as_bool().unwrap_or(false),
+                mirrored,
+                sanctified,
                 ilvl: item["ilvl"].as_u64().unwrap_or(0) as u32,
-                req_level,
+                quality,
+                req_level: reqs.level,
+                req_str: reqs.str_req,
+                req_dex: reqs.dex_req,
+                req_int: reqs.int_req,
                 sockets,
                 icon_url,
             });

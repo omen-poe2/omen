@@ -211,10 +211,14 @@ local function load_craft_weights_overlay(forceReload)
     end
     local res = {
         loaded = true,
+        schemaVersion = 1,
+        gamePatch = "",
         source = "pob2-eligibility-pool",
         updatedAt = "",
         weights = {},
+        tagOverrides = {},
         count = 0,
+        overrideCount = 0,
     }
     local okReq, dkjson = pcall(require, "dkjson")
     if not okReq or not dkjson or type(dkjson.decode) ~= "function" then
@@ -242,7 +246,8 @@ local function load_craft_weights_overlay(forceReload)
             f:close()
             if type(raw) == "string" and #raw > 2 then
                 local obj = dkjson.decode(raw)
-                if type(obj) == "table" and obj.schemaVersion == 1 and type(obj.weights) == "table" then
+                local sv = type(obj) == "table" and opt_num(obj.schemaVersion) or nil
+                if type(obj) == "table" and (sv == 1 or sv == 2) and type(obj.weights) == "table" then
                     local clean = {}
                     local cnt = 0
                     for k, v in pairs(obj.weights) do
@@ -252,12 +257,36 @@ local function load_craft_weights_overlay(forceReload)
                             cnt = cnt + 1
                         end
                     end
+                    local cleanOv = {}
+                    local ovCnt = 0
+                    if type(obj.tagOverrides) == "table" then
+                        for mk, tMap in pairs(obj.tagOverrides) do
+                            if type(mk) == "string" and mk ~= "" and type(tMap) == "table" then
+                                local mOv = nil
+                                for tk, tv in pairs(tMap) do
+                                    local tn = opt_num(tv)
+                                    if type(tk) == "string" and tk ~= "" and tn and tn > 0 then
+                                        mOv = mOv or {}
+                                        mOv[tk] = tn
+                                    end
+                                end
+                                if mOv then
+                                    cleanOv[mk] = mOv
+                                    ovCnt = ovCnt + 1
+                                end
+                            end
+                        end
+                    end
                     local parsed = {
                         loaded = true,
+                        schemaVersion = sv,
+                        gamePatch = opt_str(obj.gamePatch) or "",
                         source = opt_str(obj.source) or "craft_weights.json",
                         updatedAt = opt_str(obj.updatedAt) or "",
                         weights = clean,
+                        tagOverrides = cleanOv,
                         count = cnt,
+                        overrideCount = ovCnt,
                     }
                     if cnt > 0 then
                         ARC_BRIDGE.state.craftWeightsCache = parsed
@@ -276,7 +305,7 @@ end
 
 function ARC_BRIDGE.reload_craft_weights()
     local w = load_craft_weights_overlay(true)
-    return { ok = true, count = w.count, source = w.source }
+    return { ok = true, count = w.count, overrideCount = w.overrideCount, source = w.source, schemaVersion = w.schemaVersion }
 end
 
 local function normalize_mod_pattern(line)
@@ -1038,15 +1067,69 @@ local function median_number(nums)
     return (nums[mid] + nums[mid + 1]) * 0.5
 end
 
-local function apply_pool_weights(groupsList, weightsOverlay)
-    local wMap = (weightsOverlay and weightsOverlay.weights) or {}
+local CRAFT_COARSE_WEIGHT_KEYS = {
+    default = true,
+    armour = true,
+    weapon = true,
+    one_hand_weapon = true,
+    two_hand_weapon = true,
+    shield = true,
+    jewel = true,
+    flask = true,
+}
+
+local CRAFT_SLOT_OVERRIDE_ORDER = {
+    "body_armour", "helmet", "gloves", "boots", "quiver", "focus", "buckler",
+    "str_shield", "dex_shield", "str_dex_shield", "str_int_shield",
+    "str_dex_int_armour", "str_dex_armour", "str_int_armour", "dex_int_armour",
+    "str_armour", "dex_armour", "int_armour",
+    "crossbow", "bow", "wand", "staff", "warstaff", "sceptre",
+    "dagger", "claw", "sword", "axe", "mace", "spear", "flail", "talisman", "trap",
+    "ring", "amulet", "belt",
+    "str_radius_jewel", "dex_radius_jewel", "int_radius_jewel", "radius_jewel",
+    "strjewel", "dexjewel", "intjewel", "life_flask", "mana_flask", "charm",
+}
+
+local function resolve_overlay_weight(tier, weightsOverlay, effectiveTags)
+    if not weightsOverlay or weightsOverlay.count <= 0 then return nil end
+    local modId = tier.modId
+    local ov = weightsOverlay.tagOverrides and weightsOverlay.tagOverrides[modId]
+    if ov and effectiveTags then
+        local matchedKey = nil
+        local wk = tier._modData and tier._modData.weightKey
+        if wk then
+            for i = 1, #wk do
+                local k = wk[i]
+                if effectiveTags[k] then
+                    matchedKey = k
+                    local ow = ov[k]
+                    if ow and ow > 0 then return ow end
+                    break
+                end
+            end
+        end
+        if not matchedKey or CRAFT_COARSE_WEIGHT_KEYS[matchedKey] then
+            for _, tag in ipairs(CRAFT_SLOT_OVERRIDE_ORDER) do
+                if effectiveTags[tag] then
+                    local ow = ov[tag]
+                    if ow and ow > 0 then return ow end
+                end
+            end
+        end
+    end
+    local baseW = weightsOverlay.weights and weightsOverlay.weights[modId]
+    if baseW and baseW > 0 then return baseW end
+    return nil
+end
+
+local function apply_pool_weights(groupsList, weightsOverlay, effectiveTags)
     local anyMatched = false
     local globalMapped = {}
 
     if weightsOverlay and weightsOverlay.count > 0 then
         for _, g in ipairs(groupsList) do
             for _, t in ipairs(g.tiers) do
-                local w = wMap[t.modId]
+                local w = resolve_overlay_weight(t, weightsOverlay, effectiveTags)
                 if w and w > 0 then
                     anyMatched = true
                     globalMapped[#globalMapped + 1] = w
@@ -1072,7 +1155,7 @@ local function apply_pool_weights(groupsList, weightsOverlay)
     for _, g in ipairs(groupsList) do
         local gMapped = {}
         for _, t in ipairs(g.tiers) do
-            local w = wMap[t.modId]
+            local w = resolve_overlay_weight(t, weightsOverlay, effectiveTags)
             if w and w > 0 then
                 gMapped[#gMapped + 1] = w
             end
@@ -1080,7 +1163,7 @@ local function apply_pool_weights(groupsList, weightsOverlay)
         local gMed = median_number(gMapped) or globalMed
         local gw = 0
         for _, t in ipairs(g.tiers) do
-            local w = wMap[t.modId]
+            local w = resolve_overlay_weight(t, weightsOverlay, effectiveTags)
             if w and w > 0 then
                 t.weight = w
                 t.weightEstimated = false
@@ -2157,6 +2240,283 @@ local function compute_emotions_full(b, item, occupiedGroups, evaluator, tClockS
     return out, bestActions
 end
 
+local CRAFT_CATALYST_TAG_MAP = {
+    attack = { attack = true },
+    attribute = { attribute = true },
+    caster = { caster = true, caster_damage = true, caster_speed = true, caster_critical = true },
+    chaos = { chaos = true, chaos_damage = true, chaos_resistance = true },
+    cold = { cold = true, cold_damage = true, cold_resistance = true },
+    defence = { defences = true, armour = true, evasion = true, energy_shield = true },
+    defences = { defences = true, armour = true, evasion = true, energy_shield = true },
+    elemental = { elemental = true, elemental_damage = true, elemental_resistance = true, fire = true, cold = true, lightning = true },
+    fire = { fire = true, fire_damage = true, fire_resistance = true },
+    life = { life = true },
+    lightning = { lightning = true, lightning_damage = true, lightning_resistance = true },
+    mana = { mana = true },
+    minion = { minion = true, minion_damage = true, minion_speed = true, minion_resistance = true },
+    physical = { physical = true, physical_damage = true },
+    resistance = { resistance = true, elemental_resistance = true, chaos_resistance = true },
+    speed = { speed = true, caster_speed = true, minion_speed = true },
+}
+
+local function detect_catalyst_quality(rawText)
+    if type(rawText) ~= "string" then return nil, 0 end
+    local catType, pctStr = rawText:match("Quality%s*%(([^%)\r\n]+)%)%s*:%s*%+*(%d+)%%")
+    if not catType then return nil, 0 end
+    local q = tonumber(pctStr) or 0
+    if q <= 0 then return nil, 0 end
+    local lo = craft_trim(catType):lower():gsub("%s+modifiers$", ""):gsub("%s+modifier$", ""):gsub("%s+damage$", "")
+    if CRAFT_CATALYST_TAG_MAP[lo] then
+        return lo, q
+    end
+    for key in pairs(CRAFT_CATALYST_TAG_MAP) do
+        if lo:find(key, 1, true) then
+            return key, q
+        end
+    end
+    return nil, 0
+end
+
+local function append_phase0_craft_actions(ctx)
+    local existingMods = ctx.existingMods
+    local normalGroups = ctx.normalGroups
+    local normalBudgetCapped = ctx.normalBudgetCapped
+    local openPrefixes = ctx.openPrefixes
+    local openSuffixes = ctx.openSuffixes
+    local evaluator = ctx.evaluator
+    local whittlingTarget = ctx.whittlingTarget
+    local remCache = (whittlingTarget and whittlingTarget._remByMod) or {}
+    local push_action = ctx.pushAction
+
+    local function get_rem_delta(em)
+        local c = remCache[em]
+        if c then return c.d, c.e, c.s end
+        if not em.simLineIndices or #em.simLineIndices == 0 then
+            return 0, 0, 0
+        end
+        local d, e, s = evaluator.evalDisabled(em.simLineIndices)
+        remCache[em] = { d = d, e = e, s = s }
+        return d, e, s
+    end
+
+    local remPrefixes, remSuffixes, remDesecrated = {}, {}, {}
+    for _, em in ipairs(existingMods or {}) do
+        if not em.fractured and not em.bloodmarked and em.simLineIndices and #em.simLineIndices > 0 then
+            if em.kind == "Prefix" then remPrefixes[#remPrefixes + 1] = em
+            elseif em.kind == "Suffix" then remSuffixes[#remSuffixes + 1] = em end
+            if em.desecrated then remDesecrated[#remDesecrated + 1] = em end
+        end
+    end
+
+    -- 1. Omen of Sinistral / Dextral Erasure + Chaos Orb (Normal / Greater / Perfect)
+    local function eval_directional_erasure(id, name, currencyItems, minLevel, cands, targetKind)
+        if not cands or #cands == 0 then return nil end
+        local nValid = 0
+        local sumEvD, sumEvE, sumEvS, sumHitP, sumBigP = 0.0, 0.0, 0.0, 0.0, 0.0
+        local unionTiers, unionWeight, poolMax = {}, 0.0, 0
+        local worstLossD, worstLossE, worstMod = 0.0, 0.0, nil
+
+        for _, em in ipairs(cands) do
+            local remD, remE, remS = get_rem_delta(em)
+            local lossD, lossE = math.max(0, -remD), math.max(0, -remE)
+            if (lossD + lossE) > (worstLossD + worstLossE) then
+                worstLossD, worstLossE, worstMod = lossD, lossE, em
+            end
+            local cOpenP = openPrefixes + ((targetKind == "Prefix") and 1 or 0)
+            local cOpenS = openSuffixes + ((targetKind == "Suffix") and 1 or 0)
+            local bTiers, bTotW = {}, 0.0
+            for _, grp in ipairs(normalGroups) do
+                if (not normalBudgetCapped) or grp._evaluated then
+                    local kindOk = (grp.kind == "Prefix" and cOpenP > 0) or (grp.kind == "Suffix" and cOpenS > 0)
+                    local grpOk = (not grp.whittleOnly) or (grp.group == em.group)
+                    if kindOk and grpOk then
+                        for _, t in ipairs(grp.tiers) do
+                            if t.level >= minLevel and t.weight > 0 then
+                                bTiers[#bTiers + 1] = t
+                                bTotW = bTotW + t.weight
+                            end
+                        end
+                    end
+                end
+            end
+            if #bTiers > 0 and bTotW > 0 then
+                local bD, bE, bS, bHitW, bBigW = 0.0, 0.0, 0.0, 0.0, 0.0
+                for _, t in ipairs(bTiers) do
+                    local w = t.weight
+                    local d = t.deltaDpsPct + remD
+                    local e = t.deltaEhpPct + remE
+                    local s = t.deltaScore + remS
+                    bD = bD + w * d; bE = bE + w * e; bS = bS + w * s
+                    if s >= 1.0 then bHitW = bHitW + w end
+                    if s >= 3.0 then bBigW = bBigW + w end
+                    unionTiers[#unionTiers + 1] = {
+                        group = t.group, modId = t.modId, kind = t.kind, text = t.text,
+                        level = t.level, deltaDpsPct = d, deltaEhpPct = e, deltaScore = s,
+                        weight = w / bTotW,
+                    }
+                end
+                sumEvD = sumEvD + (bD / bTotW)
+                sumEvE = sumEvE + (bE / bTotW)
+                sumEvS = sumEvS + (bS / bTotW)
+                sumHitP = sumHitP + (bHitW / bTotW)
+                sumBigP = sumBigP + (bBigW / bTotW)
+                unionWeight = unionWeight + 1.0
+                if #bTiers > poolMax then poolMax = #bTiers end
+                nValid = nValid + 1
+            end
+        end
+
+        if nValid == 0 then return nil end
+        local brick = (worstLossD > 3.0) or (worstLossE > 3.0)
+        local warnTxt = nil
+        if brick and worstMod then
+            warnTxt = string.format(
+                "1-in-%d risk of erasing '%s' (-%.1f%% DPS / -%.1f%% eHP)",
+                #cands, worstMod.text, worstLossD, worstLossE
+            )
+        end
+        return {
+            id = id,
+            name = name,
+            category = "chaos",
+            currencyItems = currencyItems,
+            minLevel = minLevel,
+            poolSize = poolMax,
+            evDpsPct = round_n(sumEvD / nValid, 2),
+            evEhpPct = round_n(sumEvE / nValid, 2),
+            evScore = round_n(sumEvS / nValid, 2),
+            hitChancePct = round_n(math.max(0.0, math.min(100.0, (sumHitP / nValid) * 100.0)), 1),
+            bigHitChancePct = round_n(math.max(0.0, math.min(100.0, (sumBigP / nValid) * 100.0)), 1),
+            brickWarning = brick,
+            warning = warnTxt,
+            topHits = build_top_hits(unionTiers, unionWeight),
+        }
+    end
+
+    if #remPrefixes > 0 then
+        push_action(eval_directional_erasure("sinistral_erasure_chaos", "Sinistral Erasure + Chaos (Prefix)", { "Omen of Sinistral Erasure", "Chaos Orb" }, 1, remPrefixes, "Prefix"))
+        if ctx.mode == "full" then
+            push_action(eval_directional_erasure("sinistral_erasure_greater_chaos", "Sinistral Erasure + Greater Chaos (35+)", { "Omen of Sinistral Erasure", "Greater Chaos Orb" }, 35, remPrefixes, "Prefix"))
+        end
+    end
+    if #remSuffixes > 0 then
+        push_action(eval_directional_erasure("dextral_erasure_chaos", "Dextral Erasure + Chaos (Suffix)", { "Omen of Dextral Erasure", "Chaos Orb" }, 1, remSuffixes, "Suffix"))
+        if ctx.mode == "full" then
+            push_action(eval_directional_erasure("dextral_erasure_greater_chaos", "Dextral Erasure + Greater Chaos (35+)", { "Omen of Dextral Erasure", "Greater Chaos Orb" }, 35, remSuffixes, "Suffix"))
+        end
+    end
+
+    -- 2. Omen of Light + Orb of Annulment (cleanses Desecrated mod ONLY, zero risk to normal mods!)
+    if #remDesecrated > 0 then
+        local sumD, sumE, sumS, worstD, worstE = 0.0, 0.0, 0.0, 0.0, 0.0
+        for _, em in ipairs(remDesecrated) do
+            local d, e, s = get_rem_delta(em)
+            sumD = sumD + d; sumE = sumE + e; sumS = sumS + s
+            if math.max(0, -d) > worstD then worstD = math.max(0, -d) end
+            if math.max(0, -e) > worstE then worstE = math.max(0, -e) end
+        end
+        local nD = #remDesecrated
+        local brick = (worstD > 3.0) or (worstE > 3.0)
+        push_action({
+            id = "omen_of_light_annul",
+            name = "Omen of Light + Annul (Strip Desecrated)",
+            category = "annul",
+            currencyItems = { "Omen of Light", "Orb of Annulment" },
+            minLevel = 1,
+            poolSize = nD,
+            evDpsPct = round_n(sumD / nD, 2),
+            evEhpPct = round_n(sumE / nD, 2),
+            evScore = round_n(sumS / nD, 2),
+            hitChancePct = 0.0,
+            bigHitChancePct = 0.0,
+            brickWarning = brick,
+            warning = brick
+                and string.format("Removes Desecrated '%s' (-%.1f%% DPS / -%.1f%% eHP)", remDesecrated[1].text, worstD, worstE)
+                or string.format("Safely strips Desecrated '%s' without risking normal affixes", remDesecrated[1].text),
+            topHits = {},
+        })
+    end
+
+    -- 3. Targeted Annulment (Sinistral / Dextral) in full mode for Craft Lab planning
+    if ctx.mode == "full" then
+        local function push_dir_annul(id, name, currencies, cands, labelSide)
+            if #cands == 0 then return end
+            local sumD, sumE, sumS, worstD, worstE, worstMod = 0.0, 0.0, 0.0, 0.0, 0.0, nil
+            local safeCnt = 0
+            for _, em in ipairs(cands) do
+                local d, e, s = get_rem_delta(em)
+                sumD = sumD + d; sumE = sumE + e; sumS = sumS + s
+                local lD, lE = math.max(0, -d), math.max(0, -e)
+                if lD < 1.0 and lE < 1.0 then safeCnt = safeCnt + 1 end
+                if (lD + lE) > (worstD + worstE) then
+                    worstD, worstE, worstMod = lD, lE, em
+                end
+            end
+            local nC = #cands
+            local brick = (worstD > 3.0) or (worstE > 3.0)
+            push_action({
+                id = id,
+                name = name,
+                category = "annul",
+                currencyItems = currencies,
+                minLevel = 1,
+                poolSize = nC,
+                evDpsPct = round_n(sumD / nC, 2),
+                evEhpPct = round_n(sumE / nC, 2),
+                evScore = round_n(sumS / nC, 2),
+                hitChancePct = round_n((safeCnt / nC) * 100.0, 1),
+                bigHitChancePct = 0.0,
+                brickWarning = brick,
+                warning = brick and worstMod
+                    and string.format("1-in-%d risk of annulling %s '%s' (-%.1f%% DPS / -%.1f%% eHP)", nC, labelSide, worstMod.text, worstD, worstE)
+                    or string.format("Opens 1 %s slot (%d/%d removable mods are low-impact)", labelSide, safeCnt, nC),
+                topHits = {},
+            })
+        end
+        push_dir_annul("sinistral_annul", "Sinistral Annulment (Remove Prefix)", { "Omen of Sinistral Annulment", "Orb of Annulment" }, remPrefixes, "Prefix")
+        push_dir_annul("dextral_annul", "Dextral Annulment (Remove Suffix)", { "Omen of Dextral Annulment", "Orb of Annulment" }, remSuffixes, "Suffix")
+    end
+
+    -- 4. Omen of Catalysing Exaltation + Exalted Orb (when item carries Catalyst quality)
+    local catType, catQual = detect_catalyst_quality(ctx.rawText)
+    if catType and catQual > 0 and (openPrefixes + openSuffixes) >= 1 and ctx.exaltTiers and #ctx.exaltTiers > 0 then
+        local tagSet = CRAFT_CATALYST_TAG_MAP[catType]
+        local mult = 1.0 + 9.0 * math.min(1.0, catQual / 20.0)
+        local boosted = {}
+        local matchedAny = false
+        for _, t in ipairs(ctx.exaltTiers) do
+            local isMatch = false
+            local tTags = (t._modData and t._modData.modTags) or t.modTags or {}
+            for _, mt in ipairs(tTags) do
+                if tagSet[mt] then isMatch = true; break end
+            end
+            if isMatch then matchedAny = true end
+            boosted[#boosted + 1] = {
+                group = t.group,
+                modId = t.modId,
+                kind = t.kind,
+                text = t.text,
+                level = t.level,
+                deltaDpsPct = t.deltaDpsPct,
+                deltaEhpPct = t.deltaEhpPct,
+                deltaScore = t.deltaScore,
+                weight = isMatch and (t.weight * mult) or t.weight,
+            }
+        end
+        if matchedAny then
+            local prettyCat = catType:sub(1, 1):upper() .. catType:sub(2)
+            push_action(eval_single_draw_ev(
+                "catalysing_exalt",
+                string.format("Catalysing Exaltation (%s %d%%)", prettyCat, catQual),
+                "omen_exalt",
+                { "Omen of Catalysing Exaltation", "Exalted Orb" },
+                1,
+                boosted
+            ))
+        end
+    end
+end
+
 local function serialize_craft_group(grp, totalPoolWeight)
     local tiersOut = {}
     for _, t in ipairs(grp.tiers) do
@@ -2404,7 +2764,7 @@ function ARC_BRIDGE.analyze_craft(req)
             return {}
         end
         local cGroups = collect_pool_groups(item, b.data.itemMods.Corruption, "corrupted", effectiveTags, {}, 999, nil, existingModTagsSet, nil)
-        apply_pool_weights(cGroups, weightsOverlay)
+        apply_pool_weights(cGroups, weightsOverlay, effectiveTags)
         local cTotalW = 0
         for _, g in ipairs(cGroups) do cTotalW = cTotalW + (g.groupWeight or 0) end
         if evalImpact then
@@ -2630,7 +2990,7 @@ function ARC_BRIDGE.analyze_craft(req)
         return a.group < c.group
     end)
 
-    local normalWeightMode = apply_pool_weights(normalGroups, weightsOverlay)
+    local normalWeightMode = apply_pool_weights(normalGroups, weightsOverlay, effectiveTags)
     local weightMode = normalWeightMode
 
     -- Evaluate normal groups with direct PoB2 calcFunc + wall-clock budget slices
@@ -2675,7 +3035,7 @@ function ARC_BRIDGE.analyze_craft(req)
                 return false
             end
         )
-        local dm = apply_pool_weights(rawDes, weightsOverlay)
+        local dm = apply_pool_weights(rawDes, weightsOverlay, effectiveTags)
         if dm == "weighted" then
             weightMode = "weighted"
         elseif normalWeightMode == "weighted" then
@@ -2957,6 +3317,23 @@ function ARC_BRIDGE.analyze_craft(req)
             push_action(eval_whittling_ev("whittling_perfect_chaos", "Whittling + Perfect Chaos (50+)", { "Omen of Whittling", "Perfect Chaos Orb" }, 50))
         end
 
+        -- 3b. Phase 0 PoE 2 1.0.1.1 Actions: Sinistral/Dextral Erasure, Omen of Light, Targeted Annul, Catalysing Exalt
+        if not isFlaskOrCharm then
+            append_phase0_craft_actions({
+                mode = mode,
+                rawText = rawText,
+                existingMods = existingMods,
+                normalGroups = normalGroups,
+                normalBudgetCapped = normalBudgetCapped,
+                openPrefixes = openPrefixes,
+                openSuffixes = openSuffixes,
+                evaluator = evaluator,
+                whittlingTarget = whittlingTarget,
+                exaltTiers = exaltTiers,
+                pushAction = push_action,
+            })
+        end
+
         -- 4. Abyssal Bone Desecration (Exact 1-of-3 & 1-of-6 Order-Statistic EV!)
         if canDesecrate then
             local preservedBone, ancientBone, gnawedBone = select_bone_names(item)
@@ -3019,7 +3396,7 @@ function ARC_BRIDGE.analyze_craft(req)
         -- Bloodvials (ModBloodmarked.lua — only 3-9 suffixes per base, always evaluate cleanly!)
         if rarity == "RARE" and openSuffixes >= 1 and not hasBloodmarked and not isJewel and not isFlaskOrCharm and b.data.itemMods and b.data.itemMods.Bloodmarked then
             bloodmarkedGroups = collect_pool_groups(item, b.data.itemMods.Bloodmarked, "bloodmarked", effectiveTags, occupiedGroups, effectiveIlvl, nil, existingModTagsSet, nil)
-            apply_pool_weights(bloodmarkedGroups, weightsOverlay)
+            apply_pool_weights(bloodmarkedGroups, weightsOverlay, effectiveTags)
             local bvBudget = math.max(budgetSec, (os.clock() - tClockStart) + 0.028)
             local byVial = {}
             for _, grp in ipairs(bloodmarkedGroups) do
@@ -3421,3 +3798,28 @@ function ARC_BRIDGE.preview_craft_mod(req)
         elapsedMs = safe_u32(GetTime() - t0),
     }
 end
+
+-- Export shared craft helpers on internal bridge table B for bridge/craft_catalog.lua
+B.load_craft_weights_overlay = load_craft_weights_overlay
+B.resolve_overlay_weight = resolve_overlay_weight
+B.apply_pool_weights = apply_pool_weights
+B.resolve_existing_affixes = resolve_existing_affixes
+B.compute_dynamic_affix_limits = compute_dynamic_affix_limits
+B.resolve_essence_item_key = resolve_essence_item_key
+B.expand_essence_placeholder = expand_essence_placeholder
+B.extract_mod_ranges = extract_mod_ranges
+B.extract_line_numbers = extract_line_numbers
+B.detect_catalyst_quality = detect_catalyst_quality
+B.select_bone_names = select_bone_names
+B.resolve_craft_slot = resolve_craft_slot
+B.get_parsed_craft_mod = get_parsed_craft_mod
+B.make_craft_evaluator = make_craft_evaluator
+B.evaluate_group_tiers = evaluate_group_tiers
+B.collect_pool_groups = collect_pool_groups
+B.resolve_raw_primary_dps = resolve_raw_primary_dps
+B.extract_light_def_metrics = extract_light_def_metrics
+B.primary_affix_table_name = primary_affix_table_name
+B.mod_text_display = mod_text_display
+B.CRAFT_BLOODVIAL_BY_TAG = CRAFT_BLOODVIAL_BY_TAG
+B.CRAFT_LORD_BY_TAG = CRAFT_LORD_BY_TAG
+B.CRAFT_NON_HOMOG_TAGS = CRAFT_NON_HOMOG_TAGS

@@ -25,12 +25,65 @@ pub const BUNDLED_ARC_GUIDE_ID: &str = "arc_overdrive_v2_gemling";
 pub const BUNDLED_ARC_GUIDE_JSON: &str =
     include_str!("../resources/guides/arc_overdrive_v2_gemling.guide.json");
 
+/// Canonical ID of the bundled ARC Overdrive v3.0 Gemling guide pack.
+pub const BUNDLED_ARC_V3_GUIDE_ID: &str = "arc_overdrive_v3_gemling";
+
+/// Embedded ARC Overdrive v3.0 Gemling guide JSON (verified zero-HTML, schemaVersion 1).
+pub const BUNDLED_ARC_V3_GUIDE_JSON: &str =
+    include_str!("../resources/guides/arc_overdrive_v3_gemling.guide.json");
+
 /// Canonical ID of the bundled Chronomancer Ice Queen Sorceress beginner guide pack.
 pub const BUNDLED_ICE_QUEEN_GUIDE_ID: &str = "sorceress_chrono_ice_queen_1_0";
 
 /// Embedded Chronomancer Ice Queen Sorceress guide JSON (verified zero-HTML, schemaVersion 1).
 pub const BUNDLED_ICE_QUEEN_GUIDE_JSON: &str =
     include_str!("../resources/guides/sorceress_chrono_ice_queen_1_0.guide.json");
+
+/// Canonical ID of the bundled Essence Drain & Contagion Lich guide pack.
+pub const BUNDLED_LICH_GUIDE_ID: &str = "oops_lich_ed_contagion_1_0";
+
+/// Embedded Essence Drain & Contagion Lich guide JSON (verified zero-HTML, schemaVersion 1).
+pub const BUNDLED_LICH_GUIDE_JSON: &str =
+    include_str!("../resources/guides/oops_lich_ed_contagion_1_0.guide.json");
+
+/// Canonical ID of the bundled Master at Arms Blood-Wave Cyclone + Sandblast guide pack.
+pub const BUNDLED_DUELIST_CYCLONE_GUIDE_ID: &str = "kyle_duelist_cyclone_sandblast_100div";
+
+/// Embedded Master at Arms Blood-Wave Cyclone + Sandblast guide JSON.
+pub const BUNDLED_DUELIST_CYCLONE_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_duelist_cyclone_sandblast_100div.guide.json");
+
+/// Canonical ID of the bundled Shaman Rampage Bear + Walking Calamity guide pack.
+pub const BUNDLED_SHAMAN_BEAR_GUIDE_ID: &str = "kyle_shaman_rampage_bear_100div";
+
+/// Embedded Shaman Rampage Bear + Walking Calamity guide JSON.
+pub const BUNDLED_SHAMAN_BEAR_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_shaman_rampage_bear_100div.guide.json");
+
+/// Canonical ID of the bundled Master at Arms Eviscerate Greentusk Blitz guide pack.
+pub const BUNDLED_DUELIST_EVISCERATE_GUIDE_ID: &str = "duelist_maa_eviscerate_1_0";
+
+/// Embedded Master at Arms Eviscerate Greentusk Blitz guide JSON.
+pub const BUNDLED_DUELIST_EVISCERATE_GUIDE_JSON: &str =
+    include_str!("../resources/guides/duelist_maa_eviscerate_1_0.guide.json");
+
+/// Ordered registry of all bundled PoE 2 1.0 guide packs compiled into the binary.
+/// Every entry's canonical ID matches its `<id>.guide.json` filename.
+pub const BUNDLED_GUIDE_ENTRIES: &[(&str, &str)] = &[
+    (BUNDLED_ARC_GUIDE_ID, BUNDLED_ARC_GUIDE_JSON),
+    (BUNDLED_ARC_V3_GUIDE_ID, BUNDLED_ARC_V3_GUIDE_JSON),
+    (BUNDLED_ICE_QUEEN_GUIDE_ID, BUNDLED_ICE_QUEEN_GUIDE_JSON),
+    (BUNDLED_LICH_GUIDE_ID, BUNDLED_LICH_GUIDE_JSON),
+    (
+        BUNDLED_DUELIST_CYCLONE_GUIDE_ID,
+        BUNDLED_DUELIST_CYCLONE_GUIDE_JSON,
+    ),
+    (BUNDLED_SHAMAN_BEAR_GUIDE_ID, BUNDLED_SHAMAN_BEAR_GUIDE_JSON),
+    (
+        BUNDLED_DUELIST_EVISCERATE_GUIDE_ID,
+        BUNDLED_DUELIST_EVISCERATE_GUIDE_JSON,
+    ),
+];
 
 static RE_VALID_SLUG: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"^[a-z0-9_-]{3,48}$").expect("valid slug regex"));
@@ -642,19 +695,18 @@ pub struct GuideRegistry;
 impl GuideRegistry {
     /// Return all bundled guide packs compiled into the binary.
     pub fn bundled_guides() -> Vec<GuidePack> {
-        let mut out = Vec::new();
-        if let Ok(arc) = validate_guide_pack(BUNDLED_ARC_GUIDE_JSON.as_bytes()) {
-            out.push(arc);
-        }
-        if let Ok(ice) = validate_guide_pack(BUNDLED_ICE_QUEEN_GUIDE_JSON.as_bytes()) {
-            out.push(ice);
+        let mut out = Vec::with_capacity(BUNDLED_GUIDE_ENTRIES.len());
+        for &(_, raw_json) in BUNDLED_GUIDE_ENTRIES {
+            if let Ok(pack) = validate_guide_pack(raw_json.as_bytes()) {
+                out.push(pack);
+            }
         }
         out
     }
 
     /// Check whether `id` belongs to an immutable bundled guide pack.
     pub fn is_bundled_id(id: &str) -> bool {
-        id == BUNDLED_ARC_GUIDE_ID || id == BUNDLED_ICE_QUEEN_GUIDE_ID
+        BUNDLED_GUIDE_ENTRIES.iter().any(|&(bid, _)| bid == id)
     }
 
     fn user_guide_path(user_guides_dir: &Path, id: &str) -> Option<PathBuf> {
@@ -662,6 +714,52 @@ impl GuideRegistry {
             return None;
         }
         Some(user_guides_dir.join(format!("{}.guide.json", id)))
+    }
+
+    /// Resolve a user guide file by its internal `pack.id`.
+    /// Fast-paths `<id>.guide.json`, then falls back to scanning all `*.guide.json` files
+    /// in `user_guides_dir` so user-renamed files never 404 when selected or deleted.
+    fn find_user_guide_by_id(user_guides_dir: &Path, id: &str) -> Option<(PathBuf, GuidePack)> {
+        if let Some(path) = Self::user_guide_path(user_guides_dir, id) {
+            if path.is_file() {
+                if let Ok(meta) = fs::metadata(&path) {
+                    if meta.len() as usize <= MAX_GUIDE_BYTES {
+                        if let Ok(bytes) = fs::read(&path) {
+                            if let Ok(pack) = validate_guide_pack(&bytes) {
+                                if pack.id == id {
+                                    return Some((path, pack));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let entries = fs::read_dir(user_guides_dir).ok()?;
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            let fname = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            if !fname.ends_with(".guide.json") {
+                continue;
+            }
+            if let Ok(meta) = fs::metadata(&path) {
+                if meta.len() as usize > MAX_GUIDE_BYTES {
+                    continue;
+                }
+            }
+            if let Ok(bytes) = fs::read(&path) {
+                if let Ok(pack) = validate_guide_pack(&bytes) {
+                    if pack.id == id {
+                        return Some((path, pack));
+                    }
+                }
+            }
+        }
+        None
     }
 
     /// List summaries for all bundled guides followed by all valid user `*.guide.json` packs.
@@ -716,16 +814,7 @@ impl GuideRegistry {
         if let Some(bundled) = Self::bundled_guides().into_iter().find(|g| g.id == id) {
             return Some(bundled);
         }
-        let path = Self::user_guide_path(user_guides_dir, id)?;
-        if !path.is_file() {
-            return None;
-        }
-        let meta = fs::metadata(&path).ok()?;
-        if meta.len() as usize > MAX_GUIDE_BYTES {
-            return None;
-        }
-        let bytes = fs::read(&path).ok()?;
-        validate_guide_pack(&bytes).ok()
+        Self::find_user_guide_by_id(user_guides_dir, id).map(|(_, pack)| pack)
     }
 
     /// Validate and save a community `*.guide.json` pack into `user_guides_dir`.
@@ -788,11 +877,9 @@ impl GuideRegistry {
         if Self::is_bundled_id(id) {
             return Err(format!("Cannot delete bundled guide pack '{}'", id));
         }
-        let target = Self::user_guide_path(user_guides_dir, id)
-            .ok_or_else(|| "Invalid guide path".to_string())?;
-        if !target.is_file() {
+        let Some((target, _)) = Self::find_user_guide_by_id(user_guides_dir, id) else {
             return Err(format!("User guide '{}' not found", id));
-        }
+        };
         fs::remove_file(&target)
             .map_err(|e| format!("Failed to remove guide {:?}: {}", target, e))
     }
@@ -1200,14 +1287,16 @@ mod tests {
         assert_eq!(saved.id, "ice_strike_invoker_monk");
 
         // 2. Verify load_all lists bundled guides + user guide
+        let bundled_len = GuideRegistry::bundled_guides().len();
         let all = GuideRegistry::load_all(&dir);
-        assert_eq!(all.len(), 3);
-        assert!(all[0].bundled);
+        assert_eq!(all.len(), bundled_len + 1);
+        assert!(all[..bundled_len].iter().all(|g| g.bundled));
         assert_eq!(all[0].id, BUNDLED_ARC_GUIDE_ID);
-        assert!(all[1].bundled);
-        assert_eq!(all[1].id, BUNDLED_ICE_QUEEN_GUIDE_ID);
-        assert!(!all[2].bundled);
-        assert_eq!(all[2].id, "ice_strike_invoker_monk");
+        assert!(all[..bundled_len]
+            .iter()
+            .any(|g| g.id == BUNDLED_ICE_QUEEN_GUIDE_ID));
+        assert!(!all[bundled_len].bundled);
+        assert_eq!(all[bundled_len].id, "ice_strike_invoker_monk");
 
         // 3. Verify load_by_id returns user pack
         let loaded = GuideRegistry::load_by_id("ice_strike_invoker_monk", &dir).expect("load user pack");
@@ -1225,6 +1314,132 @@ mod tests {
         GuideRegistry::delete_user_guide("ice_strike_invoker_monk", &dir).expect("delete user pack");
         assert!(GuideRegistry::load_by_id("ice_strike_invoker_monk", &dir).is_none());
 
+        // 6. Renamed user guide file (filename != internal pack.id) still loads & deletes cleanly!
+        let renamed_path = dir.join("completely_different_filename.guide.json");
+        let renamed_json = br#"{"schemaVersion":1,"id":"internal_slug_99","name":"Renamed Pack Test"}"#;
+        fs::write(&renamed_path, renamed_json).expect("write renamed user guide");
+        let loaded_renamed =
+            GuideRegistry::load_by_id("internal_slug_99", &dir).expect("load renamed pack by internal id");
+        assert_eq!(loaded_renamed.id, "internal_slug_99");
+        assert_eq!(loaded_renamed.name, "Renamed Pack Test");
+        GuideRegistry::delete_user_guide("internal_slug_99", &dir)
+            .expect("delete renamed pack by internal id");
+        assert!(!renamed_path.exists());
+        assert!(GuideRegistry::load_by_id("internal_slug_99", &dir).is_none());
+
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn all_7_bundled_guides_validate_have_matching_ids_zero_emojis_valid_share_codes_and_zero_unknown_nodes() {
+        fn contains_emoji(text: &str) -> bool {
+            text.chars().any(|c| {
+                matches!(
+                    c as u32,
+                    0x1F300..=0x1FAFF
+                        | 0x2600..=0x27BF
+                        | 0xFE0F
+                        | 0x200D
+                        | 0x23E9..=0x23FA
+                )
+            })
+        }
+
+        let node_names: std::collections::HashMap<String, String> = serde_json::from_str(
+            include_str!("../resources/poe2_node_names.json"),
+        )
+        .expect("embedded poe2_node_names.json must parse");
+
+        assert_eq!(BUNDLED_GUIDE_ENTRIES.len(), 7);
+        let bundled = GuideRegistry::bundled_guides();
+        assert_eq!(bundled.len(), 7);
+
+        let mut seen_ids = HashSet::new();
+        for &(expected_id, raw_json) in BUNDLED_GUIDE_ENTRIES {
+            assert!(
+                !contains_emoji(raw_json),
+                "Bundled guide '{expected_id}' must contain zero Unicode emojis"
+            );
+            let pack = validate_guide_pack(raw_json.as_bytes())
+                .unwrap_or_else(|e| panic!("Bundled guide '{expected_id}' failed validation: {e}"));
+            assert_eq!(
+                pack.id, expected_id,
+                "Bundled guide filename/const ID mismatch: expected '{expected_id}', got '{}'",
+                pack.id
+            );
+            assert!(GuideRegistry::is_bundled_id(&pack.id));
+            assert!(
+                seen_ids.insert(pack.id.clone()),
+                "Duplicate bundled guide id '{}'",
+                pack.id
+            );
+            assert!(
+                !pack.tree.passives.is_empty(),
+                "Bundled guide '{expected_id}' must define tree.passives"
+            );
+
+            for p in &pack.tree.passives {
+                if let Some(nid) = p.node_id {
+                    let key = nid.to_string();
+                    assert!(
+                        node_names.contains_key(&key),
+                        "Bundled guide '{expected_id}' contains unknown passive nodeId {nid}"
+                    );
+                    if expected_id == BUNDLED_LICH_GUIDE_ID {
+                        assert_ne!(
+                            nid, 52191,
+                            "Lich guide must NOT allocate node 52191 (Event Horizon)"
+                        );
+                    }
+                }
+            }
+
+            if !pack.pob_share_code.trim().is_empty() {
+                let bundle =
+                    crate::pob::extract_target_bundle_from_share_code_sync(&pack.pob_share_code);
+                assert_eq!(
+                    bundle["ok"], true,
+                    "Bundled guide '{expected_id}' pobShareCode failed PoB2 decode"
+                );
+                assert_eq!(
+                    bundle["treeVersion"].as_str(),
+                    Some("1_0"),
+                    "Bundled guide '{expected_id}' pobShareCode must target treeVersion 1_0"
+                );
+                let nodes = bundle["nodes"]
+                    .as_array()
+                    .unwrap_or_else(|| panic!("Missing nodes array for '{expected_id}'"));
+                assert!(
+                    !nodes.is_empty(),
+                    "Bundled guide '{expected_id}' pobShareCode must have non-empty nodes"
+                );
+                for n in nodes {
+                    let nk = n.as_str().unwrap_or("");
+                    assert!(
+                        node_names.contains_key(nk),
+                        "Bundled guide '{expected_id}' pobShareCode has unknown node '{nk}'"
+                    );
+                    if expected_id == BUNDLED_LICH_GUIDE_ID {
+                        assert_ne!(
+                            nk, "52191",
+                            "Lich pobShareCode must NOT contain node 52191 (Event Horizon)"
+                        );
+                    }
+                }
+                let skills = bundle["skills"]
+                    .as_array()
+                    .unwrap_or_else(|| panic!("Missing skills array for '{expected_id}'"));
+                assert!(
+                    !skills.is_empty(),
+                    "Bundled guide '{expected_id}' pobShareCode must have non-empty skills"
+                );
+            } else {
+                // Only legacy v2.2 ARC guide intentionally omits pobShareCode
+                assert_eq!(
+                    expected_id, BUNDLED_ARC_GUIDE_ID,
+                    "Only legacy v2.2 ARC guide may omit pobShareCode; '{expected_id}' must include one"
+                );
+            }
+        }
     }
 }

@@ -273,6 +273,7 @@ fn pass4_trade2_catalog_mod_matcher_and_overcap_zero_weight_validation() {
                 mode: "survival".to_string(),
                 item_category: None,
                 max_mods: Some(60),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -354,6 +355,7 @@ fn pass4_trade2_catalog_mod_matcher_and_overcap_zero_weight_validation() {
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(25),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -510,6 +512,10 @@ fn v708_more_spell_damage_slot_disambiguation_and_dead_mod_guard() {
         equipped_over_blank_dps_pct: 25.0,
         equipped_over_blank_ehp_pct: 0.0,
         equipped_over_blank_max_hit_pct: 0.0,
+        slot_free_str: None,
+        slot_free_dex: None,
+        slot_free_int: None,
+        recommended_jewel_base: None,
         weights: vec![
             mk_w("explicit.stat_2974417149", "#% increased Spell Damage", 45.0),
             mk_w("explicit.stat_2886964002", "#% more Spell Damage", 40.0),
@@ -520,6 +526,7 @@ fn v708_more_spell_damage_slot_disambiguation_and_dead_mod_guard() {
         calc_ms: 10,
         cached: false,
         error: None,
+        ..Default::default()
     };
     let opts = Trade2QueryOptions::default();
     let pub_q = build_public_market_upgrade_query(&dirty_wand_weights, "Conquerors of Wraeclast", &opts);
@@ -592,6 +599,7 @@ fn v708_live_pob2_caster_wand_staff_focus_ring_1_0_weights() {
                 mode: "dps".into(),
                 item_category: None,
                 max_mods: Some(36),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -623,6 +631,7 @@ fn v708_live_pob2_caster_wand_staff_focus_ring_1_0_weights() {
                 mode: "dps".into(),
                 item_category: Some("Staff".into()),
                 max_mods: Some(36),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -654,6 +663,7 @@ fn v708_live_pob2_caster_wand_staff_focus_ring_1_0_weights() {
                 mode: "dps".into(),
                 item_category: None,
                 max_mods: Some(36),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -691,6 +701,7 @@ fn v708_live_pob2_caster_wand_staff_focus_ring_1_0_weights() {
                 mode: "dps".into(),
                 item_category: None,
                 max_mods: Some(36),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         )
@@ -1128,6 +1139,10 @@ fn v740_shopper_unique_name_and_sceptre_spirit_filters() {
         equipped_over_blank_dps_pct: 0.0,
         equipped_over_blank_ehp_pct: 0.0,
         equipped_over_blank_max_hit_pct: 0.0,
+        slot_free_str: None,
+        slot_free_dex: None,
+        slot_free_int: None,
+        recommended_jewel_base: None,
         weights: vec![PobStatWeight {
             stat_id: "explicit.stat_3299347043".into(),
             text: "# to maximum Life".into(),
@@ -1141,6 +1156,7 @@ fn v740_shopper_unique_name_and_sceptre_spirit_filters() {
         calc_ms: 5,
         cached: false,
         error: None,
+        ..Default::default()
     };
     let q_ing = build_shopper_trade2_query(
         "accessory.belt",
@@ -1853,4 +1869,757 @@ fn v860_shield_subtypes_and_quarterstaff_categories_local_block_and_shopper() {
     assert_eq!(p_crest.slot, "Weapon 2");
     assert_eq!(p_crest.item_category.as_deref(), Some("Crest Shield"));
     assert_eq!(p_crest.trade_api_category.as_deref(), Some("armour.shield"));
+}
+
+fn make_test_sheet(class_name: &str, level: u32, metrics: PobOutputMetrics) -> PobCharacterSheet {
+    PobCharacterSheet {
+        class_name: class_name.to_string(),
+        ascendancy_name: String::new(),
+        level,
+        tree_version: "0_4".to_string(),
+        allocated_passives: 70,
+        allocated_ascendancy: 6,
+        clear_skill_name: "Rapid Shot".to_string(),
+        boss_skill_name: None,
+        boss_dps: None,
+        boss_dps_single_frag: None,
+        boss_pulse_dps: None,
+        boss_proj_count: None,
+        boss_dps_merged: None,
+        metrics,
+        equipped_slots: std::collections::BTreeMap::new(),
+        active_slots: vec![
+            "Weapon 1".into(),
+            "Weapon 2".into(),
+            "Helmet".into(),
+            "Body Armour".into(),
+            "Gloves".into(),
+            "Boots".into(),
+            "Amulet".into(),
+            "Ring 1".into(),
+            "Ring 2".into(),
+            "Belt".into(),
+        ],
+        weapon_2_locked: false,
+        skills: Vec::new(),
+        config: PobCombatConfig::default(),
+        sync_ms: 0,
+    }
+}
+
+#[test]
+fn v870_diagnose_build_issues_covers_resists_ci_attrs_spirit_regen_mana_and_boots_ms() {
+    use std::collections::BTreeMap;
+
+    // 1. Lee's Lich / endgame profile: 29% Fire Res, -19 Spirit, Int 41/38 tight,
+    //    Berserk -18.5/s net life regen, Mana drain -14/s, 0% MS Boots!
+    let mut m = PobOutputMetrics::default();
+    m.fire_res = 29;
+    m.fire_res_max = 75;
+    m.cold_res = 75;
+    m.cold_res_max = 75;
+    m.light_res = 75;
+    m.light_res_max = 75;
+    m.chaos_res = -10;
+    m.str = 140;
+    m.req_str = 100;
+    m.dex = 120;
+    m.req_dex = 90;
+    m.intel = 41;
+    m.req_int = 38;
+    m.spirit = 100;
+    m.spirit_reserved_strict = 119;
+    m.spirit_unreserved_strict = -19;
+    m.life_regen_net = -18.5;
+    m.life_degen = 25.0;
+    m.mana = 450;
+    m.mana_cost_per_sec = 26.0;
+    m.boss_mana_recovery = 12.0;
+    m.mana_sustain_net = -14.0;
+    m.life = 1900;
+    m.energy_shield = 150;
+    m.worst_max_hit = 3800;
+    m.hit_chance = 91.5;
+    m.item_attr_req_mult = 1.0;
+    m.weapon_attr_req_mult = 1.0;
+
+    let mut sheet = make_test_sheet("Witch", 75, m);
+    sheet.equipped_slots.insert(
+        "Boots".into(),
+        PobEquippedSlotSummary {
+            name: "Slow Boots".into(),
+            base_name: "Embossed Boots".into(),
+            rarity: "RARE".into(),
+            item_level: 72,
+            item_type: "Boots".into(),
+            ..Default::default()
+        },
+    );
+    let mut gear_raw = BTreeMap::new();
+    gear_raw.insert(
+        "Boots".to_string(),
+        "Rarity: Rare\nSlow Boots\nEmbossed Boots\n--------\n+65 to maximum Life\n+25% to Cold Resistance".to_string(),
+    );
+
+    let diag = diagnose_build_issues_with_gear(&sheet, Some(&gear_raw));
+    assert!(diag.ok);
+    assert!(diag.health_score < 50.0);
+
+    let fire = diag.issues.iter().find(|i| i.id == "res_fire").expect("Fire Res deficit");
+    assert_eq!(fire.severity, "critical");
+    assert_eq!(fire.deficit_val, 46.0);
+    assert_eq!(fire.suggested_mods[0].stat_id, "explicit.stat_3372524247");
+    assert_eq!(fire.suggested_mods[0].min, Some(35.0));
+
+    let chaos = diag.issues.iter().find(|i| i.id == "res_chaos").expect("Chaos Res issue");
+    assert_eq!(chaos.severity, "high");
+    assert_eq!(chaos.suggested_mods[0].stat_id, "explicit.stat_2923486259");
+
+    let int_tight = diag.issues.iter().find(|i| i.id == "attr_tight_int").expect("Tight Int 41/38");
+    assert_eq!(int_tight.severity, "high");
+    assert_eq!(int_tight.kind, "attr_tight");
+
+    let spirit = diag.issues.iter().find(|i| i.id == "spirit_deficit").expect("Spirit -19 deficit");
+    assert_eq!(spirit.severity, "critical");
+    assert_eq!(spirit.suggested_min_spirit, Some(34.0));
+    assert!(spirit.recommended_slots.contains(&"Amulet".to_string()));
+    assert!(spirit.recommended_slots.contains(&"Body Armour".to_string()));
+    assert!(spirit.recommended_slots.contains(&"Weapon 2".to_string()));
+
+    let regen = diag.issues.iter().find(|i| i.id == "life_regen_negative").expect("Negative net life regen");
+    assert_eq!(regen.severity, "critical");
+
+    let mana = diag.issues.iter().find(|i| i.id == "mana_sustain").expect("Mana sustain drain");
+    assert_eq!(mana.severity, "high");
+
+    let boots = diag.issues.iter().find(|i| i.id == "boots_ms").expect("0% MS Boots");
+    assert_eq!(boots.severity, "critical");
+    assert_eq!(boots.suggested_mods[0].stat_id, "explicit.stat_2250533757");
+    assert_eq!(boots.suggested_mods[0].min, Some(30.0));
+
+    assert!(diag.issues.iter().any(|i| i.id == "hit_chance" && i.severity == "high"));
+    assert!(diag.issues.iter().any(|i| i.id == "ehp_pool" && i.severity == "high"));
+
+    // Verify sorting: all criticals precede highs precede mediums
+    let ranks: Vec<u8> = diag
+        .issues
+        .iter()
+        .map(|i| match i.severity.as_str() {
+            "critical" => 3,
+            "high" => 2,
+            _ => 1,
+        })
+        .collect();
+    for w in ranks.windows(2) {
+        assert!(w[0] >= w[1], "Issues must be sorted critical > high > medium: {:?}", ranks);
+    }
+
+    // 2. Chaos Inoculation skips Chaos Res, and Blood Magic (mana == 0) skips Mana Sustain!
+    let mut ci_m = PobOutputMetrics::default();
+    ci_m.is_chaos_inoculation = true;
+    ci_m.fire_res = 75;
+    ci_m.fire_res_max = 75;
+    ci_m.cold_res = 75;
+    ci_m.cold_res_max = 75;
+    ci_m.light_res = 75;
+    ci_m.light_res_max = 75;
+    ci_m.chaos_res = 100;
+    ci_m.life = 1;
+    ci_m.energy_shield = 6000;
+    ci_m.worst_max_hit = 12000;
+    ci_m.mana = 0;
+    ci_m.mana_cost_per_sec = 20.0;
+    ci_m.mana_sustain_net = -20.0;
+    ci_m.hit_chance = 100.0;
+    let ci_sheet = make_test_sheet("Sorceress", 85, ci_m);
+    let ci_diag = diagnose_build_issues(&ci_sheet);
+    assert!(!ci_diag.issues.iter().any(|i| i.id == "res_chaos"), "CI must skip Chaos Res");
+    assert!(!ci_diag.issues.iter().any(|i| i.id == "mana_sustain"), "Blood Magic / 0 mana must skip Mana Sustain");
+    assert_eq!(ci_diag.health_score, 100.0);
+}
+
+#[test]
+fn v870_compute_safe_slot_attr_ceilings_honors_int_cap_ignore_melee_and_jewellery() {
+    let mut m = PobOutputMetrics::default();
+    m.str = 180;
+    m.dex = 95;
+    m.intel = 41;
+    m.item_attr_req_mult = 1.0;
+    m.weapon_attr_req_mult = 1.0;
+
+    let mut duelist = make_test_sheet("Duelist", 78, m.clone());
+    duelist.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Blade".into(),
+            base_name: "Shortsword".into(),
+            rarity: "RARE".into(),
+            item_level: 78,
+            item_type: "One Hand Sword".into(),
+            ..Default::default()
+        },
+    );
+
+    // 1. Int 41 Duelist on Helmet -> int_max = 41
+    let helm_c = compute_safe_slot_attr_ceilings(&duelist, "Helmet", None, None, None, Some(78));
+    assert_eq!(helm_c.lvl_max, Some(78));
+    assert_eq!(helm_c.str_max, Some(180));
+    assert_eq!(helm_c.dex_max, Some(95));
+    assert_eq!(helm_c.int_max, Some(41));
+
+    // Lua slot_free override takes precedence when provided
+    let helm_free = compute_safe_slot_attr_ceilings(&duelist, "Helmet", Some(160.0), Some(80.0), Some(32.0), Some(78));
+    assert_eq!(helm_free.str_max, Some(160));
+    assert_eq!(helm_free.dex_max, Some(80));
+    assert_eq!(helm_free.int_max, Some(32));
+
+    // 2. ignore_attr_req omits attr ceilings completely
+    let mut ign_sheet = duelist.clone();
+    ign_sheet.metrics.ignore_attr_req = true;
+    let ign_c = compute_safe_slot_attr_ceilings(&ign_sheet, "Body Armour", None, None, None, Some(78));
+    assert_eq!(ign_c.str_max, None);
+    assert_eq!(ign_c.dex_max, None);
+    assert_eq!(ign_c.int_max, None);
+    assert_eq!(ign_c.lvl_max, Some(78));
+
+    // 3. str_satisfies_melee uses Str ceiling (180) for melee weapon Dex & Int!
+    let mut melee_sheet = duelist.clone();
+    melee_sheet.metrics.str_satisfies_melee = true;
+    let wep_c = compute_safe_slot_attr_ceilings(&melee_sheet, "Weapon 1", None, None, None, Some(78));
+    assert_eq!(wep_c.str_max, Some(180));
+    assert_eq!(wep_c.dex_max, Some(180));
+    assert_eq!(wep_c.int_max, Some(180));
+
+    // 4. Giant's Blood 3.0x weapon_attr_req_mult divides Weapon 1 Str ceiling by 3 (180 / 3 = 60)!
+    let mut gb_sheet = duelist.clone();
+    gb_sheet.metrics.weapon_attr_req_mult = 3.0;
+    let gb_c = compute_safe_slot_attr_ceilings(&gb_sheet, "Weapon 1", None, None, None, Some(78));
+    assert_eq!(gb_c.str_max, Some(60));
+    assert_eq!(gb_c.dex_max, Some(31));
+
+    // 5. Rings / Amulets / Belts / Jewels / Flasks / Charms NEVER emit str/dex/int ceilings!
+    for no_attr_slot in ["Ring 1", "Ring 2", "Amulet", "Belt", "Jewel 1", "Flask 1", "Charm 1"] {
+        let c = compute_safe_slot_attr_ceilings(&duelist, no_attr_slot, None, None, None, Some(78));
+        assert_eq!(c.str_max, None, "{no_attr_slot} must omit str_max");
+        assert_eq!(c.dex_max, None, "{no_attr_slot} must omit dex_max");
+        assert_eq!(c.int_max, None, "{no_attr_slot} must omit int_max");
+        assert_eq!(c.lvl_max, Some(78));
+    }
+}
+
+#[test]
+fn v870_direct_single_item_trade_url_gzip_base64url_roundtrip_rare_and_unique() {
+    let catalog = Trade2StatCatalog::global();
+    assert!(catalog.total_entries >= 9000);
+
+    // 1. Rare Boots: omits `name`, includes `account.input`, exact price/currency, `type_filters.ilvl`,
+    //    `misc_filters.corrupted`, `equipment_filters.rune_sockets`, and <= 2 explicit tiebreakers!
+    let rare_boots = crate::pob_engine::trade2_live::Trade2UpgradeCandidate {
+        id: "rare_1".into(),
+        item_raw: "Rarity: Rare\nWind Stride\nEmbossed Boots\nEvasion: 145\nItem Level: 79\nSockets: S\nImplicits: 0\n{enchant}{rune}+12% to Fire Resistance\n30% increased Movement Speed\n+74 to maximum Life\n+38% to Fire Resistance\n+22% to Cold Resistance".into(),
+        item_name: "Wind Stride Embossed Boots".into(),
+        raw_name: "Wind Stride".into(),
+        base_type: "Embossed Boots".into(),
+        rarity: "Rare".into(),
+        price: 15.0,
+        currency: "exalted".into(),
+        display: "15 ex".into(),
+        exalted_equiv: Some(15.0),
+        account_name: "ExileSeller#4201".into(),
+        instant_buyout: true,
+        corrupted: false,
+        ilvl: 79,
+        req_level: 65,
+        sockets: 1,
+        ..Default::default()
+    };
+
+    let url = build_direct_single_item_trade_url(&rare_boots, "Conquerors of Wraeclast", &catalog);
+    assert!(
+        url.starts_with("https://www.pathofexile.com/trade2/search/poe2/Conquerors%20of%20Wraeclast/H4sI"),
+        "Direct link must use native Gzip+Base64URL H4sI format: {url}"
+    );
+    let token = url.rsplit('/').next().unwrap();
+    let decoded = decode_direct_trade_url_token(token).expect("H4sI token must decode cleanly to JSON");
+
+    assert_eq!(decoded["status"]["option"], json!("securable"));
+    assert_eq!(decoded["type"], json!("Embossed Boots"));
+    assert!(decoded.get("name").is_none(), "Rare item must NOT emit `name`!");
+    assert_eq!(
+        decoded["filters"]["trade_filters"]["filters"]["account"]["input"],
+        json!("ExileSeller#4201")
+    );
+    assert!(
+        decoded["filters"]["trade_filters"]["filters"]["account"]
+            .get("option")
+            .is_none(),
+        "Seller account MUST use `input`, NEVER `option`!"
+    );
+    assert_eq!(
+        decoded["filters"]["trade_filters"]["filters"]["price"],
+        json!({ "option": "exalted", "min": 15, "max": 15 })
+    );
+    assert_eq!(
+        decoded["filters"]["type_filters"]["filters"]["ilvl"],
+        json!({ "min": 79, "max": 79 })
+    );
+    assert_eq!(
+        decoded["filters"]["misc_filters"]["filters"]["corrupted"]["option"],
+        json!("false")
+    );
+    assert_eq!(
+        decoded["filters"]["equipment_filters"]["filters"]["rune_sockets"],
+        json!({ "min": 1, "max": 1 })
+    );
+    let tb = decoded["stats"][0]["filters"].as_array().unwrap();
+    assert_eq!(tb.len(), 2, "Must pick top 2 explicit tiebreakers: {tb:?}");
+    assert_eq!(tb[0]["id"], json!("explicit.stat_2250533757"));
+    assert_eq!(tb[0]["value"], json!({ "min": 30, "max": 30 }));
+    assert_eq!(tb[1]["id"], json!("explicit.stat_3299347043"));
+    assert_eq!(tb[1]["value"], json!({ "min": 74, "max": 74 }));
+
+    // 2. Unique Belt: MUST include `name` = raw_name ("Ingenuity") + `type` = "Utility Belt" + corrupted true!
+    let unique_belt = crate::pob_engine::trade2_live::Trade2UpgradeCandidate {
+        id: "uniq_1".into(),
+        item_raw: "Rarity: Unique\nIngenuity\nUtility Belt\nItem Level: 82\nImplicits: 0\n+25% to Fire Resistance\nCorrupted".into(),
+        item_name: "Ingenuity Utility Belt".into(),
+        raw_name: "Ingenuity".into(),
+        base_type: "Utility Belt".into(),
+        rarity: "Unique".into(),
+        price: 5.0,
+        currency: "divine".into(),
+        display: "5 div".into(),
+        exalted_equiv: Some(1500.0),
+        account_name: "BossFarmer#77".into(),
+        instant_buyout: false,
+        corrupted: true,
+        ilvl: 82,
+        req_level: 60,
+        sockets: 0,
+        ..Default::default()
+    };
+    let u_url = build_direct_single_item_trade_url(&unique_belt, "Standard", &catalog);
+    let u_decoded = decode_direct_trade_url_token(u_url.rsplit('/').next().unwrap()).unwrap();
+    assert_eq!(u_decoded["status"]["option"], json!("any"));
+    assert_eq!(u_decoded["name"], json!("Ingenuity"));
+    assert_eq!(u_decoded["type"], json!("Utility Belt"));
+    assert_eq!(u_decoded["filters"]["misc_filters"]["filters"]["corrupted"]["option"], json!("true"));
+    assert!(
+        u_decoded["filters"].get("equipment_filters").is_none(),
+        "0 sockets must omit rune_sockets filter"
+    );
+}
+
+#[test]
+fn v870_dead_weapon_flat_crit_query_sorts_native_divine_floors_jewel_base_and_relaxation() {
+    use crate::pob_engine::trade2_live::{
+        resolve_search_val_after_retry, try_relax_zero_result_query,
+    };
+
+    // 1. Dead 1.0 explicit weapon flat crit `explicit.stat_518292764` rejected on all weapons,
+    //    while `explicit.stat_2375316951` and `rune.stat_518292764` pass!
+    for wcat in [
+        "weapon.crossbow",
+        "weapon.bow",
+        "weapon.onesword",
+        "weapon.twomace",
+        "weapon.wand",
+        "weapon.warstaff",
+    ] {
+        assert!(
+            is_invalid_1_0_explicit_mod_for_category(wcat, "explicit.stat_518292764"),
+            "Dead explicit.stat_518292764 must be blocked for {wcat}"
+        );
+        assert!(
+            !is_invalid_1_0_explicit_mod_for_category(wcat, "explicit.stat_2375316951"),
+            "Valid weapon increased crit explicit.stat_2375316951 must pass for {wcat}"
+        );
+        assert!(
+            !is_invalid_1_0_explicit_mod_for_category(wcat, "rune.stat_518292764"),
+            "Valid rune.stat_518292764 must NEVER be blocked for {wcat}"
+        );
+    }
+
+    // 2. Bug 1: Budgeted non-attack slots NEVER sort `price: desc` + emit req_filters.{lvl,str,dex,int}!
+    let boots_w = PobSlotWeightsResult {
+        slot_name: "Boots".into(),
+        item_category: "Boots".into(),
+        trade_api_category: "armour.boots".into(),
+        mode: "auto_fix".into(),
+        tested_mods: 3,
+        equipped_name: "Slow Boots".into(),
+        blank_delta_dps_pct: 0.0,
+        blank_delta_ehp_pct: 0.0,
+        equipped_over_blank_dps_pct: 0.0,
+        equipped_over_blank_ehp_pct: 0.0,
+        equipped_over_blank_max_hit_pct: 0.0,
+        slot_free_str: Some(120.0),
+        slot_free_dex: Some(95.0),
+        slot_free_int: Some(41.0),
+        recommended_jewel_base: None,
+        weights: vec![
+            PobStatWeight {
+                stat_id: "explicit.stat_2250533757".into(),
+                text: "#% increased Movement Speed".into(),
+                test_val: 30.0,
+                total_gain_pct: 25.0,
+                weight_per_point: 0.83,
+                dps_pct: 0.0,
+                ehp_pct: 25.0,
+                worst_max_hit_pct: 0.0,
+            },
+            PobStatWeight {
+                stat_id: "explicit.stat_3372524247".into(),
+                text: "#% to Fire Resistance".into(),
+                test_val: 35.0,
+                total_gain_pct: 22.0,
+                weight_per_point: 0.62,
+                dps_pct: 0.0,
+                ehp_pct: 22.0,
+                worst_max_hit_pct: 22.0,
+            },
+            PobStatWeight {
+                stat_id: "explicit.stat_3299347043".into(),
+                text: "# to maximum Life".into(),
+                test_val: 80.0,
+                total_gain_pct: 12.0,
+                weight_per_point: 0.15,
+                dps_pct: 0.0,
+                ehp_pct: 12.0,
+                worst_max_hit_pct: 12.0,
+            },
+        ],
+        calc_ms: 5,
+        cached: false,
+        error: None,
+        ..Default::default()
+    };
+    let q_boots = build_public_market_upgrade_query(
+        &boots_w,
+        "Conquerors of Wraeclast",
+        &Trade2QueryOptions {
+            max_level: Some(75),
+            req_str_max: Some(120),
+            req_dex_max: Some(95),
+            req_int_max: Some(41),
+            max_price: Some(2),
+            max_price_currency: Some("divine".into()),
+            non_unique_only: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(
+        q_boots.query_json["sort"],
+        json!({ "price": "asc" }),
+        "Bug 1: Budgeted non-attack slot MUST sort price: asc (NEVER price: desc!)"
+    );
+    assert_eq!(
+        q_boots.query_json["query"]["filters"]["trade_filters"]["filters"]["price"],
+        json!({ "option": "divine", "max": 2 }),
+        "Bug 6: Native divine currency filter must be passed directly to GGG"
+    );
+    assert_eq!(
+        q_boots.query_json["query"]["filters"]["req_filters"]["filters"],
+        json!({ "lvl": { "max": 75 }, "str": { "max": 120 }, "dex": { "max": 95 }, "int": { "max": 41 } })
+    );
+    // Smart floor injected on Boots MS in count group when budget >= 1 div
+    let boots_filters = q_boots.query_json["query"]["stats"][0]["filters"].as_array().unwrap();
+    assert_eq!(boots_filters[0]["value"]["min"], json!(25.0));
+
+    // 3. Bug 2: Shopper un-numbered wantedMods with budget >= 20 Ex get smart floors (MS >= 25, Life >= 50, Res >= 20, Spirit >= 30)!
+    let unnumbered_mods = vec![
+        ShopperWantedMod {
+            stat_id: "explicit.stat_2250533757".into(),
+            label: "Move Speed".into(),
+            min: None,
+            max: None,
+            raw_term: "move speed".into(),
+        },
+        ShopperWantedMod {
+            stat_id: "explicit.stat_3299347043".into(),
+            label: "+Max Life".into(),
+            min: None,
+            max: None,
+            raw_term: "life".into(),
+        },
+        ShopperWantedMod {
+            stat_id: "explicit.stat_3372524247".into(),
+            label: "Fire Res".into(),
+            min: None,
+            max: None,
+            raw_term: "fire res".into(),
+        },
+    ];
+    let q_shop = build_shopper_trade2_query(
+        "armour.boots",
+        &unnumbered_mods,
+        None,
+        "Conquerors of Wraeclast",
+        &Trade2QueryOptions {
+            max_level: Some(75),
+            max_price: Some(50),
+            max_price_currency: Some("exalted".into()),
+            non_unique_only: true,
+            ..Default::default()
+        },
+    );
+    let sf = q_shop.query_json["query"]["stats"][0]["filters"].as_array().unwrap();
+    assert_eq!(sf[0]["value"]["min"], json!(25.0));
+    assert_eq!(sf[1]["value"]["min"], json!(50.0));
+    assert_eq!(sf[2]["value"]["min"], json!(20.0));
+
+    // 4. Jewel base support (`Ruby` -> `type: "Ruby"`, `category: "jewel"`)
+    let q_jewel = build_shopper_trade2_query(
+        "jewel",
+        &[ShopperWantedMod {
+            stat_id: "explicit.stat_3299347043".into(),
+            label: "+Max Life".into(),
+            min: None,
+            max: None,
+            raw_term: "life".into(),
+        }],
+        None,
+        "Conquerors of Wraeclast",
+        &Trade2QueryOptions {
+            jewel_base: Some("Ruby".into()),
+            non_unique_only: true,
+            ..Default::default()
+        },
+    );
+    assert_eq!(q_jewel.query_json["query"]["type"], json!("Ruby"));
+    assert_eq!(
+        q_jewel.query_json["query"]["filters"]["type_filters"]["filters"]["category"]["option"],
+        json!("jewel")
+    );
+
+    // 5. Bug 5: 1-2 un-numbered `and` filters relax to `count min: 1` on total == 0!
+    let mut q_two_and = json!({
+        "query": {
+            "status": { "option": "securable" },
+            "stats": [{
+                "type": "and",
+                "filters": [
+                    { "id": "explicit.stat_3372524247" },
+                    { "id": "explicit.stat_4220027924" }
+                ]
+            }]
+        },
+        "sort": { "price": "asc" }
+    });
+    let note = try_relax_zero_result_query(&mut q_two_and).expect("2 un-numbered AND filters must relax");
+    assert!(!note.is_empty());
+    assert_eq!(q_two_and["query"]["stats"][0]["type"], json!("count"));
+    assert_eq!(q_two_and["query"]["stats"][0]["value"]["min"], json!(1));
+
+    // 6. Bug 4: Preserve attempt-0 `total: 0` when attempt-1 breaks on cooldown!
+    let attempt0_zero = json!({ "id": "abc123", "total": 0, "result": [] });
+    let (resolved, res_note) = resolve_search_val_after_retry(
+        None,
+        Some(attempt0_zero.clone()),
+        Some("should clear".into()),
+    )
+    .expect("Bug 4: valid attempt-0 total: 0 must NOT be lost on cooldown break");
+    assert_eq!(resolved["total"], json!(0));
+    assert_eq!(resolved["id"], json!("abc123"));
+    assert!(res_note.is_none());
+}
+
+#[test]
+fn v870_synergy_diagnosis_focus_spirit_leech_anoint_and_slot_ranking() {
+    use std::collections::BTreeMap;
+
+    // 1. Lich Wand+Focus: -19 Spirit (Focus MUST NOT be in recommended_slots!),
+    //    59% Fire Res where Boots already has 40% Fire Res + Gloves is Unique -> Ring 1 ranks #1!,
+    //    and unanointed rare Amulet triggers `amulet_no_anoint`!
+    let mut m = PobOutputMetrics::default();
+    m.fire_res = 59;
+    m.fire_res_max = 75;
+    m.cold_res = 75;
+    m.cold_res_max = 75;
+    m.light_res = 75;
+    m.light_res_max = 75;
+    m.chaos_res = 48; // within 2% of 50% -> must NOT emit noisy res_chaos!
+    m.life = 1600;
+    m.energy_shield = 7200;
+    m.worst_max_hit = 7100;
+    m.worst_max_hit_type = "Chaos".into();
+    m.spirit = 151;
+    m.spirit_reserved_strict = 170;
+    m.spirit_unreserved_strict = -19;
+
+    let mut sheet = make_test_sheet("Witch", 86, m);
+    sheet.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Pain Needle".into(),
+            rarity: "RARE".into(),
+            item_type: "Wand".into(),
+            ..Default::default()
+        },
+    );
+    sheet.equipped_slots.insert(
+        "Weapon 2".into(),
+        PobEquippedSlotSummary {
+            name: "Brood Star".into(),
+            rarity: "RARE".into(),
+            item_type: "Focus".into(),
+            ..Default::default()
+        },
+    );
+    sheet.equipped_slots.insert(
+        "Gloves".into(),
+        PobEquippedSlotSummary {
+            name: "Doedre's Tenure".into(),
+            rarity: "UNIQUE".into(),
+            item_type: "Gloves".into(),
+            ..Default::default()
+        },
+    );
+    sheet.equipped_slots.insert(
+        "Boots".into(),
+        PobEquippedSlotSummary {
+            name: "Fast Boots".into(),
+            rarity: "RARE".into(),
+            item_type: "Boots".into(),
+            ..Default::default()
+        },
+    );
+    sheet.equipped_slots.insert(
+        "Ring 1".into(),
+        PobEquippedSlotSummary {
+            name: "Plain Ring".into(),
+            rarity: "RARE".into(),
+            item_type: "Ring".into(),
+            ..Default::default()
+        },
+    );
+    for (sl, nm, ty) in [
+        ("Ring 2", "Fire Ring", "Ring"),
+        ("Belt", "Fire Belt", "Belt"),
+        ("Helmet", "Fire Helm", "Helmet"),
+        ("Body Armour", "Plain Robe", "Body Armour"),
+        ("Amulet", "Fate Idol", "Amulet"),
+    ] {
+        sheet.equipped_slots.insert(
+            sl.into(),
+            PobEquippedSlotSummary {
+                name: nm.into(),
+                rarity: "RARE".into(),
+                item_type: ty.into(),
+                ..Default::default()
+            },
+        );
+    }
+    let mut raw = BTreeMap::new();
+    raw.insert(
+        "Boots".into(),
+        "Rarity: Rare\nFast Boots\nSandals\n--------\n30% increased Movement Speed\n+40% to Fire Resistance".into(),
+    );
+    raw.insert(
+        "Ring 1".into(),
+        "Rarity: Rare\nPlain Ring\nPearl Ring\n--------\n+55 to maximum Life\n12% increased Cast Speed".into(),
+    );
+    raw.insert(
+        "Ring 2".into(),
+        "Rarity: Rare\nFire Ring\nRuby Ring\n--------\n+30% to Fire Resistance".into(),
+    );
+    raw.insert(
+        "Belt".into(),
+        "Rarity: Rare\nFire Belt\nPlate Belt\n--------\n+25% to Fire Resistance".into(),
+    );
+    raw.insert(
+        "Helmet".into(),
+        "Rarity: Rare\nFire Helm\nTiara\n--------\n+25% to Fire Resistance".into(),
+    );
+    raw.insert(
+        "Body Armour".into(),
+        "Rarity: Rare\nPlain Robe\nVile Robe\n--------\n+300 to maximum Energy Shield".into(),
+    );
+    raw.insert(
+        "Amulet".into(),
+        "Rarity: Rare\nFate Idol\nBloodstone Amulet\n--------\n+3 to Level of all Spell Skills\n+35 to Spirit".into(),
+    );
+
+    let diag = diagnose_build_issues_with_gear(&sheet, Some(&raw));
+    let sp = diag.issues.iter().find(|i| i.id == "spirit_deficit").expect("spirit deficit");
+    assert!(
+        !sp.recommended_slots.contains(&"Weapon 2".to_string()),
+        "Focus offhand cannot roll +Spirit and must NOT be recommended: {:?}",
+        sp.recommended_slots
+    );
+    assert_eq!(sp.recommended_slots[0], "Body Armour", "Body Armour has 0 Spirit vs Amulet's +35 Spirit");
+    assert_eq!(parse_slot_stat_contribution(&raw["Amulet"], "explicit.stat_3981240776"), 35.0);
+    assert_eq!(parse_slot_stat_contribution(&raw["Boots"], "explicit.stat_3372524247"), 40.0);
+
+    let fire = diag.issues.iter().find(|i| i.id == "res_fire").expect("fire res deficit");
+    assert_eq!(fire.recommended_slots[0], "Ring 1", "Rare Ring 1 (0% Fire) must beat 40% Fire Boots and Unique Gloves");
+    assert_eq!(fire.recommended_slots.last().map(String::as_str), Some("Gloves"), "Unique Gloves must rank last");
+    assert!(!diag.issues.iter().any(|i| i.id == "res_chaos"), "48%/50% Chaos Res must NOT trigger pedantic noise");
+    assert!(diag.issues.iter().any(|i| i.id == "amulet_no_anoint" && i.kind == "anoint"), "Unanointed Lv 86 Amulet must be flagged");
+
+    // 2. Attack Leech Cyclone build: Blood Rage -29.3/s out-of-combat degen covered by 250/s Leech -> medium (not critical!),
+    //    and Attack Mana Drain suggests Mana Leech (explicit.stat_707457662) rather than caster Mana Regen!
+    let mut cm = PobOutputMetrics::default();
+    cm.fire_res = 75;
+    cm.fire_res_max = 75;
+    cm.cold_res = 75;
+    cm.cold_res_max = 75;
+    cm.light_res = 75;
+    cm.light_res_max = 75;
+    cm.chaos_res = 49;
+    cm.life = 2100;
+    cm.worst_max_hit = 2561;
+    cm.worst_max_hit_type = "Physical".into();
+    cm.life_regen_net = -29.3;
+    cm.life_leech_rate = 250.0;
+    cm.mana = 400;
+    cm.mana_cost_per_sec = 120.0;
+    cm.mana_sustain_net = -40.0;
+    cm.ele_dps_share = 0.2;
+    let mut cyc = make_test_sheet("Duelist", 95, cm);
+    cyc.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Behemoth Hunger".into(),
+            rarity: "RARE".into(),
+            item_type: "Two Hand Sword".into(),
+            ..Default::default()
+        },
+    );
+    let cyc_diag = diagnose_build_issues_with_gear(&cyc, None);
+    let cyc_regen = cyc_diag.issues.iter().find(|i| i.id == "life_regen_negative").expect("leech-covered degen");
+    assert_eq!(cyc_regen.severity, "medium", "Leech-covered Blood Rage degen must be medium, not critical");
+    let cyc_mana = cyc_diag.issues.iter().find(|i| i.id == "mana_sustain").expect("mana drain");
+    assert_eq!(cyc_mana.suggested_mods[0].stat_id, "explicit.stat_707457662", "Physical attack build must suggest Mana Leech");
+    let cyc_ehp = cyc_diag.issues.iter().find(|i| i.id == "ehp_pool").expect("low phys hit");
+    assert!(cyc_ehp.label.contains("Physical"), "EHP issue must name weakest hit channel: {}", cyc_ehp.label);
+
+    // 3. Pure-elemental attack build (e.g. Lightning Crossbow): Mana Drain suggests Mana on Kill (explicit.stat_1368271171)!
+    let mut xm = PobOutputMetrics::default();
+    xm.fire_res = 75;
+    xm.fire_res_max = 75;
+    xm.cold_res = 75;
+    xm.cold_res_max = 75;
+    xm.light_res = 75;
+    xm.light_res_max = 75;
+    xm.chaos_res = 75;
+    xm.life = 2800;
+    xm.worst_max_hit = 5000;
+    xm.mana = 500;
+    xm.mana_cost_per_sec = 220.0;
+    xm.mana_sustain_net = -180.0;
+    xm.ele_dps_share = 0.98;
+    let mut xbow = make_test_sheet("Mercenary", 95, xm);
+    xbow.equipped_slots.insert(
+        "Weapon 1".into(),
+        PobEquippedSlotSummary {
+            name: "Tempest Arc".into(),
+            rarity: "RARE".into(),
+            item_type: "Crossbow".into(),
+            ..Default::default()
+        },
+    );
+    let xbow_diag = diagnose_build_issues_with_gear(&xbow, None);
+    let xbow_mana = xbow_diag.issues.iter().find(|i| i.id == "mana_sustain").expect("xbow mana drain");
+    assert_eq!(xbow_mana.suggested_mods[0].stat_id, "explicit.stat_1368271171", "Pure-ele attack must suggest Mana on Kill");
 }

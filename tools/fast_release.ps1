@@ -89,10 +89,14 @@ foreach ($dst in @($d1, $d2)) {
       New-Item -ItemType Directory -Path $dstRuntime -Force | Out-Null
       if (Test-Path -LiteralPath $dstBundle) { Remove-Item -LiteralPath $dstBundle -Recurse -Force }
       Copy-Item -LiteralPath (Join-Path $repoRoot 'pob2-runtime\bundle') -Destination $dstBundle -Recurse
-      Copy-Item -LiteralPath (Join-Path $repoRoot 'pob2-runtime\craft_weights.json') -Destination (Join-Path $dstRuntime 'craft_weights.json') -Force
       foreach ($tf in (Get-ChildItem -Path (Join-Path $repoRoot 'pob2-runtime') -Filter 'trade2_*.json' -File)) {
         Copy-Item -LiteralPath $tf.FullName -Destination (Join-Path $dstRuntime $tf.Name) -Force
       }
+    }
+    $srcWeights = Join-Path $repoRoot 'pob2-runtime\craft_weights.json'
+    if (Test-Path -LiteralPath $srcWeights) {
+      New-Item -ItemType Directory -Path $dstRuntime -Force | Out-Null
+      Copy-Item -LiteralPath $srcWeights -Destination (Join-Path $dstRuntime 'craft_weights.json') -Force
     }
   }
 }

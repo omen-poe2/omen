@@ -256,6 +256,10 @@
       treeState.ascAdjByName = idx.ascAdjByName;
       treeState.mainGroups = idx.mainGroups;
       treeState.ascGroupsByName = idx.ascGroupsByName;
+      treeState.hasUnlockAscNodes = idx.mainNodes.some(n => Boolean(n && n.unlockAsc));
+      treeState.unlockFilterCacheKey = "";
+      treeState.filteredMainNodes = null;
+      treeState.filteredMainEdges = null;
 
       // Populate #treeAscSelect dropdown grouped by class
       const sel = document.getElementById("treeAscSelect");
@@ -287,15 +291,19 @@
       if (!omen.isLocalBridge || treeAtlasRefreshing) return;
       treeAtlasRefreshing = true;
       try {
+        const wasFullAtlas = Boolean(omen.liveTreeData && omen.liveTreeData.fullAtlas);
         const treeRes = await (await omen.apiFetch("/api/tree", { cache: "no-store" })).json();
         if (treeRes && treeRes.ok && Array.isArray(treeRes.nodes)) {
           const hadCam = treeState.initializedCamera;
           applyTreeAtlasData(treeRes);
+          syncWeaponSetsUi(true);
           treeState.atlasReloadGen = Number(omen.pobEngineStatus.reloadGen || 0);
-          if (!preserveCamera || !hadCam) {
+          if (!wasFullAtlas && treeRes.fullAtlas) {
+            fitBuildNodes(false);
+          } else if (!preserveCamera || !hadCam) {
             focusNextPassiveNode(false);
           }
-          updateTreeDirective();
+          updateTreeDirective(true);
           drawTree();
           ensureAnimLoop();
           omen.renderPobUpdaterCard();
@@ -335,13 +343,74 @@
         y: (sy - r.height / 2) / treeState.zoom + treeState.camY
       };
     }
+    function getActiveUnlockCtx() {
+      const hasChar = omen.hasLoadedCharacter();
+      const activeAscNames = [];
+      const pushAsc = (v) => {
+        if (v && typeof v === "string" && v.trim()) activeAscNames.push(v.trim());
+      };
+      if (omen.pobImportState && omen.pobImportState.ascendClassName) pushAsc(omen.pobImportState.ascendClassName);
+      if (hasChar && omen.pobSheet && omen.pobSheet.ascendancyName) pushAsc(omen.pobSheet.ascendancyName);
+      if (omen.hasCustomTargetBuild() && omen.targetBuildState && omen.targetBuildState.ascendClassName) pushAsc(omen.targetBuildState.ascendClassName);
+      if ((omen.hasActiveTreeGuide() || omen.isPobImportMatchingActiveGuide()) && typeof omen.getActiveGuideAscName === "function") {
+        pushAsc(omen.getActiveGuideAscName());
+      }
+      if (treeState.selectedAscName) pushAsc(treeState.selectedAscName);
+      const allocatedSet = getCurrentAllocatedKeySet();
+      const targetSet = omen.hasCustomTargetBuild()
+        ? omen.targetBuildState.nodes
+        : getGuideSpecOverrideSet();
+      return {
+        activeAscNames,
+        ascAliasToName: treeState.ascAliasToName,
+        allocatedSet,
+        targetSet
+      };
+    }
+
+    function ensureFilteredMainAtlas() {
+      if (!treeState.hasUnlockAscNodes) {
+        return { nodes: treeState.mainNodes, edges: treeState.mainEdges };
+      }
+      const uCtx = getActiveUnlockCtx();
+      // Fast cache key based on active ascendancies + whether any unlockNode is allocated
+      const allocHasOracleNode = Boolean(
+        (uCtx.allocatedSet && uCtx.allocatedSet.has("5571")) ||
+        (uCtx.targetSet && uCtx.targetSet.has("5571"))
+      );
+      const cacheKey = `${uCtx.activeAscNames.map(a => normalizeAscName(a).toLowerCase()).sort().join(",")}|${allocHasOracleNode ? 1 : 0}|${uCtx.allocatedSet ? uCtx.allocatedSet.size : 0}|${uCtx.targetSet ? uCtx.targetSet.size : 0}`;
+      if (treeState.unlockFilterCacheKey === cacheKey && treeState.filteredMainNodes && treeState.filteredMainEdges) {
+        return { nodes: treeState.filteredMainNodes, edges: treeState.filteredMainEdges };
+      }
+      const allowedKeys = new Set();
+      const fNodes = [];
+      for (let i = 0; i < treeState.mainNodes.length; i++) {
+        const n = treeState.mainNodes[i];
+        if (!n) continue;
+        if (n.unlockAsc && !tg.isNodeUnlockAllowed(n, uCtx)) continue;
+        fNodes.push(n);
+        allowedKeys.add(String(n.key));
+      }
+      const fEdges = [];
+      for (let i = 0; i < treeState.mainEdges.length; i++) {
+        const it = treeState.mainEdges[i];
+        if (allowedKeys.has(String(it.na.key)) && allowedKeys.has(String(it.nb.key))) {
+          fEdges.push(it);
+        }
+      }
+      treeState.unlockFilterCacheKey = cacheKey;
+      treeState.filteredMainNodes = fNodes;
+      treeState.filteredMainEdges = fEdges;
+      return { nodes: fNodes, edges: fEdges };
+    }
+
     function getActiveTreeNodes() {
       if (!omen.liveTreeData) return [];
       if (treeState.mode === "asc") {
         const bucket = resolveAscBucketName(getEffectiveSelectedAscName());
         return treeState.ascNodesByName[bucket] || treeState.ascNodes || [];
       }
-      return treeState.mainNodes;
+      return ensureFilteredMainAtlas().nodes;
     }
     function getActiveTreeEdges() {
       if (!omen.liveTreeData) return [];
@@ -349,7 +418,7 @@
         const bucket = resolveAscBucketName(getEffectiveSelectedAscName());
         return treeState.ascEdgesByName[bucket] || [];
       }
-      return treeState.mainEdges;
+      return ensureFilteredMainAtlas().edges;
     }
     function getActiveTreeGroups() {
       if (!omen.liveTreeData) return [];
@@ -364,6 +433,15 @@
       const steps = forMode === "asc" ? omen.ASC_TREE_STEPS : omen.MAIN_TREE_STEPS;
       return steps.find(s => !getStepCompletion(s, forMode).complete) || steps[steps.length - 1];
     }
+    function getGuideBundleActiveSpecNodes() {
+      const gb = omen.activeGuideTargetBundle;
+      if (!gb || !Array.isArray(gb.specs) || !gb.specs.length) return null;
+      const effIdx = omen.guideSelectedSpecIndex !== null ? omen.guideSelectedSpecIndex : gb.activeSpecIndex;
+      const sp = omen.findSpecByIndex(gb.specs, effIdx) || gb.specs[0];
+      if (!sp || !Array.isArray(sp.nodes) || !sp.nodes.length) return null;
+      return new Set(sp.nodes.map(String));
+    }
+
     function isViewingGemlingAscGuide() {
       if (!omen.hasActiveTreeGuide() && !omen.isPobImportMatchingActiveGuide()) return false;
       const guideAsc = omen.getActiveGuideAscName();
@@ -371,10 +449,14 @@
       const curBucket = resolveAscBucketName(getEffectiveSelectedAscName());
       const guideBucket = resolveAscBucketName(guideAsc);
       if (!curBucket || !guideBucket || curBucket !== guideBucket) return false;
-      // Ensure this ascendancy actually has guide overlay nodes or ascSteps
-      const ascNodesNow = getActiveTreeNodes();
+      // Ensure this ascendancy actually has guide overlay nodes, guide spec nodes, or ascSteps
+      const ascNodesNow = treeState.ascNodesByName[curBucket] || treeState.ascNodes || [];
       const hasAscBuildNodes = ascNodesNow.some(n => n.build && n.build.isAsc);
-      return hasAscBuildNodes || (omen.isArcMercBuild() && curBucket === "Gemling Legionnaire");
+      const specOv = getGuideSpecOverrideSet();
+      const hasSpecAscNodes = Boolean(specOv && ascNodesNow.some(n => n.kind !== "ascStart" && specOv.has(String(n.key))));
+      const bundleNodes = getGuideBundleActiveSpecNodes();
+      const hasBundleAscNodes = Boolean(bundleNodes && ascNodesNow.some(n => n.kind !== "ascStart" && bundleNodes.has(String(n.key))));
+      return hasAscBuildNodes || hasSpecAscNodes || hasBundleAscNodes || (omen.isArcMercBuild() && curBucket === "Gemling Legionnaire");
     }
     function getStepNodes(step) {
       if (!omen.liveTreeData || !step) return [];
@@ -504,7 +586,9 @@
       ).trim();
       const probeSet = (omen.pobImportState && omen.pobImportState.nodes && omen.pobImportState.nodes.size > 0)
         ? omen.pobImportState.nodes
-        : (omen.hasCustomTargetBuild() ? omen.targetBuildState.nodes : null);
+        : (omen.hasCustomTargetBuild()
+          ? omen.targetBuildState.nodes
+          : (!omen.hasActiveTreeGuide() ? omen.getFreeformNodeSet() : null));
       return tg.getActiveModeStartKeys({
         forMode,
         activeNodes: forMode === "asc" ? getActiveTreeNodes() : treeState.mainNodes,
@@ -522,11 +606,15 @@
       const adj = isAsc
         ? (treeState.ascAdjByName[resolveAscBucketName(targetNode.asc || getEffectiveSelectedAscName())] || {})
         : (treeState.mainAdj || {});
+      const uCtx = getActiveUnlockCtx();
       return tg.computeUniversalShortestPath(targetNode, allocatedSet, {
         adj,
         nodeByKey: treeState.nodeByKey,
         startKeys: getActiveModeStartKeys(isAsc ? "asc" : "main"),
-        preferSet: omen.hasCustomTargetBuild() ? omen.targetBuildState.nodes : null
+        preferSet: omen.hasCustomTargetBuild() ? omen.targetBuildState.nodes : null,
+        activeAscNames: uCtx.activeAscNames,
+        ascAliasToName: treeState.ascAliasToName,
+        targetSet: uCtx.targetSet
       });
     }
 
@@ -652,6 +740,7 @@
         ? activeStartKeys.map(String)
         : getActiveModeStartKeys(mode);
       const activeIntel = omen.getActiveTargetIntel();
+      const uCtx = getActiveUnlockCtx();
       return tg.computeGuidedNextPath({
         mode,
         ownedSet,
@@ -661,35 +750,45 @@
         orderedGuideNodes,
         nodeByKey: treeState.nodeByKey,
         targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
-        getNodePowerForNode
+        getNodePowerForNode,
+        activeAscNames: uCtx.activeAscNames,
+        ascAliasToName: treeState.ascAliasToName,
+        targetSet: uCtx.targetSet
       });
     }
 
     function computeGuidePackDiff(forMode = treeState.mode) {
       if (!omen.isPobImportMatchingActiveGuide() || !omen.liveTreeData) return null;
       const isAsc = forMode === "asc";
-      const ascBucket = resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName());
+      // BUG-3: Never diff a different Ascendancy bucket than getActiveTreeNodes() when browsing non-guide Ascendancy!
+      if (isAsc && !isViewingGemlingAscGuide()) return null;
+      const curAscBucket = resolveAscBucketName(getEffectiveSelectedAscName());
+      const guideAscBucket = resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName());
       const activeNodes = isAsc
-        ? (treeState.ascNodesByName[ascBucket] || getActiveTreeNodes())
-        : treeState.mainNodes;
+        ? (treeState.ascNodesByName[curAscBucket] || getActiveTreeNodes())
+        : ensureFilteredMainAtlas().nodes;
       const otherNodes = isAsc
-        ? treeState.mainNodes
-        : (treeState.ascNodesByName[ascBucket] || []);
-      const adj = isAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {});
+        ? ensureFilteredMainAtlas().nodes
+        : (treeState.ascNodesByName[guideAscBucket] || []);
+      const adj = isAsc ? (treeState.ascAdjByName[curAscBucket] || {}) : (treeState.mainAdj || {});
       const activeIntel = omen.getActiveTargetIntel();
+      const uCtx = getActiveUnlockCtx();
       return tg.computeGuidePackDiff({
         forMode,
         activeNodes,
         otherNodes,
         allStartKeys: treeState.allStartKeys,
         specOverrideSet: getGuideSpecOverrideSet(),
+        bundleSpecNodes: getGuideBundleActiveSpecNodes(),
         targetWs: activeIntel.passiveWeaponSets || {},
         pobNodes: omen.pobImportState.nodes,
         adj,
         activeStartKeys: getActiveModeStartKeys(forMode),
         nodeByKey: treeState.nodeByKey,
         targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
-        getNodePowerForNode
+        getNodePowerForNode,
+        activeAscNames: uCtx.activeAscNames,
+        ascAliasToName: treeState.ascAliasToName
       });
     }
 
@@ -756,11 +855,12 @@
       const ascBucket = useAsc ? resolveAscBucketName(getEffectiveSelectedAscName()) : "";
       const activeNodes = !omen.liveTreeData
         ? []
-        : (useAsc ? (treeState.ascNodesByName[ascBucket] || treeState.ascNodes || []) : treeState.mainNodes);
+        : (useAsc ? (treeState.ascNodesByName[ascBucket] || treeState.ascNodes || []) : ensureFilteredMainAtlas().nodes);
       const adj = !omen.liveTreeData
         ? {}
         : (useAsc ? (treeState.ascAdjByName[ascBucket] || {}) : (treeState.mainAdj || {}));
       const activeIntel = omen.getActiveTargetIntel();
+      const uCtx = getActiveUnlockCtx();
       return tg.computeUniversalTargetDiff({
         forMode,
         curAlloc: getCurrentAllocatedKeySet(),
@@ -773,7 +873,9 @@
         activeStartKeys: getActiveModeStartKeys(forMode),
         nodeByKey: treeState.nodeByKey,
         targetJewelsMap: (activeIntel && activeIntel.targetJewels) ? activeIntel.targetJewels : {},
-        getNodePowerForNode
+        getNodePowerForNode,
+        activeAscNames: uCtx.activeAscNames,
+        ascAliasToName: treeState.ascAliasToName
       });
     }
 
@@ -798,9 +900,63 @@
       return { baseCls, ascCls };
     }
 
-    // v7.0.7: Resolve class/ascendancy switchable passive node variants (Witch vs Sorceress,
+    function findVariantOption(node, effectId) {
+      if (!node || !node.variantOptions || !effectId) return null;
+      const eidStr = String(effectId);
+      const eidNum = Number(effectId);
+      if (Array.isArray(node.variantOptions)) {
+        return node.variantOptions.find(opt => opt && (String(opt.effectId) === eidStr || Number(opt.effectId) === eidNum)) || null;
+      }
+      if (typeof node.variantOptions === "object") {
+        return node.variantOptions[eidStr]
+          || Object.values(node.variantOptions).find(opt => opt && (String(opt.effectId) === eidStr || Number(opt.effectId) === eidNum))
+          || null;
+      }
+      return null;
+    }
+
+    function computeVariantMismatches(forMode = treeState.mode) {
+      if (!omen.pobImportState || !omen.pobImportState.nodes || !omen.pobImportState.nodes.size) return [];
+      const myVarMap = omen.pobImportState.variantOverrides;
+      if (!myVarMap || typeof myVarMap !== "object") return [];
+      const intel = omen.getActiveTargetIntel();
+      const tgtVarMap = intel && intel.variantOverrides;
+      if (!tgtVarMap || typeof tgtVarMap !== "object") return [];
+      const hasCustomTgt = omen.hasCustomTargetBuild();
+      const hasMatchingGuide = !hasCustomTgt && omen.isPobImportMatchingActiveGuide() && (forMode !== "asc" || isViewingGemlingAscGuide());
+      if (!hasCustomTgt && !hasMatchingGuide) return [];
+
+      const activeSet = new Set(
+        (forMode === "asc" ? getActiveTreeNodes() : ensureFilteredMainAtlas().nodes).map(n => String(n.key))
+      );
+      const out = [];
+      for (const nk of omen.pobImportState.nodes) {
+        const kStr = String(nk);
+        if (!activeSet.has(kStr)) continue;
+        const myId = Number(myVarMap[kStr] || 0);
+        const tgtId = Number(tgtVarMap[kStr] || 0);
+        if (myId > 0 && tgtId > 0 && myId !== tgtId) {
+          const nd = treeState.nodeByKey[kStr] || null;
+          if (!nd || !nd.isMultipleChoiceVariant) continue;
+          const myOpt = findVariantOption(nd, myId);
+          const tgtOpt = findVariantOption(nd, tgtId);
+          out.push({
+            key: kStr,
+            node: nd,
+            baseName: nd.name || `Node #${kStr}`,
+            myId,
+            targetId: tgtId,
+            myName: (myOpt && myOpt.name) ? myOpt.name : `Choice #${myId}`,
+            targetName: (tgtOpt && tgtOpt.name) ? tgtOpt.name : `Choice #${tgtId}`
+          });
+        }
+      }
+      return out;
+    }
+
+    // v7.0.7 + v8.7.0: Resolve class/ascendancy switchable passive node variants (Witch vs Sorceress,
     // Duelist vs Mercenary, Huntress vs Ranger, Warrior vs Marauder, Shadow vs Monk, Druid vs Templar,
-    // Abyssal Lich vs Lich) + imported Attribute (+5 Str/Dex/Int) overrides!
+    // Abyssal Lich vs Lich), Ascendancy <VariantOverride> choice nodes, AND imported Attribute (+5 Str/Dex/Int) overrides!
     function getEffectiveNodeMeta(node) {
       if (!node) return { name: "", stats: [], glyph: "" };
       let name = node.name || "";
@@ -818,7 +974,19 @@
         }
       }
       const nk = String(node.key || "");
-      const tgtIntelAttr = omen.getActiveTargetIntel().attributeOverrides;
+      const activeIntel = omen.getActiveTargetIntel();
+      if (node.isMultipleChoiceVariant && node.variantOptions) {
+        const myVarId = Number((omen.pobImportState && omen.pobImportState.variantOverrides && omen.pobImportState.variantOverrides[nk]) || 0);
+        const tgtVarId = Number((activeIntel && activeIntel.variantOverrides && activeIntel.variantOverrides[nk]) || 0);
+        const chosenId = myVarId || tgtVarId || 0;
+        const vOpt = findVariantOption(node, chosenId);
+        if (vOpt) {
+          if (vOpt.name) name = name && vOpt.name !== name ? `${name}: ${vOpt.name}` : vOpt.name;
+          if (Array.isArray(vOpt.stats) && vOpt.stats.length) stats = vOpt.stats;
+          if (vOpt.glyph) glyph = vOpt.glyph;
+        }
+      }
+      const tgtIntelAttr = activeIntel.attributeOverrides;
       const freeformAttr = omen.state && omen.state.freeformAttrOverrides;
       const attrChoice = omen.normalizeAttrOverrideName(
         (omen.pobImportState && omen.pobImportState.attributeOverrides && omen.pobImportState.attributeOverrides[nk]) ||
@@ -862,12 +1030,25 @@
       );
     }
 
+    function getAllAscNodesFlat() {
+      const vals = Object.values(treeState.ascNodesByName || {});
+      if (!vals.length) return treeState.ascNodes || [];
+      const out = [];
+      for (let i = 0; i < vals.length; i++) {
+        if (Array.isArray(vals[i])) {
+          for (let j = 0; j < vals[i].length; j++) out.push(vals[i][j]);
+        }
+      }
+      return out;
+    }
+
     function hasWeaponSet3Passives() {
       return tg.hasWeaponSet3Passives({
         pobWeaponSets: omen.pobImportState && omen.pobImportState.passiveWeaponSets,
         targetWeaponSets: omen.getActiveTargetIntel().passiveWeaponSets,
         hasActiveTreeGuide: omen.hasActiveTreeGuide(),
-        mainNodes: treeState.mainNodes
+        mainNodes: treeState.mainNodes,
+        ascNodes: getAllAscNodesFlat()
       });
     }
 
@@ -876,7 +1057,8 @@
         pobWeaponSets: omen.pobImportState && omen.pobImportState.passiveWeaponSets,
         targetWeaponSets: omen.getActiveTargetIntel().passiveWeaponSets,
         hasActiveTreeGuide: omen.hasActiveTreeGuide(),
-        mainNodes: treeState.mainNodes
+        mainNodes: treeState.mainNodes,
+        ascNodes: getAllAscNodesFlat()
       });
     }
 
@@ -899,7 +1081,7 @@
           if (!ws3El) {
             ws3El = document.createElement("span");
             ws3El.id = "ws3LegendItem";
-            ws3El.innerHTML = ` &nbsp;<span class="legend-dot" style="background:#56a3a6;box-shadow:0 0 0 1px rgba(188,227,229,0.45);"></span>Set III`;
+            ws3El.innerHTML = ` &nbsp;<span class="legend-dot" style="background:#3fb8a8;box-shadow:0 0 0 1px rgba(209,245,239,0.45);"></span>Set III`;
             wsLeg.appendChild(ws3El);
           }
           ws3El.style.display = "inline";
@@ -914,6 +1096,9 @@
       const attrMismatches = computeTargetAttrMismatches(treeState.mode);
       const attrMismatchMap = new Map();
       for (const am of attrMismatches) attrMismatchMap.set(am.key, am);
+      const variantMismatches = computeVariantMismatches(treeState.mode);
+      const variantMismatchMap = new Map();
+      for (const vm of variantMismatches) variantMismatchMap.set(vm.key, vm);
       const activeStartKeys = getActiveModeStartKeys(treeState.mode);
       const activeStartKeySet = new Set(activeStartKeys);
       const hasTarget = omen.hasCustomTargetBuild();
@@ -935,6 +1120,7 @@
           pobMatchesGuide: false,
           guideDiff: null,
           guideSpecNodeSet: null,
+          guideBundleNodeSet: null,
           showGuide: false,
           freeformSet: null,
           allocOrderSet: null,
@@ -942,6 +1128,7 @@
           ascDone: omen.state.ascAllocatedCount || 0,
           showWs: !!treeState.showWeaponSets,
           attrMismatchMap,
+          variantMismatchMap,
           activeStartKeySet,
           guided,
           guidedNextKey: guided.guidedNextKey,
@@ -954,10 +1141,13 @@
         };
       }
       const hasPob = !!(omen.pobImportState && omen.pobImportState.nodes);
-      const pobMatchesGuide = hasPob && omen.isPobImportMatchingActiveGuide();
-      const showGuide = !hasPob && omen.hasActiveTreeGuide();
+      // BUG-3: Gate guide matching on Ascendancy mode so non-guide ascendancies render neutrally (never red!)
+      const viewingAscGuide = (treeState.mode === "asc") ? isViewingGemlingAscGuide() : true;
+      const pobMatchesGuide = hasPob && omen.isPobImportMatchingActiveGuide() && viewingAscGuide;
+      const showGuide = !hasPob && omen.hasActiveTreeGuide() && viewingAscGuide;
       const guideDiff = pobMatchesGuide ? computeGuidePackDiff(treeState.mode) : null;
       const guideSpecNodeSet = getGuideSpecOverrideSet();
+      const guideBundleNodeSet = getGuideBundleActiveSpecNodes();
       const allocOrderSet = showGuide ? omen.getAllocatedOrderSet() : null;
       let nextMainOrder = null;
       if (showGuide && allocOrderSet) {
@@ -970,10 +1160,10 @@
       let guided = (guideDiff && guideDiff.guided) ? guideDiff.guided : null;
       if (!guided && showGuide && omen.liveTreeData) {
         const isAsc = treeState.mode === "asc";
-        const ascBucket = isAsc ? resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName()) : "";
+        const ascBucket = isAsc ? resolveAscBucketName(getEffectiveSelectedAscName()) : "";
         const activeNodes = isAsc
           ? (treeState.ascNodesByName[ascBucket] || getActiveTreeNodes())
-          : treeState.mainNodes;
+          : ensureFilteredMainAtlas().nodes;
         const owned = new Set();
         const remSet = new Set();
         const remNodes = [];
@@ -1027,6 +1217,7 @@
         pobMatchesGuide,
         guideDiff,
         guideSpecNodeSet,
+        guideBundleNodeSet,
         showGuide,
         freeformSet: (!hasPob && !showGuide) ? omen.getFreeformNodeSet() : null,
         allocOrderSet,
@@ -1034,6 +1225,7 @@
         ascDone: omen.state.ascAllocatedCount || 0,
         showWs: !!treeState.showWeaponSets,
         attrMismatchMap,
+        variantMismatchMap,
         activeStartKeySet,
         guided,
         guidedNextKey: guided.guidedNextKey,
@@ -1047,9 +1239,24 @@
     }
 
     function getNodeState(node, fctx = null) {
-      if (node.kind === "classStart" || node.kind === "ascStart") return "start";
+      // BUG-6: Only active class start (and ascStart) returns "start"; inactive class hubs return "start_inactive"
+      if (node.kind === "ascStart") return "start";
       const ctxObj = fctx || buildNodeStateFrameCtx();
+      if (node.kind === "classStart") {
+        return (ctxObj.activeStartKeySet && ctxObj.activeStartKeySet.has(String(node.key))) ? "start" : "start_inactive";
+      }
       const isSingleGuidedNext = Boolean(ctxObj.guidedNextKey && node.key === ctxObj.guidedNextKey);
+      // BUG-4: Mandatory free asc nodes (Sanguimancy, Smith's Masterwork, Sacred Unity) and guide-bundle free/choice/WS asc nodes
+      const isMandatoryFreeAsc = Boolean(node.asc && node.isFreeAllocate && !node.isOnlyWeaponSet);
+      const isGuideBundleFreeAsc = Boolean(
+        node.asc &&
+        (node.isFreeAllocate || node.isOnlyWeaponSet || node.isMultipleChoiceOption) &&
+        ctxObj.guideBundleNodeSet &&
+        ctxObj.guideBundleNodeSet.has(String(node.key))
+      );
+      const wsAllocState = (ws) => (ctxObj.showWs && ws >= 1 && ws <= 3) ? `ws${ws}` : "allocated";
+      const wsPlanState = (ws) => (ctxObj.showWs && ws >= 1 && ws <= 3) ? `ws${ws}_planned` : "planned";
+
       if (ctxObj.hasTarget && ctxObj.targetDiff) {
         const td = ctxObj.targetDiff;
         const inCur = td.curAlloc.has(node.key);
@@ -1057,71 +1264,67 @@
         const curWs = ctxObj.pobWs ? Number(ctxObj.pobWs[node.key] || 0) : 0;
         const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
         if (inCur && inTgt) {
-          if (ctxObj.showWs && (curWs === 1 || (!curWs && tgtWs === 1))) return "ws1";
-          if (ctxObj.showWs && (curWs === 2 || (!curWs && tgtWs === 2))) return "ws2";
-          if (ctxObj.showWs && (curWs === 3 || (!curWs && tgtWs === 3))) return "ws3";
-          return "allocated";
+          return wsAllocState(curWs || tgtWs);
         }
-        if (inCur && !inTgt) return "refund";
+        if (inCur && !inTgt) {
+          if (isMandatoryFreeAsc) return wsAllocState(curWs);
+          return "refund";
+        }
         if (isSingleGuidedNext) return "next";
         if (inTgt) {
-          if (ctxObj.showWs && tgtWs === 1) return "ws1";
-          if (ctxObj.showWs && tgtWs === 2) return "ws2";
-          if (ctxObj.showWs && tgtWs === 3) return "ws3";
-          return "planned";
+          return wsPlanState(tgtWs);
         }
         return "bg";
       }
       if (ctxObj.hasPob) {
         const hasInPob = ctxObj.pobNodes.has(node.key);
         const impWs = ctxObj.pobWs ? Number(ctxObj.pobWs[node.key] || 0) : 0;
+        const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
         // Imported builds without a matching guide pack render allocated nodes in Gold (or Set I/II/III colors)!
         if (!ctxObj.pobMatchesGuide) {
           if (!hasInPob) return "bg";
-          if (ctxObj.showWs && impWs === 1) return "ws1";
-          if (ctxObj.showWs && impWs === 2) return "ws2";
-          if (ctxObj.showWs && impWs === 3) return "ws3";
-          return "allocated";
+          return wsAllocState(impWs);
         }
         if (ctxObj.guideSpecNodeSet) {
           const inSpec = ctxObj.guideSpecNodeSet.has(node.key);
-          const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
-          if (hasInPob && inSpec) {
-            if (ctxObj.showWs && (impWs === 1 || (!impWs && tgtWs === 1))) return "ws1";
-            if (ctxObj.showWs && (impWs === 2 || (!impWs && tgtWs === 2))) return "ws2";
-            if (ctxObj.showWs && (impWs === 3 || (!impWs && tgtWs === 3))) return "ws3";
-            return "allocated";
+          if (hasInPob && (inSpec || isMandatoryFreeAsc || isGuideBundleFreeAsc)) {
+            return wsAllocState(impWs || tgtWs);
           }
           if (hasInPob && !inSpec) return "refund";
           if (isSingleGuidedNext) return "next";
           if (inSpec) {
-            if (ctxObj.showWs && tgtWs === 1) return "ws1";
-            if (ctxObj.showWs && tgtWs === 2) return "ws2";
-            if (ctxObj.showWs && tgtWs === 3) return "ws3";
-            return "planned";
+            return wsPlanState(tgtWs);
           }
           return "bg";
         }
-        if (!node.build) return hasInPob ? "refund" : (isSingleGuidedNext ? "next" : "bg");
+        if (!node.build) {
+          if (hasInPob) {
+            if (isMandatoryFreeAsc || isGuideBundleFreeAsc) return wsAllocState(impWs || tgtWs);
+            return "refund";
+          }
+          if (isSingleGuidedNext) return "next";
+          if (isGuideBundleFreeAsc) return wsPlanState(tgtWs);
+          return "bg";
+        }
         if (node.build.isAsc) {
-          if (hasInPob) return "allocated";
-          return isSingleGuidedNext ? "next" : "planned";
+          const effWs = impWs || Number(node.build.weaponSet || 0) || tgtWs;
+          if (hasInPob) return wsAllocState(effWs);
+          if (isSingleGuidedNext) return "next";
+          return wsPlanState(effWs);
         }
         if (hasInPob) {
-          const effWs = impWs || Number(node.build.weaponSet || 0);
-          if (ctxObj.showWs && effWs === 1) return "ws1";
-          if (ctxObj.showWs && effWs === 2) return "ws2";
-          if (ctxObj.showWs && effWs === 3) return "ws3";
-          return "allocated";
+          const effWs = impWs || Number(node.build.weaponSet || 0) || tgtWs;
+          return wsAllocState(effWs);
         }
-        if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
-        if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
-        if (node.build.weaponSet === 3) return ctxObj.showWs ? "ws3" : "bg";
-        return isSingleGuidedNext ? "next" : "planned";
+        if (isSingleGuidedNext) return "next";
+        const buildWs = Number(node.build.weaponSet || 0) || tgtWs;
+        if (buildWs >= 1 && buildWs <= 3) return wsPlanState(buildWs);
+        return "planned";
       }
       if (!ctxObj.showGuide) {
         return (ctxObj.freeformSet && ctxObj.freeformSet.has(String(node.key))) ? "allocated" : "bg";
       }
+      const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
       if (ctxObj.guideSpecNodeSet) {
         const isAscNode = Boolean(node.build && node.build.isAsc);
         const isAlloc = Boolean(
@@ -1130,32 +1333,28 @@
             : (node.build.weaponSet === 0 && ctxObj.allocOrderSet && ctxObj.allocOrderSet.has(node.build.order)))
         );
         const inSpec = ctxObj.guideSpecNodeSet.has(node.key);
-        const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
         if (isAlloc) {
-          if (!inSpec) return "refund";
-          if (ctxObj.showWs && tgtWs === 1) return "ws1";
-          if (ctxObj.showWs && tgtWs === 2) return "ws2";
-          if (ctxObj.showWs && tgtWs === 3) return "ws3";
-          return "allocated";
+          if (!inSpec && !isMandatoryFreeAsc && !isGuideBundleFreeAsc) return "refund";
+          return wsAllocState(tgtWs);
         }
         if (isSingleGuidedNext) return "next";
         if (!inSpec) return "bg";
-        if (ctxObj.showWs && tgtWs === 1) return "ws1";
-        if (ctxObj.showWs && tgtWs === 2) return "ws2";
-        if (ctxObj.showWs && tgtWs === 3) return "ws3";
-        return "planned";
+        return wsPlanState(tgtWs);
       }
       if (isSingleGuidedNext) return "next";
-      if (!node.build) return "bg";
-      if (node.build.isAsc) {
-        if (node.build.order <= ctxObj.ascDone) return "allocated";
-        return isSingleGuidedNext ? "next" : "planned";
+      if (!node.build) {
+        if (isGuideBundleFreeAsc) return wsPlanState(tgtWs);
+        return "bg";
       }
-      if (node.build.weaponSet === 1) return ctxObj.showWs ? "ws1" : "bg";
-      if (node.build.weaponSet === 2) return ctxObj.showWs ? "ws2" : "bg";
-      if (node.build.weaponSet === 3) return ctxObj.showWs ? "ws3" : "bg";
+      if (node.build.isAsc) {
+        const effWs = Number(node.build.weaponSet || 0) || tgtWs;
+        if (node.build.order <= ctxObj.ascDone) return wsAllocState(effWs);
+        return wsPlanState(effWs);
+      }
+      const buildWs = Number(node.build.weaponSet || 0) || tgtWs;
+      if (buildWs >= 1 && buildWs <= 3) return wsPlanState(buildWs);
       if (ctxObj.allocOrderSet && ctxObj.allocOrderSet.has(node.build.order)) return "allocated";
-      return isSingleGuidedNext ? "next" : "planned";
+      return "planned";
     }
 
     function isNodeInStep(node, step) {
@@ -1329,11 +1528,13 @@
       const hoverPathKeys = new Set();
       if (treeState.hoverNode && treeState.hoverNode.kind !== "classStart" && treeState.hoverNode.kind !== "ascStart") {
         const hnState = getNodeState(treeState.hoverNode, frameCtx);
-        if (hnState !== "allocated" && hnState !== "refund" && hnState !== "start") {
+        if (hnState !== "allocated" && hnState !== "refund" && hnState !== "start" && hnState !== "start_inactive" &&
+            hnState !== "ws1" && hnState !== "ws2" && hnState !== "ws3") {
           if (!omen.pobImportState && omen.hasActiveTreeGuide() && treeState.mode === "main" && treeState.hoverNode.build &&
               !treeState.hoverNode.build.isAsc && treeState.hoverNode.build.weaponSet === 0) {
             for (const pn of computePathToAllocateNode(treeState.hoverNode)) hoverPathKeys.add(pn.key);
-          } else if (omen.pobImportState || !omen.hasActiveTreeGuide()) {
+          } else {
+            // BUG-7: Works for Imported, Freeform, Target, AND Guide-only Ascendancy hover previews!
             const curAllocSet = getCurrentAllocatedKeySet();
             for (const pn of computeUniversalShortestPath(treeState.hoverNode, curAllocSet)) hoverPathKeys.add(pn.key);
           }
@@ -1374,10 +1575,18 @@
       }
 
       // 1. Classify Viewport-Culled Edges (Strictly 1 emerald "next" edge + rose-brass dashed trail; ZERO duplicate flowEdges!)
-      const edgeLayers = { bg: [], planned: [], guidedTrail: [], ws1: [], ws2: [], ws3: [], power: [], refund: [], next: [], allocated: [] };
+      const edgeLayers = {
+        bg: [], planned: [], guidedTrail: [],
+        ws1_planned: [], ws2_planned: [], ws3_planned: [],
+        ws1: [], ws2: [], ws3: [],
+        power: [], refund: [], next: [], allocated: []
+      };
       const powerOn = !!treeState.showNodePower;
       const guidedNextEdgeKey = frameCtx.guidedNextEdgeKey || null;
       const guidedTrailEdgeSet = frameCtx.guidedTrailEdgeSet || null;
+      const isBgLike = (s) => (s === "bg" || s === "start_inactive");
+      const isAllocBase = (s) => (s === "allocated" || s === "start");
+      const isAllocAny = (s) => (s === "allocated" || s === "start" || s === "ws1" || s === "ws2" || s === "ws3");
 
       for (const item of activeEdges) {
         const { na, nb } = item;
@@ -1388,33 +1597,41 @@
         const sa = getNodeState(na, frameCtx), sb = getNodeState(nb, frameCtx);
         const ek = canonEdgeKey(na.key, nb.key);
         let layer = "bg";
-        if ((sa === "refund" && (sb === "refund" || sb === "start" || sb === "allocated" || sb === "ws1" || sb === "ws2" || sb === "ws3")) ||
-            (sb === "refund" && (sa === "refund" || sa === "start" || sa === "allocated" || sa === "ws1" || sa === "ws2" || sa === "ws3"))) {
+        if ((sa === "refund" && (sb === "refund" || isAllocAny(sb))) ||
+            (sb === "refund" && (sa === "refund" || isAllocAny(sa)))) {
           layer = "refund";
-        } else if ((sa === "allocated" || sa === "start") && (sb === "allocated" || sb === "start")) {
+        } else if (isAllocBase(sa) && isAllocBase(sb)) {
           layer = "allocated";
         } else if (guidedNextEdgeKey && ek === guidedNextEdgeKey) {
           layer = "next";
         } else if (guidedTrailEdgeSet && guidedTrailEdgeSet.has(ek)) {
           layer = "guidedTrail";
-        } else if ((sa === "ws1" || sb === "ws1") && sa !== "bg" && sb !== "bg" && sa !== "ws2" && sb !== "ws2" && sa !== "ws3" && sb !== "ws3") {
+        } else if ((sa === "ws1" && (sb === "ws1" || isAllocBase(sb))) || (sb === "ws1" && (sa === "ws1" || isAllocBase(sa)))) {
           layer = "ws1";
-        } else if ((sa === "ws2" || sb === "ws2") && sa !== "bg" && sb !== "bg" && sa !== "ws1" && sb !== "ws1" && sa !== "ws3" && sb !== "ws3") {
+        } else if ((sa === "ws2" && (sb === "ws2" || isAllocBase(sb))) || (sb === "ws2" && (sa === "ws2" || isAllocBase(sa)))) {
           layer = "ws2";
-        } else if ((sa === "ws3" || sb === "ws3") && sa !== "bg" && sb !== "bg" && sa !== "ws1" && sb !== "ws1" && sa !== "ws2" && sb !== "ws2") {
+        } else if ((sa === "ws3" && (sb === "ws3" || isAllocBase(sb))) || (sb === "ws3" && (sa === "ws3" || isAllocBase(sa)))) {
           layer = "ws3";
-        } else if (powerOn) {
-          const npA = (sa !== "allocated" && sa !== "start") ? getNodePowerForNode(na) : null;
-          const npB = (sb !== "allocated" && sb !== "start") ? getNodePowerForNode(nb) : null;
+        } else if ((sa === "ws1_planned" || sb === "ws1_planned") && !isBgLike(sa) && !isBgLike(sb) && sa !== "refund" && sb !== "refund" &&
+            sa !== "ws2" && sb !== "ws2" && sa !== "ws2_planned" && sb !== "ws2_planned" && sa !== "ws3" && sb !== "ws3" && sa !== "ws3_planned" && sb !== "ws3_planned") {
+          layer = "ws1_planned";
+        } else if ((sa === "ws2_planned" || sb === "ws2_planned") && !isBgLike(sa) && !isBgLike(sb) && sa !== "refund" && sb !== "refund" &&
+            sa !== "ws1" && sb !== "ws1" && sa !== "ws1_planned" && sb !== "ws1_planned" && sa !== "ws3" && sb !== "ws3" && sa !== "ws3_planned" && sb !== "ws3_planned") {
+          layer = "ws2_planned";
+        } else if ((sa === "ws3_planned" || sb === "ws3_planned") && !isBgLike(sa) && !isBgLike(sb) && sa !== "refund" && sb !== "refund" &&
+            sa !== "ws1" && sb !== "ws1" && sa !== "ws1_planned" && sb !== "ws1_planned" && sa !== "ws2" && sb !== "ws2" && sa !== "ws2_planned" && sb !== "ws2_planned") {
+          layer = "ws3_planned";
+        } else if (!isBgLike(sa) && !isBgLike(sb) && sa !== "refund" && sb !== "refund") {
+          // BUG-2: Classify Rose Target/Guide planned paths BEFORE heatmap power edges!
+          layer = "planned";
+        } else if (powerOn && (sa === "bg" || sb === "bg")) {
+          const npA = (sa === "bg") ? getNodePowerForNode(na) : null;
+          const npB = (sb === "bg") ? getNodePowerForNode(nb) : null;
           const pwA = npA ? Number(npA.normalizedPower || 0) : 0;
           const pwB = npB ? Number(npB.normalizedPower || 0) : 0;
           if (pwA >= 0.25 || pwB >= 0.25) {
             layer = "power";
-          } else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") {
-            layer = "planned";
           }
-        } else if (sa !== "bg" && sb !== "bg" && sa !== "refund" && sb !== "refund") {
-          layer = "planned";
         }
         edgeLayers[layer].push(item);
       }
@@ -1443,12 +1660,15 @@
       if (tier0Macro || !useAstEdge) {
         const coreW = treeClamp(z * 18, 1.0, 2.2);
         const macroSpecs = [
-          { key: "planned",     color: "rgba(212, 106, 156, 0.70)", w: coreW * 0.92, dash: [4, 3.5] },
-          { key: "guidedTrail", color: "rgba(201, 149, 130, 0.82)", w: coreW * 1.02, dash: [4, 3] },
-          { key: "ws1",         color: "rgba(34, 211, 238, 0.80)",  w: coreW * 0.96, dash: null },
-          { key: "ws2",         color: "rgba(167, 139, 250, 0.80)", w: coreW * 0.96, dash: null },
-          { key: "ws3",         color: "rgba(86, 163, 166, 0.84)",  w: coreW * 0.96, dash: null },
           { key: "power",       color: "rgba(143, 168, 255, 0.82)", w: coreW * 1.04, dash: null },
+          { key: "planned",     color: "rgba(212, 106, 156, 0.70)", w: coreW * 0.92, dash: [4, 3.5] },
+          { key: "ws1_planned", color: "rgba(91, 158, 230, 0.68)",  w: coreW * 0.90, dash: [4, 3.5] },
+          { key: "ws2_planned", color: "rgba(157, 124, 224, 0.68)", w: coreW * 0.90, dash: [4, 3.5] },
+          { key: "ws3_planned", color: "rgba(63, 184, 168, 0.68)",  w: coreW * 0.90, dash: [4, 3.5] },
+          { key: "guidedTrail", color: "rgba(201, 149, 130, 0.82)", w: coreW * 1.02, dash: [4, 3] },
+          { key: "ws1",         color: "rgba(91, 158, 230, 0.88)",  w: coreW * 1.00, dash: null },
+          { key: "ws2",         color: "rgba(157, 124, 224, 0.88)", w: coreW * 1.00, dash: null },
+          { key: "ws3",         color: "rgba(63, 184, 168, 0.88)",  w: coreW * 1.00, dash: null },
           { key: "refund",      color: `rgba(239, 68, 68, ${(0.78 + pulse * 0.20).toFixed(2)})`, w: coreW * 1.15, dash: null },
           { key: "allocated",   color: "#e8c57b",                   w: coreW * 1.08, dash: null },
           { key: "next",        color: "#52c480",                   w: coreW * 1.24, dash: null }
@@ -1473,12 +1693,15 @@
         }
       } else {
         const layerMap = [
-          { key: "planned",     kind: "guide",     widthScale: zoomLineMul * 0.90, dashed: [6, 5],   alpha: 0.82, haloScale: detailFade * 0.72 },
-          { key: "guidedTrail", kind: "trail",     widthScale: zoomLineMul * 0.98, dashed: [5, 4],   alpha: 0.90, haloScale: detailFade * 0.65 },
-          { key: "ws1",         kind: "weapon1",   widthScale: zoomLineMul * 1.02, dashed: false,    alpha: 0.92, haloScale: detailFade },
-          { key: "ws2",         kind: "weapon2",   widthScale: zoomLineMul * 1.02, dashed: false,    alpha: 0.92, haloScale: detailFade },
-          { key: "ws3",         kind: "weapon3",   widthScale: zoomLineMul * 1.02, dashed: false,    alpha: 0.92, haloScale: detailFade },
           { key: "power",       kind: "power",     widthScale: zoomLineMul * 1.04, dashed: false,    alpha: 0.92, haloScale: detailFade },
+          { key: "planned",     kind: "guide",     widthScale: zoomLineMul * 0.90, dashed: [6, 5],   alpha: 0.82, haloScale: detailFade * 0.72 },
+          { key: "ws1_planned", kind: "weapon1",   widthScale: zoomLineMul * 0.92, dashed: [6, 5],   alpha: 0.78, haloScale: detailFade * 0.65 },
+          { key: "ws2_planned", kind: "weapon2",   widthScale: zoomLineMul * 0.92, dashed: [6, 5],   alpha: 0.78, haloScale: detailFade * 0.65 },
+          { key: "ws3_planned", kind: "weapon3",   widthScale: zoomLineMul * 0.92, dashed: [6, 5],   alpha: 0.78, haloScale: detailFade * 0.65 },
+          { key: "guidedTrail", kind: "trail",     widthScale: zoomLineMul * 0.98, dashed: [5, 4],   alpha: 0.90, haloScale: detailFade * 0.65 },
+          { key: "ws1",         kind: "weapon1",   widthScale: zoomLineMul * 1.04, dashed: false,    alpha: 0.95, haloScale: detailFade },
+          { key: "ws2",         kind: "weapon2",   widthScale: zoomLineMul * 1.04, dashed: false,    alpha: 0.95, haloScale: detailFade },
+          { key: "ws3",         kind: "weapon3",   widthScale: zoomLineMul * 1.04, dashed: false,    alpha: 0.95, haloScale: detailFade },
           { key: "refund",      kind: "refund",    widthScale: zoomLineMul * 1.15, dashed: false,    alpha: 0.76 + pulse * 0.22, haloScale: detailFade },
           { key: "allocated",   kind: "allocated", widthScale: zoomLineMul * 1.10, dashed: false,    alpha: 1.00, haloScale: detailFade },
           { key: "next",        kind: "next",      widthScale: zoomLineMul * 1.22, dashed: false,    alpha: 1.00, haloScale: Math.max(0.35, detailFade) }
@@ -1487,31 +1710,6 @@
           const spec = layerMap[s];
           const list = edgeLayers[spec.key];
           if (!list.length) continue;
-          if (spec.key === "ws3") {
-            ctx.save();
-            ctx.lineCap = "round";
-            ctx.lineJoin = "round";
-            if (detailFade > 0.05) {
-              ctx.strokeStyle = `rgba(86, 163, 166, ${(0.28 * detailFade).toFixed(3)})`;
-              ctx.lineWidth = Math.max(2.4, zoomLineMul * 4.4);
-              ctx.beginPath();
-              for (let i = 0; i < list.length; i++) {
-                const { na, nb, e } = list[i];
-                traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
-              }
-              ctx.stroke();
-            }
-            ctx.strokeStyle = "rgba(116, 194, 196, 0.88)";
-            ctx.lineWidth = Math.max(1.15, zoomLineMul * 1.85);
-            ctx.beginPath();
-            for (let i = 0; i < list.length; i++) {
-              const { na, nb, e } = list[i];
-              traceEdgePath(ctx, worldToScreen(na.x, na.y), worldToScreen(nb.x, nb.y), e);
-            }
-            ctx.stroke();
-            ctx.restore();
-            continue;
-          }
           for (let i = 0; i < list.length; i++) {
             const { na, nb, e } = list[i];
             const p1 = worldToScreen(na.x, na.y);
@@ -1536,8 +1734,8 @@
           const aIn = previewCombined.has(e.a);
           const bIn = previewCombined.has(e.b);
           if ((aIn && bIn) ||
-              (aIn && (getNodeState(nb, frameCtx) === "allocated" || getNodeState(nb, frameCtx) === "start")) ||
-              (bIn && (getNodeState(na, frameCtx) === "allocated" || getNodeState(na, frameCtx) === "start"))) {
+              (aIn && isAllocAny(getNodeState(nb, frameCtx))) ||
+              (bIn && isAllocAny(getNodeState(na, frameCtx)))) {
             const p1 = worldToScreen(na.x, na.y);
             const p2 = worldToScreen(nb.x, nb.y);
             if (useAstEdge && !tier0Macro) {
@@ -1583,19 +1781,24 @@
         const isHover = Boolean(treeState.hoverNode && treeState.hoverNode.key === n.key);
         const isSearchTarget = Boolean(activeSearchKey && activeSearchKey === n.key);
         const isGuidedNext = Boolean(guidedNextKey && n.key === guidedNextKey);
-        const np = (powerOn && st !== "allocated" && st !== "start") ? getNodePowerForNode(n) : null;
+        // BUG-2: Only apply heatmap glow to unallocated background ("bg") nodes; never overwrite next/planned/refund/allocated/WS!
+        const np = (powerOn && st === "bg") ? getNodePowerForNode(n) : null;
         const npNorm = np ? Number(np.normalizedPower || 0) : 0;
-        const hasPower = Boolean(np && npNorm > 0.05);
+        const hasPower = Boolean(st === "bg" && np && npNorm > 0.05);
+        // BUG-7: Keep hover-path, preview-path, and guided-trail step-pip nodes in fgNodes so their rings & pips render!
+        const isPathHighlighted = hoverPathKeys.has(n.key) ||
+          Boolean(treeState.previewPathKeys && treeState.previewPathKeys.has(n.key)) ||
+          Boolean(guidedStepNumByKey && guidedStepNumByKey.has(n.key));
 
         if (isGuidedNext) calloutTargetNode = n;
 
         // Inactive small nodes: ALWAYS single-path batch (1 beginPath + fill!)
-        if (st === "bg" && n.kind === "small" && !hasPower && !isHover && !isSearchTarget) {
+        if (st === "bg" && n.kind === "small" && !hasPower && !isHover && !isSearchTarget && !isPathHighlighted) {
           bgSmallPts.push(p);
           continue;
         }
         // Inactive notables/jewels/keystones at Tier 0 Macro: crisp 1-fill + 0.75px hairline ONLY!
-        if (tier0Macro && st === "bg" && !hasPower && !isHover && !isSearchTarget) {
+        if (tier0Macro && st === "bg" && !hasPower && !isHover && !isSearchTarget && !isPathHighlighted) {
           bgMajorPts.push({ n, p });
           continue;
         }
@@ -1666,7 +1869,8 @@
         const { n, p, st, isHover, isSearchTarget, isGuidedNext, npNorm, hasPower } = fgNodes[i];
         const isFocused = isNodeInFocusedStep(n);
         const isBeacon = isGuidedNext || isSearchTarget;
-        const nodeScale = isBeacon ? beaconScale : (st === "bg" && !hasPower ? bgScale : activeScale);
+        const isQuietBg = (st === "bg" && !hasPower) || st === "start_inactive";
+        const nodeScale = isBeacon ? beaconScale : (isQuietBg ? bgScale : activeScale);
 
         let baseRad = 7.6;
         if (n.kind === "classStart" || n.kind === "ascStart") baseRad = 21;
@@ -1688,7 +1892,7 @@
         else if (n.kind === "keystone" && (st !== "bg" || hasPower) && z >= 0.11) labelPrio = 400;
         else if (st === "refund" && (n.kind === "notable" || n.kind === "keystone") && z >= 0.13) labelPrio = 350;
         else if (hasPower && npNorm >= 0.55 && (n.kind === "notable" || n.kind === "keystone") && z >= 0.12) labelPrio = 290;
-        else if ((st === "allocated" || st === "ws1" || st === "ws2" || st === "ws3" || st === "planned") && (n.kind === "notable" || n.kind === "jewel") && z >= 0.13) labelPrio = 240;
+        else if ((st === "allocated" || st === "ws1" || st === "ws2" || st === "ws3" || st === "ws1_planned" || st === "ws2_planned" || st === "ws3_planned" || st === "planned") && (n.kind === "notable" || n.kind === "jewel") && z >= 0.13) labelPrio = 240;
         else if (isActiveClassStart && z >= 0.11) labelPrio = 180;
         else if (isStart && z >= 0.15) labelPrio = 140;
 
@@ -1700,27 +1904,34 @@
             const lblColor = isGuidedNext ? "#b7eed0"
               : (st === "refund" ? "#fecaca"
               : (st === "planned" || isGuidedGoal ? "#ecc4d7"
-              : (st === "ws1" ? "#a5f3fc"
-              : (st === "ws2" ? "#ddd6fe"
-              : (st === "ws3" ? "#bce3e5"
+              : (st === "ws1" || st === "ws1_planned" ? "#a5f3fc"
+              : (st === "ws2" || st === "ws2_planned" ? "#ddd6fe"
+              : (st === "ws3" || st === "ws3_planned" ? "#a8ede4"
               : (hasPower && st === "bg" ? "#d8e2ff"
-              : (st === "bg" ? "#8d99ae" : "#f0dbb0")))))));
+              : (st === "bg" || st === "start_inactive" ? "#8d99ae" : "#f0dbb0")))))));
             labelCandidates.push({ text: lblText, x: p.x, y: p.y + rad + 6, color: lblColor, prio: labelPrio });
           }
         }
 
-        if (useAstNode && st !== "ws3") {
+        if (useAstNode) {
           const astKind = isStart
             ? "start"
             : (n.kind === "keystone" || n.kind === "notable" || n.kind === "jewel" ? n.kind : "small");
           const baseAstState = (st === "allocated" || st === "start") ? "allocated"
+            : (st === "start_inactive" ? "inactive"
             : (st === "next" ? "next"
             : (st === "refund" ? "refund"
             : (st === "ws1" ? "weapon1"
             : (st === "ws2" ? "weapon2"
+            : (st === "ws3" ? "weapon3"
+            : (st === "ws1_planned" ? "weapon1_planned"
+            : (st === "ws2_planned" ? "weapon2_planned"
+            : (st === "ws3_planned" ? "weapon3_planned"
             : (st === "planned" ? "guide"
-            : (hasPower ? "power" : "inactive"))))));
+            : (hasPower ? "power" : "inactive")))))))))));
           const astState = isHover ? "hovered" : baseAstState;
+          const isWsAllocNode = st === "ws1" || st === "ws2" || st === "ws3";
+          const isWsPlanNode = st === "ws1_planned" || st === "ws2_planned" || st === "ws3_planned";
 
           // Crisp search pulse / hover auto-path preview rings underneath node
           if (isSearchTarget) {
@@ -1773,11 +1984,13 @@
             state: astState,
             baseState: baseAstState === "inactive" ? "gold" : baseAstState,
             kind: astKind,
-            powerPct: hasPower ? Math.max(0.22, npNorm) : 0,
+            powerPct: (st === "bg" && hasPower) ? Math.max(0.22, npNorm) : 0,
+            wsAllocated: isWsAllocNode,
+            wsPlanned: isWsPlanNode,
             glyph: mapTreeGlyphToAstrolabe(effMeta.glyph || n.glyph),
             pulse,
             selected: isSearchTarget,
-            auraScale: isBeacon ? 1 : (st === "bg" && !hasPower ? 0 : auraFade),
+            auraScale: isBeacon ? 1 : (isQuietBg ? 0 : auraFade),
             bezelScale: isBeacon ? Math.max(0.45, detailFade) : detailFade,
             suppressNextRing: isGuidedNext,
             label: null
@@ -1803,38 +2016,6 @@
             ctx.fillText(String(trailStepNum), pipX, pipY + 0.5);
             ctx.restore();
           }
-        } else if (st === "ws3") {
-          ctx.save();
-          if (auraFade > 0.05) {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, rad + 3.6 * activeScale, 0, Math.PI * 2);
-            ctx.fillStyle = `rgba(86, 163, 166, ${(0.22 * auraFade).toFixed(3)})`;
-            ctx.fill();
-          }
-          ctx.beginPath();
-          if (n.kind === "jewel") {
-            const kr = rad * 1.1;
-            ctx.moveTo(p.x, p.y - kr);
-            ctx.lineTo(p.x + kr, p.y);
-            ctx.lineTo(p.x, p.y + kr);
-            ctx.lineTo(p.x - kr, p.y);
-            ctx.closePath();
-          } else {
-            ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
-          }
-          ctx.fillStyle = isHover ? "#1b3a3e" : "#112426";
-          ctx.strokeStyle = isHover ? "#d6f2f3" : "#56a3a6";
-          ctx.lineWidth = Math.max(1.3, (n.kind === "keystone" || n.kind === "notable" ? 2.1 : 1.5) * Math.max(0.65, detailFade));
-          ctx.fill();
-          ctx.stroke();
-          if ((n.kind === "notable" || n.kind === "keystone") && rad >= 5) {
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, rad * 0.62, 0, Math.PI * 2);
-            ctx.strokeStyle = "rgba(188, 227, 229, 0.55)";
-            ctx.lineWidth = 0.9;
-            ctx.stroke();
-          }
-          ctx.restore();
         } else {
           ctx.save();
           ctx.beginPath();
@@ -1876,6 +2057,19 @@
             ctx.textBaseline = "middle";
             ctx.fillText(swapTag, p.x, by + bh / 2);
           }
+          ctx.restore();
+        }
+
+        // BUG-9: Ascendancy <VariantOverride> Choice Mismatch Halo Ring (Warm Amber-Brass)
+        const varSwap = frameCtx.variantMismatchMap && frameCtx.variantMismatchMap.get(n.key);
+        if (varSwap) {
+          ctx.save();
+          const haloR = rad + (5.2 + pulse * 2.0) * activeScale;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, haloR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(217, 155, 66, ${(0.80 + pulse * 0.18).toFixed(2)})`;
+          ctx.lineWidth = Math.max(1.8, 2.4 * activeScale);
+          ctx.stroke();
           ctx.restore();
         }
       }
@@ -1924,7 +2118,7 @@
         if (treeState.hoverNode) {
           const hn = treeState.hoverNode;
           const hState = getNodeState(hn, frameCtx);
-          const hNp = (powerOn && hState !== "allocated" && hState !== "start") ? getNodePowerForNode(hn) : null;
+          const hNp = (powerOn && hState !== "allocated" && hState !== "start" && hState !== "start_inactive" && hState !== "ws1" && hState !== "ws2" && hState !== "ws3") ? getNodePowerForNode(hn) : null;
           if (hNp && (Math.abs(Number(hNp.clearDpsPct || 0)) >= 0.05 || Math.abs(Number(hNp.ehpPct || 0)) >= 0.05)) {
             const hp = worldToScreen(hn.x, hn.y);
             const dDps = Number(hNp.clearDpsPct || 0);
@@ -2119,6 +2313,7 @@
       ).trim();
       const targetIntel = omen.getActiveTargetIntel();
       const attrMismatches = computeTargetAttrMismatches(treeState.mode);
+      const variantMismatches = computeVariantMismatches(treeState.mode);
       const frameCtxForDir = omen.liveTreeData ? buildNodeStateFrameCtx() : null;
 
       const dirSig = JSON.stringify([
@@ -2143,6 +2338,7 @@
         Array.isArray(targetIntel.itemSets) ? targetIntel.itemSets.length : 0,
         (targetIntel.activeSpec && targetIntel.activeSpec.title) || "",
         attrMismatches.length,
+        variantMismatches.map(v => `${v.key}:${v.myId}:${v.targetId}`).join(","),
         targetIntel.targetAnoint || "", (targetIntel.notes || "").length,
         omen.targetBuildInputOpen, omen.targetBuildBusy, omen.targetBuildError,
         omen.liveTreeData ? (omen.liveTreeData.nodes ? omen.liveTreeData.nodes.length : 0) : 0,
@@ -2227,6 +2423,14 @@
           ).join("")}${attrMismatches.length > 18 ? `<span class="dim" style="font-size:10px;">+${attrMismatches.length - 18} more</span>` : ""}</div>`;
       };
 
+      const renderVariantMismatchBlockHtml = () => {
+        if (!variantMismatches.length) return "";
+        return `<div style="margin-top:6px;font-size:11px;color:#fde0a8;"><b>Choice Mismatches (${variantMismatches.length}):</b></div>
+          <div class="refund-list" style="margin-top:4px;">${variantMismatches.map(vm =>
+            `<button type="button" class="attr-swap-chip" data-var-mismatch-key="${omen.escHtml(vm.key)}" title="Click to fly to ${omen.escHtml(vm.baseName)}: change ${omen.escHtml(vm.myName)} to ${omen.escHtml(vm.targetName)}">${omen.escHtml(vm.baseName)}: ${omen.escHtml(vm.myName)} → ${omen.escHtml(vm.targetName)}</button>`
+          ).join("")}</div>`;
+      };
+
       const wireTreeTargetIntelControls = (rootEl) => {
         if (!rootEl) return;
         if (omen.stageSwitcherMod) omen.stageSwitcherMod.wire(rootEl, omen);
@@ -2243,6 +2447,13 @@
             else omen.showToast(`Attribute travel node #${btn.dataset.attrSwapKey}`);
           };
         });
+        rootEl.querySelectorAll("[data-var-mismatch-key]").forEach(btn => {
+          btn.onclick = () => {
+            const nd = treeState.nodeByKey[btn.dataset.varMismatchKey];
+            if (nd) flyToNode(nd);
+            else omen.showToast(`Choice node #${btn.dataset.varMismatchKey}`);
+          };
+        });
       };
 
       // Populate Omen Astrolabe 132px Hero Ring Gauge (matching Image #3 right rail! Single Sync CTA sits directly below!)
@@ -2251,11 +2462,17 @@
         const startKeysRing = new Set(treeState.allStartKeys);
         let ringAlloc = alloc;
         let ringMax = Math.max(1, maxPts);
+        let ascFreeCnt = 0;
         if (hasPobImport) {
           if (isAsc) {
-            const ascValid = new Set(getActiveTreeNodes().filter(n => n.kind !== "ascStart").map(n => n.key));
+            // BUG-4: Exclude free/choice Ascendancy nodes (isFreeAllocate || isMultipleChoiceOption) from spent X / 8 pts gauge!
             let cnt = 0;
-            for (const nk of omen.pobImportState.nodes) { if (!startKeysRing.has(nk) && ascValid.has(nk)) cnt++; }
+            for (const n of getActiveTreeNodes()) {
+              if (!n || n.kind === "ascStart" || startKeysRing.has(n.key)) continue;
+              if (!omen.pobImportState.nodes.has(n.key)) continue;
+              if (n.isFreeAllocate || n.isMultipleChoiceOption) ascFreeCnt++;
+              else cnt++;
+            }
             ringAlloc = cnt;
             ringMax = 8;
           } else {
@@ -2280,6 +2497,7 @@
             large: true,
             idSuffix: "treePts"
           })}
+          ${isAsc && ascFreeCnt > 0 ? `<div style="margin-top:4px;"><span class="pill pill-blue pill-xs num" title="Free granted Ascendancy nodes do not count against your 8-point cap">+${ascFreeCnt} free granted</span></div>` : ""}
           ${showFreeformClear ? `<button id="ringClearFreeformBtn" class="btn btn-sm btn-ghost" type="button" style="margin-top:6px;">Reset Freeform (${ringAlloc})</button>` : ""}
         `;
         const rcb = document.getElementById("ringClearFreeformBtn");
@@ -2366,6 +2584,7 @@
           ${renderGuidedNextHeroBtnHtml(td.guided)}
           ${refundChipsHtml}
           ${renderAttrSwapBlockHtml()}
+          ${renderVariantMismatchBlockHtml()}
           <div class="step-actions" style="margin-top:8px;">
             <button id="heroFitTargetBtn" class="btn btn-primary" style="flex:1;" type="button">Fit Tree</button>
             <button id="heroToggleTargetBoxBtn" class="btn" type="button">${omen.targetBuildInputOpen ? "Cancel" : "Change"}</button>
@@ -2604,17 +2823,26 @@
         return;
       }
 
-      const guideDiffNow = pobMatchesGuide ? computeGuidePackDiff(treeState.mode) : null;
+      // BUG-3: Never compute guide diff for a non-guide Ascendancy bucket!
+      const guideDiffNow = (pobMatchesGuide && (!isAsc || viewingAscGuide)) ? computeGuidePackDiff(treeState.mode) : null;
       const guideNameShort = (omen.activeGuidePack && omen.activeGuidePack.name) ? omen.activeGuidePack.name : (omen.liveTreeData && omen.liveTreeData.buildName) || "Build Guide";
 
       if (isAsc) {
+        const ascNodesForBadge = getActiveTreeNodes();
+        const pobSetBadge = (hasPobImport && omen.pobImportState && omen.pobImportState.nodes) ? omen.pobImportState.nodes : null;
+        let ascSpentBadge = alloc;
+        if (guideDiffNow) {
+          ascSpentBadge = guideDiffNow.matched.length;
+        } else if (pobSetBadge) {
+          ascSpentBadge = ascNodesForBadge.filter(n => n && n.kind !== "ascStart" && pobSetBadge.has(n.key) && !n.isFreeAllocate && !n.isMultipleChoiceOption).length;
+        }
         earnedEl.textContent = `${activeAscName} Ascendancy`;
-        budgetEl.textContent = viewingAscGuide ? `${omen.ASC_TREE_STEPS.length} Trials · 8 Ascendancy Points` : "Full PoE 2 Atlas · 26 Ascendancies";
-        badgeEl.textContent = `${guideDiffNow ? guideDiffNow.matched.length : alloc} / 8`;
+        budgetEl.textContent = viewingAscGuide ? `${omen.ASC_TREE_STEPS.length} Trials · 8 Ascendancy Points` : "Full PoE 2 Atlas · 27 Ascendancies";
+        badgeEl.textContent = `${ascSpentBadge} / 8`;
         pillEl.className = (guideDiffNow && guideDiffNow.refunds.length) ? "pill pill-red num" : "pill pill-blue num";
         pillEl.textContent = (guideDiffNow && viewingAscGuide)
           ? (guideDiffNow.refunds.length ? `${guideDiffNow.refunds.length} to refund` : `${guideDiffNow.remaining.length} left`)
-          : (viewingAscGuide ? `${Math.max(0, 8 - alloc)} left` : `${getActiveTreeNodes().length} nodes`);
+          : (viewingAscGuide ? `${Math.max(0, 8 - ascSpentBadge)} left` : `${ascNodesForBadge.length} nodes`);
         if (routeTabBtnEl) routeTabBtnEl.textContent = viewingAscGuide ? `Trials (${omen.ASC_TREE_STEPS.length})` : "Notables";
         if (routeHintEl) {
           routeHintEl.innerHTML = viewingAscGuide
@@ -2735,27 +2963,41 @@
         return;
       }
 
-      // Gate #4 CRITICAL-1: Non-guide ascendancies display their own real notables & fit button
+      // Gate #4 CRITICAL-1 + BUG-3 + BUG-4 + BUG-16: Non-guide ascendancies display their own real notables, fit button & Set Target Build CTA
       if (isAsc && !viewingAscGuide) {
         const ascNodesNow = getActiveTreeNodes();
         const majors = ascNodesNow
           .filter(n => n.kind === "notable" || n.kind === "keystone")
           .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
         const pobSet = (omen.pobImportState && omen.pobImportState.nodes) ? omen.pobImportState.nodes : null;
-        const pobAllocAscCount = pobSet ? ascNodesNow.filter(n => pobSet.has(n.key) && n.kind !== "ascStart").length : 0;
+        let pobAllocAscSpent = 0;
+        let pobAllocAscFree = 0;
+        if (pobSet) {
+          for (const n of ascNodesNow) {
+            if (!n || n.kind === "ascStart" || !pobSet.has(n.key)) continue;
+            if (n.isFreeAllocate || n.isMultipleChoiceOption) pobAllocAscFree++;
+            else pobAllocAscSpent++;
+          }
+        }
+        const guideBaseClsAsc = (omen.activeGuidePack && omen.activeGuidePack.class && omen.activeGuidePack.class.baseClass) || "";
+        const ascMismatchHtml = pobMatchesGuide ? renderAscMismatchNoticeHtml("Guide", omen.getActiveGuideAscName(), guideBaseClsAsc) : "";
         dirEl.innerHTML = `
           <div class="step-meta-row">
             <span class="step-kicker">PoE 2 Ascendancy Atlas</span>
             <span class="pill pill-blue">${majors.length} Major Nodes</span>
           </div>
           <div class="step-title">${omen.escHtml(activeAscName)}</div>
-          <div class="step-benefit">${pobAllocAscCount ? `<b>${pobAllocAscCount}</b> allocated nodes imported from your PoB2 build.` : `Browse all ${ascNodesNow.length} ${omen.escHtml(activeAscName)} passives. Hover any node for exact PoE 2 stats, or click a notable below to jump to it.`}</div>
+          ${ascMismatchHtml}
+          <div class="step-benefit">${(pobAllocAscSpent || pobAllocAscFree) ? `<b>${pobAllocAscSpent}</b> spent${pobAllocAscFree ? ` (+${pobAllocAscFree} free)` : ""} Ascendancy node${(pobAllocAscSpent + pobAllocAscFree) === 1 ? "" : "s"} imported from your PoB2 build.` : `Browse all ${ascNodesNow.length} ${omen.escHtml(activeAscName)} passives. Hover any node for exact PoE 2 stats, or click a notable below to jump to it.`}</div>
           <div class="step-actions">
-            <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">Fit ${omen.escHtml(activeAscName)} Tree</button>
+            <button id="heroToggleTargetBoxBtn" class="btn btn-gold-cta" style="flex:1;justify-content:center;" type="button">${omen.targetBuildInputOpen ? "Cancel" : "Set Target Build"}</button>
+            <button id="heroShowStepBtn" class="btn" type="button">Fit</button>
           </div>
+          ${renderInlineTargetBuildHtml()}
         `;
         const hs = document.getElementById("heroShowStepBtn");
         if (hs) hs.onclick = () => fitNodesInView(getActiveTreeNodes(), 100, true);
+        wireInlineTargetBuildUi(dirEl);
 
         listEl.innerHTML = majors.map((n, idx) => {
           const isAlloc = !!(pobSet && pobSet.has(n.key));
@@ -2828,6 +3070,7 @@
           ${!allComplete && curStep && curStep.hint ? `<div class="step-hint">${omen.escHtml(curStep.hint)}</div>` : ""}
           ${refundChipsHtml}
           ${renderAttrSwapBlockHtml()}
+          ${renderVariantMismatchBlockHtml()}
           ${otherModeHint}
           <div class="step-actions" style="margin-top:8px;">
             <button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">${(allComplete || !curStep) ? "Fit Tree" : `Focus Step ${curStep.idx}`}</button>
@@ -3107,9 +3350,12 @@
             const tgtStatLine = (tgtAnointInfo && tgtAnointInfo.stats.length) ? tgtAnointInfo.stats.slice(0, 2).join(" · ") : "";
             targetAnointBlockHtml = `
               <div class="target-anoint-mini">
-                <div class="omen-anoint-hdr">
-                  <span class="omen-anoint-title-row" style="min-width:0;">${amuletIco}<span class="anoint-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Target Anoint: ${omen.escHtml(tgtAnointName)}</span></span>
-                  <span class="pill ${isMatchedAnoint ? "pill-green" : "pill-pink"} pill-xs" style="flex-shrink:0;">${isMatchedAnoint ? `${omen.ico("check")} Matched` : "Target"}</span>
+                <div class="omen-anoint-hdr" style="align-items:flex-start;">
+                  <div style="min-width:0;flex:1;">
+                    <div class="target-anoint-eyebrow">Target Anoint</div>
+                    <span class="omen-anoint-title-row" style="min-width:0;">${amuletIco}<span class="anoint-name" title="${omen.escHtml(tgtAnointName)}">${omen.escHtml(tgtAnointName)}</span></span>
+                  </div>
+                  <span class="pill ${isMatchedAnoint ? "pill-green" : "pill-pink"} pill-xs" style="flex-shrink:0;margin-top:2px;">${isMatchedAnoint ? `${omen.ico("check")} Matched` : "Target"}</span>
                 </div>
                 ${tgtStatLine ? `<div class="omen-anoint-stats" title="${omen.escHtml(tgtStatLine)}">${omen.escHtml(tgtStatLine)}</div>` : ""}
                 ${tgtChips ? `<div class="omen-emotion-chips">${tgtChips}</div>` : ""}
@@ -3463,19 +3709,26 @@
         ? `<div class="pob-warn-box" style="margin-top:6px;padding:5px 8px;font-size:11px;">${omen.ico("warn")} Imported snapshot is <b>Lv ${impLvlNow}</b> (${staleLvlsBehind} lvl${staleLvlsBehind === 1 ? "" : "s"} behind your live <b>Lv ${liveLvlNow}</b> character) — re-import fresh GGG Character JSON or PoB2 export to sync recent respecs!</div>`
         : "";
 
-      // Non-matching imported builds (no guide pack for this class) show their active Gold build summary cleanly!
-      if (!omen.isPobImportMatchingActiveGuide()) {
-        const validKeys = new Set(getActiveTreeNodes().filter(n => n.kind !== "classStart" && n.kind !== "ascStart").map(n => n.key));
+      // BUG-3: Non-matching imported builds (or browsing a non-guide Ascendancy) show their active Gold build summary cleanly!
+      if (!omen.isPobImportMatchingActiveGuide() || (treeState.mode === "asc" && !isViewingGemlingAscGuide())) {
+        const activeList = getActiveTreeNodes();
         let allocatedCnt = 0;
-        for (const nk of omen.pobImportState.nodes) {
-          if (!startKeys.has(nk) && validKeys.has(nk)) allocatedCnt++;
+        let freeCnt = 0;
+        for (const n of activeList) {
+          if (!n || n.kind === "classStart" || n.kind === "ascStart" || startKeys.has(n.key)) continue;
+          if (!omen.pobImportState.nodes.has(n.key)) continue;
+          if (treeState.mode === "asc" && (n.isFreeAllocate || n.isMultipleChoiceOption)) freeCnt++;
+          else allocatedCnt++;
         }
         if (refLeg) refLeg.style.display = "none";
-        const clsTxt = omen.pobImportState.ascendClassName || omen.pobImportState.className || "PoB2 Build";
+        const clsTxt = treeState.mode === "asc"
+          ? getEffectiveSelectedAscName()
+          : (omen.pobImportState.ascendClassName || omen.pobImportState.className || "PoB2 Build");
+        const ptsTxt = freeCnt > 0 ? `${allocatedCnt} (+${freeCnt} free) pts` : `${allocatedCnt} pts`;
         if (sumEl) {
           sumEl.innerHTML = `
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-              <span class="pill pill-amber pill-xs num">${allocatedCnt} Allocated</span>
+              <span class="pill pill-amber pill-xs num">${allocatedCnt} Allocated${freeCnt > 0 ? ` (+${freeCnt} free)` : ""}</span>
               ${omen.pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${omen.pobImportState.level} ${omen.escHtml(clsTxt)}</span>` : ""}
               ${staleSnapPill}
             </div>
@@ -3491,7 +3744,7 @@
             canvasPill.innerHTML = `
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
                 <span class="pill pill-amber pill-xs">PoB2 Import</span>
-                <span style="color:var(--text);font-weight:600;">${omen.escHtml(clsTxt)} · ${allocatedCnt} pts</span>
+                <span style="color:var(--text);font-weight:600;">${omen.escHtml(clsTxt)} · ${ptsTxt}</span>
                 ${staleSnapPill}
                 <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Dismiss pill">×</button>
               </div>
@@ -3539,16 +3792,18 @@
           const gdGuidedSum = gd ? getGuidedNextSummary(gd.guided) : null;
           canvasPill.style.display = "block";
           canvasPill.innerHTML = `
-            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div class="canvas-diff-row">
               <span class="pill pill-pink pill-xs">Guide Diff</span>
               <span class="num" style="color:var(--gold-bright);">${matched.length} matched</span>
               <span class="pill ${refunds.length ? "pill-red" : "pill-green"} pill-xs num">${refunds.length} refund</span>
               ${attrMismatches.length ? `<button type="button" id="canvasDiffAttrSwapBtn" class="pill pill-attr-swap pill-xs num" title="Click to fly to each mismatched Attribute travel node">${attrMismatches.length} Attr Swap${attrMismatches.length === 1 ? "" : "s"}</button>` : ""}
               <span class="num" style="color:#ecc4d7;">${remaining.length} left</span>
               ${staleSnapPill}
-              ${hasExpGuide ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
-              <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
-              <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;margin-left:auto;" title="Hide banner">×</button>
+              <span class="canvas-diff-actions">
+                ${hasExpGuide ? `<button type="button" id="canvasDiffToggleBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">${canvasDiffExpanded ? "Hide" : "List"}</button>` : ""}
+                <button type="button" id="canvasDiffClearBtn" class="btn btn-sm btn-ghost" style="padding:1px 5px;font-size:10px;">Clear</button>
+                <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Hide banner">×</button>
+              </span>
             </div>
             ${gdGuidedSum ? `<div style="margin-top:5px;"><button type="button" id="canvasDiffNextFlyBtn" class="canvas-next-fly-btn" title="${omen.escHtml(gdGuidedSum.titleText)} — Click to fly straight here (C)"><span class="guided-next-sonar-dot" style="width:7px;height:7px;border-width:1.5px;flex-shrink:0;" aria-hidden="true"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${omen.escHtml(gdGuidedSum.titleText)}</span></button></div>` : ""}
             ${hasExpGuide && canvasDiffExpanded ? `<div class="refund-list" style="margin-top:6px;">${refundChips}${attrSwapChipsHtml}</div>` : ""}
@@ -3630,8 +3885,10 @@
       const q = query.trim().toLowerCase();
       if (!q) return [];
       const tokens = q.split(/\s+/).filter(Boolean);
+      const uCtx = getActiveUnlockCtx();
       const scored = [];
       for (const n of omen.liveTreeData.nodes) {
+        if (n.unlockAsc && !tg.isNodeUnlockAllowed(n, uCtx)) continue;
         const eff = getEffectiveNodeMeta(n);
         if (!eff.name) continue;
         const nameLow = eff.name.toLowerCase();
@@ -3684,7 +3941,7 @@
           if (n.build.isAsc) badge = `<span class="pill pill-green pill-xs">Asc #${n.build.order}</span>`;
           else if (n.build.weaponSet === 1) badge = `<span class="pill pill-ws1 pill-xs">Set I #${n.build.order}</span>`;
           else if (n.build.weaponSet === 2) badge = `<span class="pill pill-ws2 pill-xs">Set II #${n.build.order}</span>`;
-          else if (n.build.weaponSet === 3) badge = `<span class="pill pill-ws3 pill-xs" style="border-color:rgba(86,163,166,0.55);color:#bce3e5;">Set III #${n.build.order}</span>`;
+          else if (n.build.weaponSet === 3) badge = `<span class="pill pill-ws3 pill-xs" style="border-color:rgba(63,184,168,0.55);color:#a8ede4;">Set III #${n.build.order}</span>`;
           else badge = `<span class="pill pill-blue pill-xs">Build #${n.build.order}</span>`;
         } else if (n.asc) badge = `<span class="pill pill-blue pill-xs">${omen.escHtml(normalizeAscName(n.asc))}</span>`;
         else if (n.kind === "keystone") badge = `<span class="pill pill-amber pill-xs">Keystone</span>`;
@@ -3747,7 +4004,7 @@
         const p = worldToScreen(n.x, n.y);
         const st = getNodeState(n, frameCtx);
         const isBeacon = Boolean((frameCtx.guidedNextKey && n.key === frameCtx.guidedNextKey) || (activeSearchKey && activeSearchKey === n.key));
-        const isActive = st !== "bg";
+        const isActive = st !== "bg" && st !== "start_inactive";
         const nodeScale = isBeacon ? beaconScale : (isActive ? activeScale : bgScale);
         const baseRad = (n.kind === "classStart" || n.kind === "ascStart") ? 21
           : (n.kind === "keystone" ? 18 : (n.kind === "notable" ? 14 : (n.kind === "jewel" ? 13 : 7.6)));
@@ -3786,20 +4043,24 @@
       } else if (impWs === 2 || (!impWs && tgtWs === 2)) {
         meta += `<div class="tt-note" style="border-color:rgba(167,139,250,0.45);color:#ddd6fe;"><b>Weapon Set II</b>${impWs === 2 ? " (Allocated on Set II)" : " (Target Set II)"}</div>`;
       } else if (impWs === 3 || (!impWs && tgtWs === 3)) {
-        meta += `<div class="tt-note" style="border-color:rgba(86,163,166,0.52);color:#bce3e5;"><b>Weapon Set III</b>${impWs === 3 ? " (Allocated on Set III)" : " (Target Set III)"}</div>`;
+        meta += `<div class="tt-note" style="border-color:rgba(63,184,168,0.52);color:#a8ede4;"><b>Weapon Set III</b>${impWs === 3 ? " (Allocated on Set III)" : " (Target Set III)"}</div>`;
       }
       const attrSwapHit = computeTargetAttrMismatches(treeState.mode).find(a => a.key === String(node.key));
       if (attrSwapHit) {
         meta += `<div class="tt-attr-swap"><b>Attribute Swap:</b> ${omen.escHtml(attrSwapHit.myAttr)} → ${omen.escHtml(attrSwapHit.targetAttr)}</div>`;
       }
-      if (node.kind === "jewel" && activeIntel.targetJewels && activeIntel.targetJewels[String(node.key)]) {
+      const varSwapHit = computeVariantMismatches(treeState.mode).find(v => v.key === String(node.key));
+      if (varSwapHit) {
+        meta += `<div class="tt-attr-swap"><b>Choice Mismatch:</b> ${omen.escHtml(varSwapHit.myName)} → ${omen.escHtml(varSwapHit.targetName)}</div>`;
+      }
+      if ((node.kind === "jewel" || node.containJewelSocket) && activeIntel.targetJewels && activeIntel.targetJewels[String(node.key)]) {
         const tj = activeIntel.targetJewels[String(node.key)];
         meta += `<div class="tt-target-jewel"><b>Target Jewel:</b> ${omen.escHtml(tj.title)}${tj.keyMods && tj.keyMods.length ? `<div style="margin-top:2px;color:#b7cef0;">${tj.keyMods.slice(0, 2).map(m => omen.escHtml(m)).join("<br>")}</div>` : ""}</div>`;
       }
       if (nState === "refund") {
         meta += `<div class="tt-refund">OFF-TARGET — Refund at The Hooded One</div>`;
       }
-      const npEntry = (nState !== "allocated" && nState !== "start")
+      const npEntry = (nState !== "allocated" && nState !== "start" && nState !== "start_inactive" && nState !== "ws1" && nState !== "ws2" && nState !== "ws3")
         ? getNodePowerForNode(node) : null;
       if (npEntry && (treeState.showNodePower || (treeState.previewPathKeys && treeState.previewPathKeys.has(node.key)))) {
         const pBits = [];

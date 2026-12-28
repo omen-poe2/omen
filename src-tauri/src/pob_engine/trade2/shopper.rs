@@ -4,7 +4,8 @@ use super::catalog::Trade2StatCatalog;
 use super::matching::is_invalid_1_0_explicit_mod_for_category;
 use super::query::build_public_market_upgrade_query;
 use super::{
-    percent_encode, ShopperParsedIntent, ShopperWantedMod, Trade2GeneratedQuery,
+    build_req_filters_map, has_meaningful_budget, normalize_jewel_base, percent_encode,
+    smart_min_floor_for_stat, ShopperParsedIntent, ShopperWantedMod, Trade2GeneratedQuery,
     Trade2QueryOptions,
 };
 use crate::pob_engine::types::PobSlotWeightsResult;
@@ -183,6 +184,8 @@ pub fn parse_shopper_prompt(
     let eff_chaos_per_div = if chaos_per_div > 0.5 { chaos_per_div } else { 20.0 };
 
     let mut max_price_ex: Option<f64> = None;
+    let mut max_price_currency: Option<String> = None;
+    let mut max_price_native: Option<f64> = None;
     for caps in BUDGET_RE.captures_iter(&lo) {
         let unit = caps[2].to_ascii_lowercase();
         if unit.starts_with("chaos") {
@@ -194,14 +197,16 @@ pub fn parse_shopper_prompt(
         }
         if let Ok(v) = caps[1].parse::<f64>() {
             if v.is_finite() && v > 0.0 {
-                let ex_v = if unit.starts_with("div") {
-                    v * eff_div_ex
+                let (ex_v, canon_cur) = if unit.starts_with("div") {
+                    (v * eff_div_ex, "divine")
                 } else if unit.starts_with("chaos") {
-                    v * (eff_div_ex / eff_chaos_per_div)
+                    (v * (eff_div_ex / eff_chaos_per_div), "chaos")
                 } else {
-                    v
+                    (v, "exalted")
                 };
                 max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
+                max_price_currency = Some(canon_cur.to_string());
+                max_price_native = Some((v * 100.0).round() / 100.0);
                 break;
             }
         }
@@ -212,6 +217,8 @@ pub fn parse_shopper_prompt(
                 if v.is_finite() && v > 0.0 {
                     let ex_v = v * (eff_div_ex / eff_chaos_per_div);
                     max_price_ex = Some((ex_v.clamp(1.0, 1_000_000.0) * 10.0).round() / 10.0);
+                    max_price_currency = Some("chaos".to_string());
+                    max_price_native = Some((v * 100.0).round() / 100.0);
                 }
             }
         }
@@ -312,6 +319,7 @@ pub fn parse_shopper_prompt(
     ];
 
     let mut base_type: Option<String> = None;
+    let mut jewel_base: Option<String> = None;
     let mut slot = if fallback_slot.trim().is_empty() {
         "Weapon 1".to_string()
     } else {
@@ -329,6 +337,24 @@ pub fn parse_shopper_prompt(
             item_category = Some((*bcat).to_string());
             trade_api_category = Some((*btcat).to_string());
             break;
+        }
+    }
+
+    // Detect explicit Jewel bases (`ruby jewel`, `emerald jewel`, `sapphire jewel`)
+    if !slot_explicit {
+        for (pat, jb) in [
+            (r"(?i)\bruby\s+jewels?\b", "Ruby"),
+            (r"(?i)\bemerald\s+jewels?\b", "Emerald"),
+            (r"(?i)\bsapphire\s+jewels?\b", "Sapphire"),
+        ] {
+            if Regex::new(pat).unwrap().is_match(&lo) {
+                jewel_base = Some(jb.to_string());
+                slot = "Jewel 1".to_string();
+                slot_explicit = true;
+                item_category = Some("Jewel".to_string());
+                trade_api_category = Some("jewel".to_string());
+                break;
+            }
         }
     }
 
@@ -849,6 +875,8 @@ pub fn parse_shopper_prompt(
         filter_pills.push(format!("Unique: {}", uname));
     } else if let Some(ref bt) = base_type {
         filter_pills.push(bt.clone());
+    } else if let Some(ref jb) = jewel_base {
+        filter_pills.push(format!("{jb} Jewel"));
     } else if let Some(ref ic) = item_category {
         filter_pills.push(ic.clone());
     } else {
@@ -857,7 +885,20 @@ pub fn parse_shopper_prompt(
     if let Some(lvl) = max_req_level {
         filter_pills.push(format!("<= Lv {lvl}"));
     }
-    if let Some(px) = max_price_ex {
+    if let (Some(cur), Some(nat)) = (max_price_currency.as_deref(), max_price_native) {
+        let lbl = match cur {
+            "divine" => {
+                if (nat - nat.round()).abs() < 0.05 {
+                    format!("<= {:.0} Div", nat.round())
+                } else {
+                    format!("<= {:.1} Div", nat)
+                }
+            }
+            "chaos" => format!("<= {:.0} Chaos", nat.round()),
+            _ => format!("<= {:.0} Ex", nat.round()),
+        };
+        filter_pills.push(lbl);
+    } else if let Some(px) = max_price_ex {
         filter_pills.push(format!("<= {:.0} Ex", px));
     }
     if exclude_corrupted {
@@ -886,11 +927,17 @@ pub fn parse_shopper_prompt(
         item_category,
         trade_api_category: if eff_cat.is_empty() { None } else { Some(eff_cat) },
         base_type,
+        jewel_base,
         unique_name,
         min_spirit,
         mode,
         max_price_ex,
+        max_price_currency,
+        max_price_native,
         max_req_level,
+        req_str_max: None,
+        req_dex_max: None,
+        req_int_max: None,
         level_explicit,
         instant_buyout_only,
         exclude_corrupted,
@@ -904,9 +951,10 @@ pub fn parse_shopper_prompt(
     }
 }
 
-/// Builds a 100% GGG ToS-safe public Trade 2 query for Omen's Smart Item Shopper (v7.1.0).
-/// Supports Instant Buyout Only (`securable` default), exact `base_type`, uncorrupted filter,
-/// explicit `wanted_mods` (`type: "and"`, up to 6 verified PoE 2 `1.0` stat IDs), or PoB2 slot-weight fallback!
+/// Builds a 100% GGG ToS-safe public Trade 2 query for Omen's Smart Item Shopper (v8.7.0).
+/// Supports Instant Buyout Only (`securable` default), exact `base_type` / `jewel_base`,
+/// full `req_filters.{lvl,str,dex,int}`, native currency filtering, smart minimum floors for
+/// budgeted un-numbered mods, explicit `wanted_mods`, or PoB2 slot-weight fallback!
 pub fn build_shopper_trade2_query(
     trade_api_category: &str,
     wanted_mods: &[ShopperWantedMod],
@@ -929,14 +977,23 @@ pub fn build_shopper_trade2_query(
 
     let catalog = Trade2StatCatalog::global();
     let status_opt = opts.status.as_deref().unwrap_or("securable");
+    let jewel_base = normalize_jewel_base(opts.jewel_base.as_deref());
+    let eff_cat = if !trade_api_category.is_empty() {
+        trade_api_category
+    } else if jewel_base.is_some() {
+        "jewel"
+    } else {
+        ""
+    };
+    let meaningful_budget = has_meaningful_budget(opts);
 
     let mut filters = Map::new();
     let mut tf = Map::new();
-    if let Some(_) = unique_name {
+    if unique_name.is_some() {
         tf.insert("rarity".to_string(), json!({ "option": "unique" }));
     } else {
-        if !trade_api_category.is_empty() {
-            tf.insert("category".to_string(), json!({ "option": trade_api_category }));
+        if !eff_cat.is_empty() {
+            tf.insert("category".to_string(), json!({ "option": eff_cat }));
         }
         if opts.non_unique_only {
             tf.insert("rarity".to_string(), json!({ "option": "nonunique" }));
@@ -958,10 +1015,11 @@ pub fn build_shopper_trade2_query(
         );
     }
 
-    if let Some(max_lvl) = opts.max_level.filter(|&l| l > 0 && l < 100) {
+    let rf = build_req_filters_map(opts);
+    if !rf.is_empty() {
         filters.insert(
             "req_filters".to_string(),
-            json!({ "disabled": false, "filters": { "lvl": { "max": max_lvl } } }),
+            json!({ "disabled": false, "filters": Value::Object(rf) }),
         );
     }
 
@@ -993,8 +1051,8 @@ pub fn build_shopper_trade2_query(
             continue;
         }
         if unique_name.is_none()
-            && !trade_api_category.is_empty()
-            && is_invalid_1_0_explicit_mod_for_category(trade_api_category, &wm.stat_id)
+            && !eff_cat.is_empty()
+            && is_invalid_1_0_explicit_mod_for_category(eff_cat, &wm.stat_id)
         {
             continue;
         }
@@ -1004,7 +1062,16 @@ pub fn build_shopper_trade2_query(
         let mut f_obj = Map::new();
         f_obj.insert("id".to_string(), json!(wm.stat_id));
         let mut val_obj = Map::new();
-        if let Some(mn) = wm.min.filter(|v| v.is_finite()) {
+        // Bug 2 fix: when wanted_mods has un-numbered mods and budget >= 20 Ex / >= 1 Div,
+        // apply smart level-aware minimum floors so `price: asc` skips 1 Ex trash!
+        let eff_min = wm.min.filter(|v| v.is_finite()).or_else(|| {
+            if wm.max.is_none() && unique_name.is_none() && meaningful_budget {
+                smart_min_floor_for_stat(&wm.stat_id, opts.max_level, eff_cat)
+            } else {
+                None
+            }
+        });
+        if let Some(mn) = eff_min {
             val_obj.insert("min".to_string(), json!(mn));
         }
         if let Some(mx) = wm.max.filter(|v| v.is_finite()) {
@@ -1021,7 +1088,7 @@ pub fn build_shopper_trade2_query(
         "filters": and_filters
     })];
 
-    let cat_lo = trade_api_category.to_ascii_lowercase();
+    let cat_lo = eff_cat.to_ascii_lowercase();
     let is_attack_weapon = unique_name.is_none()
         && cat_lo.starts_with("weapon.")
         && !matches!(
@@ -1043,6 +1110,10 @@ pub fn build_shopper_trade2_query(
     }
     if let Some(bt) = opts.base_type.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         query_inner.insert("type".to_string(), json!(bt));
+    } else if unique_name.is_none() {
+        if let Some(jb) = jewel_base.filter(|_| cat_lo == "jewel") {
+            query_inner.insert("type".to_string(), json!(jb));
+        }
     }
     query_inner.insert("filters".to_string(), Value::Object(filters));
     query_inner.insert("stats".to_string(), Value::Array(stats_arr));
@@ -1064,6 +1135,6 @@ pub fn build_shopper_trade2_query(
         query_json,
         filter_count: and_filters.len() + eq_filter_count,
         complexity_used: 8 + and_filters.len() * 4 + eq_filter_count * 3,
-        trade_api_category: trade_api_category.to_string(),
+        trade_api_category: eff_cat.to_string(),
     }
 }

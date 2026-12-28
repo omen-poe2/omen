@@ -581,7 +581,10 @@ local function get_valid_candidate_slots(b, item, explicitSlot)
         if is_valid(explicitSlot) then
             return { explicitSlot }
         end
-        return {}
+        -- Generic "Jewel" / "Jewel 1" alias: fall through to probe all active "Jewel <nodeId>" sockets
+        if not (explicitSlot:find("^Jewel") and item.type == "Jewel") then
+            return {}
+        end
     end
 
     local probeOrder = {}
@@ -664,8 +667,169 @@ local function mode_weights_lua(mode)
         return 1.8, 0.25, 0.15
     elseif m == "survival" or m == "ehp" then
         return 0.25, 1.5, 1.2
+    elseif m == "max_ehp" then
+        return 0.15, 1.8, 1.5
+    elseif m == "cap_resists" then
+        return 0.35, 0.85, 0.85
+    elseif m == "fix_spirit" then
+        return 0.50, 0.45, 0.30
+    elseif m == "fix_sustain" then
+        return 0.45, 0.65, 0.40
+    elseif m == "auto_fix" then
+        return 1.0, 0.70, 0.55
     end
     return 1.0, 0.65, 0.50
+end
+
+local function clamp_num(v, lo, hi)
+    if v < lo then return lo end
+    if v > hi then return hi end
+    return v
+end
+
+-- Shared goal-aware bonus for compute_slot_weights (isBlankDelta=true),
+-- compare_items_batch, and simulate_uniques (isBlankDelta=false).
+local function compute_goal_mode_bonus(mode, refM, baseM, afterM, slotName, isBlankDelta)
+    local m = (opt_str(mode) or "balanced"):lower()
+    if not refM or not baseM or not afterM then return 0.0 end
+    if m ~= "cap_resists" and m ~= "fix_spirit" and m ~= "max_ehp" and m ~= "fix_sustain" and m ~= "auto_fix" then
+        return 0.0
+    end
+
+    local isCI = (refM.isChaosInoculation == true) or ((refM.chaosRes or 0) >= 100)
+    local bonus = 0.0
+
+    -- 1. Resistance deficit closure (cap_resists / auto_fix)
+    if m == "cap_resists" or m == "auto_fix" then
+        if isBlankDelta then
+            local dFire = ((afterM.fireRes or 0) + (afterM.fireResOverCap or 0)) - ((baseM.fireRes or 0) + (baseM.fireResOverCap or 0))
+            local dCold = ((afterM.coldRes or 0) + (afterM.coldResOverCap or 0)) - ((baseM.coldRes or 0) + (baseM.coldResOverCap or 0))
+            local dLight = ((afterM.lightRes or 0) + (afterM.lightResOverCap or 0)) - ((baseM.lightRes or 0) + (baseM.lightResOverCap or 0))
+            local dChaos = ((afterM.chaosRes or 0) + (afterM.chaosResOverCap or 0)) - ((baseM.chaosRes or 0) + (baseM.chaosResOverCap or 0))
+
+            local liveFireDef = math.max(0, (refM.fireResMax or 75) - (refM.fireRes or 0))
+            local liveColdDef = math.max(0, (refM.coldResMax or 75) - (refM.coldRes or 0))
+            local liveLightDef = math.max(0, (refM.lightResMax or 75) - (refM.lightRes or 0))
+            local liveChaosDef = isCI and 0 or math.max(0, (refM.chaosResMax or 75) - (refM.chaosRes or 0))
+
+            local function res_gain(delta, liveDef, blankDef, liveW, blankW)
+                if delta > 0 then
+                    local liveClosed = math.min(delta, liveDef)
+                    local blankExtra = math.max(0, math.min(delta, blankDef) - liveClosed)
+                    return (liveClosed * liveW) + (blankExtra * blankW)
+                elseif delta < 0 then
+                    return delta * blankW
+                end
+                return 0.0
+            end
+
+            if m == "cap_resists" then
+                local bFireDef = math.max(0, (baseM.fireResMax or 75) - (baseM.fireRes or 0))
+                local bColdDef = math.max(0, (baseM.coldResMax or 75) - (baseM.coldRes or 0))
+                local bLightDef = math.max(0, (baseM.lightResMax or 75) - (baseM.lightRes or 0))
+                local bChaosDef = isCI and 0 or math.max(0, (baseM.chaosResMax or 75) - (baseM.chaosRes or 0))
+                bonus = bonus
+                    + res_gain(dFire, liveFireDef, bFireDef, 1.4, 0.55)
+                    + res_gain(dCold, liveColdDef, bColdDef, 1.4, 0.55)
+                    + res_gain(dLight, liveLightDef, bLightDef, 1.4, 0.55)
+                    + (isCI and 0.0 or res_gain(dChaos, liveChaosDef, bChaosDef, 0.85, 0.30))
+            else
+                local liveChaosLow = isCI and 0 or math.max(0, 35 - (refM.chaosRes or 0))
+                bonus = bonus
+                    + res_gain(dFire, liveFireDef, 0, 0.75, 0.0)
+                    + res_gain(dCold, liveColdDef, 0, 0.75, 0.0)
+                    + res_gain(dLight, liveLightDef, 0, 0.75, 0.0)
+                    + (isCI and 0.0 or res_gain(dChaos, liveChaosLow, 0, 0.40, 0.0))
+            end
+        else
+            local defBeforeEle = math.max(0, (baseM.fireResMax or 75) - (baseM.fireRes or 0))
+                + math.max(0, (baseM.coldResMax or 75) - (baseM.coldRes or 0))
+                + math.max(0, (baseM.lightResMax or 75) - (baseM.lightRes or 0))
+            local defAfterEle = math.max(0, (afterM.fireResMax or 75) - (afterM.fireRes or 0))
+                + math.max(0, (afterM.coldResMax or 75) - (afterM.coldRes or 0))
+                + math.max(0, (afterM.lightResMax or 75) - (afterM.lightRes or 0))
+            local closedEle = defBeforeEle - defAfterEle
+            if m == "cap_resists" then
+                local defBeforeChaos = isCI and 0 or math.max(0, (baseM.chaosResMax or 75) - (baseM.chaosRes or 0))
+                local defAfterChaos = isCI and 0 or math.max(0, (afterM.chaosResMax or 75) - (afterM.chaosRes or 0))
+                bonus = bonus + (closedEle * 1.1) + ((defBeforeChaos - defAfterChaos) * 0.65)
+            else
+                local defBeforeChaosLow = isCI and 0 or math.max(0, 35 - (baseM.chaosRes or 0))
+                local defAfterChaosLow = isCI and 0 or math.max(0, 35 - (afterM.chaosRes or 0))
+                bonus = bonus + (closedEle * 0.60) + ((defBeforeChaosLow - defAfterChaosLow) * 0.35)
+            end
+        end
+    end
+
+    -- 2. Spirit headroom (fix_spirit / auto_fix)
+    if m == "fix_spirit" or m == "auto_fix" then
+        local dSpirit = isBlankDelta
+            and ((afterM.spirit or 0) - (baseM.spirit or 0))
+            or ((afterM.spiritUnreservedStrict or afterM.spiritUnreserved or afterM.spirit or 0)
+                - (baseM.spiritUnreservedStrict or baseM.spiritUnreserved or baseM.spirit or 0))
+        local refSpirit = (refM.spiritUnreservedStrict ~= nil) and refM.spiritUnreservedStrict or (refM.spiritUnreserved or 0)
+        if m == "fix_spirit" then
+            bonus = bonus + (dSpirit * ((refSpirit <= 15) and 1.6 or 0.9))
+        elseif refSpirit < 0 then
+            bonus = bonus + (dSpirit * 1.3)
+        elseif refSpirit <= 15 then
+            bonus = bonus + (dSpirit * 0.55)
+        end
+    end
+
+    -- 3. Life/ES pool scaling (max_ehp)
+    if m == "max_ehp" then
+        local basePool = math.max(1, (isCI and 0 or (baseM.life or 0)) + (baseM.energyShield or 0))
+        local afterPool = math.max(1, (isCI and 0 or (afterM.life or 0)) + (afterM.energyShield or 0))
+        local poolPct = compute_pct_delta(basePool, afterPool)
+        bonus = bonus + (poolPct * 0.45)
+    end
+
+    -- 4. Sustain recovery (fix_sustain / auto_fix)
+    if m == "fix_sustain" or m == "auto_fix" then
+        local refLife = math.max(200, refM.life or 0)
+        local refEs = math.max(100, refM.energyShield or 0)
+        local refMana = math.max(100, refM.mana or 0)
+        local refLifeRegen = (refM.lifeRegenNet ~= nil) and refM.lifeRegenNet or (refM.lifeRegen or 0)
+        local refManaNet = refM.manaSustainNet or 0
+        local dLifeRegen = ((afterM.lifeRegenNet ~= nil) and afterM.lifeRegenNet or (afterM.lifeRegen or 0))
+            - ((baseM.lifeRegenNet ~= nil) and baseM.lifeRegenNet or (baseM.lifeRegen or 0))
+        local dLifeLeech = (afterM.lifeLeechRate or 0) - (baseM.lifeLeechRate or 0)
+        local dManaNet = (afterM.manaSustainNet or 0) - (baseM.manaSustainNet or 0)
+        local dEsRech = (afterM.esRechargeRate or 0) - (baseM.esRechargeRate or 0)
+        local dEsRegen = (afterM.esRegenNet or 0) - (baseM.esRegenNet or 0)
+
+        if m == "fix_sustain" then
+            if not isCI then
+                local lrMult = (refLifeRegen < 0) and 2.4 or ((refLifeRegen < refLife * 0.03) and 1.4 or 0.8)
+                bonus = bonus + clamp_num((dLifeRegen / refLife) * 100.0 * 4.0 * lrMult, -35.0, 55.0)
+                bonus = bonus + clamp_num((dLifeLeech / refLife) * 100.0 * 2.5, -25.0, 40.0)
+            end
+            local manaDenom = math.max(25.0, math.abs(refM.manaCostPerSec or 0), refMana * 0.08)
+            local mnMult = (refManaNet < 0) and 2.0 or 0.9
+            bonus = bonus + clamp_num((dManaNet / manaDenom) * 16.0 * mnMult, -35.0, 55.0)
+            if isCI or (refM.energyShield or 0) >= 100 then
+                bonus = bonus + clamp_num(((dEsRech / refEs) * 100.0 * 1.2) + ((dEsRegen / refEs) * 100.0 * 3.5), -25.0, 40.0)
+            end
+        else
+            if (not isCI) and refLifeRegen < 0 then
+                bonus = bonus + clamp_num((dLifeRegen / refLife) * 100.0 * 4.5, -25.0, 40.0)
+                bonus = bonus + clamp_num((dLifeLeech / refLife) * 100.0 * 2.0, -15.0, 25.0)
+            end
+            if refManaNet < 0 then
+                local manaDenom = math.max(25.0, math.abs(refManaNet))
+                bonus = bonus + clamp_num((dManaNet / manaDenom) * 18.0, -25.0, 40.0)
+            end
+        end
+    end
+
+    -- 5. Boots Movement Speed deficit in auto_fix (< 25% MS)
+    if m == "auto_fix" and slotName == "Boots" and (refM.moveSpeedPct or 0) < 25.0 then
+        local dMs = (afterM.moveSpeedPct or 0) - (baseM.moveSpeedPct or 0)
+        bonus = bonus + (dMs * 0.9)
+    end
+
+    return bonus
 end
 
 local function req_source_label(src)
@@ -1965,6 +2129,11 @@ local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bo
         - (effBaseMetrics.manaSustainNet or effBaseMetrics.manaNetPerSec or 0),
         1
     )
+    local lifeRegenNetDelta = round_n(
+        ((newMetrics.lifeRegenNet ~= nil) and newMetrics.lifeRegenNet or (newMetrics.lifeRegen or 0))
+        - ((effBaseMetrics.lifeRegenNet ~= nil) and effBaseMetrics.lifeRegenNet or (effBaseMetrics.lifeRegen or 0)),
+        1
+    )
 
     return {
         slotName = slotName,
@@ -1995,6 +2164,7 @@ local function evaluate_item_in_slot(b, item, slotName, useFull, baseMetrics, bo
         spiritDelta = newMetrics.spirit - effBaseMetrics.spirit,
         spiritUnreservedDelta = spiritUnreservedDelta,
         manaSustainNetDelta = manaSustainNetDelta,
+        lifeRegenNetDelta = lifeRegenNetDelta,
         moveSpeedDeltaPct = moveSpeedDeltaPct,
         lifeLeechDelta = round_n(newMetrics.lifeLeechRate - effBaseMetrics.lifeLeechRate, 1),
         manaLeechDelta = round_n(newMetrics.manaLeechRate - effBaseMetrics.manaLeechRate, 1),
@@ -2595,10 +2765,11 @@ local function is_resocket_accepted(baseEv, newEv)
     return beatScore or beatDps or beatEhp
 end
 
-local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, mode, unparsedCnt, rawEval)
+local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, baseMetrics, bossBaseMetrics, bossIdx, mode, unparsedCnt, rawEval, autoMaxQuality, allowSockets)
     -- Gate #3 M3: Mirrored items can NEVER be socketed, Artificer'd, Anointed, Catalyzed, or Quality-upgraded!
     if candItem.mirrored then return nil end
 
+    local simSocketsAllowed = (allowSockets ~= false)
     local slotObj = b.itemsTab.slots[slotName]
     local eqItem = slotObj and slotObj.selItemId and b.itemsTab.items[slotObj.selItemId]
     local eqSockets = eqItem and safe_u32(eqItem.itemSocketCount) or 0
@@ -2607,7 +2778,7 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
 
     -- 1. Amulet Anoint parity: copy equipped Allocates <Notable> onto unanointed non-corrupted candidate Amulet!
     local copiedAnoint, anointLine = nil, nil
-    if isModifiable and eqItem and (candItem.type == "Amulet" or slotName == "Amulet") then
+    if simSocketsAllowed and isModifiable and eqItem and (candItem.type == "Amulet" or slotName == "Amulet") then
         if not extract_item_anoint(candItem) then
             local eqA, eqALine = extract_item_anoint(eqItem)
             if eqA then
@@ -2620,7 +2791,7 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     -- 2. Jewellery Catalyst parity: Ring / Amulet / canHaveCatalyst ONLY (NO Belts!), Breach Ring up to 50%!
     local copiedCatalystId, copiedCatalyst, targetCatQuality = nil, nil, 0
     local canCatalyst = (candItem.type == "Ring" or candItem.type == "Amulet" or candItem.canHaveCatalyst == true)
-    if isModifiable and canCatalyst and eqItem then
+    if simSocketsAllowed and isModifiable and canCatalyst and eqItem then
         local candCatId, _, candCatQ = extract_item_catalyst(candItem)
         if not candCatId or candCatQ <= 0 then
             local eqCatId, eqCatDesc, eqCatQ = extract_item_catalyst(eqItem)
@@ -2634,6 +2805,7 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     end
 
     -- 3. Quality parity: Martial Weapons, Armour, or items with explicit "per N% Quality" scaling mods
+    -- (PoE 2 1.0 caster-weapon guard: Wand/Sceptre/Spell Staff have base.weapon == nil and base.armour == nil!)
     local candQuality = safe_u32(candItem.quality)
     local hasPerQualityMod = false
     for _, list in ipairs({ candItem.enchantModLines, candItem.implicitModLines, candItem.explicitModLines }) do
@@ -2649,8 +2821,14 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
     end
     local isQualifiable = (candItem.base and (candItem.base.weapon ~= nil or candItem.base.armour ~= nil)) or hasPerQualityMod
     local targetQuality = candQuality
-    if isQualifiable and isModifiable and eqQuality > candQuality then
-        targetQuality = math.min(20, eqQuality)
+    if isQualifiable and isModifiable then
+        if autoMaxQuality == true then
+            if candQuality < 20 then
+                targetQuality = 20
+            end
+        elseif eqQuality > candQuality then
+            targetQuality = math.min(20, eqQuality)
+        end
     end
     local addedQuality = math.max(0, targetQuality - candQuality)
 
@@ -2748,9 +2926,11 @@ local function simulate_fair_sockets(b, rawText, candItem, slotName, useFull, ba
             targetSockets = candSockets
         end
     end
-    local canReplacePreSocketed = isModifiable and (replaceableCount > 0 or hasUninferredRuneLines)
+    local canReplacePreSocketed = simSocketsAllowed and isModifiable and (replaceableCount > 0 or hasUninferredRuneLines)
     local canSimSockets
-    if isModifiable then
+    if not simSocketsAllowed then
+        canSimSockets = false
+    elseif isModifiable then
         canSimSockets = (maxNat > 0 or targetSockets > 0) and (targetSockets > #lockedRunes) and ((targetSockets > candFilled) or canReplacePreSocketed)
     else
         -- Corrupted/Sanctified: only fill already-empty sockets, never wipe uninferred rune lines!
@@ -3034,6 +3214,7 @@ local function make_unidentified_compare_result(b, rawText, reqSlot, t0)
         spiritDelta = 0,
         spiritUnreservedDelta = 0,
         manaSustainNetDelta = 0,
+        lifeRegenNetDelta = 0,
         moveSpeedDeltaPct = 0,
         lifeLeechDelta = 0,
         manaLeechDelta = 0,
@@ -3317,19 +3498,43 @@ function ARC_BRIDGE.compare_item(req)
     }
 end
 
-local function compute_mode_gain_pct(delta, mode)
+local function compute_mode_gain_pct(delta, mode, baseMetrics)
     if not delta then return -100.0 end
     local dpsPct = safe_num(delta.clearDpsPct, 0)
     local bossPct = delta.bossDpsPct ~= nil and safe_num(delta.bossDpsPct, dpsPct) or nil
     local effDps = bossPct and ((dpsPct * 0.65) + (bossPct * 0.35)) or dpsPct
-    local ehpPct = safe_num(delta.ehpPct, 0)
+    local ehpPctRaw = safe_num(delta.ehpPct, 0)
     local worstPct = safe_num(delta.worstMaxHitPct, 0)
     local m = (opt_str(mode) or "balanced"):lower()
+    local refM = baseMetrics or (ARC_BRIDGE.state.calcBase and extract_output_metrics(ARC_BRIDGE.state.calcBase)) or nil
+    local afterM = delta.afterMetrics
+    -- Damp PoE 2's 0-Evasion -> ~14% Evade EHP mirage on pure-ES / pure-Armour builds when Max Hit does not grow
+    local ehpPct = ehpPctRaw
+    if refM and afterM and ehpPctRaw > 2.0 and worstPct <= 0.35 then
+        local refEv = safe_num(refM.evasion, 0)
+        if refEv < 600 and (safe_num(refM.energyShield, 0) >= 1200 or safe_num(refM.armour, 0) >= 1200) then
+            local dEv = safe_num(afterM.evasion, 0) - refEv
+            if dEv > 15 and safe_num(delta.esDelta, 0) <= 20 and safe_num(delta.lifeDelta, 0) <= 15 then
+                ehpPct = ehpPctRaw * 0.20
+            end
+        end
+    end
+    local goalBonus = (refM and afterM) and compute_goal_mode_bonus(m, refM, refM, afterM, delta.slotName, false) or 0.0
     local gain
     if m == "dps" or m == "max_dps" then
         gain = effDps
     elseif m == "survival" or m == "ehp" then
         gain = (ehpPct * 0.60) + (worstPct * 0.40)
+    elseif m == "max_ehp" then
+        gain = (effDps * 0.10) + (ehpPct * 0.55) + (worstPct * 0.45) + (goalBonus * 0.5)
+    elseif m == "cap_resists" then
+        gain = (effDps * 0.25) + (ehpPct * 0.35) + (worstPct * 0.25) + goalBonus
+    elseif m == "fix_spirit" then
+        gain = (effDps * 0.35) + (ehpPct * 0.25) + (worstPct * 0.15) + goalBonus
+    elseif m == "fix_sustain" then
+        gain = (effDps * 0.30) + (ehpPct * 0.30) + (worstPct * 0.15) + goalBonus
+    elseif m == "auto_fix" then
+        gain = (effDps * 0.60) + (ehpPct * 0.25) + (worstPct * 0.15) + goalBonus
     else
         -- Convex balanced blend (weights sum to 1.00; zero ilvl bias)
         gain = (effDps * 0.60) + (ehpPct * 0.25) + (worstPct * 0.15)
@@ -3389,6 +3594,12 @@ function ARC_BRIDGE.compare_items_batch(req)
     local mode = (opt_str(req.mode) or "balanced"):lower()
     local reqSlot = normalize_slot_name(req.slotName)
     local simFair = (req.simulateFairSockets == true)
+    local autoMaxQuality
+    if req.autoMaxQuality ~= nil then
+        autoMaxQuality = (req.autoMaxQuality == true)
+    else
+        autoMaxQuality = simFair
+    end
     local itemsIn = type(req.items) == "table" and req.items or {}
 
     local useFull = has_multi_full_dps(b)
@@ -3435,7 +3646,7 @@ function ARC_BRIDGE.compare_items_batch(req)
                                 baseMetrics, bossBaseDps, bossIdx, parsedInfo.unparsedModCount
                             )
                             if okEv and ev then
-                                local g = compute_mode_gain_pct(ev, mode)
+                                local g = compute_mode_gain_pct(ev, mode, baseMetrics)
                                 slotEvals[#slotEvals + 1] = { ev = ev, gain = g }
                             end
                         end
@@ -3460,16 +3671,17 @@ function ARC_BRIDGE.compare_items_batch(req)
                         local fairCompare = nil
                         local finalDelta = bestEntry.ev
                         local finalGain = bestEntry.gain
-                        if simFair then
+                        if simFair or autoMaxQuality then
                             local maxFairSlots = math.min(#slotEvals, 2)
                             for k = 1, maxFairSlots do
                                 local se = slotEvals[k]
                                 local okF, fc = pcall(
                                     simulate_fair_sockets, b, rawText, item, se.ev.slotName, useFull,
-                                    baseMetrics, bossBaseDps, bossIdx, mode, parsedInfo.unparsedModCount, se.ev
+                                    baseMetrics, bossBaseDps, bossIdx, mode, parsedInfo.unparsedModCount, se.ev,
+                                    autoMaxQuality, simFair
                                 )
                                 if okF and fc and fc.delta then
-                                    local fg = compute_mode_gain_pct(fc.delta, mode)
+                                    local fg = compute_mode_gain_pct(fc.delta, mode, baseMetrics)
                                     local regressed = ((se.ev.verdict ~= "BLOCKED") and (fc.delta.verdict == "BLOCKED"))
                                         or ((se.ev.breaksResistCap ~= true) and (fc.delta.breaksResistCap == true))
                                     local clearedBlocker = ((se.ev.verdict == "BLOCKED") and (fc.delta.verdict ~= "BLOCKED"))
@@ -3485,6 +3697,7 @@ function ARC_BRIDGE.compare_items_batch(req)
                                 end
                             end
                         end
+                        local am = finalDelta.afterMetrics or {}
                         out[#out + 1] = {
                             id = cid,
                             ok = true,
@@ -3493,6 +3706,26 @@ function ARC_BRIDGE.compare_items_batch(req)
                             delta = finalDelta,
                             fairCompare = fairCompare,
                             parsedItem = parsedInfo,
+                            strDelta = safe_i64(finalDelta.strDelta or 0),
+                            dexDelta = safe_i64(finalDelta.dexDelta or 0),
+                            intDelta = safe_i64(finalDelta.intDelta or 0),
+                            moveSpeedDeltaPct = round_n(finalDelta.moveSpeedDeltaPct or 0, 1),
+                            manaSustainNetDelta = round_n(finalDelta.manaSustainNetDelta or 0, 1),
+                            lifeRegenNetDelta = round_n(finalDelta.lifeRegenNetDelta or 0, 1),
+                            postFireRes = safe_i64(am.fireRes or 0),
+                            postColdRes = safe_i64(am.coldRes or 0),
+                            postLightRes = safe_i64(am.lightRes or 0),
+                            postChaosRes = safe_i64(am.chaosRes or 0),
+                            postSpiritUnreservedStrict = safe_i64(am.spiritUnreservedStrict ~= nil and am.spiritUnreservedStrict or (am.spiritUnreserved or 0)),
+                            postStr = safe_i64(am.str or 0),
+                            postDex = safe_i64(am.dex or 0),
+                            postInt = safe_i64(am.intel or 0),
+                            postReqStr = safe_i64(am.reqStr or 0),
+                            postReqDex = safe_i64(am.reqDex or 0),
+                            postReqInt = safe_i64(am.reqInt or 0),
+                            postLifeRegenNet = round_n(am.lifeRegenNet ~= nil and am.lifeRegenNet or (am.lifeRegen or 0), 1),
+                            postManaSustainNet = round_n(am.manaSustainNet or 0, 1),
+                            postMoveSpeedPct = round_n(am.moveSpeedPct or 0, 1),
                         }
                     end
                 end
@@ -3517,6 +3750,7 @@ B.compute_pct_delta = compute_pct_delta
 B.grade_delta = grade_delta
 B.get_valid_candidate_slots = get_valid_candidate_slots
 B.mode_weights_lua = mode_weights_lua
+B.compute_goal_mode_bonus = compute_goal_mode_bonus
 B.resolve_boss_rep_slot = resolve_boss_rep_slot
 B.max_natural_sockets = max_natural_sockets
 B.item_uses_soul_core = item_uses_soul_core

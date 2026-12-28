@@ -67,6 +67,29 @@
     return (ascReplacesToBucket && ascReplacesToBucket[norm]) || norm;
   }
 
+  function isNodeUnlockAllowed(node, opts = {}) {
+    if (!node || !node.unlockAsc) return true;
+    const reqAsc = normalizeAscName(node.unlockAsc, opts.ascAliasToName || null).toLowerCase();
+    if (!reqAsc) return true;
+    const ascCandidates = Array.isArray(opts.activeAscNames) ? opts.activeAscNames : [];
+    for (let i = 0; i < ascCandidates.length; i++) {
+      const rawA = ascCandidates[i];
+      if (!rawA) continue;
+      if (normalizeAscName(rawA, opts.ascAliasToName || null).toLowerCase() === reqAsc) return true;
+    }
+    const allocSet = opts.allocatedSet ? toStringSet(opts.allocatedSet) : null;
+    if (allocSet && allocSet.size) {
+      if (node.key != null && allocSet.has(String(node.key))) return true;
+      if (Array.isArray(node.unlockNodes) && node.unlockNodes.some(uk => allocSet.has(String(uk)))) return true;
+    }
+    const tgtSet = opts.targetSet ? toStringSet(opts.targetSet) : null;
+    if (tgtSet && tgtSet.size) {
+      if (node.key != null && tgtSet.has(String(node.key))) return true;
+      if (Array.isArray(node.unlockNodes) && node.unlockNodes.some(uk => tgtSet.has(String(uk)))) return true;
+    }
+    return false;
+  }
+
   function resolveEffectiveSelectedAscName(params) {
     const {
       manualSelectedAscName = "",
@@ -208,6 +231,7 @@
       const startSet = toStringSet(allStartKeys);
       for (const n of ascNodesByName[charBucket]) {
         if (!n || n.key == null || n.kind === "ascStart" || n.kind === "classStart") continue;
+        if (n.isFreeAllocate || n.isMultipleChoiceOption) continue;
         const nk = String(n.key);
         if (!startSet.has(nk) && pobSet.has(nk)) oldAscAllocCount++;
       }
@@ -587,18 +611,32 @@
         matched.push(String(n.key));
       }
     }
-    if (matched.length) return matched;
-    // Fallback: infer start hub directly connected to allocated or target nodes (strictly 1 hub)
     const probe = probeSet instanceof Set ? probeSet : (Array.isArray(probeSet) ? new Set(probeSet.map(String)) : null);
+    const appendPathfinderStarts = (startsArr) => {
+      if (!probe || !probe.size) return startsArr;
+      const res = startsArr.slice();
+      const addExtra = (sk) => {
+        if (!res.includes(sk) && (!mainAdj || mainAdj[sk] || allMainStarts.includes(sk))) {
+          res.push(sk);
+        }
+      };
+      // PoE 2 Pathfinder: Path of the Sorceress (12795) unlocks Sorceress/Witch start (54447);
+      // Path of the Warrior (57253) unlocks Warrior start (47175).
+      if (probe.has("12795")) addExtra("54447");
+      if (probe.has("57253")) addExtra("47175");
+      return res;
+    };
+    if (matched.length) return appendPathfinderStarts(matched);
+    // Fallback: infer start hub directly connected to allocated or target nodes (strictly 1 hub + Pathfinder extra starts)
     if (probe && probe.size && mainAdj) {
       const adjHits = [];
       for (const sk of allMainStarts) {
         const nbrs = mainAdj[sk] || [];
         if (nbrs.some(nb => probe.has(String(nb)))) adjHits.push(sk);
       }
-      if (adjHits.length) return [adjHits[0]];
+      if (adjHits.length) return appendPathfinderStarts([adjHits[0]]);
     }
-    return allMainStarts.length ? [allMainStarts[0]] : [];
+    return appendPathfinderStarts(allMainStarts.length ? [allMainStarts[0]] : []);
   }
 
   function computeUniversalShortestPath(targetNode, allocatedSet, opts = {}) {
@@ -607,10 +645,15 @@
       adj = null,
       nodeByKey = {},
       startKeys = [],
-      preferSet = null
+      preferSet = null,
+      activeAscNames = [],
+      ascAliasToName = null,
+      targetSet = null
     } = opts;
     const tKey = String(targetNode.key);
     const alloc = allocatedSet ? toStringSet(allocatedSet) : null;
+    const unlockCtx = { activeAscNames, ascAliasToName, allocatedSet: alloc, targetSet: targetSet || preferSet };
+    if (targetNode.unlockAsc && !isNodeUnlockAllowed(targetNode, unlockCtx)) return [];
     if (alloc && alloc.has(tKey)) return [];
     if (!adj || !adj[tKey]) return [targetNode];
 
@@ -654,6 +697,8 @@
           const nbNode = nodeByKey[nb];
           // Never path through a classStart/ascStart hub into another class's side of the tree
           if (nb !== tKey && nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
+          // Never path through locked Ascendancy-exclusive nodes (e.g. Oracle Unseen Path) for other classes
+          if (nbNode && nbNode.unlockAsc && !isNodeUnlockAllowed(nbNode, unlockCtx)) continue;
           visited.add(nb);
           parent[nb] = cur;
           if (nb === tKey) { found = true; break; }
@@ -736,7 +781,10 @@
       orderedGuideNodes = null,
       nodeByKey = {},
       targetJewelsMap = null,
-      getNodePowerForNode = null
+      getNodePowerForNode = null,
+      activeAscNames = [],
+      ascAliasToName = null,
+      targetSet = null
     } = opts;
     const emptyRes = {
       guidedNextKey: null,
@@ -798,7 +846,8 @@
       };
     };
 
-    const isMajorMilestone = (nd) => Boolean(nd && (nd.kind === "keystone" || nd.kind === "notable" || nd.kind === "jewel"));
+    const isMajorMilestone = (nd) => Boolean(nd && (nd.kind === "keystone" || nd.kind === "notable" || nd.kind === "jewel" || nd.containJewelSocket));
+    const unlockCtx = { activeAscNames, ascAliasToName, allocatedSet: owned, targetSet: targetSet || remSet };
 
     // Branch A: Sequential guide order exists (n.build.order & no specOverrideSet)
     const hasSeqOrder = Array.isArray(orderedGuideNodes) && orderedGuideNodes.length > 0 &&
@@ -884,6 +933,7 @@
           if (visited.has(nb)) continue;
           const nbNode = nodeByKey[nb];
           if (nbNode && (nbNode.kind === "classStart" || nbNode.kind === "ascStart")) continue;
+          if (nbNode && nbNode.unlockAsc && !isNodeUnlockAllowed(nbNode, unlockCtx)) continue;
           const inRem = remSet.has(nb);
           if (restrictToRemaining && !inRem) continue;
           visited.add(nb);
@@ -916,10 +966,11 @@
       const d = bfs.dist[gk];
       let kindW = 20;
       if (nd) {
+        const isJewelNode = nd.kind === "jewel" || Boolean(nd.containJewelSocket);
         if (nd.kind === "keystone") kindW = 105;
-        else if (nd.kind === "jewel" && jewelsMap[gk]) kindW = 95;
+        else if (isJewelNode && jewelsMap[gk]) kindW = 95;
         else if (nd.kind === "notable") kindW = 88;
-        else if (nd.kind === "jewel") kindW = 78;
+        else if (isJewelNode) kindW = 78;
       }
       let powerBonus = 0;
       const np = (nd && typeof getNodePowerForNode === "function") ? getNodePowerForNode(nd) : null;
@@ -975,19 +1026,23 @@
       otherNodes = [],
       allStartKeys = null,
       specOverrideSet = null,
+      bundleSpecNodes = null,
       targetWs = null,
       pobNodes = null,
       adj = {},
       activeStartKeys = [],
       nodeByKey = {},
       targetJewelsMap = null,
-      getNodePowerForNode = null
+      getNodePowerForNode = null,
+      activeAscNames = [],
+      ascAliasToName = null
     } = opts;
     if (!pobNodes) return null;
     const isAsc = forMode === "asc";
     const pobSet = toStringSet(pobNodes);
     const startKeys = toStringSet(allStartKeys);
     const specOv = specOverrideSet ? toStringSet(specOverrideSet) : null;
+    const bundleSet = bundleSpecNodes ? toStringSet(bundleSpecNodes) : null;
     const wsMap = (targetWs && typeof targetWs === "object") ? targetWs : {};
 
     const validKeySet = new Set();
@@ -998,18 +1053,28 @@
       if (!n || n.key == null || n.kind === "classStart" || n.kind === "ascStart") continue;
       const nk = String(n.key);
       validKeySet.add(nk);
+      const isFreeOrChoiceAsc = isAsc && Boolean(n.isFreeAllocate || n.isOnlyWeaponSet || n.isMultipleChoiceOption);
+      const isMandatoryFreeAsc = isAsc && Boolean(n.isFreeAllocate && !n.isOnlyWeaponSet);
+      // Never flag mandatory free Ascendancy nodes (Sanguimancy, Smith's Masterwork, Sacred Unity) as RED refunds!
+      if (isMandatoryFreeAsc) {
+        guideAnyKeys.add(nk);
+      }
+      // Union any free / isOnlyWeaponSet / isMultipleChoiceOption Ascendancy nodes from activeGuideTargetBundle Spec 1
+      if (isFreeOrChoiceAsc && bundleSet && bundleSet.has(nk)) {
+        guideAnyKeys.add(nk);
+      }
       if (specOv) {
         if (specOv.has(nk)) {
           guideAnyKeys.add(nk);
           const wsNum = Number(wsMap[nk] || 0);
-          if (isAsc || !wsNum) {
+          if (isAsc ? !isFreeOrChoiceAsc : !wsNum) {
             guideCoreKeys.add(nk);
             if (!pobSet.has(nk)) remainingNodes.push(n);
           }
         }
       } else if (n.build && (isAsc ? n.build.isAsc : !n.build.isAsc)) {
         guideAnyKeys.add(nk);
-        if (isAsc || n.build.weaponSet === 0) {
+        if (isAsc ? !isFreeOrChoiceAsc : n.build.weaponSet === 0) {
           guideCoreKeys.add(nk);
           if (!pobSet.has(nk)) remainingNodes.push(n);
         }
@@ -1030,10 +1095,16 @@
     // Count refunds on the OTHER mode so nothing is ever hidden
     const otherValid = new Set();
     const otherGuide = new Set();
+    const otherIsAsc = !isAsc;
     for (const n of otherNodes) {
       if (!n || n.key == null || n.kind === "classStart" || n.kind === "ascStart") continue;
       const nk = String(n.key);
       otherValid.add(nk);
+      const isOtherFreeOrChoice = otherIsAsc && Boolean(n.isFreeAllocate || n.isOnlyWeaponSet || n.isMultipleChoiceOption);
+      const isOtherMandatoryFree = otherIsAsc && Boolean(n.isFreeAllocate && !n.isOnlyWeaponSet);
+      if (isOtherMandatoryFree || (isOtherFreeOrChoice && bundleSet && bundleSet.has(nk))) {
+        otherGuide.add(nk);
+      }
       if (specOv) {
         if (specOv.has(nk)) otherGuide.add(nk);
       } else if (n.build && (isAsc ? !n.build.isAsc : n.build.isAsc)) {
@@ -1054,7 +1125,10 @@
       orderedGuideNodes: specOv ? null : remainingNodes,
       nodeByKey,
       targetJewelsMap,
-      getNodePowerForNode
+      getNodePowerForNode,
+      activeAscNames,
+      ascAliasToName,
+      targetSet: guideAnyKeys
     });
     const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
     return {
@@ -1113,7 +1187,9 @@
       activeStartKeys = [],
       nodeByKey = {},
       targetJewelsMap = null,
-      getNodePowerForNode = null
+      getNodePowerForNode = null,
+      activeAscNames = [],
+      ascAliasToName = null
     } = opts;
     const tgtSet = targetSet ? toStringSet(targetSet) : null;
     if (!tgtSet || !tgtSet.size) return null;
@@ -1122,24 +1198,40 @@
     if (mercStartKey) startKeys.add(String(mercStartKey));
     if (gemlingStartKey) startKeys.add(String(gemlingStartKey));
 
+    const isAsc = forMode === "asc";
     const validKeySet = new Set();
+    const mandatoryFreeAscKeys = new Set();
+    const freeOrChoiceAscKeys = new Set();
     for (const n of activeNodes) {
       if (n && n.key != null && n.kind !== "classStart" && n.kind !== "ascStart") {
-        validKeySet.add(String(n.key));
+        const nk = String(n.key);
+        validKeySet.add(nk);
+        if (isAsc && n.isFreeAllocate && !n.isOnlyWeaponSet) {
+          mandatoryFreeAscKeys.add(nk);
+        }
+        if (isAsc && (n.isFreeAllocate || n.isMultipleChoiceOption)) {
+          freeOrChoiceAscKeys.add(nk);
+        }
       }
     }
 
     const matched = [];
     const refunds = [];
     const remaining = [];
+    let freeMatchedCount = 0;
     for (const nk of curSet) {
       if (startKeys.has(nk) || !validKeySet.has(nk)) continue;
-      if (tgtSet.has(nk)) matched.push(nk);
-      else refunds.push(nk);
+      if (tgtSet.has(nk)) {
+        if (freeOrChoiceAscKeys.has(nk)) freeMatchedCount++;
+        else matched.push(nk);
+      } else if (!mandatoryFreeAscKeys.has(nk)) {
+        refunds.push(nk);
+      }
     }
     const remainingSet = new Set();
     for (const nk of tgtSet) {
       if (startKeys.has(nk) || curSet.has(nk) || !validKeySet.has(nk)) continue;
+      if (freeOrChoiceAscKeys.has(nk)) continue;
       remaining.push(nk);
       remainingSet.add(nk);
     }
@@ -1153,7 +1245,10 @@
       orderedGuideNodes: null,
       nodeByKey,
       targetJewelsMap,
-      getNodePowerForNode
+      getNodePowerForNode,
+      activeAscNames,
+      ascAliasToName,
+      targetSet: tgtSet
     });
     const nextKeys = guided.guidedNextKey ? new Set([guided.guidedNextKey]) : new Set();
     return {
@@ -1163,6 +1258,7 @@
       remainingSet,
       nextKeys,
       guided,
+      freeMatchedCount,
       curAlloc: curSet,
       targetSet: tgtSet,
       startKeys,
@@ -1179,8 +1275,8 @@
     }
     const clsLo = `${baseCls || ""} ${ascCls || ""}`.toLowerCase();
     if (/witch|sorceress|stormweaver|chronomancer|blood mage|infernalist|lich|varashta/.test(clsLo)) return "Intelligence";
-    if (/ranger|huntress|deadeye|pathfinder|amazon|ritualist|monk|shadow|invoker|chayula|assassin|trickster/.test(clsLo)) return "Dexterity";
-    if (/warrior|titan|warbringer|kitava|druid|shaman|oracle|mercenary|gemling|witchhunter|tactician|duelist/.test(clsLo)) return "Strength";
+    if (/ranger|huntress|deadeye|pathfinder|amazon|ritualist|monk|shadow|invoker|chayula|assassin|trickster|spirit walker|infiltrator|martial artist/.test(clsLo)) return "Dexterity";
+    if (/warrior|titan|warbringer|kitava|druid|shaman|oracle|mercenary|gemling|witchhunter|tactician|duelist|knight|master at arms/.test(clsLo)) return "Strength";
     return "Strength";
   }
 
@@ -1204,12 +1300,14 @@
       pobWeaponSets = null,
       targetWeaponSets = null,
       hasActiveTreeGuide = false,
-      mainNodes = null
+      mainNodes = null,
+      ascNodes = null
     } = opts;
     const hasVal3 = (m) => Boolean(m && typeof m === "object" && Object.values(m).some(v => Number(v) === 3));
     if (hasVal3(pobWeaponSets)) return true;
     if (hasVal3(targetWeaponSets)) return true;
     if (hasActiveTreeGuide && Array.isArray(mainNodes) && mainNodes.some(n => n && n.build && n.build.weaponSet === 3)) return true;
+    if (hasActiveTreeGuide && Array.isArray(ascNodes) && ascNodes.some(n => n && n.build && n.build.weaponSet === 3)) return true;
     return false;
   }
 
@@ -1218,11 +1316,13 @@
       pobWeaponSets = null,
       targetWeaponSets = null,
       hasActiveTreeGuide = false,
-      mainNodes = null
+      mainNodes = null,
+      ascNodes = null
     } = opts;
     if (pobWeaponSets && typeof pobWeaponSets === "object" && Object.keys(pobWeaponSets).length > 0) return true;
     if (targetWeaponSets && typeof targetWeaponSets === "object" && Object.keys(targetWeaponSets).length > 0) return true;
     if (hasActiveTreeGuide && Array.isArray(mainNodes) && mainNodes.some(n => n && n.build && (n.build.weaponSet === 1 || n.build.weaponSet === 2 || n.build.weaponSet === 3))) return true;
+    if (hasActiveTreeGuide && Array.isArray(ascNodes) && ascNodes.some(n => n && n.build && (n.build.weaponSet === 1 || n.build.weaponSet === 2 || n.build.weaponSet === 3))) return true;
     return false;
   }
 
@@ -1276,6 +1376,7 @@
     treeSmoothstep,
     normalizeAscName,
     resolveAscBucketName,
+    isNodeUnlockAllowed,
     resolveEffectiveSelectedAscName,
     detectAscendancyMismatch,
     buildTreeAtlasIndex,

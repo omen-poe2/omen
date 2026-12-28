@@ -360,7 +360,11 @@
                 ${flags.join("")}
               </div>
             </div>
-            <button id="craftLabRefreshBtn" type="button" class="btn btn-sm btn-ghost" title="Re-run PoB2 Craft Lab (${d.elapsedMs || 0}ms)">${ctx.ico("refresh")} ${d.elapsedMs ? `${d.elapsedMs}ms` : "Refresh"}</button>
+            <div style="display:flex;gap:5px;align-items:center;">
+              <button id="craftLabOpenStudioBtn" type="button" class="btn btn-sm btn-brass" title="Open this item in Tab 5 Craft Studio (full Emulator, Goal Calculator &amp; Simulator)">Craft Studio</button>
+              <button id="craftLabOpenCoeBtn" type="button" class="btn btn-sm btn-ghost" title="Open this item in Craft of Exile PoE 2 Beta (official ?game=poe2&eimport= handoff)">CoE 2 ↗</button>
+              <button id="craftLabRefreshBtn" type="button" class="btn btn-sm btn-ghost" title="Re-run PoB2 Craft Lab (${d.elapsedMs || 0}ms)">${ctx.ico("refresh")} ${d.elapsedMs ? `${d.elapsedMs}ms` : "Refresh"}</button>
+            </div>
           </div>
           ${d.lockReason ? `<div class="mt-8" style="font-size:11.5px;color:var(--crimson-bright);width:100%;"><b>Locked:</b> ${ctx.escHtml(d.lockReason)}</div>` : ""}
           ${whHtml}
@@ -702,6 +706,34 @@
 
       const refBtn = document.getElementById("craftLabRefreshBtn");
       if (refBtn) refBtn.onclick = () => ensureCraftAnalysis(true);
+      const studioBtn = document.getElementById("craftLabOpenStudioBtn");
+      if (studioBtn) {
+        studioBtn.onclick = () => {
+          const rawItem = (target && target.item && target.item.raw) || "";
+          if (typeof ctx.openCraftStudioWithItem === "function") {
+            ctx.openCraftStudioWithItem(rawItem);
+          }
+        };
+      }
+      const coeBtn = document.getElementById("craftLabOpenCoeBtn");
+      if (coeBtn) {
+        coeBtn.onclick = () => {
+          const rawItem = (target && target.item && target.item.raw) || "";
+          if (!rawItem) return;
+          const coeUrl = `https://beta.craftofexile.com/?game=poe2&eimport=${encodeURIComponent(rawItem)}`;
+          if (typeof ctx.openExternalUrl === "function") {
+            ctx.openExternalUrl(coeUrl);
+          } else if (ctx.isLocalBridge && typeof ctx.apiFetch === "function") {
+            ctx.apiFetch("/api/open-url", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url: coeUrl })
+            }).catch(() => window.open(coeUrl, "_blank", "noopener"));
+          } else {
+            window.open(coeUrl, "_blank", "noopener");
+          }
+        };
+      }
       const bvcCardEl = document.getElementById("craftLabBuyVsCraftCard");
       if (bvcCardEl) {
         const fetchCompBtn = bvcCardEl.querySelector('[data-action="fetch-comp"]');

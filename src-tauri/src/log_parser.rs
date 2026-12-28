@@ -25,6 +25,7 @@ const TOWN_PATTERNS: &[&str] = &[
     "hideout",
     "ziggurat refuge",
     "all that remains",
+    "vaal ruins",
 ];
 
 const VENDOR_SPEAKERS: &[&str] = &[
@@ -67,6 +68,10 @@ const BOSS_CATALOG: &[BossDef] = &[
     BossDef { key: "omniphobia", name: "Omniphobia", element: "Phys / Chaos", tip: "Keep moving on leap slams; turn in to Tujen for +2 Points." },
     BossDef { key: "oriana", name: "Oriana", element: "Ele / Phys", tip: "WAIT ~30s after kill for the +2 Skill Book drop — don't portal early!" },
     BossDef { key: "the beast", name: "The Beast", element: "All Elements", tip: "Cap 75% Elemental Res & stay mobile through multi-element slams — drops final +2 Skill Book!" },
+    BossDef { key: "atziri, the red queen", name: "Atziri, the Red Queen", element: "Fire / Lightning / Phys", tip: "Dodge Flameblast rings and Storm Call telegraphs; NEVER hit the Mirror Clone in split phase!" },
+    BossDef { key: "atziri, the fell serpent", name: "Atziri, the Fell Serpent", element: "Chaos / Fire / Phys", tip: "Cap Chaos & Fire Res; sidestep serpent beam sweeps and corrupted blood pools during phase shifts!" },
+    BossDef { key: "xipocado", name: "Xipocado, Royal Architect", element: "Phys / Lightning / Chaos", tip: "Burst construct pylons and dodge Vaal beam slams — killing him unlocks extra Restricted Room placement!" },
+    BossDef { key: "atziri", name: "Atziri, the Red Queen", element: "Fire / Lightning / Phys", tip: "Dodge Flameblast rings and Storm Call telegraphs; NEVER hit the Mirror Clone in split phase!" },
 ];
 
 static RE_TS: Lazy<Regex> = Lazy::new(|| Regex::new(r"^(\d{4}/\d{2}/\d{2}\s+\d{2}:\d{2}:\d{2})").unwrap());
@@ -112,8 +117,13 @@ pub fn is_endgame_map_area(zone: &str, area_code: &str, area_level: Option<i32>)
     if code_lo.ends_with("_town")
         || code_lo.contains("hideout")
         || code_lo.contains("mapleagueportal")
+        || code_lo.contains("incursionhub")
+        || code_lo.contains("incursiontemple")
         || zl == "the realmgate"
         || zl.contains("realmgate")
+        || zl.contains("vaal ruins")
+        || zl.contains("atziri's temple")
+        || zl.contains("lost temple")
     {
         return false;
     }
@@ -145,6 +155,7 @@ fn act_from_area_code(code: &str) -> Option<&'static str> {
         || code.starts_with("Citadel")
         || code.starts_with("Breach")
         || code.starts_with("Simulacrum")
+        || code.starts_with("Incursion")
     {
         Some("Endgame")
     }
@@ -367,6 +378,7 @@ pub fn update_state_from_log_text(rt: &AppRuntime, text: &str, is_backfill: bool
                 if !code_lo.ends_with("_town")
                     && !code_lo.contains("hideout")
                     && !code_lo.contains("mapleagueportal")
+                    && !code_lo.contains("incursionhub")
                 {
                     live.location.last_combat_area_level = Some(lvl_num);
                     live.location.last_combat_area_code = code.clone();
@@ -1719,6 +1731,60 @@ mod tests {
         // Duplicate bonus line does NOT bump state_rev again
         assert!(update_state_from_log_text(&rt, bonus_line, false));
         assert_eq!(rt.current_state_rev(), rev_after_bonus);
+
+        rt.pob_engine.shutdown();
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn vaal_temple_client_log_hub_run_and_boss_detection() {
+        let (rt, tmp) = make_test_runtime("vaal-temple");
+
+        // 1. Entering Vaal Ruins (Level 65 Temple Console Hub) must NOT bill a Waystone map run!
+        let log_hub = concat!(
+            "2026/12/28 10:00:00 100 [INFO Client 1] Generating level 65 area \"IncursionHubEndgame\" with seed 11\n",
+            "2026/12/28 10:00:01 101 [INFO Client 1] : You have entered Vaal Ruins.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_hub, false));
+        assert!(rt.session_ledger.read().unwrap().runs.is_empty());
+
+        // 2. Entering Atziri's Temple (costs 6 Energised Crystals, 0 Waystone cost) must NOT bill a paid Waystone map!
+        let log_temple = concat!(
+            "2026/12/28 10:01:00 200 [INFO Client 1] Generating level 80 area \"IncursionTemple\" with seed 22\n",
+            "2026/12/28 10:01:00 201 [INFO Client 1] Tile hash: 888999\n",
+            "2026/12/28 10:01:01 202 [INFO Client 1] : You have entered Atziri's Temple.\n",
+        );
+        assert!(update_state_from_log_text(&rt, log_temple, false));
+        assert!(rt.session_ledger.read().unwrap().runs.is_empty());
+
+        // 3. Boss encounters for Xipocado, Atziri the Red Queen, and Atziri the Fell Serpent
+        let boss_xip = "2026/12/28 10:02:00 300 [INFO Client 1] Xipocado, Royal Architect: Your design is flawed!\n";
+        assert!(update_state_from_log_text(&rt, boss_xip, false));
+        assert_eq!(
+            rt.live.read().unwrap().boss_encounter.as_ref().map(|b| b.name.as_str()),
+            Some("Xipocado, Royal Architect")
+        );
+
+        let boss_serpent = "2026/12/28 10:03:00 301 [INFO Client 1] Atziri, the Fell Serpent: Witness true ascension!\n";
+        assert!(update_state_from_log_text(&rt, boss_serpent, false));
+        assert_eq!(
+            rt.live.read().unwrap().boss_encounter.as_ref().map(|b| b.name.as_str()),
+            Some("Atziri, the Fell Serpent")
+        );
+
+        let boss_queen = "2026/12/28 10:04:00 302 [INFO Client 1] Atziri, the Red Queen: Kneel before the Vaal!\n";
+        assert!(update_state_from_log_text(&rt, boss_queen, false));
+        assert_eq!(
+            rt.live.read().unwrap().boss_encounter.as_ref().map(|b| b.name.as_str()),
+            Some("Atziri, the Red Queen")
+        );
+
+        // 4. Returning to Vaal Ruins marks recently_finished_temple = true
+        assert!(update_state_from_log_text(&rt, log_hub, false));
+        let st = crate::temple::detect_client_temple_status(&rt.live.read().unwrap());
+        assert!(st.in_hub);
+        assert!(!st.in_temple);
+        assert!(st.recently_finished_temple);
 
         rt.pob_engine.shutdown();
         let _ = std::fs::remove_dir_all(&tmp);

@@ -1,0 +1,1495 @@
+{
+  "schemaVersion": 1,
+  "id": "duelist_maa_eviscerate_1_0",
+  "name": "Master at Arms — Eviscerate Greentusk Blitz v1.1 (1-100)",
+  "author": "Omen PoE2 1.0 Math Lab (Audited 123+8)",
+  "guideVersion": "1.1.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "PoE 2 1.0.1 #1 Meta Duelist (Master at Arms Eviscerate). Dual Greentusk (Set II) + Engage gives instant max Frenzy Charges -> Eviscerate (Set I 2H Sword + Lucky Physical Mastery) teleports pack-to-pack deleting entire screens & bosses. Stacks Abundance Life Leech Overflow, 62% Armour-to-Elemental mitigation, Perma 38 Max Rage, +30% Sword AoE, +20% Sword AS & 4 Jewel Sockets.",
+  "class": {
+    "baseClass": "Duelist",
+    "ascendancy": "Master at Arms",
+    "tags": [
+      "Two-Hand Sword",
+      "Physical",
+      "Eviscerate",
+      "Anime Teleport",
+      "Overleech"
+    ]
+  },
+  "pobShareCode": "eNrtW91u47gVvjfgdyAMLNAi3I1IkfoZJLPI32SCTnbTOO1eLjjWsU0MRXlJyjPeokAfok_YJykoybbsSM6kF5tBkTuJ_HjI8_Gcw0OKOvnxS67QEoyVhT4dkR-CEQI9KTKpZ6ejvz28-z4Z_fh2ODi5E27-8_S8lMpX0bfDAUIn1StSsAR1Okr5CDlhZuD-vhYX_EpGaKKEtT-JHE5HlyUoad0ICTsBnV1sa26FdWCQcOjM5HaEJnNhxMSB-eCFn5WuuC0yOB1NhbIwQrmQelxMPoG7NkW5OB2REVpK-FyDHu6vrkbVCBE6eZA5KLD2UjhxXA_7uBp3_Xwh1MQ25ReFnsoZEhMnl1C_jMF54Wthm0Iks6pTJ53yisFUlMqtcQid3OhF6ZCulAMN-erGnhfWjpB1puL2TmotJgpGx92NDFhpndATuAMtlFuNkC7zj2BOR9_zoK_VpNCZdLLQV77PM5MXpTk3xSfQI_SxKBQIfTpypoQnBXwAmMylnj233Xvp7mEC2qnVc5v-RSoF2TNblxbeGdC_ry7m3vjsVzbLS-XkQkkw92IGW27DpK9FNYuXzZxsG5DtXJwcb-yjMbT6vX55MACNbY0XMGmblX9HzgBsPIf8GjSec5OdjsL1s3ZgtFBNWcuLbmpzrEuEnqza0MbtyAjpIgN7OuJpSjiOY0YwozwIME-ThGDGooDjNMacMkZxyIKIYB6lJMA04TzCacoIDpMkSXASpBTzNKAJZoTWCBJgxtMoxZSHMcMkIlGCOWdxglkSBBHmjJEYszTiMY5CTiPMkijkmJKYcxzRgBNM4pB5aWEc4DiiCaYRpwEOY5IGOOQJ55iHPEl90zjAnNA0xYwxkmKaxkmCWRREASYsTWPM4oRHOKTcK0ISyjGLwyjEKYkYppyTEPthcBySNAhxyGIWY8IJpizmIeZRFCSegTjBlNCY4TClaeIpIAyTmJAE0ziIExwGIQ1xGgQck4AGBDMSsQgTFqQE0zBNQ8xomhBMSCWY0YRiTgnlmCYsxpwFaYoT5nE8oQyncUQxCeIkxGHC_WhjmgaYspTgME6jEPOURiGOGIsJpgmJKxpJhFOehF5NEuEwjgjFJKRxiiPiWSdxzAMc8QSTJCI44qHvK4lCHMaUJ573gGFO_WyTKPQjo2Fc1ca-hFXE88hPS5xEmCRJQjGtDIMmNEpwREjAcBTEfl6TiFXsMxzGnKTYM-7J9eMPKeccpzzkmIXMFwdxnGIe0DDFjJLIjzkMUkwIIwGOCEtiHEY8jTDjAakIjQgOGfNkBAGjmPEwZTgMYhph4gfM4yDwU0QYwyHjUYRZREmICQs5w5xHlPvyOPBml0SYpYSGmKVhkGxi--7ShK6W0k7ACAfoXEn3O_oToeFR8udW7P95CcbIDOymCKGTM-eM_Fg6WNf6leCn2h9r7-rzoB1P2fpF2_7bRlwbbW2otRXW1rZvZ23LqU2kNoFqekcogy_N6B7FibYb165be-SOo7RcpLbz2hhrA6sNaceEkoiNkNSu6bQdhY_3CT059hGzibE-rtaP409SKbuOsf6lWb5RVq_P15B_qJMVGrQL_1oKJd2qLraF8WX2fHV5N24WkU2gboTuLf9XOpuJHFomUAERaPFRQdYIQVJPVJnBjX5XKrUVjpT46MdUpzVn29FXXeyVVflKVWHBkbUEC47uDrUaxTXk-2OoX69V8VEo0lW4loMmRalr9maQ-2XkFpzIfBZ14yC3x56j42pM15BvvWK0zgc9l37lrBe7NuC3Hbq9BC9-i7hTYgVmhJbCSKGdrxx_LkzWknH8B6tZLha1WVyowsJFkX8U7uFzsVGWtHWtMKgGoZublsJtfRuZLYG13pXYluotQNPEI_5QAlr6P3wupoXKuhV_D3I2d6AhQ5ts7JDuW3wD75j5R5im7cuZwLkpXaXTw9wAdDNxVxpAG-BhFjawZv5rqS0KNoD1_FeIl7IAny9PCzODrNcBtpAnzX8L7bb-bf1LGX976j_IKTix6NZ6U3lwslVRZLdiJicdtr6tfGzkJ3WsffYS0-yY_x_WGD2rtmrd60tT2bO2VLUdjDfNXsyg7kwxLf2Wr38xqaIe2gCfXlCqBht8z6KyC_oWfOtWGCeFeoB8URyILAuZoTPnxOST_YrgspBZA-4LL1vEt0HCTMuphOxqOoVJf4qxwaEzA-JJIjZwj-5mYgfyLVAxXijpDzF6OahPt9C5AfHpSQbWR2EgPnXr3wJ0av8af-9B-7PfS2HnPUG4QaAa0h2KW1I64nG7j9dI9JLud_UFJqWDXv2b-ic1b3DdSjeVr5H3cOR9jT1jJSdSz36ROrM9waeBoAbTHX3acrqOGdrdvFxS6L8CWAd60u9-d6ZQhfY7rMvSCHcwMdxg19Cmq25z7EO_njq8bsj2nBKkzeXkwqz6XLIGoArR45AbGV3uuO3gBU87pJ61Vdw_6fAxZ1fB7mOOWkxXzrOue_GTrRs9A136k63e3WhRqKz4rNE9TIolmNXT29GmxbpBz350D_W6DO6YY-Nw78EIlf08rc6JenyuxqBiihpUt9_tiOoMgO2uvoGz1j6L3CCetMT9c9Y9E3x0yvqajYrXjchr2IHcp8OX_taL6Yk5HoDWiO54s5XREWxaHbxc0i11T6btKw4Z1p3UHTrdSf3yX6qU1D1J87g0CyMtNCcYT320kDrr_F4hdfaaGT9ymPFELEHX37RcdYeuOz1ew9AG15Mk78nrSpX3u3zdvR7Yvb6GdGHOhdb9EV0YtAb0BPS1hHuwYJYV112hfdPRq0F-tUE2b9t7pPXNpvql0rG55OSf13ec7Lz4PHbCXcrpFIzX1q4J-wxiUei9u8y-bXOP6e1wcC-MdKs36P7s_mo4uDAyt4VGFwrEEsxw8LAyQjt0rkQGw0FzX-oNosFwUMmprlW9QQkdDm7yhT9Fc_YNIsPBjXYyl5m_Lucv0EqwSGq08h9u7gxYP0xUaOT1Gw5IzL_zXmdAWB8V5ysrJ0KhS5GLGQwHZ1lmEaPIFSiOHldT1m5dL2xovADIhoMj7ltVw_R7I6EUugUFgGpqh4PqvjNYFH3n6_dkI2GR_7y_nh6v8yMe6WMeH6QTuoruMBz8IowqTIYuSmmEtc-i8YjSalzNNy-hbIHEwt9ftl6vKwU5aNfigtAdKut2w8FRSALfYPNOooqYXHyReZk3Sh6xqnC8kEY63yj5zr-_kwbQ_eZe-rbiolDZTsUBlsLHLJ0Z0AK9B5VXaoORQqFrA8LNq7Kv5SkYDkjQrTYJu9Rshv_Bn_Vpf46zqxzr0dpT67Wei8LuN6l4cwb0zM0P8sAe83BdGEDXotROgbPDwa2wVi4B3Urn7PNoSPo9oXIiUg2UPnKiyjbqj1CetdpY9lmLuif9iLIeXg7QwB_TUF-r9fO_BDscPAgrlBR6W_IMIsIdc7gtlpWfrKlIe4yFBs83Ft5nLPT5pESPSWnu8KOHwvxWwnAwLpQw6CwvFbiDJNDh4B-gJ3Oh3T_PlComwoFF78AsG2X3XP2JMHnEgh08oV2ORZNdPzgK6bMDRdxlGUWRobGcaa_0nZE2F05O0L3UsycjKAmqIXiVtuFyOxa76xn8f_IMftBEqiaX8MWBV-qg8slj5W9ModGHolgMB2c5uPnKuq9UPOyxwFrfasYpe0LfIOnSl_VEglrVr4qDaUf2MRf5wqdgY2Hnw8F7EMsVOgf1pKG_FxaF1UegHI1V4YMm3YmEY1dq5K9P2nmhssr6D6wLHesdOxwDvkbr3uvjaOyEcT5_Li2Mwf8W9cs2cau3Hq0diyockq5OgJtc9nRUN0CknVruIOkaeV5kqybk9YLDNdivzeB6cWyNu1bFEmwvjm87L1w_LFrD6vDWi4vXOO8GB3ROdnC0F5duhgfKtf7qamatycWr_Lt-_qlwYN_u_SDyn3_9u_2TyLUB0K60n5rfRZbkB9L8M4IW9QJvMfqwRCn_8w8nx7XI4eDkeP-Py_8CU45HqQ==",
+  "tree": {
+    "bisAnoint": {
+      "name": "Fervour",
+      "oils": [
+        "Fear",
+        "Guilt",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Acceleration",
+      "oils": [
+        "Fear",
+        "Envy",
+        "Disgust"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 9,
+        "dir": "→ Right-down",
+        "title": "Duelist Start: Remorseless & Battle-hardened",
+        "levelRange": "Lv 1–9",
+        "hasAttr": true,
+        "benefit": "+15% Attack Dmg, +10% on Kill, +15% Armour, 20% reduced Crit Damage taken & +10 Str/Dex.",
+        "hint": "Grab Remorseless first for fast Act 1 damage, then Battle-hardened on the left for early Armour."
+      },
+      {
+        "idx": 2,
+        "start": 10,
+        "end": 21,
+        "dir": "↓ Center spine",
+        "title": "Unerring Impact, Ricochet & Devastation",
+        "levelRange": "Lv 10–21",
+        "hasAttr": true,
+        "benefit": "+0.3m Melee Strike Range, +20% Melee Accuracy, +15% Melee Dmg, +15% 2H Melee AoE & +12% Attack AoE!",
+        "hint": "Ricochet is a massive 2H Sword AoE boost in 1.0 — pair it straight into Devastation for huge slashes."
+      },
+      {
+        "idx": 3,
+        "start": 22,
+        "end": 28,
+        "dir": "↘ Speed highway",
+        "title": "Adrenaline Rush (Zoom Engine)",
+        "levelRange": "Lv 22–28",
+        "hasAttr": true,
+        "benefit": "+4% Movement Speed & +8% Attack Speed on Kill — pairs with Foxshade + Wanderlust + Thrillsteel for turbo speed.",
+        "hint": "Path down into Adrenaline Rush right before Act 2 bosses."
+      },
+      {
+        "idx": 4,
+        "start": 29,
+        "end": 39,
+        "dir": "↙ Leech core",
+        "title": "Fortifying Blood & Voracious",
+        "levelRange": "Lv 29–39",
+        "hasAttr": true,
+        "benefit": "+15% Life Leeched, +40% Armour/Evasion while Leeching & +15% Attack Speed while Leeching!",
+        "hint": "Once you unlock Abundance (Life Leech Overflow), Voracious gives permanent +15% Attack Speed."
+      },
+      {
+        "idx": 5,
+        "start": 40,
+        "end": 46,
+        "dir": "↙ Two-Handed wheel",
+        "title": "Colossal Weapon & Overwhelm",
+        "levelRange": "Lv 40–46",
+        "hasAttr": false,
+        "benefit": "+25% Two-Handed Damage, +12% Attack AoE & +10 Str right in time for Lv 41 Eviscerate!",
+        "hint": "Equip Dual Greentusk (Set II) + your biggest 2H Sword (Set I) at Lv 41 and swap to Engage -> Eviscerate!"
+      },
+      {
+        "idx": 6,
+        "start": 47,
+        "end": 61,
+        "dir": "↘ Frenzy & Rage",
+        "title": "Combat Prowess & Short Temper (Perma 30 Rage!)",
+        "levelRange": "Lv 47–60",
+        "hasAttr": true,
+        "benefit": "+12% Skill Speed after consuming Frenzy + Gain 5 Rage per Melee Hit after spending Frenzy = instant 30 Rage (+30% MORE Damage!).",
+        "hint": "Every Eviscerate spends Frenzy Charges -> every teleport slash fills your Rage bar to 30 immediately!"
+      },
+      {
+        "idx": 7,
+        "start": 62,
+        "end": 66,
+        "dir": "↙ Jewel #1",
+        "title": "Cruel Methods & Jewel Socket #1",
+        "levelRange": "Lv 61–65",
+        "hasAttr": true,
+        "benefit": "+40% Armour Break, +15% Physical Damage & 1st Jewel Socket.",
+        "hint": "Cruel Methods feeds Scavenged Plating stacks automatically when Engage breaks enemy Armour."
+      },
+      {
+        "idx": 8,
+        "start": 67,
+        "end": 79,
+        "dir": "↙ Sword Mastery",
+        "title": "Heavy Blade, Ripping Blade & Jewel Socket #2",
+        "levelRange": "Lv 66–75",
+        "hasAttr": true,
+        "benefit": "+30% Sword AoE on Kills, +20% Sword Attack Speed on Kills & 2nd Jewel Socket (just 1 pt right inside the Sword wheel!).",
+        "hint": "This is the screen-wipe spike: Eviscerate chains further and faster with every pack you delete."
+      },
+      {
+        "idx": 9,
+        "start": 80,
+        "end": 92,
+        "dir": "↙ Tank & Life",
+        "title": "Goring, Knight of Tarcus & Knight of Izaro",
+        "levelRange": "Lv 76–83",
+        "hasAttr": true,
+        "benefit": "+3% Max Life, +20% Life Leeched, +32% Armour applies to ALL Elemental Damage, +30% Presence AoE & Deflection!",
+        "hint": "Turns your high Armour into massive elemental mitigation for T11-T15 maps."
+      },
+      {
+        "idx": 10,
+        "start": 93,
+        "end": 98,
+        "dir": "↙ Max Rage",
+        "title": "Battle Trance (+8 Max Rage)",
+        "levelRange": "Lv 84–88",
+        "hasAttr": true,
+        "benefit": "+8 Maximum Rage (38 Max Rage = +38% MORE Attack Damage!).",
+        "hint": "With Short Temper already active, +8 Max Rage is free permanent MORE damage."
+      },
+      {
+        "idx": 11,
+        "start": 99,
+        "end": 106,
+        "dir": "↘ Jewel #3",
+        "title": "Staggering Wounds & Jewel Socket #3",
+        "levelRange": "Lv 89–92",
+        "hasAttr": true,
+        "benefit": "3rd Jewel Socket + Bleeding scaling (synergizes with Blood of the Arena & Herald of Blood explosions!).",
+        "hint": "Socket a high-roll Ruby or Emerald with Attack Speed / Physical Damage / Rage or Life."
+      },
+      {
+        "idx": 12,
+        "start": 107,
+        "end": 118,
+        "dir": "↘ Endgame Zoom & Ele Tank",
+        "title": "Light on your Feet + Tri-Ele Armour Trio (62% Armour->Ele!)",
+        "levelRange": "Lv 93–97",
+        "hasAttr": true,
+        "benefit": "+6% Movement Speed, Hinder/Maim Immunity, +4% Attack Speed, +8% All Ele Res & +30% Armour to Fire/Cold/Lightning (62% total!).",
+        "hint": "Mutewind Agility + Brinerot Ferocity + Redblade Discipline cap your elemental tankiness & zoom."
+      },
+      {
+        "idx": 13,
+        "start": 119,
+        "end": 123,
+        "dir": "↙ Endgame Jewel #4",
+        "title": "Press the Advantage & Jewel Socket #4",
+        "levelRange": "Lv 98–100",
+        "hasAttr": false,
+        "benefit": "+20% 2H Melee AoE after Stunning + 4th Jewel Socket to finish your Lv 100 endgame build.",
+        "hint": "Caps off massive Eviscerate chain radius with a 4th high-end jewel."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "→ Act 2 Trial",
+        "title": "Manifold Master (3 Weapon Sets + Free Conviction LUCKY Phys!)",
+        "levelRange": "Lv 22–26",
+        "hasAttr": false,
+        "benefit": "Unlocks 3rd Weapon Set + 1 FREE Weapon Mastery per Set! Pick Conviction on Set I (LUCKY Phys + 20% Blood Loss Leech!), Determination on Set II (Intimidate + +1s Parried), Pinpoint on Set III (+20% CDR).",
+        "hint": "Take Passive Points (+1 free point!) -> Manifold Master FIRST!"
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "→ Act 3 Trial",
+        "title": "Formative Years -> Pit Fighter (Blood of the Arena)",
+        "levelRange": "Lv 38–44",
+        "hasAttr": false,
+        "benefit": "Physical hits cause Blood Loss + massive Blood-Loss sustain (fuels Herald of Blood explosions & Conviction 20% Leech!).",
+        "hint": "Pick Pit Fighter when allocating Formative Years."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "→ Maps Trial 3",
+        "title": "Defensive Styles -> Abundance (Life Leech Overflow!)",
+        "levelRange": "Lv 55–68",
+        "hasAttr": false,
+        "benefit": "Life Leech Overflows Maximum Life (turns 3k HP into 5.5-6k+ EHP while mapping!).",
+        "hint": "Pick Abundance when allocating Defensive Styles."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "→ T15 Trial 4",
+        "title": "Traditions of Combat -> Karui Artefacts",
+        "levelRange": "Lv 75–85",
+        "hasAttr": false,
+        "benefit": "+200 Max Life + Attacks gain 15% of Life Cost as Added Phys (insane with Lifetap/Atalui!) + Mana Flask 100% Guard.",
+        "hint": "Pick Karui Artefacts and swap Rapid Attacks II -> Lifetap (or Atalui's Bloodletting) on Eviscerate!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "projectiles18",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity26",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity27",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity28",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "duelist_mercenary_notable2",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed2_",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attack_speed1",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion3",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "duelist_mercenary_notable1",
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength43",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "melee22",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "melee36_",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "projectiles7",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "projectiles6__",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "projectiles28_",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength32",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength31",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength86",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength27",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "area_attacks22",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "area_attacks28",
+        "weaponSet": 0,
+        "minLevel": 10,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity29",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity30_",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength37",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes30_",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity13",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "movement_speed8_",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "movement_speed11",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength36",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength38",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech4",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech11",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech13",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes64",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength40_",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength50",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech5_",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech3",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech14",
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed7",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed5_",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed6",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed20",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed14",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed17",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "two_handed18",
+        "weaponSet": 0,
+        "minLevel": 40,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength79",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength76",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy14",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy6",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "accuracy17",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes42",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity73",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes46",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes60",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity71",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes47",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed54",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed55",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed57",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed58",
+        "weaponSet": 0,
+        "minLevel": 47,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength39_",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_break28",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_break29",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_break37",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1986",
+        "weaponSet": 0,
+        "minLevel": 61,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength82",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity79",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength81",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength83",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes7",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword1",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword2",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword3",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword4",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword6",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1974",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword11_",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "sword14",
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength84",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength85",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech25",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech28_",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "life_leech16",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes44",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "strength78_",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion46",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion48",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion55",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion52",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion50",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion53",
+        "weaponSet": 0,
+        "minLevel": 76,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes18",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes17_",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "rage3",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "rage2",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "rage1",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "rage6",
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity33",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes67",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity66",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "dexterity68",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed36",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed38",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "bleed34",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1960",
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "attributes72",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation5",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation3",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "slow_mitigation8",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion42_",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion39",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion41",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion35_",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion36_",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion37",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion43",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "armour_and_evasion44",
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "enemies_on_low_life13",
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "enemies_on_low_life5",
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "enemies_on_low_life6",
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "enemies_on_low_life9_",
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "jewel_slot1985",
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1Style1Choice1Small3",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1ThreeWeaponSetsNode_",
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1Style1Choice1Small2",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1StyleSelection1",
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1Style1Choice2Small2",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1Style3Choice2Notable3",
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1Style1Choice2Small1",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": ""
+      },
+      {
+        "id": "AscendancyDuelist1StyleSelection3",
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": ""
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 21,
+      "actLabel": "Act 1–2 · Twink Speed Opener (Lv 1–21)",
+      "loopSummary": "Equip Foxshade (+20% MS) + Wanderlust (+20% MS) + Thrillsteel (Onslaught) + Redbeak! Whirl into packs with Bloodied Blade -> wipe screens with Charged Slash -> zoom with Rending Dash.",
+      "clearingSteps": [
+        "**Bloodied Blade:** Whirl into pack to enter Ready Stance.",
+        "**Charged Slash:** Unleash chaining lightning across the screen.",
+        "**Rending Dash:** Dash straight through packs for speed + Culling Strike."
+      ],
+      "bossingSteps": [
+        "Use **Bloodied Blade** -> **Charged Slash** loop.",
+        "Refresh **Herald of Blood** (30 Spirit at Lv 10) for bloody pack chains."
+      ],
+      "jewellerAndSpiritNote": "Run **Herald of Blood (30 Sp)** as soon as you clear Act 1 Freythorn!"
+    },
+    {
+      "minLevel": 22,
+      "maxLevel": 40,
+      "actLabel": "Act 2–4 · Manifold Master & Leech Prep (Lv 22–40)",
+      "loopSummary": "Clear Trial 1 for Manifold Master (Set I = Conviction LUCKY Phys!). Keep deleting acts with Bloodied Blade + Charged Slash + Herald of Blood while pathing through Adrenaline Rush, Voracious & Colossal Weapon.",
+      "clearingSteps": [
+        "**Bloodied Blade** -> **Charged Slash** -> **Rending Dash** through packs.",
+        "Enable **Wind Dancer (30 Sp)** after Act 3 Azak Bog (60/60 Spirit)."
+      ],
+      "bossingSteps": [
+        "Pop **Infernal Cry** (Raging Cry) for instant Rage.",
+        "Spam **Bloodied Blade -> Charged Slash** while **Conviction** makes Physical Hits LUCKY!"
+      ],
+      "jewellerAndSpiritNote": "Herald of Blood (30) + Wind Dancer (30) = 60/60 Spirit; add **Scavenged Plating (30)** at 90/100 Spirit."
+    },
+    {
+      "minLevel": 41,
+      "maxLevel": 64,
+      "actLabel": "Act 4–6 · Lv 41 Greentusk + Eviscerate Online! (Lv 41–64)",
+      "loopSummary": "THE BIG SWAP: Equip Dual Greentusk (Set II) + fat 2H Sword (Set I). Lock Engage to Set II, Eviscerate to Set I. Loop: Tap Engage (instant max Frenzy) -> Tap Eviscerate (anime-teleport screen wipe!) -> Rending Dash to next pack.",
+      "clearingSteps": [
+        "**Tap Engage (Set II Dual Greentusk):** Instant max Frenzy Charges + Armour Break!",
+        "**Tap Eviscerate (Set I 2H Sword):** Teleports pack-to-pack deleting the entire screen!",
+        "**Rending Dash:** Zoom to the next pack & Cull stragglers."
+      ],
+      "bossingSteps": [
+        "Tap **Infernal Cry** -> **Engage** -> **Slicing Winds** -> **Engage** -> **Eviscerate**!",
+        "Every kill/burst feeds **Blood of the Arena** + **Herald of Blood** chain blasts!"
+      ],
+      "jewellerAndSpiritNote": "Prioritize **5-socket / 6-socket Jeweller's Orbs + 20% Quality on Eviscerate** FIRST!"
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 84,
+      "actLabel": "Maps · Immortal Overleech + 62% Armour->Ele (Lv 65–84)",
+      "loopSummary": "Grab Abundance (Life Leech Overflow!), Short Temper (Perma 30 Rage!), Heavy Blade + Ripping Blade (+30% Sword AoE / +20% AS) and Knight of Tarcus + Izaro. Upgrade to Pure Brutality + high-pDPS +Melee Skills 2H Sword.",
+      "clearingSteps": [
+        "Tap **Engage** -> **Eviscerate** -> **Rending Dash** nonstop.",
+        "**Short Temper** fills 30/38 Rage automatically on every pack!"
+      ],
+      "bossingSteps": [
+        "**Infernal Cry** -> **Engage** (breaks Armour for Scavenged Plating!) -> **Slicing Winds** -> **Engage** -> **Eviscerate**!"
+      ],
+      "jewellerAndSpiritNote": "90/100 Spirit: Herald of Blood (30) + Wind Dancer (30) + Scavenged Plating (30). Add **War Banner (30)** once gear gives 120+ Spirit!"
+    },
+    {
+      "minLevel": 85,
+      "maxLevel": 100,
+      "actLabel": "T15–T16 Pinnacle Blitz (Lv 85–100)",
+      "loopSummary": "Take Trial 4 Karui Artefacts + Lifetap (or chase Atalui's Bloodletting), finish Tri-Elemental Armour Trio (62% Armour to ALL Ele!) + 4 Jewel Sockets + Fervour Anoint (+1 Max Frenzy). Delete juiced T15s & Pinnacles effortlessly.",
+      "clearingSteps": [
+        "**Engage** -> **Eviscerate** wipes entire T15 screens while **Abundance** keeps you at 5.5k–6k+ Overflowed Life!"
+      ],
+      "bossingSteps": [
+        "Drop **War Banner** + **Infernal Cry** -> **Engage** -> **Eviscerate** (Karui Artefacts + Lifetap/Atalui adds massive flat Phys!)."
+      ],
+      "jewellerAndSpiritNote": "Push **Eviscerate** to Lv 20 + 20%Q + 6L with Pure Brutality & Lifetap (or Atalui's Bloodletting)."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 1,
+      "title": "Twink Zoom Setup (Under 40 ex!)",
+      "body": "Equip Wanderlust (~2 ex, +20% MS), Foxshade (~1 ex, +20% MS at Full Life), Redbeak (~1 ex), Lochtonial Caress (~1 ex), Meginord's Girdle (~1 ex) & Thrillsteel (~26 ex, Permanent Onslaught) as req levels allow."
+    },
+    {
+      "level": 10,
+      "title": "Herald of Blood Online (30 Spirit)",
+      "body": "Turn on Herald of Blood (30 Spirit) for bloody AoE chain explosions as you zoom."
+    },
+    {
+      "level": 14,
+      "title": "Rending Dash Unlocked (Tier 5 Gem)",
+      "body": "Cut Rending Dash to dash through packs, auto-Cull low-life enemies & generate free Frenzy Charges."
+    },
+    {
+      "level": 22,
+      "title": "Trial 1: Manifold Master (LUCKY Phys!)",
+      "body": "Clear Act 2 Trial -> Manifold Master -> pick Conviction Mastery on Set I (Physical Hits are LUCKY + 20% Blood Loss Leech!)."
+    },
+    {
+      "level": 41,
+      "title": "EVISCERATE + DUAL GREENTUSK BLITZ!",
+      "body": "Cut Eviscerate (Tier 11). Equip Dual Greentusk (~3 ex each) on Weapon Set II (lock Engage to Set II) and your biggest 2H Sword on Set I (lock Eviscerate to Set I). Tap Engage -> Tap Eviscerate -> entire screen disappears!"
+    },
+    {
+      "level": 55,
+      "title": "Trial 3: Abundance (Life Leech Overflow)",
+      "body": "Your Life Leech now Overflows Maximum Life (turns 3k Life into 5.5-6k+ EHP while mapping!)."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Karui Artefacts + Lifetap Swap",
+      "body": "Take Karui Artefacts (+200 Life + 15% of Life Cost added as flat Physical!). Swap Rapid Attacks II -> Lifetap on Eviscerate for zero Mana issues + huge flat Phys damage!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 40,
+      "label": "Lv 1–40",
+      "title": "Twink Speed Campaign Kit (~35 ex total)",
+      "items": [
+        {
+          "id": "tw_boots",
+          "kind": "gear",
+          "head": "Wanderlust (~2 ex) or Seven-League Step (~274 ex)",
+          "note": "20-50% Movement Speed + Slow Immunity from Level 1!"
+        },
+        {
+          "id": "tw_chest",
+          "kind": "gear",
+          "head": "Foxshade Quilted Vest (~1 ex)",
+          "note": "+20% Movement Speed at Full Life in PoE 2 1.0!"
+        },
+        {
+          "id": "tw_helm",
+          "kind": "gear",
+          "head": "Thrillsteel (~26 ex) or Goldrim (~13 ex)",
+          "note": "Permanent Onslaught (+10% MS / +20% AS) or +35% All Res."
+        },
+        {
+          "id": "tw_rest",
+          "kind": "gear",
+          "head": "Redbeak (1 ex) + Meginord's Girdle (1 ex) + Lochtonial (1 ex) + Blackheart (2 ex)",
+          "note": "Huge flat Physical & speed to blast Acts 1-4."
+        }
+      ]
+    },
+    {
+      "minLevel": 41,
+      "maxLevel": 65,
+      "label": "Lv 41",
+      "title": "Greentusk + Eviscerate Core (~15-30 ex)",
+      "items": [
+        {
+          "id": "lv41_gt",
+          "kind": "gear",
+          "head": "2x Greentusk Sanctuary Sword (~3 ex each) on Weapon Set II",
+          "note": "Mandatory Frenzy Engine: lock Engage to Set II -> 1 tap = Instant Max Frenzy Charges!"
+        },
+        {
+          "id": "lv41_2h",
+          "kind": "gear",
+          "head": "High-pDPS Rare 2H Sword (+Melee Skills + Phys) on Weapon Set I",
+          "note": "Drives Eviscerate with Conviction LUCKY Physical Damage!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 100,
+      "label": "Maps",
+      "title": "Endgame T15 Immortal Blitz Upgrades",
+      "items": [
+        {
+          "id": "end_2h",
+          "kind": "gear",
+          "head": "600-900+ pDPS 2H Sword (+4-6 Melee Skills + AS)",
+          "note": "#1 DPS multiplier for Eviscerate."
+        },
+        {
+          "id": "end_am",
+          "kind": "gear",
+          "head": "+2-3 Melee Skills + Life + Spirit Amulet (Fervour Anoint)",
+          "note": "+1 Max Frenzy Charge = longer Eviscerate teleport chains!"
+        },
+        {
+          "id": "end_at",
+          "kind": "skill",
+          "head": "Atalui's Bloodletting (~28 Div endgame chase)",
+          "note": "Stacks with Karui Artefacts for nuclear Life-Cost-to-Phys scaling."
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 40,
+        "text": "Lv 1-40: Bloodied Blade (Rapid Attacks + Cadence + Cleaving Stance + Vampirism) -> Charged Slash (Lightning Attunement + Elemental Armament + Magnified Area + Ancestral Call) + Rending Dash.",
+        "warning": ""
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 41+: 6L Eviscerate [Set I, PUSH 20%Q FIRST = +1 extra teleport/Frenzy!] (Close Combat II + Rageforged II [+35% MORE!] + Pure Brutality + Heightened Charges + Perpetual Charge -> Lifetap at Trial 4 Karui) · Engage [Set II Dual Greentusk, Lv 10!] (Charge Profusion II + Rapid Attacks II + Magnified Area II + Armour Break II) · Rending Dash (Rapid Attacks II + Execute II + Magnified Area II) · Slicing Winds · Seismic Cry (Raging Cry + Cooldown Recovery II — no Pure Brutality Fire anti-synergy!).",
+        "warning": ""
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "0-Sp Ascendancy Buff: TOGGLE Blood of the Arena ON (keep bare!). 90/100 Spirit Core: Herald of Blood (30: Brutality II + Magnified Area II + Execute II, all 0 Sp) + Wind Dancer (30: Pin + Surprise Attack, 0 Sp) + Scavenged Plating (30: Prolonged Duration II, 0 Sp). At 120+ Spirit add War Banner (30 Sp)!",
+        "warning": ""
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "CRITICAL MATH RULES: (1) NEVER use Momentum on Eviscerate (teleports do not count as movement!). (2) NEVER pair Infernal Cry Fire damage with Pure Brutality (Pure Brutality disables all Ele damage — use Seismic Cry + Raging Cry instead!). (3) Rageforged II (+35% MORE, 0% mana mult) beats Rapid Attacks II massively once Short Temper is allocated! (4) 20% Quality on Eviscerate = +1 extra flicker strike per Frenzy Charge!",
+        "warning": ""
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 40,
+        "text": "Lv 1-40 Bosses: Tap Engage (Set II Dual Greentusk from Lv 10!) -> Bloodied Blade (Frenzy Blood Stance!) -> spam Charged Slash.",
+        "warning": ""
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 41+ Bosses: Tap Seismic Cry (instant Rage + Heavy Stun -> +20% AoE) -> Tap Engage (Set II Dual Greentusk: instant Max Frenzy + Armour Break) -> Tap Slicing Winds -> Tap Engage again -> Tap Eviscerate (Set I 2H Sword) to delete the boss!",
+        "warning": ""
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Amulet": [
+        {
+          "minLevel": 41,
+          "maxLevel": 100,
+          "note": "+2-3 Level of all Melee Skills + Life + % Armour + Spirit. BiS Anoint: Fervour (+1 Max Frenzy) | Budget: Acceleration."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Foxshade Quilted Vest (~1 ex) — +20% Movement Speed on Full Life in PoE 2 1.0!"
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "High Armour (1,500-2,500+) + 120+ Life + Resistances (+30 Spirit optional for War Banner)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Wanderlust (~2 ex, 20% MS + Slow Immunity) or Seven-League Step (~274 ex, 50% MS)."
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "35% Movement Speed + 100+ Life + Armour + Resistances."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Thrillsteel (~26 ex, Permanent Onslaught: +10% MS / +20% AS!) or Goldrim (~13 ex)."
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "note": "High Armour/Evasion + 100+ Life + Elemental & Chaos Resistances."
+        }
+      ],
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 40,
+          "note": "Twink Lv 1-18: Redbeak (~1 ex) + highest flat-phys Sword upgrades every ~10 levels. Socket Iron Runes!"
+        },
+        {
+          "minLevel": 41,
+          "maxLevel": 100,
+          "note": "WEAPON SET I (Eviscerate + Conviction LUCKY Phys): Highest Physical DPS 2H Sword + +3 to +6 Melee Skills + Attack Speed!"
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 41,
+          "maxLevel": 100,
+          "note": "WEAPON SET II (Engage ONLY): Dual-wield TWO Greentusk Sanctuary Swords (~3 ex each) for 1-tap instant Max Frenzy Charges!"
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Greentusk (x2)",
+        "slot": "Weapon Set II",
+        "note": "Mandatory Frenzy Engine (~3 ex each!). Dual-wield on Set II with Engage -> 1 tap fills MAX Frenzy Charges instantly!"
+      },
+      {
+        "name": "Foxshade",
+        "slot": "Body Armour",
+        "note": "Best Campaign Zoom Chest (~1 ex!): +20% Movement Speed at Full Life in PoE 2 1.0!"
+      },
+      {
+        "name": "Thrillsteel",
+        "slot": "Helmet",
+        "note": "Permanent Onslaught (~26 ex!): +10% Movement Speed & +20% Attack Speed throughout campaign!"
+      },
+      {
+        "name": "Wanderlust",
+        "slot": "Boots",
+        "note": "Lv 1 Zoom Boots (~2 ex!): +20% Movement Speed + Immune to Slows (or Seven-League Step for 50% MS!)."
+      },
+      {
+        "name": "Atalui's Bloodletting",
+        "slot": "Eviscerate 6L Support",
+        "note": "Endgame Chase Lineage Support (~28 Div): converts Mana Cost to Life Cost + massive extra Physical Damage, stacking with Karui Artefacts!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala (+30% Charm Charges)",
+    "a3_venom": "Stun Threshold or Elemental Ailment Threshold",
+    "a4_kin": "Trade Blank Greater Rune -> Greater Rune of Alacrity (+8% Skill Speed on 2H Sword!)",
+    "a4_tattoos": "Resistance / Strength Tattoos"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"ent sp|ack sp|to le|phys\"",
+    "waystoneOverrides": {
+      "cannot_leech": "brick",
+      "less_recovery": "warn"
+    },
+    "readinessTargets": {
+      "minChaosRes": 30,
+      "minWorstMaxHit": 4000,
+      "minMoveSpeed": 30
+    }
+  }
+}

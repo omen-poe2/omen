@@ -20,6 +20,7 @@ local compute_pct_delta = B.compute_pct_delta
 local grade_delta = B.grade_delta
 local get_valid_candidate_slots = B.get_valid_candidate_slots
 local mode_weights_lua = B.mode_weights_lua
+local compute_goal_mode_bonus = B.compute_goal_mode_bonus or function() return 0.0 end
 local resolve_boss_rep_slot = B.resolve_boss_rep_slot
 local max_natural_sockets = B.max_natural_sockets
 local item_uses_soul_core = B.item_uses_soul_core
@@ -103,6 +104,7 @@ local CATEGORY_DEFAULT_BASE = {
     ["Quiver"] = "Broadhead Quiver",
     ["Buckler"] = "Leather Buckler",
     ["Jewel"] = "Ruby",
+    ["BaseJewel"] = "Ruby",
     ["Charm"] = "Thawing Charm",
     ["LifeFlask"] = "Lesser Life Flask",
     ["ManaFlask"] = "Lesser Mana Flask",
@@ -144,6 +146,7 @@ local CATEGORY_BASELIST_KEY = {
     ["Quiver"] = "Quiver",
     ["Buckler"] = "Buckler: Evasion",
     ["Jewel"] = "Jewel",
+    ["BaseJewel"] = "Jewel",
     ["Charm"] = "Charm",
     ["LifeFlask"] = "Flask: Life",
     ["ManaFlask"] = "Flask: Mana",
@@ -344,25 +347,59 @@ local PURE_RES_PRIORITY = {
     ["#% to all elemental resistances"] = true,
 }
 
-local function mod_priority_score(text)
+local function mod_priority_score(text, mode)
     local lo = text:lower()
-    if PURE_RES_PRIORITY[lo] then return 125 end
-    if lo:find("more spell damage") or lo:find("more spell .* damage") then return 122 end
-    if lo:find("^adds # to # .* damage") then return 122 end
-    if lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then return 121 end
-    if lo == "# to maximum life" or lo:find("^# to maximum energy shield") then return 120 end
-    if lo:find("increased movement speed") or lo:find("increased attack speed") or lo:find("increased cast speed") or lo:find("increased skill speed") then return 118 end
-    if lo:find("level of all") then return 116 end
-    if lo:find("increased spell damage") or lo:find("increased elemental damage") or lo:find("increased chaos damage") or lo:find("gain #% of damage as extra") or lo:find("damage with bow skills") or lo:find("additional projectile") or lo:find("additional bolt") then return 115 end
-    if lo:find("critical hit chance") or lo:find("critical .*damage bonus") then return 114 end
-    if lo:find("allies in your presence") or lo:find("minion") then return 112 end
-    if lo:find("resistance") then return 105 end
-    if lo:find("maximum life") or lo:find("energy shield") or lo:find("runic ward") then return 98 end
-    if lo:find("physical damage") or lo:find("lightning damage") or lo:find("cold damage") or lo:find("fire damage") or lo:find("chaos damage") then return 94 end
-    if lo:find("evasion") or lo:find("armour") or lo:find("spirit") or lo:find("deflect") or lo:find("block chance") then return 90 end
-    if lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") or lo:find("all attributes") then return 84 end
-    if lo:find("mana") or lo:find("rarity") then return 60 end
-    return 10
+    local sc = 10
+    if PURE_RES_PRIORITY[lo] then sc = 125
+    elseif lo:find("more spell damage") or lo:find("more spell .* damage") then sc = 122
+    elseif lo:find("^adds # to # .* damage") then sc = 122
+    elseif lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then sc = 121
+    elseif lo == "# to maximum life" or lo:find("^# to maximum energy shield") then sc = 120
+    elseif lo:find("increased movement speed") or lo:find("increased attack speed") or lo:find("increased cast speed") or lo:find("increased skill speed") then sc = 118
+    elseif lo:find("level of all") then sc = 116
+    elseif lo:find("increased spell damage") or lo:find("increased elemental damage") or lo:find("increased chaos damage") or lo:find("gain #% of damage as extra") or lo:find("damage with bow skills") or lo:find("additional projectile") or lo:find("additional bolt") then sc = 115
+    elseif lo:find("critical hit chance") or lo:find("critical .*damage bonus") then sc = 114
+    elseif lo:find("allies in your presence") or lo:find("minion") then sc = 112
+    elseif lo:find("resistance") then sc = 105
+    elseif lo:find("maximum life") or lo:find("energy shield") or lo:find("runic ward") then sc = 98
+    elseif lo:find("physical damage") or lo:find("lightning damage") or lo:find("cold damage") or lo:find("fire damage") or lo:find("chaos damage") then sc = 94
+    elseif lo:find("evasion") or lo:find("armour") or lo:find("spirit") or lo:find("deflect") or lo:find("block chance") then sc = 90
+    elseif lo:find("accuracy") or lo:find("leech") or lo:find("strength") or lo:find("dexterity") or lo:find("intelligence") or lo:find("all attributes") then sc = 84
+    elseif lo:find("mana") or lo:find("rarity") then sc = 60
+    end
+
+    if mode == "cap_resists" then
+        if lo:find("resistance", 1, true) then sc = sc + 55 end
+    elseif mode == "fix_spirit" then
+        if lo:find("spirit", 1, true) then sc = sc + 65 end
+    elseif mode == "max_ehp" or mode == "survival" or mode == "ehp" then
+        if lo:find("maximum life", 1, true) or lo:find("energy shield", 1, true) or lo:find("armour", 1, true)
+            or lo:find("evasion", 1, true) or lo:find("block", 1, true) or lo:find("deflect", 1, true)
+            or lo:find("resistance", 1, true) or lo:find("ward", 1, true) then
+            sc = sc + 35
+        end
+    elseif mode == "fix_sustain" then
+        if lo:find("regenerat", 1, true) or lo:find("leech", 1, true) or lo:find("recharge", 1, true) or lo:find("mana", 1, true) then
+            sc = sc + 60
+        end
+    elseif mode == "auto_fix" then
+        if lo:find("resistance", 1, true) or lo:find("spirit", 1, true) or lo:find("regenerat", 1, true)
+            or lo:find("leech", 1, true) or lo:find("movement speed", 1, true) then
+            sc = sc + 20
+        end
+    end
+    return sc
+end
+
+local function normalize_jewel_base(jb)
+    local s = opt_str(jb)
+    if not s then return nil end
+    local lo = s:lower()
+    if lo == "ruby" or lo == "strjewel" then return "Ruby"
+    elseif lo == "emerald" or lo == "dexjewel" then return "Emerald"
+    elseif lo == "sapphire" or lo == "intjewel" then return "Sapphire"
+    end
+    return nil
 end
 
 local CATEGORY_TO_BASE_TYPES = {
@@ -404,7 +441,183 @@ local function normalize_trade_api_category(category, tradeApiCat)
     return tradeApiCat
 end
 
-local function collect_category_mod_info(b, category)
+local FOREIGN_SLOT_IDENTITY_TAGS = {
+    ring = true,
+    amulet = true,
+    belt = true,
+    gloves = true,
+    boots = true,
+    helmet = true,
+    body_armour = true,
+    shield = true,
+    buckler = true,
+    focus = true,
+    quiver = true,
+    wand = true,
+    staff = true,
+    warstaff = true,
+    sceptre = true,
+    bow = true,
+    crossbow = true,
+    sword = true,
+    axe = true,
+    mace = true,
+    dagger = true,
+    claw = true,
+    spear = true,
+    flail = true,
+    talisman = true,
+    trap = true,
+    jewel = true,
+    flask = true,
+    charm = true,
+}
+
+local ALLOWED_SLOT_TAGS_FOR_CATEGORY = {
+    ["Body Armour"] = { body_armour = true },
+    ["Chest"] = { body_armour = true },
+    ["Helmet"] = { helmet = true },
+    ["Gloves"] = { gloves = true },
+    ["Boots"] = { boots = true },
+    ["Ring"] = { ring = true },
+    ["Amulet"] = { amulet = true },
+    ["Belt"] = { belt = true },
+    ["Quiver"] = { quiver = true },
+    ["Focus"] = { focus = true },
+    ["Shield"] = { shield = true, buckler = true },
+    ["TowerShield"] = { shield = true },
+    ["CrestShield"] = { shield = true },
+    ["Targe"] = { shield = true },
+    ["Buckler"] = { shield = true, buckler = true },
+    ["Wand"] = { wand = true },
+    ["Staff"] = { staff = true },
+    ["Quarterstaff"] = { staff = true, warstaff = true },
+    ["Sceptre"] = { sceptre = true },
+    ["Bow"] = { bow = true },
+    ["Crossbow"] = { crossbow = true },
+    ["1HSword"] = { sword = true },
+    ["2HSword"] = { sword = true },
+    ["One Hand Sword"] = { sword = true },
+    ["Two Hand Sword"] = { sword = true },
+    ["1HAxe"] = { axe = true },
+    ["2HAxe"] = { axe = true },
+    ["One Hand Axe"] = { axe = true },
+    ["Two Hand Axe"] = { axe = true },
+    ["1HMace"] = { mace = true },
+    ["2HMace"] = { mace = true },
+    ["One Hand Mace"] = { mace = true },
+    ["Two Hand Mace"] = { mace = true },
+    ["Dagger"] = { dagger = true },
+    ["Claw"] = { claw = true },
+    ["Spear"] = { spear = true },
+    ["Flail"] = { flail = true },
+    ["Talisman"] = { talisman = true },
+    ["Trap"] = { trap = true },
+    ["Jewel"] = { jewel = true },
+    ["BaseJewel"] = { jewel = true },
+    ["RadiusJewel"] = { jewel = true },
+    ["AnyJewel"] = { jewel = true },
+    ["Flask"] = { flask = true },
+    ["LifeFlask"] = { flask = true },
+    ["ManaFlask"] = { flask = true },
+    ["Charm"] = { charm = true },
+}
+
+-- Prevents PoE 2's 0-Evasion -> ~14% Evade EHP mirage from making flat Evasion
+-- outscore real Energy Shield, Armour, Resists, or Damage on non-Evasion builds.
+local function damp_evasion_ehp_mirage(refM, baseM, afterM, maxPct, ehpPct, modText)
+    if not refM or not baseM or not afterM then return ehpPct end
+    if ehpPct <= 2.0 or maxPct > 0.35 then return ehpPct end
+    local refEv = safe_num(refM.evasion, 0)
+    local refEs = safe_num(refM.energyShield, 0)
+    local refAr = safe_num(refM.armour, 0)
+    if refEv >= 600 or (refEs < 1200 and refAr < 1200) then
+        return ehpPct
+    end
+    local dEv = safe_num(afterM.evasion, 0) - safe_num(baseM.evasion, 0)
+    local dEs = safe_num(afterM.energyShield, 0) - safe_num(baseM.energyShield, 0)
+    local dLife = safe_num(afterM.life, 0) - safe_num(baseM.life, 0)
+    local dAr = safe_num(afterM.armour, 0) - safe_num(baseM.armour, 0)
+    local lo = type(modText) == "string" and modText:lower() or ""
+    local isEvMod = lo:find("evasion", 1, true) ~= nil or lo:find("deflect", 1, true) ~= nil
+    if (dEv > 15 or isEvMod) and dEs <= 20 and dLife <= 15 and dAr <= 60 then
+        return round_n(ehpPct * 0.15, 2)
+    end
+    return ehpPct
+end
+
+-- Classifies a Trade 2 stat line into a mutually exclusive PoE 2 mod bucket so
+-- composite rare benchmarks never illegally stack e.g. +Spell Skills & +Projectile Skills.
+local function classify_mod_bucket(text)
+    local lo = type(text) == "string" and text:lower() or ""
+    if lo:find("level of all", 1, true) and lo:find("skill", 1, true) then return "gem_level" end
+    if lo:find("more spell damage", 1, true) then return "more_spell_dmg" end
+    if lo:find("movement speed", 1, true) then return "move_speed" end
+    if lo == "#% increased physical damage" or lo == "#% increased physical damage (local)" then return "local_pct_phys" end
+    if lo:find("adds # to # physical damage", 1, true) then return "flat_phys" end
+    if lo:find("to fire resistance", 1, true) then return "res_fire" end
+    if lo:find("to cold resistance", 1, true) then return "res_cold" end
+    if lo:find("to lightning resistance", 1, true) then return "res_light" end
+    if lo:find("to chaos resistance", 1, true) then return "res_chaos" end
+    if lo:find("to all elemental resistances", 1, true) then return "res_all" end
+    if lo:find("to spirit", 1, true) then return "spirit" end
+    if lo:find("to maximum life", 1, true) then return "flat_life" end
+    if lo:find("to maximum energy shield", 1, true) then return "flat_es" end
+    if lo:find("increased energy shield", 1, true) or lo:find("increased evasion and energy shield", 1, true) or lo:find("increased armour and energy shield", 1, true) or lo:find("increased armour, evasion and energy shield", 1, true) then
+        return "pct_def"
+    end
+    if lo:find("increased attack speed", 1, true) then return "attack_speed" end
+    if lo:find("increased cast speed", 1, true) then return "cast_speed" end
+    if lo:find("critical hit chance", 1, true) then return "crit_chance" end
+    if lo:find("critical", 1, true) and lo:find("bonus", 1, true) then return "crit_bonus" end
+    if lo:find("to accuracy rating", 1, true) then return "accuracy" end
+    if lo:find("gain deflection", 1, true) then return "deflection" end
+    return nil
+end
+
+local function simulate_composite_rare_benchmark(slotName, blankRaw, results, equippedOut, equippedM, mode, wDps, wEhp, wMaxHit, useSyntheticJewel)
+    if useSyntheticJewel or not results or #results == 0 or not blankRaw or not equippedOut or not equippedM then
+        return nil, nil, nil
+    end
+    local pickedLines = {}
+    local seenBuckets = {}
+    local seenTexts = {}
+    for _, r in ipairs(results) do
+        if #pickedLines >= 4 then break end
+        if r._probeLine and r._probeLine ~= "" and (r.totalGainPct or 0) > 0.2 then
+            local bucket = classify_mod_bucket(r.text)
+            local tKey = (r.text or ""):lower()
+            if (not bucket or not seenBuckets[bucket]) and not seenTexts[tKey] then
+                if bucket then seenBuckets[bucket] = true end
+                seenTexts[tKey] = true
+                pickedLines[#pickedLines + 1] = { line = r._probeLine, custom = true }
+            end
+        end
+    end
+    if #pickedLines == 0 then
+        return nil, nil, nil
+    end
+    local benchItem = new("Item"):Item(blankRaw)
+    if not benchItem then return nil, nil, nil end
+    benchItem.explicitModLines = pickedLines
+    benchItem:BuildAndParseRaw()
+    local okB, benchOut = pcall(function()
+        return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = benchItem }, false)
+    end)
+    if not okB or not benchOut then
+        return nil, nil, nil
+    end
+    local benchM = extract_output_metrics(benchOut, false)
+    local bDps = safe_dps_pct_delta(equippedM.combinedDps, benchM.combinedDps)
+    local bMax = compute_pct_delta(equippedM.worstMaxHit, benchM.worstMaxHit)
+    local bEhpRaw = safe_ehp_pct_delta(equippedOut, benchOut, equippedM, benchM, bMax)
+    local bEhp = damp_evasion_ehp_mirage(equippedM, equippedM, benchM, bMax, bEhpRaw, "")
+    local bGoal = compute_goal_mode_bonus(mode, equippedM, equippedM, benchM, slotName, false)
+    local bComp = (bDps * wDps) + (bEhp * wEhp) + (bMax * wMaxHit) + bGoal
+    return round_n(math.max(0.0, bComp), 2), round_n(bDps, 2), round_n(bEhp, 2)
+end
+
+local function collect_category_mod_info(b, category, jewelBase)
     local itemBases = b and b.data and b.data.itemBases
     local itemModsRoot = b and b.data and b.data.itemMods
     local itemMods = nil
@@ -425,6 +638,7 @@ local function collect_category_mod_info(b, category)
         return nil, {}, false
     end
 
+    local normJewelBase = normalize_jewel_base(jewelBase)
     -- Collect deduplicated natural tag sets across all non-hidden, non-Demigod bases in this category
     local tagSets = {}
     local seenSigs = {}
@@ -450,11 +664,19 @@ local function collect_category_mod_info(b, category)
             elseif category == "Shield" then
                 matches = (base.tags.shield == true or base.type == "Shield" or base.type == "Tower Shield" or base.type == "Crest Shield" or base.type == "Targe" or base.type == "Buckler")
             elseif category == "BaseJewel" then
-                matches = (base.type == "Jewel" and not (base.subType and base.subType:match("Radius")) and base.subType ~= "Timeless")
+                if normJewelBase then
+                    matches = (base.type == "Jewel" and base.name == normJewelBase)
+                else
+                    matches = (base.type == "Jewel" and not (base.subType and base.subType:match("Radius")) and base.subType ~= "Timeless")
+                end
             elseif category == "RadiusJewel" then
                 matches = (base.type == "Jewel" and base.subType ~= nil and base.subType:match("Radius") ~= nil)
             elseif category == "Jewel" or category == "AnyJewel" then
-                matches = (base.type == "Jewel")
+                if normJewelBase then
+                    matches = (base.type == "Jewel" and base.name == normJewelBase)
+                else
+                    matches = (base.type == "Jewel")
+                end
             elseif category == "LifeFlask" then
                 matches = (base.type == "Flask" and (base.subType == "Life" or base.tags.life_flask == true))
             elseif category == "ManaFlask" then
@@ -470,8 +692,11 @@ local function collect_category_mod_info(b, category)
             if matches then
                 local keys = {}
                 local tset = { default = true }
+                local allowedSlotTags = ALLOWED_SLOT_TAGS_FOR_CATEGORY[category]
                 for tag, enabled in pairs(base.tags) do
-                    if enabled and tag ~= "default" and tag ~= "demigods" and tag ~= "not_for_sale"
+                    local isForeignSlot = FOREIGN_SLOT_IDENTITY_TAGS[tag] == true
+                        and (allowedSlotTags ~= nil and allowedSlotTags[tag] ~= true)
+                    if enabled and not isForeignSlot and tag ~= "default" and tag ~= "demigods" and tag ~= "not_for_sale"
                         and not tag:match("_basetype$")
                         and not tag:match("^genesis_tree_")
                         and not tag:match("^no_.*_spell_mods$")
@@ -554,8 +779,8 @@ local function extract_mod_line_range(line, hashCount, invertOnNegative, tradeTe
     return lo, hi
 end
 
-local function synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes)
-    local itemMods, tagSets, isItemModPool = collect_category_mod_info(b, natCat)
+local function synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes, jewelBase)
+    local itemMods, tagSets, isItemModPool = collect_category_mod_info(b, natCat, jewelBase)
     if not isItemModPool or type(itemMods) ~= "table" or #tagSets == 0 then
         return
     end
@@ -600,7 +825,7 @@ local function synthesize_natural_explicit_candidates(b, natCat, explicitTable, 
             if category == "Focus" and hs == "124131830" and effRange.max > 1 then
                 effRange = { min = math.min(effRange.min, 1), max = 1 }
             end
-            outList[#outList + 1] = { entry = explicitTable[hs], range = effRange }
+            outList[#outList + 1] = { entry = explicitTable[hs], range = effRange, hashStr = hs }
             seenHashes[hs] = true
         end
     end
@@ -609,16 +834,18 @@ end
 -- PoE 2 1.0 ModItem.lua live weightVal > 0 cross-check per equipment category (v7.0.8):
 -- Prevents dead legacy weight=0 mods (e.g. % increased Spell Damage on Wand/Staff/Focus, flat ES on Ring)
 -- and non-natural Bloodmarked/Desecrated/GenesisTree mods from stealing Trade 2 query slots.
-local function get_natural_explicit_hashes(b, category)
+local function get_natural_explicit_hashes(b, category, jewelBase)
     ARC_BRIDGE.state.naturalModHashesCache = ARC_BRIDGE.state.naturalModHashesCache or {}
-    local cached = ARC_BRIDGE.state.naturalModHashesCache[category]
+    local normJb = normalize_jewel_base(jewelBase)
+    local cacheKey = normJb and (tostring(category) .. ":" .. normJb) or tostring(category)
+    local cached = ARC_BRIDGE.state.naturalModHashesCache[cacheKey]
     if cached then
         return cached.hashes, cached.count
     end
 
     local hashes = {}
     local count = 0
-    local itemMods, tagSets = collect_category_mod_info(b, category)
+    local itemMods, tagSets = collect_category_mod_info(b, category, normJb)
     if type(itemMods) == "table" and #tagSets > 0 then
         for _, mod in pairs(itemMods) do
             if type(mod) == "table"
@@ -639,7 +866,7 @@ local function get_natural_explicit_hashes(b, category)
         end
     end
 
-    ARC_BRIDGE.state.naturalModHashesCache[category] = { hashes = hashes, count = count }
+    ARC_BRIDGE.state.naturalModHashesCache[cacheKey] = { hashes = hashes, count = count }
     return hashes, count
 end
 
@@ -657,24 +884,55 @@ function ARC_BRIDGE.compute_slot_weights(req)
     local slotName = normalize_slot_name(req.slotName) or "Ring 1"
     local mode = (opt_str(req.mode) or "balanced"):lower()
     local maxMods = opt_num(req.maxMods) or 80
+    local reqJewelBase = normalize_jewel_base(req.jewelBase)
     local slotObj = b.itemsTab.slots[slotName]
-    if not slotObj then
+    local useSyntheticJewel = false
+    -- Resolve generic "Jewel" / "Jewel 1" / "Jewel N" aliases to active PoB2 "Jewel <nodeId>" socket slots,
+    -- falling back to a synthetic passive jewel node if the build has not allocated a Jewel Socket yet.
+    if not slotObj and slotName:find("^Jewel") then
+        local activeJewels = {}
+        for sName, sObj in pairs(b.itemsTab.slots or {}) do
+            if type(sName) == "string" and sName:find("^Jewel ") and type(sObj) == "table" and not sObj.inactive then
+                local isShown = true
+                if type(sObj.shown) == "function" then
+                    local okS, sh = pcall(sObj.shown, sObj)
+                    if okS and not sh then isShown = false end
+                end
+                if isShown then activeJewels[#activeJewels + 1] = sName end
+            end
+        end
+        table.sort(activeJewels)
+        if #activeJewels > 0 then
+            local idx = tonumber(slotName:match("^Jewel%s+(%d+)$")) or 1
+            if idx < 1 or idx > #activeJewels then idx = 1 end
+            slotName = activeJewels[idx]
+            slotObj = b.itemsTab.slots[slotName]
+        else
+            useSyntheticJewel = true
+        end
+    end
+    if not slotObj and not useSyntheticJewel then
         return { error = "Unknown slot: " .. tostring(slotName) }
     end
     -- Gate #3 M2: Block inactive/hidden conditional slots (e.g. Ring 3 without Unseen Hand) BEFORE hitting Trade 2!
-    if slotObj.inactive then
+    if slotObj and slotObj.inactive then
         return { error = "Slot '" .. slotName .. "' is inactive for this build" }
     end
-    if not slotObj.weaponSet and type(slotObj.shown) == "function" then
-        local okShown, shown = pcall(slotObj.shown)
+    if slotObj and not slotObj.weaponSet and type(slotObj.shown) == "function" then
+        local okShown, shown = pcall(slotObj.shown, slotObj)
         if okShown and not shown then
             return { error = "Slot '" .. slotName .. "' is not unlocked for this build" }
         end
     end
 
-    local curItem = slotObj.selItemId and b.itemsTab.items[slotObj.selItemId]
+    local curItem = slotObj and slotObj.selItemId and b.itemsTab.items[slotObj.selItemId] or nil
     local tradeHelpers = get_trade_helpers()
-    local tradeApiCat, inferredCat = tradeHelpers.getTradeCategory(slotName, curItem)
+    local tradeApiCat, inferredCat
+    if useSyntheticJewel then
+        tradeApiCat, inferredCat = "jewel", "BaseJewel"
+    else
+        tradeApiCat, inferredCat = tradeHelpers.getTradeCategory(slotName, curItem)
+    end
 
     -- Honor caller's explicit itemCategory override; for empty Weapon 1/2 infer class/skill/offhand archetype cleanly!
     local reqCat = opt_str(req.itemCategory)
@@ -715,7 +973,8 @@ function ARC_BRIDGE.compute_slot_weights(req)
         end
     end
 
-    local baseName = resolve_blank_base(b, category, (reqCat == nil) and curItem or nil)
+    local isJewelSlotOrCat = (category == "Jewel" or category == "BaseJewel" or slotName:find("^Jewel") ~= nil)
+    local baseName = (isJewelSlotOrCat and reqJewelBase) or resolve_blank_base(b, category, (reqCat == nil) and curItem or nil)
     if not baseName then
         return { error = "No valid PoE 2 base item found for category '" .. tostring(category) .. "'" }
     end
@@ -735,19 +994,33 @@ function ARC_BRIDGE.compute_slot_weights(req)
     tradeApiCat = normalize_trade_api_category(category, tradeApiCat)
 
     -- Verify the probe item is actually equippable in this slot (e.g., Shield on Weapon 2 fails if 2H Crossbow is in Weapon 1!)
-    if not b.itemsTab:IsItemValidForSlot(blankItem, slotName) then
+    if not useSyntheticJewel and not b.itemsTab:IsItemValidForSlot(blankItem, slotName) then
         return { error = "Slot '" .. slotName .. "' is blocked by currently equipped Weapon 1" }
     end
 
-    local baseOut = ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = blankItem }, false)
-    local baseM = extract_output_metrics(baseOut, false)
-    local equippedM = extract_output_metrics(ARC_BRIDGE.state.calcBase)
+    local equippedOut = ARC_BRIDGE.state.calcBase
+    local unequippedOut = equippedOut
+    if curItem ~= nil and not useSyntheticJewel then
+        local okU, uOut = pcall(function()
+            return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = nil }, false)
+        end)
+        if okU and uOut then
+            unequippedOut = uOut
+        end
+    end
+    local slotFreeStr = math.floor(safe_num(unequippedOut and unequippedOut.Str, 0))
+    local slotFreeDex = math.floor(safe_num(unequippedOut and unequippedOut.Dex, 0))
+    local slotFreeInt = math.floor(safe_num(unequippedOut and unequippedOut.Int, 0))
 
-    local wDps, wEhp, wMaxHit = 1.0, 0.85, 0.55
-    if mode == "dps" or mode == "max_dps" then
-        wDps, wEhp, wMaxHit = 1.8, 0.25, 0.15
-    elseif mode == "survival" or mode == "ehp" then
-        wDps, wEhp, wMaxHit = 0.25, 1.5, 1.2
+    local baseOut = useSyntheticJewel and equippedOut or ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = blankItem }, false)
+    local baseM = extract_output_metrics(baseOut, false)
+    local equippedM = extract_output_metrics(equippedOut)
+
+    local wDps, wEhp, wMaxHit
+    if mode == "balanced" then
+        wDps, wEhp, wMaxHit = 1.0, 0.85, 0.55
+    else
+        wDps, wEhp, wMaxHit = mode_weights_lua(mode)
     end
 
     local qMods = load_query_mods()
@@ -755,13 +1028,19 @@ function ARC_BRIDGE.compute_slot_weights(req)
     -- Map Trade categories that use different QueryMods keys (Jewel -> RadiusJewel/BaseJewel/AnyJewel)
     local queryCategory = category
     if category == "Jewel" then
-        local jewelSub = (curItem and curItem.base and curItem.base.subType)
-            or (blankItem and blankItem.base and blankItem.base.subType)
-            or ""
-        queryCategory = jewelSub:match("Radius") and "RadiusJewel" or "BaseJewel"
+        if reqJewelBase then
+            queryCategory = "BaseJewel"
+        else
+            local jewelSub = (curItem and curItem.base and curItem.base.subType)
+                or (blankItem and blankItem.base and blankItem.base.subType)
+                or ""
+            queryCategory = jewelSub:match("Radius") and "RadiusJewel" or "BaseJewel"
+        end
     end
-    local function collect_explicit_candidates(qCat, natCat)
-        local natHashes, natCount = get_natural_explicit_hashes(b, natCat)
+    local isBaseJewelPool = (queryCategory == "BaseJewel") or (category == "BaseJewel")
+
+    local function collect_explicit_candidates(qCat, natCat, jbFilter)
+        local natHashes, natCount = get_natural_explicit_hashes(b, natCat, jbFilter)
         local useNat = (natCount >= 5)
         local outList = {}
         local seenHashes = {}
@@ -779,7 +1058,7 @@ function ARC_BRIDGE.compute_slot_weights(req)
                         if category == "Focus" and hashStr == "124131830" and effRange.max > 1 then
                             effRange = { min = math.min(effRange.min, 1), max = 1 }
                         end
-                        outList[#outList + 1] = { entry = entry, range = effRange }
+                        outList[#outList + 1] = { entry = entry, range = effRange, hashStr = hashStr }
                         seenHashes[hashStr] = true
                     end
                 end
@@ -788,23 +1067,66 @@ function ARC_BRIDGE.compute_slot_weights(req)
         -- Workaround upstream PoB2 v0.28.0 PR #2844 QueryMods.lua["Explicit"] gap
         -- (0 entries for Shield/TowerShield/CrestShield/Targe/Buckler, 13 Essence-only entries for Quarterstaff).
         if #outList < 15 and natCount > 0 then
-            synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes)
+            synthesize_natural_explicit_candidates(b, natCat, explicitTable, category, outList, seenHashes, jbFilter)
         end
         return outList
     end
-    -- v7.0.8: Cross-check explicit QueryMods against live Data/Mod*.lua natural weightVal > 0 rolls
-    -- so dead 1.0 mods (weight=0) and non-natural Bloodmarked/GenesisTree/Essence traps never hijack slots.
-    local naturalCat = (category == "Jewel") and queryCategory or category
-    local candidates = collect_explicit_candidates(queryCategory, naturalCat)
-    if #candidates == 0 and category == "Jewel" and queryCategory ~= "AnyJewel" then
-        candidates = collect_explicit_candidates("AnyJewel", "AnyJewel")
+
+    local function sort_candidates_by_priority(list)
+        table.sort(list, function(a, b2)
+            local pa, pb = mod_priority_score(a.entry.tradeMod.text, mode), mod_priority_score(b2.entry.tradeMod.text, mode)
+            if pa ~= pb then return pa > pb end
+            return a.entry.tradeMod.id < b2.entry.tradeMod.id
+        end)
     end
 
-    table.sort(candidates, function(a, b2)
-        local pa, pb = mod_priority_score(a.entry.tradeMod.text), mod_priority_score(b2.entry.tradeMod.text)
-        if pa ~= pb then return pa > pb end
-        return a.entry.tradeMod.id < b2.entry.tradeMod.id
-    end)
+    -- v7.0.8 + v8.7.0: Cross-check explicit QueryMods against live Data/Mod*.lua natural weightVal > 0 rolls,
+    -- and enforce strict per-Jewel-base legal pools (Ruby / Emerald / Sapphire) so Trade 2 never mixes pools!
+    local naturalCat = (category == "Jewel") and queryCategory or category
+    local recommendedJewelBase = nil
+    local jewelBaseHashSets = nil
+    local candidates
+    if isBaseJewelPool and reqJewelBase then
+        recommendedJewelBase = reqJewelBase
+        candidates = collect_explicit_candidates("BaseJewel", "BaseJewel", reqJewelBase)
+        sort_candidates_by_priority(candidates)
+    elseif isBaseJewelPool then
+        -- Probe all 3 legal Jewel bases with round-robin interleaved priority so each base gets fair coverage
+        local JEWEL_BASES = { "Ruby", "Emerald", "Sapphire" }
+        jewelBaseHashSets = {}
+        local perBaseLists = {}
+        for _, jb in ipairs(JEWEL_BASES) do
+            local hSet = get_natural_explicit_hashes(b, "BaseJewel", jb)
+            jewelBaseHashSets[jb] = hSet
+            local lst = collect_explicit_candidates("BaseJewel", "BaseJewel", jb)
+            sort_candidates_by_priority(lst)
+            perBaseLists[#perBaseLists + 1] = lst
+        end
+        candidates = {}
+        local seenInter = {}
+        local idx = 1
+        local addedAny = true
+        while addedAny do
+            addedAny = false
+            for _, lst in ipairs(perBaseLists) do
+                local cand = lst[idx]
+                if cand then
+                    addedAny = true
+                    if not seenInter[cand.hashStr] then
+                        seenInter[cand.hashStr] = true
+                        candidates[#candidates + 1] = cand
+                    end
+                end
+            end
+            idx = idx + 1
+        end
+    else
+        candidates = collect_explicit_candidates(queryCategory, naturalCat, nil)
+        if #candidates == 0 and category == "Jewel" and queryCategory ~= "AnyJewel" then
+            candidates = collect_explicit_candidates("AnyJewel", "AnyJewel", nil)
+        end
+        sort_candidates_by_priority(candidates)
+    end
 
     -- Reuse a single mutable testItem (matches TradeQueryGenerator.lua:736-737, minimizing GC churn)
     local testItem = new("Item"):Item(blankRaw)
@@ -856,14 +1178,21 @@ function ARC_BRIDGE.compute_slot_weights(req)
             if lineParsed then
                 tested = tested + 1
                 local okCalc, out = pcall(function()
+                    if useSyntheticJewel then
+                        local mList = (testItem.modList and #testItem.modList > 0) and testItem.modList or parsedLine.modList
+                        local synNode = { id = 9999999, type = "Normal", allocMode = 0, modList = mList or {} }
+                        return ARC_BRIDGE.state.calcFunc({ addNodes = { [synNode] = true } }, false)
+                    end
                     return ARC_BRIDGE.state.calcFunc({ repSlotName = slotName, repItem = testItem }, false)
                 end)
                 if okCalc and out then
                     local m = extract_output_metrics(out, false)
                     local dpsPct = safe_dps_pct_delta(baseM.combinedDps, m.combinedDps)
                     local maxPct = compute_pct_delta(baseM.worstMaxHit, m.worstMaxHit)
-                    local ehpPct = safe_ehp_pct_delta(baseOut, out, baseM, m, maxPct)
-                    local gain = (dpsPct * wDps) + (ehpPct * wEhp) + (maxPct * wMaxHit)
+                    local ehpPctRaw = safe_ehp_pct_delta(baseOut, out, baseM, m, maxPct)
+                    local ehpPct = damp_evasion_ehp_mirage(equippedM, baseM, m, maxPct, ehpPctRaw, entry.tradeMod.text)
+                    local goalBonus = compute_goal_mode_bonus(mode, equippedM, baseM, m, slotName, true)
+                    local gain = (dpsPct * wDps) + (ehpPct * wEhp) + (maxPct * wMaxHit) + goalBonus
                     if gain > 0.05 then
                         -- Signed division preserves negative weights for negative-is-better Trade 2 stats!
                         local perUnit = gain / tradeModValue
@@ -876,6 +1205,8 @@ function ARC_BRIDGE.compute_slot_weights(req)
                             dpsPct = dpsPct,
                             ehpPct = ehpPct,
                             worstMaxHitPct = maxPct,
+                            _hashStr = c.hashStr,
+                            _probeLine = modLine,
                         }
                     end
                 end
@@ -885,7 +1216,61 @@ function ARC_BRIDGE.compute_slot_weights(req)
 
     table.sort(results, function(a, b2) return a.totalGainPct > b2.totalGainPct end)
 
-    local equippedOut = ARC_BRIDGE.state.calcBase
+    -- If jewelBase was omitted on a BaseJewel slot, pick the highest-scoring legal base (top-4 mods)
+    -- and emit ONLY that base's legal mods so Trade 2 never mixes Ruby + Emerald + Sapphire!
+    if isBaseJewelPool and not reqJewelBase and jewelBaseHashSets then
+        local attrAffinity = {
+            Ruby = safe_num(equippedM.str, 0),
+            Emerald = safe_num(equippedM.dex, 0),
+            Sapphire = safe_num(equippedM.intel, 0),
+        }
+        local bestBase = "Ruby"
+        local bestScore = -1.0
+        local bestCount = -1
+        for _, jb in ipairs({ "Ruby", "Emerald", "Sapphire" }) do
+            local hSet = jewelBaseHashSets[jb] or {}
+            local topSum = 0.0
+            local cnt = 0
+            for _, r in ipairs(results) do
+                if r._hashStr and hSet[r._hashStr] then
+                    cnt = cnt + 1
+                    if cnt <= 4 then
+                        topSum = topSum + r.totalGainPct
+                    end
+                end
+            end
+            local better = (topSum > bestScore + 0.01)
+                or (math.abs(topSum - bestScore) <= 0.01 and cnt > bestCount)
+                or (math.abs(topSum - bestScore) <= 0.01 and cnt == bestCount and (attrAffinity[jb] or 0) > (attrAffinity[bestBase] or 0))
+            if better then
+                bestBase = jb
+                bestScore = topSum
+                bestCount = cnt
+            end
+        end
+        recommendedJewelBase = bestBase
+        local winSet = jewelBaseHashSets[bestBase] or {}
+        local filtered = {}
+        for _, r in ipairs(results) do
+            if r._hashStr and winSet[r._hashStr] then
+                r._hashStr = nil
+                filtered[#filtered + 1] = r
+            end
+        end
+        results = filtered
+    else
+        for _, r in ipairs(results) do
+            r._hashStr = nil
+        end
+    end
+
+    local benchUpgradePct, benchDpsPct, benchEhpPct = simulate_composite_rare_benchmark(
+        slotName, blankRaw, results, equippedOut, equippedM, mode, wDps, wEhp, wMaxHit, useSyntheticJewel
+    )
+    for _, r in ipairs(results) do
+        r._probeLine = nil
+    end
+
     local curDpsLoss = safe_dps_pct_delta(equippedM.combinedDps, baseM.combinedDps)
     local curMaxLoss = compute_pct_delta(equippedM.worstMaxHit, baseM.worstMaxHit)
     local curEhpLoss = safe_ehp_pct_delta(equippedOut, baseOut, equippedM, baseM, curMaxLoss)
@@ -902,11 +1287,19 @@ function ARC_BRIDGE.compute_slot_weights(req)
         mode = mode,
         testedMods = tested,
         equippedName = curItem and (curItem.name or curItem.title or curItem.baseName) or "(Empty)",
+        equippedRarity = curItem and opt_str(curItem.rarity) or nil,
         blankDeltaDpsPct = curDpsLoss,
         blankDeltaEhpPct = curEhpLoss,
         equippedOverBlankDpsPct = eqOverBlankDps,
         equippedOverBlankEhpPct = eqOverBlankEhp,
         equippedOverBlankMaxHitPct = eqOverBlankMax,
+        benchmarkUpgradePct = benchUpgradePct,
+        benchmarkDpsPct = benchDpsPct,
+        benchmarkEhpPct = benchEhpPct,
+        slotFreeStr = slotFreeStr,
+        slotFreeDex = slotFreeDex,
+        slotFreeInt = slotFreeInt,
+        recommendedJewelBase = recommendedJewelBase,
         weights = results,
         calcMs = safe_u32(GetTime() - t0),
     }
@@ -923,6 +1316,8 @@ function ARC_BRIDGE.simulate_uniques(req)
     end
 
     local slotFilter = normalize_slot_name(req.slotName)
+    local mode = (opt_str(req.mode) or "balanced"):lower()
+    local wDps, wEhp, wMaxHit = mode_weights_lua(mode)
     local maxLevel = opt_num(req.maxLevel) or (b.characterLevel or 100)
     local limit = opt_num(req.limit) or 25
     local udb = __mainObject__.main.uniqueDB
@@ -1037,10 +1432,11 @@ function ARC_BRIDGE.simulate_uniques(req)
                         or (baseM.lightRes >= baseM.lightResMax and nm.lightRes < nm.lightResMax)
 
                     local uType = u.item.type or (u.item.base and u.item.base.type) or ""
+                    local msDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1)
                     local verdict, score = grade_delta(dpsPct, bossPct, ehpPct, worstPct, sName, {
                         isDefensiveOffhand = (is_shield_type(uType, u.item.base) or uType == "Focus" or uType == "Sceptre"),
                         isBoots = (sName == "Boots"),
-                        moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                        moveSpeedDeltaPct = msDeltaPct,
                         effEhpFallbackPct = effEhpFallbackPct,
                         hasAttrBlocker = hasAttrBlocker,
                         hasSpiritBlocker = hasSpiritBlocker,
@@ -1048,6 +1444,19 @@ function ARC_BRIDGE.simulate_uniques(req)
                         unreservedLifeZero = unreservedLifeZero,
                         breaksResistCap = breaksResistCap,
                     })
+                    if verdict ~= "BLOCKED" and verdict ~= "UNUSABLE" and mode ~= "balanced" then
+                        local effDps = bossPct and ((dpsPct * 0.65) + (bossPct * 0.35)) or dpsPct
+                        local effEhp = (effEhpFallbackPct ~= nil) and effEhpFallbackPct or ehpPct
+                        local goalBonus = compute_goal_mode_bonus(mode, baseM, baseM, nm, sName, false)
+                        local modeSc = (effDps * wDps) + (effEhp * wEhp) + (worstPct * wMaxHit) + goalBonus
+                        if sName == "Boots" and msDeltaPct ~= 0 then
+                            modeSc = modeSc + (msDeltaPct * 0.4)
+                        end
+                        if breaksResistCap then
+                            modeSc = modeSc - 12.0
+                        end
+                        score = round_n(modeSc, 2)
+                    end
                     if verdict ~= "BLOCKED" and verdict ~= "UNUSABLE" and score > bestScore then
                         bestScore = score
                         bestEntry = {
@@ -1066,7 +1475,7 @@ function ARC_BRIDGE.simulate_uniques(req)
                             lightResDelta = nm.lightRes - baseM.lightRes,
                             chaosResDelta = nm.chaosRes - baseM.chaosRes,
                             lifeDelta = nm.life - baseM.life,
-                            moveSpeedDeltaPct = round_n(nm.moveSpeedPct - baseM.moveSpeedPct, 1),
+                            moveSpeedDeltaPct = msDeltaPct,
                         }
                     end
                 end
@@ -1537,7 +1946,27 @@ function ARC_BRIDGE.compute_node_power(req)
                     local specNode = lnid and b.spec.nodes[lnid]
                     if specNode and not allocNodes[lnid] and not granted[lnid] and visitedDist[lnid] == nil then
                         local ascOk = (not specNode.ascendancyName) or (specNode.ascendancyName == curAsc)
-                        if ascOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" then
+                        local unlockOk = true
+                        if type(specNode.unlockConstraint) == "table" then
+                            local reqAsc = specNode.unlockConstraint.ascendancy
+                            if reqAsc and reqAsc ~= "" and reqAsc ~= curAsc then
+                                unlockOk = false
+                            end
+                            if unlockOk and type(specNode.unlockConstraint.nodes) == "table" then
+                                for _, reqNid in ipairs(specNode.unlockConstraint.nodes) do
+                                    if not allocNodes[reqNid] and not granted[reqNid] then
+                                        unlockOk = false
+                                        break
+                                    end
+                                end
+                            end
+                        end
+                        if unlockOk and type(specNode.variantRequirement) == "table" and b.spec and type(b.spec.IsNodeVariantVisible) == "function" then
+                            if not specNode.variantRequirement.effectId or not b.spec:IsNodeVariantVisible(specNode) then
+                                unlockOk = false
+                            end
+                        end
+                        if ascOk and unlockOk and specNode.type ~= "ClassStart" and specNode.type ~= "AscendClassStart" then
                             -- v7.0.9: Traverse THROUGH pass-through Jewel Sockets (16 multi-connection sockets in 1.0)
                             -- while keeping bare empty Sockets out of targetMap!
                             visitedDist[lnid] = hop
@@ -2002,6 +2431,57 @@ function ARC_BRIDGE.export_tree_atlas()
             if anyOpt then switchOptions = optsOut end
         end
 
+        local variantOptions = nil
+        if node.isMultipleChoiceVariant and type(node.options) == "table" then
+            local vOpts = {}
+            local anyVOpt = false
+            for _, opt in ipairs(node.options) do
+                if type(opt) == "table" and opt.effectId ~= nil then
+                    local effNum = opt_num(opt.effectId)
+                    if effNum and effNum > 0 then
+                        local vStats = {}
+                        for _, sline in ipairs(opt.sd or opt.stats or {}) do
+                            if type(sline) == "string" and sline ~= "" then
+                                vStats[#vStats + 1] = sline
+                            end
+                        end
+                        vOpts[tostring(math.floor(effNum))] = {
+                            name = opt_str(opt.name or opt.dn) or "",
+                            stats = vStats,
+                        }
+                        anyVOpt = true
+                    end
+                end
+            end
+            if anyVOpt then variantOptions = vOpts end
+        end
+
+        local variantReq = nil
+        if type(node.variantRequirement) == "table" and node.variantRequirement.nodeId ~= nil then
+            local vrNode = opt_num(node.variantRequirement.nodeId)
+            if vrNode then
+                local vrEff = opt_num(node.variantRequirement.effectId)
+                variantReq = {
+                    nodeId = safe_u32(vrNode),
+                    effectId = (vrEff and vrEff > 0) and math.floor(vrEff) or nil,
+                }
+            end
+        end
+
+        local unlockAsc = nil
+        local unlockNodes = nil
+        if type(node.unlockConstraint) == "table" then
+            unlockAsc = opt_str(node.unlockConstraint.ascendancy)
+            if type(node.unlockConstraint.nodes) == "table" and #node.unlockConstraint.nodes > 0 then
+                unlockNodes = {}
+                for _, uNid in ipairs(node.unlockConstraint.nodes) do
+                    local uVal = opt_num(uNid)
+                    if uVal then unlockNodes[#unlockNodes + 1] = safe_u32(uVal) end
+                end
+                if #unlockNodes == 0 then unlockNodes = nil end
+            end
+        end
+
         exportedById[nid] = node
         nodes[#nodes + 1] = {
             key = tostring(nid),
@@ -2017,6 +2497,16 @@ function ARC_BRIDGE.export_tree_atlas()
             glyph = classify_tree_glyph(kind, node.dn or node.name, stats),
             group = gid and tostring(gid) or "",
             switchOptions = switchOptions,
+            isFreeAllocate = node.isFreeAllocate and true or nil,
+            isOnlyWeaponSet = node.isOnlyWeaponSet and true or nil,
+            isMultipleChoice = node.isMultipleChoice and true or nil,
+            isMultipleChoiceOption = node.isMultipleChoiceOption and true or nil,
+            isMultipleChoiceVariant = node.isMultipleChoiceVariant and true or nil,
+            variantRequirement = variantReq,
+            containJewelSocket = node.containJewelSocket and true or nil,
+            unlockAsc = unlockAsc,
+            unlockNodes = unlockNodes,
+            variantOptions = variantOptions,
         }
     end
 

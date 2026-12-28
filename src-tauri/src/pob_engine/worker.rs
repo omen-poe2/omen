@@ -106,6 +106,17 @@ enum WorkerCmd {
         req: PobCraftPreviewRequest,
         reply: Reply<PobCraftPreviewResult>,
     },
+    GetCraftBaseCatalog {
+        reply: Reply<CraftBaseCatalog>,
+    },
+    GetCraftModPool {
+        req: PobCraftPoolRequest,
+        reply: Reply<CraftStudioModPool>,
+    },
+    ParseCraftItem {
+        req: PobCraftParseRequest,
+        reply: Reply<PobCraftParsedItem>,
+    },
     ExportTreeAtlas {
         reply: Reply<PobTreeAtlas>,
     },
@@ -173,6 +184,15 @@ impl WorkerCmd {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::PreviewCraftMod { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::GetCraftBaseCatalog { reply } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::GetCraftModPool { reply, .. } => {
+                let _ = reply.send(Err(msg.to_string()));
+            }
+            WorkerCmd::ParseCraftItem { reply, .. } => {
                 let _ = reply.send(Err(msg.to_string()));
             }
             WorkerCmd::ExportTreeAtlas { reply } => {
@@ -588,6 +608,26 @@ impl PoBEngineHandle {
         self.send_and_wait(|reply| WorkerCmd::PreviewCraftMod { req, reply }, timeout)
     }
 
+    pub fn get_craft_base_catalog(&self, timeout: Duration) -> Result<CraftBaseCatalog, String> {
+        self.send_and_wait(|reply| WorkerCmd::GetCraftBaseCatalog { reply }, timeout)
+    }
+
+    pub fn get_craft_mod_pool(
+        &self,
+        req: PobCraftPoolRequest,
+        timeout: Duration,
+    ) -> Result<CraftStudioModPool, String> {
+        self.send_and_wait(|reply| WorkerCmd::GetCraftModPool { req, reply }, timeout)
+    }
+
+    pub fn parse_craft_item(
+        &self,
+        req: PobCraftParseRequest,
+        timeout: Duration,
+    ) -> Result<PobCraftParsedItem, String> {
+        self.send_and_wait(|reply| WorkerCmd::ParseCraftItem { req, reply }, timeout)
+    }
+
     pub fn export_tree_atlas(&self, timeout: Duration) -> Result<PobTreeAtlas, String> {
         self.send_and_wait(|reply| WorkerCmd::ExportTreeAtlas { reply }, timeout)
     }
@@ -718,11 +758,11 @@ fn run_worker_loop(
     // Complete key: (state_hash, slot_lower, simulate_fair_sockets, raw_hash)
     let mut compare_cache: BoundedCache<(String, String, bool, String), PobItemCompareResult> =
         BoundedCache::new(COMPARE_CACHE_MAX);
-    // Complete key (C6): (state_hash, slot_lower, mode_lower, item_category_lower, max_mods)
-    let mut weights_cache: BoundedCache<(String, String, String, String, Option<u32>), PobSlotWeightsResult> =
+    // Complete key (C6 + v8.7): (state_hash, slot_lower, mode_lower, item_category_lower, jewel_base_lower, max_mods)
+    let mut weights_cache: BoundedCache<(String, String, String, String, String, Option<u32>), PobSlotWeightsResult> =
         BoundedCache::new(WEIGHTS_CACHE_MAX);
-    // Complete key (C6): (state_hash, slot_lower, Option<max_level>, Option<limit>)
-    let mut unique_cache: BoundedCache<(String, String, Option<u32>, Option<u32>), PobUniqueAdvisorResult> =
+    // Complete key (C6 + v8.7): (state_hash, slot_lower, mode_lower, Option<max_level>, Option<limit>)
+    let mut unique_cache: BoundedCache<(String, String, String, Option<u32>, Option<u32>), PobUniqueAdvisorResult> =
         BoundedCache::new(UNIQUE_CACHE_MAX);
     let mut rune_cache: BoundedCache<(String, String, String, Option<u32>), PobRuneAdvisorResult> =
         BoundedCache::new(RUNE_CACHE_MAX);
@@ -733,6 +773,10 @@ fn run_worker_loop(
     // Bounded 64-entry LRU cache keyed by (build_rev/state_hash, raw_text_hash, slot_name, mode)
     let mut craft_cache: BoundedCache<(String, String, String, String), PobCraftAnalysisResult> =
         BoundedCache::new(CRAFT_CACHE_MAX);
+    // Bounded 64-entry LRU cache for Craft Studio mod pools: (state_hash, base_lower, ilvl, include_pob, slot_lower)
+    let mut craft_pool_cache: BoundedCache<(String, String, u32, bool, String), CraftStudioModPool> =
+        BoundedCache::new(CRAFT_CACHE_MAX);
+    let mut craft_catalog_cache: Option<CraftBaseCatalog> = None;
     let mut tree_atlas_cache: Option<PobTreeAtlas> = None;
     let mut gem_catalog_cache: Option<PobGemCatalog> = None;
 
@@ -835,6 +879,8 @@ fn run_worker_loop(
                         crate::pob_engine::Trade2StatCatalog::reload_from_bundle_dir(&target_dir);
                         tree_atlas_cache = None;
                         gem_catalog_cache = None;
+                        craft_catalog_cache = None;
+                        craft_pool_cache.clear();
                         reset_all_state(
                             &mut current_state_hash,
                             &mut compare_cache,
@@ -1197,6 +1243,11 @@ fn run_worker_loop(
                         .unwrap_or("")
                         .trim()
                         .to_lowercase(),
+                    req.jewel_base
+                        .as_deref()
+                        .unwrap_or("")
+                        .trim()
+                        .to_lowercase(),
                     req.max_mods,
                 );
                 if !current_state_hash.is_empty() {
@@ -1227,6 +1278,11 @@ fn run_worker_loop(
                     req.slot_name
                         .as_deref()
                         .unwrap_or("")
+                        .trim()
+                        .to_lowercase(),
+                    req.mode
+                        .as_deref()
+                        .unwrap_or("balanced")
                         .trim()
                         .to_lowercase(),
                     req.max_level,
@@ -1397,6 +1453,64 @@ fn run_worker_loop(
                         }
                     }
                 }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::GetCraftBaseCatalog { reply } => {
+                if let Some(ref cached) = craft_catalog_cache {
+                    let _ = reply.send(Ok(cached.clone()));
+                    continue;
+                }
+                let res: Result<CraftBaseCatalog, String> =
+                    call_bridge_noarg(&pob, "get_craft_base_catalog");
+                if let Ok(ref val) = res {
+                    if val.ok && !val.bases.is_empty() {
+                        craft_catalog_cache = Some(val.clone());
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::GetCraftModPool { req, reply } => {
+                let state_key = if req.include_pob_impact {
+                    current_state_hash.clone()
+                } else {
+                    String::new()
+                };
+                let slot_key = req
+                    .slot_name
+                    .as_deref()
+                    .unwrap_or("")
+                    .trim()
+                    .to_lowercase();
+                let cache_key = (
+                    state_key,
+                    req.base_name.trim().to_lowercase(),
+                    req.item_level,
+                    req.include_pob_impact,
+                    slot_key,
+                );
+                if let Some(mut cached) = craft_pool_cache.get_lru(&cache_key) {
+                    cached.cached = true;
+                    cached.elapsed_ms = 0;
+                    let _ = reply.send(Ok(cached));
+                    continue;
+                }
+                let mut res: Result<CraftStudioModPool, String> =
+                    call_bridge(&pob, "get_craft_mod_pool", &req);
+                if let Ok(ref mut val) = res {
+                    val.cached = false;
+                    if val.ok && val.error.is_none() {
+                        craft_pool_cache.insert(cache_key, val.clone());
+                    }
+                    if let Ok(mut st) = status.write() {
+                        st.total_calcs += 1;
+                        st.last_calc_ms = t0.elapsed().as_millis() as u64;
+                    }
+                }
+                let _ = reply.send(res);
+            }
+            WorkerCmd::ParseCraftItem { req, reply } => {
+                let res: Result<PobCraftParsedItem, String> =
+                    call_bridge(&pob, "parse_craft_item", &req);
                 let _ = reply.send(res);
             }
             WorkerCmd::ExportTreeAtlas { reply } => {

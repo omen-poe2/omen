@@ -423,6 +423,7 @@ Item Level: 30"#;
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(40),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -459,6 +460,7 @@ Item Level: 30"#;
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(10),
         )
@@ -474,6 +476,7 @@ Item Level: 30"#;
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -485,6 +488,7 @@ Item Level: 30"#;
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(40),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -499,6 +503,7 @@ Item Level: 30"#;
                 slot_name: Some("Gloves".to_string()),
                 max_level: None,
                 limit: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -528,6 +533,7 @@ Item Level: 30"#;
                 slot_name: Some("Gloves".to_string()),
                 max_level: Some(100),
                 limit: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -542,6 +548,7 @@ Item Level: 30"#;
                 slot_name: Some("Weapon 2".to_string()),
                 max_level: Some(100),
                 limit: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(15),
         )
@@ -1580,7 +1587,26 @@ Adds 24(21-28) to 46(41-52) Physical Damage
     assert_eq!(xbow_cold.suffix_count, 2);
     assert_eq!(xbow_cold.open_prefixes, 1);
     assert_eq!(xbow_cold.open_suffixes, 1);
-    assert_eq!(xbow_cold.weight_mode, "estimated_pool");
+    assert_eq!(xbow_cold.weight_mode, "weighted");
+    assert_eq!(xbow_cold.weight_source, "poe2db-empirical-v2");
+    // Verify real empirical weights loaded on Crossbow (not uniform 1.0!)
+    let weighted_tiers: Vec<&CraftModTier> = xbow_cold
+        .groups
+        .iter()
+        .filter(|g| g.pool == "normal")
+        .flat_map(|g| g.tiers.iter())
+        .filter(|t| !t.weight_estimated)
+        .collect();
+    assert!(
+        weighted_tiers.len() >= 20,
+        "Expected >= 20 empirically weighted tiers on ilvl 79 Crossbow, got {}",
+        weighted_tiers.len()
+    );
+    assert!(
+        weighted_tiers.iter().any(|t| (t.weight - 1000.0).abs() < 1.0)
+            && weighted_tiers.iter().any(|t| t.weight < 500.0),
+        "Expected realistic PoE 2 weight spread (e.g. 25..1000) instead of flat uniform weights"
+    );
 
     // Whittling target must be lowest-ilvl non-fractured explicit ("of the Bear", level 22!)
     let wt = xbow_cold
@@ -1612,6 +1638,8 @@ Adds 24(21-28) to 46(41-52) Physical Damage
     let _homog_gr = find_act(&xbow_cold, "homog_greater_exalt").expect("homog_greater_exalt action");
     let two_draw = find_act(&xbow_cold, "greater_exaltation_omen").expect("greater_exaltation_omen action");
     let _whittle = find_act(&xbow_cold, "whittling_chaos").expect("whittling_chaos action");
+    let _sin_erasure = find_act(&xbow_cold, "sinistral_erasure_chaos").expect("sinistral_erasure_chaos action");
+    let _dex_erasure = find_act(&xbow_cold, "dextral_erasure_chaos").expect("dextral_erasure_chaos action");
     let bone3 = find_act(&xbow_cold, "preserved_bone").expect("preserved_bone action");
     let echoes6 = find_act(&xbow_cold, "abyssal_echoes").expect("abyssal_echoes action");
 
@@ -2017,6 +2045,102 @@ Item Level: 75
     assert_eq!(flask_res.open_suffixes, 1);
     assert!(flask_res.actions.iter().any(|a| a.id == "augment"));
     assert!(!flask_res.actions.iter().any(|a| a.id == "exalt" || a.id == "regal"));
+
+    // ------------------------------------------------------------------
+    // 10. Phase 0: Schema v2 tagOverrides (Crossbow 500 vs Ring 1000),
+    //     Catalysing Exaltation, Omen of Light + Annul, & Targeted Annul
+    // ------------------------------------------------------------------
+    let open_xbow_raw = r#"Item Class: Crossbows
+Rarity: Rare
+Test Bolt
+Alloy Crossbow
+--------
+Physical Damage: 50-110
+Critical Hit Chance: 5.00%
+Attacks per Second: 1.65
+Reload Time: 0.70
+--------
+Item Level: 82
+--------
+{ Prefix Modifier "Heavy" (Tier: 8) — Damage, Physical, Attack }
+45(40-49)% increased Physical Damage
+{ Suffix Modifier "of Skill" (Tier: 6) — Attack, Speed }
+7(5-7)% increased Attack Speed"#;
+    let open_xbow = handle
+        .analyze_craft(
+            PobCraftAnalysisRequest {
+                raw_text: open_xbow_raw.to_string(),
+                slot_name: Some("Weapon 1".to_string()),
+                mode: "quick".to_string(),
+            },
+            Duration::from_secs(10),
+        )
+        .expect("open xbow tagOverrides test");
+    assert_eq!(open_xbow.weight_mode, "weighted");
+    let xbow_str1 = open_xbow
+        .groups
+        .iter()
+        .find(|g| g.pool == "normal" && g.group == "Strength")
+        .and_then(|g| g.tiers.iter().find(|t| t.mod_id == "Strength1"))
+        .expect("Strength1 must appear in open-suffix Crossbow pool");
+    assert!(
+        (xbow_str1.weight - 500.0).abs() < 0.1 && !xbow_str1.weight_estimated,
+        "Schema v2 tagOverride must set Strength1=500 on Crossbow, got {:?}",
+        xbow_str1
+    );
+
+    let cat_ring_raw = r#"Item Class: Rings
+Rarity: Rare
+Storm Loop
+Ruby Ring
+--------
+Quality (Attack Modifiers): +20% (augmented)
+--------
+Item Level: 82
+--------
++25% to Fire Resistance (implicit)
+--------
+{ Prefix Modifier "Stout" (Tier: 5) — Life }
++72(60-79) to maximum Life
+{ Suffix Modifier "of the Furnace" (Tier: 4) — Elemental, Fire, Resistance }
++28(26-30)% to Fire Resistance
+{ Desecrated Suffix Modifier }
++12% to Chaos Resistance (desecrated)"#;
+    let cat_ring = handle
+        .analyze_craft(
+            PobCraftAnalysisRequest {
+                raw_text: cat_ring_raw.to_string(),
+                slot_name: Some("Ring 1".to_string()),
+                mode: "full".to_string(),
+            },
+            Duration::from_secs(15),
+        )
+        .expect("catalyst + desecrated ring full analysis");
+    assert_eq!(cat_ring.weight_mode, "weighted");
+    let ring_str1 = cat_ring
+        .groups
+        .iter()
+        .find(|g| g.pool == "normal" && g.group == "Strength")
+        .and_then(|g| g.tiers.iter().find(|t| t.mod_id == "Strength1"))
+        .expect("Strength1 must appear in open-suffix Ring pool");
+    assert!(
+        (ring_str1.weight - 1000.0).abs() < 0.1 && !ring_str1.weight_estimated,
+        "Schema v2 default weight must keep Strength1=1000 on Ring, got {:?}",
+        ring_str1
+    );
+    assert!(
+        cat_ring.actions.iter().any(|a| a.id == "catalysing_exalt"),
+        "20% Attack-catalysed Ring with open affix must evaluate catalysing_exalt"
+    );
+    assert!(
+        cat_ring.actions.iter().any(|a| a.id == "omen_of_light_annul"),
+        "Rare item with Desecrated mod must evaluate omen_of_light_annul"
+    );
+    assert!(
+        cat_ring.actions.iter().any(|a| a.id == "sinistral_annul")
+            && cat_ring.actions.iter().any(|a| a.id == "dextral_annul"),
+        "Full mode Rare item must evaluate sinistral_annul and dextral_annul"
+    );
 
     handle.shutdown();
 }
@@ -2874,7 +2998,11 @@ Implicits: 0
         attribute_overrides: imp.attribute_overrides.clone(),
         passive_string_attr_overrides: BTreeMap::new(),
         quest_reward_node_ids: imp.quest_reward_node_ids.clone(),
-        variant_overrides: imp.variant_overrides.clone(),
+        variant_overrides: imp
+            .variant_overrides
+            .iter()
+            .map(|(k, &v)| (k.clone(), v as u32))
+            .collect(),
         equipped_gear: imp.equipped_gear_raw.clone(),
         skills: skill_inputs,
         config: PobCombatConfig {
@@ -3664,6 +3792,7 @@ Unidentified"#;
                 slot_name: Some("Ring 2".to_string()),
                 mode: "balanced".to_string(),
                 simulate_fair_sockets: true,
+                auto_max_quality: None,
             },
             Duration::from_secs(15),
         )
@@ -3788,6 +3917,7 @@ fn v840_advisors_refund_runes_slot_weights_and_craft_guards() {
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(10),
+                ..Default::default()
             },
             Duration::from_secs(15),
         )
@@ -3910,6 +4040,7 @@ fn lua_rust_dto_contract_zero_unknown_keys() {
                 slot_name: Some("Weapon 1".to_string()),
                 mode: "balanced".to_string(),
                 simulate_fair_sockets: true,
+                auto_max_quality: None,
                 items: vec![PobBatchItemInput {
                     id: "dto_xbow_1".to_string(),
                     raw_text: cand_xbow.to_string(),
@@ -4011,6 +4142,7 @@ fn lua_rust_dto_contract_zero_unknown_keys() {
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: Some(12),
+                ..Default::default()
             },
             Duration::from_secs(20),
         )
@@ -4024,6 +4156,7 @@ fn lua_rust_dto_contract_zero_unknown_keys() {
                 slot_name: Some("Gloves".to_string()),
                 max_level: Some(80),
                 limit: Some(5),
+                ..Default::default()
             },
             Duration::from_secs(25),
         )
@@ -4322,6 +4455,7 @@ fn v860_poe2_1_0_1_shield_quarterstaff_essence_and_slot_weights() {
                     mode: "balanced".to_string(),
                     item_category: None,
                     max_mods: None,
+                    ..Default::default()
                 },
                 Duration::from_secs(25),
             )
@@ -4392,6 +4526,7 @@ fn v860_poe2_1_0_1_shield_quarterstaff_essence_and_slot_weights() {
                 mode: "balanced".to_string(),
                 item_category: None,
                 max_mods: None,
+                ..Default::default()
             },
             Duration::from_secs(25),
         )
@@ -4428,6 +4563,348 @@ fn v860_poe2_1_0_1_shield_quarterstaff_essence_and_slot_weights() {
         !qstaff_craft.essences.is_empty(),
         "analyze_craft full on Quarterstaff must return > 0 Essences"
     );
+
+    handle.shutdown();
+}
+
+#[test]
+fn v870_metrics_tree_atlas_jewel_pools_goal_modes_and_batch_contract() {
+    let handle = PoBEngineHandle::spawn(None);
+    handle
+        .wait_until_ready(Duration::from_secs(30))
+        .expect("PoB2 worker must boot for v8.7.0 contract tests");
+
+    // 1. Sync Cnvert Lv 39 & verify all 9 new PobOutputMetrics fields
+    let input = sample_cnvert_input();
+    let sheet = handle
+        .sync_character(input.clone(), true, Duration::from_secs(20))
+        .expect("sync_character must succeed");
+    assert!(
+        (sheet.metrics.item_attr_req_mult - 1.0).abs() < 0.01,
+        "Default itemAttrReqMult must be 1.0, got {}",
+        sheet.metrics.item_attr_req_mult
+    );
+    assert!(
+        (sheet.metrics.weapon_attr_req_mult - 1.0).abs() < 0.01,
+        "Default weaponAttrReqMult must be 1.0, got {}",
+        sheet.metrics.weapon_attr_req_mult
+    );
+    assert!(!sheet.metrics.is_chaos_inoculation);
+    assert!(sheet.metrics.life_degen >= 0.0);
+
+    // 2. Tree Atlas new metadata: 30726 (Formative Years), 57008 (Defensive Styles), Oracle unlockConstraint, flags
+    let atlas = handle
+        .export_tree_atlas(Duration::from_secs(30))
+        .expect("export_tree_atlas must succeed");
+    assert!(atlas.ok);
+    let node_30726 = atlas
+        .nodes
+        .iter()
+        .find(|n| n.key == "30726")
+        .expect("node 30726 Formative Years must exist in 1_0 atlas");
+    assert_eq!(node_30726.is_multiple_choice_variant, Some(true));
+    let vopts_30726 = node_30726
+        .variant_options
+        .as_ref()
+        .expect("30726 must export variantOptions");
+    assert!(
+        vopts_30726.contains_key("19496"),
+        "30726 must include effectId 19496 (Blackguard Training), got {:?}",
+        vopts_30726.keys().collect::<Vec<_>>()
+    );
+    let node_57008 = atlas
+        .nodes
+        .iter()
+        .find(|n| n.key == "57008")
+        .expect("node 57008 Defensive Styles must exist in 1_0 atlas");
+    assert_eq!(node_57008.is_multiple_choice_variant, Some(true));
+    let vopts_57008 = node_57008
+        .variant_options
+        .as_ref()
+        .expect("57008 must export variantOptions");
+    assert!(vopts_57008.contains_key("60964"));
+
+    let oracle_locked_ids: std::collections::HashSet<u32> = atlas
+        .nodes
+        .iter()
+        .filter(|n| n.unlock_asc.as_deref() == Some("Oracle"))
+        .filter_map(|n| n.key.parse::<u32>().ok())
+        .collect();
+    assert!(
+        oracle_locked_ids.len() >= 50,
+        "1_0 tree must export Oracle unlockConstraint nodes, got {}",
+        oracle_locked_ids.len()
+    );
+    assert!(
+        atlas
+            .nodes
+            .iter()
+            .any(|n| n.unlock_nodes.as_ref().map(|v| !v.is_empty()).unwrap_or(false)),
+        "Atlas must export unlockNodes"
+    );
+    assert!(
+        atlas.nodes.iter().any(|n| n.is_only_weapon_set == Some(true)),
+        "Atlas must export isOnlyWeaponSet"
+    );
+    assert!(
+        atlas.nodes.iter().any(|n| n.variant_requirement.is_some()),
+        "Atlas must export variantRequirement"
+    );
+
+    // 3. compute_node_power on non-Oracle build must NEVER recommend Oracle-locked nodes
+    let np = handle
+        .compute_node_power(
+            PobNodePowerRequest {
+                mode: "balanced".to_string(),
+                limit: Some(120),
+                node_ids: Vec::new(),
+                string_ids: Vec::new(),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("compute_node_power must succeed");
+    for n in &np.nodes {
+        assert!(
+            !oracle_locked_ids.contains(&n.node_id),
+            "Non-Oracle build must NEVER receive Oracle Unseen Path node {} ({})",
+            n.node_id,
+            n.name
+        );
+    }
+
+    // 4. compute_slot_weights: true slot-stripped attribute ceilings (Body Armour has +19 Dex)
+    let chest_w = handle
+        .compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: "Body Armour".to_string(),
+                mode: "cap_resists".to_string(),
+                item_category: None,
+                max_mods: Some(24),
+                jewel_base: None,
+            },
+            Duration::from_secs(20),
+        )
+        .expect("Body Armour cap_resists weights must succeed");
+    assert!(chest_w.error.is_none());
+    let free_dex = chest_w.slot_free_dex.expect("slot_free_dex must be populated");
+    assert!(
+        (free_dex as i64) < sheet.metrics.dex,
+        "Stripping Gloomform (+19 Dex) must lower slot_free_dex ({free_dex}) below equipped dex ({})",
+        sheet.metrics.dex
+    );
+    assert!(
+        chest_w.weights.iter().take(5).any(|w| w.text.to_lowercase().contains("resistance")),
+        "cap_resists mode must surface Resistance mods in top 5 (Cold Res is -20%)"
+    );
+
+    // Goal-aware modes smoke check (fix_spirit, max_ehp, fix_sustain, auto_fix)
+    for goal_mode in ["fix_spirit", "max_ehp", "fix_sustain", "auto_fix"] {
+        let gw = handle
+            .compute_slot_weights(
+                PobSlotWeightsRequest {
+                    slot_name: "Amulet".to_string(),
+                    mode: goal_mode.to_string(),
+                    item_category: None,
+                    max_mods: Some(16),
+                    jewel_base: None,
+                },
+                Duration::from_secs(20),
+            )
+            .unwrap_or_else(|e| panic!("compute_slot_weights({goal_mode}) failed: {e}"));
+        assert!(gw.error.is_none(), "{goal_mode} error: {:?}", gw.error);
+        assert_eq!(gw.mode, goal_mode);
+        assert!(gw.tested_mods > 0);
+    }
+
+    // 6. compare_items_batch: autoMaxQuality=true default when simulateFairSockets=true,
+    //    plus ALL 20 new delta & post-swap fields on PobBatchItemEval!
+    let zero_q_xbow = "Item Class: Crossbows\nRarity: Rare\nRaw Steel\nBombard Crossbow\n--------\nRequires: Level 20, 20 Str, 20 Dex\n--------\nItem Level: 45\n--------\n85% increased Physical Damage\nAdds 15 to 30 Lightning Damage\n12% increased Attack Speed\n+15 to Strength";
+    let batch = handle
+        .compare_items_batch(
+            PobBatchCompareRequest {
+                slot_name: Some("Weapon 1".to_string()),
+                mode: "auto_fix".to_string(),
+                simulate_fair_sockets: true,
+                auto_max_quality: None,
+                items: vec![PobBatchItemInput {
+                    id: "xbow_auto_q".to_string(),
+                    raw_text: zero_q_xbow.to_string(),
+                }],
+            },
+            Duration::from_secs(20),
+        )
+        .expect("compare_items_batch auto_fix must succeed");
+    assert!(batch.ok);
+    let ev = &batch.results[0];
+    assert!(ev.ok, "batch item error: {:?}", ev.error);
+    let fc = ev
+        .fair_compare
+        .as_ref()
+        .expect("0% quality crossbow with simulateFairSockets=true must auto-upgrade quality to 20%");
+    assert_eq!(fc.simulated_quality, 20);
+    assert_eq!(fc.added_quality, 20);
+    assert!(ev.post_str > 0 && ev.post_dex > 0 && ev.post_int > 0);
+    assert_eq!(ev.post_fire_res, ev.delta.as_ref().unwrap().after_metrics.fire_res);
+    assert_eq!(ev.post_cold_res, ev.delta.as_ref().unwrap().after_metrics.cold_res);
+    assert_eq!(ev.str_delta, ev.delta.as_ref().unwrap().str_delta);
+
+    // 7. simulate_uniques mode support + cache isolation
+    let u_dps = handle
+        .simulate_uniques(
+            PobUniqueAdvisorRequest {
+                slot_name: Some("Gloves".to_string()),
+                max_level: Some(60),
+                limit: Some(5),
+                mode: Some("dps".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("simulate_uniques(dps) must succeed");
+    let u_res = handle
+        .simulate_uniques(
+            PobUniqueAdvisorRequest {
+                slot_name: Some("Gloves".to_string()),
+                max_level: Some(60),
+                limit: Some(5),
+                mode: Some("cap_resists".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("simulate_uniques(cap_resists) must succeed");
+    assert!(!u_res.cached, "Different unique modes must NOT collide in unique_cache!");
+    assert!(u_dps.error.is_none() && u_res.error.is_none());
+
+    // 7b. Per-Jewel-base legal pools (Ruby vs Sapphire vs auto-recommended) + generic "Jewel 1" resolution
+    // Load Kyle's bundled Duelist Cyclone guide (which has 3 real allocated Jewel sockets: 11753, 60735, 19598)
+    let duelist_pack = crate::guide_pack::GuideRegistry::bundled_guides()
+        .into_iter()
+        .find(|g| g.id == "kyle_duelist_cyclone_sandblast_100div")
+        .expect("Bundled kyle_duelist_cyclone_sandblast_100div guide must exist");
+    let duelist_imp = handle
+        .import_build(
+            PobImportRequest {
+                code_or_xml: duelist_pack.pob_share_code.clone(),
+                name: Some("Kyle Duelist Jewel Test".to_string()),
+            },
+            Duration::from_secs(25),
+        )
+        .expect("Importing bundled Duelist guide must succeed");
+    assert!(duelist_imp.error.is_none(), "Duelist import error: {:?}", duelist_imp.error);
+
+    let j_ruby = handle
+        .compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: "Jewel 1".to_string(),
+                mode: "balanced".to_string(),
+                item_category: Some("BaseJewel".to_string()),
+                max_mods: Some(25),
+                jewel_base: Some("Ruby".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("Ruby jewel weights must succeed");
+    assert!(j_ruby.error.is_none(), "Ruby error: {:?}", j_ruby.error);
+    assert_eq!(j_ruby.recommended_jewel_base.as_deref(), Some("Ruby"));
+    assert!(j_ruby.tested_mods > 0, "Ruby jewel weights must test > 0 legal mods");
+
+    let j_sapphire = handle
+        .compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: "Jewel 1".to_string(),
+                mode: "balanced".to_string(),
+                item_category: Some("BaseJewel".to_string()),
+                max_mods: Some(25),
+                jewel_base: Some("Sapphire".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("Sapphire jewel weights must succeed");
+    assert!(j_sapphire.error.is_none(), "Sapphire error: {:?}", j_sapphire.error);
+    assert_eq!(j_sapphire.recommended_jewel_base.as_deref(), Some("Sapphire"));
+    assert!(
+        !j_sapphire.cached,
+        "Different jewel_base must NOT collide in weights_cache!"
+    );
+
+    let j_auto = handle
+        .compute_slot_weights(
+            PobSlotWeightsRequest {
+                slot_name: "Jewel 1".to_string(),
+                mode: "balanced".to_string(),
+                item_category: Some("BaseJewel".to_string()),
+                max_mods: Some(30),
+                jewel_base: None,
+            },
+            Duration::from_secs(20),
+        )
+        .expect("Auto Jewel weights must succeed");
+    assert!(j_auto.error.is_none(), "Auto Jewel error: {:?}", j_auto.error);
+    let rec_jb = j_auto
+        .recommended_jewel_base
+        .as_deref()
+        .expect("Auto Jewel slot must return recommendedJewelBase");
+    assert!(
+        matches!(rec_jb, "Ruby" | "Emerald" | "Sapphire"),
+        "Unexpected recommendedJewelBase: {rec_jb}"
+    );
+
+    let test_ruby_raw = "Item Class: Jewels\nRarity: Rare\nTest Shard\nRuby\n--------\nItem Level: 82\n--------\n16% increased Critical Damage Bonus\n10% increased Melee Damage\n15% increased Magnitude of Damaging Ailments you inflict with Critical Hits\nGain 1 Rage on Melee Hit";
+    let j_batch = handle
+        .compare_items_batch(
+            PobBatchCompareRequest {
+                slot_name: Some("Jewel 1".to_string()),
+                mode: "balanced".to_string(),
+                simulate_fair_sockets: false,
+                auto_max_quality: Some(false),
+                items: vec![PobBatchItemInput {
+                    id: "ruby_cand".to_string(),
+                    raw_text: test_ruby_raw.to_string(),
+                }],
+            },
+            Duration::from_secs(20),
+        )
+        .expect("Jewel batch compare with generic Jewel 1 alias must succeed");
+    assert!(j_batch.ok && j_batch.results[0].ok, "Jewel batch error: {:?}", j_batch.results[0].error);
+
+    // 8. inspect_pob_tree & import_pob_xml variantOverrides extraction
+    let variant_xml = r#"<?xml version="1.0" encoding="UTF-8"?>
+<PathOfBuilding2>
+    <Build level="70" className="Duelist" ascendClassName="Master at Arms" mainSocketGroup="1" />
+    <Tree activeSpec="1">
+        <Spec title="Master at Arms" treeVersion="1_0" classInternalId="3" ascendancyInternalId="Duelist1" nodes="30726">
+            <Overrides>
+                <VariantOverride nodeId="30726" effectId="19496" />
+            </Overrides>
+        </Spec>
+    </Tree>
+    <Skills activeSkillSet="1"><SkillSet id="1" /></Skills>
+    <Items activeItemSet="1"><ItemSet id="1" /></Items>
+</PathOfBuilding2>"#;
+    let insp = handle
+        .inspect_pob_tree(
+            PobImportRequest {
+                code_or_xml: variant_xml.to_string(),
+                name: Some("Variant Inspect".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("inspect_pob_tree variant XML must succeed");
+    assert!(insp.ok, "inspect error: {:?}", insp.error);
+    assert_eq!(insp.variant_overrides.get("30726"), Some(&19496));
+    assert_eq!(insp.specs[0].variant_overrides.get("30726"), Some(&19496));
+    assert_eq!(insp.specs[0].ascend_class_name, "Master at Arms");
+
+    let imp = handle
+        .import_build(
+            PobImportRequest {
+                code_or_xml: variant_xml.to_string(),
+                name: Some("Variant Import".to_string()),
+            },
+            Duration::from_secs(20),
+        )
+        .expect("import_build variant XML must succeed");
+    assert!(imp.error.is_none(), "import error: {:?}", imp.error);
+    assert_eq!(imp.variant_overrides.get("30726"), Some(&19496));
 
     handle.shutdown();
 }

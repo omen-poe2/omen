@@ -66,6 +66,7 @@ pub(crate) const BRIDGE_MODULES: &[(&str, &str)] = &[
     ("@bridge/import.lua", include_str!("bridge/import.lua")),
     ("@bridge/advisors.lua", include_str!("bridge/advisors.lua")),
     ("@bridge/craft.lua", include_str!("bridge/craft.lua")),
+    ("@bridge/craft_catalog.lua", include_str!("bridge/craft_catalog.lua")),
 ];
 
 struct FileSearchEntry {

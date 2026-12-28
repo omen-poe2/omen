@@ -4,7 +4,8 @@
 use super::catalog::Trade2StatCatalog;
 use super::matching::is_invalid_1_0_explicit_mod_for_category;
 use super::{
-    item_type_to_trade_category, percent_encode, EnrichedUniqueAdvisorResult,
+    build_req_filters_map, has_meaningful_budget, item_type_to_trade_category,
+    normalize_jewel_base, percent_encode, smart_min_floor_for_stat, EnrichedUniqueAdvisorResult,
     EnrichedUniqueRecommendation, SlotPriorityAdvisorResult, SlotPriorityEntry,
     Trade2EquipmentFilterDefault, Trade2EquipmentFilters, Trade2GeneratedQuery,
     Trade2MatchedMod, Trade2MinMax, Trade2PriceCheckOptions, Trade2QueryOptions,
@@ -36,12 +37,17 @@ pub fn build_weighted_upgrade_query(
     let mut filters = Map::new();
 
     // L1 fix: build type_filters independently so `non_unique_only` still applies even if category is empty
+    let jewel_base = normalize_jewel_base(opts.jewel_base.as_deref());
+    let eff_cat = if !weights.trade_api_category.is_empty() {
+        weights.trade_api_category.as_str()
+    } else if jewel_base.is_some() {
+        "jewel"
+    } else {
+        ""
+    };
     let mut tf = Map::new();
-    if !weights.trade_api_category.is_empty() {
-        tf.insert(
-            "category".to_string(),
-            json!({ "option": weights.trade_api_category }),
-        );
+    if !eff_cat.is_empty() {
+        tf.insert("category".to_string(), json!({ "option": eff_cat }));
     }
     if opts.non_unique_only {
         tf.insert("rarity".to_string(), json!({ "option": "nonunique" }));
@@ -50,11 +56,12 @@ pub fn build_weighted_upgrade_query(
         filters.insert("type_filters".to_string(), json!({ "filters": tf }));
     }
 
-    if let Some(max_lvl) = opts.max_level.filter(|&l| l > 0 && l < 100) {
-        budget -= 3;
+    let rf = build_req_filters_map(opts);
+    if !rf.is_empty() {
+        budget -= 3 * (rf.len() as i32);
         filters.insert(
             "req_filters".to_string(),
-            json!({ "disabled": false, "filters": { "lvl": { "max": max_lvl } } }),
+            json!({ "disabled": false, "filters": Value::Object(rf) }),
         );
     }
 
@@ -146,6 +153,8 @@ pub fn build_weighted_upgrade_query(
     query_inner.insert("status".to_string(), json!({ "option": status_opt }));
     if let Some(bt) = opts.base_type.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         query_inner.insert("type".to_string(), json!(bt));
+    } else if let Some(jb) = jewel_base.filter(|_| eff_cat == "jewel") {
+        query_inner.insert("type".to_string(), json!(jb));
     }
     query_inner.insert("filters".to_string(), Value::Object(filters));
     query_inner.insert("stats".to_string(), Value::Array(stats_arr));
@@ -172,13 +181,13 @@ pub fn build_weighted_upgrade_query(
 }
 
 /// Builds a 100% GGG ToS-safe **unauthenticated (logged-out)** public Trade 2 API search query
-/// for the On-Demand Market Upgrade Scanner (v5.2.3).
+/// for the On-Demand Market Upgrade Scanner (v8.7.0).
 ///
 /// GGG's unauthenticated API rejects `type: "weight"` queries with HTTP 400 (`code: 2`,
 /// "Query is too complex. Logging in will increase this limit."). Using a compact `type: "count"`
-/// group over the top 6 highest-impact PoB2 stat IDs (`min: 2`) plus attack-weapon `dps: desc`
-/// (or budget-bounded `price: desc`) stays comfortably inside guest complexity limits with ZERO
-/// `POESESSID` or cookies while returning the strongest candidates for local PoB2 batch simulation!
+/// group over the top 6 highest-impact PoB2 stat IDs (`min: 2` or `3` with smart floors) plus
+/// attack-weapon `dps`/`pdps: desc` or value-ordered `price: asc` (NEVER `price: desc` junk!)
+/// stays comfortably inside guest complexity limits with ZERO `POESESSID` or cookies.
 pub fn build_public_market_upgrade_query(
     weights: &PobSlotWeightsResult,
     league: &str,
@@ -186,14 +195,26 @@ pub fn build_public_market_upgrade_query(
 ) -> Trade2GeneratedQuery {
     let catalog = Trade2StatCatalog::global();
     let status_opt = opts.status.as_deref().unwrap_or("securable");
+    let jewel_base = normalize_jewel_base(opts.jewel_base.as_deref());
+    let eff_cat = if !weights.trade_api_category.is_empty() {
+        weights.trade_api_category.as_str()
+    } else if jewel_base.is_some() {
+        "jewel"
+    } else {
+        ""
+    };
+    let cat_lo = eff_cat.to_ascii_lowercase();
+    let is_attack_weapon = cat_lo.starts_with("weapon.")
+        && !matches!(
+            cat_lo.as_str(),
+            "weapon.wand" | "weapon.sceptre" | "weapon.staff" | "weapon.rod"
+        );
+    let meaningful_budget = has_meaningful_budget(opts);
 
     let mut filters = Map::new();
     let mut tf = Map::new();
-    if !weights.trade_api_category.is_empty() {
-        tf.insert(
-            "category".to_string(),
-            json!({ "option": weights.trade_api_category }),
-        );
+    if !eff_cat.is_empty() {
+        tf.insert("category".to_string(), json!({ "option": eff_cat }));
     }
     if opts.non_unique_only {
         tf.insert("rarity".to_string(), json!({ "option": "nonunique" }));
@@ -202,14 +223,14 @@ pub fn build_public_market_upgrade_query(
         filters.insert("type_filters".to_string(), json!({ "filters": tf }));
     }
 
-    if let Some(max_lvl) = opts.max_level.filter(|&l| l > 0 && l < 100) {
+    let rf = build_req_filters_map(opts);
+    if !rf.is_empty() {
         filters.insert(
             "req_filters".to_string(),
-            json!({ "disabled": false, "filters": { "lvl": { "max": max_lvl } } }),
+            json!({ "disabled": false, "filters": Value::Object(rf) }),
         );
     }
 
-    let has_budget = opts.max_price.filter(|&p| p > 0).is_some();
     if let Some(max_p) = opts.max_price.filter(|&p| p > 0) {
         let price_obj = match opts.max_price_currency.as_deref().filter(|s| !s.is_empty()) {
             Some(cur) => json!({ "option": cur, "max": max_p }),
@@ -221,6 +242,18 @@ pub fn build_public_market_upgrade_query(
         );
     }
 
+    if let Some(sp) = opts.min_spirit.filter(|v| v.is_finite() && *v > 0.0) {
+        if cat_lo == "weapon.sceptre" {
+            filters.insert(
+                "equipment_filters".to_string(),
+                json!({
+                    "disabled": false,
+                    "filters": { "spirit": { "min": sp } }
+                }),
+            );
+        }
+    }
+
     if opts.exclude_corrupted {
         filters.insert(
             "misc_filters".to_string(),
@@ -230,6 +263,7 @@ pub fn build_public_market_upgrade_query(
 
     let mut count_filters: Vec<Value> = Vec::new();
     let mut seen_ids: HashSet<String> = HashSet::new();
+    let mut top_three_ids: Vec<String> = Vec::new();
     for w in &weights.weights {
         if count_filters.len() >= 6 {
             break;
@@ -240,17 +274,37 @@ pub fn build_public_market_upgrade_query(
         if !catalog.valid_ids.is_empty() && !catalog.is_valid_stat_id(&w.stat_id) {
             continue;
         }
-        if is_invalid_1_0_explicit_mod_for_category(&weights.trade_api_category, &w.stat_id) {
+        if is_invalid_1_0_explicit_mod_for_category(eff_cat, &w.stat_id) {
             continue;
         }
         if !seen_ids.insert(w.stat_id.clone()) {
             continue;
         }
-        count_filters.push(json!({ "id": w.stat_id }));
+        if top_three_ids.len() < 3 {
+            top_three_ids.push(w.stat_id.clone());
+        }
+        // Apply sensible level-aware minimum floors for budgeted non-attack slots so `price: asc`
+        // returns real upgrades instead of 1 Ex trash rolls (v8.7.0 Bug 1 fix!).
+        let floor_opt = if !is_attack_weapon && meaningful_budget {
+            smart_min_floor_for_stat(&w.stat_id, opts.max_level, eff_cat)
+        } else {
+            None
+        };
+        if let Some(mn) = floor_opt {
+            count_filters.push(json!({ "id": w.stat_id, "value": { "min": mn } }));
+        } else {
+            count_filters.push(json!({ "id": w.stat_id }));
+        }
     }
 
     let stats_arr = if !count_filters.is_empty() {
-        let min_cnt = if count_filters.len() >= 3 { 2 } else { 1 };
+        let min_cnt = if !is_attack_weapon && count_filters.len() >= 5 && meaningful_budget {
+            3
+        } else if count_filters.len() >= 3 {
+            2
+        } else {
+            1
+        };
         vec![json!({
             "type": "count",
             "value": { "min": min_cnt },
@@ -260,19 +314,23 @@ pub fn build_public_market_upgrade_query(
         vec![json!({ "type": "and", "filters": [] })]
     };
 
-    let cat_lo = weights.trade_api_category.to_ascii_lowercase();
-    let is_attack_weapon = cat_lo.starts_with("weapon.")
-        && !matches!(
-            cat_lo.as_str(),
-            "weapon.wand" | "weapon.sceptre" | "weapon.staff" | "weapon.rod"
-        );
+    let is_pure_phys_attack = is_attack_weapon
+        && top_three_ids
+            .iter()
+            .any(|id| id == "explicit.stat_1509134228" || id == "explicit.stat_1940865751")
+        && !top_three_ids.iter().any(|id| {
+            id == "explicit.stat_3336890334"
+                || id == "explicit.stat_1037193709"
+                || id == "explicit.stat_709508406"
+        });
     let sort_obj = if opts.sort_price_asc {
         json!({ "price": "asc" })
+    } else if is_pure_phys_attack {
+        json!({ "pdps": "desc" })
     } else if is_attack_weapon {
         json!({ "dps": "desc" })
-    } else if has_budget {
-        json!({ "price": "desc" })
     } else {
+        // NEVER sort non-attack budgeted slots by `price: desc` (Bug 1 fix!)
         json!({ "price": "asc" })
     };
 
@@ -280,6 +338,8 @@ pub fn build_public_market_upgrade_query(
     query_inner.insert("status".to_string(), json!({ "option": status_opt }));
     if let Some(bt) = opts.base_type.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
         query_inner.insert("type".to_string(), json!(bt));
+    } else if let Some(jb) = jewel_base.filter(|_| cat_lo == "jewel") {
+        query_inner.insert("type".to_string(), json!(jb));
     }
     query_inner.insert("filters".to_string(), Value::Object(filters));
     query_inner.insert("stats".to_string(), Value::Array(stats_arr));
@@ -301,7 +361,7 @@ pub fn build_public_market_upgrade_query(
         query_json,
         filter_count: count_filters.len(),
         complexity_used: 8 + count_filters.len() * 4,
-        trade_api_category: weights.trade_api_category.clone(),
+        trade_api_category: eff_cat.to_string(),
     }
 }
 
@@ -593,15 +653,64 @@ fn mode_weights(mode: &str) -> (f64, f64, f64) {
     }
 }
 
-/// Ranks every active gear slot by REAL PoB2 relative upgrade headroom (comparing realistic attainable rare rolls
-/// vs currently equipped item in the SAME `% over blank` denominator with mode-matched weights, C1!),
-/// with ZERO `ilvl` penalties, graceful per-slot error recovery (M5), and live Trade 2 Weighted Sum URLs!
+fn weight_mod_bucket(text: &str) -> Option<&'static str> {
+    let lo = text.to_ascii_lowercase();
+    if lo.contains("level of all") && lo.contains("skill") {
+        return Some("gem_level");
+    }
+    if lo.contains("more spell damage") {
+        return Some("more_spell_dmg");
+    }
+    if lo.contains("movement speed") {
+        return Some("move_speed");
+    }
+    if lo == "#% increased physical damage" || lo == "#% increased physical damage (local)" {
+        return Some("local_pct_phys");
+    }
+    if lo.contains("adds # to # physical damage") {
+        return Some("flat_phys");
+    }
+    if lo.contains("to fire resistance") {
+        return Some("res_fire");
+    }
+    if lo.contains("to cold resistance") {
+        return Some("res_cold");
+    }
+    if lo.contains("to lightning resistance") {
+        return Some("res_light");
+    }
+    if lo.contains("to chaos resistance") {
+        return Some("res_chaos");
+    }
+    if lo.contains("to spirit") {
+        return Some("spirit");
+    }
+    None
+}
+
+/// Ranks every active gear slot by REAL PoB2 composite 4-mod rare headroom, Build Diagnosis
+/// fix priority, and build-enabling Unique awareness, with ZERO `ilvl` penalties!
 pub fn compute_slot_priority_advisor(
     engine: &PoBEngineHandle,
     sheet: &PobCharacterSheet,
     league: &str,
     mode: &str,
     max_price: Option<u32>,
+) -> Result<SlotPriorityAdvisorResult, String> {
+    compute_slot_priority_advisor_with_context(engine, sheet, league, mode, max_price, None)
+}
+
+/// Extended [`compute_slot_priority_advisor`] unified with [`super::BuildDiagnosis`]:
+/// uses PoB2's 4-mod composite rare benchmark (capturing multiplicative Weapon & Armour scaling
+/// without double-counting mutually exclusive mod groups), boosts slots that directly resolve
+/// critical/high build issues, and protects build-enabling Uniques from false downgrade prompts.
+pub fn compute_slot_priority_advisor_with_context(
+    engine: &PoBEngineHandle,
+    sheet: &PobCharacterSheet,
+    league: &str,
+    mode: &str,
+    max_price: Option<u32>,
+    diagnosis: Option<&super::BuildDiagnosis>,
 ) -> Result<SlotPriorityAdvisorResult, String> {
     if !engine.status().ready {
         return Err("PoB2 engine is not ready".to_string());
@@ -658,6 +767,7 @@ pub fn compute_slot_priority_advisor(
                 mode: mode.to_string(),
                 item_category: None,
                 max_mods: Some(36),
+                jewel_base: None,
             },
             Duration::from_secs(20),
         ) {
@@ -679,46 +789,153 @@ pub fn compute_slot_priority_advisor(
         // Display-friendly current slot contribution (% lost if slot unequipped)
         let cur_dps_contrib = (-w_res.blank_delta_dps_pct).max(0.0);
         let cur_ehp_contrib = (-w_res.blank_delta_ehp_pct).max(0.0);
+        let is_unique = w_res
+            .equipped_rarity
+            .as_deref()
+            .map(|r| r.eq_ignore_ascii_case("UNIQUE"))
+            .unwrap_or(false)
+            || sheet
+                .equipped_slots
+                .get(slot)
+                .map(|s| s.rarity.eq_ignore_ascii_case("UNIQUE"))
+                .unwrap_or(false);
+        let is_build_enabling_unique =
+            is_unique && (cur_dps_contrib >= 5.0 || cur_ehp_contrib >= 5.0);
 
-        // C1 fix: Symmetric `% over blank` comparison with exact mode weights!
-        // `realistic_over_blank` sums the top 4 attainable midpoint rare rolls over blank base;
-        // `current_over_blank` measures what the currently equipped item ALREADY provides over blank base.
-        // Dividing `(realistic - current) / (100 + current)` gives the TRUE % upgrade over your live character!
-        let realistic_over_blank: f64 = w_res
-            .weights
-            .iter()
-            .take(4)
-            .map(|w| w.total_gain_pct.max(0.0))
-            .sum();
+        // Deduplicated linear fallback (never double-counting mutually exclusive mod buckets like +Spell & +Proj!)
+        let mut seen_buckets: std::collections::HashSet<&'static str> =
+            std::collections::HashSet::new();
+        let mut realistic_over_blank = 0.0_f64;
+        let mut picked_cnt = 0usize;
+        for w in &w_res.weights {
+            if picked_cnt >= 4 {
+                break;
+            }
+            if let Some(bkt) = weight_mod_bucket(&w.text) {
+                if !seen_buckets.insert(bkt) {
+                    continue;
+                }
+            }
+            realistic_over_blank += w.total_gain_pct.max(0.0);
+            picked_cnt += 1;
+        }
         let current_over_blank = (w_res.equipped_over_blank_dps_pct.max(0.0) * w_dps)
             + (w_res.equipped_over_blank_ehp_pct.max(0.0) * w_ehp)
             + (w_res.equipped_over_blank_max_hit_pct.max(0.0) * w_max);
         let raw_delta = (realistic_over_blank - current_over_blank).max(0.0);
-        let relative_upgrade_pct = (raw_delta / (100.0 + current_over_blank.max(0.0))) * 100.0;
+        let linear_upgrade_pct = (raw_delta / (100.0 + current_over_blank.max(0.0))) * 100.0;
+
+        // Prefer real PoB2 4-mod composite rare benchmark when available (captures multiplicative weapon/ES scaling!)
+        let benchmark_upgrade_pct = w_res.benchmark_upgrade_pct.filter(|v| v.is_finite());
+        let base_upgrade_pct = benchmark_upgrade_pct.unwrap_or(linear_upgrade_pct);
         let empty_bonus = if w_res.equipped_name == "(Empty)" {
             15.0
         } else {
             0.0
         };
-        let headroom = relative_upgrade_pct + empty_bonus;
 
-        let top_names: Vec<String> = w_res
-            .weights
-            .iter()
-            .take(3)
-            .map(|w| {
-                let short = w
-                    .text
-                    .replace("#% increased ", "+%")
-                    .replace("#% to ", "+%")
-                    .replace("Adds # to # ", "+Flat ")
-                    .replace("# to maximum ", "+");
-                format!("{} ({:+.1}%)", short, w.total_gain_pct)
-            })
-            .collect();
+        // Match diagnosed build issues this slot directly solves (skipping build-enabling Uniques & anoint-only checks)
+        let mut fixes_issues: Vec<String> = Vec::new();
+        let mut issue_boost = 0.0_f64;
+        let mut recommended_goal: Option<String> = None;
+        if let Some(diag) = diagnosis {
+            if !is_build_enabling_unique {
+                for iss in &diag.issues {
+                    if iss.kind == "anoint" {
+                        continue;
+                    }
+                    if let Some(pos) = iss
+                        .recommended_slots
+                        .iter()
+                        .position(|s| s.eq_ignore_ascii_case(slot))
+                    {
+                        if pos < 2 {
+                            let short_lbl = iss
+                                .label
+                                .split('(')
+                                .next()
+                                .unwrap_or(&iss.label)
+                                .trim()
+                                .to_string();
+                            if !fixes_issues.contains(&short_lbl) && fixes_issues.len() < 3 {
+                                fixes_issues.push(short_lbl);
+                            }
+                            let weight = match iss.severity.as_str() {
+                                "critical" => {
+                                    if pos == 0 {
+                                        12.0
+                                    } else {
+                                        7.0
+                                    }
+                                }
+                                "high" => {
+                                    if pos == 0 {
+                                        5.5
+                                    } else {
+                                        3.0
+                                    }
+                                }
+                                _ => 1.0,
+                            };
+                            issue_boost = (issue_boost + weight).min(20.0);
+                            if recommended_goal.is_none() {
+                                recommended_goal = Some(iss.goal_mode.clone());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        let mut headroom = base_upgrade_pct + empty_bonus + issue_boost;
+        if is_build_enabling_unique {
+            // Protect build-defining Uniques so Rare upgrade slots always rank ahead of them
+            headroom *= 0.35;
+        }
+
+        let mut top_seen_bkt: std::collections::HashSet<&'static str> =
+            std::collections::HashSet::new();
+        let mut top_names: Vec<String> = Vec::new();
+        for w in &w_res.weights {
+            if top_names.len() >= 3 {
+                break;
+            }
+            if let Some(bkt) = weight_mod_bucket(&w.text) {
+                if !top_seen_bkt.insert(bkt) {
+                    continue;
+                }
+            }
+            let short = w
+                .text
+                .replace("#% increased ", "+%")
+                .replace("#% to ", "+%")
+                .replace("Adds # to # ", "+Flat ")
+                .replace("# to maximum ", "+");
+            top_names.push(format!("{} ({:+.1}%)", short, w.total_gain_pct));
+        }
 
         let reason = if w_res.equipped_name == "(Empty)" {
             format!("Empty slot — huge free stats: {}", top_names.join(", "))
+        } else if is_build_enabling_unique {
+            format!(
+                "Build-enabling Unique (+{:.1}% DPS / +{:.1}% eHP) — keep unless replacing synergy",
+                cur_dps_contrib, cur_ehp_contrib
+            )
+        } else if is_unique && cur_dps_contrib < 3.0 && cur_ehp_contrib < 3.0 {
+            format!(
+                "Low-impact Unique (+{:.1}% DPS / +{:.1}% eHP) — Rare upgrade beats it: {}",
+                cur_dps_contrib,
+                cur_ehp_contrib,
+                top_names.join(", ")
+            )
+        } else if !fixes_issues.is_empty() {
+            format!(
+                "Fixes {} · Best rolls: {} (current +{:.1}% DPS / +{:.1}% eHP)",
+                fixes_issues.join(" + "),
+                top_names.join(", "),
+                cur_dps_contrib,
+                cur_ehp_contrib
+            )
         } else {
             format!(
                 "Best rolls: {} (current slot adds +{:.1}% DPS / +{:.1}% eHP)",
@@ -738,6 +955,10 @@ pub fn compute_slot_priority_advisor(
             headroom_score: (headroom * 10.0).round() / 10.0,
             current_dps_contribution_pct: (cur_dps_contrib * 10.0).round() / 10.0,
             current_ehp_contribution_pct: (cur_ehp_contrib * 10.0).round() / 10.0,
+            is_unique,
+            fixes_issues,
+            benchmark_upgrade_pct: benchmark_upgrade_pct.map(|v| (v * 10.0).round() / 10.0),
+            recommended_goal,
             reason,
             top_mods: w_res.weights.into_iter().take(6).collect(),
             trade_url: generated.url,
@@ -755,6 +976,7 @@ pub fn compute_slot_priority_advisor(
         b.headroom_score
             .partial_cmp(&a.headroom_score)
             .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| a.is_unique.cmp(&b.is_unique))
     });
     for (idx, e) in entries.iter_mut().enumerate() {
         e.rank = idx + 1;

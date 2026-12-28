@@ -1876,6 +1876,7 @@ pub(super) async fn api_calc_buy_vs_craft(
                         mode: "balanced".to_string(),
                         item_category: None,
                         max_mods: Some(36),
+                        jewel_base: None,
                     },
                     Duration::from_secs(15),
                 )?;
@@ -1930,6 +1931,7 @@ pub(super) async fn api_calc_buy_vs_craft(
                                 slot_name: Some(slot_sim),
                                 mode: "balanced".to_string(),
                                 simulate_fair_sockets: false,
+                                auto_max_quality: None,
                                 items: batch_items,
                             },
                             Duration::from_secs(12),
@@ -2073,6 +2075,8 @@ pub(super) struct AdvisorUniquesQuery {
     max_level: Option<u32>,
     #[serde(default)]
     limit: Option<u32>,
+    #[serde(default)]
+    mode: Option<String>,
 }
 
 pub(super) async fn api_calc_advisor_uniques(
@@ -2102,6 +2106,7 @@ pub(super) async fn api_calc_advisor_uniques(
                 slot_name: q.slot.filter(|s| !s.trim().is_empty()),
                 max_level: Some(q.max_level.unwrap_or(sheet.level)),
                 limit: Some(q.limit.unwrap_or(18).clamp(1, 50)),
+                mode: q.mode.filter(|s| !s.trim().is_empty()),
             },
             Duration::from_secs(25),
         )?;

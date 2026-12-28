@@ -318,7 +318,7 @@ function ARC_BRIDGE.import_pob_xml(req)
         end
     end
 
-    -- Extract Str/Dex/Int attribute node overrides + multiple-choice quest variant overrides
+    -- Extract Str/Dex/Int attribute node overrides + multiple-choice quest/ascendancy variant overrides
     local attrOverrides = {}
     local variantOverrides = {}
     for nid, ov in pairs(b.spec.hashOverrides or {}) do
@@ -329,6 +329,49 @@ function ARC_BRIDGE.import_pob_xml(req)
                 local effId = opt_num(ov.variantEffectId)
                 if effId and effId > 0 then
                     variantOverrides[tostring(nid)] = math.floor(effId)
+                end
+            end
+        end
+    end
+    if type(b.spec.variantOverrides) == "table" then
+        for nid, ov in pairs(b.spec.variantOverrides) do
+            local k = tostring(nid)
+            if not variantOverrides[k] then
+                local effId = type(ov) == "table" and opt_num(ov.variantEffectId or ov.effectId) or opt_num(ov)
+                if effId and effId > 0 then
+                    variantOverrides[k] = math.floor(effId)
+                end
+            end
+        end
+    end
+    if not convertedFrom and type(rootNode) == "table" then
+        for _, child in ipairs(rootNode) do
+            if type(child) == "table" and child.elem == "Tree" then
+                local specsXml = {}
+                for _, sp in ipairs(child) do
+                    if type(sp) == "table" and sp.elem == "Spec" then
+                        specsXml[#specsXml + 1] = sp
+                    end
+                end
+                local aIdx = math.max(1, math.min(#specsXml, tonumber(child.attrib and child.attrib.activeSpec) or 1))
+                local aSpec = specsXml[aIdx]
+                if type(aSpec) == "table" then
+                    for _, spCh in ipairs(aSpec) do
+                        if type(spCh) == "table" and spCh.elem == "Overrides" then
+                            for _, ovEl in ipairs(spCh) do
+                                if type(ovEl) == "table" and ovEl.elem == "VariantOverride" and type(ovEl.attrib) == "table" then
+                                    local nid = opt_num(ovEl.attrib.nodeId)
+                                    local effId = opt_num(ovEl.attrib.effectId)
+                                    if nid and effId and effId > 0 then
+                                        local k = tostring(math.floor(nid))
+                                        if not variantOverrides[k] then
+                                            variantOverrides[k] = math.floor(effId)
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
                 end
             end
         end
@@ -1177,9 +1220,46 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         table.sort(spNodeIds)
 
         local spAttr = {}
+        local spVariant = {}
         for nid, ov in pairs(sp.hashOverrides or {}) do
-            if type(ov) == "table" and ov.isAttribute and ov.dn then
-                spAttr[tostring(nid)] = tostring(ov.dn)
+            if type(ov) == "table" then
+                if ov.isAttribute and ov.dn then
+                    spAttr[tostring(nid)] = tostring(ov.dn)
+                elseif ov.isMultipleChoiceVariant and ov.variantEffectId then
+                    local effId = opt_num(ov.variantEffectId)
+                    if effId and effId > 0 then
+                        spVariant[tostring(nid)] = math.floor(effId)
+                    end
+                end
+            end
+        end
+        if type(sp.variantOverrides) == "table" then
+            for nid, ov in pairs(sp.variantOverrides) do
+                local k = tostring(nid)
+                if not spVariant[k] then
+                    local effId = type(ov) == "table" and opt_num(ov.variantEffectId or ov.effectId) or opt_num(ov)
+                    if effId and effId > 0 then
+                        spVariant[k] = math.floor(effId)
+                    end
+                end
+            end
+        end
+        if not convFrom then
+            for _, spChild in ipairs(spXml) do
+                if type(spChild) == "table" and spChild.elem == "Overrides" then
+                    for _, ovEl in ipairs(spChild) do
+                        if type(ovEl) == "table" and ovEl.elem == "VariantOverride" and type(ovEl.attrib) == "table" then
+                            local nid = opt_num(ovEl.attrib.nodeId)
+                            local effId = opt_num(ovEl.attrib.effectId)
+                            if nid and effId and effId > 0 then
+                                local k = tostring(math.floor(nid))
+                                if not spVariant[k] then
+                                    spVariant[k] = math.floor(effId)
+                                end
+                            end
+                        end
+                    end
+                end
             end
         end
 
@@ -1205,7 +1285,10 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         local resClass = opt_str(sp.curClassName) or className
         local resAsc = opt_str(sp.curAscendClassName) or ""
         if resAsc == "None" then resAsc = "" end
-        if resAsc == "" then resAsc = ascendClassName end
+        local explicitNoAsc = (spXml.attrib and (spXml.attrib.ascendancyInternalId == "" or spXml.attrib.ascendClassId == "0"))
+        if resAsc == "" and #rawSpecs == 1 and not explicitNoAsc then
+            resAsc = ascendClassName
+        end
         local spTitle = opt_str(sp.title)
             or opt_str(spXml.attrib and spXml.attrib.title)
             or (resAsc ~= "" and (resAsc .. " (" .. resClass .. ")") or resClass)
@@ -1222,6 +1305,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
             passiveNodeIds = spNodeIds,
             passiveWeaponSets = spWs,
             attributeOverrides = spAttr,
+            variantOverrides = spVariant,
             jewelSocketItems = jewelSocketItems,
         }, nil
     end
@@ -1251,9 +1335,12 @@ function ARC_BRIDGE.inspect_pob_tree(req)
                 index = xmlIdx,
                 title = extracted.title,
                 treeVersion = extracted.treeVersion,
+                className = extracted.className,
+                ascendClassName = extracted.ascendClassName,
                 passiveNodeIds = extracted.passiveNodeIds,
                 passiveWeaponSets = extracted.passiveWeaponSets,
                 attributeOverrides = extracted.attributeOverrides,
+                variantOverrides = extracted.variantOverrides,
                 jewelSocketItems = extracted.jewelSocketItems,
             }
             if xmlIdx == activeIdx then
@@ -1573,6 +1660,7 @@ function ARC_BRIDGE.inspect_pob_tree(req)
         passiveNodeIds = activeExtracted.passiveNodeIds,
         passiveWeaponSets = activeExtracted.passiveWeaponSets,
         attributeOverrides = activeExtracted.attributeOverrides,
+        variantOverrides = activeExtracted.variantOverrides,
         activeSpecIndex = resolvedActiveSpecIndex,
         specs = specsList,
         skills = targetSkills,

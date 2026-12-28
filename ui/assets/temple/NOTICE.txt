@@ -1,0 +1,37 @@
+Omen Vaal Temple Solver Module
+==============================
+
+This directory contains an isolated copy of the Vaal Temple Solver and
+screenshot vision matching library derived from:
+
+  a-temple-solver by HonorCodes
+  Upstream: https://github.com/HonorCodes/a-temple-solver
+  License: Mozilla Public License Version 2.0 (MPL-2.0)
+
+See ./LICENSE for the full text of the Mozilla Public License Version 2.0.
+In accordance with MPL-2.0 Section 3.1 and 3.3, all MPL-2.0 covered files and
+modifications in this directory remain available in Source Code Form under the
+MPL-2.0 license, isolated from the surrounding Larger Work (Omen).
+
+Modifications for Omen (Path of Exile 2 Patch 1.0.1):
+  - rooms.mjs: Updated Alchemy Lab T4 boss safety and Flesh Surgeon T3/T4
+    Transcendent Limb descriptions.
+  - state.mjs: Added optional state.omen config preservation in restore() and
+    preferred-biome / high-value-vault protection in canRerollReward().
+  - engine.mjs: Propagated optional rules.omen through atlasRules(), dynamic
+    economy-aware and preferred-biome scoring in rewardWorth() / rewardValue() /
+    farmValue() / future(), with 100% upstream-identical behavior when
+    state.omen is unset.
+  - encounters.mjs: Applied optional rules.omen reward priority and preferred
+    biome scoring in encounterPlan() and rushRewards().
+  - rush.mjs: Passed state.rules into rewardValue() calls for economy-aware and
+    preferred-biome Rush routing.
+  - wishes.mjs: Added verified 1.0.1 Juatalotli drop-source support (connected
+    Spymaster T1-T4 or T3/T4 Smithy, Legion Barracks, Flesh Surgeon, Alchemy
+    Lab, Thaumaturge, Sacrificial Chamber) when state.omen is active.
+  - route.mjs: Added optional request ID framing while remaining backward
+    compatible with direct state messages.
+  - capture-worker.mjs: Cached loaded templates across messages, added request
+    ID framing, and resolved icon URLs relative to import.meta.url.
+  - bridge.mjs: New Omen integration facade, worker/fallback runners, and
+    Zero-Jargon No-Thinking Coach engine (buildNoThinkingGuide).

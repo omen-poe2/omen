@@ -48,6 +48,9 @@ const MAX_TOTAL_TAR_ENTRIES: usize = 25_000;
 const MIN_TRADE_STAT_ENTRIES: usize = 3000;
 const MIN_TRADE_ITEM_ENTRIES: usize = 500;
 const MAX_CRAFT_WEIGHTS_BYTES: u64 = 4 * 1024 * 1024;
+#[cfg(not(test))]
+const DEFAULT_CRAFT_WEIGHTS_URL: &str =
+    "https://raw.githubusercontent.com/omen-poe2/omen/main/pob2-runtime/craft_weights.json";
 
 struct StagingDirGuard {
     path: PathBuf,
@@ -1337,9 +1340,9 @@ fn validate_trade2_catalog_json(bytes: &[u8], min_entries: usize, label: &str) -
     Ok(count)
 }
 
-/// Validates an optional `craft_weights.json` overlay payload (`schemaVersion == 1`).
-/// Ensures every entry in `"weights"` is a finite positive number so malformed remote files
-/// can never corrupt or overwrite a working local overlay.
+/// Validates a `craft_weights.json` overlay payload (`schemaVersion == 1` or `2`).
+/// Ensures every entry in `"weights"` (and optional Schema v2 `"tagOverrides"`) is a finite
+/// positive number so malformed remote files can never corrupt or overwrite a working local overlay.
 pub fn validate_craft_weights_json(raw_bytes: &[u8]) -> Result<usize, String> {
     if raw_bytes.len() as u64 > MAX_CRAFT_WEIGHTS_BYTES {
         return Err(format!(
@@ -1356,9 +1359,9 @@ pub fn validate_craft_weights_json(raw_bytes: &[u8]) -> Result<usize, String> {
         .get("schemaVersion")
         .and_then(|v| v.as_u64())
         .unwrap_or(0);
-    if schema_ver != 1 {
+    if schema_ver != 1 && schema_ver != 2 {
         return Err(format!(
-            "Unsupported craft_weights.json schemaVersion: {schema_ver} (expected 1)"
+            "Unsupported craft_weights.json schemaVersion: {schema_ver} (expected 1 or 2)"
         ));
     }
     let Some(weights) = obj.get("weights").and_then(|v| v.as_object()) else {
@@ -1381,12 +1384,45 @@ pub fn validate_craft_weights_json(raw_bytes: &[u8]) -> Result<usize, String> {
         }
         valid_count += 1;
     }
+    if let Some(ov_raw) = obj.get("tagOverrides") {
+        let Some(ov_map) = ov_raw.as_object() else {
+            return Err("craft_weights.json 'tagOverrides' must be a JSON object".to_string());
+        };
+        for (mod_id, tags_val) in ov_map {
+            if mod_id.trim().is_empty() {
+                return Err("craft_weights.json tagOverrides contains empty modId key".to_string());
+            }
+            let Some(tags_obj) = tags_val.as_object() else {
+                return Err(format!(
+                    "craft_weights.json tagOverrides['{mod_id}'] must be an object"
+                ));
+            };
+            for (tag, tw_val) in tags_obj {
+                if tag.trim().is_empty() {
+                    return Err(format!(
+                        "craft_weights.json tagOverrides['{mod_id}'] contains empty tag key"
+                    ));
+                }
+                let Some(n) = tw_val.as_f64() else {
+                    return Err(format!(
+                        "craft_weights.json tagOverrides['{mod_id}']['{tag}'] must be numeric"
+                    ));
+                };
+                if !n.is_finite() || n <= 0.0 {
+                    return Err(format!(
+                        "craft_weights.json tagOverrides['{mod_id}']['{tag}'] must be finite and > 0 (got {n})"
+                    ));
+                }
+            }
+        }
+    }
     Ok(valid_count)
 }
 
 /// Optional best-effort download/refresh for `craft_weights.json`.
-/// Only overwrites `dest_dir/craft_weights.json` after full `schemaVersion == 1` validation.
-/// Returns `Ok(None)` when no remote URL is configured, and never touches existing files on error.
+/// Only overwrites `dest_dir/craft_weights.json` after full `schemaVersion == 1 | 2` validation.
+/// Uses `url_override` -> `OMEN_CRAFT_WEIGHTS_URL` -> official hosted `omen-poe2/omen` weights URL
+/// (disabled cleanly when `OMEN_CRAFT_WEIGHTS_URL=off` or in unit tests without an explicit URL).
 pub async fn try_refresh_craft_weights(
     client: &reqwest::Client,
     dest_dir: &Path,
@@ -1401,10 +1437,23 @@ pub async fn try_refresh_craft_weights(
                 .ok()
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty())
+        })
+        .or_else(|| {
+            #[cfg(not(test))]
+            {
+                Some(DEFAULT_CRAFT_WEIGHTS_URL.to_string())
+            }
+            #[cfg(test)]
+            {
+                None
+            }
         });
     let Some(remote_url) = url else {
         return Ok(None);
     };
+    if remote_url.eq_ignore_ascii_case("off") || remote_url.eq_ignore_ascii_case("disabled") {
+        return Ok(None);
+    }
     let is_allowed_scheme = if remote_url.starts_with("https://") {
         true
     } else {
@@ -2283,8 +2332,17 @@ local val = obj?.nested?.x
         let populated_ok = br#"{"schemaVersion":1,"source":"poe2db","weights":{"IncreasedLife1":1000,"FireResist8":250.5}}"#;
         assert_eq!(validate_craft_weights_json(populated_ok).unwrap(), 2);
 
-        let bad_ver = br#"{"schemaVersion":2,"weights":{"IncreasedLife1":1000}}"#;
+        let v2_ok = br#"{"schemaVersion":2,"gamePatch":"1.0.1.1","source":"poe2db-empirical-v2","weights":{"Strength1":1000,"LocalIncreasedPhysicalDamagePercent8":25},"tagOverrides":{"Strength1":{"crossbow":500,"sceptre":250}}}"#;
+        assert_eq!(validate_craft_weights_json(v2_ok).unwrap(), 2);
+
+        let bad_ver = br#"{"schemaVersion":3,"weights":{"IncreasedLife1":1000}}"#;
         assert!(validate_craft_weights_json(bad_ver).is_err());
+
+        let bad_ov_val = br#"{"schemaVersion":2,"weights":{"Strength1":1000},"tagOverrides":{"Strength1":{"crossbow":0}}}"#;
+        assert!(validate_craft_weights_json(bad_ov_val).is_err());
+
+        let bad_ov_type = br#"{"schemaVersion":2,"weights":{"Strength1":1000},"tagOverrides":{"Strength1":[500]}}"#;
+        assert!(validate_craft_weights_json(bad_ov_type).is_err());
 
         let bad_val = br#"{"schemaVersion":1,"weights":{"IncreasedLife1":0}}"#;
         assert!(validate_craft_weights_json(bad_val).is_err());
@@ -2294,6 +2352,15 @@ local val = obj?.nested?.x
 
         let bad_type = br#"{"schemaVersion":1,"weights":{"IncreasedLife1":"1000"}}"#;
         assert!(validate_craft_weights_json(bad_type).is_err());
+
+        // Validate shipped pob2-runtime/craft_weights.json directly!
+        let shipped = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("pob2-runtime")
+            .join("craft_weights.json");
+        let bytes = std::fs::read(&shipped).expect("shipped craft_weights.json must exist");
+        let count = validate_craft_weights_json(&bytes).expect("shipped craft_weights.json must be valid Schema v2");
+        assert!(count >= 1000, "Expected >= 1000 shipped empirical weights, got {count}");
     }
 
     #[test]

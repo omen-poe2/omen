@@ -1091,7 +1091,10 @@
       <div class="craft-list">${rowsHtml}</div>
       <div class="craft-ftr">
         <span class="craft-note">${esc(noteParts.join(" · "))}</span>
-        <button id="popOpenCraftLabBtn" type="button" class="craft-lab-btn"><span>Craft Lab</span>${SVG_EXT}</button>
+        <div style="display:flex;gap:5px;align-items:center;">
+          <button id="popOpenCraftStudioBtn" type="button" class="craft-lab-btn" title="Open in Tab 5 Craft Studio (Emulator, Calculator &amp; Simulator)"><span>Craft Studio</span>${SVG_EXT}</button>
+          <button id="popOpenCraftLabBtn" type="button" class="craft-lab-btn"><span>Craft Lab</span>${SVG_EXT}</button>
+        </div>
       </div>
     `;
 
@@ -1104,6 +1107,20 @@
         renderCraftDrawerContent(data);
       };
     });
+    const studioBtn = document.getElementById("popOpenCraftStudioBtn");
+    if (studioBtn) {
+      studioBtn.onclick = async () => {
+        const raw = currentRaw;
+        if (!raw) return;
+        try {
+          await fetch(`${API_BASE}/api/action`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "open_craft_studio", rawText: raw, ts: Date.now() })
+          });
+        } catch (_) {}
+      };
+    }
     const labBtn = document.getElementById("popOpenCraftLabBtn");
     if (labBtn) labBtn.onclick = () => openMainCraftLab(data.slotName || activeEquipSlot || "");
     syncHeight();

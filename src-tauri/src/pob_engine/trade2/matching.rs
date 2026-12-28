@@ -541,8 +541,13 @@ pub fn is_invalid_1_0_explicit_mod_for_category(trade_api_category: &str, stat_i
         }
     }
     // 2. Dead PoE 2 1.0 `explicit.*` mods (`weightVal = 0` in Data/ModItem.lua);
-    //    `rune.*` and `enchant.*` (e.g. rune.stat_2974417149) remain valid!
+    //    `rune.*` and `enchant.*` (e.g. rune.stat_2974417149, rune.stat_518292764) remain valid!
     if let Some(hash) = stat_id.strip_prefix("explicit.") {
+        // Dead 1.0 explicit weapon flat crit (`#% to Critical Hit Chance`, weightVal={0,0} in ModItem.lua);
+        // weapons roll `#% increased Critical Hit Chance` (explicit.stat_2375316951) while runes use rune.stat_518292764.
+        if hash == "stat_518292764" && cat.starts_with("weapon.") {
+            return true;
+        }
         match cat.as_str() {
             "weapon.wand" | "weapon.staff" | "armour.focus" => {
                 if matches!(

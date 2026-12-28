@@ -1,5 +1,6 @@
 mod build_loader;
 pub mod chat_macros;
+pub mod craft_sim;
 pub mod guide_pack;
 mod http_api;
 mod log_parser;
@@ -13,6 +14,7 @@ mod pricing;
 pub mod roi_tracker;
 pub mod starter_catalog;
 mod state;
+pub mod temple;
 pub mod waystone;
 mod win32_bridge;
 

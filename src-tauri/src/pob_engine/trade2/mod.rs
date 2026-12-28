@@ -7,11 +7,15 @@
 //! - Warm embedded PoB2 `simulate_uniques` (`main.uniqueDB`, 507 PoE 2 uniques)
 
 mod catalog;
+pub mod diagnose;
+pub mod direct_link;
 mod matching;
 mod query;
 mod shopper;
 
 pub use catalog::*;
+pub use diagnose::*;
+pub use direct_link::*;
 pub use matching::*;
 pub use query::*;
 pub use shopper::*;
@@ -193,6 +197,12 @@ pub struct Trade2QueryOptions {
     #[serde(default)]
     pub max_level: Option<u32>,
     #[serde(default)]
+    pub req_str_max: Option<u32>,
+    #[serde(default)]
+    pub req_dex_max: Option<u32>,
+    #[serde(default)]
+    pub req_int_max: Option<u32>,
+    #[serde(default)]
     pub max_price: Option<u32>,
     /// `None` = Exalted Orb Equivalent across all currencies (matches PoB2 TradeQueryGenerator, M4!).
     #[serde(default)]
@@ -207,6 +217,8 @@ pub struct Trade2QueryOptions {
     pub exclude_corrupted: bool,
     #[serde(default)]
     pub base_type: Option<String>,
+    #[serde(default)]
+    pub jewel_base: Option<String>,
     #[serde(default)]
     pub unique_name: Option<String>,
     #[serde(default)]
@@ -237,12 +249,24 @@ pub struct ShopperParsedIntent {
     pub trade_api_category: Option<String>,
     pub base_type: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jewel_base: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unique_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_spirit: Option<f64>,
     pub mode: Option<String>,
     pub max_price_ex: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_price_currency: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_price_native: Option<f64>,
     pub max_req_level: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub req_str_max: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub req_dex_max: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub req_int_max: Option<u32>,
     pub level_explicit: bool,
     pub instant_buyout_only: bool,
     pub exclude_corrupted: bool,
@@ -276,6 +300,14 @@ pub struct SlotPriorityEntry {
     pub headroom_score: f64,
     pub current_dps_contribution_pct: f64,
     pub current_ehp_contribution_pct: f64,
+    #[serde(default)]
+    pub is_unique: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub fixes_issues: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub benchmark_upgrade_pct: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended_goal: Option<String>,
     pub reason: String,
     pub top_mods: Vec<PobStatWeight>,
     pub trade_url: String,
@@ -311,6 +343,106 @@ pub struct EnrichedUniqueAdvisorResult {
     pub upgrade_count: u32,
     pub recommendations: Vec<EnrichedUniqueRecommendation>,
     pub calc_ms: u64,
+}
+
+/// Builds Trade 2 `req_filters.filters` map (`lvl`, `str`, `dex`, `int`) from `Trade2QueryOptions`.
+pub(super) fn build_req_filters_map(opts: &Trade2QueryOptions) -> Map<String, Value> {
+    let mut rf = Map::new();
+    if let Some(max_lvl) = opts.max_level.filter(|&l| l > 0 && l < 100) {
+        rf.insert("lvl".to_string(), json!({ "max": max_lvl }));
+    }
+    if let Some(max_str) = opts.req_str_max.filter(|&v| v > 0) {
+        rf.insert("str".to_string(), json!({ "max": max_str }));
+    }
+    if let Some(max_dex) = opts.req_dex_max.filter(|&v| v > 0) {
+        rf.insert("dex".to_string(), json!({ "max": max_dex }));
+    }
+    if let Some(max_int) = opts.req_int_max.filter(|&v| v > 0) {
+        rf.insert("int".to_string(), json!({ "max": max_int }));
+    }
+    rf
+}
+
+/// Normalizes a PoE 2 Jewel base name (`"Ruby"` / `"Emerald"` / `"Sapphire"` / `"Time-Lost ..."`).
+pub fn normalize_jewel_base(raw: Option<&str>) -> Option<&'static str> {
+    let s = raw?.trim().to_ascii_lowercase();
+    match s.as_str() {
+        "ruby" | "ruby jewel" | "str" | "strength" => Some("Ruby"),
+        "emerald" | "emerald jewel" | "dex" | "dexterity" => Some("Emerald"),
+        "sapphire" | "sapphire jewel" | "int" | "intelligence" => Some("Sapphire"),
+        "time-lost ruby" => Some("Time-Lost Ruby"),
+        "time-lost emerald" => Some("Time-Lost Emerald"),
+        "time-lost sapphire" => Some("Time-Lost Sapphire"),
+        _ => None,
+    }
+}
+
+/// Returns `true` when query budget is meaningful enough (`>= 20 Ex`, `>= 1 Div`, or `>= 2 Chaos`)
+/// to enforce level-aware minimum stat floors so `price: asc` skips 1 Ex trash listings.
+pub(super) fn has_meaningful_budget(opts: &Trade2QueryOptions) -> bool {
+    match (opts.max_price, opts.max_price_currency.as_deref()) {
+        (Some(p), Some(cur)) if cur.eq_ignore_ascii_case("divine") => p >= 1,
+        (Some(p), Some(cur)) if cur.eq_ignore_ascii_case("chaos") => p >= 2,
+        (Some(p), _) => p >= 20,
+        (None, _) => false,
+    }
+}
+
+/// Smart level-aware minimum stat floor for un-numbered Trade 2 shopper/scanner filters (Bug 1 & Bug 2).
+pub(super) fn smart_min_floor_for_stat(
+    stat_id: &str,
+    max_level: Option<u32>,
+    trade_api_category: &str,
+) -> Option<f64> {
+    let lvl = max_level.unwrap_or(75);
+    match stat_id {
+        "explicit.stat_2250533757" => {
+            // Movement Speed (Boots)
+            if trade_api_category.is_empty() || trade_api_category == "armour.boots" {
+                Some(if lvl >= 65 {
+                    25.0
+                } else if lvl >= 30 {
+                    15.0
+                } else {
+                    10.0
+                })
+            } else {
+                None
+            }
+        }
+        "explicit.stat_3299347043" => {
+            // # to maximum Life
+            Some(if lvl >= 65 {
+                50.0
+            } else if lvl >= 40 {
+                35.0
+            } else {
+                20.0
+            })
+        }
+        "explicit.stat_3372524247" | "explicit.stat_4220027924" | "explicit.stat_1671376347" => {
+            // Single elemental resistance
+            Some(if lvl >= 65 {
+                20.0
+            } else if lvl >= 40 {
+                15.0
+            } else {
+                10.0
+            })
+        }
+        "explicit.stat_2923486259" => {
+            // Chaos resistance
+            Some(if lvl >= 65 { 15.0 } else { 10.0 })
+        }
+        "pseudo.pseudo_total_elemental_resistance" => {
+            Some(if lvl >= 65 { 45.0 } else { 25.0 })
+        }
+        "explicit.stat_3981240776" => {
+            // Flat +Spirit
+            Some(if lvl >= 65 { 30.0 } else { 20.0 })
+        }
+        _ => None,
+    }
 }
 
 /// RFC 3986 percent-encoder for query parameters & path segments (zero external deps).

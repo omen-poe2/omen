@@ -448,7 +448,9 @@ fn ninja_category_slug(ninja_type: &str) -> &'static str {
         "Fragments" => "fragments",
         "Idols" => "idols",
         "Forgemarks" => "forgemarks",
-        "Abyss" | "Delirium" | "Breach" => "currency",
+        "Abyss" | "Delirium" | "Breach" | "Expedition" | "Verisium" => "currency",
+        "UncutGems" => "uncut_gems",
+        "LineageSupportGems" => "lineagesupportgems",
         _ => "currency",
     }
 }
@@ -833,6 +835,10 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         ninja_forgemarks,
         ninja_abyss,
         ninja_delirium,
+        ninja_breach,
+        ninja_uncut_gems,
+        ninja_expedition,
+        ninja_verisium,
     ) = tokio::join!(
         primary_fut,
         fetch_poe2scout_currencies_by_category(&rt.http_client, &lg_esc, div_ex, ex_per_chaos),
@@ -846,6 +852,10 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Forgemarks", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Abyss", div_ex, ex_per_chaos),
         fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Delirium", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Breach", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "UncutGems", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Expedition", div_ex, ex_per_chaos),
+        fetch_poe_ninja_exchange(&rt.http_client, &lg_esc, "Verisium", div_ex, ex_per_chaos),
     );
 
     let mut by_name: HashMap<String, PriceItemRecord> = HashMap::new();
@@ -882,6 +892,10 @@ pub async fn ensure_price_cache(rt: &AppRuntime, force: bool) {
         ninja_forgemarks,
         ninja_abyss,
         ninja_delirium,
+        ninja_breach,
+        ninja_uncut_gems,
+        ninja_expedition,
+        ninja_verisium,
     ] {
         for rec in batch {
             merge_record(&mut by_name, &mut by_text, rec, true);
@@ -1064,6 +1078,16 @@ pub fn lookup_currency_ex_sync(cache: &PriceCache, name: &str) -> Option<f64> {
         "fracturing" => Some("fracturing orb"),
         "greater-exalted" => Some("greater exalted orb"),
         "perfect-exalted" => Some("perfect exalted orb"),
+        "greater-chaos" => Some("greater chaos orb"),
+        "perfect-chaos" => Some("perfect chaos orb"),
+        "greater-regal" => Some("greater regal orb"),
+        "perfect-regal" => Some("perfect regal orb"),
+        "greater-transmutation" => Some("greater orb of transmutation"),
+        "perfect-transmutation" => Some("perfect orb of transmutation"),
+        "greater-augmentation" => Some("greater orb of augmentation"),
+        "perfect-augmentation" => Some("perfect orb of augmentation"),
+        "architect" => Some("architect's orb"),
+        "hinekora" => Some("hinekora's lock"),
         _ => None,
     };
 
@@ -1124,7 +1148,16 @@ pub fn build_trade2_url(
         ]
         .iter()
         .any(|k| cls_low.contains(k))
-        || name_low.starts_with("bloodvial of ");
+        || name_low.starts_with("bloodvial of ")
+        || (name_low.contains("thesis") && !name_low.contains("synthesis"))
+        || name_low.contains("infuser")
+        || name_low.contains("destabiliser")
+        || name_low.contains("destabilizer")
+        || name_low.contains("crystallised corruption")
+        || name_low.contains("crystallized corruption")
+        || name_low.contains("vaal siphoner")
+        || name_low.contains("orb of extraction")
+        || name_low.contains("orb of sacrifice");
 
     if rar_low == "unique" && !name.is_empty() {
         query.insert("name".to_string(), json!(name));
@@ -1426,23 +1459,41 @@ pub async fn lookup_item_price(
 
 fn normalize_economy_category_filter(raw: &str) -> &'static str {
     match raw.trim().to_ascii_lowercase().as_str() {
-        "currency" | "currencies" | "forgemark" | "forgemarks" | "abyss" => "currency",
+        "currency" | "currencies" | "forgemark" | "forgemarks" | "abyss" | "incursion"
+        | "vaal" | "uncut_gems" | "uncutgems" => "currency",
         "rune" | "runes" | "idol" | "idols" => "runes",
-        "soul_core" | "soul_cores" | "soulcore" | "soulcores" | "soul cores" => "soul_cores",
+        "soul_core" | "soul_cores" | "soulcore" | "soulcores" | "soul cores" | "thesis"
+        | "theses" => "soul_cores",
         "omen" | "omens" | "ritual" => "omens",
         "essence" | "essences" => "essences",
         "fragment" | "fragments" | "breach" | "delirium" => "fragments",
+        "lineage" | "lineage_gems" | "lineagesupportgems" | "lineage_supports" => "lineage_gems",
         _ => "all",
     }
 }
 
-fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
+pub(crate) fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
     let cat = rec.category_api_id.trim().to_ascii_lowercase();
     let name = rec.name.trim().to_ascii_lowercase();
     let text = rec.text.trim().to_ascii_lowercase();
 
-    if cat.contains("soul") || name.contains("soul core") || text.contains("soul core") {
+    let is_thesis = (name.contains("thesis") || text.contains("thesis"))
+        && !name.contains("synthesis")
+        && !text.contains("synthesis");
+
+    if cat.contains("soul")
+        || name.contains("soul core")
+        || text.contains("soul core")
+        || is_thesis
+    {
         return Some("soul_cores");
+    }
+    if cat == "lineagesupportgems"
+        || cat == "lineage_gems"
+        || cat == "lineage"
+        || cat.contains("lineage")
+    {
+        return Some("lineage_gems");
     }
     if cat.contains("rune")
         || cat == "idol"
@@ -1455,7 +1506,11 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
     {
         return Some("runes");
     }
-    if cat.contains("omen") || cat == "ritual" || name.starts_with("omen of ") {
+    if cat.contains("omen")
+        || cat == "ritual"
+        || name.starts_with("omen of ")
+        || name.ends_with(" saga")
+    {
         return Some("omens");
     }
     if cat.contains("essence") || name.contains("essence of ") || name.ends_with(" essence") {
@@ -1481,6 +1536,11 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
         || cat == "abyss"
         || cat == "forgemarks"
         || cat == "forgemark"
+        || cat == "incursion"
+        || cat == "vaal"
+        || cat.starts_with("incursion")
+        || cat == "uncut_gems"
+        || cat == "uncutgems"
         || cat.contains("emotion")
         || name.contains(" orb")
         || name.starts_with("orb of ")
@@ -1495,6 +1555,23 @@ fn classify_exchange_category(rec: &PriceItemRecord) -> Option<&'static str> {
         || name.contains("arcanist's etcher")
         || name.starts_with("bloodvial of ")
         || name.starts_with("sanguar ")
+        || name.ends_with(" flux")
+        || name.ends_with(" alloy")
+        || name.contains("verisium")
+        || name.contains("infuser")
+        || name.contains("destabiliser")
+        || name.contains("destabilizer")
+        || name.contains("crystallised corruption")
+        || name.contains("crystallized corruption")
+        || name.contains("orb of extraction")
+        || name.contains("vaal siphoner")
+        || name.contains("orb of sacrifice")
+        || text.contains("infuser")
+        || text.contains("destabiliser")
+        || text.contains("crystallised corruption")
+        || text.contains("orb of extraction")
+        || text.contains("vaal siphoner")
+        || text.contains("orb of sacrifice")
     {
         return Some("currency");
     }
@@ -2059,5 +2136,47 @@ mod tests {
             assert_eq!(parsed["query"]["type"], item_name);
             assert!(parsed["query"].get("term").is_none());
         }
+
+        // 5. PoE 2 1.0.1 Vaal Temple / Incursion / Lineage Support / UncutGems classification
+        assert_eq!(ninja_category_slug("UncutGems"), "uncut_gems");
+        assert_eq!(normalize_economy_category_filter("incursion"), "currency");
+        assert_eq!(normalize_economy_category_filter("vaal"), "currency");
+        assert_eq!(normalize_economy_category_filter("lineagesupportgems"), "lineage_gems");
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Guatelitzi's Thesis", "incursion")),
+            Some("soul_cores")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Citaqualotl's Thesis", "")),
+            Some("soul_cores")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Vaal Catalysing Infuser", "incursion")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Core Destabiliser", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Crystallised Corruption", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Orb of Extraction", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Vaal Siphoner", "vaal")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Orb of Sacrifice", "")),
+            Some("currency")
+        );
+        assert_eq!(
+            classify_exchange_category(&mk_rec("Atziri's Communion", "lineagesupportgems")),
+            Some("lineage_gems")
+        );
     }
 }
