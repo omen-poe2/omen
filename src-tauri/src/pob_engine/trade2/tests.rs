@@ -2796,6 +2796,66 @@ Spirit: 130 (augmented)
         130.0
     );
 
+    // 1b. PoB2 XML {range:R}+(lo-hi) rolled ranges & space-stripped slot keys ("Ring1" -> "Ring 1")!
+    let pob_xml_ring = "\
+Rarity: RARE
+Golem Finger
+Pearl Ring
+Implicits: 1
+{tags:caster_speed}{range:0}(7-10)% increased Cast Speed
+{tags:cold_resistance,elemental_resistance}{suffix}{range:0.75}+(31-35)% to Cold Resistance
+{tags:attribute}{suffix}{range:0.5}+(20-28) to Intelligence
+{tags:attribute}{suffix}{range:1}+(10-14) to all Attributes";
+    assert_eq!(parse_slot_stat_contribution(pob_xml_ring, "cold_res"), 34.0);
+    assert_eq!(parse_slot_stat_contribution(pob_xml_ring, "int"), 38.0); // 24 + 14
+    assert_eq!(parse_slot_stat_contribution(pob_xml_ring, "str"), 14.0);
+    let mut ring1_compact = BTreeMap::new();
+    ring1_compact.insert("Ring1".to_string(), pob_xml_ring.to_string());
+    let mut xml_sheet = make_test_sheet("Witch", 85, {
+        let mut m = PobOutputMetrics::default();
+        m.fire_res = 75;
+        m.cold_res = 75;
+        m.light_res = 75;
+        m.chaos_res = 20;
+        m.fire_res_max = 75;
+        m.cold_res_max = 75;
+        m.light_res_max = 75;
+        m.chaos_res_max = 75;
+        m
+    });
+    xml_sheet.equipped_slots.insert(
+        "Ring 1".into(),
+        PobEquippedSlotSummary {
+            name: "Golem Finger".into(),
+            rarity: "RARE".into(),
+            item_type: "Ring".into(),
+            ..Default::default()
+        },
+    );
+    let mut cold_after = xml_sheet.metrics.clone();
+    cold_after.cold_res = 53; // -22% Cold Res deficit after Belt swap
+    let cold_delta = PobSlotDelta {
+        slot_name: "Belt".into(),
+        verdict: "DOWNGRADE".into(),
+        breaks_resist_cap: true,
+        after_metrics: cold_after.clone(),
+        ..Default::default()
+    };
+    let cold_steps = compute_unlock_steps_for_candidate(
+        &xml_sheet,
+        Some(&ring1_compact),
+        &["Belt", "Ring 2", "Helmet", "Gloves", "Boots", "Body Armour", "Amulet"],
+        &cold_delta,
+        &cold_after,
+        false,
+        false,
+    );
+    let ring1_cold_step = cold_steps
+        .iter()
+        .find(|s| s.issue_id == "res_cold" && s.enabler_slot == "Ring 1")
+        .expect("Ring 1 must emit feasible 56% Cold Res step (34 existing + 22 needed)");
+    assert_eq!(ring1_cold_step.search_min, 56.0);
+
     // 2. Unlock steps: (a) impossible +100 Int returns 0 steps rather than clamping to 35,
     //    (b) search_min never drops <= cur_contrib (skips capped slots or returns 0 steps),
     //    (c) feasible Int emits canonical pseudo.pseudo_total_intelligence,
