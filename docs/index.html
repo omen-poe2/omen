@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>OMEN — Real-Time Build &amp; Trade Companion for Path of Exile 2</title>
-  <meta name="description" content="Open-source Path of Exile 2 companion powered by the real Path of Building 2 engine across all 10 classes &amp; 27 ascendancies — exact in-game DPS/eHP calcs, Exact-Stat Trade 2 Price Check, Buy vs. Craft advisor, 14-build Starter Catalog, Weapon Set I/II/III tree, and 60-map Batch Waystone scanner." />
+  <meta name="description" content="Open-source Path of Exile 2 1.0.1.1 companion powered by the real Path of Building 2 engine across all 10 classes &amp; 27 ascendancies — Craft Studio empirical simulator &amp; recombinator, Vaal Temple Solver, Exact-Stat Trade 2 Price Check, Build Diagnosis, 5,459-node tree, and 60-map Batch Waystone scanner." />
   <meta property="og:title" content="OMEN — Real-Time Build &amp; Trade Companion for Path of Exile 2" />
   <meta property="og:description" content="Exact in-game PoE 2 build calcs, live while you play. Windows x64, MIT open source, zero telemetry." />
   <meta property="og:image" content="assets/og-banner.jpg" />
@@ -105,10 +105,10 @@
       <div class="container hero-grid">
         <!-- LEFT 5fr -->
         <div class="hero-copy">
-          <p class="eyebrow mono">PATH OF EXILE 2 1.0 &middot; ALL 10 CLASSES &middot; 27 ASCENDANCIES</p>
+          <p class="eyebrow mono">PATH OF EXILE 2 1.0.1.1 &middot; ALL 10 CLASSES &middot; 27 ASCENDANCIES</p>
           <h1 class="hero-title">Exact PoE 2 calcs,<br/>live while you play.</h1>
           <p class="hero-lead">
-            Real DPS, eHP, resist, mana, Spirit, and minion calculations powered directly by Path of Building 2 &mdash; running locally on Windows. Run Exact-Stat Trade 2 Price Checks, Buy vs. Craft EV verdicts, 14-build Starter Catalogs, and 60-map Batch Waystone scans.
+            Real DPS, eHP, resist, mana, Spirit, and minion calculations powered directly by Path of Building 2 &mdash; running locally on Windows. Includes Craft Studio with empirical 1.0.1.1 spawn weights &amp; multi-core simulation, Vaal Temple Solver, Exact-Stat Trade 2 Price Checks, and 60-map Batch Waystone scans.
           </p>
 
           <div class="hero-cta-row">
@@ -170,21 +170,21 @@
                 <div class="hero-tabs" role="tablist" aria-label="Application views">
                   <button type="button" class="hero-tab is-active" role="tab" aria-selected="true" data-hero-tab="0" id="htab-0" aria-controls="hpanel">
                     <span class="mono tab-key">[1]</span>
-                    <span>Passive Tree</span>
+                    <span>Craft Studio</span>
                   </button>
                   <button type="button" class="hero-tab" role="tab" aria-selected="false" data-hero-tab="1" id="htab-1" aria-controls="hpanel">
                     <span class="mono tab-key">[2]</span>
-                    <span>Smart Shopper</span>
+                    <span>Overview</span>
                   </button>
                   <button type="button" class="hero-tab" role="tab" aria-selected="false" data-hero-tab="2" id="htab-2" aria-controls="hpanel">
                     <span class="mono tab-key">[3]</span>
-                    <span>Overview</span>
+                    <span>Passive Tree</span>
                   </button>
                 </div>
               </div>
 
               <div class="app-chrome-right">
-                <span class="mono app-readout"><span class="readout-muted">LV 65 &middot;</span> 46.4K DPS</span>
+                <span class="mono app-readout"><span class="readout-muted">LV 95 &middot;</span> 185.2K DPS</span>
                 <div class="win-controls" aria-hidden="true">
                   <svg viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" stroke-width="1.2" fill="none"><line x1="2" y1="6" x2="10" y2="6"/></svg>
                   <svg viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" stroke-width="1.2" fill="none"><rect x="2.5" y="2.5" width="7" height="7"/></svg>
@@ -194,13 +194,13 @@
             </div>
 
             <div class="app-viewport" id="hpanel" role="tabpanel" aria-labelledby="htab-0">
-              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree showing 5,009-node PoE 2 1.0 atlas, Target Build diff, Weapon Set I/II/III paths, 3-tier LOD art atlas, PoB2 heatmap, and Liquid Emotion anoint" class="hero-screen is-active" data-hero-screen="0" width="1440" height="810" />
-              <img src="assets/screen-shopper.jpg" alt="OMEN Smart Item Shopper &amp; Exact-Stat Trade 2 evaluator simulating live instant-buyout listings in 175ms with Fair Compare and Quick-List ~b/o" class="hero-screen" data-hero-screen="1" width="1440" height="810" loading="lazy" />
-              <img src="assets/screen-overview.jpg" alt="OMEN Live Overview Command Center showing 46.4k Clear DPS, 6,275 eHP, Spirit headroom, 14-build Starter Catalog, and Next 3 Moves" class="hero-screen" data-hero-screen="2" width="1440" height="810" loading="lazy" />
+              <img src="assets/screen-craft-studio.jpg" alt="OMEN Craft Studio (Tab 5) showing PoE 2 1.0.1.1 empirical weights, 9-category crafting workbench, 34 Omens &amp; Kalguuran Sagas, and Goal Calculator exact odds" class="hero-screen is-active" data-hero-screen="0" width="1380" height="880" />
+              <img src="assets/screen-overview.jpg" alt="OMEN Live Overview Command Center showing 185.2k Clear DPS, 12.0k eHP, 5/5 checks clean, Target Gap tracker, Next 3 Moves, and Waystone readiness" class="hero-screen" data-hero-screen="1" width="1380" height="880" loading="lazy" />
+              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree showing 5,459-node PoE 2 1.0.1 atlas, Target Build diff, Weapon Set I/II/III paths, 3-tier LOD offline art, and Liquid Emotion anoints" class="hero-screen" data-hero-screen="2" width="1380" height="880" loading="lazy" />
             </div>
 
             <div class="app-statusbar mono">
-              <span id="hero-status-text">POB2 WORKER &middot; 84/84 PTS &middot; 5,009-NODE 1.0 TREE &middot; WS I/II/III &middot; +53.9% ANOINT</span>
+              <span id="hero-status-text">CRAFT STUDIO &middot; 1,558 BASES &middot; 1,136 EMPIRICAL WEIGHTS (1.0.1.1) &middot; 34 OMENS &amp; SAGAS</span>
               <span class="statusbar-right">WIN32 LOCAL &middot; 0.4% CPU</span>
             </div>
           </div>
@@ -238,55 +238,66 @@
           <li class="ledger-row reveal" style="--stagger: 1">
             <span class="mono ledger-num">01</span>
             <div class="ledger-head">
-              <h3>Real PoB2 Engine &amp; 5,009-Node Tree</h3>
-              <span class="mono ledger-tag">WS I/II/III &middot; 3-TIER LOD &middot; 1.0 ART ATLAS</span>
+              <h3>Tab 5: Omen Craft Studio &amp; Empirical 1.0.1.1 Weights</h3>
+              <span class="mono ledger-tag">1,558 BASES &middot; 34 OMENS &amp; SAGAS &middot; RUST MC SIM</span>
             </div>
             <p class="ledger-desc">
-              Computes exact DPS, eHP, ailments, Spirit, minion/Spectre counts, and imported PoB2 config conditions locally across all 10 classes &amp; 27 ascendancies. Maps the 5,009-node PoE 2 1.0 atlas with Weapon Set I/II/III paths, 3-tier LOD rendering, an offline 1.0 art atlas, Attribute-Travel swaps, live heatmaps, and Liquid Emotion anoints.
+              Dedicated local crafting workbench backed by empirical PoE 2 1.0.1.1 spawn weights (1,136 mods + 106 tag overrides), 9 crafting categories, interactive 1-of-3 &amp; 1-of-6 Desecration Unveils, exact DP/MC Goal Calculator, multi-core Rust Simulator (up to 50k runs + Rule 10 Markdown), Recombinator, and persistent Craft Stash.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 2">
             <span class="mono ledger-num">02</span>
             <div class="ledger-head">
-              <h3>Exact-Stat Trade 2 Price Check &amp; Fair Compare</h3>
-              <span class="mono ledger-tag">FAIR COMPARE &middot; QUICK-LIST ~B/O</span>
+              <h3>Real PoB2 v0.28.0 Engine &amp; 5,459-Node 1.0.1 Tree</h3>
+              <span class="mono ledger-tag">WS I/II/III &middot; SHIELDS &amp; QSTAVES &middot; 3-TIER LOD</span>
             </div>
             <p class="ledger-desc">
-              Press Ctrl+D over any item for Exact-Stat Trade 2 Price Check with inline min/max bounds and Quick-List <code>~b/o</code> copy, or search Trade 2 in plain English. Defaults to Instant Buyout &amp; Equippable Now, runs Fair Compare with BLOCKED guards, and sends finds straight to Craft Lab.
+              Computes exact DPS, eHP, ailments, Spirit, and minion counts locally across all 10 classes &amp; 27 ascendancies with full Shield and Quarterstaff parity. Maps the 5,459-node PoE 2 1.0.1 atlas with Weapon Set I/II/III paths, offline 1.0.1 art (3,138 items, 842 supports, 761 skills), heatmaps, and Liquid Emotion anoints.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 3">
             <span class="mono ledger-num">03</span>
             <div class="ledger-head">
-              <h3>14-Build Starter Catalog &amp; Stage Switcher</h3>
-              <span class="mono ledger-tag">10 CLASSES &middot; 30S WIZARD &middot; STAGES</span>
+              <h3>Build Diagnosis, Exact-Stat Trade 2 &amp; Fair Compare</h3>
+              <span class="mono ledger-tag">9,615 STATS &middot; FAIR COMPARE &middot; QUICK-LIST ~B/O</span>
             </div>
             <p class="ledger-desc">
-              Launch from a 14-build, 10-Class Starter Catalog via the 30-second Onboarding Wizard or import any PoB2 link. Switch Act, Map, and Endgame Spec, SkillSet, and ItemSet stages on the fly with per-slot Target Gear Blueprints, auto Target Anoints &amp; Jewels, Swap In / Swap Out gem diffs, and Build Notes.
+              Press Ctrl+D over any item for Exact-Stat Trade 2 Price Check with inline min/max bounds and Quick-List <code>~b/o</code> copy, click 1-click Build Diagnosis fixes, or search Trade 2 in plain English with Instant Buyout, Safe Attrs &amp; Equippable Now defaults, sub-200ms Fair Compare, and 1-click Craft Studio handoff.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 4">
             <span class="mono ledger-num">04</span>
             <div class="ledger-head">
-              <h3>PoE 2 1.0 Craft Lab &amp; Buy vs. Craft</h3>
-              <span class="mono ledger-tag">BUY VS. CRAFT &middot; DYNAMIC RING AFFIXES</span>
+              <h3>Vaal Temple Solver (&ldquo;No Thinking Required&rdquo;)</h3>
+              <span class="mono ledger-tag">9&times;9 BOARD &middot; SNAKE CHAIN &middot; INFUSERS &middot; TS1</span>
             </div>
             <p class="ledger-desc">
-              Live ModItem.lua (<code>weightVal &gt; 0</code>) affix filtering with dynamic Ring affix limits, Whittling Brick Warnings, and iLvl unlock breakpoints. Pairs a deterministic Buy vs. Craft Advisor against live market comps with build-scored EV leaderboards across Exalts, Omens, Essences, and Desecrated Unveils.
+              Turn-by-turn Vaal Temple console planner inside the Tools Drawer supporting Farm Currency (Snake Chain), Easy Vaal Infusers, Boss Rush &amp; Atlas, and custom TS1 layouts. Outputs numbered room/medallion orders, Xipocado&rsquo;s Console picks, After-Run sync, and local manual screenshot paste.
             </p>
           </li>
 
           <li class="ledger-row reveal" style="--stagger: 5">
             <span class="mono ledger-num">05</span>
             <div class="ledger-head">
-              <h3>Batch Waystone Scanner &amp; Opt-In HUD</h3>
+              <h3>All-10-Class Starter Catalog, Guide Packs &amp; Stages</h3>
+              <span class="mono ledger-tag">10 CLASSES &middot; 30S WIZARD &middot; *.GUIDE.JSON</span>
+            </div>
+            <p class="ledger-desc">
+              Launch from an offline 10-Class Starter Catalog and bundled endgame Guide Packs via the 30-second Onboarding Wizard or import any PoB2 link. Switch Act, Map, and Endgame stages on the fly with Target Gear Blueprints, Ascendancy Trial-altar respec tracking, and Swap In / Swap Out gem diffs.
+            </p>
+          </li>
+
+          <li class="ledger-row reveal" style="--stagger: 6">
+            <span class="mono ledger-num">06</span>
+            <div class="ledger-head">
+              <h3>Batch Waystone Scanner, Economy &amp; Opt-In HUD</h3>
               <span class="mono ledger-tag">60 MAPS &middot; &lt;=50C REGEX &middot; HUD OFF DEFAULT</span>
             </div>
             <p class="ledger-desc">
-              Batch-scans up to 60 Waystones and Precursor Tablets at once, compiles bricked-only strict <code>&lt;=50</code>-char (or 250-char) stash negation regex pinned to F10, adds foreground-only PoE 2 chat macros, and keeps the Win32 click-through HUD opt-in off by default.
+              Batch-scans up to 60 Waystones and Precursor Tablets at once, compiles bricked-only strict <code>&lt;=50</code>-char (or 250-char) stash negation regex pinned to F10, tracks dual-source <code>poe2scout</code> + <code>poe.ninja</code> rates &amp; Div/hr ROI, and keeps the Win32 click-through HUD opt-in off by default.
             </p>
           </li>
         </ol>
@@ -876,9 +887,9 @@
         <div class="surfaces-head reveal" style="--stagger: 0">
           <div>
             <p class="section-index mono">04 / SURFACES</p>
-            <h2 id="surfaces-heading" class="section-title">Four focused tabs + Tools Drawer.</h2>
+            <h2 id="surfaces-heading" class="section-title">Five focused tabs + Tools Drawer.</h2>
           </div>
-          <span class="mono surfaces-kbd">6 KEY VIEWS &middot; &larr; / &rarr; TO STEP</span>
+          <span class="mono surfaces-kbd">8 KEY VIEWS &middot; &larr; / &rarr; TO STEP</span>
         </div>
 
         <div class="split-3-9 reveal" style="--stagger: 1">
@@ -886,9 +897,9 @@
             <button type="button" class="surface-entry is-active" role="tab" aria-selected="true" data-surface="0" id="stab-0" aria-controls="surface-stage">
               <span class="surface-entry-head">
                 <span class="mono surface-num">01</span>
-                <span class="surface-name">Passive Tree, Heatmap &amp; Target Diff</span>
+                <span class="surface-name">Craft Studio &amp; Empirical Simulator</span>
               </span>
-              <span class="surface-note">5,009-node PoE 2 1.0 atlas across all 10 classes &amp; 27 ascendancies with Weapon Set I/II/III paths, 3-tier LOD rendering, offline 1.0 art atlas, multi-stage Target diffs, Attribute-Travel swaps, live heatmaps, and Target Anoints.</span>
+              <span class="surface-note">Dedicated Tab 5 crafting workbench with PoE 2 1.0.1.1 empirical weights (1,136 mods + 106 tag overrides), 9 crafting categories, 34 Omens &amp; Kalguuran Sagas, Goal Calculator, multi-core Rust Monte Carlo Simulator, and Recombinator.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="1" id="stab-1" aria-controls="surface-stage">
@@ -896,48 +907,64 @@
                 <span class="mono surface-num">02</span>
                 <span class="surface-name">Live Overview Command Center</span>
               </span>
-              <span class="surface-note">Real-time Clear DPS, eHP, Boss Mana OOM timer, Spirit headroom, 14-build Starter Catalog &amp; Stage Switcher, Target Build Progress strip, Next 3 Moves priority queue, and 1-click Safe Waystone regex.</span>
+              <span class="surface-note">Real-time Clear DPS, eHP, Resist &amp; Spirit checks, Target Gap progress strip, 10-Class Starter Catalog &amp; Guide Packs, Next 3 Moves priority queue, and 1-click Safe Waystone regex.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="2" id="stab-2" aria-controls="surface-stage">
               <span class="surface-entry-head">
                 <span class="mono surface-num">03</span>
-                <span class="surface-name">Exact-Stat Trade 2 &amp; Smart Shopper</span>
+                <span class="surface-name">Passive Tree, Heatmap &amp; Target Diff</span>
               </span>
-              <span class="surface-note">Plain-English Trade 2 search and Exact-Stat Price Check with Instant Buyout &amp; Equippable Now defaults, sub-200ms Fair Compare &amp; BLOCKED verdicts, Quick-List ~b/o tags, and 1-click Craft Lab handoff.</span>
+              <span class="surface-note">5,459-node PoE 2 1.0.1 atlas across all 10 classes &amp; 27 ascendancies with Weapon Set I/II/III paths, 3-tier LOD rendering, offline 1.0.1 art, Ascendancy Trial respec diffs, live heatmaps, and Liquid Emotion anoints.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="3" id="stab-3" aria-controls="surface-stage">
               <span class="surface-entry-head">
                 <span class="mono surface-num">04</span>
-                <span class="surface-name">Skills, Links &amp; Target Gem Diff</span>
+                <span class="surface-name">Build Diagnosis &amp; Smart Item Shopper</span>
               </span>
-              <span class="surface-note">PoE 2 Glass G-Menu with Boss Mana burn vs. recovery analysis, exact 1.0 Spirit reservation math (reservationMultiplier vs. manaMultiplier), minion/Spectre fidelity, and Swap In / Swap Out gem diffs.</span>
+              <span class="surface-note">Automatic PoB2 bottleneck diagnosis with 1-click Fix pills, plain-English Trade 2 search, Instant Buyout, Safe Attrs &amp; Equippable Now defaults, sub-200ms Fair Compare, and Quick-List ~b/o tags.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="4" id="stab-4" aria-controls="surface-stage">
               <span class="surface-entry-head">
                 <span class="mono surface-num">05</span>
-                <span class="surface-name">Gear Paperdoll, Craft Lab &amp; Buy vs. Craft</span>
+                <span class="surface-name">Skills, Links &amp; Target Gem Diff</span>
               </span>
-              <span class="surface-note">Equipment paperdoll synced via F6 sweeps with Target Gear Blueprints, Buy vs. Craft Advisor, dynamic Ring affix limits, Whittling Brick Warnings, iLvl unlock breakpoints, and EV Craft Strategy Leaderboards.</span>
+              <span class="surface-note">PoE 2 Glass G-Menu with 761 skills &amp; 842 supports, Boss Mana burn vs. recovery analysis, exact 1.0.1 Spirit reservation math, 20%Q priority queue, and Swap In / Swap Out gem diffs.</span>
             </button>
 
             <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="5" id="stab-5" aria-controls="surface-stage">
               <span class="surface-entry-head">
                 <span class="mono surface-num">06</span>
-                <span class="surface-name">Tools Drawer: Batch Waystones &amp; Macros</span>
+                <span class="surface-name">Gear Paperdoll, Craft Lab &amp; Buy vs. Craft</span>
               </span>
-              <span class="surface-note">Slide-over Tools Drawer housing the 60-map Batch Waystone &amp; Tablet Scanner, bricked-only &lt;=50-char stash negation regex pinned to F10, Live Economy, Map-Run ROI, and foreground-only PoE 2 chat macros.</span>
+              <span class="surface-note">Equipment paperdoll synced via F6 sweeps with Shield &amp; Quarterstaff parity, Buy vs. Craft Advisor, Whittling Brick Warnings, iLvl unlock breakpoints, EV Craft Leaderboards, and 1-click Craft Studio handoff.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="6" id="stab-6" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">07</span>
+                <span class="surface-name">Vaal Temple Solver (Tools Drawer)</span>
+              </span>
+              <span class="surface-note">Turn-by-turn 9&times;9 Vaal Temple room &amp; medallion solver with Snake Chain, Easy Vaal Infusers, Boss Rush &amp; Custom TS1 strategies, Xipocado&rsquo;s Console picks, After-Run sync, and local screenshot paste.</span>
+            </button>
+
+            <button type="button" class="surface-entry" role="tab" aria-selected="false" data-surface="7" id="stab-7" aria-controls="surface-stage">
+              <span class="surface-entry-head">
+                <span class="mono surface-num">08</span>
+                <span class="surface-name">Batch Waystones, Economy &amp; Chat Macros</span>
+              </span>
+              <span class="surface-note">60-map Batch Waystone &amp; Tablet Scanner, bricked-only &lt;=50-char stash negation regex pinned to F10, Live Economy (poe2scout + poe.ninja), Map-Run ROI, and foreground-only PoE 2 chat macros.</span>
             </button>
           </div>
 
           <div class="surface-viewer" id="surface-stage" role="tabpanel" aria-labelledby="stab-0">
             <div class="surface-frame">
-              <img src="assets/screen-passive-tree.jpg" alt="OMEN Passive Tree with 5,009-node 1.0 atlas, Weapon Set I/II/III paths, 3-tier LOD art atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints" id="surface-img" width="1440" height="810" loading="lazy" />
+              <img src="assets/screen-craft-studio.jpg" alt="OMEN Craft Studio (Tab 5) with PoE 2 1.0.1.1 empirical weights, 9-category crafting bar, 34 Omens &amp; Sagas, and Goal Calculator exact odds" id="surface-img" width="1380" height="880" loading="lazy" />
             </div>
             <div class="surface-caption">
-              <span class="mono" id="surface-caption-text">01 / 06 &middot; PASSIVE TREE, WS I/II/III &amp; TARGET DIFF</span>
+              <span class="mono" id="surface-caption-text">01 / 08 &middot; CRAFT STUDIO &amp; EMPIRICAL SIMULATOR</span>
               <div class="surface-stepper">
                 <button type="button" class="btn-ghost btn-xs mono" id="surface-prev" aria-label="Previous surface">&larr;</button>
                 <button type="button" class="btn-ghost btn-xs mono" id="surface-next" aria-label="Next surface">&rarr;</button>
@@ -1029,7 +1056,7 @@ cd omen/src-tauri &amp;&amp; cargo build --release</code></pre>
           <line x1="10" y1="54" x2="54" y2="10" stroke="#F462BC" stroke-width="3"/>
           <polygon points="32,26.5 37.5,32 32,37.5 26.5,32" fill="#FF9CE0"/>
         </svg>
-        <span class="mono">OMEN &middot; Independent open-source Path of Exile 2 companion. Not affiliated with Grinding Gear Games.</span>
+        <span class="mono">OMEN &middot; This product isn&#39;t affiliated with or endorsed by Grinding Gear Games in any way.</span>
       </div>
       <div class="footer-links mono">
         <button type="button" class="motion-toggle-btn mono" id="galaxy-motion-toggle" aria-pressed="true" title="Pause or resume 3D Passive Tree Galaxy animation">Motion: On</button>

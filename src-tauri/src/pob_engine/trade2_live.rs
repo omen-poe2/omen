@@ -23,7 +23,7 @@ use tokio::sync::Mutex;
 const USER_AGENT: &str = concat!(
     "Omen-PoE2-Companion/",
     env!("CARGO_PKG_VERSION"),
-    " (contact: local-desktop-companion)"
+    " (contact: https://github.com/omen-poe2/omen)"
 );
 const SEARCH_MIN_SPACING: Duration = Duration::from_millis(1200);
 const FETCH_MIN_SPACING: Duration = Duration::from_millis(350);

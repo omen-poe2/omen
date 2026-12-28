@@ -82,9 +82,9 @@
     if (!tabs.length || !screens.length) return;
 
     const statusLines = [
-      'POB2 WORKER \u00B7 84/84 PTS \u00B7 5,009-NODE 1.0 TREE \u00B7 WS I/II/III \u00B7 +53.9% ANOINT',
-      'EXACT-STAT TRADE 2 \u00B7 BUY VS. CRAFT \u00B7 10 SIMULATED IN 175MS \u00B7 QUICK-LIST ~B/O',
-      'POB2 LIVE \u00B7 46.4K DPS \u00B7 6,275 EHP \u00B7 SPIRIT 95/100 \u00B7 14 STARTER BUILDS'
+      'CRAFT STUDIO \u00B7 1,558 BASES \u00B7 1,136 EMPIRICAL WEIGHTS (1.0.1.1) \u00B7 34 OMENS & SAGAS',
+      'POB2 LIVE \u00B7 185.2K DPS \u00B7 12.0K EHP \u00B7 5/5 CHECKS CLEAN \u00B7 100/100 PTS MATCHED',
+      'POB2 WORKER \u00B7 5,459-NODE 1.0.1 TREE \u00B7 WS I/II/III \u00B7 ALL 10 CLASSES & 27 ASCENDANCIES'
     ];
 
     function activate(idx) {
@@ -1411,34 +1411,44 @@
 
     const SURFACES = [
       {
-        src: 'assets/screen-passive-tree.jpg',
-        alt: 'OMEN Passive Tree with 5,009-node 1.0 atlas, Weapon Set I/II/III paths, 3-tier LOD art atlas, Target Diff, PoB2 heatmap, and Liquid Emotion anoints',
-        label: '01 / 06 \u00B7 PASSIVE TREE, WS I/II/III & TARGET DIFF'
+        src: 'assets/screen-craft-studio.jpg',
+        alt: 'OMEN Craft Studio (Tab 5) with PoE 2 1.0.1.1 empirical weights, 9-category crafting bar, 34 Omens & Sagas, and Goal Calculator exact odds',
+        label: '01 / 08 \u00B7 CRAFT STUDIO & EMPIRICAL SIMULATOR'
       },
       {
         src: 'assets/screen-overview.jpg',
-        alt: 'OMEN Live Overview Command Center with PoB2 DPS, eHP, Spirit headroom, 14-build Starter Catalog, Stage Switcher, and Next 3 Moves',
-        label: '02 / 06 \u00B7 LIVE OVERVIEW COMMAND CENTER'
+        alt: 'OMEN Live Overview Command Center with 185.2k Clear DPS, 12.0k eHP, 5/5 checks clean, Target Gap tracker, and Next 3 Moves',
+        label: '02 / 08 \u00B7 LIVE OVERVIEW COMMAND CENTER'
+      },
+      {
+        src: 'assets/screen-passive-tree.jpg',
+        alt: 'OMEN Passive Tree with 5,459-node PoE 2 1.0.1 atlas, Weapon Set I/II/III paths, 3-tier LOD offline art, Target Diff, and Liquid Emotion anoints',
+        label: '03 / 08 \u00B7 PASSIVE TREE, WS I/II/III & TARGET DIFF'
       },
       {
         src: 'assets/screen-shopper.jpg',
-        alt: 'OMEN Exact-Stat Trade 2 Price Check and Smart Item Shopper simulating live instant-buyout listings in 175ms with Quick-List ~b/o',
-        label: '03 / 06 \u00B7 EXACT-STAT TRADE 2 & SMART SHOPPER'
+        alt: 'OMEN Build Diagnosis and Smart Item Shopper with 1-click Fix pills, Instant Buyout, Safe Attrs, and Equippable Now defaults',
+        label: '04 / 08 \u00B7 BUILD DIAGNOSIS & SMART SHOPPER'
       },
       {
         src: 'assets/screen-skills.jpg',
-        alt: 'OMEN Skills, Links and Target Build Gem Diff Glass G-Menu surface with accurate PoE 2 1.0 Spirit reservation math',
-        label: '04 / 06 \u00B7 SKILLS, LINKS & TARGET GEM DIFF'
+        alt: 'OMEN Skills, Links and Target Build Gem Diff Glass G-Menu surface with accurate PoE 2 1.0.1 Spirit reservation math',
+        label: '05 / 08 \u00B7 SKILLS, LINKS & TARGET GEM DIFF'
       },
       {
         src: 'assets/screen-gear.jpg',
-        alt: 'OMEN Equipment Paperdoll, Buy vs. Craft Advisor, and PoB2 Craft Lab with dynamic Ring affix limits and EV Leaderboard',
-        label: '05 / 06 \u00B7 GEAR PAPERDOLL, CRAFT LAB & BUY VS. CRAFT'
+        alt: 'OMEN Equipment Paperdoll, Buy vs. Craft Advisor, and PoB2 Craft Lab with Whittling Brick Warnings and Craft Studio handoff',
+        label: '06 / 08 \u00B7 GEAR PAPERDOLL, CRAFT LAB & BUY VS. CRAFT'
+      },
+      {
+        src: 'assets/screen-temple.jpg',
+        alt: 'OMEN Vaal Temple Solver with 9x9 interactive board, Snake Chain & Easy Vaal Infusers strategies, and numbered console steps',
+        label: '07 / 08 \u00B7 VAAL TEMPLE SOLVER (TOOLS DRAWER)'
       },
       {
         src: 'assets/screen-waystones.jpg',
         alt: 'OMEN Tools Drawer featuring 60-map Batch Waystone and Tablet Scanner, bricked-only 50-char Stash Regex, Economy, ROI, and Chat Macros',
-        label: '06 / 06 \u00B7 TOOLS DRAWER: BATCH WAYSTONES & MACROS'
+        label: '08 / 08 \u00B7 BATCH WAYSTONES, ECONOMY & MACROS'
       }
     ];
 

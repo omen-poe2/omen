@@ -199,13 +199,36 @@ pub fn default_token_path() -> PathBuf {
     new_path
 }
 
+/// Default contact identifier embedded in the GGG-compliant OAuth `User-Agent` header
+/// when `OMEN_GGG_OAUTH_CONTACT` is not set at compile time or runtime.
+pub const DEFAULT_OAUTH_CONTACT: &str = "https://github.com/omen-poe2/omen";
+
+/// Resolves the maintainer contact string for GGG's required `User-Agent` header
+/// (`OMEN_GGG_OAUTH_CONTACT` compile-time or runtime env var, falling back to the public repo URL).
+pub fn resolve_oauth_contact() -> String {
+    if let Some(c) = option_env!("OMEN_GGG_OAUTH_CONTACT") {
+        let t = c.trim();
+        if !t.is_empty() {
+            return t.to_string();
+        }
+    }
+    if let Ok(c) = std::env::var("OMEN_GGG_OAUTH_CONTACT") {
+        let t = c.trim();
+        if !t.is_empty() {
+            return t.to_string();
+        }
+    }
+    DEFAULT_OAUTH_CONTACT.to_string()
+}
+
 /// Builds a GGG-compliant OAuth User-Agent string:
-/// `OAuth <client_id>/<version> (contact: omen-poe2)`
+/// `OAuth <client_id>/<version> (contact: <contact>)`
 pub fn oauth_user_agent(client_id: &str) -> String {
     format!(
-        "OAuth {}/{} (contact: omen-poe2)",
+        "OAuth {}/{} (contact: {})",
         client_id.trim(),
-        env!("CARGO_PKG_VERSION")
+        env!("CARGO_PKG_VERSION"),
+        resolve_oauth_contact()
     )
 }
 
@@ -1169,8 +1192,9 @@ mod tests {
         assert_eq!(
             oauth_user_agent("omen-desktop"),
             format!(
-                "OAuth omen-desktop/{} (contact: omen-poe2)",
-                env!("CARGO_PKG_VERSION")
+                "OAuth omen-desktop/{} (contact: {})",
+                env!("CARGO_PKG_VERSION"),
+                resolve_oauth_contact()
             )
         );
 

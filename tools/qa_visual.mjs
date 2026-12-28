@@ -478,9 +478,43 @@ async function main() {
     await auditAndSnap("05_gear_craft", "Gear & Trade (Craft Lab)", DESKTOP[0], DESKTOP[1], "screen-gear.jpg");
     await auditAndSnap("05_gear_craft", "Gear & Trade (Craft Lab)", SNAP[0], SNAP[1]);
 
+    // 5b. Craft Studio (Tab 5 — Empirical PoE 2 1.0.1.1 Workbench + Goal Calculator)
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.querySelector('.tab-btn[data-tab="craft"]')?.click()`);
+    for (let i = 0; i < 40; i++) {
+      const ready = await cdp.eval(`Boolean(document.getElementById("csApplyArmedBtn") && document.querySelectorAll("#csBaseSel option").length > 10)`);
+      if (ready) break;
+      await sleep(150);
+    }
+    if (opts.captureDocs) {
+      // Seed a crisp rare craft + live Goal Calculator odds for the docs screenshot
+      await cdp.eval(`(() => {
+        const alc = document.querySelector('#craftStudioRoot [data-cs-action="alchemy"]');
+        if (alc) alc.click();
+      })()`);
+      await sleep(200);
+      await cdp.eval(`document.getElementById("csApplyArmedBtn")?.click()`);
+      await sleep(700);
+      await cdp.eval(`(() => {
+        const ex = document.querySelector('#craftStudioRoot [data-cs-action="exalt"]');
+        if (ex) ex.click();
+      })()`);
+      await sleep(200);
+      await cdp.eval(`document.getElementById("csAutoTargetBtn")?.click()`);
+      await sleep(600);
+      await cdp.eval(`document.getElementById("csRunCalcBtn")?.click()`);
+      await sleep(1000);
+      await cdp.eval(`document.querySelectorAll(".toast, #toastContainer > *").forEach((el) => el.remove())`);
+      await sleep(150);
+    }
+    await auditAndSnap("05b_craft_studio", "Craft Studio (Tab 5)", DESKTOP[0], DESKTOP[1], "screen-craft-studio.jpg");
+    await auditAndSnap("05b_craft_studio", "Craft Studio (Tab 5)", SNAP[0], SNAP[1]);
+
     // Optional docs capture: Smart Item Shopper (non-mutating, zero auto Trade 2 queries)
     if (opts.captureDocs) {
       await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+      await cdp.eval(`document.querySelector('.tab-btn[data-tab="gear"]')?.click()`);
+      await sleep(450);
       await cdp.eval(`(() => {
         const btn = document.querySelector('#upgradeAdvisorCard [data-adv-view="market"]');
         if (btn) btn.click();
@@ -521,12 +555,14 @@ async function main() {
       await sleep(150);
     }
     await cdp.eval(`document.getElementById("templeDemoBtn")?.click()`);
+    await sleep(250);
     for (let i = 0; i < 40; i++) {
       const stats = await cdp.eval(`({
         cells: document.querySelectorAll("#templeBoardGrid .temple-cell").length,
-        steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length
+        steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length,
+        hasMulti: [...document.querySelectorAll("#templeBoardGrid .temple-step-badge")].some((el) => el.textContent.includes("+"))
       })`);
-      if (stats && stats.cells === 81 && stats.steps > 0) break;
+      if (stats && stats.cells === 81 && stats.steps >= 3 && stats.hasMulti) break;
       await sleep(150);
     }
     const templeStats = await cdp.eval(`(() => {
@@ -552,8 +588,11 @@ async function main() {
     ) {
       failures.push(`Vaal Temple State 1 (Loaded Turn) check failed: ${JSON.stringify(templeStats)}`);
     }
+    if (opts.captureDocs) {
+      await cdp.eval(`document.querySelectorAll(".toast, #toastContainer > *").forEach((el) => el.remove())`);
+    }
     await sleep(250);
-    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", DESKTOP[0], DESKTOP[1], "screen-temple.jpg");
     await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", SNAP[0], SNAP[1]);
 
     // State 2: Xipocado's Console modal — assert filtered pool (0 biomes at <36 pts) & no duplicate Phase 1 card
@@ -612,6 +651,7 @@ async function main() {
       `\n${failures.length === 0 ? "[PASS]" : "[FAIL]"} Visual QA Summary: ${passedViews}/${summaryRows.length} viewport checks passed | pageErrors=${cdp.pageErrors.length} | consoleErrors=${cdp.consoleErrors.length}`
     );
     if (failures.length > 0) {
+      for (const f of failures) console.error(`  [FAIL-DETAIL] ${f}`);
       process.exitCode = 1;
     }
   } finally {
