@@ -86,15 +86,18 @@ I'm requesting a Public OAuth 2.1 client_id for Omen, a free, MIT-licensed Windo
    otherwise single fixed port 49085 is fine.)
 
 Usage and compliance details:
-- Strictly user-triggered character import: when a user clicks "Connect Path of Exile" and selects one of their own PoE 2 characters, Omen fetches their roster and selected character JSON via:
-    GET https://api.pathofexile.com/character/poe2
-    GET https://api.pathofexile.com/character/poe2/<name>
-  and passes it into the local embedded PoB2 calculation engine. There is no automated or background polling.
+- Scope justification:
+  - account:profile — reads the authenticated account username/sub returned on token exchange to display which PoE account is connected in Omen's Sync Center.
+  - account:characters — strictly user-triggered character import: when a user clicks "Connect Path of Exile" and selects one of their own PoE 2 characters, Omen fetches their roster and selected character JSON via:
+      GET https://api.pathofexile.com/character/poe2
+      GET https://api.pathofexile.com/character/poe2/<name>
+    and passes it into the local embedded PoB2 calculation engine. There is no automated or background polling.
 - User-Agent format:
     OAuth <client_id>/8.7.0 (contact: <YOUR_CONTACT_EMAIL>)
+  (All public Trade 2 catalog/search requests also send an identifiable User-Agent with our repository contact URL.)
 - Rate limits: Omen parses Retry-After and X-Rate-Limit-* / *-State headers and respects backoff windows (implemented in src-tauri/src/oauth.rs).
 - Token security: Access (10h) and refresh (7d) tokens are encrypted locally at rest with Windows DPAPI (CryptProtectData) and are never sent to any external server.
-- No commercial revenue, no ads, no telemetry, no POESESSID usage, no client_id spoofing, no memory reading, and no gameplay automation. The required non-affiliation disclaimer is displayed in the app, README, and website.
+- No commercial revenue, no ads, no telemetry, no POESESSID usage, no client_id spoofing, no memory reading, and no gameplay automation. The required non-affiliation disclaimer is displayed on our GitHub README, website, and inside the app.
 
 Please let me know if you need any changes to the redirect URI or implementation before approval.
 
