@@ -4057,6 +4057,12 @@
         }
         await fetchGuidePacksList(false);
         await refreshTreeAtlas(false);
+        // v8.8.1: Explicitly importing/selecting a Guide Pack focuses its Ascendancy immediately even if
+        // another class is currently imported as My Character (stale guides still never hijack on import!).
+        if (res.guide && res.guide.class && res.guide.class.ascendancy && !isPobImportMatchingActiveGuide()) {
+          treeState.selectedAscName = treeTabMod.normalizeAscName(res.guide.class.ascendancy) || String(res.guide.class.ascendancy).trim();
+          syncTreeAscSelectUi();
+        }
         syncWeaponSetsUi(true);
         fitBuildNodes(true);
         renderAll();
@@ -5422,6 +5428,12 @@
           res.targetBundle || null
         );
         await refreshTreeAtlas(false);
+        // v8.8.1: Explicitly selecting a Guide Pack in the picker focuses its Ascendancy immediately
+        // even when another class is imported as My Character (stale guides still never hijack on import!).
+        if (res.guide && res.guide.class && res.guide.class.ascendancy && !isPobImportMatchingActiveGuide()) {
+          treeState.selectedAscName = treeTabMod.normalizeAscName(res.guide.class.ascendancy) || String(res.guide.class.ascendancy).trim();
+          syncTreeAscSelectUi();
+        }
         syncWeaponSetsUi(true);
         fitBuildNodes(true);
         renderAll();

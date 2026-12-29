@@ -142,13 +142,14 @@
     function getStepCompletion(step, forMode = treeState.mode) {
       const isPobMatch = Boolean(omen.isPobImportMatchingActiveGuide() && omen.liveTreeData);
       const ascBucket = resolveAscBucketName(omen.getActiveGuideAscName() || getEffectiveSelectedAscName());
+      const crossClassAscPreview = forMode === "asc" && isCrossClassAscGuidePreview("asc");
       return tg.getStepCompletion(step, {
         forMode,
         isPobMatchingGuide: isPobMatch,
         pobNodes: isPobMatch ? omen.pobImportState.nodes : null,
         ascNodes: treeState.ascNodesByName[ascBucket] || treeState.ascNodes || [],
         mainNodes: treeState.mainNodes,
-        ascAllocatedCount: omen.state.ascAllocatedCount || 0,
+        ascAllocatedCount: crossClassAscPreview ? 0 : (omen.state.ascAllocatedCount || 0),
         allocOrderSet: omen.getAllocatedOrderSet()
       });
     }
@@ -457,6 +458,17 @@
       const bundleNodes = getGuideBundleActiveSpecNodes();
       const hasBundleAscNodes = Boolean(bundleNodes && ascNodesNow.some(n => n.kind !== "ascStart" && bundleNodes.has(String(n.key))));
       return hasAscBuildNodes || hasSpecAscNodes || hasBundleAscNodes || (omen.isArcMercBuild() && curBucket === "Gemling Legionnaire");
+    }
+    function isCrossClassAscGuidePreview(forMode = treeState.mode) {
+      const hasPob = Boolean(omen.pobImportState && omen.pobImportState.nodes);
+      return Boolean(
+        forMode === "asc" &&
+        !omen.hasCustomTargetBuild() &&
+        hasPob &&
+        !omen.isPobImportMatchingActiveGuide() &&
+        omen.hasActiveTreeGuide() &&
+        isViewingGemlingAscGuide()
+      );
     }
     function getStepNodes(step) {
       if (!omen.liveTreeData || !step) return [];
@@ -1122,6 +1134,7 @@
           guideSpecNodeSet: null,
           guideBundleNodeSet: null,
           showGuide: false,
+          showAscGuidePreview: false,
           freeformSet: null,
           allocOrderSet: null,
           nextMainOrder: null,
@@ -1144,11 +1157,14 @@
       // BUG-3: Gate guide matching on Ascendancy mode so non-guide ascendancies render neutrally (never red!)
       const viewingAscGuide = (treeState.mode === "asc") ? isViewingGemlingAscGuide() : true;
       const pobMatchesGuide = hasPob && omen.isPobImportMatchingActiveGuide() && viewingAscGuide;
-      const showGuide = !hasPob && omen.hasActiveTreeGuide() && viewingAscGuide;
+      // v8.8.1: When a different class is imported but the user views the active Guide Pack's own Ascendancy
+      // (e.g. Duelist imported while browsing Lee's Lich guide), still highlight the guide's Ascendancy path + Next node!
+      const showAscGuidePreview = isCrossClassAscGuidePreview(treeState.mode);
+      const showGuide = (!hasPob || showAscGuidePreview) && omen.hasActiveTreeGuide() && viewingAscGuide;
       const guideDiff = pobMatchesGuide ? computeGuidePackDiff(treeState.mode) : null;
       const guideSpecNodeSet = getGuideSpecOverrideSet();
       const guideBundleNodeSet = getGuideBundleActiveSpecNodes();
-      const allocOrderSet = showGuide ? omen.getAllocatedOrderSet() : null;
+      const allocOrderSet = (showGuide && !showAscGuidePreview) ? omen.getAllocatedOrderSet() : null;
       let nextMainOrder = null;
       if (showGuide && allocOrderSet) {
         const cap = omen.getMainTargetCount();
@@ -1167,12 +1183,12 @@
         const owned = new Set();
         const remSet = new Set();
         const remNodes = [];
-        const ascDone = omen.state.ascAllocatedCount || 0;
+        const ascDone = showAscGuidePreview ? 0 : (omen.state.ascAllocatedCount || 0);
         for (const n of activeNodes) {
           if (!n || !n.key || n.kind === "classStart" || n.kind === "ascStart") continue;
           if (guideSpecNodeSet) {
             const isAlloc = Boolean(
-              n.build && (isAsc
+              !showAscGuidePreview && n.build && (isAsc
                 ? (n.build.isAsc && n.build.order <= ascDone)
                 : (!n.build.isAsc && n.build.weaponSet === 0 && allocOrderSet && allocOrderSet.has(n.build.order)))
             );
@@ -1183,7 +1199,7 @@
               remNodes.push(n);
             }
           } else if (n.build && (isAsc ? n.build.isAsc : (!n.build.isAsc && n.build.weaponSet === 0))) {
-            const isAlloc = isAsc ? (n.build.order <= ascDone) : Boolean(allocOrderSet && allocOrderSet.has(n.build.order));
+            const isAlloc = showAscGuidePreview ? false : (isAsc ? (n.build.order <= ascDone) : Boolean(allocOrderSet && allocOrderSet.has(n.build.order)));
             if (isAlloc) owned.add(n.key);
             else { remSet.add(n.key); remNodes.push(n); }
           }
@@ -1219,10 +1235,11 @@
         guideSpecNodeSet,
         guideBundleNodeSet,
         showGuide,
+        showAscGuidePreview,
         freeformSet: (!hasPob && !showGuide) ? omen.getFreeformNodeSet() : null,
         allocOrderSet,
         nextMainOrder,
-        ascDone: omen.state.ascAllocatedCount || 0,
+        ascDone: showAscGuidePreview ? 0 : (omen.state.ascAllocatedCount || 0),
         showWs: !!treeState.showWeaponSets,
         attrMismatchMap,
         variantMismatchMap,
@@ -1280,10 +1297,22 @@
         const hasInPob = ctxObj.pobNodes.has(node.key);
         const impWs = ctxObj.pobWs ? Number(ctxObj.pobWs[node.key] || 0) : 0;
         const tgtWs = ctxObj.targetWs ? Number(ctxObj.targetWs[node.key] || 0) : 0;
-        // Imported builds without a matching guide pack render allocated nodes in Gold (or Set I/II/III colors)!
+        // Imported builds without a matching guide pack render allocated nodes in Gold (or Set I/II/III colors),
+        // while previewing the active Guide Pack's own Ascendancy still highlights its planned Trial path + Next node!
         if (!ctxObj.pobMatchesGuide) {
-          if (!hasInPob) return "bg";
-          return wsAllocState(impWs);
+          if (hasInPob) return wsAllocState(impWs);
+          if (ctxObj.showAscGuidePreview) {
+            if (isSingleGuidedNext) return "next";
+            if (ctxObj.guideSpecNodeSet) {
+              return ctxObj.guideSpecNodeSet.has(node.key) ? wsPlanState(tgtWs) : "bg";
+            }
+            if (node.build && node.build.isAsc) {
+              const effWs = Number(node.build.weaponSet || 0) || tgtWs;
+              return wsPlanState(effWs);
+            }
+            if (isGuideBundleFreeAsc) return wsPlanState(tgtWs);
+          }
+          return "bg";
         }
         if (ctxObj.guideSpecNodeSet) {
           const inSpec = ctxObj.guideSpecNodeSet.has(node.key);
@@ -2837,6 +2866,7 @@
       const guideDiffNow = (pobMatchesGuide && (!isAsc || viewingAscGuide)) ? computeGuidePackDiff(treeState.mode) : null;
       const guideNameShort = (omen.activeGuidePack && omen.activeGuidePack.name) ? omen.activeGuidePack.name : (omen.liveTreeData && omen.liveTreeData.buildName) || "Build Guide";
 
+      const crossClassAscPreview = isAsc && isCrossClassAscGuidePreview("asc");
       if (isAsc) {
         const ascNodesForBadge = getActiveTreeNodes();
         const pobSetBadge = (hasPobImport && omen.pobImportState && omen.pobImportState.nodes) ? omen.pobImportState.nodes : null;
@@ -2859,7 +2889,9 @@
           routeHintEl.innerHTML = viewingAscGuide
             ? (pobMatchesGuide
               ? `<b>Gold</b> = Matched · <b style="color:#f87171;">Red</b> = Refund · <b style="color:#52c480;">Green</b> = Next · <b style="color:#ecc4d7;">Rose</b> = Guide Trial.`
-              : `Click a trial badge (<b>1–${omen.ASC_TREE_STEPS.length}</b>) to check/uncheck it, or click any ${omen.escHtml(activeAscName)} node on the tree.`)
+              : (crossClassAscPreview
+                ? `<b style="color:#52c480;">Green</b> = First Trial · <b style="color:#ecc4d7;">Rose</b> = Guide Trial path (previewing ${omen.escHtml(activeAscName)} guide).`
+                : `Click a trial badge (<b>1–${omen.ASC_TREE_STEPS.length}</b>) to check/uncheck it, or click any ${omen.escHtml(activeAscName)} node on the tree.`))
             : `Browse all <b>${omen.escHtml(activeAscName)}</b> notables — click any row to jump to it on the tree.`;
         }
       } else if (guideDiffNow) {
@@ -2939,13 +2971,14 @@
 
       const steps = getOrderedSteps();
       const curStep = getCurrentActiveStep();
+      const effAllocForComplete = crossClassAscPreview ? 0 : alloc;
       const allComplete = guideDiffNow
         ? (guideDiffNow.remaining.length === 0 && guideDiffNow.totalTarget > 0)
-        : (isAsc ? alloc >= 8 : (alloc >= mainTargetCnt && mainTargetCnt > 0));
+        : (isAsc ? effAllocForComplete >= 8 : (alloc >= mainTargetCnt && mainTargetCnt > 0));
       const curComp = getStepCompletion(curStep, treeState.mode);
       const curPct = guideDiffNow
         ? Math.min(100, Math.round((guideDiffNow.matched.length / Math.max(1, guideDiffNow.totalTarget)) * 100))
-        : (allComplete ? 100 : (curStep ? Math.round((curComp.done / curComp.total) * 100) : Math.min(100, Math.round((alloc / Math.max(1, isAsc ? 8 : mainTargetCnt)) * 100))));
+        : (allComplete ? 100 : (curStep ? Math.round((curComp.done / curComp.total) * 100) : Math.min(100, Math.round((effAllocForComplete / Math.max(1, isAsc ? 8 : mainTargetCnt)) * 100))));
 
       if (progLbl) {
         progLbl.textContent = (isAsc && !viewingAscGuide)
@@ -3116,7 +3149,7 @@
       } else if (curStep) {
         dirEl.innerHTML = `
           <div class="step-meta-row">
-            <span class="step-kicker">Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
+            <span class="step-kicker">${crossClassAscPreview ? "Guide Overlay · " : ""}Step ${curStep.idx} of ${steps.length} · Points ${curStep.start}–${curStep.end}</span>
             <span class="pill ${allComplete ? "pill-green" : "pill-blue"}">${allComplete ? "Complete" : omen.escHtml(curStep.lvl)}</span>
           </div>
           <div class="step-title"><span class="dir-tag">${omen.escHtml(curStep.dir)}</span>${omen.escHtml(curStep.title)}</div>
@@ -3127,13 +3160,16 @@
           <div class="step-hint">${omen.escHtml(curStep.hint)}</div>
           ${(curStep.hasAttr && attrHintText) ? `<div class="step-attr">${omen.escHtml(attrHintText)}</div>` : ""}
           <div class="step-actions">
-            <button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button>
-            <button id="heroShowStepBtn" class="btn" type="button">Focus</button>
+            ${crossClassAscPreview
+              ? `<button id="heroShowStepBtn" class="btn btn-primary" style="flex:1;" type="button">Focus Trial ${curStep.idx}</button><button id="heroFitGuideBtn" class="btn" type="button">Fit All</button>`
+              : `<button id="heroMarkStepBtn" class="btn btn-primary" style="flex:1;" type="button" ${allComplete ? "disabled" : ""}>${allComplete ? "All Steps Complete" : `Mark Step ${curStep.idx} Done (${ptsLeftInStep} pt${ptsLeftInStep === 1 ? "" : "s"})`}</button><button id="heroShowStepBtn" class="btn" type="button">Focus</button>`}
           </div>
         `;
 
         const hs = document.getElementById("heroShowStepBtn");
         if (hs) hs.onclick = () => focusStep(curStep, true);
+        const hf = document.getElementById("heroFitGuideBtn");
+        if (hf) hf.onclick = () => fitBuildNodes(true);
         const hm = document.getElementById("heroMarkStepBtn");
         if (hm && !allComplete) hm.onclick = () => markStepDone(curStep);
         wireGuidedNextButtons(dirEl);
@@ -3210,7 +3246,7 @@
           ev.stopPropagation();
           const st = steps.find(s => s.idx === Number(btn.dataset.toggleStep));
           if (!st) return;
-          if (guideDiffNow) focusStep(st, true);
+          if (guideDiffNow || crossClassAscPreview) focusStep(st, true);
           else toggleStepAllocated(st);
         };
       });
@@ -3729,8 +3765,10 @@
         ? `<div class="pob-warn-box" style="margin-top:6px;padding:5px 8px;font-size:11px;">${omen.ico("warn")} Imported snapshot is <b>Lv ${impLvlNow}</b> (${staleLvlsBehind} lvl${staleLvlsBehind === 1 ? "" : "s"} behind your live <b>Lv ${liveLvlNow}</b> character) — re-import fresh GGG Character JSON or PoB2 export to sync recent respecs!</div>`
         : "";
 
-      // BUG-3: Non-matching imported builds (or browsing a non-guide Ascendancy) show their active Gold build summary cleanly!
+      // BUG-3: Non-matching imported builds (or browsing a non-guide Ascendancy) show their active Gold build summary cleanly,
+      // while cross-class previewing the active Guide Pack's own Ascendancy shows its Guide Overlay pill + Next Point button!
       if (!omen.isPobImportMatchingActiveGuide() || (treeState.mode === "asc" && !isViewingGemlingAscGuide())) {
+        const previewAscGuide = treeState.mode === "asc" && isCrossClassAscGuidePreview("asc");
         const activeList = getActiveTreeNodes();
         let allocatedCnt = 0;
         let freeCnt = 0;
@@ -3758,8 +3796,19 @@
           ? getEffectiveSelectedAscName()
           : (omen.pobImportState.ascendClassName || omen.pobImportState.className || "PoB2 Build");
         const ptsTxt = freeCnt > 0 ? `${allocatedCnt} (+${freeCnt} free) pts` : `${allocatedCnt} pts`;
+        const previewGuideCnt = previewAscGuide
+          ? activeList.filter(n => n && n.kind !== "ascStart" && n.build && n.build.isAsc).length
+          : 0;
+        const previewFrameCtx = previewAscGuide ? buildNodeStateFrameCtx() : null;
+        const previewNextSum = previewFrameCtx ? getGuidedNextSummary(previewFrameCtx.guided) : null;
         if (sumEl) {
-          sumEl.innerHTML = `
+          sumEl.innerHTML = previewAscGuide ? `
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="pill pill-pink pill-xs num">${previewGuideCnt} Guide Pts</span>
+              <span class="dim" style="font-size:11px;">${omen.escHtml(clsTxt)} Overlay</span>
+            </div>
+            <div style="margin-top:5px;font-size:11px;color:#ecc4d7;">Previewing <b>${omen.escHtml(clsTxt)}</b> guide path in Rose (your imported character is another class).</div>
+          ` : `
             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
               <span class="pill pill-amber pill-xs num">${allocatedCnt} Allocated${freeCnt > 0 ? ` (+${freeCnt} free)` : ""}</span>
               ${omen.pobImportState.level ? `<span class="dim" style="font-size:11px;">Lvl ${omen.pobImportState.level} ${omen.escHtml(clsTxt)}</span>` : ""}
@@ -3774,7 +3823,14 @@
             canvasPill.style.display = "none";
           } else {
             canvasPill.style.display = "block";
-            canvasPill.innerHTML = `
+            canvasPill.innerHTML = previewAscGuide ? `
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
+                <span class="pill pill-pink pill-xs">Guide Overlay</span>
+                <span style="color:var(--text);font-weight:600;">${omen.escHtml(clsTxt)} · ${previewGuideCnt} pts</span>
+                <button type="button" id="canvasDiffDismissBtn" class="btn btn-icon btn-ghost" style="width:20px;height:20px;font-size:12px;flex-shrink:0;" title="Dismiss pill">×</button>
+              </div>
+              ${previewNextSum ? `<div style="margin-top:4px;"><button type="button" class="guided-next-pill-btn" data-fly-guided-next="${omen.escHtml(previewNextSum.nextNode.key)}" title="${omen.escHtml(previewNextSum.titleText)} — Click to fly here (C)"><span class="guided-next-sonar-dot" aria-hidden="true"></span><span>${omen.escHtml(previewNextSum.titleText)}</span></button></div>` : ""}
+            ` : `
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;white-space:nowrap;">
                 <span class="pill pill-amber pill-xs">PoB2 Import</span>
                 <span style="color:var(--text);font-weight:600;">${omen.escHtml(clsTxt)} · ${ptsTxt}</span>
@@ -3784,6 +3840,7 @@
             `;
             const db = document.getElementById("canvasDiffDismissBtn");
             if (db) db.onclick = () => { canvasDiffDismissed = true; canvasPill.style.display = "none"; };
+            if (previewAscGuide) wireGuidedNextButtons(canvasPill);
           }
         }
         return;
@@ -4115,7 +4172,9 @@
       if (node.recipe && node.recipe.length) {
         meta += `<div class="tt-anoint"><b>Amulet Anoint:</b> ${omen.escHtml(node.recipe.join(" + "))}</div>`;
       }
-      const showGuideBuildMeta = omen.pobImportState ? omen.isPobImportMatchingActiveGuide() : omen.hasActiveTreeGuide();
+      const showGuideBuildMeta = omen.pobImportState
+        ? (omen.isPobImportMatchingActiveGuide() || (treeState.mode === "asc" && isCrossClassAscGuidePreview("asc")))
+        : omen.hasActiveTreeGuide();
       if (node.build && showGuideBuildMeta) {
         const ascLbl = omen.getActiveGuideAscName() || "Ascendancy";
         const isArcTree = omen.isArcMercBuild() || (!omen.isCustomGuidePackActive() && omen.isPobImportMatchingActiveGuide());
@@ -4974,6 +5033,9 @@
       normalizeAscName,
       resolveAscBucketName,
       getEffectiveSelectedAscName,
+      isCrossClassAscGuidePreview,
+      buildNodeStateFrameCtx,
+      getNodeState,
       getActiveTreeNodes,
       getCurrentActiveStep,
       focusNextPassiveNode,

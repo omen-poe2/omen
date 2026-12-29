@@ -1158,6 +1158,171 @@ describe("tree_graph.js", () => {
     assert.equal(tDiff.matched.length, 2);
   });
 
+  it("v8.8.1 cross-class Guide Pack Ascendancy preview: Duelist import + Lee Lich guide highlights all 8 Lich nodes + Next (33141) with 0/2 Trial leak & neutral non-guide Ascendancies", () => {
+    const win = { OmenModules: {} };
+    const doc = {
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const sandbox = {
+      window: win,
+      document: doc,
+      console,
+      navigator: {},
+      setTimeout,
+      clearTimeout,
+      performance: { now: () => 0 },
+      requestAnimationFrame: () => 0,
+      cancelAnimationFrame: () => {},
+    };
+    const ctx = vm.createContext(sandbox);
+    vm.runInContext(fs.readFileSync(path.join(MODULES_DIR, "tree_graph.js"), "utf8"), ctx, { filename: "tree_graph.js" });
+    vm.runInContext(fs.readFileSync(path.join(MODULES_DIR, "tab_tree.js"), "utf8"), ctx, { filename: "tab_tree.js" });
+    const w2 = win;
+
+    const lichKeys = ["33141", "33570", "36696", "28431", "39241", "58932", "62797", "23352"];
+    const atlas = {
+      ok: true,
+      fullAtlas: true,
+      classes: [
+        { name: "Duelist", ascendancies: [{ name: "Master at Arms", internalId: "Duelist1" }] },
+        {
+          name: "Witch",
+          ascendancies: [
+            { name: "Infernalist", internalId: "Witch1" },
+            { name: "Lich", internalId: "Witch3" },
+          ],
+        },
+      ],
+      nodes: [
+        { key: "S_DUEL", kind: "classStart", classesStart: ["Duelist"], name: "Duelist", x: 0, y: 0 },
+        { key: "S_WITCH", kind: "classStart", classesStart: ["Witch"], name: "Witch", x: 100, y: 0 },
+        { key: "DUEL_M1", kind: "small", name: "Duelist Main 1", x: 10, y: 0 },
+        { key: "MA_S", kind: "ascStart", asc: "Duelist1", name: "Master at Arms", x: 0, y: 0 },
+        { key: "MA_1", kind: "small", asc: "Duelist1", name: "MaA Small 1", x: 10, y: 0 },
+        { key: "MA_2", kind: "notable", asc: "Duelist1", name: "MaA Notable 1", x: 20, y: 0 },
+        { key: "INF_S", kind: "ascStart", asc: "Witch1", name: "Infernalist", x: 0, y: 0 },
+        { key: "INF_1", kind: "notable", asc: "Witch1", name: "Loyal Hellhound", x: 10, y: 0 },
+        { key: "LICH_S", kind: "ascStart", asc: "Witch3", name: "Lich", x: 0, y: 0 },
+        { key: "33141", kind: "small", asc: "Witch3", name: "Max Life 1", x: 10, y: 0, build: { isAsc: true, order: 1, weaponSet: 0 } },
+        { key: "33570", kind: "notable", asc: "Witch3", name: "Soulless Form", x: 20, y: 0, build: { isAsc: true, order: 2, weaponSet: 0 } },
+        { key: "36696", kind: "small", asc: "Witch3", name: "Max Life 2", x: 30, y: 0, build: { isAsc: true, order: 3, weaponSet: 0 } },
+        { key: "28431", kind: "notable", asc: "Witch3", name: "Eternal Life", x: 40, y: 0, build: { isAsc: true, order: 4, weaponSet: 0 } },
+        { key: "39241", kind: "small", asc: "Witch3", name: "Max ES 1", x: 10, y: 20, build: { isAsc: true, order: 5, weaponSet: 0 } },
+        { key: "58932", kind: "notable", asc: "Witch3", name: "Eldritch Empowerment", x: 20, y: 20, build: { isAsc: true, order: 6, weaponSet: 0 } },
+        { key: "62797", kind: "small", asc: "Witch3", name: "Curse AoE 1", x: 10, y: -20, build: { isAsc: true, order: 7, weaponSet: 0 } },
+        { key: "23352", kind: "notable", asc: "Witch3", name: "Rupture the Soul", x: 20, y: -20, build: { isAsc: true, order: 8, weaponSet: 0 } },
+        { key: "17788", kind: "notable", asc: "Witch3", name: "Crystalline Phylactery", x: -10, y: 0 },
+      ],
+      edges: [
+        { a: "S_DUEL", b: "DUEL_M1" },
+        { a: "MA_S", b: "MA_1" },
+        { a: "MA_1", b: "MA_2" },
+        { a: "INF_S", b: "INF_1" },
+        { a: "LICH_S", b: "33141" },
+        { a: "33141", b: "33570" },
+        { a: "33570", b: "36696" },
+        { a: "36696", b: "28431" },
+        { a: "LICH_S", b: "39241" },
+        { a: "39241", b: "58932" },
+        { a: "LICH_S", b: "62797" },
+        { a: "62797", b: "23352" },
+        { a: "LICH_S", b: "17788" },
+      ],
+    };
+
+    const mockOmen = {
+      liveTreeData: null,
+      liveServerState: { character: { class: "Duelist" } },
+      state: { ascAllocatedCount: 4, activeTab: "tree", onboardingClass: "" },
+      pobSheet: { className: "Duelist", ascendancyName: "Master at Arms" },
+      pobImportState: {
+        className: "Duelist",
+        ascendClassName: "Master at Arms",
+        nodes: new Set(["S_DUEL", "DUEL_M1", "MA_S", "MA_1", "MA_2"]),
+        passiveWeaponSets: {},
+        attributeOverrides: {},
+        variantOverrides: {},
+      },
+      targetBuildState: null,
+      activeGuidePack: {
+        id: "oops_lich_ed_contagion_1_0",
+        name: "Oops Lich ED/Contagion",
+        class: { baseClass: "Witch", ascendancy: "Lich" },
+      },
+      activeGuideTargetBundle: null,
+      guideSelectedSpecIndex: null,
+      ASC_TREE_STEPS: [
+        { idx: 1, title: "Trial 1", start: 1, end: 2 },
+        { idx: 2, title: "Trial 2", start: 3, end: 4 },
+        { idx: 3, title: "Trial 3", start: 5, end: 6 },
+        { idx: 4, title: "Trial 4", start: 7, end: 8 },
+      ],
+      MAIN_TREE_STEPS: [],
+      hasLoadedCharacter: () => true,
+      hasCustomTargetBuild: () => false,
+      isPobImportMatchingActiveGuide: () => false,
+      hasActiveTreeGuide: () => true,
+      isCustomGuidePackActive: () => true,
+      isArcMercBuild: () => false,
+      getActiveGuideAscName: () => "Lich",
+      getActiveGuideStartKey: (m) => (m === "asc" ? "LICH_S" : "S_WITCH"),
+      getActiveTargetIntel: () => ({ passiveWeaponSets: {}, attributeOverrides: {}, variantOverrides: {}, targetJewels: {} }),
+      getAllocatedOrderSet: () => new Set(),
+      getFreeformNodeSet: () => new Set(),
+      getMainTargetCount: () => 0,
+      findSpecByIndex: () => null,
+      escHtml: (s) => String(s || ""),
+    };
+
+    const treeTab = w2.OmenModules.createTreeTab(mockOmen);
+    treeTab.applyTreeAtlasData(atlas);
+    treeTab.treeState.mode = "asc";
+    treeTab.treeState.selectedAscName = "Lich";
+
+    // 1. Cross-class Ascendancy preview is active on Lich
+    assert.equal(treeTab.isCrossClassAscGuidePreview("asc"), true);
+    const fctx = treeTab.buildNodeStateFrameCtx();
+    assert.equal(fctx.showAscGuidePreview, true);
+    assert.equal(fctx.showGuide, true);
+    assert.equal(fctx.ascDone, 0, "must NOT leak Duelist state.ascAllocatedCount=4 into Lich preview");
+    assert.equal(fctx.guidedNextKey, "33141");
+
+    // 2. All 8 Lich Trial nodes highlight cleanly: 33141 -> next, other 7 -> planned, non-guide -> bg, 0 refunds
+    assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey["33141"], fctx), "next");
+    for (const k of lichKeys.slice(1)) {
+      assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey[k], fctx), "planned", `Lich guide node ${k} must be planned`);
+    }
+    assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey["17788"], fctx), "bg", "non-guide Lich node must stay bg");
+    for (const n of treeTab.treeState.ascNodesByName["Lich"]) {
+      assert.notEqual(treeTab.getNodeState(n, fctx), "refund", `Lich preview node ${n.key} must never be refund`);
+    }
+
+    // 3. Step completion reports 0/2 (incomplete), NOT 2/2 from Duelist's 4 Asc points
+    const t1Comp = treeTab.getStepCompletion({ idx: 1, start: 1, end: 2 }, "asc");
+    assert.deepEqual({ ...t1Comp }, { done: 0, total: 2, complete: false });
+
+    // 4. Non-guide Ascendancy (Infernalist) stays strictly neutral bg
+    treeTab.treeState.selectedAscName = "Infernalist";
+    assert.equal(treeTab.isCrossClassAscGuidePreview("asc"), false);
+    const infCtx = treeTab.buildNodeStateFrameCtx();
+    assert.equal(infCtx.showAscGuidePreview, false);
+    assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey["INF_1"], infCtx), "bg");
+
+    // 5. Imported character's own Ascendancy (Master at Arms) renders allocated gold, 0 refunds
+    treeTab.treeState.selectedAscName = "Master at Arms";
+    assert.equal(treeTab.isCrossClassAscGuidePreview("asc"), false);
+    const maaCtx = treeTab.buildNodeStateFrameCtx();
+    assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey["MA_1"], maaCtx), "allocated");
+    assert.equal(treeTab.getNodeState(treeTab.treeState.nodeByKey["MA_2"], maaCtx), "allocated");
+
+    // 6. Verify app.js explicitly focuses selected guide Ascendancy on manual guide import/select while preserving PoB import reset
+    const appSrc = fs.readFileSync(path.join(REPO_ROOT, "ui", "assets", "app.js"), "utf8");
+    const focusMatches = appSrc.match(/treeState\.selectedAscName\s*=\s*treeTabMod\.normalizeAscName\(res\.guide\.class\.ascendancy\)/g) || [];
+    assert.equal(focusMatches.length, 2, "app.js must auto-focus selected guide Ascendancy in both importGuidePackJson and gpSel.onchange");
+  });
+
   it("v8.7.0 Oracle unlockAsc (Unseen Path) nodes are skipped by BFS for non-Oracle classes and allowed for Oracle", () => {
     const idx = tg.buildTreeAtlasIndex({
       classes: [
