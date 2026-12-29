@@ -3,10 +3,10 @@
   "id": "oops_lich_ed_contagion_1_0",
   "name": "Essence Drain & Contagion Lich (PoE 2 1.0.1)",
   "author": "Antigravity PoB2 Math Lab (1.0 Verified)",
-  "guideVersion": "1.1.0",
+  "guideVersion": "1.2.0",
   "gameVersion": "1.0.1",
   "sourceUrl": "",
-  "description": "**PURE LICH ESSENCE DRAIN + CONTAGION + DARK EFFIGY (Lv 1 -> Pinnacle Endgame)**\n100% PoB2 1.0.1 LuaJIT-verified Chaos DoT Lich (ZERO dead notables, ZERO pruned nodes!) with ZERO minion clutter, 10,746 Energy Shield (31,175 EHP), Eternal Life immortality, infinite +180 to +234 Mana/sec sustain, and 590k-678k+ realistic Pinnacle Boss DPS.\n**CORE ENGINE**\n* Clear (2-Button Chain Wipe): Cast Contagion -> Essence Drain; when the first mob dies, Contagion spreads BOTH debuffs and curses across entire screens while Rupture the Soul triggers 25% Max HP Chaos explosions (even off party kills!).\n* Bosses (590k-678k+ DPS while moving): Drop Despair (w/ Decaying Hex = 3rd Chaos DoT!) -> Contagion -> Essence Drain (223k DoT, 5.28s duration!) -> Dark Effigy totem (fires 3x Chaos volleys = 352k-440k DPS + auto-Withers!).\n* Full Chaos Tree: Includes Spiral into Insanity (+81% Chaos wheel + 20% ES), Lingering Horror (+29% Chaos + 15% Duration), Void, Potent Incantation (zero Cast Speed penalty in 1.0.1!), Dark Entries (+1 All Chaos Skills!), Wither Away, and Pure Chaos + Sapphire Jewel Socket (ZERO ES-recharge traps — Event Horizon removed!).\n* Strictly Legal 1.0 Gear: Wand (+4 Chaos + 52% MORE Spell Damage) + Focus (+1 All Spell + 20% MORE Spell Damage + 350 ES) — or 2H Chaos Staff (+6 Chaos + 92% MORE Spell) for max raw DPS.\n* Co-Op Superpower: Take Rupture the Soul for screen explosions off Kyle/Woodsee kills, OR Necromantic Conduit (Unholy Might) for +30% Extra Chaos Damage for the entire 3-man squad (or Incessant Cacophony for +1 Curse so Despair never clashes with Woodsee's curses!).",
+  "description": "**PURE LICH ESSENCE DRAIN + CONTAGION + DARK EFFIGY (Lv 1 -> Lv 100 Pinnacle Endgame — Full 123/123 Tree)**\n100% PoB2 1.0.1 LuaJIT-verified Chaos DoT Lich (ZERO dead notables, ZERO pruned nodes!) with ZERO minion clutter, 11,629+ Energy Shield before Jewels #2/#3 (13k+ ES / 33.8k-38k+ EHP with 3 Sapphire Jewels), Eternal Life immortality, infinite +270 Mana/sec sustain, and +22.6% higher Lv 100 Endgame DPS over the Lv 80 core.\n**CORE ENGINE**\n* Clear (2-Button Chain Wipe): Cast Contagion -> Essence Drain; when the first mob dies, Contagion spreads BOTH debuffs and curses across entire screens while Rupture the Soul triggers 25% Max HP Chaos explosions (even off party kills!).\n* Bosses (100% uptime while moving): Drop Despair (w/ Decaying Hex = 3rd Chaos DoT!) -> Contagion -> Essence Drain -> Dark Effigy totem (fires 3x Chaos volleys + auto-Withers!).\n* Full 123-Pt Lv 100 Tree: Core 100 pts hit Spiral into Insanity, Lingering Horror, Void, Potent Incantation (zero Cast Speed penalty in 1.0.1!), Dark Entries (+1 All Chaos Skills!), Wither Away, Pure Chaos + Jewel #1, Illuminated Crown, Dreamcatcher, Master of Hexes, Enhanced Barrier & Patient Barrier; Lv 80-100 (+23 pts) scales into Insightfulness (+846 ES), Mental Alacrity (+11% Cast Speed), Ruin + Sapphire Jewel #2, Turn the Clock Forward (+36% Spell Dmg), Lingering Whispers + Sapphire Jewel #3, and Rapid Recharge (+18% faster ES recharge start) (ZERO Event Horizon!).\n* Strictly Legal 1.0 Gear: Wand (+4 Chaos + 52% MORE Spell Damage) + Focus (+1 All Spell + 20% MORE Spell Damage + 350 ES) — or 2H Chaos Staff (+6 Chaos + 92% MORE Spell) for max raw DPS.\n* Co-Op Superpower: Take Rupture the Soul for screen explosions off Kyle/Woodsee kills, OR Necromantic Conduit (Unholy Might) for +30% Extra Chaos Damage for the entire 3-man squad (or Incessant Cacophony for +1 Curse so Despair never clashes with Woodsee's curses!).",
   "class": {
     "baseClass": "Witch",
     "ascendancy": "Lich",
@@ -19,7 +19,7 @@
       "Energy Shield"
     ]
   },
-  "pobShareCode": "eNrtW21v4zYS_m7A_4EQ0E9hL-KbXhZJC2-SzQa32-bivS5wXwpGGjvE0lSOopP1_foDJdmWbcnOotu6RfdLIJEPZzjPDGcomjn78fNMoyewpSrMeUD-EQYITFbkykzPg39_ePN9Evz4w3Bwdivdw8-T13OlfRf9YThA6Kx6RRqeQJ8HiQiQk3YK7peluPBXEqBMy7L8Sc7gPPioXPYQIFlmYPKLdfs75ZtnUplxkX0Cd22L-eN5QAL0pOD5fZHDeXAxencxDiq9CJ19UDPQUJaX0snTejKn1Wzq5wups7JpvyjMRE2RzJx6gvplDM5LXwpbNSKVt9oROrsxj3OHTDVJMDBb3JSvi7IMUOlsxdCtMkZmGoLT7kFZYXLlVGGu_OiPyj2AhTxA90WhQZrzwNl57-DZXDv1qBXY5cCxk9mni2JuXIDMfHYP9jwg4UHlb-Zav5dGvlDvxrgrA3a6GD8o0PmXjh_LzKqJyiBvS7mDDIzTixdKs1Cq0kmTwS0Yqd1ibfr3Ym372enKjU081O_1ywcL0ITA-BGytvf9O3IWYBW25NewCdubKh6aZ-PAGqmbtlYQ-xa2bJEmW7ShVcyzAJkih_I8EJzzGPOYpZgkCReYxEJgTtJIYEFIwjHnSUwwCxmPME2jVGDOYhZhSgXHNBUhxSxiIcWER1GE04hTzGMhBBYsSmPMQk5wIhIsEpbEWFAuOOZRFHJMCUuwIDFmachiTEgU-7Ek9i1pEmOSpIRhQjlJsYjCiGGehCzEEeUswowSgUUckxAnEYkwjxKSYsIFZ5inglBMRJIITCiLYj9JkWCSEkIx4ynFiYhSzKOQccxJSFNMhRAxFox4u8IwxSJlEcURjeIY80j4edM0TTFPqcAkjeMURyxJCY5YGHPMQ5FiErKEYp54iiLCQ4YJ5zzCIgkpxTSKI4qZYEmIueexMjrFMaccsyhNOaYxTwkmCWVYiChKME0pDzEJk4RgFnERYkISlmAWUoFZEjOKOaVpiEXlEhanKcE8ZFxgXtkvuKAEEyZYjHnKvX-9HViECYk8PuY4opSFmDJPJmOEE8yYiEPMoiiNME04I5illBMskpR5UuI0xpQxQTGPKKkm61nhTHAsWBoLzJifjxAk5J536iMqiXCUhCFmlHvfC8JTzOPQR4vgNGzlup-fwFqVQ7lqQuhs5JxV93MHy16Uw-ef6lDeCbpWVAVIGdfg9sZKT1BQTiIf-DTBjEfsQJDsi4Pa323Ptv249leV01eW-SVRRXo7K51uU3R26pNHk258iqkfx5-U1uUy3fiXrYKzbNupN1UHAiPvNeRNWkTKZHqew02Vji9vx8t2Xy9Hax1VVtpqq-pg1VGCI8uBJTjaPLd9fQ2zbdX167Uu7qUmXY1LOSjzRanSNIWZz3vvwcncV-cbB7Py9Nr_qeZ0DbOrsgSTwaWVygTL_QMNgyrj1_m5gaAG89-51MotalTpxXgdbTm3Wi7ABuhJWiWN2-5uW-qJdtKNwd2YHD6jqZXGQX41mUDmuqUqDzwPaCsc2nIqnn-bsDNP0XHccVGYUuV-f3EhS6fMdDx_fCysW7mGtD2zRqMG3nJP2zuNlB3pHZ7qncHpcRgZP6uJG00mWmXVPqaezYfnopuSCo7WeHRzs5-TLfk1I5X4Fin9kzgSK_8Bo9zDITJq1EEKali35TuKjmTwJVhpprB3OTSY_cY2oI7I31JxJEMvHmRRvpelA7vYv_g9EDXIA-u-JbNryXeobNfaampfqzLSvspI_2SV8VLaT1eTiZoueuqiB6AlorsqrmV0xdtawenRqo3__rPSQT6yIA8VmxUYefTBWrMhu7vUdKr_llP_MPc7W2gN-SWUzs7bta03BpoRqDXkYCDsaumOhv7ZHImhUZ5DXqXHSzmTB8pPnZBHzs0NzMCfC-2jZVt0ByN92o9ERn3ypcz0QzHPHvZSsYKiCrufiU25HTx0K_7dKtRf5tvNrxg5rRZgZ4Fq9XeXpxWgZznWg48Ubu_l1KiJ2igNvVl5Ba4q08HsvCG7O0n3qT_ittCp7I0F-N_hNORUhmro4Y3hSmrPznBH67cPwT_Rh-CtLXRhppBfzq18CS-rAWg5op-ZPuHd3Oybym9P1kbpv3KuvoTyUSrb9ymx7O35jKi7O79Z64HHykpzW0J9vrY3J70FNX1wYPxBlR9yICutpXblpF2dRzuTyORCmelb-HzgXKLGobfw-dDhxEpip7N39B3T77n_bdjk-4tRBUQ18gVeb2T2uX1L5d8-q6x2xrcWqsPtnvyy3o-vgd2pZkfivv34Stjf3hEXhXmSGvzPzr1O2ML0bsnXoO5teUvI0Q4OCp0Xz-YOsuJpfWjYu-dY4tFywMHN2LaG7h3Hnnl82469bDv2x8aNlla5w-FSww4HSY3riY0dXX_7JPVaK_PpDkqwT9L1HxtUsB7mt0V0ZKgdLd-S1OEktRmRzdv6_lR9jaF-qUxtbjT45-ZCA3oG-ViY9fWGCri81nBXLYZX6G50dzUc_FKo_N5Kkz0MB8v7bOijNPlwUA165-l5hZJwOKhvAZav0Hg4uJsbeIWuLUgHFt3YwiDfNBzczB61ypSHhcPBCUeuqGWgYoKk1qg-Gh0_gtaotmU4EPQ7NCssNM31EedwQKPv_MqzIMvmZ20PgHw4OCE09JJn8rOazWfIX6MbDs4q32_YS7ftHd0vylJq9FHafDi41fMZ5OhNkc3L4eBftYNfIRruWr9lWJy09dcX6VB9k244SGl74ludJ2SHk002aNjNBu1lg4nvvMyLQufobnUxr5MQtk3IuJhrdGGLZzMc_FPOZCkN-qCklV-RjyTZx0ci2kPfqQnsMemEhXVHFUYHjOU7xj7YYp572qsPqOHgF6UB3RX38GXWiir6xo_KKuc9Gol90SD2RsNmJG-a_0ZZ2DK_7njnP6KN38UfoEBsU3Cti2KGrq16LIeDsbJgykxqQNe6eIIvXAR7zU7CfWanX2Z1-OIAj3Z9LvPiGY0dVBbDpweYSTSWJpf6y-xlGxa9L56q33ZWq_B3YqPb1SdUvHwdxLuLXkuLRrO5Brf9tocD4uNVbIQ-31wJ7EBuOyFhl6l7qTuhtfe9tCtdcS51y-RyOBhpXWTSQYlGNpMGkL_ra0rlFp18JDtVYQbuYVE6dKfMdOf1ECOsxxNkT_3qpIGQjqr2VVZF-le0uDfyfaf3sNZqCn0mk3Db5rcgnxboNWi3-XzAWlaHuLNgpu7BT5p_leT1giVcX7uvd3bN_g055TT4E8CJnGu3u9lbfsfoYnlX_2OFQCRAytWbZdLeb-4i6RpJe5BvQc_ArXGsB_e6yBdoZGfF3K7BvAdc16A1TvQKLVwLFvXA6oy2xsU9OB_zbXaSfbgWN2nf9EC3tJL2f0M0vmz28tX-3Qft6fY_8vwfkAmdCg==",
+  "pobShareCode": "eNrtW21v4zYS_m7A_4Ew0E9hL-KrpEXSwptks8Httrl4rwvcl4KRxg6xNJWj6GR9v_5AyS-yLdlZdFu36H4JJPLhDOeZ4QxFM2c_fp4a9ASu1IU9H5B_RAMENitybSfng39_ePN9Mvjxh37v7Fb5h5_Hr2fahC76Q7-H0Fn1igw8gTkfkCgaIK_cBPwvS3nRr2SAMqPK8ic1hfPBR-2zhwFSZQY2v1i3v9Oheaq0HRXZJ_DXrpg9ng_IAD1peH5f5HA-uBi-uxgNKsUInX3QUzBQlpfKq9N6NqfVdOrnC2WyctF-UdixniCVef0E9csIfJC-FLZqRDpvtCN0dmMfZx7ZapJgYTq_KV8XZTlApXcVRbfaWpUZGJy2D8oKm2uvC3sVRn_U_gEc5AN0XxQGlD0feDfrHDydGa8fjQa3HDjyKvt0UcysHyA7m96DC8QfVP5mZsx7ZdUL9W6Mu7LgJvPRgwaTf-n4kcqcHusM8qaUO8jAejN_oTQHpS69shncglXGz9emfy_Wtp-drty4iIf6vX754AAWITB6hKzp_fCOvANYhS35NVqE7U0VD4tn68FZZRZtjSAOLWzZomw2b0KrmGcDZIscyvOB4JzHmMcsxSRJuMAkFgJzkkqBBSEJx5wnMcEsYlximspUYM5iJjGlgmOaiohiJllEMeFSSpxKTjGPhRBYMJnGmEWc4EQkWCQsibGgXHDMpYw4poQlWJAYszRiMSZExmEsiUNLmsSYJClhmFBOUixkJBnmScQiLClnEjNKBBZxTCKcSCIxlwlJMeGCM8xTQSgmIkkEJpTJOExSJJikhFDMeEpxImSKuYwYx5xENMVUCBFjwUiwK4pSLFImKZZUxjHmUoR50zRNMU-pwCSN4xRLlqQESxbFHPNIpJhELKGYJ4EiSXjEMOGcSyySiFJMZSwpZoIlEeaBx8roFMeccsxkmnJMY54STBLKsBBSJpimlEeYRElCMJNcRJiQhCWYRVRglsSMYk5pGmFRuYTFaUowjxgXmFf2Cy4owYQJFmOe8uDfYAcWUUJkwMccS0pZhCkLZDJGOMGMiTjCTMpUYppwRjBLKSdYJCkLpMRpjCljgmIuKakmG1jhTHAsWBoLzFiYjxAk4oF3GiIqkVgmUYQZ5cH3gvAU8zgK0SI4jTAnLKZYxkQEZjClRAQ3siBCcikxiUkUQiVOkkqZwAlPGKaJ4BwzKgjmgpEUU0mYqCYYbGApZjS4lMmEVKJq-yXHPOYJJnEas8ojtJFuf34C53QO5aoJobOh907fzzwse1EOn3-qV9NO3DcCe4C09Qvc3nDtiEvKiQxrjyaYcckOxOm-UKxDrhlczVBqhEygs6otK_PC0qxWXDM7nm7zdHYaktgi7YVUVz-OPmljymXaCy9bhW_ZtlP3qg4EVt0byBfpGWmbmVkON1VZuLwdLdtD3R6udVTZcautqsdVRwmeLAeW4Oniuenwa5huq65fr01xrwxpa1zKQVkojpWmCUxD_n0PXuVhl3DjYVqeXoc_1ZyuYXpVlmAzuHRK28FyI0OjQVV56jqxgKAF5r8zZbSf16gyiAk6mnJujZqDG6An5bSyfru7aWkg2is_An9jc_iMJk5ZD_nVeAyZb5eqA_B8QBvh0JRT8fzbhJ0Fio7jjovCljoP-5wLVXptJ6PZ42Ph_Mo1pOmZNRot4A33NL2zkLIjvcVTnTM4PQ4jo2c99sPx2Ois2k_Vs_nwXLRTUsHRGo9ubvZzsiW_ZqQS3yClexJHYuU_YLV_OERGjTpIQQ1rt3xH0ZEMvgSn7AT2LocFZr-xC1BL5G-pOJKhFw-qKN-r0oOb71_8AYgWyAPrviGzbcm3qGzW2mpqX6sy0q7KSP9klfFSuU9X47GezDvqYgCgJaK9Kq5ltMXbWsHp0apN-A51ykM-dKAOFZsVGAX0wVqzIbu91LSq_5ZT_zD3e1cYA_kllN7NmrWtMwYWI1BjyMFA2NXSHg3dszkSQ8M8h7xKj5dqqg6UnzohD72fWZhCOJ_aR8u26BZGurQfiYz6BE7byYdilj3spWIFRRV2PxObclt4aFf8u1Wov8y3W1gxalItwNYC1ehvL08rQMdyrAcfKdzeq4nVY71RGjqz8gpcVaaD2XlDdnuS7lJ_xG2h19kbB_C_w2nI6wzV0MMbw5XUjp3hjtZvH4J_og_BW1eYwk4gv5w59RJeVgPQckQ3M13C27nZN5XfnqytNn_lXH0J5aPSrutTYtnb8RlRd7d-s9YDj5WVZq6E-nxtb056C3ry4MGGg6ow5EBWWktty0m7Oo92JpGpubaTt_D5wLlEjUNv4fOhw4mVxFZn7-g7pt_z8Bu1zfcXowqIauQLvL6Q2eX2LZV_-6yy2hnfOqgOtzvyy3o_vga2p5odifv24ythf3tHXBT2SRkIP393OmEL07klX4Pat-UNIUc7OChMXjzbO8iKp_WhYeeeY4lHywEHN2PbGtp3HHvm8W079rLt2B8bN0Y57Q-HSw07HCQ1riM2dnT97ZPUa6PtpzsowT0p331sUME6mN8W0ZKhdrR8S1KHk9RmRC7e1ve46msM9Utl6uJGQ3heXGhAz6AeC7u-3lABl9ca7qrF8ArdDe-u-r1fCp3fO2Wzh35vea8OfVQ27_eqQe8CPa9QEvV79W3E8hUa9Xt3Mwuv0LUD5cGhG1dYFJr6vZvpo9GZDrCo3zvhyBe1DFSMkTIG1Uejo0cwBtW29HuCfoemhYNFc33E2e9R-V1YeQ5UufhZOwAg7_dOCI2C5Kn6rKezKQrX-fq9s8r3G_bSbXuH9_OyVAZ9VC7v927NbAo5elNks7Lf-1ft4FeIRrvWbxkWJ0399YU-VN_o6_dS2pz4VucJ2eFkkw0atbNBO9lg4rsg86IwObpbXRBsJYRtEzIqZgZduOLZ9nv_VFNVKos-aOXUV-QjSfbxkYjm0Hd6DHtMOmFR3VGF0QFj-Y6xD66Y5YH26gOq3_tFG0B3xT18mbWiir7Ro3baB49KsS8axN5o2IzkTfPfaAdb5tcd78JHtA27-AMUiG0Krk1RTNG1049lvzfSDmyZKQPo2hRP8IWLYK_ZSbTP7PTLrI5eHOBy1-cqL57RyENlMXx6gKlCI2VzZb7MXrZh0fviqfptZ7UKfyc22l19QsXL10G8u-iNcmg4nRnw2297OCAhXsVG6PPNlcAO5LYTErWZupe6E1p7P0i7MhXnyjRMLvu9oTFFpjyUaOgyZQGFO8e21H7eykeyUxWm4B_mpUd32k52Xg8xwjo8QfbUr1YaCGmpal9lVaR_RYs7Iz90Bg8boyfQZTKJtm1-C-ppjl6D8ZvPB6xldYh7B3biH8Kk-VdJXi9YwvX1_3pnt9i_Ia-9gXACOFYz43c3e8vvGFMs_2fgY4VAZIC0rzfLpLnf3EXSNZJ2IN-CmYJf41gH7nWRz9HQTYuZW4N5B7iuQWuc6BRa-AZMdsDqjLbGxR24EPNNdpJ9uAY3adf0wDS0kuZ_ZSx8udjLV_v3ELSn2_9R9H_G07gW",
   "tree": {
     "bisAnoint": {
       "name": "Arcane Intensity",
@@ -220,7 +220,7 @@
         "end": 97,
         "dir": "→ Hybrid Life-to-ES",
         "title": "Enhanced Barrier",
-        "levelRange": "Lv 79-82",
+        "levelRange": "Lv 74-77",
         "hasAttr": true,
         "benefit": "+25% Max ES & 5% Max Life converted to ES",
         "hint": "Pairs with High Life gear (which also fuels Soulless Form Mana Regen!)."
@@ -231,10 +231,76 @@
         "end": 100,
         "dir": "→ Pinnacle ES Capstone",
         "title": "Patient Barrier",
-        "levelRange": "Lv 82-85",
+        "levelRange": "Lv 77-79",
         "hasAttr": false,
         "benefit": "+50% Maximum Energy Shield (3 pts! Hits 10,742+ ES / 31,107+ EHP before Sapphire Jewel!)",
-        "hint": "Completes the 100-pt ZERO-dead-node Pinnacle tree (remaining travel nodes on Intelligence!)."
+        "hint": "Completes the 100-pt Red-Map core (10,783 ES!) — continue into Steps 19-24 from Lv 80 to Lv 100 for +22.6% DPS, 3 Jewel Sockets & 11.6k+ base ES!"
+      },
+      {
+        "idx": 19,
+        "start": 101,
+        "end": 103,
+        "dir": "↑ Lv 80+ ES & Int",
+        "title": "Insightfulness",
+        "levelRange": "Lv 80-83",
+        "hasAttr": false,
+        "benefit": "+38% Maximum Energy Shield, +24% Mana Regen & +6% Intelligence (+846 ES / +7.0% EHP in 3 pts!)",
+        "hint": "Immediate Lv 80-83 tankiness spike — pushes base ES past 11,600+ and Mana Regen past 240/s."
+      },
+      {
+        "idx": 20,
+        "start": 104,
+        "end": 106,
+        "dir": "↗ Lv 83+ Cast Speed",
+        "title": "Mental Alacrity",
+        "levelRange": "Lv 83-86",
+        "hasAttr": false,
+        "benefit": "+11% Cast Speed, +15% Mana Regen & +10 Intelligence (+5.4% FullDPS in 3 pts!)",
+        "hint": "Boosts Dark Effigy fire rate and makes Contagion -> Essence Drain feel instant in juiced T15s."
+      },
+      {
+        "idx": 21,
+        "start": 107,
+        "end": 111,
+        "dir": "↑ AoE Power & Jewel #2",
+        "title": "Ruin + Sapphire Jewel #2",
+        "levelRange": "Lv 86-90",
+        "hasAttr": false,
+        "benefit": "+65% Spell Area Damage (+6.7% FullDPS on Dark Effigy, Contagion & Rupture!) + 2nd Sapphire Jewel Socket",
+        "hint": "Slot a 2nd Sapphire Jewel (% Max ES, % Spell/Chaos Damage, Cast Speed or Faster Start of ES Recharge!)."
+      },
+      {
+        "idx": 22,
+        "start": 112,
+        "end": 115,
+        "dir": "↖ Spell & Proj Speed",
+        "title": "Turn the Clock Forward",
+        "levelRange": "Lv 91-94",
+        "hasAttr": true,
+        "benefit": "+36% Spell Damage & +23% Spell Projectile Speed (+5.7% to BOTH Essence Drain DoT & Dark Effigy!)",
+        "hint": "Set travel node 3251 to +5 Intelligence. Scales every Chaos DoT + speeds up Essence Drain projectile travel."
+      },
+      {
+        "idx": 23,
+        "start": 116,
+        "end": 120,
+        "dir": "↖ Curse Shred & Jewel #3",
+        "title": "Lingering Whispers + Sapphire Jewel #3",
+        "levelRange": "Lv 94-97",
+        "hasAttr": false,
+        "benefit": "+100% Curse Duration, +10% Despair Curse Magnitude (+1.3% ALL Chaos DPS) + 3rd Sapphire Jewel Socket",
+        "hint": "Makes Despair practically permanent on Pinnacle bosses and unlocks your 3rd Sapphire Jewel slot!"
+      },
+      {
+        "idx": 24,
+        "start": 121,
+        "end": 123,
+        "dir": "↗ Lv 100 Capstone",
+        "title": "Rapid Recharge + Spell Cast Speed",
+        "levelRange": "Lv 98-100",
+        "hasAttr": false,
+        "benefit": "+18% Faster Start of ES Recharge, +12% ES Recharge Rate, +6% Spell Dmg & +2% Cast Speed (+2.0% FullDPS)",
+        "hint": "Completes the full 123/123 Lv 100 Pinnacle Lich tree (11,629+ base ES / 13,000+ ES with 3 Sapphire Jewels & +22.6% DPS over Lv 80)!"
       }
     ],
     "ascSteps": [
@@ -1085,6 +1151,190 @@
         "note": "Patient Barrier: +50% Maximum Energy Shield (3 pts! Hits 10,746 ES / 31,175 EHP!)"
       },
       {
+        "id": "lich_n41372",
+        "nodeId": 41372,
+        "weaponSet": 0,
+        "minLevel": 80,
+        "maxLevel": 100,
+        "note": "Path node toward Insightfulness (+10% Max ES, +6% Mana Regen)"
+      },
+      {
+        "id": "lich_n6715",
+        "nodeId": 6715,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Path node toward Insightfulness (+10% Max ES, +6% Mana Regen)"
+      },
+      {
+        "id": "lich_n116",
+        "nodeId": 116,
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": "Insightfulness: +18% Max ES, +12% Mana Regen & +6% Intelligence (+846 ES / +7.0% EHP!)"
+      },
+      {
+        "id": "lich_n22152",
+        "nodeId": 22152,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Path node toward Mental Alacrity (+3% Cast Speed)"
+      },
+      {
+        "id": "lich_n15304",
+        "nodeId": 15304,
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": "Path node toward Mental Alacrity (+3% Cast Speed)"
+      },
+      {
+        "id": "lich_n16466",
+        "nodeId": 16466,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Mental Alacrity: +5% Cast Speed, +15% Mana Regen & +10 Intelligence (+5.4% FullDPS!)"
+      },
+      {
+        "id": "lich_n17107",
+        "nodeId": 17107,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Ruin (+10% Spell Area Damage)"
+      },
+      {
+        "id": "lich_n11788",
+        "nodeId": 11788,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Path node toward Ruin (+10% Spell Area Damage)"
+      },
+      {
+        "id": "lich_n14355",
+        "nodeId": 14355,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Path node toward Ruin (+10% Spell Area Damage)"
+      },
+      {
+        "id": "lich_n8483",
+        "nodeId": 8483,
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": "Ruin: +35% Spell Area Damage (+65% total wheel — scales Dark Effigy, Contagion & Rupture explosions!)"
+      },
+      {
+        "id": "lich_n28544",
+        "nodeId": 28544,
+        "weaponSet": 0,
+        "minLevel": 90,
+        "maxLevel": 100,
+        "note": "Jewel Socket #2: Slot a Sapphire Jewel (% Max ES, % Spell/Chaos Dmg, Cast Speed or Faster Start of ES Recharge!)"
+      },
+      {
+        "id": "lich_n3251",
+        "nodeId": 3251,
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": "Attribute travel node toward Turn the Clock Forward (pick +5 Intelligence)"
+      },
+      {
+        "id": "lich_n45319",
+        "nodeId": 45319,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Path node toward Turn the Clock Forward (+8% Spell Damage)"
+      },
+      {
+        "id": "lich_n26135",
+        "nodeId": 26135,
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": "Path node toward Turn the Clock Forward (+8% Spell Damage, +8% Spell Projectile Speed)"
+      },
+      {
+        "id": "lich_n2335",
+        "nodeId": 2335,
+        "weaponSet": 0,
+        "minLevel": 94,
+        "maxLevel": 100,
+        "note": "Turn the Clock Forward: +20% Spell Damage & +15% Spell Projectile Speed (+5.7% to BOTH ED DoT & Dark Effigy!)"
+      },
+      {
+        "id": "lich_n36639",
+        "nodeId": 36639,
+        "weaponSet": 0,
+        "minLevel": 94,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Whispers (+20% Curse Duration)"
+      },
+      {
+        "id": "lich_n32009",
+        "nodeId": 32009,
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Whispers (+20% Curse Duration)"
+      },
+      {
+        "id": "lich_n36814",
+        "nodeId": 36814,
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": "Path node toward Lingering Whispers (+20% Curse Duration)"
+      },
+      {
+        "id": "lich_n16499",
+        "nodeId": 16499,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Lingering Whispers: +40% Curse Duration & +10% Curse Magnitudes (deeper Despair Chaos Res shred!)"
+      },
+      {
+        "id": "lich_n50864",
+        "nodeId": 50864,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Jewel Socket #3: Slot a 3rd Sapphire Jewel (% Max ES, % Spell/Chaos Dmg, Cast Speed or ES Recharge!)"
+      },
+      {
+        "id": "lich_n4748",
+        "nodeId": 4748,
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": "Path node toward Rapid Recharge (+6% faster start of Energy Shield Recharge)"
+      },
+      {
+        "id": "lich_n17973",
+        "nodeId": 17973,
+        "weaponSet": 0,
+        "minLevel": 99,
+        "maxLevel": 100,
+        "note": "Rapid Recharge: +12% ES Recharge Rate & +12% faster start of ES Recharge (+18% faster start total!)"
+      },
+      {
+        "id": "lich_n44372",
+        "nodeId": 44372,
+        "weaponSet": 0,
+        "minLevel": 100,
+        "maxLevel": 100,
+        "note": "Lv 100 Capstone: +6% Spell Damage & +2% Cast Speed (+2.0% FullDPS for 1 pt right off the spine!)"
+      },
+      {
         "id": "asc_lich_life1",
         "nodeId": 33141,
         "weaponSet": 0,
@@ -1171,8 +1421,8 @@
     {
       "minLevel": 65,
       "maxLevel": 100,
-      "actLabel": "Phase 2: Lv 70-85+ Pinnacle Lich (140/205 Sp — 10.2k ES, 590k-678k Boss DPS)",
-      "loopSummary": "Withering Presence (30) + Convalescence (30) + Clarity II (20) + Blink (60) [or Blasphemy Temporal Chains w/ Incessant Cacophony] = 140/205 Spirit! 10,746 ES (31,175 EHP), +234 Mana/s regen, 223k ED DoT + 352k-440k Dark Effigy!",
+      "actLabel": "Phase 2: Lv 70-100 Pinnacle Lich (140/205 Sp — 11.6k-13k+ ES, Full 123-Pt Tree)",
+      "loopSummary": "Withering Presence (30) + Convalescence (30) + Clarity II (20) + Blink (60) [or Blasphemy Temporal Chains w/ Incessant Cacophony] = 140/205 Spirit! 11,629+ base ES (13k+ with 3 Sapphire Jewels, 33.8k-38k+ EHP), +270 Mana/s regen, +22.6% Lv 100 DPS scaling!",
       "clearingSteps": [
         "Blink ahead of packs -> cast Contagion + Essence Drain -> Rupture the Soul chains 25% Max HP Chaos explosions across screens!",
         "In 3-player co-op, Rupture the Soul triggers even when Kyle or Woodsee lands the killing blow on cursed mobs.",
@@ -1206,6 +1456,16 @@
       "level": 70,
       "title": "Trial 3/4 + 10k ES + Wand/Focus MORE Spell Pivot",
       "body": "Upgrade to +4 Chaos / 52% MORE Spell Wand + +1 Spell / 20% MORE Focus (or +6 Chaos / 92% MORE Staff) to surge past 590k-678k Pinnacle Boss DPS."
+    },
+    {
+      "level": 85,
+      "title": "Lv 80-90 Scaling: Insightfulness + Mental Alacrity + Jewel #2",
+      "body": "Allocate Insightfulness (+846 ES), Mental Alacrity (+11% Cast Speed), and Ruin + Sapphire Jewel #2 (+65% Spell Area Dmg + 2nd Sapphire Jewel) to surge past 12k+ ES."
+    },
+    {
+      "level": 95,
+      "title": "Lv 91-100 Capstone: Turn the Clock Forward + Jewel #3 + Rapid Recharge",
+      "body": "Finish Turn the Clock Forward (+36% Spell Dmg), Lingering Whispers + Sapphire Jewel #3 (+10% Despair magnitude + 3rd Sapphire Jewel), and Rapid Recharge (+18% faster ES recharge start) for the complete 123/123 Lv 100 tree!"
     }
   ],
   "upgradeRoadmap": [
@@ -1238,8 +1498,8 @@
     {
       "minLevel": 65,
       "maxLevel": 100,
-      "label": "Phase 2 (Lv 70-85+ Pinnacle)",
-      "title": "10.2k ES Immortal Lich + 590k-678k Boss DPS",
+      "label": "Phase 2 (Lv 70-100 Pinnacle)",
+      "title": "12k-13k+ ES Immortal Lv 100 Lich + 3 Sapphire Jewels",
       "items": [
         {
           "id": "wand_focus_85",

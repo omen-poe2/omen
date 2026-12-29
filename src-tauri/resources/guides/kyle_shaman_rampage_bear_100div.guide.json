@@ -3,7 +3,7 @@
   "id": "kyle_shaman_rampage_bear_100div",
   "name": "Shaman Rampage Bear + Walking Calamity (100 Div, PoE 2 1.0.1)",
   "author": "Antigravity PoB2 Math Lab (5 Full Rounds Verified)",
-  "guideVersion": "1.0.1",
+  "guideVersion": "1.1.0",
   "gameVersion": "1.0.1",
   "sourceUrl": "",
   "description": "**DRUID SHAMAN: RAMPAGE BEAR + WALKING CALAMITY + MOLTEN CRASH (98.17 / 100 Div)**\n100% PoB2 1.0.1 LuaJIT verified (5 full A/B rounds + individual support benchmarks, ZERO OnlyImage nodes, ZERO 200+ Div Headhunter/Mageblood cheats!).\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS -50% RES)**\n* Rampage (25%Q w/ Fox Idol = 3.75s free channel): 530,810 Avg Hit (Map) / 538,056-559,751 (Boss) at +53.6% Effective MS + Rampage base run speed + Onslaught!\n* Walking Calamity (25%Q, 13.5s duration, 8m radius, up to 20 Attack-scaled Fire Meteors/s!): 104,298 Small / 261,652 Large Meteor (108.5k / 271.1k Boss w/ Molten One Gift)!\n* Molten Crash (free Lv20 from Fury of the King): 475,952 Avg Hit / 502,111 DPS (520,159 Boss DPS)!\n* Defences & Sustain: 2,594 Life / 400 ES / 12,761-14,887 Armour with 83% Armour-to-Elemental + 10% Armour-to-Chaos (Panther Idol), 77/76/75/75 overcapped Res (82/80/84/90), 15,942-17,217 Pinnacle EHP (4,085 Phys / 12,640 Fire / 12,210 Cold / 11,811 Light / 11,322 Chaos Max Hits), 307 Spirit (+7 free) running 6 simultaneous auras, 72 Max Rage (+16.9/s Regen vs -7.8/s Rampage = +9.1/s excess Glory fuel!), +91/s effective net Life recovery (Time of Need + 184/s Regen + 78/kill Cannibalism II vs 186.7 Berserk degen).\n**PROVEN 1.0.1 UPSETS**\n* Fury of the King (10 Div 3S corr) crushed a crafted 950 pDPS Runeforged Talisman by +83.7% on Walking Calamity Meteors and +95% on Boss Hit!\n* Darkness Enthroned (100% Boots: Farrul Chase + Idol of Grold = +10% MS, +20% CDR, +100% Warcry Power, +60% Glory) crushed DE Body, DE Gloves, Meginord, and Bijouborne.\n* Rigwald Ferocity (WS2 +30% MORE, -10% AS) is a ZERO-downside +30% MORE on Rampage because Rampage run speed scales off MS, NOT AS! Rapid Attacks II gives 0% MS!\n* 1.0.1 Traps Debunked: Kaom Heart (Spirit=0 bricks 6 auras), Brass Dome (-5% max res), Radiant Grief v3 (no auto-ignite), Birth of Fury v3 (no ignited ground), Abyssus (halves Phys Max Hit).",
@@ -21,7 +21,7 @@
       "100 Div"
     ]
   },
-  "pobShareCode": "eNrtXN9v2zgSfjfg_4EwUOxDeRtR1M8i6SFxkzS4Zpuzs93HBSPRNlGK9JGUU99ffyAl2bIjxcnu4rIPRoDAoj7OkN8MZ0Yy6dN__ig4WFGlmRRnI_SzNwJUZDJnYn42-vX-6h_J6J8fh4PTO2IWX2cXJeP2lv9xOADg1F0CTleUn43ScAQMUXNqvjXivN_RCGScaP0LKejZ6JMqWT4CRGdU5ONt-3RBCiJGoCBMTGX2nZprJcvl2QiNwIrRx1uZ07PR-PzLeDpymgE4vWcF5VTrT8SQk2o4J2481ecx4Zmu28dSzNgckMywFa0uptRY6Y2wTSNgeasdgNMbsSwNEG6YVNBifaMvpNYjoI1yHN0xIUjG6eiku5OimmlDREbvqCDcrEdAlMUDVWejf4ReX69MipwZJsV0QZZUL9jM0HwEHqTklIizkVElfUXfe3kuWEH4ayXcyhUT8xf2KmRBhSmLT6Qgc_paVeMFEYJy_gp9JTdsyRlVO30bdv3D_SZunE2H2D84yF81za-5VOvpd8b5jbgj2vjelGavne2lc6W5YH_ArK7vRanEy6na7XvFFL38sZS6VPQPCThXhSzVhZLfqWgJmBGueyXojKyomNP8jhPDxHxqSPZdb9kP-zo-lLPZV6E5KecL88LhlppeirxUdtmNFzYo6ddO1Jr6N6IytZ7QjArD130STk824aOOQ9V1dXGvKK1Dz3RJs3bUsdfAKEo3ARP97tUB88bGoSZ63ghDlSC8aWwFUNvkNy1EZOs21sVbfwSEzKk-GyGchCEMvciPIPbDNIbIj-MY-kkaejDCQZRC7CU4gGGcRjFEaRJjiOIoDGGEfS-Fvu8FIUQ49EKI4hDFMErSBAYJ9kKI48hPYYAwTiBGUYxhkERBChM_sBAvTmHkeSiAYZhiDLGP0gD6ief5ECVBgCAOUIJgEAa-D_0oxBClvoch8vzIgxjH2INBmuIEhihOQxjiCPvQT4LECkh8HwZxnHp2wH4IkWcHH_hB6Ft8gGEYRyiGOA691E7QRzCM_cCHKAq9COIwQJaKOPZgEKfQT5GjCYcYph6OIYrtMIIUhzHESRJG0PdiBHES-J6VGmCIvSANIEKxnUyKMLKSMIIoDSMMoxiHMECp_Y-DyDLuJSHEEfI8iP0gDqCfRgjBCOEUwwCnAbLUogBiHCQwDBNrsiDAPsSRH9rB-O5mbOeOAs9OKMYQ4zDyoR9bWX6EvACGqZdiGHpJAoM0xDEMEw9FMPQCH8MgwmECsZfGKQyCGFumsBWTYDuwNLbIILXCwjT2YIRiD8MwCJEPw8iZMkwtB2Ec-RDjxA9g4PvWftbfUOR7AQwiH2GIAhxa-1sD4SCMrbFwEsEgRXYgKfaSVu79uqJKsZzqj6fnxij2UBratNn8-0vt1k_4bpPZZqdmoXPSI5DTH7XElj-PABOmbn7qt5U7tn3CucDo5OPpyXb0mwlVtc22YdPkVqhdsc4jR4AZWrjF3i4QnqKdPVpo1I5qJ7vaTk9suKkDlA1K1UeXyHQToOzFXmnUtD2pjNwNQAV54DSvQyJgIuNlTm_EVcn5p7tp024ru_OtDlfZ7bW5is3d0NSgJpvYC7-W0mbimhb7uqvLay4fCEddjY0ckMlSuEmCecXcLTUkt4XkjaGFPrm2_9ygrmlxQYmakGLpaoW61vW9kcsXVUTf3P1PSTgz6-q-diVCfjZqCbjjZE3VCKyIYkSYvbu7tv4_zrBUcyrFtFwupTL3j3IzT9SeZg0DNzetmbYnWguocdVcnbT2dJ_oeqNJ39bVaj2S7ik3oOcn3KA6rLuv5Y0mawvdmVRzmh8y8hZ50M5baLepO5W-EQFjKWwRp4ih-bmi5Fmrt8HAop_nYV92hxv0qX8rd2DzR8JzfUWVzJhZP8tGDf5JgwZ-wC32hHfQ0ad_J3tZsX9VtvH7so3fZJuq45snm98I_87EfEw4KRzTnQmnRoEtrDvz7EnrsMS-vo-nU0PMlJobkdMfYK6IMDS_nM1oZp6gb6mhUjVSme1RPXY3QhzJf06SpecYM48x881j5iWnNpUTfq4KYj8d8opNB9D0OOgdT3R0O8lzQ3kjdu6U5NK-3flUKuLePR5gZ9MBND362ekT3s3Oc0N5I3bcK8Ov4l_2Seq5RWRxTJYajIkSu08UHd7SktqxfDp0_vn0Wj-THfPr2-VX9JflV3TMr8f8esyvx_x6zK9_9_x6-G3p3yS_3kpuqBgrohc9ubVCgBrSnVdbUjrfqW11HN-nHXPXMXf9vXPXmEtNx7J4IAd5cVBQYQ8y0pLbzUW34jdi4aYoJCeGPrtSGtDzE29QHQtjX8sxJRXVS2ZZ6okkqicpbTCgAnWnpR1JVmWHAXa1vZWviZnbA8LHat3jaDUCOESnszWQsep6sN1R8WZJSPJcPooJzeSKqvXB6FLjQdPhcIjZ09ATZ_rH8Xb1iX36Vwe-2XGoZ1xgW5hU0rq-ytnXdIw4xQVVmqrvPbFmc7dvt4C73blToOr4Rj71jRk33kOrrMEdXFwNsHtRdag7ulYxJSsyp1el6nt1WQFAhej2sK2MDidrKXizcpGoF7hZDXtBlehwfRXivq6jjxXTvZ26fZ7WwMAG1-Nve_K6vG5f5Rv53meqHghnujjkfRvgQf_bILs9sEvj0QcLe7rj6-wXanfHd3qfBQA5AxWk2_G2QjpcrqXhrQIdEYK9zN1a0MMBb4vtCXqdeo9OZ1c_4fnX2Xnvy8sKYf3uvP_tZUtMh9-1lRw5L-wu6ccF5YVNDIpqKrK-bbZtKNhiu43QJbfDGp3q-8xSX23PeVSbp6sLN7d6H7X9XG-jBo-ULKVwV_5mU7UFNBuqJ64E-QB-_eXm379eDge29rIeZhYU_IuJ-XBwrhcPRH0H927NEjEcfKFkXtIP4IoY2mC_EcKHg3rT9wcwtX_DwaQUDqdUyX_SwF42HT6XwmwAVJRFqX_aAM7nUqybuze55E2v6TqTywWxXW-KJWcZs9r84eDafgOtgePkA_hiLQh8D7Tf9w8HsffOerGiRNMcXHFSFOSBuceFW2KPQ5U5HQ7O81yDMAiBkSCKQ2APLIHqWNlwYDdMg3rb-liKFVUGJN47O767xVqzjPAaa7vvdEXhO6BoXmb2PbSxB5DAdElpPhy8x5FFT42iYm4Ww0Gt4HHBsgVQ9D-lleO-8wFzKqh98wzCuoG6dwk-0NSeHtLDgT0kxagGTIC1LNXGWcGCrChojl6duvXwxCX8py5xa7-2UuBGrFhmSl1xnYMJnRPOyL7RW2aXP5ztmus7IsyCqt02quyWATChD0yZhXOA5--1zO4NBzjYMWl1NAyCyxWxR5qAHeeloGq-BtMFo9xyjXzH9ZIpZsCSKlAfa5gxzp0xQgcoyA9WlAX4wma0E5a-szDCOdi-T59sjlvqrj5oZ7BV4Do85qeSemyHt7abnE8ua2f9xrRzv5tiSRUjHFwrSoyNOsPBv6vo9QH43nDg5LiV8wEk_q5dG5tcFlTN7RcG39hclqppvv8vKaSRP2kwlSUHY6ncMm522O5bLUmeGs1aJvYspdtrFO5bYjh479eoLCsVydZg4mp2u4gSZ5Gx5HnLELZH0l5dPeQF--RdS86IWYArpo0eDm6J1mxFwS0z9vLVzDWhbUKFfBT7sW3KlGJ2be0S9d65YhXN5Mw52y3llNYRqI5VyEUPP67CTb6JPlWQ0ZZJz3vKZOJ3WQHhnda9OFVR7PRsKe5hNNxndGqkKqwdmA2z90Tb-CGcP67oH-H0T0ePsD3XW7ly67iZbTc_3Vy-t3HoKTPbG1_YfGHsmdk91wwqn10QqQ8zGu0z6o5YgnupMksQJwqcFyWn5il9rYkjOwm8DYLWrgfc7H0Q7eAR6uAg3OHrlghic0SVrmxgmxBjp4yC5wOnZcXvZGU4OOdcZsRQDW6yBZfGFhXVdwGyh7J4n7JLe-AXXBCRDwd3ylY0hmVg4kLIAdLSQwOvVqOLNhi9cjW-r1axlb45bqhfTOoBL_Nf42XJPmWfKbEr6IuUy-HgvKBmsdbmZZShXks6qmJHlddPVZr81Uz1Z4lXkZQ-rZM-EfVdUK3BpTALJYWNIVdMUHBBudlWzROmN0Xw-cNa6_3C-dmyebwgmu5nj2slbWmzWxF_Jhr4Fm9jLpc2aV1xor9rMCdMAO9nDLLqcHpVYLjy0dYoO0UKdVs6XYpyQ7SRsJxXewbsM8dwcL9g2h0CdXI1eJCi1FSDmZLFtlP9gKKBWchyvgDMgEeiwYWURvdQjLx9RzwXc7UGk_LBPRvY_zvu53Wnz9vaeyZVFY52ngF2CnT0Eg-6tuwhJw1IUQfKz8z0zQI9KSyUXNG_dBZ1lm4_aHQlrndtOQdz-PbULTDMcPsDKnRGSm66nyrtWwMumx8y-M0hAGodD24_2HYgwfSRLA_DL2S-rqe0Bfs94M-UF9RscbgHd83lyv5GQ4MLepVL04KFPbAqB29xUQ_ORtA2RfFzuNa57KRveJS3tKatn4io7Vm_OHBr0f6szsn-7-r8D2KdLXo=",
+  "pobShareCode": "eNrtXN9v2zgSfjfg_4EwUOxDeReR1M8i2UPiJmlwzTZnZ7uPB8ZmbKEUmSMpp76__jCUZMuOFDe7i8s-BAECi_o4Q34znBnJpI__8b2QaCWMzbU6GZG_ByMk1EzPc7U4Gf16e_G3dPSPn4eD4xvull_uz8pcwi3683CA0LG_RFKshDwZkSAYIcfNQrivjbzg32SEZpJb-wsvxMnooynz-QhxOxNqPt62T5e84GqECp6rqZ59E-7S6PLhZERGaJWLx2s9Fyej8enn8XTkVSN0fJsXQgprP3LHj6rxHPkBVZ_HXM5s3T7W6j5fID5z-UpUF1PhQHojbNOI8nmrHaHjK_VQOqT8MIUSxfrKnmlrR8g640m6yZXiMylGR92djLC5dVzNxI1QXLr1CKmyuBPmZPS3KOjrNdNqnrtcq-mSPwi7zO-dmI_QndZScHUycqYUL-h7q09VXnD5UgnXepWrxQ_2KnQhlCuLj7zgC_FSVeMlV0pI-QJ9pXT5g8yF2enbsEsP95v4cTYdEnpwkL9aMb-U2qyn33Ipr9QNt44GUzF76WzPvSstVP47zOr7npVG_ThVu30vciPOvz9oWxrxuwScmkKX5szob0K1BNxzaXsl2BlfCbUQ8xvJXa4WU8dn3-yW_aiv4115f_9FWcnLxdL94HBLK87VvDSw7MZLCEr2pRMFU__GzcysJ2ImlJPrPgnHR5vwUceh6rq6uDVC1KFn-iBm7agD18gZITYBk_w7qAPmFcShJnpeKSeM4rJpbAVQaKJNC1ezdRvr4y0dIaXnwp6MCEujCEdBTGPMaJQlmNAkSTBNsyjAMQvjDLMgZSGOkixOMMnShGGSxFGEY0aDDFMahBEmLAoiTJKIJDhOsxSHKQsizJKYZjgkjKWYkThhOEzjMMMpDQESJBmOg4CEOIoyxjCjJAsxTYOAYpKGIcEsJCnBYRRSimkcMUwyGjBMAhoHmLGEBTjMMpbiiCRZhCMWM4ppGqYgIKUUh0mSBTBgGmESwOBDGkYU8CHDURKTBLMkCjKYICU4SmhIMYmjIMYsCglQkSQBDpMM04x4mljEcBawBJMEhhFmLEowS9MoxjRICGZpSAOQGjLMgjALMSEJTCYjjIAkRjDJopjhOGERDkkG_1kYA-NBGmEWkyDAjIZJiGkWE4JjwjKGQ5aFBKglIWYsTHEUpWCyMGQUs5hGMBjqbyYwdxIGMKGEYcaimGKagCwakyDEURZkDEdBmuIwi1iCozQgMY6CkDIcxixKMQuyJMNhmDBgioGYlMHAsgSQYQbCoiwJcEySgOEojAjFUexNGWXAQZTEFDOW0hCHlIL9wN9ITIMQhzElDJOQRWB_MBALowSMxdIYhxmBgWQsSDELQzBimiUUM8LACEEUxjgmaQac0zQDCQnFJElpALT4adEo9uSAcSl4IM3ALjG4LQHlURRlMQ6jKM4whf40pTHYMiZghbjywzjCcUizrFUDfFkJY_K5sD8fnzpn8rvSiaYN6oBf6uX1xO5to7atVFujk_wRmovvtcTWuhqhXLm6-en6qZZF2ze9K46Ofj4-2o5-M6Gqxto2bJp8pIDI4VfGCOVOFD7otAuVp2jvFy00aUfXo11tx0cQ9upACcGx-ugTqm0CJVzslWhN25MKzd9AQvE7KeZ1aEa5mslyLq7URSnlx5tp0w4V5ulWh68w99p85ehvWOFIk9XggtZS2kxcimJfd3V5KfUdl6SrsZGDZrpUfpJoUTF3LRyfQ0F75URhjy7hnx_UpSjOBDcTXjz4mqUuumkw8nmryiybu_8puczdurpvfakyPxm1BNxIvhZmhFbc5Fy5vbu7tv4_zrA0C6HVtHx40MbdPurNPEl7mjUMXV21ZtqeaC2gxlVz9dLa032i65UmfV1XzfVIuqfcgJ6fcIPqsO6-lleaLBTc99osxPyQkbfIg3beQrtN3an0lQgYawXFpOFOzE-N4M9avQ1GgH6eh33ZHW7Qp_613CFfPHI5txfC6Fnu1s-yUYN_sqiBH3CLPeEddPTp38leIPbPyja0L9vQJttUHV892fzG5bdcLcZc8sIz3ZlwahTawrozz560Dkvs6_v5eOq4mwp3pebiO1oYrpyYn9_fi5l7gr4WTmjTSM2hR_X43wjxJP8xSUDPW8x8i5mvHjPPpYBUzuWpKTh8OuQVmw6o6XHQO57o6HaS54bySuzcGC01vGX6WBru34EeYGfTATU9-tnpE97NznNDeSV2_KvLL-qf8CT13CICXK5Li8bcqN0nig5vaUntWD4dOv94eq2fyd7y6-vlV_Kn5Vfyll_f8utbfn3Lr2_59a-eXw-_Lf2L5NdrLZ1QY8Ptsie3VghUQ7rzaktK5zu1rY6392lvuestd_21c9dYaivGurjjB3nxUFRhDzLSktvNRbfiV2Lhqii05E48u1Ia0PMTb1AdC2Nfy1tKKqqXzLq0E81NT1LaYFAF6k5LO5JAZYcBdrW9lq-pe78XRY7NusfRagTyiE5nayBj0_Vgu6Pi1ZKQlnP9qCZiplfCrA9GlxqPmg6HQ8yehp440z-O16tP4OnfHPhmx6OecYFtYVJJ6_oqZ1_TW8QpzoSxwnzriTWbu327Bfztzp0CVcdX8qmvufPjPbTKGtzBxdUAuxdVh7o31yqmfMUX4qI0fa8uKwCqEN0etpXR4WQtBa9WLnLzA25Ww36gSvS4vgpxX9ebjxXTvR3DfZ7WwNAG1-Nve_K6vG5f5Sv53idh7rjMbXHI-zbAg_63QXZ7YJfGNx8s4JTJl_tfBOzS7_Q-ACB9jypIt-NthXS4XEvDawU6rlT-Y-7Wgh4OeFtsT9Dr1PvmdLD6uZx_uT_tfXlZIcDvTvvfXrbEdPhdW8kb5wXskn5cCllAYjDCCjXr22bbhqItttsIXXI7rNGpvs8s9dX2vEm1ebq68HOr91HD53obNXoU_EErf0U3m6oB0GyonvgS5AP69Zerf_16PhxA7QUe5pYC_TNXi-Hg1C7vuPmGbv2a5Wo4-Cz4ohQf0AV3osF-5VwOB_Wm7w9oCn_DwaRUHmdMKX-yCC6bDp9K5TYAocqitD9tAKcLrdbN3au5lk2v6XqmH5Ycul4VDzKf5aCNDgeX8A20RZ6TD-gzWBDRALXf9w8HSfAOvNgIbsUcXUheFPwu948L1xyOZZVzMRyczucWRWGEnEZxEiE4OIWq423DAWyYRvW29bFWK2EcSoN3ML6b5drmMy5rLHTf6Uqid8iIeTmD99AODkKh6YMQ8-HgPYsBPXVGqIVbDge1gsdlPlsiI_5Tghz_nQ9aCCXgzTOK6gbh3yVQZAWcYrLDARzWyoVFuUJrXZqNs6IlXwnUHAE79uvhiUvQpy5xDV9bGXSlVvnMlbbieo4mYsFlzveN3jK7_u5t11zfcOWWwuy2CQNbBtBE3OXGLb0DPH-vZfZgOGDhjkmrI2oYna84HK1CMM5zJcxijabLXEjgmlDP9UNucocehEH1sYb7XEpvjMgDCv49L8oCfc7vRScsewcwLiXavk-fbI592q4-ZGewVeA6POanknpsx7a2m5xOzmtn_Zpb735XxYMwOZfo0gjuIOoMB_-qotcHRIPhwMvxK-cDSumuXRubnBfCLOALg6_5Qpemab79Ly-00z9ZNNWlRGNt_DJudtjuWy1NnxoNLJMEQOn2mkT7lhgO3tMaNZuVhs_WaOJrdlhEqbfIWMt5yxDQI22vrh7ywn3yLrXMuVuii9w6Oxxcc2vzlUDXuYPLFzPXhLaJUPpR7ce2aW5MDmtrl6j33hWraKbvvbNdCylEHYHqWEV89KBJFW7mm-hTBRkLTAbBUyZT2mUFwnZa9-JURbHXs6W4h9Fon9Gp06YAO-QQZm-5hfihvD-uxO_h9A9Hj6g912u98uu4mW03P91cvoc49JSZ7Y3P-WLp4OzunmuGlc8uubaHGY33GfVHPdGtNjMgSHKDTotSCveUvtbECUyCbYMg2PWAm70P4x08IR0cRDt8XXPFIUdU6QoC24Q7mDIJnw-cwArtZGU4OJVSz7gTFl3NllI7KCqq7wJ0D2XJPmXncPAYnXE1Hw5uDFQ0Lp-hiQ8hB0jLDg28Wo0-2jDywtX4vlrFIH1z3ND-MKkHvIy-xMvSfco-CQ4r6LPWD8PBaSHccm3dj1FGei3pqUo8VUE_VVn6ZzPVnyVeRFL2tE76yM03JaxF58otjVYQQy5yJdCZkG5bNU9yuymCT-_W1u4Xzs-WzeMlt2I_e1waDaXNbkX8iVtEAQ8xV2pIWheS228WLXiuUPB3hmbVIfmqwPDlI9QoO0WK8Fs6fYryQ4RIWC6qPQPwzDEc3C5z6w-BerkW3WlVWmHRvdHFtlP9gGKRW-pysUS5Q4_cojOtne2hmAT7jniqFmaNJuWdfzaA_zvuF3Snz-vaeyZVFU52ngF2CnTyIx50CewRLw1pVQfKT7nrmwV5UlgYvRJ_6izqLN1-0OhKXO_acg7m8O2pW-RyJ-GHXMQ9L6XrfqqEtwZSNz-o8JtHINI6Htx-sO1AoukjfzgMP9PzdT2lLZj2gD8JWQi3xbEe3KXUK_itiAYX9irXrgWLemBVDt7i4h4cRNA2RclzuNa57LRveEK2tGatn6qo7Vm_OPBrEX7f52j_B37-Bz7qSMo=",
   "tree": {
     "bisAnoint": {
       "name": "Ichlotl's Inferno",
@@ -211,10 +211,87 @@
         "end": 100,
         "dir": "Fire Shred + Socket 2",
         "title": "Firestarter + Jewel Socket 2 + Sharpened Claw",
-        "levelRange": "Lv 91-95",
+        "levelRange": "Lv 76-79",
         "hasAttr": true,
         "benefit": "-15% Fire Res on Ignited Enemies, +80% Flammability, Ruby Jewel Socket #2 (+2 Max Rage / +1% Max Fire Res) & +30% Phys while Shapeshifted",
         "hint": "Completes the exact 100/100 Lv95 tree (72 Max Rage, 77/76/75/75 Res, 530.8k Map / 559.8k Boss Rampage!)."
+      },
+      {
+        "idx": 17,
+        "start": 101,
+        "end": 103,
+        "dir": "Aftershock & Ignite",
+        "title": "Echoes of Ferocity + Slow Burn",
+        "levelRange": "Lv 80-83",
+        "hasAttr": false,
+        "benefit": "15% Surpassing Shapeshift Slam Aftershock (+17.3% FullDPS!) + +20% Ignite Magnitude & Duration (+23.8% CombDPS!)",
+        "hint": "Massive 3-point Lv 80 power spike — Echoes of Ferocity multiplies Rampage slams directly."
+      },
+      {
+        "idx": 18,
+        "start": 104,
+        "end": 106,
+        "dir": "Tri-Elemental Claws",
+        "title": "Electrified Claw + Frozen Claw",
+        "levelRange": "Lv 83-86",
+        "hasAttr": false,
+        "benefit": "Gain 8% Extra Lightning + 8% Extra Cold + 12% Ele Dmg while Shapeshifted (+7.3% FullDPS + Shock/Chill!)",
+        "hint": "Only 3 points for dual extra-elemental Bear scaling and extra Shock/Chill utility."
+      },
+      {
+        "idx": 19,
+        "start": 107,
+        "end": 108,
+        "dir": "Accuracy & Socket 2",
+        "title": "Shapeshifted Accuracy + Jewel Socket 2",
+        "levelRange": "Lv 86-88",
+        "hasAttr": false,
+        "benefit": "+10% Shapeshifted Accuracy Rating (Hit 93% -> 95%, +2.1% FullDPS) + 2-point Jewel Socket!",
+        "hint": "Fixes Hit Chance and unlocks an easy 2-point Ruby/Emerald Jewel slot."
+      },
+      {
+        "idx": 20,
+        "start": 109,
+        "end": 112,
+        "dir": "Body Armour Tank",
+        "title": "Ancient Aegis",
+        "levelRange": "Lv 88-91",
+        "hasAttr": false,
+        "benefit": "+60% Armour & +60% ES from Equipped Body Armour + +36% Armour/ES (+17.2% EHP / +2,339 Armour!)",
+        "hint": "Massive Pinnacle physical & elemental tankiness jump."
+      },
+      {
+        "idx": 21,
+        "start": 113,
+        "end": 115,
+        "dir": "Elemental Armour",
+        "title": "Cirel of Tarth's Light",
+        "levelRange": "Lv 91-94",
+        "hasAttr": false,
+        "benefit": "+10% of Armour also applies to Elemental Damage + 10% faster ES recharge start (+8.2% EHP + +2.1% DPS!)",
+        "hint": "Converts your huge Bear Armour pool into elemental damage mitigation."
+      },
+      {
+        "idx": 22,
+        "start": 116,
+        "end": 120,
+        "dir": "Crit Defence & Socket 3",
+        "title": "Desensitisation + Jewel Socket 3",
+        "levelRange": "Lv 94-98",
+        "hasAttr": false,
+        "benefit": "+40% Crit Dmg Bonus, Hits against you deal 25% reduced Crit Dmg + 3rd Jewel Socket!",
+        "hint": "Protects against T15/Pinnacle enemy crit one-shots while adding a 3rd Jewel slot."
+      },
+      {
+        "idx": 23,
+        "start": 121,
+        "end": 123,
+        "dir": "Lv 100 Capstone",
+        "title": "Cruel Fate + Harbinger of Disaster",
+        "levelRange": "Lv 98-100",
+        "hasAttr": false,
+        "benefit": "+30% Crit Dmg Bonus, +20% Non-Damaging Ailment Mag & +12% Aura Magnitude (+9.0% FullDPS!)",
+        "hint": "Completes the full 123/123 Lv 100 Rampage Bear tree (1296k FullDPS, 20,838 EHP, 15,845 Armour!)."
       }
     ],
     "ascSteps": [
@@ -1063,6 +1140,190 @@
         "minLevel": 86,
         "maxLevel": 100,
         "note": "Step 16 (Firestarter + Jewel Socket 2 + Sharpened Claw): Sharpened Claw - 30% increased Physical Damage while Shapeshifted"
+      },
+      {
+        "id": "sham_n34490",
+        "nodeId": 34490,
+        "weaponSet": 0,
+        "minLevel": 80,
+        "maxLevel": 100,
+        "note": "Path node toward Echoes of Ferocity"
+      },
+      {
+        "id": "sham_n18972",
+        "nodeId": 18972,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 17 (Aftershock & Ignite): Echoes of Ferocity (15% Surpassing chance for Shapeshift Slams to Aftershock — +17.3% FullDPS!)"
+      },
+      {
+        "id": "sham_n31326",
+        "nodeId": 31326,
+        "weaponSet": 0,
+        "minLevel": 82,
+        "maxLevel": 100,
+        "note": "Step 17 (Aftershock & Ignite): Slow Burn (+20% Ignite Magnitude & Duration — +23.8% Combined DPS for 1 pt!)"
+      },
+      {
+        "id": "sham_n30546",
+        "nodeId": 30546,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 18 (Tri-Ele Bear Claws): Electrified Claw (Gain 8% Extra Lightning Dmg while Shapeshifted — 1 pt!)"
+      },
+      {
+        "id": "sham_n61896",
+        "nodeId": 61896,
+        "weaponSet": 0,
+        "minLevel": 84,
+        "maxLevel": 100,
+        "note": "Path node toward Frozen Claw (+12% Elemental Damage while Shapeshifted)"
+      },
+      {
+        "id": "sham_n20289",
+        "nodeId": 20289,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 18 (Tri-Ele Bear Claws): Frozen Claw (Gain 8% Extra Cold Dmg while Shapeshifted!)"
+      },
+      {
+        "id": "sham_n55672",
+        "nodeId": 55672,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Path node toward Jewel Socket #2 (+10% Shapeshifted Accuracy Rating — boosts Hit Chance!)"
+      },
+      {
+        "id": "sham_n17820",
+        "nodeId": 17820,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 19 (Accuracy & Jewel #2): 2-Point Jewel Socket (Ruby/Emerald Jewel: Melee/Fire Dmg, Rage, Armour or Life!)"
+      },
+      {
+        "id": "sham_n55888",
+        "nodeId": 55888,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Path node toward Ancient Aegis (+12% Armour & +12% Max ES)"
+      },
+      {
+        "id": "sham_n49256",
+        "nodeId": 49256,
+        "weaponSet": 0,
+        "minLevel": 89,
+        "maxLevel": 100,
+        "note": "Path node toward Ancient Aegis (+12% Armour & +12% Max ES)"
+      },
+      {
+        "id": "sham_n14439",
+        "nodeId": 14439,
+        "weaponSet": 0,
+        "minLevel": 90,
+        "maxLevel": 100,
+        "note": "Path node toward Ancient Aegis (+12% Armour & +12% Max ES)"
+      },
+      {
+        "id": "sham_n5728",
+        "nodeId": 5728,
+        "weaponSet": 0,
+        "minLevel": 91,
+        "maxLevel": 100,
+        "note": "Step 20 (Ancient Aegis): Ancient Aegis (+60% Armour & +60% ES from Body Armour — +17.2% EHP / +2,339 Armour!)"
+      },
+      {
+        "id": "sham_n31290",
+        "nodeId": 31290,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Path node toward Cirel of Tarth's Light"
+      },
+      {
+        "id": "sham_n37609",
+        "nodeId": 37609,
+        "weaponSet": 0,
+        "minLevel": 93,
+        "maxLevel": 100,
+        "note": "Path node toward Cirel of Tarth's Light"
+      },
+      {
+        "id": "sham_n21213",
+        "nodeId": 21213,
+        "weaponSet": 0,
+        "minLevel": 94,
+        "maxLevel": 100,
+        "note": "Step 21 (Elemental Armour): Cirel of Tarth's Light (+10% Armour applies to Ele Dmg + 10% faster ES recharge — +8.2% EHP!)"
+      },
+      {
+        "id": "sham_n55596",
+        "nodeId": 55596,
+        "weaponSet": 0,
+        "minLevel": 94,
+        "maxLevel": 100,
+        "note": "Path node toward Desensitisation (+15% Critical Damage Bonus)"
+      },
+      {
+        "id": "sham_n45569",
+        "nodeId": 45569,
+        "weaponSet": 0,
+        "minLevel": 95,
+        "maxLevel": 100,
+        "note": "Path node toward Desensitisation"
+      },
+      {
+        "id": "sham_n2672",
+        "nodeId": 2672,
+        "weaponSet": 0,
+        "minLevel": 96,
+        "maxLevel": 100,
+        "note": "Path node toward Desensitisation"
+      },
+      {
+        "id": "sham_n28267",
+        "nodeId": 28267,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Step 22 (Crit Defence & Jewel #3): Desensitisation (+25% Crit Dmg & Hits against you have 25% reduced Crit Dmg Bonus!)"
+      },
+      {
+        "id": "sham_n38615",
+        "nodeId": 38615,
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": "Step 22 (Crit Defence & Jewel #3): 3rd Jewel Socket (Ruby/Emerald Jewel!)"
+      },
+      {
+        "id": "sham_n36602",
+        "nodeId": 36602,
+        "weaponSet": 0,
+        "minLevel": 98,
+        "maxLevel": 100,
+        "note": "Path node toward Cruel Fate"
+      },
+      {
+        "id": "sham_n18465",
+        "nodeId": 18465,
+        "weaponSet": 0,
+        "minLevel": 99,
+        "maxLevel": 100,
+        "note": "Step 23 (Lv 100 Capstone): Cruel Fate (+30% Crit Damage Bonus & +20% Non-Damaging Ailment Mag — +5.7% FullDPS!)"
+      },
+      {
+        "id": "sham_n64299",
+        "nodeId": 64299,
+        "weaponSet": 0,
+        "minLevel": 100,
+        "maxLevel": 100,
+        "note": "Step 23 (Lv 100 Capstone): Harbinger of Disaster (+12% Aura Magnitude — +3.3% FullDPS for 1 pt!)"
       },
       {
         "id": "sham_asc_1_54512",

@@ -61,6 +61,7 @@
     let captureBusy = false;
     let captureError = "";
     let pendingCapture = null; // { captureData, imgUrl, crops: Map<string, string>, boardFixes: {}, conflictFixes: {}, handFixes: {}, invFixes: {}, rewardFixes: {} }
+    let justFinishedConsole = false;
 
     // Ancient Reliquary Unique Lookup state
     let uniqueQuery = "";
@@ -840,17 +841,26 @@
         lostSet: new Set(),
         futureGhostSet: new Set(),
         encounterSlotSet: new Set(),
-        encounterPickMap: new Map()
+        encounterPickMap: new Map(),
+        encounterOptMap: new Map()
       };
 
       // Mark encounter tiles if Architect Console / Altar encounter is open
+      let activeEncPlan = null;
       if (templeState && templeState.encounter) {
         const enc = templeState.encounter;
         if (Array.isArray(enc.tiles)) enc.tiles.forEach((i) => overlay.encounterSlotSet.add(i));
-        const ep = solveActiveEncounter();
-        if (ep && Array.isArray(ep.moves)) {
-          ep.moves.forEach((m, idx) => {
-            if (Number.isInteger(m.i)) overlay.encounterPickMap.set(m.i, { num: idx + 1, card: m.card });
+        activeEncPlan = solveActiveEncounter();
+        if (activeEncPlan && Array.isArray(activeEncPlan.moves)) {
+          activeEncPlan.moves.forEach((m, idx) => {
+            if (Number.isInteger(m.i)) overlay.encounterPickMap.set(m.i, { num: idx + 1, card: m.card, optional: m.optional === true });
+          });
+        }
+        if (activeEncPlan && Array.isArray(activeEncPlan.optional)) {
+          activeEncPlan.optional.forEach((m) => {
+            if (Number.isInteger(m.i) && !overlay.encounterPickMap.has(m.i) && !overlay.encounterOptMap.has(m.i)) {
+              overlay.encounterOptMap.set(m.i, { card: m.card });
+            }
           });
         }
       }
@@ -883,7 +893,10 @@
       }
 
       if (boardView === "current") {
-        return { board: baseBoard, overlay };
+        const encPreview = (templeState && templeState.encounter && activeEncPlan && Array.isArray(activeEncPlan.board))
+          ? activeEncPlan.board
+          : baseBoard;
+        return { board: encPreview, overlay };
       }
 
       if (boardView === "after_run") {
@@ -937,6 +950,9 @@
       }
 
       // Default: "this_turn"
+      if (templeState && templeState.encounter && activeEncPlan && Array.isArray(activeEncPlan.board)) {
+        return { board: activeEncPlan.board, overlay };
+      }
       const turnBoard = (currentPlan && Array.isArray(currentPlan.board)) ? currentPlan.board : baseBoard;
       return { board: turnBoard, overlay };
     }
@@ -1211,6 +1227,7 @@
         const coordLabel = fmtCoord(i);
         const stepInfo = (boardView === "this_turn" && !customBuilderOn) ? overlay.stepMap.get(i) : null;
         const encPick = overlay.encounterPickMap.get(i);
+        const encOpt = overlay.encounterOptMap.get(i);
         const classes = ["temple-cell"];
 
         if (!c) classes.push("is-empty");
@@ -1248,6 +1265,8 @@
 
         if (encPick) {
           inner += `<span class="temple-step-badge" title="Place ${ctx.escHtml(roomName(encPick.card && encPick.card.id))}">R${encPick.num}</span>`;
+        } else if (encOpt) {
+          inner += `<span class="temple-step-badge is-opt" title="Optional safe slot for ${ctx.escHtml(roomName(encOpt.card && encOpt.card.id))}">OPT</span>`;
         } else if (stepInfo && stepInfo.badges.length) {
           inner += `<span class="temple-step-badge">${ctx.escHtml(stepInfo.badges.join("+"))}</span>`;
         }
@@ -1489,21 +1508,113 @@
         ? T.pool(templeState.board, enc)
         : ((T && Array.isArray(T.restricted)) ? T.restricted : []);
       const encPlan = solveActiveEncounter();
+      const verdicts = (isConsole && T && typeof T.buildConsoleVerdicts === "function")
+        ? T.buildConsoleVerdicts(templeState, encPlan, economyData)
+        : null;
 
-      const movesHtml = (encPlan && Array.isArray(encPlan.moves) && encPlan.moves.length)
-        ? encPlan.moves.map((m, idx) => `<div class="temple-step-card kind-place" data-temple-focus="${m.i}">
+      let bodyHtml = "";
+      if (isConsole && verdicts) {
+        const parts = [];
+        if (verdicts.needsGreenSlots) {
+          parts.push(`<div class="temple-item-card is-warn" style="padding:8px 10px;">
+            <div style="flex:1;">
+              <div class="temple-item-title" style="color:var(--gold-bright);">${ctx.ico("camera")} Mark Glowing Green Slots to Solve</div>
+              <div class="temple-item-sub">1) Click <b>Continue</b> on Doryani in-game so the grid is clear. 2) Click any reward card on the left so valid empty tiles glow green. 3) Press <b>Ctrl+V</b> with a screenshot here — or click those green tiles on the 9x9 board to the left.</div>
+            </div>
+          </div>`);
+        }
+        if (verdicts.noSafeSlot) {
+          parts.push(`<div class="temple-item-card is-danger" style="padding:8px 10px;">
+            <div style="flex:1;">
+              <div class="temple-item-title" style="color:var(--crimson-bright);">${ctx.ico("warn")} No Safe Slot for Royal Access Chamber</div>
+              <div class="temple-item-sub">Every marked glowing slot would expose Royal Access without Atziri's Door (E1). Mark more green slots if available, or skip Royal Access this run.</div>
+            </div>
+          </div>`);
+        }
+
+        const plannedAll = [...verdicts.mustPlace, ...verdicts.includedOptional];
+        if (plannedAll.length) {
+          parts.push(`<div class="temple-enc-section-hdr"><span>PLACE IN-GAME NOW (${plannedAll.length})</span><span class="dim">Click these in order at Xipocado's Console</span></div>`);
+          parts.push(`<div class="temple-steps-list">${plannedAll.map((m, idx) => `<div class="temple-step-card kind-place" data-temple-focus="${m.tileIndex}">
             <span class="temple-step-num">R${idx + 1}</span>
             <div class="temple-step-body">
               <div class="temple-step-title-row">
-                <span>Place ${ctx.escHtml(roomName(m.card && m.card.id))}</span>
-                <span class="pill pill-amber pill-xs num">${ctx.escHtml(fmtCoord(m.i))}</span>
+                <span>Place ${ctx.escHtml(m.roomName)}</span>
+                <span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  ${m.priceText ? `<span class="pill pill-green pill-xs num">${ctx.escHtml(m.priceText)}</span>` : ""}
+                  <span class="pill pill-amber pill-xs num">${ctx.escHtml(m.coord)}</span>
+                  ${m.isPick ? `<button type="button" class="btn btn-sm btn-ghost temple-enc-opt-rem" data-enc-opt-idx="${m.index}" style="padding:1px 6px;font-size:10px;">Remove</button>` : ""}
+                </span>
               </div>
-              <div class="temple-step-why">${m.optional ? "Optional high-value reward slot." : "Recommended reward placement."}</div>
+              <div class="temple-step-why">${ctx.escHtml(m.reason)}</div>
             </div>
-          </div>`).join("")
-        : `<div class="dim" style="font-size:11.5px;">${isConsole
-          ? "1) Click offered reward cards below, 2) click the glowing empty tiles on the 9x9 board to mark valid slots — solver will rank exact placements."
-          : "Click eligible rooms on the 9x9 board to mark Sacrificial Altar targets."}</div>`;
+          </div>`).join("")}</div>`);
+        } else if (!verdicts.needsGreenSlots && (enc.cards || []).length) {
+          parts.push(`<div class="temple-item-card" style="padding:7px 9px;border-color:var(--border-gold);">
+            <div style="flex:1;">
+              <div class="temple-item-title" style="color:var(--gold-bright);">No Mandatory Placements Required</div>
+              <div class="temple-item-sub">None of these cards are required for your main route. Pick any optional vaults below if you want to loot them, or click <b>Done Placing</b> to skip them and keep your grid clean.</div>
+            </div>
+          </div>`);
+        }
+
+        if (verdicts.optionalChoices.length) {
+          parts.push(`<div class="temple-enc-section-hdr"><span>OPTIONAL VAULTS — SAFE TO ADD (${verdicts.optionalChoices.length})</span><span class="dim">Click + Place to add to your plan &amp; get next slot</span></div>`);
+          parts.push(`<div class="temple-steps-list">${verdicts.optionalChoices.map((m) => `<div class="temple-step-card kind-opt" data-temple-focus="${m.tileIndex}">
+            <span class="temple-step-num is-opt">OPT</span>
+            <div class="temple-step-body">
+              <div class="temple-step-title-row">
+                <span>${ctx.escHtml(m.roomName)}</span>
+                <span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">
+                  ${m.priceText ? `<span class="pill pill-xs num">${ctx.escHtml(m.priceText)}</span>` : ""}
+                  <span class="pill pill-blue pill-xs num">${ctx.escHtml(m.coord)}</span>
+                  <button type="button" class="btn btn-sm btn-brass temple-enc-opt-add" data-enc-opt-idx="${m.index}" style="padding:1px 7px;font-size:10px;">+ Place at ${ctx.escHtml(m.coord)}</button>
+                </span>
+              </div>
+              <div class="temple-step-why">${ctx.escHtml(m.reason)}</div>
+            </div>
+          </div>`).join("")}</div>`);
+        }
+
+        if (!verdicts.needsGreenSlots && verdicts.skipCards.length) {
+          parts.push(`<div class="temple-enc-section-hdr"><span>SKIP / LEAVE UNPLACED (${verdicts.skipCards.length})</span><span class="dim">You do not have to place all offered cards</span></div>`);
+          parts.push(`<div class="temple-steps-list">${verdicts.skipCards.map((m) => `<div class="temple-step-card kind-skip">
+            <span class="temple-step-num is-skip">SKIP</span>
+            <div class="temple-step-body">
+              <div class="temple-step-title-row">
+                <span>${ctx.escHtml(m.roomName)}</span>
+                ${m.priceText ? `<span class="pill pill-xs num">${ctx.escHtml(m.priceText)}</span>` : ""}
+              </div>
+              <div class="temple-step-why">${ctx.escHtml(m.reason)}</div>
+            </div>
+          </div>`).join("")}</div>`);
+        }
+
+        if ((enc.cards || []).length && !verdicts.needsGreenSlots) {
+          parts.push(`<div class="dim" style="font-size:11px;">${ctx.escHtml(verdicts.allDoneNote)}</div>`);
+        }
+        bodyHtml = parts.join("");
+      } else {
+        bodyHtml = (encPlan && Array.isArray(encPlan.moves) && encPlan.moves.length)
+          ? `<div class="temple-steps-list">${encPlan.moves.map((m, idx) => `<div class="temple-step-card kind-place" data-temple-focus="${m.i}">
+              <span class="temple-step-num">R${idx + 1}</span>
+              <div class="temple-step-body">
+                <div class="temple-step-title-row">
+                  <span>${isConsole ? "Place" : "Sacrifice"} ${ctx.escHtml(roomName(m.card && m.card.id))}</span>
+                  <span class="pill pill-amber pill-xs num">${ctx.escHtml(fmtCoord(m.i))}</span>
+                </div>
+                <div class="temple-step-why">${m.optional ? "Optional high-value reward slot." : "Recommended placement."}</div>
+              </div>
+            </div>`).join("")}</div>`
+          : `<div class="dim" style="font-size:11.5px;">${isConsole
+            ? "1) Click offered reward cards below, 2) click the glowing empty tiles on the 9x9 board to mark valid slots — solver will rank exact placements."
+            : "Click eligible rooms on the 9x9 board to mark Sacrificial Altar targets."}</div>`;
+      }
+
+      const canApplyEnc = Boolean(
+        (encPlan && Array.isArray(encPlan.board))
+        || (isConsole && verdicts && !verdicts.needsGreenSlots)
+      );
 
       return `<div class="card temple-encounter-card">
         <div class="temple-phase-kicker" style="color:var(--magenta);">
@@ -1519,15 +1630,15 @@
           <div class="temple-chip-picker">
             ${restrictedPool.map(rid => `<button type="button" class="btn btn-sm temple-enc-add-card" data-enc-rid="${ctx.escHtml(rid)}" style="padding:2px 7px;font-size:10.5px;">+ ${ctx.escHtml(roomName(rid))}</button>`).join("")}
           </div>
-          <div class="dim" style="font-size:11px;">Marked board slots: <b class="num">${(enc.tiles || []).length}</b>${(enc.tiles || []).length ? ` (${enc.tiles.map(fmtCoord).join(", ")})` : " — click empty tiles on the board to mark glowing slots."}</div>
+          <div class="dim" style="font-size:11px;">Marked glowing slots: <b class="num">${(enc.tiles || []).length}</b>${(enc.tiles || []).length ? ` (${enc.tiles.map(fmtCoord).join(", ")})` : " — click empty tiles on the left 9x9 board that are glowing green in-game."}</div>
         ` : `
           <div class="dim" style="font-size:11px;">Marked altar targets: <b class="num">${(enc.tiles || []).length}</b> — click eligible rooms on the board.</div>
         `}
 
-        <div class="temple-steps-list">${movesHtml}</div>
+        ${bodyHtml}
 
         <div style="display:flex;gap:7px;flex-wrap:wrap;">
-          <button id="templeApplyEncounterBtn" type="button" class="btn btn-sm btn-brass" ${(encPlan && Array.isArray(encPlan.board)) ? "" : "disabled"}>Apply Reward Placements</button>
+          <button id="templeApplyEncounterBtn" type="button" class="btn btn-sm btn-brass" ${canApplyEnc ? "" : "disabled"}>${isConsole ? "Done Placing -> Back to Temple Run" : "Apply Altar Sacrifice"}</button>
           <button id="templeClearEncTilesBtn" type="button" class="btn btn-sm btn-ghost">Clear Marked Slots</button>
         </div>
 
@@ -1592,6 +1703,14 @@
             <button id="templeRunSkippedAtziriBtn" type="button" class="btn btn-sm btn-brass">Skipped Atziri -> Sync Losses</button>
           </div>
         ` : `
+          ${justFinishedConsole ? `
+            <div class="temple-item-card" style="padding:8px 10px;border-color:var(--border-sage);background:rgba(42, 82, 58, 0.22);">
+              <div style="flex:1;">
+                <div class="temple-item-title" style="color:var(--sage-bright);">${ctx.ico("check")} Xipocado's Console Done — Next Steps In-Game</div>
+                <div class="temple-item-sub">1) Exit Xipocado's Console in-game. 2) Walk into &amp; loot your newly placed Vaults and remaining rooms. 3) <b>Only click Close Temple once you're 100% done with the entire run</b>, then paste your next Temple Console screenshot (<b>Ctrl+V</b>) here.</div>
+              </div>
+            </div>
+          ` : ""}
           ${needsNewArch ? `
             <div class="temple-item-card is-danger" style="padding:7px 9px;">
               <div style="flex:1;">
@@ -2599,8 +2718,13 @@
       }
       const openArchConsole = () => {
         if (!T || typeof T.newEncounter !== "function") return;
+        justFinishedConsole = false;
         const enc = T.newEncounter("console", templeState.atlasReady);
         if (templeState.omen && templeState.omen.areaTier) enc.area = templeState.omen.areaTier;
+        if (typeof T.pool === "function" && !T.pool(templeState.board, enc).length) {
+          enc.coldPaste = true;
+        }
+        boardView = "current";
         commitStateChange({ ...templeState, encounter: enc }, true);
       };
       const archBtn = document.getElementById("templeArchDefeatedBtn");
@@ -2654,6 +2778,7 @@
         runFinish.onclick = () => {
           const rl = T.runLayout(templeState);
           const patch = T.completeRun(templeState, rl.board);
+          justFinishedConsole = false;
           boardView = "this_turn";
           commitStateChange({ ...templeState, ...patch }, true);
           ctx.showToast("Run synced! Ready for your next turn at the Console.");
@@ -2682,19 +2807,44 @@
           if (!enc) return;
           const ci = Number(b.dataset.encCidx);
           const cards = (enc.cards || []).filter((_, k) => k !== ci);
-          commitStateChange({ ...templeState, encounter: { ...enc, cards } }, false);
+          const picks = Array.isArray(enc.picks)
+            ? enc.picks.filter((p) => p !== ci).map((p) => (p > ci ? p - 1 : p))
+            : [];
+          commitStateChange({ ...templeState, encounter: { ...enc, cards, picks } }, false);
+        };
+      });
+      root.querySelectorAll(".temple-enc-opt-add").forEach((b) => {
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const enc = templeState.encounter;
+          if (!enc) return;
+          const idx = Number(b.dataset.encOptIdx);
+          const picks = Array.isArray(enc.picks) ? enc.picks.slice() : [];
+          if (!picks.includes(idx)) picks.push(idx);
+          commitStateChange({ ...templeState, encounter: { ...enc, picks } }, false);
+        };
+      });
+      root.querySelectorAll(".temple-enc-opt-rem").forEach((b) => {
+        b.onclick = (ev) => {
+          ev.stopPropagation();
+          const enc = templeState.encounter;
+          if (!enc) return;
+          const idx = Number(b.dataset.encOptIdx);
+          const picks = (Array.isArray(enc.picks) ? enc.picks : []).filter((p) => p !== idx);
+          commitStateChange({ ...templeState, encounter: { ...enc, picks } }, false);
         };
       });
       const applyEncBtn = document.getElementById("templeApplyEncounterBtn");
       if (applyEncBtn && templeState && templeState.encounter && T && typeof T.applyEncounter === "function") {
         applyEncBtn.onclick = () => {
+          const isCon = templeState.encounter.kind === "console";
           const ep = solveActiveEncounter();
-          if (ep && Array.isArray(ep.board)) {
-            const patch = T.applyEncounter(templeState, ep.board);
-            boardView = "after_run";
-            commitStateChange({ ...templeState, ...patch }, true);
-            ctx.showToast("Architect Console rewards applied!");
-          }
+          const targetBoard = (ep && Array.isArray(ep.board)) ? ep.board : templeState.board;
+          const patch = T.applyEncounter(templeState, targetBoard);
+          justFinishedConsole = isCon;
+          boardView = "after_run";
+          commitStateChange({ ...templeState, ...patch }, true);
+          ctx.showToast(isCon ? "Xipocado's Console rewards applied! Exit Console & finish clearing your Temple." : "Altar sacrifice applied!");
         };
       }
 

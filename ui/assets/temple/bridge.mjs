@@ -639,10 +639,14 @@ function rewardSummaryNote(captureData, nextState) {
   if (!encounter) return ''
   const unread = rewards?.items?.flatMap((c, i) => (c ? [] : [i + 1])) ?? []
   if (!encounter.cards.length) return 'No offered reward cards detected. Select the cards shown in game.'
-  if (!encounter.tiles.length) return 'No lit tiles detected. Select a card in game and paste again, or mark tiles.'
+  if (!encounter.tiles.length) {
+    return "Xipocado's Console detected, but 0 green slots were glowing. In game: click Continue on Doryani, click any reward card on the left so valid empty tiles glow green, then press Ctrl+V (or click those green tiles on the board)."
+  }
   if (rewards?.partial) return 'Reward card list looks cropped. Check for missing cards.'
   if (unread.length) return 'Could not read reward card ' + unread.join(' and ') + '. Verify in list.'
-  if (hidden.length || uncertain.length) return 'Part of the board was covered. Verify any hidden lit tiles.'
+  if (hidden.length || uncertain.length) {
+    return 'Part of the board was covered (e.g. Doryani dialog). Dismiss dialogs if any glowing tiles were missed.'
+  }
   return ''
 }
 
@@ -679,14 +683,19 @@ export function applyCaptureResult(state, plan, captureData, choices = {}) {
   }
   const conflictCount = Object.keys(conflicts).length
 
-  // Console / Architect Rewards path
+  // Console / Architect Rewards path (supports cold-paste straight from Xipocado's Console!)
+  const hasRewardCards = Boolean(
+    captureData.rewards && Array.isArray(captureData.rewards.items) && captureData.rewards.items.some(Boolean),
+  )
   const isConsole =
     Boolean(choices.atConsole) ||
+    hasRewardCards ||
     Boolean(captureData.rewards && base.phase !== 'setup' && (base.run || !uncertain.length))
 
   if (isConsole) {
     const readable = !captureData.hand && (captureData.rewards || captureData.lit?.length)
-    const next = readable ? applyRewards(openedTurn(base, plan), captureData) : null
+    const allowCold = Boolean(hasRewardCards && !base.consoleUsed)
+    const next = readable ? applyRewards(openedTurn(base, plan), captureData, { allowCold }) : null
     if (next) {
       const cardCount = next.encounter?.cards?.length ?? 0
       const litCount = next.encounter?.tiles?.length ?? 0
@@ -975,6 +984,126 @@ function explainPlacement(beforeBoard, afterBoard, card, i, plan, omen) {
 // ---------------------------------------------------------------------------
 // THE ZERO-JARGON NO-THINKING COACH ENGINE
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Xipocado's Console Per-Card Verdict Engine (Mandatory / Optional / Skip)
+// ---------------------------------------------------------------------------
+
+export function buildConsoleVerdicts(state, encPlan, economy = null) {
+  const enc = state?.encounter
+  if (!enc || enc.kind !== 'console') return null
+  const omen = state?.omen ?? null
+  const offeredCards = Array.isArray(enc.cards) ? enc.cards : []
+  const markedTiles = Array.isArray(enc.tiles) ? enc.tiles : []
+  const moves = Array.isArray(encPlan?.moves) ? encPlan.moves : []
+  const optionalRaw = Array.isArray(encPlan?.optional) ? encPlan.optional : []
+  const needsGreenSlots = markedTiles.length === 0
+  const noSafeSlot = Boolean(encPlan?.noSafeSlot)
+
+  const describeCard = (roomId) => {
+    const guide = ROOM_BENCH_GUIDE[roomId]
+    const price = lookupRoomPrice(economy, roomId, omen)
+    return {
+      roomName: rooms[roomId]?.name ?? roomId,
+      itemName: price?.itemName ?? guide?.currencyItem ?? (roomId === 'access' ? "Unlocks Atziri's Chamber" : ''),
+      priceEx: price?.ex ?? 0,
+      priceDiv: price?.div ?? 0,
+      priceText: price?.priceText ?? '',
+      worth: roomId === 'access' ? 999 : rewardWorth(tile(roomId), omen),
+      safeAction: guide?.safeAction ?? '',
+    }
+  }
+
+  const moveByIndex = new Map()
+  const mustPlace = []
+  const includedOptional = []
+  for (const m of moves) {
+    moveByIndex.set(m.index, m)
+    const rid = m.card?.id
+    const meta = describeCard(rid)
+    const isPick = m.optional === true
+    const entry = {
+      index: m.index,
+      roomId: rid,
+      tileIndex: m.i,
+      coord: coord(m.i),
+      isPick,
+      ...meta,
+      reason:
+        rid === 'access'
+          ? m.i === atziriDoor
+            ? "Unlocks Atziri's Chamber directly at E1."
+            : 'Best safe slot for Royal Access without exposing it early.'
+          : isPick
+            ? `Optional vault added to your plan${meta.itemName ? ` (${meta.itemName})` : ''}.`
+            : meta.priceText
+              ? `High-value reward (${meta.itemName ? meta.itemName + ' · ' : ''}${meta.priceText}) — safe to place now.`
+              : `High-value reward${meta.itemName ? ` (${meta.itemName})` : ''} — safe to place now.`,
+    }
+    if (isPick) includedOptional.push(entry)
+    else mustPlace.push(entry)
+  }
+
+  const optByIndex = new Map()
+  const optionalChoices = []
+  for (const m of optionalRaw) {
+    if (moveByIndex.has(m.index)) continue
+    optByIndex.set(m.index, m)
+    const rid = m.card?.id
+    const meta = describeCard(rid)
+    optionalChoices.push({
+      index: m.index,
+      roomId: rid,
+      tileIndex: m.i,
+      coord: coord(m.i),
+      replaces: m.replaces ?? null,
+      ...meta,
+      reason: m.replaces
+        ? `Optional safe slot at ${coord(m.i)} (replaces ${rooms[m.replaces]?.name ?? m.replaces}).`
+        : rid === 'access'
+          ? `Optional Atziri key slot at ${coord(m.i)} — click "+ Place" if you want to chase Atziri.`
+          : `Safe side slot at ${coord(m.i)} — optional vault${meta.itemName ? ` (${meta.itemName})` : ''}. Click "+ Place" if you want to loot it, or skip to keep your grid clean.`,
+    })
+  }
+  optionalChoices.sort((a, b) => b.priceEx - a.priceEx || b.worth - a.worth || a.index - b.index)
+
+  const skipCards = []
+  const seenAccess = offeredCards.findIndex((c) => c?.id === 'access')
+  for (let idx = 0; idx < offeredCards.length; idx++) {
+    if (moveByIndex.has(idx) || optByIndex.has(idx)) continue
+    const rid = offeredCards[idx]?.id
+    if (!rid) continue
+    const meta = describeCard(rid)
+    let reason = 'Leave unplaced — no safe glowing slot left without blocking your snake or Atziri route.'
+    if (needsGreenSlots) {
+      reason = 'Click a reward card in game so green tiles glow, then mark those glowing tiles to score this card.'
+    } else if (rid === 'access' && seenAccess >= 0 && seenAccess !== idx) {
+      reason = 'Duplicate Royal Access card (only 1 Royal Access Chamber can exist on the board).'
+    } else if (rid === 'access' && noSafeSlot) {
+      reason = 'No safe slot for Royal Access without exposing it — mark more green slots or skip this run.'
+    } else if (markedTiles.length <= moves.length) {
+      reason = 'All marked glowing slots are already filled by higher-priority cards above.'
+    }
+    skipCards.push({
+      index: idx,
+      roomId: rid,
+      ...meta,
+      reason,
+    })
+  }
+
+  return {
+    mustPlace,
+    includedOptional,
+    optionalChoices,
+    skipCards,
+    noSafeSlot,
+    needsGreenSlots,
+    totalPlaceCount: mustPlace.length + includedOptional.length,
+    allDoneNote:
+      'You do NOT have to place every offered card. Leave low-value vaults unplaced if you want to keep your snake and Atziri route clean.',
+  }
+}
 
 export function buildNoThinkingGuide(state, plan, economy = null) {
   const omen = state?.omen ?? null

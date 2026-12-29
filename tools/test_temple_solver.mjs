@@ -13,6 +13,7 @@ import {
   biomes,
   blank,
   bossRoute,
+  buildConsoleVerdicts,
   buildNoThinkingGuide,
   buildOrder,
   canRerollReward,
@@ -859,4 +860,119 @@ test('P0/P1 regression: rewardWorth returns 0 for non-restricted rooms and valua
   )
   assert.equal(valuableFarm(midBoard, defaultFarm, baseRules), true)
   assert.equal(valuableFarm(midBoard, defaultFarm, { ...baseRules, omen: omenHighReward }), false)
+})
+
+test("Xipocado's Console cold-paste, optional vault picks, skip verdicts & JSON round-trip", () => {
+  // 1. Cold paste straight from phase='setup' (e.g. player defeated Architect before syncing Omen,
+  //    with Doryani dialog occluding bottom tiles and 0 green slots clicked yet)
+  const fresh = initialState({
+    economyWeights: sampleEconomy.economyWeights,
+  })
+  assert.equal(fresh.phase, 'setup')
+
+  const coldBoard = {}
+  coldBoard[at('E8')] = tile('path', 1, 15)
+  coldBoard[at('E7')] = tile('garrison', 2)
+  coldBoard[at('E6')] = tile('spymaster', 2)
+  coldBoard[at('E5')] = tile('garrison', 3)
+  coldBoard[at('E4')] = tile('armoury', 2)
+
+  const coldCapture = {
+    board: coldBoard,
+    uncertain: [at('D8'), at('F8')], // Doryani dialog covering bottom cells
+    rewards: {
+      partial: false,
+      items: [
+        tile('access'),
+        tile('gems'),
+        tile('tablets'),
+        tile('augments'),
+        tile('augments'),
+        tile('gems'),
+      ],
+    },
+    lit: [], // User screenshotted before clicking a card so 0 green tiles glowed
+    inventory: { partial: false, items: ['lock'] },
+    width: 1920,
+    height: 1080,
+  }
+
+  const resCold = applyCaptureResult(fresh, null, coldCapture)
+  assert.equal(resCold.applied, true, 'cold paste of Xipocado Console rewards must succeed from setup')
+  assert.equal(resCold.openEncounter, true)
+  assert.equal(resCold.encounterKind, 'console')
+  assert.match(resCold.summary, /0 green slots|glow green/i)
+  assert.equal(resCold.state.encounter.coldPaste, true)
+  assert.equal(resCold.state.encounter.cards.length, 6)
+  assert.deepEqual(resCold.state.inventory, ['lock'])
+
+  // Verdicts with 0 marked green tiles must clearly tell user to mark glowing slots
+  const v0 = buildConsoleVerdicts(resCold.state, null, sampleEconomy)
+  assert.equal(v0.needsGreenSlots, true)
+  assert.equal(v0.mustPlace.length, 0)
+  assert.equal(v0.skipCards.length, 6)
+
+  // 2a. If every marked tile is directly exposed without Atziri's Door (E1), solver must warn noSafeSlot!
+  const exposedSlots = {
+    ...resCold.state,
+    rush: true,
+    encounter: {
+      ...resCold.state.encounter,
+      tiles: [at('E3'), at('D4'), at('F4')],
+    },
+  }
+  const epExposed = planEncounter(exposedSlots)
+  const vExposed = buildConsoleVerdicts(exposedSlots, epExposed, sampleEconomy)
+  assert.equal(vExposed.noSafeSlot, true, 'all-connected slots without E1 must flag noSafeSlot for Royal Access')
+
+  // 2b. Include a safe unexposed slot (E2) alongside side vault slots (D4, F4) -> Royal Access placed + optional vaults surfaced!
+  const withSlots = {
+    ...resCold.state,
+    rush: true,
+    encounter: {
+      ...resCold.state.encounter,
+      tiles: [at('E2'), at('D4'), at('F4')],
+    },
+  }
+  const ep1 = planEncounter(withSlots)
+  const v1 = buildConsoleVerdicts(withSlots, ep1, sampleEconomy)
+  assert.equal(v1.needsGreenSlots, false)
+  assert.equal(v1.noSafeSlot, false)
+  assert.ok(v1.mustPlace.some((m) => m.roomId === 'access'), 'Royal Access must be in mustPlace')
+  assert.ok(
+    v1.optionalChoices.length >= 1,
+    'remaining vaults with safe slots must be surfaced in optionalChoices instead of silently dropped',
+  )
+  // Every single offered card must be accounted for across mustPlace + includedOptional + optionalChoices + skipCards
+  const accounted1 =
+    v1.mustPlace.length + v1.includedOptional.length + v1.optionalChoices.length + v1.skipCards.length
+  assert.equal(accounted1, withSlots.encounter.cards.length, 'every offered card must have an explicit verdict')
+
+  // 3. Player clicks "+ Place" on first optional vault -> moves into includedOptional & persists across JSON round-trip
+  const firstOpt = v1.optionalChoices[0]
+  const withPick = {
+    ...withSlots,
+    encounter: {
+      ...withSlots.encounter,
+      picks: [firstOpt.index],
+    },
+  }
+  const rt = restoreState(JSON.stringify(withPick))
+  assert.equal(rt.encounter.coldPaste, true, 'coldPaste must survive JSON restore')
+  assert.deepEqual(rt.encounter.picks, [firstOpt.index], 'optional picks must survive JSON restore')
+
+  const ep2 = planEncounter(rt)
+  const v2 = buildConsoleVerdicts(rt, ep2, sampleEconomy)
+  assert.ok(
+    v2.includedOptional.some((m) => m.index === firstOpt.index),
+    'picked optional vault must appear in includedOptional',
+  )
+  const accounted2 =
+    v2.mustPlace.length + v2.includedOptional.length + v2.optionalChoices.length + v2.skipCards.length
+  assert.equal(accounted2, rt.encounter.cards.length)
+
+  // 4. Applying encounter commits placements cleanly and exits encounter
+  const afterApply = applyEncounter(rt, ep2.board)
+  assert.equal(afterApply.encounter, null)
+  assert.equal(afterApply.consoleUsed, true)
 })

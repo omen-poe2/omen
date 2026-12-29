@@ -80,15 +80,22 @@ export function confirmedTurn(state, plan) {
 
 const earlyRewards = ['reward', 'augments', 'uniques']
 
-function fillConsole(state, rewards, lit) {
+function fillConsole(state, rewards, lit, opts = {}) {
   const { encounter, board } = state
-  if (encounter ? encounter.kind !== 'console' : state.run?.step === 'atziri' || !canUseConsole(state)) return null
+  const allowCold = opts.allowCold === true
+  if (
+    encounter
+      ? encounter.kind !== 'console'
+      : state.run?.step === 'atziri' || (!allowCold && !canUseConsole(state))
+  )
+    return null
   const event = { ...newEncounter('console', state.atlasReady), ...encounter, review: false, picks: undefined }
   const keep = !rewards || (rewards.partial && event.cards.length)
   const ids = (keep ? event.cards : rewards.items).flatMap((c) => (c ? [c.id] : []))
   if (ids.some((id) => biomes.includes(id))) event.secrets = true
   if (ids.includes('access')) event.area = '75+'
   else if (event.area === 'Present' && ids.some((id) => !earlyRewards.includes(id))) event.area = 'Below 75'
+  if (allowCold && !pool(board, event).length) event.coldPaste = true
   const allowed = pool(board, event)
   if (!allowed.length) return null
   event.cards = ids
@@ -104,14 +111,20 @@ export function openedTurn(state, plan) {
   return { ...state, ...recordPlan(state, plan) }
 }
 
-export function applyRewards(state, { board, uncertain = [], rewards, lit = [] }) {
+export function applyRewards(state, { board, uncertain = [], rewards, lit = [], inventory }, opts = {}) {
   const cells = Object.fromEntries(Object.entries(board ?? {}).filter(([i]) => !uncertain.includes(Number(i))))
-  const edits = readBoard({ ...state, run: null }, cells)
-  const seen = { ...state, board: Object.assign(state.board.slice(), edits) }
+  const edits = readBoard({ ...state, run: null }, cells) ?? {}
+  const nextBoard = Object.assign(state.board.slice(), edits)
+  let nextInv = state.inventory
+  if (inventory && !inventory.partial && Array.isArray(inventory.items)) {
+    const cleanInv = inventory.items.filter((k) => typeof k === 'string' && inventoryItems.has(k))
+    if (cleanInv.length === inventory.items.length && cleanInv.length <= 6) nextInv = cleanInv
+  }
+  const seen = { ...state, board: nextBoard, inventory: nextInv }
   const kept = ([i]) => seen.board[i]?.id === state.board[i]?.id
   if (state.run) seen.run = { ...state.run, edits: Object.fromEntries(Object.entries(state.run.edits).filter(kept)) }
   if (state.pending) seen.pending = { ...state.pending, sent: forecast(seen.board).count }
-  return fillConsole(seen, rewards, lit) ?? fillConsole(state, rewards, lit)
+  return fillConsole(seen, rewards, lit, opts) ?? fillConsole(state, rewards, lit, opts)
 }
 
 export function applyCapture(state, capture) {

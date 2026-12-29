@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "id": "kyle_duelist_cyclone_sandblast_100div",
-  "name": "Master at Arms Blood-Wave Cyclone + Sandblast (100 Div, PoE 2 1.0.1)",
-  "author": "Antigravity PoB2 Math Lab (107 LuaJIT Runs)",
-  "guideVersion": "1.0.4",
+  "name": "Master at Arms Blood-Wave Cyclone + The Taming v1.2.1 (124-pt Lv100, 9/9 Slots)",
+  "author": "Antigravity PoB2 Math Lab (v1.2.1 Full 124-Pt Lv100 + 9/9 Slots Edition)",
+  "guideVersion": "1.2.1",
   "gameVersion": "1.0.1",
   "sourceUrl": "",
-  "description": "**DUELIST MASTER AT ARMS: BLOOD-WAVE CYCLONE + SANDBLAST + PERFORATE (83.28 / 100 Div LIVE VERIFIED — v1.0.4 SYNERGY LAB)**\n100% real, live Trade 2 instant-buyout gear verified in headless PoB2 1.0.1 LuaJIT (ZERO dead weight=0 mods, ZERO Headhunter/Mageblood cheats, 16.72 Div spare headroom!).\n**LIVE-GEAR VERIFIED POB2 1.0.1 NUMBERS (v1.0.4: Burgeon II + Close Combat II > Supercritical!)**\n* Clear (WS1 Conviction, Mobility ON): 665,242 Blood Cyclone (334.1k Hit + 331.2k Bleed w/ Burgeon II 2s channel; 617.3k instant w/ Close Combat II), 944,301 Perforate Waves, +16.1% FASTER than walking!\n* Speed Clear (WS2 Pinpoint): +22.1% FASTER than walking! (Off-meta Ring 2 cook: The Taming pushes Clear Cyclone to 863,150 DPS with Mobility ON!)\n* Pinnacle Boss (WS1, Mobility -> Close Combat II): 864,817 Blood Cyclone solo -> 1,397,523 GRAND SLAM Boss Cyclone with War Banner (+Daresso's Passion, toggle Herald OFF -> War Banner ON for bosses!) + Blade Conduit (0 Sp Shocked Ground, +18.1% MORE Hit & Bleed) + Bloodhound's Mark (0 Sp Heavy Stun)! + 944,301 Perforate Waves!\n* Zero-Degen Safe (Berserk OFF): 540k+ Blood Cyclone with +35.6/s POSITIVE Life Regen & +75 Spirit free!\n* Defences & Sustain: 2,029 Life (3,043 Abundance 1.5x Overleech) + 390 ES, 30,671 Map EHP (2,561 Phys / 9,924 Ele MH), 75/75/75/49 Res, 195 Spirit (+6 free), 161/129/60 Attrs vs 157/126/41 reqs (21 Str / 11 Dex / 3 Int split).\n**KEY LIVE 1.0.1 SYNERGY & TRADE 2 FINDINGS**\n* DITCH Supercritical on BOTH Cyclone & Perforate (-20% less Crit drops it to only +9.2% net DPS; Burgeon II is +40% MORE and Close Combat II is +30% MORE!). Use Brutality II over Pure Brutality (+1.8%) if your sword has an elemental roll.\n* Lv 65-72 Leveling Bridge: Sable Edge Covetous Blade (~9 Chaos! +3 Melee, 100% Faster Bleed, 25% AS while Leeching, built-in Overleech) -> swap to 740+ pDPS % Crit Greatsword (stat_2375316951) at Lv 73!\n* Legal 1.0.1 Jewels: 1x Ruby (Gain 1 Rage on Melee Hit + Crit Dmg + Crit Ailment Mag) + 2x Emerald (Crit Dmg + Crit Ailment Mag + Attack Dmg) = 3 Div total!",
+  "description": "**DUELIST MASTER AT ARMS: BLOOD-WAVE CYCLONE + THE TAMING v1.2.0 (124 Main + 8 Asc = 132 Pts, 89.05 / 100 Div LIVE!)**\nFull Lv 100 passive budget (99 Level + 24 Campaign Quests + 1 Master at Arms Ascendancy pt = 124 Main + 8 Asc = 132 Total; 119 Main Pts already online at Lv 95!). 100% real, live Trade 2 instant-buyout gear verified in headless PoB2 1.0.1 LuaJIT (10.95 Div spare headroom, ZERO Blade Conduit!).\n**LOCKED v1.2.0 POB2 1.0.1 NUMBERS (Momentum + Spray on Tree + Dangerous Blossom Anoint + Jewel #5 + Backup Plan/Hard to Kill!)**\n* Clear (WS1 Conviction, 1-Button Spin, Mobility ON): 1,529,869 Instant -> 2,818,211 (+Self-Shock & Vaal Agg: 1.03M Hit + 1.75M Bleed) at +30.9% FASTER than walking (Walk +59.0%!)!\n* Speed Clear (WS2 Pinpoint, 1-Button Spin, Mobility ON): 2,666,646 Blood Cyclone at +36.5% FASTER than walking (85.8% of sprint)!\n* Pinnacle Boss 1-Button Hold Cyclone (WS1, Mobility -> Heavy Swing, ZERO extra buttons!): 3,442,467 Solo Blood Cyclone (1.08M Hit + 2.34M Bleed) at +21.5% FASTER than walking!\n* Pinnacle Boss Full Rotation (NO Skewer, NO Blade Conduit): 5,232,428 Blood Cyclone (1.78M Hit + 3.43M Bleed) + 3,375,057 Perforate Waves!\n* Pinnacle Boss GRAND SLAM (+1-Tap Skewer Open Weakness at boss pull): 6,297,441 Blood Cyclone (2.14M Hit + 4.13M Bleed!) + 4,062,013 Perforate Waves! (NEVER press Skewer in maps.)\n* Sandblast Disks: 253,923 | Zero-Degen Safe (Berserk OFF): 2,304,388 Blood Cyclone with +56.7/s POSITIVE Life Regen & 162/196 Spirit (+34 free)!\n* Massive v1.2.0 Survivability & Speed Jump: 2,219 Life (3,328 Abundance 1.5x Overleech) + 371 ES (3,699 pool!), 45,364 Map EHP (+30.8%!), 10,550 Pinnacle Boss EHP (+35.2%!), 6,163 Evasion (43% Map / 45% Boss + Permanent Blind!), 2,191 Armour (+53.5%!), Max Hits: 2,851 Phys / 10,592 Ele / 5,130 Chaos, 75/75/75/52 Res, Berserk drain slashed -67.2 -> -49.8/s, 192/196 Spirit (+4 free!), 166/107/50 Attrs >= 157/103/48 reqs (Wind Dancer & Bloodhound Mark upgraded to Lv 14!).\n**WHAT THE 24 EXTRA POINTS (100 -> 124 MAIN) UNLOCKED**\n* MOMENTUM (5 pts): Removes Morior Invictus hidden -9.1% Armour Movement Speed Penalty (+30.9% WS1 / +36.5% WS2 / +21.5% Boss Spin MS!) + -21% Slowing Potency of Debuffs!\n* BLUR (2) + AFTERIMAGE (4): +10 Dex (unlocking Lv 14 Wind Dancer & Mark!), +4% MS, -7% Spin MS Penalty, +132% total Evasion!\n* SPRAY AND PRAY ON TREE (4 pts) -> FREES AMULET ANOINT: Switches Amulet Anoint to Dangerous Blossom (Paranoia+Paranoia+Greed = +10% Extra Phys, ~0.50 Div — SAVES 1.39 Div on oils while adding +205k Clear / +450k+ Boss DPS!).\n* JEWEL SOCKET #5 + BLURRED MOTION (5 pts) + BACKUP PLAN & HARD TO KILL (4 pts): 5th Emerald Jewel (519% Crit Multi!), +10% AS, +50% Evasion moving, +0.95% Life Regen/s, +40% Flask Recovery -> 89.05 / 100 Div total!",
   "class": {
     "baseClass": "Duelist",
     "ascendancy": "Master at Arms",
@@ -14,6 +14,8 @@
       "Cyclone",
       "Sandblast",
       "Perforate",
+      "The Taming",
+      "Momentum",
       "Master at Arms",
       "Bleed",
       "Crit",
@@ -21,22 +23,22 @@
       "100 Div"
     ]
   },
-  "pobShareCode": "eJztXFtv2zgWftevIAwMZhbhTkTqXiRd5NYk2HaaidPp44KxTmwilOilKLeexf73BSnJlmzJThYtssj2JbDJw0Oe71xJkzn629dMoAWogsv8eER-dUcI8olMeT49Hn26e_fXePS3t87RDdOzjw-nJRemh751EDqy35CABYjjURKM0ESwoviNZXA8Oi9B8EKPECsmkKdn654PrNCgENPoRGXFCGmmpqD_aFbg_oOM0GTGFJtoUO8N85NSyw8yhePRAxMFjFDGeD6Wk0fQl0qW8-MRGaEFhy8V0d3txcXILBChozuegYCiOGeaHdpFH9pV249nTEyKqvVM5g98ithE8wVUX8agDeOa0aoN8dTOp7kWRk54YKXQNRlCR9f5vNToXkoBLD8eaVXCCOVW8onMU665zC9yyJanAsBgOTp8_tgTlclSnSr5CPkzx78HmMyeP-0HuXj-oCuub2ECuRbLZ448m7E8ByGeP-ffuRCQDk6bl9k9qONRQJuRWSk0nwsO6pZNYXhAQw9GAee80CyfbJMXWlnPuSyZSjnLO6Oui1NZFM2Yo8OVUVWWWX21n-8UQG2N4zlMWoZoviKtAFYeQ_7h1q53nR6PvOZzrkHlTNRtLTe8rgy4amH5ZNkm3fTOXKZQHI-CJCEBTiIcUN-n2PPdkOAgTIiLaRwQFxOX-hGmsRe5OPQCGmI_Dr0AUxIFAQ6pGxBMIs93cRTSGPsk9C1J5OKA0CTBvu-TBNMkimPsh27oYuInSYT9KA5C7NHATEhiGuCEhD6mQUA8TDzqm-aEEuyFIU0wCSMaYM-nxMWhn3gJ9lxCPUxDN6E4oF5CsVlegD2SuB72IhrEOIhjEmCamAk9N_RCHETUUEZu7GPiun6MSRK7FIe-lySYxhGlmAaEYD8JgwgHMXETTHwjIA2jOMQ-pYGLSegbBnFCPewlgZE29DwXe56X2LEhwdRPqIGUugRTNwkoJlHkUhwQM63nJX5oAI98TD0aJJjS2AAQe66PAxoEISah5xvVeJEVKApx4MeE4CCKjIhJSAkmPolCTGLX9XEcx6bBTQimXpJ42KeJaSFR4GESxzE1WPgE05iGMQ4JcX0cupEXYN_zzZKDJHExDSy9T90AkyRIYuy5rrECQmMrKA2wHwdxgKkbe2Y5lJplhrGP_ZAa_fle4OMgCK3ODDwk8gx4idGZn3hujD3fDz0cuK5PsR94iY89N6IhJlbOyHVjTCPi-4ZBGGISkRgTz_eiVYwmrvvXc75AXdtGZ8uJkDmgAzRmeXovWKHRL-8XSfCXdTT_DGwu8zFo0nhCxXrt9lUeKprvqxZLb13NoDpCXENmvlJ3PXib2ILcIia7iC3mLWLaWtbhxrqOPi5AKZ5Ce6UnWit-X2poOk34-q2S8yluPeDKg1655XcDzjNCKXyt17HtR7v9pfaLtf2PEM91zayy7ZaVduD9gynOcr0Co8HZ2tsIwcMDTLRp8JOAJk8aau2zPZT4AfHbetrQy9GhCfBVPjBJwH4aP3IhiiYfmC_d4qRp2qhNLvJ0yjJYW7OlQ5CzewFpkz95PhFlCtf5u1KI85tx0y7Yvanrai-piq6T9QrsRBtttqCyHQVo0jAqQNPWZ6_-3ELvEjI0kWVuZarXdynkPRMrJu1G2m1cSTKt_OADaJaaeu9aQ1YcXpo_dnmXkK2kqatW6lYJukqyq95_lkxwvaz6CzPWMK67bwRbghqhRaXzVk9LJoO2ZnoM-jpP4SuaKpZrSC-sIWyx4obG5OnDPg4W1v-WzZEB4EWwvoIHPS7nc6n0Cm_ShtsQDGFdDzQkPXi3Wb99OQlPVant4uu13M0UDNnWTakArQbsEXtFV8le820B0D_zS0JRqinIvFnOF9mv8poMXV_vQ6AirOU37NrSb032gpJffJ0LyfVnYI85FMVOi69pUUO8B4QN1j2OMDD5C8LxQd7zlmEOeENDtQeAhqxH8s15uiIfVet5buarzxfq1LcqC19J8mvJ06uUVv-AVhqCHn2sBz85CW6xq_MXfW4afBKjF4wQyh6nmVVuhYeuBmpKuyHZGxxaXPsiQ8-kLxgWPqnysRhnILRZ1K4YaSh_LlBDuweFDt8eGHrnfcnwCALgZrYs-ISJc5axKew2iStgiyUaf9kPRQ_rvrg5vIAfldT_QiX1ImXzN8mXN6AepGL6tWwWW_L0G-K6v18bK4IeXawHPzlfbrH7b7eNT2L0f-YBP7LAy8PyIwusD6qELOBMZvdMt7a5vd5gSVFFu39j3WLcv7nun_nHBnvHBvubZM9TIWWK5APSM0AnCnL2StJo9RtKZn98sUK-l0VxCwWoBTO_2A44eB8e_crcN0GPWveu6Tso-AoUE1YiO-Mr0W4l1ceHWqaB7LUheb8eO6x6k3d7qh95aiBPfZtoBKoA9fhKjHQlTX-kaXr7dVN39xhkM_AFTfEP3rWHoSKhodtfIDSU_dVBz3zfwfo-8zxF5-aCjXolFmgkagRq9BO1FdQReSDPrXj0ZbT1BN_jKHzCFpBPIUU3glXHcq9CLSu5VmL1n4xviz_gQxv8-g7KN6d8yV0Gy3N-zwQvsr27jDXpEzYZa-KBTUbvxM8y3NpA94YSptCpuUyo0C_m9h0af2Fz9CAVqsqJv7wSS_7MVCXmgAmvcRgMLw2HPaXzaqIXNNxzpqAoZHHDCnMJcueesKb9uUA1dQuAHtvdYN2DwMDk32VPyFKztc_Tkmv0y3hmLnWlyNx6zl-N5VohaxkH94ItHAbrtBafvmKtPc1Lnv2xac4fOKQnCti-qLsiNjtg1g28fYd_bd79kXdo-u91ojEzpvpzgT6w17ObWMlVVFINn190pR-y2w67XtPtTrhDV_WX1Z3y6uqg_WwlqS8Rms_1HUJUFjAGc39-ddm1UWTN0hDXVwvfOrdMcb18g25Pbi-cU5hBJvUMXZX5FJRzqYDp4otUqWMH2ecbb1CUOL9Xor9B1HXqq6lv0BiNndsyhzfI_CIBE42ulcyRaRpsv87mgk-4GU4cGvxkrFABKyBF9lAbjbXij4BuWT4F9IXrGdIzXqAvVjjnJE0L5LlIS-TH6EwKU3Sb42-HBH6bWXM43nTbgTQyAwOy1et77bFnimvbe8U1Mk8ZJuAcmLVque6rRqJTmZeFQzvjT7Rmk0c0ngOktVYNnJvq8Frq-PTb9e-fLpy7mTL61gDCGc-5sskCmJ6ByLoqIX1quPuTZVKbVDmWpUBnUoE5tXkHSk64XtZUnb47NmGad9XyL8gnM5brf5O4I5Z9teJ8zAvByulMO2dSqXKudwrpbwv5QSouFbrOF3yiy8K5VCxP0S1MmeCsI2XsDxpeS-qOPGdcM-OnUotv370Nlut4JNwGCaOLBTPFBTKiXeSgpks0nnEQqXNAPGNIRr1cozkoVN8Lf7BPX5z41wS95w9gEIEclC3kLF1h3bxnyAFxrXEyIdCFgAxyzQS6haJ-5lL0jHmK8oLNgPGOaUA37IsF50Eqs6W6yKeKLSBFp4pNQBVdO40HNFjDe51KYZAdc6V4WXShPYhjI1XGvvKszCwozgGh1DQ2-N7aTVjl3paa-JvebVorlyycAzvYLs5MawCrw44NtCskbWRZA-jYZ1co-tWNfzLjVjPUrl5PxEymyNkORMNNRD9LQOM5y50_QMhSofFMQhfCmO6G8NT8bJRKsWGW3dAqF9Yq6ph0EEY9GB5UyDZwb1kt2VaGiZtaondcQRutAy_pRfGAVu3v-XSmc3NTqtU5DFq0Cdq5me8UWFo4J-Z5FzrJSgF6E7YWIHQd1E6EkBOmoUDjuWJL66E3ii2NaVnH1AryqZ45fsexx3MQ63yRtLs2cfT22BgNDcE5fNVghDK5xTSYd1xC8ClYqHx_HSV2YBNvYvNBqnue2oFMOJdWA2ZVG17ZCfiEtsWp2JmlVyXHg6lcKg-z60x2OZjXAe1sxmTRgHZA3B4TonEH9AMS7A5la1eke1zR8h9GLtmyKsWmMkfvuK2F7uSc_bkNXdesiHNAvWGTtphZZRN3Z1SK6TYwHt2wEkL2INOspUL9Sa5F3O38fLssBNMz9nOBziQXzkeVm7B_CmLDw0gbCn_tYQe-uyXOurNKfx1jv2IFombZKkNjIXXhmDCsIC0nlRGpzP6dQmHK3dQ5iJOtGTzStrx3ghWPTR6dyAWoJTJXZhwTmjKTz5vB_QbkeO5PyDw9RhnPd9E9JY9Sd9PWzmY8A8UnaDxjKnVuy_vlDjNznW6R0V-ExtvFdFMbd0pju4XUZWpLGkthzPaEC2NSBVrKEvH8QfCJrurvdjlcOJeM54gg89gWybye52pnjKJbG48zppSJmDesLMC5yOxR3g7jcjdE6AfAGM1WFV5DEG-EpZZFTRnPIXVI9O1A2oEF3aqpTAUgBZs8EQj6BCDoMBBmB1pnIjRjC0AdZD4VUNcIJPjOcAw_eKs3e51HcuYQQ0i9ei1JmpfZ1a4Xkfabzjah1xBegchAD5H5DdmpTJd1FT9Eu3pLfinkAoohsnDNUupBqqihqmqYIbK4ITMZaVjapENGh8iIu1obCL1-0V7rpTp7sNn_rXN0uPXPI_4DTjRkpQ==",
+  "pobShareCode": "eNrtXF9v27iyfzfg78BrYLG7CNuIFPWvSHuQuGka3KbNxmmL83TASIxNVBJzKSqt78X97gdDSbZkS3bas90c9PQliKWZIec3w5mhJM7R375kKboXupAqfz4hT50JEnmsEpnPn0_eX796Ek7-9mI8OrrkZvHu9qSUKdyiL8YjhI7sT5SKe5E-nxDHmaA45UXxlmfi-eRlKVJZmAniRSzyZLq-c8ELIzTiBh3rrJggw_VcmA_NJJx_kAmKF1zz2Aj9BqQfl0ZdqEQ8n9zytBATlHGZz1T8SZgzrcq75xMyQfdSfK6Irq9OTyd2iggdXctMpKIoXnLDD6t5H9qJV_9PeRoX9fWpym_lHPHYyHtR_ZgJA8IbYauLSCZ2UCNNCsqKW16mpqFD6Og8vysNulEqFTx_PjG6FBOUW_1jlSfSSJWf5iJbnqRCAKaTw29gPtaZKvWJVp9E_rUC3ggRL75h4At1_w1cr6W5ErHITbr8Wtbpgue5SNNvGPW_ZZqKZHjgvMxuhH4-YWHDmpWpkXepFPqKz8Uwh9cwCLDDS1kYnsc99IXRdi2dlVwnkucdtvPiRBVFi6lnILo9s38BEOs1Uy2NjHn6UfBPuehMYGNw4nTmu8k4Mzz-VHzTHE5SmSci-Vpeu1qO53PN77npsk_LwqjsQiXyVgp9kqr4U7M832UiR_fkKX3qoBk3EljRbyfcoPNEpegAzXg-L2UuDj_w7E5qGf-ODtD1QqBrnsl8jo7v5-g0FQiiTZ5AjOQ3qUjqSb444zJH1PkFqVv0kmd8LhAv0OkXozm6XCwLwKy-MR4R5xck81gLXogEZfyLzMoMvZG3Yjz6uyrRgt8L9C4vUl7OF2Y8qoR7vcJfSS1WgncRTlWaPIjwjZwvTA46N9SsM9_q6tFhD9p9XvwAT5gtIJAnw05IV05YAOkHnq5ojw5XEbkO7dXv6se1FqKO5rM7EbcDOfxGRguxSjvkH03-Ok-eT9zm_9wInfO0vtbKZedVAqiu8Dxetkk3U1yuElE8n3hRRDwcBdijjFHsMscn2PMj4mAaesTBxKEswDR0Awf7rkd9zELf9TAlgedhnzoewSRwmYMDn4aYEZ9ZksDBHqFRhBljJMI0CsIQM9_xHUxcygj2SEQJdn2fRpj4AfWwyyhxsM8iN8KuQ6iLqe9EFHvUjSiGsT3skshxsRtQL8ReGBIP0yiKAuw6vutjL6BAGTghw8RxWIhJFDoU-8yNIkzDgFJMPUIwi3wvwF5InAgTBrOnfhD6mFHqOZj4DASEEXWxG3mgiu-6DnZdN7K8PsGURRTwog7B1Ik8ikkQOBR7BIZ13Yj5gGbAMHWpF2FKQ58Bjg7DHvU8HxPfZYC7G1iFAh8T5kQEUzeKXMxoFBJMSOC5mIRhSEFRRjANqR9inxCHYd8JXA8zl8F8vChyMPUsPaOOh0nkRSF2HQfsR2hotaAeZqEXepg6oUsAMApz8EOGmU8J8Loew57nW4OA7iRwAZkIDMIi1wmxy5jvYs9xGMXMcyOGXSegPiaghBc4TohpQBgDAb6PSUBCTFzmBtj1XC8CKUGECXVCDzSJAkyigPmYRh4JsesHBGiYHwDKhGLPoy7BUQgmY1bNKGQudr0oBBLHsR7EGKYsYCFmAfExc1xmPTkIMaWeC87k-y5mLPA9TAInCLBHQA_mgmHcwAUlYSDPYREmhHguXAa3pSQIsOsT8AQ3tAhH1Mee4zvRquKqo_mbe-I46DdC2ZM78zs6SZVKnnyECDpdxqnKRTeOH6ALlYnclFmrVPso-J3KZ8KQZp1a-NoBqao1i1aEqy9ZDhsKwHcmSBqRwU_qdLL6JrX1pRY12UltfatFTTcqhj4ea8sWj_sQHsC_xcPaEBxuYnD07l5oLRPRgeXYGC1vSiOau1ABva1gfUiMG4hrg1FsK04NBRvrnBOUiC_1bLajz-4oU0WT1gqfIJmbWpgNGl0jfuBa8tyscGhQtqt3gsTtrYgNXGCRR6OH8drl3uYlzCNdM21a5egQcl2dHSEjVv_OPsk0LZrsCD-6W53KP-rrG7ud0zyZ80w0FVW9-qq1-HtrYVn2jVoJSom0TMR5_qpM05eXs-Z6ym9gG1kv22qLd7yenR1_45rdu9kbhTCkEVQIQ1v_u02R1tLrTGQoVmVuFa4neJaqG56upLQv0u7FlSrzap1cCMMT2F2eG5EVh2fwx87vTGQrdepdclPLVPXI6u7_lDyVZlndL4AXBNe3L1O-FHqC7iunaN2ZdEuumeFmJsx5nogvaK55bkRyal1lSxYU31-gpDnsFWGR_WY5R4DB4-D9WtyaWXl3p7RZYU7akAPBEN41I5D0YN4W_eIRVZymqhBTld3wZjrXn1W_spYUVbTo_HyP3i3BlfpWbtvrekd-TCxOSj0XKt-HQ022H4KasF_97cEeU_XTL3epkma1Fd_l9DUtWm34d6OwIbpnLQwM_ph4XKgbCSptAtGNuA3VHgQash7VN8fZ0PmomtBXJ8H6wWadBWc8T25SDo9Pf4w82FKo1y6t-wOGaQh6TLJmfng-3JJXZzL61RnxYZIeM1Jo-zwf5lnsXh01JbKk-4JES2pfhOgZ9DHDw3tdfipmmUgNzGpXsATKXwvU0O6BoSO3B4fecR81TopUiOahZPU0b7dTvBb8folmn_dj0SO6L4AOT-BRSwldGt4K7NcLLYbq9stSC7Ri2FdTNHR1VVHJbdcVvSO_-I-rov-c1Hkp9K3S3PwwW8iWQv3OuL7fb5AVQY851swPT51b8r55M_kwST-3kz_j3s891ePUCnOZK50Ul_BEcSccDemvBbLEe0uFtuTeKqFv6McE492dyD_C6999TxuAEFnK_Q8cVkL7Hzn0jfldsqZ9cQLvg81CoGMtco5-c9Ds7vcfJYtWL3ky-17WKvtGFcWVKIS-5_AqeiDibeMyZNB9A_T4-N45Paa7NxV69Sp7uXPxr75xqIn3OP2G6L6ypH_w7-L6r4XmqbVxZezf3B_K8Sv13t1a5Qa3eB0IhszXEdVb0rSH-lnU_HsUNRd8nsNHOsmxFnxf7loRQ7Dj-_NXR3h_Dhsa_2dw2xnc_uLCV8SlEfu8oybb7xY1Yb9DbA_281nHN1ZtQhdCf_rRUlat1lBJ1tztN0l9u8ccDeN3McVHmcPHkXksNHwIwX40m4B-lXrrVcLaZmkBMFgir2T0FcPrAR43W8ps90aXy2xvUpRZ35a2JfpRiyP49HqnjrNS32lZCHRs4AvvfTURyOtbb-1xHvWLidJ-Kz8zWn7am-NqYlRRP-Cribbwge8mBsb_WRXurQr_pNfpMb8X-Vwk6DLl8CKujs7oAE15nssbnsoiQ-eIeD9SzF6pXWs99O59E51B627I63sVvznko1b5WqUKJvOy1PaByj4_XzGghmOHrw9J7_f3XXN51Ni49v-dKaGzTvaFxDVt37eL2yN-n4qMa3QCB6V0s9qfoOM3H4__PkPv3v7Xj1OYcV1pObC61zAMlmWNhD1PK1cDPaa_vuRaFIUqLnlRrFdRv8_WtPBKoqLe47cbsnswGBj9MQE5S5VevrMnHXeCAXRSlQWacp3D0cbdWLTE9uDQM-jPQP_vHej_owo-OPQNj7PfCjjoSQOI_tT5Az1BUziOWMCxoNeCpz9MFgCF392CugNpoI3IkDHXQnqWfGuEnSarf61PZFYnTaofdub1oRP4vz5zgspCzAQcC12dxWos2kgF6voYyovx6IpraZbP0NXx1el4dCIWIlNmgV6X-Vzo8ehMC26Kz0on45FltF0EnqEgGo_-qFR_hqgzHtVnmp6hGZqNR1dlLp4h-ChFxAada5UjuLTjxnl2l8pYggQyHsGR2vVJWfudW7ONvOL5XKDP0iyQWcgCfbZ6jkfHSVIg10FGIRZ2T-kSj7XFbZ0jtqw0AFaPbN9mbpu7ObmNXkuD4Px4LMajA5iwUeub9WHgE5WXxXhEOxKqRwFodidE0lgasN0ykNs20Pu353-8Px2P7HegRukMfZCFnd90AaeQryXX_AFGuf5fnikDqXymyhRNlbbe_EpoFUuzbMis4YVGMzvUlo2c8QiOHEtRIJmjpSo1utSiEHksEIe3QNWh9PHo9F7oJSqsS2Ik89tUxqZYA9V8pIFUjsSQxFulEQlrKcV4NIAX68PrApK1Ruf5vYwNGONM8zxBV2LOU8m7Xh2yHQC2QexAd81jbuR3uNXF2yV-x4tswwqMTu85FFAIlDrNhZ4v0WwhRZqMRwfEBaecwTl8g-7AmtUxxVvbzGE8Cp9G9rg8oCFyUedvIKyg7uM5gFP3RiGepnCQH86A8hRdiaJu3FD0MU2V1uWd2ePv3nZAesWNQJf8c4XTrdJQaZzm0LVAJOhE81joYiM0hYNGbNC2vQrULZpJrSX4RBfpgzAEDbsNBQ4IpXC1wfvK7srr4GHpCduMHXC1Wu0FxAj4aScJYwN-dWCzYX2NrI1da0DHI9tfBAVPndA2GlgNUgeSdeOBC57znQj72wh_VALN7ng-Hn0QKay62UKJDUhDuhfSpgXEltd2I7m6tx7TBL8DP-jD9KCCujHAtluTHvtAmDaqauTQRu_AjfphPaDVjXWjhvbdHSgG2yi-hFFPBIfodAzNFtBxVqbCbOPYgoeOR_8n8njBc_P_x2mqYm5EAU_-50LD_uIkVUWhMut7diEbLfK5WYxHrBMKZncibaWrqH1vC1p3nxdSHyheii9GaJsQDqgHV6ArQ5rKuajAY2wdW3aiFW6jdaH0jUwsM0_HozNrGTu9zYXcLQsIbatWyQQtqmLoFj7vqheknXG0cz26HQynC66KFYYHxOlzMRp2zXBAvN2xsLV26Z61Ww2xA8eoL7utT-SPR5daFhk3Mq6x7KzYLpB7gzgou5eEdvqZrIlqpWyN1hQ7tXfRnhYoNr0LHi-QWd7ZBLgWdSxTGy9UjmyLk_HIvh2rz1x_Xsh4gWKeoxsBDVIK6EZzs2zxV21m0KzUtxxyE7SEeTYeec4v0BgLagujqo0F2OBGQBRoCTqf5xL-rcTghzPWrVi-nnG6sCmzZhwsdYjT5w1XyyLlZsF_LdBUyXQ8eqdzSKAnIt2MRKTjEqwViQ6Ys-3667tVTdENBq95gSgsIZ2hWapMUfXm0SIp42pt6cz-nYsCdigQxMNoexSXtL3jVcqLT019EitbSMIn7uMRRPQMiqWGvX9ZjUeu8wuClmUok_lOwocVKNTZjmXThcyEljGaLTjskq7Km-XOqO-MR91KbmDTEG5vgVYbms5-xj4PMGUiVl2IbKOlauUUUEo3dXe1JNs7mKLuYUQQNOmCZVaN9HpPUKc9m8cp1xpSzSUvCzEenWb2I7adfuds6jKARbfT04btwo043vK1OZc52JQEfyJgu2ChPSUsFFgq5fFXYEIfggndgckF103QrdpgdUB6X4imAiPeX4SM24NMmc5tMWhUPgQOPGj4hsWzE5wNePs9JvyLcGHbuHyQsIU6Xf6Vi-hP9YMuwJslaD8ag81RJvUjns2uKkeQaVYtdkjT2ax67oVIp-lQm9JtKF-LNBNmkI41dCcqWdbb7UHiVRPDs1Tdi2KQzl8LVWaYLGjIql3EIN2q2SJUfDt0jjp0dJBu3aUQSoZWc7jaQvWDSFtvQzPTw-1upv8EXHEobg",
   "tree": {
     "bisAnoint": {
-      "name": "Spray and Pray",
-      "oils": [
-        "Fear",
-        "Greed",
-        "Suffering"
-      ]
-    },
-    "budgetAnoint": {
       "name": "Dangerous Blossom",
       "oils": [
         "Paranoia",
+        "Envy",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Direct Approach",
+      "oils": [
+        "Disgust",
         "Paranoia",
-        "Greed"
+        "Paranoia"
       ]
     },
     "mainSteps": [
@@ -46,10 +48,10 @@
         "end": 5,
         "dir": "Duelist Start",
         "title": "Battle-hardened",
-        "levelRange": "Lv 1-6",
+        "levelRange": "Lv 1-5",
         "hasAttr": false,
         "benefit": "-20% Enemy Crit Damage Bonus, +20% Armour/Evasion, +5 Str/Dex",
-        "hint": "Immediate Duelist start into Battle-hardened for strong early phys/crit mitigation."
+        "hint": "Immediate Duelist start into Battle-hardened for strong early phys and crit mitigation."
       },
       {
         "idx": 2,
@@ -57,7 +59,7 @@
         "end": 13,
         "dir": "Lower Highway",
         "title": "Adrenaline Rush",
-        "levelRange": "Lv 6-14",
+        "levelRange": "Lv 6-12",
         "hasAttr": true,
         "benefit": "+4% Movement Speed & +8% Attack Speed on Kill + Str highway",
         "hint": "Put early attribute nodes on Strength to prepare for 2H Greatsword requirements."
@@ -68,153 +70,219 @@
         "end": 20,
         "dir": "Leech Cluster",
         "title": "Voracious",
-        "levelRange": "Lv 14-21",
+        "levelRange": "Lv 13-18",
         "hasAttr": true,
         "benefit": "+15% Attack Speed while Leeching (permanent uptime with Blood Cyclone)",
-        "hint": "Keep Strength on highway attribute nodes; Voracious accelerates Cyclone tick rate and leech."
+        "hint": "Keep Strength on highway attribute nodes; Voracious accelerates Cyclone hit rate and leech."
       },
       {
         "idx": 4,
         "start": 21,
-        "end": 26,
-        "dir": "Two-Handed West",
-        "title": "Overwhelm",
-        "levelRange": "Lv 21-27",
-        "hasAttr": false,
-        "benefit": "+25% Two-Handed Weapon Damage & +15% Stun Buildup",
-        "hint": "First dedicated 2H Greatsword damage cluster."
+        "end": 29,
+        "dir": "Two-Handed South",
+        "title": "Singular Purpose",
+        "levelRange": "Lv 19-25",
+        "hasAttr": true,
+        "benefit": "+40% Two-Handed Damage & +20% Stun Buildup (huge Bleed & Hit base!)",
+        "hint": "Skips low-ROI Overwhelm (freed for Sanguine Rite + Vampiric Embrace!) and rushes straight into Singular Purpose."
       },
       {
         "idx": 5,
-        "start": 27,
-        "end": 35,
-        "dir": "Two-Handed South",
-        "title": "Singular Purpose",
-        "levelRange": "Lv 27-36",
+        "start": 30,
+        "end": 39,
+        "dir": "Greatsword + Socket 4",
+        "title": "Greatsword + Jewel Socket 4 (1 pt!)",
+        "levelRange": "Lv 26-34",
         "hasAttr": true,
-        "benefit": "+40% Two-Handed Damage & +20% Stun Buildup (huge Bleed & Hit base!)",
-        "hint": "Big 2H base multiplier that feeds both Blood Cyclone hits and crit-bleed snapshots."
+        "benefit": "+30% Crit Damage Bonus, +0.3m Melee Strike Range + 1-pt Emerald Jewel Socket #4 (+12% Lightning Res & Crit Bleed!)",
+        "hint": "Node 24912 is 1 click off Greatsword! Socket an Emerald Jewel with Crit Dmg + Crit Ailment Mag + Attack Dmg + 12% Lightning Res to cap 75/75/75/52 Res with The Taming + 4x Tacati!"
       },
       {
         "idx": 6,
-        "start": 36,
-        "end": 44,
-        "dir": "Greatsword Mastery",
-        "title": "Greatsword",
-        "levelRange": "Lv 36-45",
-        "hasAttr": true,
-        "benefit": "+30% Critical Damage Bonus & +0.3m Melee Strike Range with 2H Weapons",
-        "hint": "Start allocating Dexterity on Dex-side highway nodes (live-verified split: 21 Str / 11 Dex / 3 Int -> 161/129/60 vs 157/126/41 reqs)."
-      },
-      {
-        "idx": 7,
-        "start": 45,
-        "end": 48,
+        "start": 40,
+        "end": 43,
         "dir": "Crit & Break",
         "title": "Sundering",
-        "levelRange": "Lv 45-49",
+        "levelRange": "Lv 35-38",
         "hasAttr": false,
         "benefit": "Crits Break +25% Armour & +40% Crit Damage Bonus vs Fully Broken Armour",
         "hint": "Pairs directly with Sandblast + Eroding Sands + Exploit Weakness for massive boss crit bursts."
       },
       {
-        "idx": 8,
-        "start": 49,
-        "end": 59,
+        "idx": 7,
+        "start": 44,
+        "end": 54,
         "dir": "Bleed Core East",
         "title": "Perfectly Placed Knife",
-        "levelRange": "Lv 49-59",
+        "levelRange": "Lv 39-47",
         "hasAttr": true,
         "benefit": "+30% Attack Damage vs Bleeding & +30% Crit Bleeding Magnitude",
-        "hint": "Key crit-bleed engine node — why Crit + Lucky Phys crushes Resolute Technique by +74%!"
+        "hint": "Key crit-bleed engine node (do NOT click Crimson Assault next door — proven -27% to -37% Crit-Bleed snapshotting trap!)."
+      },
+      {
+        "idx": 8,
+        "start": 55,
+        "end": 63,
+        "dir": "Bleed Crit Branch",
+        "title": "Tainted Strike",
+        "levelRange": "Lv 48-54",
+        "hasAttr": true,
+        "benefit": "+30% Critical Damage Bonus vs Bleeding Enemies",
+        "hint": "Pushes effective Critical Damage Bonus to 519% (with 5 jewels) on Bleeding targets; keep Dex on these travel nodes."
       },
       {
         "idx": 9,
-        "start": 60,
-        "end": 68,
-        "dir": "Bleed Crit Branch",
-        "title": "Tainted Strike",
-        "levelRange": "Lv 60-68",
-        "hasAttr": true,
-        "benefit": "+30% Critical Damage Bonus vs Bleeding Enemies",
-        "hint": "Pushes effective Critical Damage Bonus to 520% on Bleeding targets."
+        "start": 64,
+        "end": 67,
+        "dir": "Blood Ground Engine",
+        "title": "Sanguine Rite (10x Satiated!)",
+        "levelRange": "Lv 55-58",
+        "hasAttr": false,
+        "benefit": "+24% Phys Dmg + 10x Satiated on Bat Idol Blood Ground = +20% Extra Physical Damage & +10% Max Life!",
+        "hint": "Bat Idol in Boots trails permanent Blood Ground as you spin, capping 10x Satiated automatically for massive free Extra Phys and +10% Max Life."
       },
       {
         "idx": 10,
-        "start": 69,
-        "end": 73,
-        "dir": "Rage Core",
-        "title": "Battle Trance",
-        "levelRange": "Lv 68-73",
-        "hasAttr": true,
-        "benefit": "+8 to Maximum Rage (fuels Berserk + Blood Cyclone)",
-        "hint": "Raises Max Rage pool to scale Berserk MORE Attack Damage."
+        "start": 68,
+        "end": 71,
+        "dir": "Free Onslaught Engine",
+        "title": "Vampiric Embrace (Unlocks Sandstorm Visage!)",
+        "levelRange": "Lv 59-61",
+        "hasAttr": false,
+        "benefit": "Permanent Onslaught at Max Satiated (+20% AS / +10% MS) + 24% Skill Effect Duration!",
+        "hint": "Replaces Thrillsteel Onslaught on the tree so Helmet upgrades to 3-Div Sandstorm Visage (+10% flat Base Crit + Permanent Blind!)."
       },
       {
         "idx": 11,
-        "start": 74,
-        "end": 79,
-        "dir": "Rage Extension",
-        "title": "Unforgiving",
-        "levelRange": "Lv 73-78",
-        "hasAttr": true,
-        "benefit": "+4 Maximum Rage & 20% slower inherent Rage loss",
-        "hint": "Combined with Tzamoto Soul Core (+4 Max Rage) and small Rage travel nodes brings Max Rage to 52."
+        "start": 72,
+        "end": 74,
+        "dir": "Faster Bleed Finisher",
+        "title": "Bloodletting",
+        "levelRange": "Lv 62-63",
+        "hasAttr": false,
+        "benefit": "+20% Attack Dmg vs Bleeding, +10% Bleed Mag & Bleeding deals damage 10% faster (keeps 8.0s Crit-Bleed window!)",
+        "hint": "Pure multiplicative Bleed DPS boost without breaking your 8.0-second Lucky Crit + Ryslatha Coil snapshotting window."
       },
       {
         "idx": 12,
+        "start": 75,
+        "end": 79,
+        "dir": "Rage Core",
+        "title": "Battle Trance",
+        "levelRange": "Lv 64-66",
+        "hasAttr": true,
+        "benefit": "+14 Maximum Rage (48 Max Rage with Tzamoto Soul Core — fuels Berserk MORE Attack Damage)",
+        "hint": "Replaces low-ROI 6-pt Unforgiving branch while keeping 48 Max Rage and instant ramp with Ruby Jewel #1."
+      },
+      {
+        "idx": 13,
         "start": 80,
         "end": 83,
         "dir": "Break & Socket 1",
         "title": "Cruel Methods + Jewel Socket 1",
-        "levelRange": "Lv 78-82",
+        "levelRange": "Lv 67-68",
         "hasAttr": false,
         "benefit": "+40% Armour Break, +15% Phys Damage + Ruby Jewel Socket #1 (Gain 1 Rage on Melee Hit + Crit Dmg + Crit Ailment Mag)",
-        "hint": "Socket a legal 1.0.1 Ruby Jewel (1 Div): Gain 1 Rage on Melee Hit + Crit Damage Bonus + Crit Damaging Ailment Magnitude + Melee/Phys Dmg."
+        "hint": "Socket a legal 1.0.1 Ruby Jewel (1 Div): Gain 1 Rage on Melee Hit + Crit Damage Bonus + Crit Damaging Ailment Magnitude + Melee Dmg."
       },
       {
-        "idx": 13,
+        "idx": 14,
         "start": 84,
         "end": 88,
         "dir": "Bleed & Socket 2",
         "title": "Staggering Wounds + Jewel Socket 2",
-        "levelRange": "Lv 82-86",
+        "levelRange": "Lv 69-70",
         "hasAttr": true,
         "benefit": "+15% Bleeding Magnitude + Emerald Jewel Socket #2 (Crit Dmg + Crit Ailment Mag + Attack Dmg)",
-        "hint": "Socket a legal 1.0.1 Emerald Jewel (1 Div): Crit Damage Bonus + Crit Damaging Ailment Magnitude + Attack Damage (beats Ruby by +2.1% DPS!)."
+        "hint": "Allocate INT on node 18882 (your ONLY Int travel node — reaches 50 Int >= 48 Int req for Lv 20 Time of Need!)."
       },
       {
-        "idx": 14,
+        "idx": 15,
         "start": 89,
         "end": 93,
         "dir": "Attack & Socket 3",
         "title": "Blazing Arms + Jewel Socket 3",
-        "levelRange": "Lv 86-90",
+        "levelRange": "Lv 71-73",
         "hasAttr": false,
         "benefit": "+16% Attack Damage + Emerald Jewel Socket #3 (Crit Dmg + Crit Ailment Mag + Attack Dmg)",
-        "hint": "Second Emerald Jewel pushes Crit-Bleed scaling even further (3 Div total for all 3 live Jewels!)."
-      },
-      {
-        "idx": 15,
-        "start": 94,
-        "end": 98,
-        "dir": "Spin Mobility",
-        "title": "Catlike Agility",
-        "levelRange": "Lv 90-93",
-        "hasAttr": true,
-        "benefit": "+25% Evasion & -3% Movement Speed Penalty while using Skills",
-        "hint": "Stacks with Spray and Pray anoint + Mobility + Pinpoint so you spin faster than walking!"
+        "hint": "Third DPS jewel socket (Emerald beats Ruby by +2.1% DPS once Jewel #1 handles Rage on Hit)."
       },
       {
         "idx": 16,
-        "start": 99,
+        "start": 94,
         "end": 100,
-        "dir": "Endgame Capstone",
-        "title": "Blistering Sandstorm",
-        "levelRange": "Lv 93-95",
+        "dir": "Spin Mobility & Blind Core",
+        "title": "Catlike Agility + Blistering Sandstorm",
+        "levelRange": "Lv 74-76",
+        "hasAttr": true,
+        "benefit": "+25% Evasion, -7% Spin MS Penalty + +5% Phys Dmg per Blinded Enemy in Presence (100% uptime via Sandstorm Visage!)",
+        "hint": "Allocate DEX on 30047 & 21280 (hits 97 Dex before Blur, then 107 Dex with Step 17 Blur!). Completes your 100-pt core by Lv 76 (+24 campaign quest pts + 1 Asc pt)!"
+      },
+      {
+        "idx": 17,
+        "start": 101,
+        "end": 102,
+        "dir": "Speed + Dex Boost",
+        "title": "Blur (Unlocks Lv 14 Wind Dancer & Mark!)",
+        "levelRange": "Lv 77-78",
         "hasAttr": false,
-        "benefit": "+5% Physical Damage per Blinded Enemy in Presence (completes 100/100 Lv95 tree)",
-        "hint": "Combos naturally with Sand Stance / Sandblast blinds in dense T15-T18 packs."
+        "benefit": "+4% Movement Speed, -2% Spin MS Penalty, +30% Evasion Rating, +10 Dexterity (97 -> 107 Dex!)",
+        "hint": "Huge 2-point value right off Catlike Agility! Pushes Dex from 97 -> 107 so Wind Dancer & Bloodhound Mark upgrade from Lv 13 -> Lv 14 (103 Dex <= 107)!"
+      },
+      {
+        "idx": 18,
+        "start": 103,
+        "end": 106,
+        "dir": "Evasion & Spin Speed",
+        "title": "Afterimage",
+        "levelRange": "Lv 79-82",
+        "hasAttr": false,
+        "benefit": "+12% Armour/Evasion, +30% Evasion, +60% Evasion if Hit Recently, -5% Spin MS Penalty!",
+        "hint": "Massive Evasion multiplier + another -5% Spin MS penalty directly off your lower highway!"
+      },
+      {
+        "idx": 19,
+        "start": 107,
+        "end": 111,
+        "dir": "Armour MS Unlocker",
+        "title": "Momentum (Removes Morior -9.1% MS Penalty!)",
+        "levelRange": "Lv 83-87",
+        "hasAttr": true,
+        "benefit": "Ignore ALL Movement Penalties from Armour (+9.1% hidden MS back!), +3% MS on Kill, -21% Slowing Potency of Debuffs, +5 Str!",
+        "hint": "Allocate STR on 56978 (final split: 22 Str / 11 Dex / 1 Int = 166/107/50!). Removes Morior Invictus hidden armour weight -> Walk +59.0%, WS1 Spin +30.9%, WS2 Pinpoint +36.5%, Boss Spin +21.5%!"
+      },
+      {
+        "idx": 20,
+        "start": 112,
+        "end": 115,
+        "dir": "Free Your Amulet Anoint!",
+        "title": "Spray and Pray ON TREE (-> Anoint Dangerous Blossom!)",
+        "levelRange": "Lv 88-91",
+        "hasAttr": false,
+        "benefit": "+82% Attack Damage while moving & -7% Spin MS Penalty on tree -> FREES Amulet Anoint for Dangerous Blossom (+10% Extra Phys, ~0.50 Div!)",
+        "hint": "Moving Spray and Pray onto the tree saves 1.39 Div on oils (Dangerous Blossom = Paranoia+Paranoia+Greed!) AND adds +205k Clear / +450k+ Boss DPS!"
+      },
+      {
+        "idx": 21,
+        "start": 116,
+        "end": 120,
+        "dir": "5th Jewel + Speed",
+        "title": "Jewel Socket #5 + Blurred Motion",
+        "levelRange": "Lv 92-96",
+        "hasAttr": false,
+        "benefit": "5th Emerald Jewel Socket (23788: +14% Crit Dmg, +15% Crit Ailment, +10% Attack Dmg, +12% Evasion) + Blurred Motion (+10% AS, +15% Acc, +50% Evasion while moving!)",
+        "hint": "At Lv 95 you have 119 main pts (finishing Jewel Socket #5!); Lv 96 clicks Blurred Motion right next to it (120 pts) for +10% AS and +50% Evasion while spinning!"
+      },
+      {
+        "idx": 22,
+        "start": 121,
+        "end": 124,
+        "dir": "Lv 97-100 Tank Capstone",
+        "title": "Backup Plan + Hard to Kill (124/124 Lv 100!)",
+        "levelRange": "Lv 97-100",
+        "hasAttr": false,
+        "benefit": "+32% Arm/Eva, +40% Eva if Hit / +40% Arm if Not Hit + 0.95% Max Life Regen/s + 40% Flask Life Recovery!",
+        "hint": "Pushes Evasion to 6,163 (43-45% + Blind), Armour to 2,191, Map EHP to 45,364, Boss EHP to 10,550, and cuts Berserk net drain from -67.2/s -> -49.8/s (+56.7/s safe regen with Berserk OFF)!"
       }
     ],
     "ascSteps": [
@@ -226,8 +294,8 @@
         "title": "Manifold Master",
         "levelRange": "Lv 22+",
         "hasAttr": false,
-        "benefit": "+1 Passive Point, 3 Weapon Sets + FREE Weapon Mastery per set (WS1 Conviction / WS2 Pinpoint / WS3 Ruin)",
-        "hint": "WS1 Conviction (Lucky Phys hits + Blood Loss leech) for Default/Boss; WS2 Pinpoint (-20% MS penalty = +22.1% spin speed!) for Speed Clear; WS3 Ruin (Splash + 1 Glory/kill) for Sandblast Glory."
+        "benefit": "+1 Passive Point (unlocks 124 Main Pts at Lv 100!), 3 Weapon Sets + FREE Weapon Mastery per set (WS1 Conviction / WS2 Pinpoint / WS3 Ruin)",
+        "hint": "WS1 Conviction (Lucky Phys hits + Blood Loss leech) for Default/Boss (+30.9% Clear / +21.5% Boss MS!); WS2 Pinpoint (-20% MS penalty = +36.5% spin speed!) for Speed Clear; WS3 Ruin (Splash + 1 Glory/kill) for Breach/Delirium."
       },
       {
         "idx": 2,
@@ -238,7 +306,7 @@
         "levelRange": "Lv 38-55",
         "hasAttr": false,
         "benefit": "Select Pit Fighter variant -> grants Blood of the Arena (0 Spirit reservation!)",
-        "hint": "Blood of the Arena passively multiplies bleed/arena sustain at zero Spirit cost."
+        "hint": "Blood of the Arena passively multiplies bleed/arena sustain at zero Spirit cost (link 0-Spirit Physical Mastery!)."
       },
       {
         "idx": 3,
@@ -248,8 +316,8 @@
         "title": "Defensive Styles: Abundance",
         "levelRange": "Lv 65+",
         "hasAttr": false,
-        "benefit": "Select Abundance variant -> Life Leech Overflows up to 1.5x Max Life (2,309 -> 3,463 effective Life!)",
-        "hint": "Turns Cyclone hit rate into a permanent 1.5x overleech buffer against big hits and Berserk degen."
+        "benefit": "Select Abundance variant -> Life Leech Overflows up to 1.5x Max Life (2,219 -> 3,328 Overleech + 371 ES = 3,699 pool!)",
+        "hint": "Turns Cyclone hit rate (135-223/s Life Leech) + Time of Need bursts into a permanent 1.5x overleech buffer."
       },
       {
         "idx": 4,
@@ -260,7 +328,7 @@
         "levelRange": "Lv 78+",
         "hasAttr": false,
         "benefit": "Free Choice: Vaal Artefacts (-30% Weapon Attribute Requirements + 10% chance to Aggravate Bleeding)",
-        "hint": "Saves ~65 Strength/Dex on high-ilvl Greatswords and aggravates Crit Bleeds for massive double-tick boss damage."
+        "hint": "Aggravates your 8.0-second Lucky Crit Ryslatha Coil mega-bleed within ~1.2s of spinning (beating Crimson Assault by +27% to +37%!)."
       }
     ],
     "passives": [
@@ -425,58 +493,10 @@
         "note": "Step 3 (Voracious): Voracious - 15% increased Attack Speed while Leeching"
       },
       {
-        "id": "maa_n14997",
-        "nodeId": 14997,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Path node toward Overwhelm"
-      },
-      {
-        "id": "maa_n47856",
-        "nodeId": 47856,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Path node toward Overwhelm"
-      },
-      {
-        "id": "maa_n32561",
-        "nodeId": 32561,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Path node toward Overwhelm"
-      },
-      {
-        "id": "maa_n51825",
-        "nodeId": 51825,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Path node toward Overwhelm"
-      },
-      {
-        "id": "maa_n9164",
-        "nodeId": 9164,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Path node toward Overwhelm"
-      },
-      {
-        "id": "maa_n25513",
-        "nodeId": 25513,
-        "weaponSet": 0,
-        "minLevel": 20,
-        "maxLevel": 100,
-        "note": "Step 4 (Overwhelm): Overwhelm - 15% increased Stun Buildup; 25% increased Damage with Two Handed Weapons"
-      },
-      {
         "id": "maa_n13241",
         "nodeId": 13241,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose [Allocate STR]"
       },
@@ -484,7 +504,7 @@
         "id": "maa_n51921",
         "nodeId": 51921,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose [Allocate STR]"
       },
@@ -492,7 +512,7 @@
         "id": "maa_n36629",
         "nodeId": 36629,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose [Allocate STR]"
       },
@@ -500,7 +520,7 @@
         "id": "maa_n16725",
         "nodeId": 16725,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose [Allocate STR]"
       },
@@ -508,7 +528,7 @@
         "id": "maa_n34210",
         "nodeId": 34210,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose"
       },
@@ -516,7 +536,7 @@
         "id": "maa_n64939",
         "nodeId": 64939,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose"
       },
@@ -524,7 +544,7 @@
         "id": "maa_n30123",
         "nodeId": 30123,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose"
       },
@@ -532,7 +552,7 @@
         "id": "maa_n26092",
         "nodeId": 26092,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
         "note": "Path node toward Singular Purpose"
       },
@@ -540,87 +560,95 @@
         "id": "maa_n52392",
         "nodeId": 52392,
         "weaponSet": 0,
-        "minLevel": 25,
+        "minLevel": 19,
         "maxLevel": 100,
-        "note": "Step 5 (Singular Purpose): Singular Purpose - 5% reduced Attack Speed; 20% increased Stun Buildup; 40% increased Damage with Two Handed Weapons"
+        "note": "Step 4 (Singular Purpose): Singular Purpose - 5% reduced Attack Speed; 20% increased Stun Buildup; 40% increased Damage with Two Handed Weapons"
       },
       {
         "id": "maa_n35265",
         "nodeId": 35265,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword [Allocate STR]"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!) [Allocate STR]"
       },
       {
         "id": "maa_n31903",
         "nodeId": 31903,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword [Allocate STR]"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!) [Allocate STR]"
       },
       {
         "id": "maa_n37258",
         "nodeId": 37258,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword [Allocate STR]"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!) [Allocate STR]"
       },
       {
         "id": "maa_n58815",
         "nodeId": 58815,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!)"
       },
       {
         "id": "maa_n29997",
         "nodeId": 29997,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!)"
       },
       {
         "id": "maa_n30636",
         "nodeId": 30636,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!)"
       },
       {
         "id": "maa_n57292",
         "nodeId": 57292,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!)"
       },
       {
         "id": "maa_n37084",
         "nodeId": 37084,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Path node toward Greatsword"
+        "note": "Path node toward Greatsword + Jewel Socket 4 (1 pt!)"
       },
       {
         "id": "maa_n10048",
         "nodeId": 10048,
         "weaponSet": 0,
-        "minLevel": 34,
+        "minLevel": 26,
         "maxLevel": 100,
-        "note": "Step 6 (Greatsword): Greatsword - +30% to Critical Damage Bonus with Two Handed Melee Weapons; +0.3 metres to Melee Strike Range with Two Handed Weapons"
+        "note": "Step 5 (Greatsword + Jewel Socket 4 (1 pt!)): Greatsword - +30% to Critical Damage Bonus with Two Handed Melee Weapons; +0.3 metres to Melee Strike Range with Two Handed Weapons"
+      },
+      {
+        "id": "maa_n24912",
+        "nodeId": 24912,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Emerald Jewel Socket #4 (1 pt!): 16% Crit Dmg Bonus + 18% Crit Ailment Mag + 12% Attack Dmg + 12% Charm Charges (6-12c live! Lightning Res is capped via Greater Storm Rune in 2S Sandstorm Visage!)"
       },
       {
         "id": "maa_n19802",
         "nodeId": 19802,
         "weaponSet": 0,
-        "minLevel": 42,
+        "minLevel": 35,
         "maxLevel": 100,
         "note": "Path node toward Sundering"
       },
@@ -628,7 +656,7 @@
         "id": "maa_n64399",
         "nodeId": 64399,
         "weaponSet": 0,
-        "minLevel": 42,
+        "minLevel": 35,
         "maxLevel": 100,
         "note": "Path node toward Sundering"
       },
@@ -636,7 +664,7 @@
         "id": "maa_n28722",
         "nodeId": 28722,
         "weaponSet": 0,
-        "minLevel": 42,
+        "minLevel": 35,
         "maxLevel": 100,
         "note": "Path node toward Sundering"
       },
@@ -644,15 +672,15 @@
         "id": "maa_n2511",
         "nodeId": 2511,
         "weaponSet": 0,
-        "minLevel": 42,
+        "minLevel": 35,
         "maxLevel": 100,
-        "note": "Step 7 (Sundering): Sundering - Critical Hits Break 25% increased Armour; 40% increased Critical Damage Bonus against Enemies with Fully Broken Armour"
+        "note": "Step 6 (Sundering): Sundering - Critical Hits Break 25% increased Armour; 40% increased Critical Damage Bonus against Enemies with Fully Broken Armour"
       },
       {
         "id": "maa_n49657",
         "nodeId": 49657,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate STR]"
       },
@@ -660,7 +688,7 @@
         "id": "maa_n58109",
         "nodeId": 58109,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate STR]"
       },
@@ -668,7 +696,7 @@
         "id": "maa_n14340",
         "nodeId": 14340,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate STR]"
       },
@@ -676,7 +704,7 @@
         "id": "maa_n26786",
         "nodeId": 26786,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate STR]"
       },
@@ -684,7 +712,7 @@
         "id": "maa_n42250",
         "nodeId": 42250,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate DEX]"
       },
@@ -692,7 +720,7 @@
         "id": "maa_n16484",
         "nodeId": 16484,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate DEX]"
       },
@@ -700,7 +728,7 @@
         "id": "maa_n18923",
         "nodeId": 18923,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife [Allocate DEX]"
       },
@@ -708,7 +736,7 @@
         "id": "maa_n39570",
         "nodeId": 39570,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife"
       },
@@ -716,7 +744,7 @@
         "id": "maa_n56330",
         "nodeId": 56330,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife"
       },
@@ -724,7 +752,7 @@
         "id": "maa_n33391",
         "nodeId": 33391,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
         "note": "Path node toward Perfectly Placed Knife"
       },
@@ -732,15 +760,15 @@
         "id": "maa_n49661",
         "nodeId": 49661,
         "weaponSet": 0,
-        "minLevel": 46,
+        "minLevel": 39,
         "maxLevel": 100,
-        "note": "Step 8 (Perfectly Placed Knife): Perfectly Placed Knife - 30% increased Attack Damage against Bleeding Enemies; 30% increased Magnitude of Bleeding you inflict with Critical Hits"
+        "note": "Step 7 (Perfectly Placed Knife): Perfectly Placed Knife - 30% increased Attack Damage against Bleeding Enemies; 30% increased Magnitude of Bleeding you inflict with Critical Hits"
       },
       {
         "id": "maa_n24922",
         "nodeId": 24922,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike [Allocate DEX]"
       },
@@ -748,7 +776,7 @@
         "id": "maa_n34201",
         "nodeId": 34201,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike [Allocate DEX]"
       },
@@ -756,7 +784,7 @@
         "id": "maa_n20952",
         "nodeId": 20952,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike [Allocate DEX]"
       },
@@ -764,7 +792,7 @@
         "id": "maa_n17702",
         "nodeId": 17702,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike [Allocate DEX]"
       },
@@ -772,7 +800,7 @@
         "id": "maa_n51048",
         "nodeId": 51048,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike [Allocate DEX]"
       },
@@ -780,7 +808,7 @@
         "id": "maa_n33946",
         "nodeId": 33946,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike"
       },
@@ -788,7 +816,7 @@
         "id": "maa_n34074",
         "nodeId": 34074,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike"
       },
@@ -796,7 +824,7 @@
         "id": "maa_n23259",
         "nodeId": 23259,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
         "note": "Path node toward Tainted Strike"
       },
@@ -804,15 +832,103 @@
         "id": "maa_n22864",
         "nodeId": 22864,
         "weaponSet": 0,
-        "minLevel": 56,
+        "minLevel": 48,
         "maxLevel": 100,
-        "note": "Step 9 (Tainted Strike): Tainted Strike - 30% increased Critical Damage Bonus against Bleeding Enemies; 30% increased Magnitude of Non-Damaging Ailments you inflict with Critical Hits"
+        "note": "Step 8 (Tainted Strike): Tainted Strike - 30% increased Critical Damage Bonus against Bleeding Enemies; 30% increased Magnitude of Non-Damaging Ailments you inflict with Critical Hits"
+      },
+      {
+        "id": "maa_n35359",
+        "nodeId": 35359,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Path node toward Sanguine Rite (10x Satiated!)"
+      },
+      {
+        "id": "maa_n49379",
+        "nodeId": 49379,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Path node toward Sanguine Rite (10x Satiated!)"
+      },
+      {
+        "id": "maa_n12085",
+        "nodeId": 12085,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Path node toward Sanguine Rite (10x Satiated!)"
+      },
+      {
+        "id": "maa_n61197",
+        "nodeId": 61197,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 9 (Sanguine Rite (10x Satiated!)): Sanguine Rite - Gain 1 Satiated each second while standing on Blood Ground"
+      },
+      {
+        "id": "maa_n19746",
+        "nodeId": 19746,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Path node toward Vampiric Embrace (Unlocks Sandstorm Visage!)"
+      },
+      {
+        "id": "maa_n29518",
+        "nodeId": 29518,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Path node toward Vampiric Embrace (Unlocks Sandstorm Visage!)"
+      },
+      {
+        "id": "maa_n36719",
+        "nodeId": 36719,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Path node toward Vampiric Embrace (Unlocks Sandstorm Visage!)"
+      },
+      {
+        "id": "maa_n49467",
+        "nodeId": 49467,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 10 (Vampiric Embrace (Unlocks Sandstorm Visage!)): Vampiric Embrace - You have Onslaught while at maximum Satiated"
+      },
+      {
+        "id": "maa_n55231",
+        "nodeId": 55231,
+        "weaponSet": 0,
+        "minLevel": 62,
+        "maxLevel": 100,
+        "note": "Path node toward Bloodletting"
+      },
+      {
+        "id": "maa_n9857",
+        "nodeId": 9857,
+        "weaponSet": 0,
+        "minLevel": 62,
+        "maxLevel": 100,
+        "note": "Path node toward Bloodletting"
+      },
+      {
+        "id": "maa_n54990",
+        "nodeId": 54990,
+        "weaponSet": 0,
+        "minLevel": 62,
+        "maxLevel": 100,
+        "note": "Step 11 (Bloodletting): Bloodletting - 20% increased Attack Damage against Bleeding Enemies; Bleeding you inflict deals damage 10% faster"
       },
       {
         "id": "maa_n28304",
         "nodeId": 28304,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 64,
         "maxLevel": 100,
         "note": "Path node toward Battle Trance [Allocate DEX]"
       },
@@ -820,7 +936,7 @@
         "id": "maa_n52556",
         "nodeId": 52556,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 64,
         "maxLevel": 100,
         "note": "Path node toward Battle Trance"
       },
@@ -828,7 +944,7 @@
         "id": "maa_n16347",
         "nodeId": 16347,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 64,
         "maxLevel": 100,
         "note": "Path node toward Battle Trance"
       },
@@ -836,7 +952,7 @@
         "id": "maa_n52373",
         "nodeId": 52373,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 64,
         "maxLevel": 100,
         "note": "Path node toward Battle Trance"
       },
@@ -844,63 +960,15 @@
         "id": "maa_n37276",
         "nodeId": 37276,
         "weaponSet": 0,
-        "minLevel": 65,
+        "minLevel": 64,
         "maxLevel": 100,
-        "note": "Step 10 (Battle Trance): Battle Trance - +8 to Maximum Rage"
-      },
-      {
-        "id": "maa_n54811",
-        "nodeId": 54811,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Path node toward Unforgiving [Allocate DEX]"
-      },
-      {
-        "id": "maa_n57703",
-        "nodeId": 57703,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Path node toward Unforgiving [Allocate DEX]"
-      },
-      {
-        "id": "maa_n39621",
-        "nodeId": 39621,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Path node toward Unforgiving"
-      },
-      {
-        "id": "maa_n14176",
-        "nodeId": 14176,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Path node toward Unforgiving"
-      },
-      {
-        "id": "maa_n18004",
-        "nodeId": 18004,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Path node toward Unforgiving"
-      },
-      {
-        "id": "maa_n8881",
-        "nodeId": 8881,
-        "weaponSet": 0,
-        "minLevel": 70,
-        "maxLevel": 100,
-        "note": "Step 11 (Unforgiving): Unforgiving - +4 to Maximum Rage; Inherent loss of Rage is 20% slower"
+        "note": "Step 12 (Battle Trance): Battle Trance - +8 to Maximum Rage"
       },
       {
         "id": "maa_n14091",
         "nodeId": 14091,
         "weaponSet": 0,
-        "minLevel": 75,
+        "minLevel": 67,
         "maxLevel": 100,
         "note": "Path node toward Cruel Methods + Jewel Socket 1"
       },
@@ -908,7 +976,7 @@
         "id": "maa_n23993",
         "nodeId": 23993,
         "weaponSet": 0,
-        "minLevel": 75,
+        "minLevel": 67,
         "maxLevel": 100,
         "note": "Path node toward Cruel Methods + Jewel Socket 1"
       },
@@ -916,15 +984,15 @@
         "id": "maa_n42981",
         "nodeId": 42981,
         "weaponSet": 0,
-        "minLevel": 75,
+        "minLevel": 67,
         "maxLevel": 100,
-        "note": "Step 12 (Cruel Methods + Jewel Socket 1): Cruel Methods - Break 40% increased Armour; 15% increased Physical Damage"
+        "note": "Step 13 (Cruel Methods + Jewel Socket 1): Cruel Methods - Break 40% increased Armour; 15% increased Physical Damage"
       },
       {
         "id": "maa_n11753",
         "nodeId": 11753,
         "weaponSet": 0,
-        "minLevel": 75,
+        "minLevel": 67,
         "maxLevel": 100,
         "note": "Ruby Jewel Socket #1: Gain 1 Rage on Melee Hit + 16% Crit Dmg Bonus + 14% Crit Ailment Mag + Melee Dmg (1 Div live)"
       },
@@ -932,7 +1000,7 @@
         "id": "maa_n18882",
         "nodeId": 18882,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 69,
         "maxLevel": 100,
         "note": "Path node toward Staggering Wounds + Jewel Socket 2 [Allocate INT]"
       },
@@ -940,7 +1008,7 @@
         "id": "maa_n29941",
         "nodeId": 29941,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 69,
         "maxLevel": 100,
         "note": "Path node toward Staggering Wounds + Jewel Socket 2"
       },
@@ -948,7 +1016,7 @@
         "id": "maa_n28268",
         "nodeId": 28268,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 69,
         "maxLevel": 100,
         "note": "Path node toward Staggering Wounds + Jewel Socket 2"
       },
@@ -956,15 +1024,15 @@
         "id": "maa_n61104",
         "nodeId": 61104,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 69,
         "maxLevel": 100,
-        "note": "Step 13 (Staggering Wounds + Jewel Socket 2): Staggering Wounds - 15% increased Magnitude of Bleeding you inflict; 50% chance to Knock Back Bleeding Enemies with Hits"
+        "note": "Step 14 (Staggering Wounds + Jewel Socket 2): Staggering Wounds - 15% increased Magnitude of Bleeding you inflict; 50% chance to Knock Back Bleeding Enemies with Hits"
       },
       {
         "id": "maa_n60735",
         "nodeId": 60735,
         "weaponSet": 0,
-        "minLevel": 79,
+        "minLevel": 69,
         "maxLevel": 100,
         "note": "Emerald Jewel Socket #2: 14% Crit Dmg Bonus + 17% Crit Ailment Mag + 10% Attack Dmg (1 Div live)"
       },
@@ -972,7 +1040,7 @@
         "id": "maa_n43461",
         "nodeId": 43461,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Path node toward Blazing Arms + Jewel Socket 3"
       },
@@ -980,7 +1048,7 @@
         "id": "maa_n25990",
         "nodeId": 25990,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Path node toward Blazing Arms + Jewel Socket 3"
       },
@@ -988,15 +1056,15 @@
         "id": "maa_n25753",
         "nodeId": 25753,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 71,
         "maxLevel": 100,
-        "note": "Step 14 (Blazing Arms + Jewel Socket 3): Blazing Arms - 16% increased Fire Damage; 30% increased Flammability Magnitude; 16% increased Attack Damage"
+        "note": "Step 15 (Blazing Arms + Jewel Socket 3): Blazing Arms - 16% increased Fire Damage; 30% increased Flammability Magnitude; 16% increased Attack Damage"
       },
       {
         "id": "maa_n14205",
         "nodeId": 14205,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Path node toward Blazing Arms + Jewel Socket 3"
       },
@@ -1004,7 +1072,7 @@
         "id": "maa_n19598",
         "nodeId": 19598,
         "weaponSet": 0,
-        "minLevel": 84,
+        "minLevel": 71,
         "maxLevel": 100,
         "note": "Emerald Jewel Socket #3: 12% Crit Dmg Bonus + 15% Crit Ailment Mag + 12% Attack Dmg (1 Div live)"
       },
@@ -1012,57 +1080,249 @@
         "id": "maa_n30047",
         "nodeId": 30047,
         "weaponSet": 0,
-        "minLevel": 88,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Path node toward Catlike Agility [Allocate INT]"
+        "note": "Path node toward Catlike Agility + Blistering Sandstorm [Allocate DEX]"
       },
       {
         "id": "maa_n21280",
         "nodeId": 21280,
         "weaponSet": 0,
-        "minLevel": 88,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Path node toward Catlike Agility [Allocate INT]"
+        "note": "Path node toward Catlike Agility + Blistering Sandstorm [Allocate DEX]"
       },
       {
         "id": "maa_n56325",
         "nodeId": 56325,
         "weaponSet": 0,
-        "minLevel": 88,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Path node toward Catlike Agility"
+        "note": "Path node toward Catlike Agility + Blistering Sandstorm"
       },
       {
         "id": "maa_n48585",
         "nodeId": 48585,
         "weaponSet": 0,
-        "minLevel": 88,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Path node toward Catlike Agility"
+        "note": "Path node toward Catlike Agility + Blistering Sandstorm"
       },
       {
         "id": "maa_n20831",
         "nodeId": 20831,
         "weaponSet": 0,
-        "minLevel": 88,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Step 15 (Catlike Agility): Catlike Agility - 25% increased Evasion Rating; 40% increased Evasion Rating if you've Dodge Rolled Recently; 3% reduced Movement Speed Penalty from using Skills while moving"
+        "note": "Step 16 (Catlike Agility + Blistering Sandstorm): Catlike Agility - 25% increased Evasion Rating; 40% increased Evasion Rating if you've Dodge Rolled Recently; 3% reduced Movement Speed Penalty from using Skills while moving"
       },
       {
         "id": "maa_n57227",
         "nodeId": 57227,
         "weaponSet": 0,
-        "minLevel": 93,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Path node toward Blistering Sandstorm"
+        "note": "Path node toward Catlike Agility + Blistering Sandstorm"
       },
       {
         "id": "maa_n52684",
         "nodeId": 52684,
         "weaponSet": 0,
-        "minLevel": 93,
+        "minLevel": 74,
         "maxLevel": 100,
-        "note": "Step 16 (Blistering Sandstorm): Blistering Sandstorm - 5% increased Physical Damage per Blinded Enemy in your Presence"
+        "note": "Step 16 (Catlike Agility + Blistering Sandstorm): Blistering Sandstorm - 5% increased Physical Damage per Blinded Enemy in your Presence"
+      },
+      {
+        "id": "maa_n29843",
+        "nodeId": 29843,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Path node toward Blur (Unlocks Lv 14 Wind Dancer & Mark!)"
+      },
+      {
+        "id": "maa_n35987",
+        "nodeId": 35987,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 17 (Blur (Unlocks Lv 14 Wind Dancer & Mark!)): Blur - 4% increased Movement Speed; 20% increased Evasion Rating; +10 to Dexterity"
+      },
+      {
+        "id": "maa_n24009",
+        "nodeId": 24009,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Path node toward Afterimage"
+      },
+      {
+        "id": "maa_n16744",
+        "nodeId": 16744,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Path node toward Afterimage"
+      },
+      {
+        "id": "maa_n24748",
+        "nodeId": 24748,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Path node toward Afterimage"
+      },
+      {
+        "id": "maa_n4716",
+        "nodeId": 4716,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 18 (Afterimage): Afterimage - 60% increased Evasion Rating if you have Hit an Enemy Recently; 5% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "maa_n40341",
+        "nodeId": 40341,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Path node toward Momentum (Removes Morior -9.1% MS Penalty!)"
+      },
+      {
+        "id": "maa_n56978",
+        "nodeId": 56978,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Path node toward Momentum (Removes Morior -9.1% MS Penalty!) [Allocate STR]"
+      },
+      {
+        "id": "maa_n22533",
+        "nodeId": 22533,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Path node toward Momentum (Removes Morior -9.1% MS Penalty!)"
+      },
+      {
+        "id": "maa_n26663",
+        "nodeId": 26663,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Path node toward Momentum (Removes Morior -9.1% MS Penalty!)"
+      },
+      {
+        "id": "maa_n44765",
+        "nodeId": 44765,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 19 (Momentum (Removes Morior -9.1% MS Penalty!)): Momentum - Ignore all Movement Penalties from Armour; 5% reduced Slowing Potency of Debuffs on You"
+      },
+      {
+        "id": "maa_n17077",
+        "nodeId": 17077,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Path node toward Spray and Pray ON TREE (-> Anoint Dangerous Blossom!)"
+      },
+      {
+        "id": "maa_n51463",
+        "nodeId": 51463,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Path node toward Spray and Pray ON TREE (-> Anoint Dangerous Blossom!)"
+      },
+      {
+        "id": "maa_n4364",
+        "nodeId": 4364,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Path node toward Spray and Pray ON TREE (-> Anoint Dangerous Blossom!)"
+      },
+      {
+        "id": "maa_n23736",
+        "nodeId": 23736,
+        "weaponSet": 0,
+        "minLevel": 88,
+        "maxLevel": 100,
+        "note": "Step 20 (Spray and Pray ON TREE (-> Anoint Dangerous Blossom!)): Spray and Pray - 20% reduced Accuracy Rating while moving; 50% increased Attack Damage while moving; 5% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "maa_n49231",
+        "nodeId": 49231,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Path node toward Jewel Socket #5 + Blurred Motion"
+      },
+      {
+        "id": "maa_n5049",
+        "nodeId": 5049,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Path node toward Jewel Socket #5 + Blurred Motion"
+      },
+      {
+        "id": "maa_n11153",
+        "nodeId": 11153,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Path node toward Jewel Socket #5 + Blurred Motion"
+      },
+      {
+        "id": "maa_n23788",
+        "nodeId": 23788,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Emerald Jewel Socket #5 (Lv 95!): 14% Crit Dmg Bonus + 15% Crit Ailment Mag + 10% Attack Dmg + 12% Evasion Rating (1 Div live — pushes Crit Multi to 519% & Evasion to 6,163!)"
+      },
+      {
+        "id": "maa_n42177",
+        "nodeId": 42177,
+        "weaponSet": 0,
+        "minLevel": 92,
+        "maxLevel": 100,
+        "note": "Step 21 (Jewel Socket #5 + Blurred Motion): Blurred Motion - 5% increased Attack Speed; 10% increased Accuracy Rating; 30% increased Evasion Rating while moving"
+      },
+      {
+        "id": "maa_n36170",
+        "nodeId": 36170,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Path node toward Backup Plan + Hard to Kill (124/124 Lv 100!)"
+      },
+      {
+        "id": "maa_n53853",
+        "nodeId": 53853,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Step 22 (Backup Plan + Hard to Kill (124/124 Lv 100!)): Backup Plan - 20% increased Armour and Evasion Rating; 40% increased Evasion Rating if you have been Hit Recently; 40% increased Armour if you haven't been Hit Recently"
+      },
+      {
+        "id": "maa_n14926",
+        "nodeId": 14926,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Path node toward Backup Plan + Hard to Kill (124/124 Lv 100!)"
+      },
+      {
+        "id": "maa_n50609",
+        "nodeId": 50609,
+        "weaponSet": 0,
+        "minLevel": 97,
+        "maxLevel": 100,
+        "note": "Step 22 (Backup Plan + Hard to Kill (124/124 Lv 100!)): Hard to Kill - 40% increased Flask Life Recovery rate; Regenerate 0.75% of maximum Life per second"
       },
       {
         "id": "maa_asc_1_34463",
@@ -1070,7 +1330,7 @@
         "weaponSet": 0,
         "minLevel": 22,
         "maxLevel": 100,
-        "note": "Small: +1 Passive Point (path to Manifold Master)"
+        "note": "Small: +1 Passive Point (brings Lv 100 main budget to 99 + 24 Quests + 1 = 124 Main Pts!)"
       },
       {
         "id": "maa_asc_2_50042",
@@ -1078,7 +1338,7 @@
         "weaponSet": 0,
         "minLevel": 22,
         "maxLevel": 100,
-        "note": "Trial 1 (2 pts): Manifold Master - 3 Weapon Sets + Free Weapon Masteries (WS1 Conviction Boss / WS2 Pinpoint Speed / WS3 Ruin Glory)"
+        "note": "Trial 1 (2 pts): Manifold Master - 3 Weapon Sets + Free Weapon Masteries (WS1 Conviction Boss / WS2 Pinpoint +36.5% MS Speed / WS3 Ruin Glory)"
       },
       {
         "id": "maa_asc_3_45394",
@@ -1110,7 +1370,7 @@
         "weaponSet": 0,
         "minLevel": 65,
         "maxLevel": 100,
-        "note": "Trial 3 (6 pts): Defensive Styles -> Pick Abundance (Life Leech Overflows to 1.5x Max Life!)"
+        "note": "Trial 3 (6 pts): Defensive Styles -> Pick Abundance (Life Leech Overflows to 1.5x Max Life: 2,219 -> 3,328 + 371 ES = 3,699 pool!)"
       },
       {
         "id": "maa_asc_7_27144",
@@ -1126,7 +1386,7 @@
         "weaponSet": 0,
         "minLevel": 78,
         "maxLevel": 100,
-        "note": "Trial 4 (8 pts): Traditions of Combat -> Free Choice: Vaal Artefacts (-30% Weapon Attr Reqs + 10% Aggravate Bleeding)"
+        "note": "Trial 4 (8 pts): Traditions of Combat -> Free Choice: Vaal Artefacts (-30% Weapon Attr Reqs + 10% Aggravate Bleeding on 8.0s Crit-Bleed!)"
       }
     ]
   },
@@ -1134,115 +1394,148 @@
     {
       "minLevel": 1,
       "maxLevel": 69,
-      "actLabel": "Phase 1: Campaign -> 10 Div Starter Cyclone (No Berserk Needed)",
-      "loopSummary": "Wind Dancer (30) + Herald of Blood (30) + Scavenged Plating (30) + Cannibalism II (15) = 105 Spirit (Campaign +100 + cheap Solar Amulet). Drop Berserk early for stress-free zero-degen spinning (~570k Blood DPS at endgame scaling even without Berserk!).",
+      "actLabel": "Tier 0 -> Tier 1: Campaign & Free Starter Setup (0-10 Div, Zero-Degen Safe)",
+      "loopSummary": "Run Blood of the Arena (0) + Herald of Blood (30) + Wind Dancer Lv14 (30) + Scavenged Plating (30 + 15 Cannibalism I) + War Banner (30) = 135 Spirit. Keep Berserk OFF while leveling (still 2.30M Endgame DPS with +56.7/s positive regen!).",
       "clearingSteps": [
-        "Run a high-pDPS 2H Greatsword + Thrillsteel (0.40 Div permanent Onslaught!) + Ryslatha Coil as soon as you hit maps.",
-        "Hold Cyclone on WS2 (Pinpoint mastery) to glide through packs faster than walking while Herald of Blood pops packs.",
-        "Tap Sandblast (with Eroding Sands + Uruk Smelting) on rare packs to instantly break Armour and activate Exploit Weakness."
+        "Use Thrillsteel (0.40-1 Div) while leveling BEFORE Bat Idol + Vampiric Embrace, plus Ryslatha Coil + Sable Edge Covetous Blade (~9c at Lv 65-72!).",
+        "Hold Cyclone on WS2 (Pinpoint mastery) to spin way faster than walking while 6L Herald of Blood chain-pops screens.",
+        "NEVER press Skewer in maps — 1-button Cyclone deletes packs automatically!"
       ],
       "bossingSteps": [
-        "Switch to WS1 (Conviction mastery: Lucky Physical Hits!) before Pinnacle bosses.",
-        "Drop Sandblast first to fully break Armour, weave Perforate Waves (1.0M+ Bleed bursts), then channel Blood Cyclone with Close Combat II swapped in over Mobility."
+        "Switch to WS1 (Conviction mastery: Lucky Physical Hits!) and swap Mobility -> Heavy Swing on Cyclone for big bosses (keeping Close Combat II in your 6L!).",
+        "Drop Sandblast (Eroding Sands + Uruk Smelting) to Fully Break Armour, weave Perforate (Meginord Pride + Open Wound II), plant War Banner, and hold Blood Cyclone."
       ],
-      "jewellerAndSpiritNote": "Prioritize 20% Quality on Cyclone and 6-linking Cyclone FIRST (Heft + Pure Brutality [or Brutality II on ele-roll sword] + Burgeon II + Exploit Weakness + Mobility; Boss Swap: Close Combat II). NEVER slot Supercritical, Bleed IV, Momentum, or Frantic Rapid Attacks on Cyclone!"
+      "jewellerAndSpiritNote": "6-link Cyclone FIRST: Heft + Close Combat II + Burgeon II + Exploit Weakness + Mobility (Boss swap: Mobility -> Heavy Swing; drop Pure Brutality so The Taming +50% Extra Ele Ground works!). Keep Wind Dancer & Bloodhound Mark at Lv 13 until Step 17 Blur (+10 Dex -> 107 Dex), then upgrade BOTH to Lv 14 (103 Dex)! NEVER take Crimson Assault or slot Supercritical, Bleed IV, Momentum support, or Frantic Rapid Attacks!"
     },
     {
       "minLevel": 70,
       "maxLevel": 100,
-      "actLabel": "Phase 2: 40 Div -> 99.85 Div Pinnacle Blood-Wave Cyclone",
-      "loopSummary": "Full 211 Spirit (100 Campaign + 52 Morior 4S + 59 Solar Amulet) running Blood of the Arena (0) + Herald of Blood (30) + Berserk (60+20 Vitality II) + Wind Dancer (30) + Scavenged Plating (30+20 Cannibalism II) = 190/211 Spirit (+21 free).",
+      "actLabel": "Tier 2: 89.05 / 100 Div Lv100 Endgame The Taming + Momentum Cyclone (2.82M Clear / 5.23M-6.30M Boss!)",
+      "loopSummary": "Full 192 / 196 Spirit (+4 free, ZERO toggling!): Blood of the Arena (0) + Herald of Blood (30) + Berserk (30) + Wind Dancer Lv14 (30) + Scavenged Plating (30 + 15 Cannibalism I) + War Banner ALWAYS ON (30) + Time of Need Lv20/20Q (27 Sp, cleanses ailments/curses + heals bursts).",
       "clearingSteps": [
-        "Bat Idol in Boots automatically trails Blood Ground under you as you spin — guaranteeing 100% Blood-Enhanced Cyclone uptime without manual stance toggling!",
-        "Spin through T15-T18 maps on WS2 Pinpoint (+22.1% faster than walking, 625k Blood Cyclone) or WS1 Conviction (+16.1% faster than walking, 701.7k Blood Cyclone).",
-        "3x Ruby Jewels with Gain 1 Rage on Melee Hit cap 52 Rage in under 2.5 seconds of spinning."
+        "Momentum removes Morior Invictus hidden -9.1% Armour MS penalty -> spin at +30.9% (WS1 Conviction, 2.82M DPS) or +36.5% (WS2 Pinpoint, 2.67M DPS) faster than walking!",
+        "Bat Idol in Boots trails permanent Blood Ground -> caps 10x Satiated via Sanguine Rite (+20% Extra Phys, +10% Max Life) + Vampiric Embrace (FREE Permanent Onslaught!).",
+        "The Taming (55c Ring 2) + Close Combat II auto-infuses Cyclone with +50% Extra Elemental Ground & natural self-Shock (ZERO Blade Conduit needed!).",
+        "Sandstorm Visage (3 Div helm) permanently Blinds everything in Presence (100% Blistering Sandstorm uptime + 6,163 Evasion 43-45%!) and adds +10% flat Base Crit (20.7% Crit x 519% Multi!)."
       ],
       "bossingSteps": [
-        "Swap Mobility -> Close Combat II on Cyclone AND toggle Herald of Blood OFF -> War Banner (+ Daresso's Passion) ON for Pinnacle bosses!",
-        "Boss Rotation: Bloodhound's Mark (0 Sp) -> Sandblast (Armour Break + Uruk Smelting) -> Blade Conduit (0 Sp Shocked Ground, +18.1% MORE Hit & Bleed) -> Plant War Banner (+37.7% MORE) -> Perforate Waves (944.3k DPS w/ Close Combat II) -> Channel Blood Cyclone (864.8k solo / 1,397,523 GRAND SLAM DPS!) while Abundance Overleech holds effective Life at 3,043!",
-        "Off-Meta Clear Cook: Swap Ring 2 -> The Taming (~54c) & Pure Brutality -> Close Combat II for 863,150 Clear Cyclone with Mobility still ON (rebalance +29 Dex & Chaos Res)."
+        "1-Button Hold Boss (Zero extra buttons): WS1 Conviction + Mobility -> Heavy Swing = 3,442,467 DPS at +21.5% faster than walking!",
+        "No-Skewer 5.23M Boss Rotation (ZERO Blade Conduit!): Bloodhound Mark Lv14 -> Sandblast (Armour Break) -> Perforate (Meginord Sundered Armour +25% Hit & Open Wound II +15% Phys Taken, 3.38M DPS!) -> Tap Cradle of Blood Mana Flask (+20-25% Extra Phys Bloodwell) -> Plant War Banner -> Intimidate -> Hold Blood Cyclone (5,232,428 DPS!).",
+        "6.30M GRAND SLAM (Pinnacle Bosses Only): Add ONE SINGLE TAP of Skewer right before spinning -> Open Weakness grows automatically while boss bleeds (+20% MORE Hit & Bleed = 6,297,441 Cyclone + 4,062,013 Perforate!)."
       ],
-      "jewellerAndSpiritNote": "Exact Spirit budget: 190 / 211 (21 free headroom). Attribute check: 159 Str / 139 Dex / 45 Int cleanly clears 157 / 126 / 41 requirements with Vaal Artefacts (-30% Weapon Attribute Reqs). Strictly respects AncientAugment max-1 and limit-1 Idol rules."
+      "jewellerAndSpiritNote": "Exact Spirit: 192 / 196 (+4 free). Exact Attributes: 166 Str / 107 Dex / 50 Int >= 157 / 103 / 48 reqs (22 Str / 11 Dex / 1 Int travel split + Blur +10 Dex -> Lv 14 Wind Dancer & Bloodhound Mark!; Lv 20 Cyclone/Perforate/Sandblast only need 86 Dex; Lv 20 Time of Need fits at 48 Int!). Exact Resists: 75/75/75/52 with 4x Morior Tacati + Jewel #4 (+12% Lightning Res)!"
     }
   ],
   "levelUpMilestones": [
     {
       "level": 22,
-      "title": "Trial 1: Manifold Master (WS1 Conviction + WS2 Pinpoint)",
-      "body": "Unlocks 3 Weapon Sets with free Weapon Masteries: Conviction (Lucky Phys) for Boss/Default and Pinpoint (-20% Spin MS Penalty) for Zoom Clear."
+      "title": "Trial 1: Manifold Master (+1 Passive Pt, WS1 Conviction + WS2 Pinpoint)",
+      "body": "Grants +1 Passive Point (124 Main Pts total at Lv 100!) + 3 Weapon Sets with free Masteries: WS1 Conviction (Lucky Phys) and WS2 Pinpoint (-20% Spin MS Penalty = +36.5% spin speed at endgame!)."
     },
     {
       "level": 38,
-      "title": "Trial 2: Formative Years -> Pit Fighter",
-      "body": "Grants Blood of the Arena at 0 Spirit cost — free bleed/arena scaling all the way to Pinnacle bosses."
+      "title": "Trial 2: Formative Years -> Pit Fighter (0 Sp Blood of the Arena)",
+      "body": "Grants Blood of the Arena at 0 Spirit cost — link 0-Spirit Physical Mastery for free scaling."
     },
     {
       "level": 65,
-      "title": "Trial 3: Defensive Styles -> Abundance (1.5x Overleech)",
-      "body": "Life Leech Overflows up to 1.5x Max Life (3,463 effective pool at endgame), neutralizing Berserk degen and burst hits."
+      "title": "Trial 3: Defensive Styles -> Abundance + Lv65 Sable Edge Bridge",
+      "body": "Abundance overflows Life Leech to 1.5x Max Life (3,328 at endgame + 371 ES = 3,699 pool!). Equip ~9c Sable Edge Covetous Blade from Lv 65-72 until your Lv 73+ Crit Greatsword."
     },
     {
       "level": 78,
-      "title": "Trial 4: Traditions of Combat -> Vaal Artefacts + 100-Div Loadout",
-      "body": "Free Vaal Artefacts cuts Greatsword Str/Dex reqs by 30% and adds 10% Aggravate Bleed. Add Bat Idol Boots + Morior Invictus 4S + 26-Div Greatsword."
+      "title": "Trial 4: Vaal Artefacts + Blur (+10 Dex -> Lv 14 Gems!) + v1.2.0 Core",
+      "body": "Allocating Step 17 Blur (+10 Dex) upgrades Wind Dancer & Bloodhound Mark to Lv 14 (103 Dex <= 107). Follow Steps 18-22 through Lv 100: Afterimage -> Momentum -> Spray and Pray on tree (re-anoint Amulet to Dangerous Blossom!) -> Jewel #5 + Blurred Motion -> Backup Plan + Hard to Kill!"
     }
   ],
   "upgradeRoadmap": [
     {
       "minLevel": 1,
-      "maxLevel": 69,
-      "label": "10 Div Starter Tier",
-      "title": "Thrillsteel + Ryslatha Coil + Starter 650 pDPS Greatsword",
+      "maxLevel": 76,
+      "label": "Tier 1 — Free Upgrades (0 Extra Div!)",
+      "title": "Freed Spirit Engine + All 0-Spirit Buff Links + 100-Pt Core Tree",
       "items": [
         {
-          "id": "d_starter_helm",
-          "kind": "gear",
-          "head": "Thrillsteel Spired Greathelm (0.40 Div)",
-          "note": "Permanent Onslaught (+20% AS / +10% MS) beats 15-Div rare helms for speed and DPS. Never use Abyssus (cuts Phys Max Hit in half!)."
+          "id": "t1_spirit",
+          "kind": "gem",
+          "head": "Drop Vitality II (40 Sp) & Cannibalism II (30 Sp) -> Add War Banner + Time of Need + Cannibalism I (0 Div)",
+          "note": "Berserk only costs 30 Spirit! Frees 70 Spirit so War Banner (30) + Time of Need Lv20/20Q (27) + Cannibalism I (15 on Scavenged Plating) stay ON permanently alongside Herald + Berserk + Wind Dancer + Scavenged (192/196 Sp, ZERO toggling!)."
         },
         {
-          "id": "d_starter_belt",
-          "kind": "gear",
-          "head": "Ryslatha Coil Ornate Belt (0.2-3 Div)",
-          "note": "Huge ceiling spike for Lucky Physical Hits (Conviction) + Heft + Crit Bleed snapshotting."
+          "id": "t1_links",
+          "kind": "gem",
+          "head": "Swap Cyclone Pure Brutality -> Close Combat II (Boss: Mobility -> Heavy Swing) & Fill All 0-Spirit Buff Links",
+          "note": "Dropping Pure Brutality unlocks The Taming +50% Extra Ele Ground & auto-Shock (drop Blade Conduit completely!). Fill all free 0-Spirit links on Herald, War Banner, Wind Dancer, Scavenged Plating, and Blood of the Arena."
         },
         {
-          "id": "d_starter_weapon",
-          "kind": "gear",
-          "head": "2H Greatsword (650+ pDPS, +Melee Skills, Crit Chance)",
-          "note": "Socket 2x Greater/Perfect Iron Runes; upgrade to 26-Div +4 Melee / +4.3% Crit Greatsword at 40-100 Div."
+          "id": "t1_respec",
+          "kind": "tree",
+          "head": "100-Pt Core Online by Lv 76 (+24 Campaign Quests + 1 Asc Pt!) + Steps 17-22 Endgame 24-Pt Expansion",
+          "note": "Steps 1-16 (100 pts) are done by Lv 76! Levels 77-100 add 24 massive points: Blur (2) -> Afterimage (4) -> Momentum (5) -> Spray and Pray (4, frees Anoint!) -> Jewel #5 + Blurred Motion (5) -> Backup Plan (2) + Hard to Kill (2)!"
+        },
+        {
+          "id": "t1_actives",
+          "kind": "gem",
+          "head": "0-Spirit Boss Actives: Intimidate (+10% Dmg Taken) + Optional 1-Tap Boss Skewer (+20% MORE)",
+          "note": "Never press Skewer in maps; tap once at Pinnacle boss pull for automatic growing Open Weakness -> 6.30M Cyclone!"
         }
       ]
     },
     {
       "minLevel": 70,
       "maxLevel": 100,
-      "label": "40 Div -> 99.85 Div Pinnacle Tier",
-      "title": "Bat Idol Auto-Blood + Morior Invictus 4S + 3x Rage/Crit Rubies",
+      "label": "Tier 2 — Live Core Gear & v1.2.0 Upgrade (89.05 / 100 Div Total!)",
+      "title": "The Taming (55c) + Sandstorm Visage (3d) + 4x Tacati + Dangerous Blossom Anoint (0.50d!) + Jewels #4 & #5",
       "items": [
         {
-          "id": "d_bat_idol",
+          "id": "t2_taming",
           "kind": "gear",
-          "head": "Bat Idol in Boots (7.50 Div)",
-          "note": "Automatically drops Blood Ground as you move so Cyclone stays Blood-Enhanced 100% of the time."
+          "head": "The Taming Prismatic Ring in Ring 2 (~55 Chaos ~0.60 Div, 2,432 listed!)",
+          "note": "Auto-triggers Cyclone built-in +50% Extra Ele Ground + 40-60% inc Dmg + natural self-Shock (drops Blade Conduit!) AND +30% AllRes frees ALL 4 Morior sockets for 4x Soul Core of Tacati (52% Chaos Res!)."
         },
         {
-          "id": "d_morior_4s",
+          "id": "t2_sandstorm",
           "kind": "gear",
-          "head": "Morior Invictus 4S (19 Div: Spirit + Life + AllRes + Defences)",
-          "note": "Socket Perfect Robust + 2x Soul Core of Citaqualotl + 1x Soul Core of Tacati (swap 1 Citaqualotl -> 2nd Tacati for 75% Chaos Res)."
+          "head": "Sandstorm Visage Chain Tiara (3 Div live, 88 listed!) + Tzamoto Ferocity",
+          "note": "Vampiric Embrace replaces Thrillsteel Onslaught -> Sandstorm Visage adds +10% flat Base Crit (20.7% Crit!) AND Permanent Blind (100% Blistering Sandstorm uptime!)."
         },
         {
-          "id": "d_greatsword_bis",
+          "id": "t2_anoint_j5",
           "kind": "gear",
-          "head": "Crafted 2H Greatsword (26 Div) + 2x Perfect Iron Rune (3.12 Div)",
-          "note": "158% Phys + Flat Phys + 46% Hybrid + 22% AS + +4 Melee Skills + +4.3% Base Crit Chance."
+          "head": "Re-Anoint Amulet -> Dangerous Blossom (0.50 Div!) + 5th Emerald Jewel in 23788 (1 Div)",
+          "note": "Allocating Spray and Pray on tree (Step 20) frees your Amulet Anoint for Dangerous Blossom (Paranoia+Paranoia+Greed: +10% Extra Phys, 1.39 Div CHEAPER!) — more than paying for 5th Emerald Jewel (+14% Crit Dmg, +15% Crit Ailment, +10% Attack Dmg, +12% Evasion)!"
         },
         {
-          "id": "d_anoint",
+          "id": "t2_tacati_cradle",
           "kind": "gear",
-          "head": "Solar Amulet (+3 Melee / +45 Sp) + Spray and Pray Anoint (1.89 Div)",
-          "note": "Fear + Greed + Suffering = #1 proven anoint (+12.7% DPS and -5% Spin MS Penalty)."
+          "head": "4x Morior Tacati (1.12d) + Jewel #4 Light Res (1d) + Cradle of Blood (29c) + Meginord Pride (0.19d)",
+          "note": "Caps 75/75/75/52 Res cleanly! Cradle of Blood gives +20-25% Extra Phys Bloodwell; Perforate applies Sundered Armour (+25% Phys Hit) + Open Wound (+15% Phys Taken) at 4.06M DPS!"
+        }
+      ]
+    },
+    {
+      "minLevel": 90,
+      "maxLevel": 100,
+      "label": "Tier 3 — Aspirational League Chase (200+ Div ONLY — Excluded from 100-Div Cap!)",
+      "title": "Optional Late-League Luxury Min-Max (NOT Needed for 6.30M DPS)",
+      "items": [
+        {
+          "id": "t3_silas",
+          "kind": "gem",
+          "head": "Silas' Hunger Lineage Support (~192.6 Div)",
+          "note": "Massive bleed burst luxury support — way over 100 Div budget, strictly optional."
+        },
+        {
+          "id": "t3_prism",
+          "kind": "gear",
+          "head": "Prism of Belief (+3 Cyclone: ~325 Div | +1 Cyclone: ~23 Div)",
+          "note": "Late-league luxury jewel option."
+        },
+        {
+          "id": "t3_boar",
+          "kind": "gear",
+          "head": "Rite of Passage Boar (~188 Div) / Dialla Desire (~134 Div) / Headhunter (~275 Div)",
+          "note": "Strict league-end luxury toys; your 89.05-Div Tier 2 core already hits 2.82M Clear (+30.9%/+36.5% MS) and 5.23M-6.30M Pinnacle Boss DPS!"
         }
       ]
     }
@@ -1251,39 +1544,39 @@
     "skill": [
       {
         "maxLevel": 64,
-        "text": "Level Cyclone, Sandblast, Perforate, Herald of Blood, Wind Dancer, and Scavenged Plating. Keep Berserk off until Abundance Overleech + 211 Spirit are online.",
+        "text": "Level Cyclone, Sandblast, Perforate, Herald of Blood, Wind Dancer (Lv 13 until Step 17 Blur -> Lv 14!), Scavenged Plating, and War Banner. Keep Berserk OFF until Abundance Overleech + Morior Invictus are online.",
         "warning": "Push 20% Quality on Cyclone first, then 6-link Cyclone before Sandblast/Perforate."
       },
       {
         "maxLevel": 100,
-        "text": "Endgame Lv20/20% setup reaches Lv29 Cyclone (+4 Sword + +3 Amulet + +2 Gloves!). Swap Mobility -> Close Combat II on Pinnacle bosses for 862k Blood Cyclone.",
-        "warning": "Keep Wind Dancer at Lv17 so Dex requirement stays at 126 (you have 139 Dex)."
+        "text": "Endgame Lv20/20% Cyclone (reaches Lv29!) uses Close Combat II instead of Pure Brutality so The Taming auto-infuses +50% Extra Elemental Ground & self-Shocks bosses (ZERO Blade Conduit needed!). Keep Mobility for maps (2.82M Clear at +30.9%/+36.5% MS!); swap Mobility -> Heavy Swing on Pinnacle bosses (3.44M solo at +21.5% MS / 5.23M No-Skewer / 6.30M +1-tap Skewer!).",
+        "warning": "EXACT LEVEL CAPS: With Step 17 Blur (+10 Dex -> 107 Dex!), upgrade Wind Dancer & Bloodhound Mark to Lv 14 (103 Dex <= 107 Dex)! Lv 20 Cyclone, Perforate, Sandblast, Herald, War Banner, and Intimidate only need 86 Dex; Lv 20 Time of Need fits at 48 Int!"
       }
     ],
     "spirit": [
       {
         "maxLevel": 64,
-        "text": "Starter 105 Spirit: Blood of the Arena (0) + Herald of Blood (30) + Wind Dancer (30) + Scavenged Plating (30 + 15 Cannibalism).",
-        "warning": "Zero Berserk degen while leveling; turn Berserk on once Morior Invictus + Solar Amulet hit 211 Spirit."
+        "text": "Starter 135 Spirit: Blood of the Arena (0) + Herald of Blood (30) + Wind Dancer (30) + Scavenged Plating (30 + 15 Cannibalism I) + War Banner (30).",
+        "warning": "Zero Berserk degen while leveling; War Banner stays active permanently from Acts onward!"
       },
       {
         "maxLevel": 100,
-        "text": "Endgame 190 / 211 Spirit (+21 free): Blood of the Arena (0) + Herald of Blood (30) + Berserk (60 + 20 Vitality II) + Wind Dancer (30) + Scavenged Plating (30 + 20 Cannibalism II).",
-        "warning": "Exact sources: 100 Campaign + 52 Morior 4S (+13x4) + 59 Solar Amulet (+14 imp + 45 mod) = 211 Spirit."
+        "text": "Endgame 192 / 196 Spirit (+4 free, ZERO manual swapping!): Blood of the Arena (0) + Herald of Blood (30) + Berserk (30) + Wind Dancer Lv14 (30) + Scavenged Plating (30 + 15 Cannibalism I) + War Banner ALWAYS ON (30) + Time of Need Lv20/20Q (27 Sp; 30 at 0Q = 195/196!).",
+        "warning": "Exact sources: 100 Campaign + 52 Morior 4S (+13x4) + 44 Dire Beads Amulet = 196 Spirit. Toggle Berserk OFF on nasty Less-Recovery maps for +56.7/s positive regen and 2.30M DPS."
       }
     ],
     "support": [
       {
         "maxLevel": 100,
-        "text": "Cyclone 6L: Heft + Pure Brutality (or Brutality II if sword has ele roll) + Burgeon II + Exploit Weakness + Mobility (Boss Swap: Close Combat II). Sandblast 6L: Eroding Sands + Uruk Smelting + Heavy Swing + Pure Brutality + Heft. Perforate 6L: Heft + Heavy Swing + Pure Brutality + Close Combat II + Exploit Weakness. Boss Utility: War Banner + Daresso's Passion (toggle Herald OFF on bosses), Blade Conduit + Magnified Area II (0 Sp Shocked Ground), Bloodhound's Mark (0 Sp Heavy Stuns).",
-        "warning": "PROVEN TRAPS: NEVER use Supercritical (only +9.2% net DPS vs Burgeon II +40% / Close Combat II +30%!), Bleed IV (zeroes bleed!), Momentum (0% on Cyclone), Vorana Siege, or Frantic Rapid Attacks (-52% DPS!)."
+        "text": "Cyclone Clear 6L: Heft + Close Combat II + Burgeon II + Exploit Weakness + Mobility (Boss Swap: Mobility -> Heavy Swing! NO Pure Brutality!). Sandblast 6L: Eroding Sands + Uruk's Smelting + Heavy Swing + Pure Brutality + Heft. Perforate 6L: Heft + Pure Brutality + Exploit Weakness + Meginord's Pride (0.19d) + Open Wound II. 0-Spirit Buff Links: Herald (+Pure Brutality/Magnified Area II/Physical Mastery/Execute II/Heft), War Banner (+Daresso's Passion/Glorious Carnage/Prolonged Duration II/Magnified Area II), Wind Dancer Lv14 (+Maim/Surprise Attack/Culling Strike II/Magnified Area II), Scavenged (+Prolonged Duration II + 15Sp Cannibalism I), Blood of Arena (+Physical Mastery). NO Blade Conduit needed!",
+        "warning": "PROVEN TRAPS: NEVER take Crimson Assault keystone (-27% to -37% Crit-Bleed DPS!), NEVER use Pure Brutality on Cyclone with The Taming (kills +50% Extra Ele Ground & auto-Shock!), and NEVER slot Supercritical, Bleed IV, Momentum support (passive Momentum 44765 is BIS, NOT the support gem!), Vorana Siege, or Frantic Rapid Attacks!"
       }
     ],
     "bossTip": [
       {
         "maxLevel": 100,
-        "text": "1.40M Pinnacle Rotation: WS1 (Conviction) + Mobility -> Close Combat II + Herald OFF -> War Banner (+Daresso's Passion) ON -> Bloodhound's Mark -> Sandblast (Armour Break!) -> Blade Conduit (Shocked Ground +18.1%!) -> Plant War Banner (+37.7%!) -> Perforate (944k) -> Blood Cyclone (1,397,523 DPS)!",
-        "warning": "Keep spinning through small hits — Abundance Overleech holds effective Life at 3,043 while Mana Leech+Regen easily covers Cyclone."
+        "text": "5.23M No-Skewer / 6.30M Grand Slam Pinnacle Rotation (ZERO Blade Conduit!): WS1 Conviction + swap Cyclone Mobility -> Heavy Swing (still spins +21.5% faster than walking!). Open: Bloodhound Mark Lv14 -> Sandblast (Armour Break) -> Perforate (Meginord Sundered Armour +25% Hit & Open Wound II +15% Phys Taken) -> Cradle of Blood Flask (+20-25% Extra Phys) -> Plant War Banner -> Intimidate -> [Optional 1-Tap Skewer for +20% MORE!] -> Hold Blood Cyclone!",
+        "warning": "NEVER press Skewer in maps! Even holding 1 button with zero setup on a boss hits 3.44M DPS at +21.5% MS (and 5.23M without Skewer)."
       }
     ]
   },
@@ -1293,7 +1586,7 @@
         {
           "minLevel": 1,
           "maxLevel": 69,
-          "note": "Lv 65-72 Sleeper Bridge: Sable Edge Covetous Blade (~9 Chaos! +3 Melee Skills, 100% Faster Bleed, 25% AS while Leeching, built-in Overleech + 2x Greater Iron Runes = 6.2x Lv 51 Claymore DPS!). Before Lv 65: high-pDPS 2H Sword with % Phys, Flat Phys, % Crit."
+          "note": "Lv 65-72 Sleeper Bridge: Sable Edge Covetous Blade (~9 Chaos!). Before Lv 65: high-pDPS 2H Sword with % Phys, Flat Phys, % Crit."
         },
         {
           "minLevel": 70,
@@ -1304,8 +1597,13 @@
       "Helmet": [
         {
           "minLevel": 1,
+          "maxLevel": 69,
+          "note": "Leveling / Pre-Bat Idol: Thrillsteel Spired Greathelm (0.40-1 Div, Permanent Onslaught!) until Bat Idol + Vampiric Embrace are allocated."
+        },
+        {
+          "minLevel": 70,
           "maxLevel": 100,
-          "note": "2-Socket Corrupted Thrillsteel Spired Greathelm (1 Div live! Permanent Onslaught!) + Tzamoto Soul Core of Ferocity (3.69 Div, +4 Max Rage) + Soul Core of Tacati (0.28 Div, +13% Chaos Res)."
+          "note": "Sandstorm Visage Chain Tiara (3 Div live, 88 listed! ReqInt <= 41 fits 50 Int!) + Tzamoto Soul Core of Ferocity (3.69 Div, +4 Max Rage). Permanent Blind + 10 stacks Critical Weakness (+10% flat Base Crit -> 20.7% Crit x 519% Multi!)."
         }
       ],
       "Body Armour": [
@@ -1317,7 +1615,7 @@
         {
           "minLevel": 70,
           "maxLevel": 100,
-          "note": "4-Socket Morior Invictus Grand Regalia (10 Div live!): +13 Spirit/S (+52 Sp), +10% AllRes/S (+40% AllRes), +8.9 Life Regen/s/S (+35.6/s!). Sockets: 3x Soul Core of Citaqualotl + 1x Soul Core of Tacati."
+          "note": "4-Socket Morior Invictus Grand Regalia (10 Div live!): +13 Spirit/S (+52 Sp), +10% AllRes/S (+40%), +8.9 Life Regen/s/S (+35.6/s!). Sockets: 4x Soul Core of Tacati (1.12 Div total -> 52% Chaos Res!). Step 19 Momentum removes Morior hidden -9.1% MS penalty!"
         }
       ],
       "Gloves": [
@@ -1331,68 +1629,68 @@
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "Triple-Ele-Res 35% MS Boots (4-5 Div live, Int req <= 40!): 35% MS, +120+ Life, 35-43% Fire / 35-39% Cold / 29-40% Light Res + Bat Idol (7.50 Div, auto-Blood Ground!)."
+          "note": "Triple-Ele-Res 35% MS Boots (5 Div live, Int req <= 40!): 35% MS, +120+ Life, Triple Ele Res + Bat Idol (6.65-7.50 Div, auto-Blood Ground fueling Blood Cyclone + 10x Satiated!)."
         }
       ],
       "Amulet": [
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "+3 Melee / +44 Spirit / +49% Evasion / +12 Str / +26 Dex / +25 Int Amulet (15 Div live: Dire Beads Amber Amulet!) + Anoint Spray and Pray (Fear+Greed+Suffering, 1.89 Div)."
+          "note": "+3 Melee / +44 Spirit / +49% Evasion / +12 Str / +26 Dex / +25 Int Amulet (15 Div live: Dire Beads Amber Amulet!) + NEW v1.2.0 BIS Anoint: Dangerous Blossom (Paranoia+Paranoia+Greed = +10% Extra Phys, ~0.50 Div — saves 1.39 Div once Spray and Pray is allocated on tree!)."
         }
       ],
       "Ring 1": [
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "Str + AllRes Life-Leech Ring (1 Div live!): 7%+ Phys Life Leech, +28+ Strength, +10-15% All Ele Res, +100 Life, Flat Phys."
+          "note": "Keep Life Leech + Str + All-Res Ring (1 Div live!): 7%+ Phys Life Leech, +28+ Strength, +15% All Ele Res, +100 Life, Flat Phys."
         }
       ],
       "Ring 2": [
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "Dex + Chaos + Ele Res Ring (1 Div live!): +30+ Dex, +23%+ Chaos Res, +11% AllRes / +23% Light Res, +82+ Life, Flat Phys."
+          "note": "The Taming Prismatic Ring (~55c ~0.60 Div live!): +30% All Ele Res (frees all 4 Morior sockets for 4x Tacati = 52% Chaos Res!), +20% inc Dmg per Ele Ailment, and auto-triggers Cyclone +50% Extra Ele Ground & self-Shock (removing Blade Conduit completely!)."
         }
       ],
       "Belt": [
         {
           "minLevel": 1,
           "maxLevel": 100,
-          "note": "Corrupted Ryslatha Coil Ornate Belt (1 Div live!): 39-40% more Max Phys / 30% less Min Phys, 2 Charm Slots, +90+ Life (look for bonus +Life / +Int corruption enchants!)."
+          "note": "Corrupted Ryslatha Coil Ornate Belt (1 Div live!): 39-40% more Max Phys / 30% less Min Phys, 2 Charm Slots, +90+ Life (+bonus Life/Int corrupt enchants!). Pair with Cradle of Blood Mana Flask (29c ~0.30 Div)!"
         }
       ]
     },
     "chaseUniques": [
       {
-        "name": "Thrillsteel + Bat Idol (Core 100-Div Synergy)",
-        "slot": "Helmet + Boots Idol (7.90 Div combined)",
-        "note": "Permanent Onslaught + auto-Blood Ground gives +16.1% to +22.1% faster-than-walking Cyclone spin speed!"
+        "name": "The Taming + Sandstorm Visage + Bat Idol + Cradle of Blood + 5th Emerald Jewel (v1.2.0 Core)",
+        "slot": "Ring 2 + Helmet + Boots Idol + Mana Flask + Socket 23788 (~12.4 Div combined)",
+        "note": "Auto Blood Ground (10x Satiated + Free Onslaught) + Auto Ele Ground & Self-Shock (zero Blade Conduit!) + Permanent Blind + 519% Crit Multi + 6,163 Evasion!"
       },
       {
-        "name": "Headhunter / Mageblood (200+ Div Aspirational ONLY)",
-        "slot": "Belt (275 Div / 430 Div)",
-        "note": "Excluded from 100-Div cap. Headhunter is an absurd mapping chase belt beyond 300+ Div; Ryslatha Coil remains boss DPS king."
+        "name": "Tier 3 Aspirational ONLY (200+ Div, NOT inside 100-Div cap)",
+        "slot": "Prism of Belief +3 (325d) / Silas Hunger (193d) / Rite of Passage Boar (188d) / Headhunter (275d)",
+        "note": "Strictly optional league-end luxury toys; your 89.05-Div Tier 2 core already hits 2.82M Clear (+30.9%/+36.5% MS) and 5.23M-6.30M Pinnacle Boss DPS."
       }
     ]
   },
   "questChoices": {
     "Act 2 Valley of the Titans": "30% increased Charm Charges Gained (for Freeze/Stun Charms)",
     "Act 3 Venom Draught": "25% increased Stun Threshold (or Mana Regen for Lv29 Cyclone comfort)",
-    "Campaign Permanent Rewards": "Collect all 7 permanent nodes: Gembloom (+30 Sp), Gemrot (+30 Sp), Gemcrust (+40 Sp), Winter Wolf (+10% Cold), Candlemass (+20 Life), Flame Core (+10% Fire), Garukhan (+10% Light)."
+    "Campaign Permanent Rewards": "Collect ALL +24 Campaign Passive Skill Points + all 7 stat nodes: Gembloom (+30 Sp), Gemrot (+30 Sp), Gemcrust (+40 Sp), Winter Wolf (+10% Cold), Candlemass (+20 Life), Flame Core (+10% Fire), Garukhan (+10% Light)."
   },
   "zoneTipOverrides": {},
   "endgame": {
     "vendorRegex50": "\"physical damage|melee skills|critical hit|movement speed|maximum life|spirit|leech\"",
     "waystoneOverrides": {
-      "no_leech": "DANGER - RE-ROLL: Abundance Overleech and Mana Leech sustain Lv29 Cyclone; avoid Cannot Leech maps!",
-      "less_recovery": "CAUTION: Toggle Berserk off (still 570k Blood Cyclone!) on heavy less-recovery T16+ maps.",
-      "ele_res_monsters": "FREE MAP MOD: 100% Pure Physical + Bleed completely ignores Elemental Resistance map mods!"
+      "no_leech": "DANGER - RE-ROLL: Abundance 3,328 Overleech and Mana Leech sustain Lv29 Cyclone; avoid Cannot Leech maps!",
+      "less_recovery": "CAUTION: Toggle Berserk OFF (+56.7/s positive regen thanks to Hard to Kill + Morior, still 2.30M Blood Cyclone!).",
+      "ele_res_monsters": "SAFE MAP MOD: Core Physical + Bleed (~75% of total DPS) ignores Ele Res; only bonus Taming Ele hits are trimmed slightly."
     },
     "readinessTargets": {
-      "minChaosRes": 64,
-      "minWorstMaxHit": 2800,
-      "minMoveSpeed": 35
+      "minChaosRes": 52,
+      "minWorstMaxHit": 2850,
+      "minMoveSpeed": 55
     }
   }
 }

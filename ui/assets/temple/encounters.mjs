@@ -41,7 +41,8 @@ export function canUseConsole({ board, run, rush, redraw, consoleUsed }) {
 }
 
 export function pool(board, event) {
-  if (event.kind !== 'console' || !reachable(board).has(architect(board))) return []
+  if (event.kind !== 'console') return []
+  if (!event.coldPaste && !reachable(board).has(architect(board))) return []
   if (event.area === 'Present') return ['reward', 'augments', 'uniques']
   return restricted.filter((id) => {
     if (biomes.includes(id)) return event.secrets
@@ -71,6 +72,7 @@ export function restoreEncounter(board, event) {
   )
     return null
   const next = newEncounter(event.kind, event.secrets === true)
+  if (event.coldPaste === true) next.coldPaste = true
   if (['Present', 'Below 75', '75+'].includes(event.area)) next.area = event.area
   const allowed = pool(board, next)
   if (event.kind === 'altar') {
@@ -92,7 +94,7 @@ export function restoreEncounter(board, event) {
   next.cards = event.cards.map(({ id }) => ({ id }))
   next.tiles = [...new Set(groups.flat())]
   next.review = event.review === true && !!next.cards.length && !!next.tiles.length && groups.length === 1
-  if (next.review && next.kind === 'console' && Array.isArray(event.picks)) {
+  if (next.kind === 'console' && Array.isArray(event.picks)) {
     const picks = [...new Set(event.picks.filter((i) => Number.isInteger(i) && next.cards[i]))]
     if (picks.length) next.picks = picks
   }

@@ -9469,6 +9469,44 @@ select option { background: #11141c; color: var(--text); }
   flex-direction: column;
   gap: 9px;
 }
+.temple-enc-section-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--gold-bright);
+  margin-top: 2px;
+}
+.temple-step-card.kind-opt {
+  border-color: rgba(91, 158, 230, 0.38);
+  background: rgba(16, 24, 38, 0.72);
+}
+.temple-step-card.kind-skip {
+  border-color: rgba(120, 125, 140, 0.25);
+  background: rgba(14, 16, 22, 0.55);
+  opacity: 0.84;
+}
+.temple-step-num.is-opt {
+  background: rgba(91, 158, 230, 0.22);
+  color: var(--cyan-bright);
+  border-color: rgba(91, 158, 230, 0.5);
+  font-size: 9.5px;
+}
+.temple-step-num.is-skip {
+  background: rgba(120, 125, 140, 0.18);
+  color: var(--text-2);
+  border-color: rgba(120, 125, 140, 0.35);
+  font-size: 9px;
+}
+.temple-step-badge.is-opt {
+  background: rgba(34, 62, 98, 0.92);
+  color: var(--cyan-bright);
+  border-color: rgba(91, 158, 230, 0.65);
+  font-size: 8.5px;
+}
 .temple-lookup-row {
   display: flex;
   align-items: center;

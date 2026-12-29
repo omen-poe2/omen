@@ -1433,6 +1433,17 @@ mod tests {
                     !skills.is_empty(),
                     "Bundled guide '{expected_id}' pobShareCode must have non-empty skills"
                 );
+                // Every active PoE 2 1.0.1 endgame bundled guide must cover the full Lv 100 passive budget (>=123 main + 8 asc = 131)
+                let last_end = pack.tree.main_steps.last().map(|s| s.end).unwrap_or(0);
+                assert!(
+                    last_end >= 123,
+                    "Endgame bundled guide '{expected_id}' must cover full Lv 100 passive budget (>=123 main pts), got {last_end}"
+                );
+                assert!(
+                    pack.tree.passives.len() >= 131,
+                    "Endgame bundled guide '{expected_id}' must allocate >=131 total passives (123+ main + 8 asc), got {}",
+                    pack.tree.passives.len()
+                );
             } else {
                 // Only legacy v2.2 ARC guide intentionally omits pobShareCode
                 assert_eq!(
