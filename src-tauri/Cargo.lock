@@ -2425,7 +2425,7 @@ dependencies = [
 
 [[package]]
 name = "omen-poe2"
-version = "8.9.0"
+version = "8.9.1"
 dependencies = [
  "axum",
  "base64 0.22.1",

@@ -627,12 +627,16 @@ async function main() {
       const grid = document.getElementById("templeBoardGrid");
       const rect = grid ? grid.getBoundingClientRect() : null;
       const badges = [...document.querySelectorAll("#templeBoardGrid .temple-step-badge")].map((el) => el.textContent.trim());
+      const e1Cell = document.querySelector('#templeBoardGrid .temple-cell[data-temple-cell="4"]');
       return {
         cells: document.querySelectorAll("#templeBoardGrid .temple-cell").length,
         steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length,
         handPills: document.querySelectorAll("#templeSolverRoot .temple-hand-strip .temple-hand-pill").length,
         hasMultiStepBadge: badges.some((b) => b.includes("+")),
         isDiamond: Boolean(grid && grid.classList.contains("is-diamond")),
+        hasDetachedAtziri: Boolean(document.querySelector("#templeBoardGrid .temple-detached-node.is-atziri")),
+        hasDetachedEntrance: Boolean(document.querySelector("#templeBoardGrid .temple-detached-node.is-entrance")),
+        e1HasNoAtziriImg: Boolean(e1Cell && !e1Cell.querySelector("img")),
         boardBottomPx: rect ? Math.round(rect.bottom) : 9999,
         viewportH: window.innerHeight
       };
@@ -644,6 +648,9 @@ async function main() {
       templeStats.handPills < 6 ||
       !templeStats.hasMultiStepBadge ||
       !templeStats.isDiamond ||
+      !templeStats.hasDetachedAtziri ||
+      !templeStats.hasDetachedEntrance ||
+      !templeStats.e1HasNoAtziriImg ||
       templeStats.boardBottomPx > templeStats.viewportH + 4
     ) {
       failures.push(`Vaal Temple State 1 (Loaded Turn) check failed: ${JSON.stringify(templeStats)}`);

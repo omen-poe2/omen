@@ -1240,8 +1240,6 @@
           </div>`;
         } else if (c && c.id) {
           inner += renderSafeImg(resolveTileImgUrl(c.id), "temple-tile-img", shortTileAbbr(c.id));
-        } else if (i === ATZIRI_IDX) {
-          inner += renderSafeImg(resolveTileImgUrl("atziri"), "temple-tile-img", "ATZ");
         } else {
           inner += `<span class="temple-cell-coord-hint">${ctx.escHtml(coordLabel)}</span>`;
         }
@@ -1268,8 +1266,8 @@
           inner += `<span class="temple-risk-tag">RISK</span>`;
         } else if (i === ENTRANCE_IDX) {
           inner += `<span class="temple-special-label">IN</span>`;
-        } else if (i === ATZIRI_IDX && (!c || c.id === "atziri")) {
-          inner += `<span class="temple-special-label">ATZ</span>`;
+        } else if (i === ATZIRI_IDX && !c) {
+          inner += `<span class="temple-door-hint">DOOR</span>`;
         }
 
         const titleParts = [coordLabel];
@@ -1280,8 +1278,9 @@
           if (c.locked) titleParts.push("Protected");
           if (c.upgraded) titleParts.push("Quipolatl +1");
           if (c.converted) titleParts.push("Used to be a room");
+          if (i === ATZIRI_IDX) titleParts.push("Connected to Atziri's Chamber");
         } else if (i === ATZIRI_IDX) {
-          titleParts.push("Atziri's Door");
+          titleParts.push("Doorstep to Atziri's Chamber (Empty · buildable)");
         } else {
           titleParts.push("Empty");
         }
@@ -1290,6 +1289,23 @@
       }
 
       const isDiamond = boardOrientation === "diamond";
+      const atziriDoorOccupied = Boolean(board[ATZIRI_IDX]);
+      const detachedNodesHtml = `
+        <button type="button" class="temple-detached-node is-atziri ${atziriDoorOccupied ? "is-linked" : ""}" data-temple-focus="${ATZIRI_IDX}" title="Atziri's Chamber (standalone node outside the 9x9 grid — place a room/path on doorstep E1 + Royal Access to unlock)" aria-label="Atziri's Chamber outside E1">
+          <span class="temple-detached-bridge" aria-hidden="true"></span>
+          <span class="temple-detached-inner">
+            ${renderSafeImg(resolveTileImgUrl("atziri"), "temple-detached-img", "ATZ")}
+            <span class="temple-detached-lbl">ATZIRI</span>
+          </span>
+        </button>
+        <button type="button" class="temple-detached-node is-entrance is-linked" data-temple-focus="${ENTRANCE_IDX}" title="Temple Entrance (standalone platform outside the 9x9 grid, connected to E9)" aria-label="Temple Entrance outside E9">
+          <span class="temple-detached-bridge" aria-hidden="true"></span>
+          <span class="temple-detached-inner">
+            <span class="temple-entrance-sigil" aria-hidden="true">${ctx.ico("temple")}</span>
+            <span class="temple-detached-lbl">ENTRANCE</span>
+          </span>
+        </button>
+      `;
 
       return `<div class="card temple-board-card">
         <div class="temple-board-toolbar">
@@ -1302,7 +1318,7 @@
           <div style="display:flex;align-items:center;gap:6px;">
             ${solving ? `<span class="pill pill-amber pill-xs">Solving...</span>` : ""}
             <div class="seg-group" role="group" aria-label="Board Orientation">
-              <button type="button" class="seg-btn ${isDiamond ? "active" : ""}" data-temple-orient="diamond" title="Exact 45-deg PoE 2 in-game Console diamond (Atziri NE, Entrance SW)">Diamond</button>
+              <button type="button" class="seg-btn ${isDiamond ? "active" : ""}" data-temple-orient="diamond" title="Exact 45-deg PoE 2 in-game Console diamond (Atziri Chamber outside NE edge, Entrance outside SW edge)">Diamond</button>
               <button type="button" class="seg-btn ${!isDiamond ? "active" : ""}" data-temple-orient="square" title="Upright A-I / 1-9 spreadsheet grid">Square</button>
             </div>
           </div>
@@ -1310,15 +1326,13 @@
 
         ${isDiamond ? `
           <div class="temple-diamond-stage">
-            <span class="temple-diamond-edge is-atziri" aria-hidden="true">ATZIRI · E1 (NE)</span>
-            <span class="temple-diamond-edge is-entrance" aria-hidden="true">ENTRANCE · E9 (SW)</span>
-            <div id="templeBoardGrid" class="temple-grid is-diamond">${cellsHtml.join("")}</div>
+            <div id="templeBoardGrid" class="temple-grid is-diamond">${cellsHtml.join("")}${detachedNodesHtml}</div>
           </div>
         ` : `
-          <div class="temple-board-frame">
+          <div class="temple-board-frame is-with-detached">
             <div class="temple-col-labels">${COLS.split("").map(ch => `<span>${ch}</span>`).join("")}</div>
             <div class="temple-row-labels">${Array.from({ length: 9 }, (_, r) => `<span>${r + 1}</span>`).join("")}</div>
-            <div id="templeBoardGrid" class="temple-grid">${cellsHtml.join("")}</div>
+            <div id="templeBoardGrid" class="temple-grid">${cellsHtml.join("")}${detachedNodesHtml}</div>
           </div>
         `}
 
