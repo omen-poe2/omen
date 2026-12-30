@@ -1,0 +1,1403 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_infiltrator_concussive_trap_icy_blast_1_0_1",
+  "name": "Concussive Trap Lv 35 Icy Blast Infiltrator (5-Consume Freeze Deleter, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (Wave 2 Audited)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**SHADOW INFILTRATOR: CONCUSSIVE TRAP LV 35 ICY BLAST + FREEZING TRAP (Starter ~23.8 Div | Endgame ~88.6 Div)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy**, 0 custom mods, 0 disconnected nodes, 0 rune-limit violations — ZERO 147d Dialla's Desire, ZERO 34.7d Rakiata's Flow!)!\n**THE 7-LAYER PATCH 1.0.1 TRAP LOOPHOLE**\n* **Lv 35 Concussive Trap (5,085% Icy Blast Base Multiplier) WITHOUT 147d Dialla's:** Lv 21 Gem + +5 Heavy Trap + +3 Amulet + +1 Clever Construction + **+1 Jiquani's Snares (Hazard tag, 0.017d) + +1 Jiquani's Squalls (Wind tag, 0.189d — dual tags!)** + +3 Prism of Belief = **Lv 35**!\n* **5 FULL Icy Blast Freeze Consumes per Freeze (9.05M / 11.78M Boss Low Life!):** Pinnacle Bosses allow 3 innate Freeze consumes + Specialty Sapper (+1) + **Rhythm of Ice Anoint (Guilt+Ire+Guilt, <1c: +100% guaranteed +1!)** = **5x 1.81M detonations per single Freeze**!\n* **Proven 1-Throw Unfrozen Pinnacle Freeze (110.4% Buildup!):** Lv 31 Freezing Trap (Multitrap = 36 overlapping bursts) delivers **110.4% Freeze Buildup UNFROZEN** vs Lv 82 Pinnacle Boss (13.3M threshold)!\n* **130% Surpassing Rearm + Scrap Collector + Izaro's Prototype + Set 2 Dagger Shroud:** Heavy Trap (100%) + Ancient Mechanism (15%) + Specialty Sapper (10%) + 35304 (5%) = **130% Rearm (2.30x dets/throw!)**. Weapon Set 2 Obsidian Dagger Shroud Blinds bosses (activating Stolen Sight: +31% MORE EV/Acc, +46.5% Crit!) & restores +1 Trap Cooldown Use!\n* **CRITICAL 1.0.1 AUDIT CATCH:** Wind Dancer & Herald of Ice are **ILLEGAL on Trap weapons** (Data/Skills/act_dex.lua) -> runs 100% legal **Ghost Dance + Scrap Collector + Convalescence + Arctic Armour (143/163 Spirit)**!\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS)**\n* Starter (~23.8 Div, Lv 30): **699k/trap (2.10M throw / 3.49M 5-consume burst)** | 57.9% unfrozen freeze (115.8% w/ 1 Rearm) | **~409k Cycle DPS** | 5,347 Pool | 26,517 EHP | 75/75/75/75 Res!\n* **Endgame (~88.6 Div, Lv 35):** **1.81M/trap (5.43M throw / 9.05M 5-consume / 11.78M Boss Low Life!)** | **110.4% 1-Throw Unfrozen Freeze** | **~1.22M Sustained / ~1.95M Peak (~2.50M Low Life) Cycle DPS** | **6,399 Pool (2,430L + 3,969ES), 54% EV (~62% Stolen Sight), 40% Defl, 35,952 EHP, +47% MS, 75/75/75/75 (under Despair!), 163 (+20) Spirit, 65/178/173 Green!**",
+  "class": {
+    "baseClass": "Shadow",
+    "ascendancy": "Infiltrator",
+    "tags": [
+      "Concussive Trap",
+      "Icy Blast",
+      "Freezing Trap",
+      "Infiltrator",
+      "Heavy Trap",
+      "Rhythm of Ice",
+      "5-Consume",
+      "Scrap Collector"
+    ]
+  },
+  "pobShareCode": "eNrtPdty27iSz6OvQGnrbM2WOQnvl6x9TsnyTbO2o1hOMpmXFExCEsYUoYCgHWXrVO1H7Bful2w1QEqkREqUk6njmUmlSjHB7gbQ3ehuNC48_MfnWYweCE8pS466xgu9i0gSsogmk6Pu29uzn_zuP_7eORxiMX09Ps5oDG_Mv3d-OJQPCKchSaJ-jNP0Gs_IUXeQjGksOBaMd1E4xRyHgvBL8kDiXibYFYvIUVfwjHRRuMIaTXHEHrsoBrijbmB30QzTZMTCeyLOOcvmR12jiwTmEyLeFc3VPxpd9EDJo6J6e3N62v1754cfDocxXhA-EligVGBx1O09EI4n5ATP8IR00QOOM3LUNXxDN33vhWGYju3Z3ZdbkY8znoqnURjNCYlWSC9cswlyyMnpeExCQR9In1PRn-IkXNVnmS8Mtwn3KfBXWSzoPKaEr3BeuEETysVGDYauNwHfMoHjk-FoCWsGlum6zgvDNC3T9bfjMbHE03dBlitpBO5ncUyTSSvYG5IS_oAFZUk72mx2RxMS9R4me2sXJ_j1WAn9Bkc0S6-I4CQtqYvTqFdiJTbXae7MpwpgYy9OyOdVrZ6_hV4Z0m_UlkEiSvSsLfQqkI7X3MAHBjJpoRmc3mWCtFSh04vhSv2dwDFfGLoe-J7jNjZ6OF2kNMTxFf5MZ9nsgopbfE9WLXOtoJEvl3QyFQlNJk3Ipuk7jQpzRjl5EmKfxdHTEKeYpU2Yhuc6japyhWlygZOoF4YZx-GiPDiMJqRrYM8kwzxqO1BJtA_OaE45Lelbs5AV5NuE57Ws2KW3RRkSHpKydpsvTDcILN91dEv3mlVkvFJe07a21EfCVwA9SMKSUd5Gt64_W2oAlBsSMvCCdzFpjbOFB_qOyiYkyWtc7BYnoFwSEk7PMU2GhF9QsQdSb8ayREgrsAfWScZxxRAZzSMgwStTaXpb5QjA7eQIkDVy3FJBFWMPkQBivUhc44W5DWtvqSyR9pLKEqu9VE4TwieL0ZSSeMU8K2gOfMoIBR_6eN4KV4q2TKAsYtM029W515goo-4thQ3kvaSxgd1eKu9bmW-A2pMdN3iyr1U5fcBpudGe55jbBawQKrI17C3kI7IWSjc74CsSE7IfypCz32AaEe-JN5qTOH4CylPrOyHjGPBYcoMFTVbhs20H7pbJS463Vo-tN4fZM5bxNsEBCV8p4LIo9V1xoJoY3pAoC9tFqMtp3nHMwvu1fuzGkkzfC7UnBA7vT1g0IW1RZCV7YVTbN8rmc05SGBdtCUB0e0NSmq4MlefsBn79QHjZHm8NglvTXwG3pr-M7VtXsoaxXpPlbA3L2_dlBb1ehRnsFOcVeyAzkgiZybhi5WTGlrntEMKNJCS189rmCU4Wx61m3RKw5ex_yB4J708hgZTuB32FV3PdxpnCGSfJl0Vr-hXwVhWcJlHGYQi1rmMdo1U1PSntWybI7JLOaqKF42w8TtFdNh5f0hTUKsacigUaaOiEcpIKTu8JGgw0dMYJ-UKTCbrC_F5Dg5CgYwpT8pDN7rBQ6F0UZjwl6mE05SyLNHQaS13DMXpP8H1C0nSNWt6WWzojMUnTEywwivLcwDvMKU6EIROGa4WmLEwJ5uG0qH_1dIbj-A6H90ddSf_wpUxxwl99HIeprHKQzDOBEpm0nNE0_AicgPRjF0HXIWt6enZ22r8dvDvNW1lGSe9pHH9MstkdJNzU_6uAaKQcIQpZHON5SqKj7hjHKekiGh11R4A7IuD1uijN7lIFfdR9R8mjfHlCBKZx2oraBV3mMsu0JJ3VuzaU3mMecgoaWSZ0OpvDGCIRKFe7JsmU30ZjVEsgagNxt-OUSreWSSnn18epuMGiHZW-TBKUiUBJu64MZnMcr7E2L2st6tvFnCjmbTJFLOYknZOQjmnYnsGl7G2FN0Vypg2N43iDt6qoDfKQ0RRiozJ2XtaKq5NEGpAKV1VZK_0iIV5UsVVRa-QTAsO9hkT-og2h5XSsSmZZzBKYpLWhdBqTHo3BUq6pyDVL5KihyWQJ0IbgFU1D5fHXCL4WU8KLN20o9YRQCdh0YxgW5a14JbNgFTZBSau-yLxLGVWWtDMfdGPo52WtxFLJLVRsYvlNS9O6RuImS2goi9vgF8FhhYIsaynGfNJUEaEqa8WJYg5dYUJe2GrQSdvfe2A02jRb6y-_mqCcTX2DdsF86RuQWU6MW9E6i3F6vzba8rJGdLUM24T9VtCYisXXEYHx-nUUYNh-HQWIf2etsG824qGbrVHQCnMZla9XPCHpk_GXEfyTKah5xpPR5TSotes4IWOY7NX5juWrr6M1ElmyTCe26NSOVrWwHe1pKUe7V0fV-M-X0zZNm3rx9YRoMrloG7g2UlpmAi4IjsV0yFj8dQTX1xNbiKCRFqR1szlOooLa632mC83cYyLFSSSngSeQPk6_qpWnCZktSnQOXxbzysM-S8Z0grDa9yEfRkTAzFDWtyyRFajCYmJ5x1hMcFK0QM0zQ5ZEVMi0G41jEsmqbwgs-cS5OWiJz6l4Cp6s8DimSVRMDfbAyxu9Px6Lo9PPc5ZmnOyNDLnEpyNz9qXQ4T3QBkmRIaui5vmF5d4cyRA1AldZg2L1VWZxQjJlcUR4jioRRjDlTTfSDHXwo5DxcLoPwpSF93vAR2TGkjPGZxs4W3pBgEdFDFog-HqxXt-IIlOdRXZjyS7fbYNWhMwF2q7mgc6tVxUUe3G2Yg3BPixb1wJhvWnOzraVNoQtkVrgbLCuTUWwCFKk6_YWcr56wuL4Biflqr2dmDQV1R6au1CW05Jl8wxvF1vAOuwvZsDaS8zl1Y_WYpabK0sDxNwFXyw47N-hJepevdpYE2ndterq2j4tzXOAKz3aUtWMJakgXEW7rfSoZJozzkkiqpP-ld63onGC-f37KU3nlaRwO1Q6HhNoQG82Y6A9UStzXEPgnJMER-QpNC7JA8ViipNRKLOe-3VhhEMOeUyK47MYz0grvSqhiyxJSLQMUvZrukxeL96mTydAIfqXae7wvg_7JEYkHrfjQUonNH49lno3ElhOvzYq72epYLMrFtExJVzmKBBJYCfWMuoUVMREZgxwFgsVHf4gkV_WYMuI8uUypFSBqHyCPwezOeMCkc_w3xBzsVjGyllKzklCOBYkGggyuyWfRd4EGc5CWZrHsPB3HsGidMoeIUldqFpI0qLljwTPWVIOdQGxHOXeyOWlV-imd3PauaEzgi4Zm3du2Rx_QTc0mXSk-bshn14hw-0MZvOYhlSkr5DROTD9vyHB0NL-IGWAwF90elGUItOE95aDwL8iZWWgRC0XpArIcKDIdFFhjWoADwwFNVOzGgR5D6gfykaCk2QipsXzCfksCPSqc2DrsoEw6MptA9FdsUj6wpwZiMPDUVd_sbR8FQhzJ4S1E8LeCeHshHB3QnibEIcvQexV-Zs18j-PMZgJdJpMaEI6FwQ_LNAtx_POmwzHEs7UO-rUQPoKjeBf5yZLyCv0M_2U4YT-O56z9D9TNGJZjPqME8TGaJRgTtI2gJ8yHMcFZC8JKUkEgid4e0XCKU5oOiuppOeVVdLr_DdJAEj88795lpB_HjOYIEGr_4ZoEnKCUxIhtVKErjCsbWQRWcc6MKRWQyVQL45jdIG_YB4huTiEzsksXccBLqVoih8IMpy_oVHG5zhNYUyoCBEo3hDMZy0qe0-TSlXnHCciVSWv0GjK8TwhsRIM_CjCSMDopSmyUUpgHpR2yo3S9a2tMly_zKK1oagGqm0DvGdvvPWcbbgHhi_HbrEOhtROpM6Bs9Fz2RvZz7TjVmRWhMDogoq88R3LrkAwFkfsMUHFJjSoh6Ax40hMOXuEXkuGdPqM82wuSPT7DEB_J0SwE8LQd4PsNlrGbqtl7DZbht3Oolg1FuUdoTE6w8mk8_oupRHFCTrBkwnhFYuyGs-WVXUxa6ov8F3HrEhdOQgkw9EaB6AKBokgcUwnpNb4_06mvY5FdpVFV73zQb8zEiwhSGbRG7jil5mid6rWrEjYtupYXaOcJrn1OXtMOj0IKATHMbqlmOOOCsWRisVfIdu1G7xDbsbPOcGCcDTgLJG2vNwxvdwza902GhWbpDIVGsrnlwgnEao0psn6H5j6RuzQDhQWRzpBpRXVGg-8CvzaS8PaDFosc5dZO7DMDaU9sE0Zycg4alsk8y-LMb6FEazTTrduyNxO8WPuxRoHjWH-rqPGqxk1Q9AoNkPnmN91ehlMeol6yHX2FTL0wFofQpZlNwZYjYNIlVfCp1scYkEbh5f9PIfXRjxkKU2HbGFZ1Q29Og4bm3lgOHLYFRBFuGF724aqVzO_aBh0RXntvOfAdOvb_0caiN8mGqkbNn7dcD5mQrAZbDVEb2NBZxC3gW4gudwMqi2mBB1z8tgYOLh6dbTblZBUnbAoIkMSdWAnUIr0F6aD8pVZNCccjWTg_I3mh3XdD2qsxhlnqbijgqD3MjwdkTDjJMqfVpbD2DQcznbXu491MFoPxD1m9q6c2fvbZ_bmk5xkPgbXp_Zbx-aff1Zv6LURJp7PgRXLwQVM_orBZTp_A7zlRAvPIVcXoUECjBbx4l82voy6tJa6_QDyRDQiPO2oGciYMYFGU0ZKY8yyNsaYoZvbB9kZ5jyLi3xGkawAnvanOG2Ods31AVexWMWBgHxm0-BPDX33DLhjbSMctHaqZrOD3ByEer3jbO0bn_Gw2-1faxVzLd_29nrw5u1pp88eMY8K5bkkExwuOleYxuiYxKIj41s0iplSmJUq2Wu2-wKnyEQr8A4koTicliJRPtCLcZilJOpsU4mfDL2aVrX06qzarmidtCWgMNJjL1VvzNlM1Zx2PrAMYU5QH84iROiRiik6IekcUy7fhdI74xSxBF2yR6Vcf7Uk7RP1ytqSx71l_FNGOiMWY456sywmopxrWdOhA5ViV1txO704ZiEWJEU304WYzsCoDeTY9ktQtWbBdsv60RBwW1uTf5a3M_nn1kLkAcYxS7L0uwq1UyG7RoVOsvQeHeMk6vRmREwXqVhfDTI31Ofr48UnrwQpE1VNmVj-t5il_QWXhgyn1lf1JhDUCRnawJI67ETpwC7Any5ZKtAJxTMI7lYaonfUwcRXaDTDcdyRJ95IhAQDfalElNdMwJIrGsLyxAPJzQCiMHsHEgjHKUMTyAYjiC2RLSPQXD1wik4_C47LytWRdbYieGD9nrpQy2G3lsNDTlNpaI9JTMm4U8fSLUyssal9loSZ4kDZvLbpWW27vdp2XxDMRRH1vidxvG_LpUiN3TI13BbxrmHs9gy9KEK-rK7WPQEfFyzjKN92jG6nnKSwueAZGYhaAfl1yXwKc6_TBemczgjHcVUsFUEYFb-br3rWMn8tu2a0cMfB05brnjnHG1M6aDTFPJKT7ynlpC3T6-OlqlLLsVw_Jmo5X4WRZ30Jkvuus_nz5e9qQ_b6FpzNjS0_HMK0B1FBZgPVQPhzePf25hJOIasNQe8lFlru_amgWFtR0OgRz2vx9B14RCBrf0TzCShPbKO5pY1OLeIFiWdE1CJ4tQjHLFqg8sm2NaygFus8Zg_FUY81BEg319bDRANCvXjVpKgeoxYBguAGBYJ18iaMfcQpEerFYdTrNeQKauHdWnCVJqjvhL0FY59OKAxrbwx7bwxnbwy3nrf1KCp5Us8sfwvGPszqNYqjGX4f-pdkshd9gN-H_pAz2FzLijxWn9FkrwprCaxaIFOug-jtzWUd8s_kkcTIcGzL76KERURKUz7uQ8A0XTASBQH1uA8By3Q9Y0VAPe5FwDcDt0RAPu5DwDV8y14RUI85AUhMS0lAAlndCnzNEjiOGTNxXTLrKoX9b8YeiCXz_k2wzT2wlZN4UrVMrOGp-KPYtCv328Jf10wQeT0JlBYPh3LzLiwgPPaiB5gv3jIWp8vdvHg-J8nqIFxEUkETnJ_xjtXhvsN8Vqr29OYXkIj8ZhUZ6ZyT2aW6szlhfLa8DrX8Pl-cOOomNFabgVUaGbYOLquXe4SzOWw6PiczuPoiPer2Li-7KFVF6fHiZDgq9g1XCs8gAF3dwQvXAalTenl7K4fm1LbFtQ3UNAnjLCKDJL96KG9rjO-gZ-tz1B_hVlM0xAs2Hv-Huqi6t2KQ5M5amTznl989AzfT5J0gcCFNwQAirPyF2r99eE5mKFQ7AQsWQ6PCYnPg8jlLlEhUp85jdofjZSXlwlVta_2fKNt3RQSOsMBKs14Cg1_K9p-T2YoJwIPlTd2moUY4XJu2waku-lTI3tS7SF5-M4jKYAB1C7MpdRFRV95CNCJikETkc6ExpaKckbL8Qd3ps0kwZ-APh6MSpkqlkEidoltHKaqnqt5ifK9oyIq_gtAhcPN5CXY52uQd4KIs1YpQS6-X4ixLMyckwcosKMln-S6HXXLlubFiyOkMxz0-w5BVgaQKqWfK6ooqODoRZ_IM51b-LDEK6opPeR0lZm0A5gQU5HPl3LLVZyzM0l1My4Fa8UvC1ihVFeC5axaYCZIIeXimOMlbx6MyHIK74bdzqQwO0DV8Wgd57pw6_UzCTJBtg09BoMFgsEOHFGDjSFOva8bXofJ7Tw4ZlrfVqYAhT2ipYyt1IYPVFDJYf-CQoWDCloChwqemcKFM5xsEC5VmtQkVGuvPnbyxR7TQmtb3gOEPETConQzqxt86XqiRv50RCqaGC-rFc2fBICRwr-ftI6tnQXHxJ9plrXNCubUGciVe5C8LW_3IvvuvLf7rOcY_pbtZGiKfOEIrkO1Rz4pYbcSzel0dPV_r1zdvpkU_yk1jf_I8wNKnLxlQ9H_l2PX6UH8FWO_dNyhuC_WXxJ6rml8Q2M1DEhJJtajX9BUQyqG2KjuAqPihTtdXb5-joyixRk7TtvIlh2jDlDKxOs9Zev1tLUD1Huq_xqAv-qy6XDve19iyPZAHmKZwp6jm2WaI4OODqYB8T2PEM-QsZsmkdIqvOfZZwhageVX1UVAT9LOOhwThCawMlJSnGg4pgHXVqYuHVqTqvMTq7bcd832WwB4ikoQLNIxxgn6U34JE_ZO_Uvq_YAFwoMEKrDNqywJAmVp90qpS33dz8GcxBwOQakbFopFfmzvvds2TCowCoZ5b61AbzPpaO6G-X4F-hDVHM79HAv3f__wvkhdhogOVDeyfwB5eIp5mO1b2wiwZkmdtOxRbGkxG8bLeUKi3NfYhR_uu5Hsr-fNjlhwdjYySbyGyHDIws4vtTJLQ9ZyRr_4A7HjuLuVrreT5VJ7GkNc7_Zjfl40O4FydPKl3IM_p_WUCK8mNE3WDaa2BLLGryUquaNRYylIFzzQxAN-NGsnvRjXqe-XTUtstwAq0XsFX7_8AtiD_ulaDCyk-vbXDbyiwuiBbvfm2k6VRKIMcFsPXKxhHP6pTMkXo85pHCSjjXyVhKtmx5EZTEFTlWWM0VKFVFxVVK_vu4f41Hq7PkgcckzSUru3H_NYJdDqCYE-ecv967X_OoX85a7BiRHPOoAzTmDBYAdWnC0pEvs8K_gSzgj-7kejxUNCw2Ff-o_zEc3Hy7YYIHKttBX-ZQFjxo_jaQ62pqLCsyVSU6dRYiko133eVfCNl3kdJ1T6t3Q4NpSzjITnq3nJCXlm-6VrNmqtXpJWzfj95lQv3UlzwOvAZqcUJ5kIeCW7QX3iPcoBa0d2QGE7AAlzdMviqpjLgc53W9bM4pslkx8wuh0KjdrO7CtEGX1cG-SM4Opo0Ozia7GTJkCYNPowmf5TsX33v4TpwTlOS363SOvPXmPb7w1g72zQc41lau8EXzFk65Eww-Ahxg6WTUMVhyRJwrQDXSNbIcL3S7wH-9wD_L7J0WtYuzpJHxpqXSm4ITcaMw5V6t0x-jGWXcq0wFEI9r9ahnj-rlnfCv-VyD8GWzbgSQqwYtoNjCrzCrY19uWWY3-FwyTdwP5U5YfEQM1G6gmTpkPI7TQon_BydUvHJkepJk_V15tVXSZpEXCJTOZxRXXheVfW7yVO-3inRxr0AtRJVt688f7Eupaq4n7dT7aZonFjJrRbw-Y0G0cr0igKrEWpdTRuyzf8sTt-ro_HwJ0RsxRF52Zz8U1bwgLCcs_VjnKb5vT94OYuD6wBhx5rSK7gD2OyisAC1i79LUDZoBVzbv1BbflN5wwKL4LS84Qe2ZpqOrZmWZWuWqQeabTieZpu6pdmBE2iO6Xia5zuO5tuOq_mOG2i-a9ta4NqmFriOrRm66XqaoQe2rRmGq9uaYeqerxmm6ViaYdmGoRm2ZejwC_C2bbuaYbuOD7-uq8mbLTTDCTxHM1zL9zTD031fMzzLdzXDtwxbMwLPNDXTME1PMw3LcjV5nYVmmp789U1dMy3ddjXT1j1dM23PNDTTDhxfM13dsjXTNXRPM13HceE38DXT0wNDMz3b8DTTdy1PMwPbszUz8ExXs3THcTRL91xTswzPdTTLNHxLs0zL1jV5Fwb8Qollua5mWbYLf0N7LCtwbc2yDdfXLNvSdfg1ocTx4O_AMDXLsXRbsxw3cDXLNQNds1wX4D03MDSZvdDkhRma5VtmAL-Wr1mB4Xqareuur9mG74GwDMfQbNOzXPh1dM02fd3RbAvab9uWbWm2De20HQvgHVt34dc3NNs1DUuzvcBzNds3Al-zfQnvB56t2QHwExoL2mCaumYHlu7DrwPlrmNqdhAErubohmlojuHpHvzahuaYrqtrjgl8c8zAg5LA1zXHMn1PcyyQi2MFAOOArB3HMGz4DSzNATTNcRyg5rimozmubsOv7Rjy19Ic17d8zfFs19Qcz4favUB3Nce3Ak9zfNvwNcd3gJrveYHmBA7AB67jaU7gmbrm6qYVaK7u-o7mGkbgaq5h65bmGo4TaPKmEc01AtfSXNOGt2bg25prOYanuZYLMLYZOJpre66vuY4eyGQqXAeO-aJXHcXSBgtOyDuIYeHGDONjfrH54dubS2VLp0LM01cvXz4-Pr6YYzFlY_KZxuRFyGYv5-rWx5-kffoJKL3s9Xq948mb_m-TaNa_sn--mCx-Pj3R3-DP1-OzwT0M-cHgl_vp5_77Tz_ffWDnC967fPfm4ZJ-jK7Pryznt8no9bntvPkt_q_hqf3Tr3rv5E16fOLek_-6fTMfucb1h_dn7z5k7-7v309-Jcez_s2HX5w4nf3i_ep9TpxZcos_xw_WL1c0Onas99bk0_j4XSAs5-3YCT5-sn9-P-HkJP0wSqe_0LOPgw9vp4-fBh8GCaNW__qR-f79l-xd5Lz_EN_N3j3Of_uYDEa_xXiUzB_6s4-fQuMTfS2uvbPjFM_06Z1gD6fYN7zg9YODP9r-8enjz196X64u9Ef9y8kiTLzF1LoWV3b0JXt4HVz3Ej29Gy2uw0dD57_MonFqXg9_HUVcWINhOI3sc_vibmqRwcI5tu6vstup8-sDu8_uf3bf_sZvf9KvvccvD-bHY8v_wBf9j28mweQ3-2JM-U-LcdAbOie9Xu9IWf1Civm9NmnuHtXT6kqmhgt9NgGD-ot7NgG9-gt6NgGd-ot4NgHdhgt3Xpa7dghfTIfr54uevlPesShGRPob2X7fNkrXCIE7WdbdjOUEVmCWmeAvv6-6tTLbD_RST8F-t0CzTaPMSZVO2Y1mWGapjdLotWljYARGmcmOE7RB8y3LKqMFrtUCzfIMo3yHEtirJVpPCE7vMkGWiBH5fJ3HB8qblzyy8qfK0ynvoyxzyYpC7CpyAjJcyOOAktdX3rfiU6UXzP1Q7nWkX1G-RNl3acGljYZT2zyvQ8YqKspQHjv3hNLvFR7G9JbXTr2s6O3hS4i5ZHgGQVkRnL2j5BGlBMtPnHMImbZ8kvQLY8WVRpZ6-kWGkvDXh_x74Icvh1hMX4_lDZU0mZh_7_w_oVynWA==",
+  "tree": {
+    "bisAnoint": {
+      "name": "Rhythm of Ice",
+      "oils": [
+        "Guilt",
+        "Ire",
+        "Guilt"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Rhythm of Ice",
+      "oils": [
+        "Guilt",
+        "Ire",
+        "Guilt"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 29,
+        "dir": "Early Freeze, EV/ES & Low-Life Core",
+        "title": "Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct",
+        "levelRange": "Lv 1-28",
+        "hasAttr": true,
+        "benefit": "+5% Extra Cold, Freeze Buildup, EV/ES core, +60% Attack Dmg on Low Life (Coward's Legacy!)",
+        "hint": "Level with Freezing Trap + Concussive Trap right out of Act 1-2!"
+      },
+      {
+        "idx": 2,
+        "start": 30,
+        "end": 57,
+        "dir": "5-Consume Trap Wheel & Jewels 1-3",
+        "title": "Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438",
+        "levelRange": "Lv 29-54",
+        "hasAttr": true,
+        "benefit": "+1 Freeze Consume (5x w/ Rhythm of Ice!), +15% Rearm, +1 Trap CD Use, Map CD Reset on Kill!",
+        "hint": "Catalytic Trigger + Scrap Collector eliminate all trap cooldown downtime during mapping!"
+      },
+      {
+        "idx": 3,
+        "start": 58,
+        "end": 89,
+        "dir": "Spectral Ward, +1 Trap & Zero-Cost Cold Pen",
+        "title": "Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian",
+        "levelRange": "Lv 55-78",
+        "hasAttr": true,
+        "benefit": "+1 Trap Lv & Limit, 40% Trap Crit Multi, Ignore Frozen Ele Res + -8% Cold Res, 10% Reservation Eff!",
+        "hint": "Heavy Frost + Brain Freeze + Ele Weakness + Cold Exposure push Pinnacle Boss Cold Res to -3% for 0 Div!"
+      },
+      {
+        "idx": 4,
+        "start": 90,
+        "end": 117,
+        "dir": "Biting Frost + Subterfuge Mask + Beastial Skin",
+        "title": "Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost",
+        "levelRange": "Lv 79-94",
+        "hasAttr": true,
+        "benefit": "+20% MORE Cold Taken Frozen, +1 EV/Helm ES, +100% Chest EV -> 6,399 Pool / 35,952 EHP / +47% MS!",
+        "hint": "Travel split: 7 STR / 9 DEX / 15 INT -> 65/60 STR, 178/89 DEX, 173/157 INT (100% GREEN!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Expert Planning",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "+1 Cooldown Use on non-instant skills + 30% Trap CDR!",
+        "hint": "Massive early QoL and burst capacity for both Concussive & Freezing Trap."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Stolen Sight",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "Blinded enemy in Presence: +31% MORE EV/Acc, +46.5% Crit w/ Blinding Potency, Enemies -30% Crit!",
+        "hint": "Activated reliably on Pinnacle Bosses via Weapon Set 2 Obsidian Dagger + Shroud!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Target: The Lord's Labyrinth",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "Grants Dart Traps (Culling Strike II + Pin II + Surprise Attack) + Trap Mastery scaling",
+        "hint": "Extra passive utility & cull coverage."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "The Grand Heist -> Izaro's Prototype (opt[2])",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "Stasis Totem (effectId=42117) suspends & banks massive trap bursts for boss phases!",
+        "hint": "Select Izaro's Prototype (opt[2]) inside The Grand Heist!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "w2trap_n52980",
+        "nodeId": 52980,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Evasion and Energy Shield - +8 to Evasion Rating; +5 to maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n44343",
+        "nodeId": 44343,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n55276",
+        "nodeId": 55276,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2trap_n40068",
+        "nodeId": 40068,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2trap_n32683",
+        "nodeId": 32683,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Essence of the Mountain - Gain 5% of Damage as Extra Cold Damage; 20% increased Freeze Buildup"
+      },
+      {
+        "id": "w2trap_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2trap_n4157",
+        "nodeId": 4157,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2trap_n34168",
+        "nodeId": 34168,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Crashing Wave - 35% increased Damage if you've dealt a Critical Hit in the past 8 seconds"
+      },
+      {
+        "id": "w2trap_n53960",
+        "nodeId": 53960,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n30555",
+        "nodeId": 30555,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n4203",
+        "nodeId": 4203,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n42736",
+        "nodeId": 42736,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2trap_n60685",
+        "nodeId": 60685,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "w2trap_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2trap_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2trap_n55088",
+        "nodeId": 55088,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2trap_n61196",
+        "nodeId": 61196,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n56045",
+        "nodeId": 56045,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n11604",
+        "nodeId": 11604,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n17088",
+        "nodeId": 17088,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n42750",
+        "nodeId": 42750,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "w2trap_n37691",
+        "nodeId": 37691,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "w2trap_n56453",
+        "nodeId": 56453,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Step Like Mist -> Essence of the Mountain -> Mindful Awareness -> Pure Energy -> Killer Instinct): Killer Instinct - 40% increased Attack Damage while on Full Life; 60% increased Attack Damage while on Low Life"
+      },
+      {
+        "id": "w2trap_n52765",
+        "nodeId": 52765,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2trap_n45481",
+        "nodeId": 45481,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2trap_n34300",
+        "nodeId": 34300,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Conservative Casting - 20% increased Mana Regeneration Rate; 15% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "w2trap_n32671",
+        "nodeId": 32671,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): JEWEL SOCKET (32671)"
+      },
+      {
+        "id": "w2trap_n16387",
+        "nodeId": 16387,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n24958",
+        "nodeId": 24958,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n49652",
+        "nodeId": 49652,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Hazard Area of Effect - 6% increased Hazard Area of Effect"
+      },
+      {
+        "id": "w2trap_n39167",
+        "nodeId": 39167,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Hazard Area of Effect - 6% increased Hazard Area of Effect"
+      },
+      {
+        "id": "w2trap_n28637",
+        "nodeId": 28637,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Hazard Area of Effect - 6% increased Hazard Area of Effect"
+      },
+      {
+        "id": "w2trap_n55114",
+        "nodeId": 55114,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Specialty Sapper - Electrocute you inflict with Hazards can be Consumed an additional time; Freeze you inflict with Hazards can be Consumed an additional time; Hazards have 10% Surpassing Chance to Rearm"
+      },
+      {
+        "id": "w2trap_n29474",
+        "nodeId": 29474,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Hazard Area of Effect and Trap Cooldown Recovery Rate - 6% increased Cooldown Recovery Rate for throwing Traps; 4% increased Hazard Area of Effect"
+      },
+      {
+        "id": "w2trap_n53287",
+        "nodeId": 53287,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Engineering Enigma - Skills which Throw Traps have +1 Cooldown use"
+      },
+      {
+        "id": "w2trap_n35304",
+        "nodeId": 35304,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Surpassing Trap Rearm Chance - Traps have 5% Surpassing Chance to Rearm"
+      },
+      {
+        "id": "w2trap_n29726",
+        "nodeId": 29726,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Catalytic Trigger - 10% chance per Ailment on Enemies you kill to gain a Cooldown use of your Traps"
+      },
+      {
+        "id": "w2trap_n41877",
+        "nodeId": 41877,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n53958",
+        "nodeId": 53958,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Mana Flask Recovery - 25% increased Mana Recovery from Flasks"
+      },
+      {
+        "id": "w2trap_n63517",
+        "nodeId": 63517,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Mana Flask Recovery - 25% increased Mana Recovery from Flasks"
+      },
+      {
+        "id": "w2trap_n48974",
+        "nodeId": 48974,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Altered Brain Chemistry - 40% increased Mana Recovery from Flasks; 10% increased Mana Recovery Rate if you've used a Mana Flask in the past 8 seconds"
+      },
+      {
+        "id": "w2trap_n38296",
+        "nodeId": 38296,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): JEWEL SOCKET (38296)"
+      },
+      {
+        "id": "w2trap_n33463",
+        "nodeId": 33463,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2trap_n58593",
+        "nodeId": 58593,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n26556",
+        "nodeId": 26556,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_n59657",
+        "nodeId": 59657,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): First Teachings of the Keeper - +5% to Fire Resistance; +5% to Chaos Resistance; Gain Deflection Rating equal to 8% of Evasion Rating; 10% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_n12078",
+        "nodeId": 12078,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Projectile Damage - 10% increased Projectile Damage"
+      },
+      {
+        "id": "w2trap_n57462",
+        "nodeId": 57462,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Projectile Speed - 8% increased Projectile Speed"
+      },
+      {
+        "id": "w2trap_n33713",
+        "nodeId": 33713,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Projectile Speed - 8% increased Projectile Speed"
+      },
+      {
+        "id": "w2trap_n26107",
+        "nodeId": 26107,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): Kite Runner - 3% increased Movement Speed; 15% increased Projectile Speed; 15% increased Projectile Damage"
+      },
+      {
+        "id": "w2trap_n15438",
+        "nodeId": 15438,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Heart of the Well (32671) -> Specialty Sapper -> Engineering Enigma -> Catalytic Trigger -> Jewels 38296 & 15438): JEWEL SOCKET (15438)"
+      },
+      {
+        "id": "w2trap_n51741",
+        "nodeId": 51741,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n57821",
+        "nodeId": 57821,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n26034",
+        "nodeId": 26034,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n42805",
+        "nodeId": 42805,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n56838",
+        "nodeId": 56838,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n34324",
+        "nodeId": 34324,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Spectral Ward - +1 to Maximum Energy Shield per 12 Item Evasion on Equipped Body Armour"
+      },
+      {
+        "id": "w2trap_n31765",
+        "nodeId": 31765,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n59538",
+        "nodeId": 59538,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n34912",
+        "nodeId": 34912,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Trap Damage - 12% increased Trap Damage"
+      },
+      {
+        "id": "w2trap_n62496",
+        "nodeId": 62496,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Trap Damage - 12% increased Trap Damage"
+      },
+      {
+        "id": "w2trap_n8644",
+        "nodeId": 8644,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Trap Damage - 12% increased Trap Damage"
+      },
+      {
+        "id": "w2trap_n27417",
+        "nodeId": 27417,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Explosives Expert - 15% reduced Trap Detonation Time; 40% increased Critical Damage Bonus with Traps"
+      },
+      {
+        "id": "w2trap_n64295",
+        "nodeId": 64295,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Trap Detonation Time - 10% reduced Trap Detonation Time"
+      },
+      {
+        "id": "w2trap_n33964",
+        "nodeId": 33964,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Trap Detonation Time - 10% reduced Trap Detonation Time"
+      },
+      {
+        "id": "w2trap_n63659",
+        "nodeId": 63659,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Clever Construction - +1 to Level of all Trap Skills; +1 to Trap Limit"
+      },
+      {
+        "id": "w2trap_n61834",
+        "nodeId": 61834,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): JEWEL SOCKET (61834)"
+      },
+      {
+        "id": "w2trap_n47976",
+        "nodeId": 47976,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n14446",
+        "nodeId": 14446,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n50121",
+        "nodeId": 50121,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n22713",
+        "nodeId": 22713,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n19722",
+        "nodeId": 19722,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Thin Ice - 20% increased Freeze Buildup; 50% increased Damage with Hits against Frozen Enemies"
+      },
+      {
+        "id": "w2trap_n4959",
+        "nodeId": 4959,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Heavy Frost - 20% increased Freeze Buildup; Hits ignore non-negative Elemental Resistances of Frozen Enemies"
+      },
+      {
+        "id": "w2trap_n61403",
+        "nodeId": 61403,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n45377",
+        "nodeId": 45377,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n14310",
+        "nodeId": 14310,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n32340",
+        "nodeId": 32340,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n24721",
+        "nodeId": 24721,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Brain Freeze - 20% increased Cold Damage; Enemies Frozen by you have -8% to Cold Resistance"
+      },
+      {
+        "id": "w2trap_n23046",
+        "nodeId": 23046,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_n36290",
+        "nodeId": 36290,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_n21227",
+        "nodeId": 21227,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_n52971",
+        "nodeId": 52971,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): The Soul Meridian - Gain Deflection Rating equal to 8% of Evasion Rating; 8% faster start of Energy Shield Recharge; 10% increased Mana Cost Efficiency; 10% increased Reservation Efficiency of non-Minion Skills"
+      },
+      {
+        "id": "w2trap_n22613",
+        "nodeId": 22613,
+        "weaponSet": 0,
+        "minLevel": 55,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Ward -> Explosives Expert -> Clever Construction (+1 Trap!) -> Prism (61834) -> Heavy Frost -> Brain Freeze -> Soul Meridian): JEWEL SOCKET (22613)"
+      },
+      {
+        "id": "w2trap_n49996",
+        "nodeId": 49996,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n32183",
+        "nodeId": 32183,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n12253",
+        "nodeId": 12253,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n35696",
+        "nodeId": 35696,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n10267",
+        "nodeId": 10267,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attack Cold Damage and Freeze Buildup - 8% increased Freeze Buildup; 8% increased Attack Cold Damage"
+      },
+      {
+        "id": "w2trap_n8456",
+        "nodeId": 8456,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attack Cold Damage and Freeze Buildup - 8% increased Freeze Buildup; 8% increased Attack Cold Damage"
+      },
+      {
+        "id": "w2trap_n38329",
+        "nodeId": 38329,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Biting Frost - 20% reduced Freeze Duration on Enemies; Enemies Frozen by you take 20% increased Cold Damage"
+      },
+      {
+        "id": "w2trap_n14658",
+        "nodeId": 14658,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n33366",
+        "nodeId": 33366,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n10944",
+        "nodeId": 10944,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n55193",
+        "nodeId": 55193,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Subterfuge Mask - +1 to Evasion Rating per 1 Item Energy Shield on Equipped Helmet"
+      },
+      {
+        "id": "w2trap_n24070",
+        "nodeId": 24070,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "w2trap_n58397",
+        "nodeId": 58397,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Proficiency - +25 to Dexterity"
+      },
+      {
+        "id": "w2trap_n2334",
+        "nodeId": 2334,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "w2trap_n65091",
+        "nodeId": 65091,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "w2trap_n51707",
+        "nodeId": 51707,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Enhanced Reflexes - 20% increased Evasion Rating; Gain Deflection Rating equal to 5% of Evasion Rating; 8% increased Dexterity"
+      },
+      {
+        "id": "w2trap_n3209",
+        "nodeId": 3209,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "w2trap_n59720",
+        "nodeId": 59720,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Beastial Skin - 100% increased Evasion Rating from Equipped Body Armour"
+      },
+      {
+        "id": "w2trap_n18314",
+        "nodeId": 18314,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n60239",
+        "nodeId": 60239,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2trap_n49356",
+        "nodeId": 49356,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): First Principle of the Hollow - 20% increased Evasion Rating; 20% increased maximum Energy Shield; +5% to Cold Resistance; +5% to Lightning Resistance"
+      },
+      {
+        "id": "w2trap_n49046",
+        "nodeId": 49046,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n8569",
+        "nodeId": 8569,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2trap_n55507",
+        "nodeId": 55507,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Elemental Damage - 10% increased Elemental Damage"
+      },
+      {
+        "id": "w2trap_n38338",
+        "nodeId": 38338,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Elemental Damage - 10% increased Elemental Damage"
+      },
+      {
+        "id": "w2trap_n5257",
+        "nodeId": 5257,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Echoing Frost - 30% increased Elemental Damage if you've Chilled an Enemy Recently"
+      },
+      {
+        "id": "w2trap_n58779",
+        "nodeId": 58779,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Biting Frost -> Subterfuge Mask -> Enhanced Reflexes -> Beastial Skin -> Echoing Frost): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2trap_asc_1_36668",
+        "nodeId": 36668,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Cooldown Recovery Rate - 8% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "w2trap_asc_2_58418",
+        "nodeId": 58418,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Expert Planning - Non-Instant Skills with Cooldowns have +1 Cooldown use; 30% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "w2trap_asc_3_1894",
+        "nodeId": 1894,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Blind Effect - 15% increased Blind Effect"
+      },
+      {
+        "id": "w2trap_asc_4_27091",
+        "nodeId": 27091,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Stolen Sight - Enemies Blinded by you have 30% reduced Critical Hit Chance; You have Stolen Sight while a Blinded enemy is in your Presence"
+      },
+      {
+        "id": "w2trap_asc_5_56451",
+        "nodeId": 56451,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Hazard Damage - 20% increased Hazard Damage"
+      },
+      {
+        "id": "w2trap_asc_6_38263",
+        "nodeId": 38263,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Target: The Lord's Labyrinth - You secretly entered the Lord's Labyrinth, taking its defences for your own:; Trigger Dart Traps when one of your Hazards detonate; Grants Skill: Dart Traps"
+      },
+      {
+        "id": "w2trap_asc_7_43555",
+        "nodeId": 43555,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Hazard Damage - 20% increased Hazard Damage"
+      },
+      {
+        "id": "w2trap_asc_8_42151",
+        "nodeId": 42151,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): The Grand Heist - "
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "actLabel": "Campaign (Lv 1-64): Freezing Trap + Concussive Trap Duo",
+      "loopSummary": "Throw Freezing Trap -> Concussive Trap through the entire campaign! Grab Expert Planning (Trial 1) and Stolen Sight (Trial 2). Equip Coward's Legacy ONLY once Chaos Res hits 105%+ (75% after Despair)!",
+      "clearingSteps": [
+        "1x Freezing Trap (36 ice bursts freeze screen) -> 1x Concussive Trap (3 Icy Blasts vaporize pack) -> Catalytic Trigger resets both CDs!"
+      ],
+      "bossingSteps": [
+        "Keep an Obsidian Dagger in Weapon Set 2 bound to Shroud for instant Blind + +1 Trap CD restore!"
+      ],
+      "jewellerAndSpiritNote": "NEVER equip Wind Dancer or Herald of Ice — Trap weapons disable both! Use Ghost Dance + Scrap Collector + Convalescence + Arctic Armour."
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~23.8 Div): Lv 30 (3.49M 5-Consume / ~409k Cycle)",
+      "loopSummary": "2S +4 Heavy Trap (Jiquani Snares + Squalls), +2 Trap Solar Amulet (Rhythm of Ice anoint), +1 Concussive Prism, Coward's Legacy, and Austere Garb for 3.49M 5-Consume burst & 26.5k EHP!",
+      "clearingSteps": [
+        "Catalytic Trigger + Scrap Collector Ordnance keep 100% map uptime with +43% MS."
+      ],
+      "bossingSteps": [
+        "On Starter (Lv 28 Freezing Trap = 57.9% unfrozen), let 1 Heavy Trap Rearm hit OR tap Shroud for a 2nd Freezing Trap (115.8%) before detonating 5x Icy Blast!"
+      ],
+      "jewellerAndSpiritNote": "143/159 Spirit (+16 free): Ghost Dance (Direstrike II + Clarity I) + Scrap Collector + Convalescence + Arctic Armour."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame (~88.6 Div): Lv 35 (9.05M / 11.78M 5-Consume + 1-Throw Freeze!)",
+      "loopSummary": "3S Corrupted +5 Heavy Trap (Snares + Squalls + Ancient Mechanism = 130% Rearm!), +3 Trap Solar Amulet, +3 Concussive Prism, Against the Darkness, and Heart of the Well -> 110.4% 1-Throw Unfrozen Freeze & 9.05M-11.78M single-Freeze bursts!",
+      "clearingSteps": [
+        "1 Freezing Trap -> 1 Concussive Trap deletes T16 packs at +47% MS; Convalescence is your instant ES Recharge panic button!"
+      ],
+      "bossingSteps": [
+        "Pre-stack Izaro's Prototype + Ele Weakness + Freezing Mark + Contingency Plan -> 1x Freezing Trap (110.4% instant Freeze!) -> 2x Concussive Trap (5 full consumes = 9.05M / 11.78M Low Life!) -> Shroud CD reset + Scrap Collector!"
+      ],
+      "jewellerAndSpiritNote": "143/163 Spirit (+20 free) — ZERO >100d chase gems needed!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Expert Planning (+1 Trap CD Use, 30% CDR)",
+      "body": "Doubles your burst throw capacity immediately."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Stolen Sight + Set 2 Dagger Shroud",
+      "body": "Auto-swapping to Shroud Blinds bosses for +31% MORE EV/Acc & +46.5% Crit + restores +1 Trap CD!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Lord's Labyrinth + Coward's Legacy + Heavy Trap (~23.8 Div)",
+      "body": "Ensure >=105% total Chaos Res (75% net under Despair!), socket Jiquani Snares + Squalls, anoint Rhythm of Ice (<1c)!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Izaro's Prototype + Lv 35 Endgame (~88.6 Div)",
+      "body": "Crosses 110.4% 1-throw Unfrozen Pinnacle Freeze and hits 9.05M / 11.78M 5-Consume bursts!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (117+8)",
+      "body": "All 5 Jewel Sockets, Subterfuge Mask + Beastial Skin + Spectral Ward -> 6,399 Pool / 35,952 EHP / +47% MS!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Cheap Engine (~1 Div)",
+      "title": "Coward's Legacy + Jiquani Snares & Squalls + Ancient Mechanism + Rhythm of Ice",
+      "items": [
+        {
+          "id": "w2t_core",
+          "kind": "gear",
+          "head": "Jiquani's Snares (+1 Hazard, 0.017d) + Jiquani's Squalls (+1 Wind, 0.189d) + Ancient Mechanism (+15% Rearm, 0.006d)",
+          "note": "Concussive Trap has BOTH Hazard & Wind tags — cheap dual-core +2 Levels + 130% Rearm!"
+        },
+        {
+          "id": "w2t_an",
+          "kind": "gear",
+          "head": "Coward's Legacy (0.04d) + Rhythm of Ice Anoint (Guilt+Ire+Guilt, <1c) + Obsidian Dagger (Set 2)",
+          "note": "Permanent Low Life unlocks Execute III (69% MORE vs Low-Life Boss!), Direstrike II, and Killer Instinct!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~23.8 Div -> 3.49M 5-Consume)",
+      "title": "2S +4 Heavy Trap + +2 Solar Amulet + +1 Prism + Austere Garb",
+      "items": [
+        {
+          "id": "w2t_st",
+          "kind": "gear",
+          "head": "2S +4 Trap Heavy Trap (~6.2d) + +2 Trap Solar Amulet (~2.5d) + +1 Concussive Prism (~1.5d) + Heart of the Well (~2.5d)",
+          "note": "Hits Lv 30 Concussive Trap (699k/trap) & 26.5k EHP with 75/75/75/75 Res under Despair!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~88.6 Div -> 9.05M / 11.78M 5-Consume!)",
+      "title": "3S Corrupted +5 Heavy Trap + +3 Prism + Against the Darkness + +3 Amulet",
+      "items": [
+        {
+          "id": "w2t_end1",
+          "kind": "gear",
+          "head": "3S Corrupted +5 Trap Heavy Trap (168% Phys, 44-74 flat, 60% Crit, 34% CDR, ~25.2d) + +3 Trap Solar Amulet (~8d)",
+          "note": "Hits Lv 35 Concussive Trap (5,085% bm) & Lv 31 Freezing Trap (110.4% 1-Throw Unfrozen Freeze!)."
+        },
+        {
+          "id": "w2t_end2",
+          "kind": "gear",
+          "head": "Prism of Belief (+3 Concussive Trap, ~14d) + Against the Darkness (+4% Extra Cold / +3% Chaos, ~10d) + 4-mod Heart of the Well (~8d)",
+          "note": "Zero 147d Dialla's Desire and Zero 34.7d Rakiata's Flow required!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Concussive Trap 6L (Lv 35) + Freezing Trap 6L (Lv 31) + Elemental Weakness 3L + Freezing Mark 3L + Contingency Plan 3L + Shroud 4L (Set 2 Dagger!) + Dart Traps 4L + Izaro's Prototype 5L.",
+        "warning": "NEVER link Elemental Focus to Freezing Trap (disables Freeze -> 0.0% buildup!). Bind Shroud to Weapon Set 2 Obsidian Dagger!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "143/163 Spirit (+20 free via The Soul Meridian 10% Res Eff): Ghost Dance (Direstrike II + Clarity I = 73 Sp) + Scrap Collector (27 Sp) + Convalescence (27 Sp) + Arctic Armour (27 Sp).",
+        "warning": "Wind Dancer & Herald of Ice are ILLEGAL on Trap weapons in 1.0.1! Scrap Collector + Convalescence + Arctic Armour are 100% legal on Set 1."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Concussive Trap: Multitrap + Elemental Confluence + Elemental Focus + Concentrated Area + Execute III. Freezing Trap: Multitrap + Freeze + Ice Bite II + Execute III + Cold Exposure.",
+        "warning": "AVOID Rakiata's Flow (0% on Traps), Atalui's (-20%), Vorana's Siege (blocks Conc Area), Morrigan's Insight / Biting Frost (cannot link to Freeze consumers)."
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Pre-stack Izaro's Prototype + Elemental Weakness + Freezing Mark + Contingency Plan -> 1x Freezing Trap (110.4% Unfrozen Freeze!) -> 2x Concussive Trap (5 full Icy Blast consumes = 9.05M / 11.78M Low Life!) -> tap Shroud (Blind + +1 Trap CD!) + scoop Scrap Collector orbs!",
+        "warning": "Hit Convalescence whenever ES dips for instant uninterruptible 496 ES/s Recharge!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "3S Corrupted Heavy Trap (100% Rearm, +5 Trap, 168% Phys, 44-74 flat, 60% Crit, 34% CDR): Jiquani's Snares (+1 Hazard) + Jiquani's Squalls (+1 Wind) + Ancient Mechanism (+15% Rearm)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Weapon Set 2 Swap: Obsidian Dagger (24% AS, +28 DEX, +28 INT) — auto-swaps when casting Shroud for 80u Boss Blind + +1 Trap CD reset!"
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Ancestral Tiara (int_armour -> Subterfuge Mask!): 98% ES, +70 ES, +135 Life | 32% Crit, +32 INT, Cold Res + Greater Iron Rune."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Austere Garb (EV/ES -> Spectral Ward & Beastial Skin!): 108% EV/ES, hybrid EV/ES, +175 Life | Cold/Light/Chaos Res + Greater Iron + Soul Core of Tacati."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Secured Wraps: Flat Cold + Flat Phys + Life | 32% Crit, Fire/Light Res + Soul Core of Tacati (+13% Chaos)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Daggerfoot Shoes: 35% MS, 98% EV/ES, Life | Fire/Cold/Chaos Res + Farrul's Rune of the Chase (+5% MS, +10% Bonded CDR)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (+15 Sp imp, Anoint Rhythm of Ice = Guilt+Ire+Guilt): +48 Spirit, Life, ES | +3 Trap Skills, 37% Crit, 36% Multi."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Topaz Ring: Flat Cold + Flat Phys + Life | +28 STR, +28 DEX, Fire Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Amethyst Ring: Flat Cold + Flat Phys + Life | +30 INT, Light/Chaos Res."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Coward's Legacy (0.04d): Permanent Low Life + Despair (-30% Chaos Res overcapped to 75%!) + +30 DEX + 5% MS."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Prism of Belief (+3 Concussive Trap, ~14d) + Against the Darkness (+4% Extra Cold / +3% Chaos, ~10d)",
+        "slot": "Jewels (Within 88.6 Div)",
+        "note": "Pushes Concussive Trap to Lv 35 and solves Coward's Legacy Despair Chaos overcap cleanly."
+      },
+      {
+        "name": "Dialla's Desire (147d — NOT NEEDED!)",
+        "slot": "Beyond 100d",
+        "note": "Intentionally excluded; our dual-tag Jiquani cores + +3 Prism hit Lv 35 for <15 Div!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot)",
+    "a2_asc1": "Trial 1 (2/8): Expert Planning (+1 Trap Cooldown Use + 30% Trap CDR!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Stolen Sight (+31% MORE EV/Acc & +46.5% Crit vs Blinded via Set-2 Shroud!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge start!)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Ngamahu (+5 STR), Tawhoa (+5% Light Res), Tasalio (+5 INT) -> 65/178/173 ALL GREEN!",
+    "a6_asc3": "Trial 3 (6/8): Target: The Lord's Labyrinth (Dart Traps + Trap Mastery)",
+    "a6_asc4": "Trial 4 (8/8): The Grand Heist -> opt[2] Izaro's Prototype (Stasis Totem for boss traps!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"heavy trap|trap skills|hazard|adds .* cold|adds .* phys|critical|energy shield|evasion|spirit|chaos res\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: Heavy Frost ignores non-negative Ele Res of Frozen enemies + Ele Weakness + Cold Exposure = -3% net!",
+      "cursed_despair": "SAFE: Already overcapped +30% Chaos Res for Coward's Legacy Despair!",
+      "ailment_threshold": "SAFE: Lv 31 Freezing Trap delivers 110.4% Unfrozen buildup (and 130% Rearm doubles it!).",
+      "no_leech": "FREE MAP MOD: Zero Leech reliance; uses Ghost Dance + Convalescence + Life/Mana Flasks."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 6000,
+      "minMoveSpeed": 40
+    }
+  }
+}

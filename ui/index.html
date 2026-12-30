@@ -34,11 +34,12 @@
       </div>
 
       <nav class="tabs" role="tablist" aria-label="Companion Sections">
-        <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview" title="3-Second Command Center &amp; Next Moves (1)">Overview</button>
+        <button class="tab-btn" role="tab" aria-selected="true" data-tab="overview" title="Quick User Guide, Patch Notes, Live Alerts &amp; Waystone / Act Strip (1)">Overview</button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="tree" title="Passive Tree &amp; PoB2 Node Power (2)">Passive Tree</button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="skills" title="Interactive G-Menu Skills, Mana/s &amp; Spirit Locks (3)">Skills &amp; Gems<span id="skillsDueBadge" class="tab-due-pip" style="display:none;">0</span></button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="gear" title="Equipment Paperdoll, Inspector &amp; Market Upgrades (4)">Gear &amp; Trade</button>
         <button class="tab-btn" role="tab" aria-selected="false" data-tab="craft" title="PoE 2 Craft Studio — Emulator, Goal Calculator, Simulator &amp; Recombinator (5)">Craft Studio</button>
+        <button class="tab-btn" role="tab" aria-selected="false" data-tab="temple" title="Vaal Temple 9x9 Diamond Solver &amp; Live Run Coach — Paste Console Screenshot with Ctrl+V (6)">Vaal Temple<span id="templeNavLiveDot" class="tab-live-dot" style="display:none;" title="Inside Atziri's Temple"></span></button>
       </nav>
 
       <div class="top-right">
@@ -127,13 +128,13 @@
             <!-- Unified Target Build Progress Strip (Target Build or Custom Guide Pack) -->
             <div id="overviewTargetStrip" class="ov-target-strip" style="display:none;"></div>
 
-            <!-- "Your Next 3 Moves" Side-by-Side Trio -->
+            <!-- Quick User Guide & Patch Notes Home Grid -->
             <div class="moves-section">
               <div class="section-kicker-row">
-                <span class="section-kicker">Your Next 3 Moves</span>
-                <span id="overviewMovesSub" class="dim" style="font-size:11px;">Prioritized live from Path of Building 2 &amp; Client.txt</span>
+                <span class="section-kicker">Quick User Guide &amp; Patch Notes</span>
+                <span id="overviewMovesSub" class="dim" style="font-size:11px;">Omen PoE 2 1.0.1 Companion · Zero-Bloat Reference</span>
               </div>
-              <div id="overviewMoves" class="moves-trio"></div>
+              <div id="overviewMoves" class="ov-home-grid"></div>
             </div>
 
             <!-- Active Campaign Strip (< Lv 65) OR Endgame Waystone & Boss Readiness (>= Lv 65) -->
@@ -473,6 +474,15 @@
           <div id="craftStudioRoot" class="cs-stage"></div>
         </div>
       </section>
+
+      <!-- TAB 6: VAAL TEMPLE — FULL-WIDTH 45-DEG DIAMOND SOLVER & 3-STEP IN-GAME COACH -->
+      <section id="tab-temple" class="tab-view" role="tabpanel">
+        <div class="scroll-view">
+          <div class="container temple-main-container">
+            <div id="templeSolverRoot"></div>
+          </div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -637,13 +647,12 @@
     <div class="drawer-hdr">
       <div>
         <div class="card-title" style="font-size:14px;">Companion Tools</div>
-        <div class="dim" style="font-size:11px;">Utilities, Stash &amp; Reward Lens, Vaal Temple Solver &amp; Diagnostics</div>
+        <div class="dim" style="font-size:11px;">Utilities, Stash &amp; Reward Lens, Diagnostics &amp; Auto-Updater</div>
       </div>
       <div class="hdr-actions">
         <div class="seg-group" id="toolsDrawerTabs" role="tablist">
           <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-tools-tab="utilities">Utilities</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="lens">Stash Lens</button>
-          <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="temple">Vaal Temple</button>
           <button type="button" class="seg-btn" role="tab" aria-selected="false" data-tools-tab="diag">Diagnostics &amp; Updates</button>
         </div>
         <button id="closeToolsDrawerBtn" class="btn btn-icon btn-ghost" type="button" aria-label="Close Tools Drawer">×</button>
@@ -729,7 +738,7 @@
             <div class="hotkey-row"><kbd class="kbd-key">F9</kbd><span>Cycle in-game HUD overlay mode (Expanded → 2-Line Compact → Hidden)</span></div>
             <div class="hotkey-row"><kbd class="kbd-key">F10</kbd><span>Cycle &amp; copy class-aware Vendor / Map Regex presets to clipboard</span></div>
             <div class="hotkey-row"><kbd class="kbd-key">F11</kbd><span>Unlock / Lock in-game HUD overlay for dragging anywhere on screen</span></div>
-            <div class="hotkey-row"><kbd class="kbd-key">1–4 · ,</kbd><span>Switch main tabs (<code>1</code> Overview · <code>2</code> Tree · <code>3</code> Skills · <code>4</code> Gear) · <kbd class="kbd-key">,</kbd> Tools · <kbd class="kbd-key">/</kbd> Tree Search · <kbd class="kbd-key">C</kbd> Next · <kbd class="kbd-key">F</kbd> Fit · <kbd class="kbd-key">Esc</kbd> Close</span></div>
+            <div class="hotkey-row"><kbd class="kbd-key">1–6 · ,</kbd><span>Switch main tabs (<code>1</code> Overview · <code>2</code> Tree · <code>3</code> Skills · <code>4</code> Gear · <code>5</code> Craft · <code>6</code> Vaal Temple) · <kbd class="kbd-key">,</kbd> Tools · <kbd class="kbd-key">/</kbd> Search · <kbd class="kbd-key">C</kbd> Next · <kbd class="kbd-key">F</kbd> Fit · <kbd class="kbd-key">Esc</kbd> Close</span></div>
           </div>
         </div>
       </div>
@@ -737,11 +746,6 @@
       <!-- DRAWER TAB 2: STASH & REWARD LENS + CURRENCY EXCHANGE & MECHANIC CHEAT-SHEETS -->
       <div id="toolsTabLens" class="drawer-tab-pane" style="display:none;">
         <div id="lensRoot"></div>
-      </div>
-
-      <!-- DRAWER TAB 3: VAAL TEMPLE SOLVER -->
-      <div id="toolsTabTemple" class="drawer-tab-pane" style="display:none;">
-        <div id="templeSolverRoot"></div>
       </div>
 
       <!-- DRAWER TAB 3: DIAGNOSTICS & UPDATES -->

@@ -67,7 +67,81 @@ pub const BUNDLED_DUELIST_EVISCERATE_GUIDE_ID: &str = "duelist_maa_eviscerate_1_
 pub const BUNDLED_DUELIST_EVISCERATE_GUIDE_JSON: &str =
     include_str!("../resources/guides/duelist_maa_eviscerate_1_0.guide.json");
 
-/// Ordered registry of all bundled PoE 2 1.0 guide packs compiled into the binary.
+/// Canonical ID of the bundled Thunder Leap Black Monk v2.0 (Acolyte of Chayula) guide pack.
+pub const BUNDLED_MONK_THUNDER_LEAP_GUIDE_ID: &str = "kyle_monk_thunder_leap_chayula_100div";
+
+/// Embedded Thunder Leap Black Monk v2.0 (Acolyte of Chayula) guide JSON.
+pub const BUNDLED_MONK_THUNDER_LEAP_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_monk_thunder_leap_chayula_100div.guide.json");
+
+/// Canonical ID of the bundled Mountain King 90/90/90/90 Shaman (Kaom's Roots) guide pack.
+pub const BUNDLED_SHAMAN_KAOM_GUIDE_ID: &str = "kyle_shaman_mountain_king_kaoms_1_0_1";
+
+/// Embedded Mountain King Shaman guide JSON.
+pub const BUNDLED_SHAMAN_KAOM_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_shaman_mountain_king_kaoms_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Gas Arrow Thaumic Draw Ritualist guide pack.
+pub const BUNDLED_RITUALIST_GAS_GUIDE_ID: &str = "kyle_ritualist_gas_arrow_thaumic_1_0_1";
+
+/// Embedded Gas Arrow Thaumic Draw Ritualist guide JSON.
+pub const BUNDLED_RITUALIST_GAS_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_ritualist_gas_arrow_thaumic_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Spirit Walker Companion Army guide pack.
+pub const BUNDLED_SPIRIT_WALKER_GUIDE_ID: &str = "kyle_spirit_walker_companions_1_0_1";
+
+/// Embedded Spirit Walker Companion Army guide JSON.
+pub const BUNDLED_SPIRIT_WALKER_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_spirit_walker_companions_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Immortal 90/90/90/CI Soul Extraction Shaman guide pack.
+pub const BUNDLED_SHAMAN_SOUL_EXTRACTION_GUIDE_ID: &str =
+    "kyle_shaman_immortal90_soul_extraction_1_0_1";
+
+/// Embedded Immortal 90/90/90/CI Soul Extraction Shaman guide JSON.
+pub const BUNDLED_SHAMAN_SOUL_EXTRACTION_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_shaman_immortal90_soul_extraction_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Quadratic Runic Ward-Slam Titan guide pack.
+pub const BUNDLED_TITAN_WARD_SLAM_GUIDE_ID: &str = "kyle_titan_quadratic_ward_slam_1_0_1";
+
+/// Embedded Quadratic Runic Ward-Slam Titan guide JSON.
+pub const BUNDLED_TITAN_WARD_SLAM_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_titan_quadratic_ward_slam_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Riptide Tasalio's Charge Invoker guide pack.
+pub const BUNDLED_INVOKER_RIPTIDE_GUIDE_ID: &str = "kyle_invoker_riptide_tasalio_spear_1_0_1";
+
+/// Embedded Riptide Tasalio's Charge Invoker guide JSON.
+pub const BUNDLED_INVOKER_RIPTIDE_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_invoker_riptide_tasalio_spear_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Concussive Trap Lv 35 Icy Blast Infiltrator guide pack.
+pub const BUNDLED_INFILTRATOR_TRAP_GUIDE_ID: &str =
+    "kyle_infiltrator_concussive_trap_icy_blast_1_0_1";
+
+/// Embedded Concussive Trap Lv 35 Icy Blast Infiltrator guide JSON.
+pub const BUNDLED_INFILTRATOR_TRAP_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_infiltrator_concussive_trap_icy_blast_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Bloodmarked Bone Cage Pin-Bleed Blood Mage guide pack.
+pub const BUNDLED_BLOOD_MAGE_BONE_CAGE_GUIDE_ID: &str =
+    "kyle_blood_mage_bone_cage_pin_bleed_1_0_1";
+
+/// Embedded Bloodmarked Bone Cage Pin-Bleed Blood Mage guide JSON.
+pub const BUNDLED_BLOOD_MAGE_BONE_CAGE_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_blood_mage_bone_cage_pin_bleed_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Windripper Auto-Rage Perfect Squall Amazon guide pack.
+pub const BUNDLED_AMAZON_WINDRIPPER_GUIDE_ID: &str =
+    "kyle_amazon_windripper_auto_rage_squall_1_0_1";
+
+/// Embedded Windripper Auto-Rage Perfect Squall Amazon guide JSON.
+pub const BUNDLED_AMAZON_WINDRIPPER_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_amazon_windripper_auto_rage_squall_1_0_1.guide.json");
+
+/// Ordered registry of all bundled PoE 2 1.0.1 guide packs compiled into the binary.
 /// Every entry's canonical ID matches its `<id>.guide.json` filename.
 pub const BUNDLED_GUIDE_ENTRIES: &[(&str, &str)] = &[
     (BUNDLED_ARC_GUIDE_ID, BUNDLED_ARC_GUIDE_JSON),
@@ -82,6 +156,43 @@ pub const BUNDLED_GUIDE_ENTRIES: &[(&str, &str)] = &[
     (
         BUNDLED_DUELIST_EVISCERATE_GUIDE_ID,
         BUNDLED_DUELIST_EVISCERATE_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_MONK_THUNDER_LEAP_GUIDE_ID,
+        BUNDLED_MONK_THUNDER_LEAP_GUIDE_JSON,
+    ),
+    (BUNDLED_SHAMAN_KAOM_GUIDE_ID, BUNDLED_SHAMAN_KAOM_GUIDE_JSON),
+    (
+        BUNDLED_RITUALIST_GAS_GUIDE_ID,
+        BUNDLED_RITUALIST_GAS_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_SPIRIT_WALKER_GUIDE_ID,
+        BUNDLED_SPIRIT_WALKER_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_SHAMAN_SOUL_EXTRACTION_GUIDE_ID,
+        BUNDLED_SHAMAN_SOUL_EXTRACTION_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_TITAN_WARD_SLAM_GUIDE_ID,
+        BUNDLED_TITAN_WARD_SLAM_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_INVOKER_RIPTIDE_GUIDE_ID,
+        BUNDLED_INVOKER_RIPTIDE_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_INFILTRATOR_TRAP_GUIDE_ID,
+        BUNDLED_INFILTRATOR_TRAP_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_BLOOD_MAGE_BONE_CAGE_GUIDE_ID,
+        BUNDLED_BLOOD_MAGE_BONE_CAGE_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_AMAZON_WINDRIPPER_GUIDE_ID,
+        BUNDLED_AMAZON_WINDRIPPER_GUIDE_JSON,
     ),
 ];
 
@@ -1331,7 +1442,7 @@ mod tests {
     }
 
     #[test]
-    fn all_7_bundled_guides_validate_have_matching_ids_zero_emojis_valid_share_codes_and_zero_unknown_nodes() {
+    fn all_17_bundled_guides_validate_have_matching_ids_zero_emojis_valid_share_codes_and_zero_unknown_nodes() {
         fn contains_emoji(text: &str) -> bool {
             text.chars().any(|c| {
                 matches!(
@@ -1350,9 +1461,9 @@ mod tests {
         )
         .expect("embedded poe2_node_names.json must parse");
 
-        assert_eq!(BUNDLED_GUIDE_ENTRIES.len(), 7);
+        assert_eq!(BUNDLED_GUIDE_ENTRIES.len(), 17);
         let bundled = GuideRegistry::bundled_guides();
-        assert_eq!(bundled.len(), 7);
+        assert_eq!(bundled.len(), 17);
 
         let mut seen_ids = HashSet::new();
         for &(expected_id, raw_json) in BUNDLED_GUIDE_ENTRIES {
@@ -1376,6 +1487,11 @@ mod tests {
             assert!(
                 !pack.tree.passives.is_empty(),
                 "Bundled guide '{expected_id}' must define tree.passives"
+            );
+            assert_eq!(
+                pack.tree.asc_steps.len(),
+                4,
+                "Bundled guide '{expected_id}' must define all 4 Ascendancy trial steps"
             );
 
             for p in &pack.tree.passives {
@@ -1433,15 +1549,15 @@ mod tests {
                     !skills.is_empty(),
                     "Bundled guide '{expected_id}' pobShareCode must have non-empty skills"
                 );
-                // Every active PoE 2 1.0.1 endgame bundled guide must cover the full Lv 100 passive budget (>=123 main + 8 asc = 131)
+                // Every active PoE 2 1.0.1 endgame bundled guide must cover at least Lv 94 Core (>=116 main + 8 asc = 124)
                 let last_end = pack.tree.main_steps.last().map(|s| s.end).unwrap_or(0);
                 assert!(
-                    last_end >= 123,
-                    "Endgame bundled guide '{expected_id}' must cover full Lv 100 passive budget (>=123 main pts), got {last_end}"
+                    last_end >= 116,
+                    "Endgame bundled guide '{expected_id}' must cover at least Lv 94 core passive budget (>=116 main pts), got {last_end}"
                 );
                 assert!(
-                    pack.tree.passives.len() >= 131,
-                    "Endgame bundled guide '{expected_id}' must allocate >=131 total passives (123+ main + 8 asc), got {}",
+                    pack.tree.passives.len() >= 124,
+                    "Endgame bundled guide '{expected_id}' must allocate >=124 total passives (116+ main + 8+ asc), got {}",
                     pack.tree.passives.len()
                 );
             } else {

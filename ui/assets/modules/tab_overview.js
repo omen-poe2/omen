@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Omen — Overview Tab (Command Center, Target Gap, Next 3 Moves & Campaign)
+   Omen — Overview Tab (User Guide, Patch Notes, Urgent Alerts & Utilities)
    ========================================================================== */
 (() => {
   "use strict";
@@ -192,7 +192,6 @@
       const sheet = ctx.pobSheet;
       const effLvl = Number((sheet && sheet.level) || ctx.state.level || 1);
       const m = (sheet && sheet.metrics) ? sheet.metrics : null;
-      const bossInfo = ctx.getBossDpsInfo(sheet);
       const manaInfo = ctx.getManaSustainInfo(sheet);
       const spInfo = ctx.getStrictSpiritInfo(sheet);
       const pobImport = ctx.pobImportState;
@@ -203,24 +202,13 @@
         ctx.onboardingWizardMod.render(onbEl, { equippedCount: sum.equippedCount, hasPobImport });
       }
 
-      // 2. Single Compact Vitals & Sustain Strip (#overviewVitals)
-      const resCol = (v, isChaos = false) => {
-        if (isChaos) return v >= 30 ? "var(--sage)" : (v >= 0 ? "var(--gold-bright)" : "var(--crimson)");
-        return v >= 75 ? "var(--sage)" : (v >= 50 ? "var(--gold-bright)" : "var(--crimson)");
-      };
+      // 2. Compact Home Header + Conditional Urgent Alerts (#overviewVitals)
       const fRes = m ? Math.round(m.fireRes) : sum.fireRes;
       const cRes = m ? Math.round(m.coldRes) : sum.coldRes;
       const lRes = m ? Math.round(m.lightRes) : sum.lightRes;
       const chRes = m ? Math.round(m.chaosRes) : sum.chaosRes;
       const minEleRes = Math.min(fRes, cRes, lRes);
-
       const clearSkillLabel = (sheet && sheet.clearSkillName) || (arcMerc ? "Galvanic Rounds" : "Main Skill");
-      const clearDpsTxt = m ? ctx.fmtPobNum(m.combinedDps) : (sum.xbowDps ? `${Math.round(sum.xbowDps)} Wep` : "—");
-      const clearSubTxt = m ? `${clearSkillLabel} · ${Number(m.speed || 0).toFixed(2)}/s` : (ctx.pobEngineStatus.booting ? "PoB2 booting…" : "Scan weapon (F6)");
-
-      const bossValTxt = bossInfo ? ctx.fmtPobNum(bossInfo.dps) : "—";
-      const ehpValTxt = m ? ctx.fmtPobNum(m.totalEhp) : "—";
-      const worstHitTxt = m ? `Worst: ${m.worstMaxHitType} ${ctx.fmtPobNum(m.worstMaxHit)}` : `Life +${sum.totalGearLife || 0} (gear)`;
 
       const strV = m ? Math.round(m.str || 0) : 0;
       const dexV = m ? Math.round(m.dex || 0) : 0;
@@ -240,7 +228,6 @@
       const oomSecRaw = isDraining ? (manaPool / (-manaNet)) : null;
       const oomSecLabel = isDraining ? (oomSecRaw > 99 ? ">99s" : `${oomSecRaw.toFixed(1)}s`) : "Sustainable";
 
-      // v7.4.0 Clean Above-the-Fold PoE 2 Command Center (honest zero-state when no character/gear loaded!)
       const hasLoadedCharData = Boolean(
         hasPobImport ||
         sum.equippedCount > 0 ||
@@ -253,60 +240,67 @@
       const onbClsLbl = String((ctx.state && ctx.state.onboardingClass) || "").trim();
       const emptyRuneCntV = countEmptyRuneSockets();
       const chaosReq = effLvl < 65 ? 0 : 20;
-      const isMinionSheet = Boolean(m && m.isMinionDps);
-      const mainDpsLabel = isMinionSheet ? "Minion DPS" : "Clear DPS";
-      const lifePoolStr = m
-        ? `${ctx.fmtPobInt(m.life || 0)} Life${(m.energyShield || 0) >= 30 ? ` · ${ctx.fmtPobInt(m.energyShield)} ES` : ""}${(m.ward || 0) >= 10 ? ` · ${ctx.fmtPobInt(m.ward)} Ward` : ""}`
-        : "Waiting for PoB2";
       const weakestEleName = fRes <= cRes && fRes <= lRes ? "Fire" : (cRes <= lRes ? "Cold" : "Lightning");
       const pobLiveReady = Boolean(ctx.pobEngineStatus && ctx.pobEngineStatus.ready);
-      const checklistItems = hasLoadedCharData ? [
-        {
-          ok: minEleRes >= 75,
-          label: minEleRes >= 75 ? "Ele Res Capped" : `${weakestEleName} Res ${minEleRes}% / 75%`,
-          tip: `Fire ${fRes}% · Cold ${cRes}% · Lightning ${lRes}% — click to inspect Gear & Runes`,
-          navTab: "gear",
-          tone: minEleRes >= 75 ? "is-ok" : "is-bad"
-        },
-        {
-          ok: chRes >= chaosReq,
-          label: chRes >= chaosReq ? `Chaos Res ${chRes}%` : `Chaos Res ${chRes}% / ${chaosReq}%`,
-          tip: "Chaos resistance target (0%+ campaign, 20%+ endgame)",
-          navTab: "gear",
-          tone: chRes >= chaosReq ? "is-ok" : "is-warn"
-        },
-        {
-          ok: !isDraining,
-          label: isDraining ? `OOM @ ${oomSecLabel} (${manaNet.toFixed(1)}/s)` : (burnRate > 0 ? `Mana Sustained (${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s)` : "Mana Healthy"),
-          tip: hasManaData ? `Pool ${ctx.fmtPobInt(m ? m.mana : 0)} · Burn ${burnRate.toFixed(1)}/s vs Recovery ${recRate.toFixed(1)}/s` : "Click to inspect Skills & Supports",
-          navTab: "skills",
-          tone: isDraining ? "is-bad" : "is-ok"
-        },
-        {
-          ok: !spInfo.overcap,
-          label: spInfo.overcap ? `Spirit Overcap (${spInfo.used}/${spInfo.total})` : `Spirit ${spInfo.used}/${spInfo.total}`,
-          tip: spInfo.overcap ? "A persistent buff is disabled — remove a Spirit multiplier support" : `${spInfo.free} Spirit free`,
-          navTab: "skills",
-          tone: spInfo.overcap ? "is-bad" : (spInfo.zeroHeadroom ? "is-warn" : "is-ok")
-        },
-        {
-          ok: emptyRuneCntV === 0,
-          label: emptyRuneCntV === 0 ? "Runes Socketed" : `${emptyRuneCntV} Empty Rune Socket${emptyRuneCntV === 1 ? "" : "s"}`,
-          tip: emptyRuneCntV > 0 ? "Open Gear & Trade to socket free DPS or Resist Runes" : "All gear rune sockets filled",
-          navTab: "gear",
-          tone: emptyRuneCntV === 0 ? "is-ok" : "is-warn"
-        }
-      ] : [];
-      const checksPassed = checklistItems.filter(c => c.ok).length;
 
       const ovHeaderTitle = hasCharNow
         ? `${activeClsLbl} · Lv ${effLvl}`
-        : (onbClsLbl ? `${onbClsLbl} · Freeform` : "No character imported yet");
+        : (onbClsLbl ? `${onbClsLbl} · Freeform` : "Omen Companion Ready");
       const ovHeaderSub = hasLoadedCharData
         ? `${clearSkillLabel}${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
-        : (hasCharNow
-          ? `No gear imported yet${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
-          : (ctx.state.currentZone ? `${ctx.state.currentZone} · Import PoB2 or press F6` : "Import a build, browse starters, or press F6 in PoE 2"));
+        : (ctx.state.currentZone ? `${ctx.state.currentZone} · Load a starter build or press F6 in PoE 2` : "Load a starter build, import PoB2, or press F6 in PoE 2");
+
+      const urgentIssues = [];
+      if (hasLoadedCharData) {
+        if (minEleRes < 75) {
+          urgentIssues.push({
+            label: `${weakestEleName} Res ${minEleRes}% / 75%`,
+            tip: `Fire ${fRes}% · Cold ${cRes}% · Lightning ${lRes}% — click to fix in Gear & Trade`,
+            navTab: "gear",
+            tone: "is-bad"
+          });
+        }
+        if (chRes < chaosReq) {
+          urgentIssues.push({
+            label: `Chaos Res ${chRes}% / ${chaosReq}%`,
+            tip: "Chaos resistance below target — inspect Gear & Runes",
+            navTab: "gear",
+            tone: "is-warn"
+          });
+        }
+        if (isDraining) {
+          urgentIssues.push({
+            label: `Mana OOM @ ${oomSecLabel} (${manaNet.toFixed(1)}/s)`,
+            tip: `Burn ${burnRate.toFixed(1)}/s vs Recovery ${recRate.toFixed(1)}/s — inspect Skills & Supports`,
+            navTab: "skills",
+            tone: "is-bad"
+          });
+        }
+        if (spInfo.overcap) {
+          urgentIssues.push({
+            label: `Spirit Overcap (${spInfo.used}/${spInfo.total})`,
+            tip: "A Spirit buff is disabled — remove a Spirit multiplier support in Skills & Gems",
+            navTab: "skills",
+            tone: "is-bad"
+          });
+        }
+        if (attrBad && m) {
+          urgentIssues.push({
+            label: `Missing Attr Req (${strV}/${m.reqStr} S · ${dexV}/${m.reqDex} D · ${intV}/${m.reqInt} I)`,
+            tip: "Check travel attribute nodes in Passive Tree or Gear",
+            navTab: "tree",
+            tone: "is-bad"
+          });
+        }
+        if (emptyRuneCntV > 0) {
+          urgentIssues.push({
+            label: `${emptyRuneCntV} Empty Rune Socket${emptyRuneCntV === 1 ? "" : "s"}`,
+            tip: "Open Gear & Trade to socket free DPS or Resist Runes",
+            navTab: "gear",
+            tone: "is-warn"
+          });
+        }
+      }
 
       vitalsEl.innerHTML = `
         <div class="ov-cmd-header">
@@ -316,81 +310,36 @@
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             ${hasLoadedCharData
-              ? `<span class="pill ${checksPassed === 5 ? "pill-green" : (checksPassed >= 3 ? "pill-amber" : "pill-red")} pill-xs num">${checksPassed}/5 Checks Clean</span>`
-              : `<span class="pill pill-amber pill-xs">Load Character</span>`}
+              ? `<span class="pill ${urgentIssues.length === 0 ? "pill-green" : "pill-amber"} pill-xs num">${urgentIssues.length === 0 ? "All Checks Clean" : `${urgentIssues.length} Alert${urgentIssues.length === 1 ? "" : "s"}`}</span>`
+              : `<span class="pill pill-amber pill-xs">No Build Loaded</span>`}
             <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
               <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
             </span>
-            <button id="ovImportBuildBtn" type="button" class="btn btn-sm btn-brass" title="Import or update My Character (PoB2 code, URL, GGG JSON, or Auto-Watch) or set a Target Build">Import Build</button>
-            <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code (Tree + Skills + Gear + Config)">Export PoB2</button>
-            <button id="ovRunFullPobSimBtn" type="button" class="btn btn-sm btn-ghost" title="Refresh embedded Path of Building 2 calculations" aria-label="Refresh PoB2">${ctx.ico("refresh")}</button>
+            <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-brass" title="Browse 17 curated PoE 2 1.0.1 starter builds &amp; 7 bundled guides">Browse Starters</button>
+            <button id="ovImportBuildBtn" type="button" class="btn btn-sm btn-ghost" title="Import PoB2 code, URL, GGG JSON, or set a Target Build">Import / Sync</button>
+            <button id="ovQuickSetupBtn" type="button" class="btn btn-sm btn-ghost" title="Re-open the 30-second Quick Setup Wizard">Quick Setup</button>
+            <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code">Export PoB2</button>
           </div>
         </div>
 
-        <div class="ov-vitals-grid num">
-          <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="${ctx.escHtml(clearSubTxt)}">
-            <div class="ov-vital-lbl">${ctx.escHtml(mainDpsLabel)}</div>
-            <div class="ov-vital-val is-gold">${ctx.escHtml(hasLoadedCharData ? clearDpsTxt : "—")}</div>
-            <div class="ov-vital-sub">${hasLoadedCharData ? (bossInfo && bossInfo.dps > 0 ? `Boss: ${ctx.escHtml(bossValTxt)}` : ctx.escHtml(clearSkillLabel)) : "Import PoB2 or F6 Sweep"}</div>
-          </div>
-
-          <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="${ctx.escHtml(worstHitTxt)}">
-            <div class="ov-vital-lbl">Effective HP</div>
-            <div class="ov-vital-val is-cyan">${ctx.escHtml(hasLoadedCharData ? ehpValTxt : "—")}</div>
-            <div class="ov-vital-sub">${ctx.escHtml(hasLoadedCharData ? lifePoolStr : "No gear scanned yet")}</div>
-          </div>
-
-          <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="gear" title="Fire / Cold / Lightning / Chaos Resistances (Cap 75%)">
-            <div class="ov-vital-lbl">Resistances</div>
-            <div class="ov-vital-res">
-              ${hasLoadedCharData ? `
-                <span style="color:${resCol(fRes)};">F ${fRes}%</span>
-                <span style="color:${resCol(cRes)};">C ${cRes}%</span>
-                <span style="color:${resCol(lRes)};">L ${lRes}%</span>
-                <span style="color:${resCol(chRes, true)};">Ch ${chRes}%</span>
-              ` : `<span class="dim">—</span>`}
-            </div>
-            <div class="ov-vital-sub">${hasLoadedCharData ? (minEleRes < 75 ? `${weakestEleName} needs +${75 - minEleRes}%` : "All elemental capped") : "Waiting for character"}</div>
-          </div>
-
-          <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="skills" title="Live Boss Mana sustain &amp; Spirit reservation">
-            <div class="ov-vital-lbl">Mana &amp; Spirit</div>
-            <div class="ov-vital-val" style="font-size:15px;color:${hasLoadedCharData ? (isDraining ? "var(--crimson-bright)" : "var(--sage-bright)") : "var(--muted)"};">${hasLoadedCharData ? (isDraining ? `OOM @ ${oomSecLabel}` : (burnRate > 0 ? `${manaNet >= 0 ? "+" : ""}${manaNet.toFixed(1)}/s` : `${m ? ctx.fmtPobInt(m.mana || 0) : "—"} Mana`)) : "—"}</div>
-            <div class="ov-vital-sub" style="color:${spInfo.overcap ? "var(--crimson-bright)" : "var(--text-2)"};">${hasLoadedCharData ? `Spirit ${spInfo.used}/${spInfo.total}${spInfo.overcap ? " (OVERCAP)" : ` (${spInfo.free} free)`}` : "Waiting for skills"}</div>
-          </div>
-
-          <div class="ov-vital-card" tabindex="0" role="button" data-diag-tab="tree" title="${m && hasLoadedCharData ? (attrBad ? `Need ${m.reqStr} Str / ${m.reqDex} Dex / ${m.reqInt} Int` : "All gem & gear attribute requirements met") : "Attributes"}">
-            <div class="ov-vital-lbl">Attributes</div>
-            <div class="ov-vital-res">
-              ${hasLoadedCharData && m ? `
-                <span style="color:${strLow ? "var(--crimson)" : "#f0a0a0"};">${strV} S</span>
-                <span style="color:${dexLow ? "var(--crimson)" : "#8ee0b0"};">${dexV} D</span>
-                <span style="color:${intLow ? "var(--crimson)" : "#93c5fd"};">${intV} I</span>
-              ` : `<span class="dim">—</span>`}
-            </div>
-            <div class="ov-vital-sub">${hasLoadedCharData ? (attrBad ? "Missing stat requirement!" : "All requirements met") : "Import tree or gear"}</div>
-          </div>
-        </div>
-
-        ${hasLoadedCharData ? `
-          <div class="ov-checklist-bar">
-            ${checklistItems.map(ci => `
+        ${urgentIssues.length > 0 ? `
+          <div class="ov-checklist-bar ov-alerts-bar">
+            <span class="dim" style="font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;margin-right:2px;">Needs Attention:</span>
+            ${urgentIssues.map(ci => `
               <button type="button" class="ov-check-chip ${ci.tone}" data-diag-tab="${ctx.escHtml(ci.navTab)}" title="${ctx.escHtml(ci.tip)}">
-                <span>${ci.ok ? ctx.ico("check") : ctx.ico("warn")}</span>
+                <span>${ctx.ico("warn")}</span>
                 <span>${ctx.escHtml(ci.label)}</span>
               </button>
             `).join("")}
           </div>
-        ` : `
+        ` : (!hasLoadedCharData ? `
           <div class="ov-zero-state-bar">
-            <span><b style="color:var(--gold-bright);">Step 1: Load Your Character</b> — browse curated PoE 2 1.0 starter builds, import a PoB2 link, or run an F6 sweep.</span>
+            <span><b style="color:var(--gold-bright);">Get Started in 30 Seconds:</b> pick a curated 1.0.1 starter, paste a PoB2 link, or press <b>F6</b> in PoE 2 to scan gear.</span>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-gold-cta">Browse 10-Class Starters</button>
-              <button id="ovZeroImportBtn" type="button" class="btn btn-sm btn-brass">Import / Sync</button>
               <button id="ovZeroSweepBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>
             </div>
           </div>
-        `}
+        ` : "")}
       `;
       vitalsEl.classList.remove("vitals-strip");
       vitalsEl.querySelectorAll("[data-diag-tab]").forEach(card => {
@@ -407,24 +356,10 @@
       if (ovExpBtn) ovExpBtn.onclick = (e) => ctx.exportCurrentBuildToPob(e.currentTarget);
       const ovZeroSt = document.getElementById("ovZeroStartersBtn");
       if (ovZeroSt) ovZeroSt.onclick = () => ctx.openStarterBrowser({ className: hasCharNow ? activeClsLbl : (onbClsLbl || "All") });
-      const ovZeroImp = document.getElementById("ovZeroImportBtn");
-      if (ovZeroImp) ovZeroImp.onclick = () => ctx.openSyncCenter(true, true);
+      const ovQuickBtn = document.getElementById("ovQuickSetupBtn");
+      if (ovQuickBtn) ovQuickBtn.onclick = () => ctx.reopenOnboardingWizard();
       const ovZeroSw = document.getElementById("ovZeroSweepBtn");
       if (ovZeroSw) ovZeroSw.onclick = () => { const tb = document.getElementById("toggleScanModeBtn"); if (tb) tb.click(); };
-      const runSimBtn = document.getElementById("ovRunFullPobSimBtn");
-      if (runSimBtn) {
-        runSimBtn.onclick = async () => {
-          runSimBtn.disabled = true;
-          try {
-            await ctx.pollPobCharacterSheet(true);
-            ctx.ensurePobSlotAdvisor(true);
-            ctx.ensurePobNodePower(true);
-            ctx.showToast("Refreshed Path of Building 2 calculations!");
-          } finally {
-            runSimBtn.disabled = false;
-          }
-        };
-      }
 
       // 2b. Unified Target Build Progress Strip & Multi-Stage Switcher (#overviewTargetStrip)
       const targetStripEl = document.getElementById("overviewTargetStrip");
@@ -571,388 +506,140 @@
         }
       }
 
-      // 3. "Your Next 3 Moves" Trio (#overviewMoves)
+      // 3. Quick User Guide + Recent Patch Notes (#overviewMoves)
       const movesSub = document.getElementById("overviewMovesSub");
       if (movesSub) {
-        movesSub.textContent = hasCharNow
-          ? `${activeClsLbl} · Lv ${effLvl}${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
-          : (onbClsLbl
-            ? `${onbClsLbl} · Freeform${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`
-            : `Prioritized live from Path of Building 2 & Client.txt${ctx.state.currentZone ? ` · ${ctx.state.currentZone}` : ""}`);
+        movesSub.textContent = "PoE 2 1.0.1 Companion · Click any workspace below or use keys 1–6";
       }
 
-      // --- Move Card 1: Next Passive ---
-      const pts = ctx.getTotalEarnedPoints();
-      const allocCnt = ctx.getAllocatedCount();
-      const unspentPts = Math.max(0, pts.total - allocCnt);
-      const mainSteps = ctx.MAIN_TREE_STEPS;
-      let move1Html = "";
-      let activeStepForDone = null;
-      if (ctx.hasCustomTargetBuild()) {
-        const td = ctx.computeUniversalTargetDiff("main");
-        const totT = td ? (td.matched.length + td.remaining.length) : 0;
-        const pctT = totT > 0 ? Math.round((td.matched.length / totT) * 100) : 0;
-        const tb = ctx.targetBuildState;
-        const tTitle = tb.specTitle || tb.ascendClassName || tb.className || "Target Build";
-        move1Html = `
-          <div class="move-card ${td && td.refunds.length ? "move-warn" : ""}">
-            <div class="move-top">
-              <span class="move-kicker">1 · Passive Tree</span>
-              <span class="pill ${td && td.refunds.length ? "pill-red" : "pill-pink"} pill-xs num">${td && td.refunds.length ? `${td.refunds.length} to refund` : `${pctT}% target match`}</span>
+      movesEl.innerHTML = `
+        <div class="card ov-home-card">
+          <div class="card-hdr">
+            <div class="hdr-left">
+              <span class="card-title">Quick User Guide</span>
+              <span class="pill pill-amber pill-xs">100% GGG ToS-Safe</span>
             </div>
-            <div class="move-title">${ctx.escHtml(td && td.refunds.length ? `Refund ${td.refunds.length} Off-Target Node${td.refunds.length > 1 ? "s" : ""}` : `${tTitle} (${td ? td.remaining.length : 0} left)`)}</div>
-            <div class="move-body">
-              <b>${td ? td.matched.length : 0} / ${totT}</b> nodes matched on your tree${td && td.refunds.length ? ` — <b style="color:#fca5a5;">${td.refunds.length} Red refund${td.refunds.length > 1 ? "s" : ""}</b> at The Hooded One` : ""}. Open the tree to follow the <b style="color:#ecc4d7;">Rose target path</b>.
-            </div>
-            <div class="move-actions">
-              <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Target Tree →</button>
-              <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
-            </div>
+            <span class="dim" style="font-size:11px;">Click a workflow to jump straight in</span>
           </div>
-        `;
-      } else if (hasPobImport && ctx.isPobImportMatchingActiveGuide()) {
-        const gd = ctx.computeGuidePackDiff("main");
-        const curStep = ctx.getCurrentActiveStep("main");
-        const totG = gd ? Math.max(1, gd.totalTarget || (gd.matched.length + gd.remaining.length)) : ctx.getMainTargetCount();
-        const pctG = gd ? Math.min(100, Math.round((gd.matched.length / totG) * 100)) : 0;
-        const refCnt = gd ? gd.refunds.length : 0;
-        const stepLabel = curStep && mainSteps.length ? `Step ${curStep.idx}/${mainSteps.length}` : "Guide";
-        move1Html = `
-          <div class="move-card ${refCnt ? "move-warn" : (gd && gd.remaining.length === 0 ? "move-good" : "")}">
-            <div class="move-top">
-              <span class="move-kicker">1 · Guide Passive Tree</span>
-              <span class="pill ${refCnt ? "pill-red" : "pill-pink"} pill-xs num">${refCnt ? `${refCnt} to refund` : `${pctG}% · ${stepLabel}`}</span>
-            </div>
-            <div class="move-title">${ctx.escHtml(refCnt ? `Refund ${refCnt} Off-Guide Node${refCnt > 1 ? "s" : ""}` : (curStep ? `Next: ${curStep.title}` : "Guide Tree Complete"))}</div>
-            <div class="move-body">
-              <b>${gd ? gd.matched.length : 0} / ${totG}</b> guide nodes matched${refCnt ? ` — <b style="color:#fca5a5;">${refCnt} Red refund${refCnt > 1 ? "s" : ""}</b> at The Hooded One` : ""}${curStep ? `. Next step: <b>${ctx.escHtml(curStep.title)}</b> (${ctx.escHtml(curStep.benefit || curStep.hint || "")})` : ""}.
-            </div>
-            <div class="move-actions">
-              <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-brass">Open Guide Tree →</button>
-              <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-ghost">Optimize</button>
-            </div>
-          </div>
-        `;
-      } else if (ctx.hasActiveTreeGuide() && !hasPobImport) {
-        const curStep = ctx.getCurrentActiveStep("main");
-        activeStepForDone = curStep || null;
-        const nextOrd = ctx.getNextUnallocatedOrders(1)[0];
-        const nextNode = nextOrd ? ctx.treeState.mainNodes.find(n => n.build && !n.build.isAsc && n.build.weaponSet === 0 && n.build.order === nextOrd) : null;
-        const canSyncLv = (pts.total - allocCnt) >= 2;
-        const allTreeDone = allocCnt >= ctx.getMainTargetCount() && ctx.getMainTargetCount() > 0;
-        const stepLabel = curStep && mainSteps.length ? `Step ${curStep.idx} of ${mainSteps.length}` : "Route";
-        const attrNote = (arcMerc && curStep && curStep.hasAttr)
-          ? ((curStep.idx === 2 || curStep.idx === 3)
-            ? " · Pick 7× +5 STR first (51 Str), then +5 DEX"
-            : (curStep.idx >= 4 ? " · Travel attributes: +5 DEX" : ""))
-          : "";
-        const stepSummary = curStep ? (curStep.benefit || curStep.hint || "Follow step path") : "Follow the guided passive tree steps.";
-        move1Html = `
-          <div class="move-card ${unspentPts >= 2 ? "" : (allTreeDone ? "move-good" : "")}">
-            <div class="move-top">
-              <span class="move-kicker">1 · Next Passive</span>
-              <span class="pill ${unspentPts > 0 ? "pill-green" : "pill-xs"} pill-xs num">${allTreeDone ? `${ctx.ico("check")} Complete` : `${unspentPts} ready · ${stepLabel}`}</span>
-            </div>
-            <div class="move-title">${ctx.escHtml(allTreeDone ? "Main Passive Tree Complete" : (nextNode ? nextNode.name : (curStep ? curStep.title : "Open Passive Tree")))}</div>
-            <div class="move-body">
-              ${curStep ? `<b>${ctx.escHtml(curStep.title)}</b> — ${ctx.escHtml(stepSummary)}${ctx.escHtml(attrNote)}` : "Follow the guided passive tree steps."}
-            </div>
-            <div class="move-actions">
-              ${canSyncLv ? `<button id="ovSyncTreeBtn" type="button" class="btn btn-sm btn-brass">Sync Tree to Lv ${ctx.state.level}</button>` : ""}
-              ${!allTreeDone && curStep ? `<button id="ovMarkStepBtn" type="button" class="btn btn-sm btn-green">Mark Step Done</button>` : ""}
-              <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
-            </div>
-          </div>
-        `;
-      } else {
-        const npNodes = ctx.pobNodePowerNodes;
-        const topNp = (Array.isArray(npNodes) && npNodes.length) ? npNodes[0] : null;
-        const nodeCount = hasPobImport ? pobImport.nodes.size : Number((sheet && sheet.allocatedPassives) || 0);
-        move1Html = `
-          <div class="move-card">
-            <div class="move-top">
-              <span class="move-kicker">1 · Passive Tree</span>
-              <span class="pill pill-blue pill-xs num">${nodeCount} nodes</span>
-            </div>
-            <div class="move-title">${ctx.escHtml(topNp ? `Best Next Node: ${topNp.name}` : (hasCharNow ? `${activeClsLbl} Passive Tree` : (onbClsLbl ? `${onbClsLbl} Passive Tree` : "Passive Tree")))}</div>
-            <div class="move-body">
-              ${topNp
-                ? `<b>${ctx.fmtPobPct(topNp.clearDpsPct)} ${ctx.pobNodePowerIsMinion ? "Minion DPS" : "DPS"} · ${ctx.fmtPobPct(topNp.ehpPct)} eHP</b> (${Math.max(1, Number(topNp.hops || 1))} pt${Number(topNp.hops || 1) > 1 ? "s" : ""}). Open <b>Optimize</b> to see best next nodes &amp; refund candidates, or set a <b>Target Build</b>.`
-                : `Open the Passive Tree to set a <b>Target Build</b> (Red refunds &amp; Pink path) or run <b>Optimize</b> for best next passives &amp; respecs.`}
-            </div>
-            <div class="move-actions">
-              <button id="ovOpenTreePowerBtn" type="button" class="btn btn-sm btn-brass">Optimize Tree</button>
-              <button id="ovOpenTreeBtn" type="button" class="btn btn-sm btn-ghost">Open Tree →</button>
-            </div>
-          </div>
-        `;
-      }
 
-      // --- Move Card 2: Next Gem / Mana Fix ---
-      let move2Html = "";
-      let dueUpgradeItem = null;
-      const isSpellCaster = /sorceress|stormweaver|chronomancer|disciple of varashta|witch|infernalist|blood mage|abyssal lich|\blich\b/i.test(ctx.getActiveClassLabel());
-      const severeManaStarve = Boolean(manaInfo && manaInfo.starving && (!isSpellCaster || (oomSecRaw !== null && oomSecRaw < 6.0) || manaInfo.net < -35));
-      const roadmap = ctx.LEVEL_UPGRADE_ROADMAP;
-      if (severeManaStarve) {
-        const swapTier = effLvl >= 45 ? "Efficiency II" : "Efficiency I";
-        const swapPct = effLvl >= 45 ? "-40%" : "-30%";
-        const ovGroups = Array.isArray(ctx.pobSkillsDraft) ? ctx.pobSkillsDraft : ((sheet && Array.isArray(sheet.skills)) ? sheet.skills : []);
-        const ovClearIdx = ctx.findPrimaryClearSkillGroupIndex(ovGroups);
-        const ovClearGrp = ovClearIdx >= 0 ? ovGroups[ovClearIdx] : ovGroups[0];
-        const ovClearGems = (ovClearGrp && Array.isArray(ovClearGrp.gems)) ? ovClearGrp.gems : [];
-        const ovHasEleArm = ovClearGems.some((gm, idx) => idx > 0 && /elemental armament|elemental confluence|primal armament/i.test(gm.name || ""));
-        const ovHasEff1 = ovClearGems.some((gm, idx) => idx > 0 && /^efficiency\s+i$/i.test((gm.name || "").trim()));
-        const ovHasEff2 = ovClearGems.some((gm, idx) => idx > 0 && /^efficiency\s+ii$/i.test((gm.name || "").trim()));
-        const canShowOvSwapBtn = !ovHasEff2 && (ovHasEleArm || (ovHasEff1 && effLvl >= 45));
-        const ovSwapBody = ovHasEleArm
-          ? `Swap Elemental Armament in-place for <b>${ctx.escHtml(swapTier)} (${swapPct} cost)</b>!`
-          : (ovHasEff1 && effLvl >= 45
-            ? `Upgrade Efficiency I to <b>Efficiency II (-40% cost)</b> on <b>${ctx.escHtml(clearSkillLabel)}</b>!`
-            : `Consider Mana Regen / Leech on rings &amp; amulet, Clarity on a Spirit buff, or cost-reduction supports if your Mana Flask can't keep up.`);
-        const ovSwapBtnLabel = ovHasEff1 && effLvl >= 45
-          ? `Upgrade Efficiency I → Efficiency II`
-          : `Swap Ele Armament → ${swapTier}`;
-        move2Html = `
-          <div class="move-card ${isSpellCaster ? "move-warn" : "move-urgent"}">
-            <div class="move-top">
-              <span class="move-kicker">2 · ${isSpellCaster ? "Mana Sustain Note" : "Boss Mana Fix"}</span>
-              <span class="pill ${isSpellCaster ? "pill-amber" : "pill-red"} pill-xs num">OOM ${manaInfo.net.toFixed(1)}/s</span>
-            </div>
-            <div class="move-title">${isSpellCaster ? "High Mana Burn During Chain-Casting" : "Boss Mana Starvation Detected!"}</div>
-            <div class="move-body">
-              <b>${ctx.escHtml(clearSkillLabel)}</b> burns <b>${manaInfo.burn.toFixed(1)}/s</b> vs <b>${manaInfo.rec.toFixed(1)}/s</b> passive recovery. ${ovSwapBody}
-            </div>
-            <div class="move-actions">
-              ${canShowOvSwapBtn ? `<button id="ovSwapEffBtn" type="button" class="btn btn-sm btn-brass" data-tier="${ctx.escHtml(swapTier)}">${ctx.escHtml(ovSwapBtnLabel)}</button>` : ""}
-              <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm ${canShowOvSwapBtn ? "btn-ghost" : "btn-brass"}">Open Gems →</button>
-            </div>
-          </div>
-        `;
-      } else if (spInfo.overcap) {
-        move2Html = `
-          <div class="move-card move-urgent">
-            <div class="move-top">
-              <span class="move-kicker">2 · Spirit Overcap</span>
-              <span class="pill pill-red pill-xs num">${spInfo.free} / ${spInfo.total}</span>
-            </div>
-            <div class="move-title">Persistent Spirit Buff Disabled!</div>
-            <div class="move-body">
-              You reserved <b>${spInfo.used} / ${spInfo.total} Spirit</b>. Remove a Spirit multiplier or flat-Spirit support in the G-Menu!
-            </div>
-            <div class="move-actions">
-              <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-brass">Fix in G-Menu →</button>
-            </div>
-          </div>
-        `;
-      } else if ((arcMerc || ctx.isCustomGuidePackActive()) && roadmap.length > 0) {
-        const eqGemSetOv = ctx.getEquippedGemNameSet();
-        for (const tier of roadmap) {
-          if (effLvl >= tier.minLvl) {
-            for (const it of tier.items) {
-              if (!ctx.state.checkedUpgrades[it.id] && !ctx.isRoadmapItemAutoDone(it, eqGemSetOv)) {
-                dueUpgradeItem = { ...it, tierLabel: tier.label };
-                break;
-              }
-            }
-            if (dueUpgradeItem) break;
-          }
-        }
-        if (dueUpgradeItem) {
-          move2Html = `
-            <div class="move-card">
-              <div class="move-top">
-                <span class="move-kicker">2 · Next Gem / Link</span>
-                <span class="pill pill-amber pill-xs">${ctx.escHtml(dueUpgradeItem.tierLabel)}</span>
+          <div class="ov-guide-list">
+            <button type="button" class="ov-guide-row" data-ov-jump="tree">
+              <span class="ov-guide-kbd">2</span>
+              <div class="ov-guide-body">
+                <div class="ov-guide-title">Passive Tree &amp; Target Path</div>
+                <div class="ov-guide-desc">Follow Rose target paths &amp; Red refund markers, click <b>Sync to Lv</b>, or toggle <b>Tree Heatmap</b> for exact PoB2 DPS/pt rankings.</div>
               </div>
-              <div class="move-title">${ctx.escHtml(dueUpgradeItem.head)}</div>
-              <div class="move-body">${ctx.escHtml(dueUpgradeItem.note)}</div>
-              <div class="move-actions">
-                <button id="ovMarkGemDoneBtn" type="button" class="btn btn-sm btn-green" data-upid="${ctx.escHtml(dueUpgradeItem.id)}">${ctx.ico("check")} Mark Done</button>
-                <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+            </button>
+
+            <button type="button" class="ov-guide-row" data-ov-jump="skills">
+              <span class="ov-guide-kbd">3</span>
+              <div class="ov-guide-body">
+                <div class="ov-guide-title">Skills, Mana/s &amp; Spirit Locks</div>
+                <div class="ov-guide-desc">Interactive PoE 2 G-Menu with live boss Mana sustain, Spirit overcap guards, and Weapon Set bindings.</div>
               </div>
-            </div>
-          `;
-        } else {
-          const nextTier = roadmap.find(t => t.minLvl > effLvl);
-          const nextHead = nextTier && Array.isArray(nextTier.items) && nextTier.items[0] && nextTier.items[0].head
-            ? ` — ${nextTier.items[0].head}`
-            : "";
-          const activeGuideTitle = (ctx.activeGuidePack && ctx.activeGuidePack.name) ? ctx.activeGuidePack.name : "ARC Overdrive v2.0";
-          move2Html = `
-            <div class="move-card move-good">
-              <div class="move-top">
-                <span class="move-kicker">2 · Skills &amp; Gems</span>
-                <span class="pill pill-green pill-xs">${ctx.ico("check")} Caught Up</span>
+            </button>
+
+            <button type="button" class="ov-guide-row" data-ov-jump="gear">
+              <span class="ov-guide-kbd">4</span>
+              <div class="ov-guide-body">
+                <div class="ov-guide-title">Gear, Ctrl+D Price Check &amp; Trade 2</div>
+                <div class="ov-guide-desc">Hover any item, gem, or waystone in PoE 2 and press <b>Ctrl+D</b> for instant PoB2 DPS/eHP delta + live Ex/Div pricing. Press <b>F6</b> + <b>Ctrl+C</b> to sweep equipped gear.</div>
               </div>
-              <div class="move-title">${ctx.escHtml(nextTier ? `Next Milestone: ${nextTier.label}` : "All Gem Milestones Done")}</div>
-              <div class="move-body">${ctx.escHtml(nextTier ? `${nextTier.title || nextTier.label}${nextHead}` : `Your ${activeGuideTitle} gem setup is fully caught up!`)}</div>
-              <div class="move-actions">
-                <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+            </button>
+
+            <button type="button" class="ov-guide-row" data-ov-jump="craft">
+              <span class="ov-guide-kbd">5</span>
+              <div class="ov-guide-body">
+                <div class="ov-guide-title">Craft Studio (PoE 2 1.0.1)</div>
+                <div class="ov-guide-desc">Interactive crafting workbench, goal probability calculator, deterministic simulator, and recombinator.</div>
               </div>
+            </button>
+
+            <button type="button" class="ov-guide-row is-highlight" data-ov-jump="temple">
+              <span class="ov-guide-kbd">6</span>
+              <div class="ov-guide-body">
+                <div class="ov-guide-title">Vaal Temple Solver · 3-Step Ctrl+V Loop</div>
+                <div class="ov-guide-desc"><b>1)</b> Paste Console screenshot (<code>Ctrl+V</code>) -> place numbered rooms on the 45° PoE 2 Diamond. <b>2)</b> Run Temple (paste Architect rewards if killed). <b>3)</b> Leave &amp; Close Temple -> paste next Console to auto-sync deleted rooms!</div>
+              </div>
+            </button>
+          </div>
+
+          <div class="ov-hotkeys-mini">
+            <span><kbd class="kbd-key">Ctrl+D</kbd> Price/DPS</span>
+            <span><kbd class="kbd-key">F5</kbd> Hideout</span>
+            <span><kbd class="kbd-key">F6</kbd> Gear Sweep</span>
+            <span><kbd class="kbd-key">F7</kbd> Zone Bonus</span>
+            <span><kbd class="kbd-key">F9</kbd> HUD</span>
+            <span><kbd class="kbd-key">F10</kbd> Regex</span>
+            <span><kbd class="kbd-key">,</kbd> Tools &amp; Lens</span>
+          </div>
+        </div>
+
+        <div class="card ov-home-card">
+          <div class="card-hdr">
+            <div class="hdr-left">
+              <span class="card-title">What's New · Patch Notes</span>
+              <span class="pill pill-green pill-xs">PoE 2 1.0.1</span>
             </div>
-          `;
-        }
-      } else {
-        const grpCount = Array.isArray(ctx.pobSkillsDraft) ? ctx.pobSkillsDraft.length : ((sheet && Array.isArray(sheet.skills)) ? sheet.skills.length : 0);
-        move2Html = `
-          <div class="move-card">
-            <div class="move-top">
-              <span class="move-kicker">2 · Skills &amp; Sustain</span>
-              <span class="pill pill-blue pill-xs num">${grpCount} groups</span>
+            <button id="ovOpenUpdaterBtn" type="button" class="btn btn-sm btn-ghost">Check Updates</button>
+          </div>
+
+          <div class="ov-patch-list">
+            <div class="ov-patch-item">
+              <div class="ov-patch-hdr">
+                <span class="pill pill-amber pill-xs num">v8.8.3</span>
+                <b>Vaal Temple Main Tab (45° Diamond) &amp; Clean Overview Hub</b>
+              </div>
+              <ul class="ov-patch-bullets">
+                <li>Promoted <b>Vaal Temple</b> to Tab 6 (hotkey <kbd class="kbd-key">6</kbd>) with PoE 2's exact <b>45° Diamond orientation</b> (Atziri NE, Entrance SW), upright step badges, and collapsible settings.</li>
+                <li>Added <b>1-paste post-close auto-sync</b>: after leaving &amp; closing the Temple in-game, paste your new Console screenshot (<b>Ctrl+V</b>) from any in-run step to auto-sync deleted rooms and solve the next turn immediately.</li>
+                <li>Rebuilt Overview into this crisp User Guide, Patch Notes, conditional alerts &amp; live Waystone / Act utility hub (zero duplicate KPI walls).</li>
+              </ul>
             </div>
-            <div class="move-title">${ctx.escHtml(clearSkillLabel)}</div>
-            <div class="move-body">
-              ${spInfo.zeroHeadroom ? `<b style="color:var(--gold-bright);">Spirit at 0 headroom</b> — avoid multiplier supports on buffs. ` : ""}
-              Manage active gems, support links, and weapon-set bindings live in the G-Menu.
+
+            <div class="ov-patch-item">
+              <div class="ov-patch-hdr">
+                <span class="pill pill-xs num">v8.8.2</span>
+                <b>Xipocado's Console EV Verdicts &amp; Reward Preview</b>
+              </div>
+              <ul class="ov-patch-bullets">
+                <li>Per-card Place / Optional / Skip verdicts with live Ex/Div economy value, 9x9 reward board preview, and cold-paste recovery.</li>
+              </ul>
             </div>
-            <div class="move-actions">
-              <button id="ovOpenSkillsBtn" type="button" class="btn btn-sm btn-ghost">Open Gems →</button>
+
+            <div class="ov-patch-item">
+              <div class="ov-patch-hdr">
+                <span class="pill pill-xs num">v8.8.0</span>
+                <b>Craft Studio &amp; Stash Lens</b>
+              </div>
+              <ul class="ov-patch-bullets">
+                <li>Full PoE 2 1.0.1 Craft Studio workbench + Stash &amp; Reward Lens (open via <b>Tools → Stash Lens</b> or <kbd class="kbd-key">,</kbd>).</li>
+              </ul>
             </div>
           </div>
-        `;
-      }
 
-      // --- Move Card 3: #1 Gear Bottleneck ---
-      const slotAdvisor = ctx.pobSlotAdvisor;
-      const topSlot = (slotAdvisor && Array.isArray(slotAdvisor.slots) && slotAdvisor.slots[0]) ? slotAdvisor.slots[0] : null;
-      const emptyRuneCnt = countEmptyRuneSockets();
-      const uncappedList = [];
-      if (fRes < 75) uncappedList.push(`Fire ${fRes}%`);
-      if (cRes < 75) uncappedList.push(`Cold ${cRes}%`);
-      if (lRes < 75) uncappedList.push(`Light ${lRes}%`);
-      const gearCallouts = [];
-      if (uncappedList.length) gearCallouts.push(`Uncapped: ${uncappedList.join(", ")}`);
-      if (emptyRuneCnt > 0) gearCallouts.push(`${emptyRuneCnt} empty Rune socket${emptyRuneCnt === 1 ? "" : "s"}`);
-
-      let move3Html = "";
-      if (topSlot) {
-        const slLabel = topSlot.slotName || "Gear Slot";
-        const reasonTxt = topSlot.reason || topSlot.why || `Priority #1 upgrade target (${topSlot.equippedName || "Empty"})`;
-        move3Html = `
-          <div class="move-card ${uncappedList.length ? "move-urgent" : ""}">
-            <div class="move-top">
-              <span class="move-kicker">3 · #1 Gear Bottleneck</span>
-              <span class="pill pill-red pill-xs">#1 ${ctx.escHtml(slLabel)}</span>
-            </div>
-            <div class="move-title">Upgrade ${ctx.escHtml(slLabel)}</div>
-            <div class="move-body">
-              ${ctx.escHtml(reasonTxt)}
-              ${gearCallouts.length ? `<div style="margin-top:5px;color:var(--gold-bright);font-weight:600;font-size:11px;">${ctx.ico("warn")} ${ctx.escHtml(gearCallouts.join(" · "))}</div>` : ""}
-            </div>
-            <div class="move-actions">
-              <button id="ovScanMarketSlotBtn" type="button" class="btn btn-sm btn-brass" data-slot="${ctx.escHtml(slLabel)}">Scan Market</button>
-              <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
-            </div>
+          <div class="ov-patch-footer">
+            <button id="ovJumpTempleBtn" type="button" class="btn btn-sm btn-brass">Open Vaal Temple →</button>
+            <button id="ovJumpLensBtn" type="button" class="btn btn-sm btn-ghost">Open Stash Lens</button>
+            <button id="ovJumpToolsBtn" type="button" class="btn btn-sm btn-ghost">Loot Filter &amp; Utilities</button>
           </div>
-        `;
-      } else if (sum.equippedCount === 0 && !hasPobImport) {
-        move3Html = `
-          <div class="move-card">
-            <div class="move-top">
-              <span class="move-kicker">3 · #1 Gear Bottleneck</span>
-              <span class="pill pill-amber pill-xs">0 Slots</span>
-            </div>
-            <div class="move-title">Scan Equipped Gear (F6)</div>
-            <div class="move-body">
-              Press <b>F6</b> in PoE 2 and hover your gear with <b>Ctrl+C</b> (or connect Official GGG OAuth in Sync Center) so PoB2 ranks your weakest slot automatically.
-            </div>
-            <div class="move-actions">
-              <button id="ovStartSweepCardBtn" type="button" class="btn btn-sm btn-green">Start F6 Sweep</button>
-              <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
-            </div>
-          </div>
-        `;
-      } else {
-        move3Html = `
-          <div class="move-card">
-            <div class="move-top">
-              <span class="move-kicker">3 · #1 Gear Bottleneck</span>
-              <span class="pill pill-xs">${ctx.pobSlotAdvisorLoadingKey ? "Analyzing…" : `${sum.equippedCount} slots`}</span>
-            </div>
-            <div class="move-title">${ctx.escHtml(uncappedList.length ? "Cap Elemental Resistances" : (emptyRuneCnt > 0 ? "Socket Empty Runes" : "Inspect Gear Upgrades"))}</div>
-            <div class="move-body">
-              ${gearCallouts.length ? `<b style="color:var(--gold-bright);">${ctx.escHtml(gearCallouts.join(" · "))}</b>. ` : ""}Open Gear &amp; Trade to run a live PoB2-ranked Trade 2 Market Scan.
-            </div>
-            <div class="move-actions">
-              <button id="ovScanMarketAnyBtn" type="button" class="btn btn-sm btn-brass">Scan Market</button>
-              <button id="ovOpenGearBtn" type="button" class="btn btn-sm btn-ghost">Open Gear →</button>
-            </div>
-          </div>
-        `;
-      }
+        </div>
+      `;
 
-      movesEl.innerHTML = move1Html + move2Html + move3Html;
-
-      // Wire Move Trio Buttons
-      const ovSyncBtn = document.getElementById("ovSyncTreeBtn");
-      if (ovSyncBtn) ovSyncBtn.onclick = (e) => ctx.syncTreeToLevel(e.currentTarget);
-      const ovMarkStepBtn = document.getElementById("ovMarkStepBtn");
-      if (ovMarkStepBtn && activeStepForDone) {
-        ovMarkStepBtn.onclick = () => {
-          const st = activeStepForDone;
-          const s = ctx.getAllocatedOrderSet();
-          for (let o = st.start; o <= st.end; o++) s.add(o);
-          ctx.setAllocatedOrderSet(s);
-          ctx.saveState();
-          ctx.renderAll();
-          if (typeof ctx.persistPobImportNodes === "function" && ctx.isLocalBridge) {
-            Promise.resolve(ctx.persistPobImportNodes()).finally(() => {
-              ctx.syncHud();
-              ctx.schedulePobResync(140);
-            });
-          } else {
-            ctx.syncHud();
-            ctx.schedulePobResync(220);
-          }
-          ctx.showToast(`Completed Step ${st.idx}: ${st.title}`);
+      movesEl.querySelectorAll("[data-ov-jump]").forEach(btn => {
+        btn.onclick = () => {
+          const dest = btn.dataset.ovJump;
+          if (dest) ctx.setTab(dest);
         };
-      }
-      const ovTreeBtn = document.getElementById("ovOpenTreeBtn");
-      if (ovTreeBtn) ovTreeBtn.onclick = () => ctx.setTab("tree");
-      const ovTreePwrBtn = document.getElementById("ovOpenTreePowerBtn");
-      if (ovTreePwrBtn) ovTreePwrBtn.onclick = () => { ctx.setTab("tree"); ctx.setInspectorTab("power"); };
-      const ovSwapBtn = document.getElementById("ovSwapEffBtn");
-      if (ovSwapBtn) ovSwapBtn.onclick = () => ctx.swapEleArmamentToEfficiency(ovSwapBtn.dataset.tier || null);
-      const ovMarkGemBtn = document.getElementById("ovMarkGemDoneBtn");
-      if (ovMarkGemBtn) {
-        ovMarkGemBtn.onclick = () => {
-          ctx.state.checkedUpgrades[ovMarkGemBtn.dataset.upid] = true;
-          ctx.saveState();
-          ctx.renderAll();
-          ctx.showToast("Marked gem upgrade done!");
-        };
-      }
-      const ovSkillsBtn = document.getElementById("ovOpenSkillsBtn");
-      if (ovSkillsBtn) ovSkillsBtn.onclick = () => ctx.setTab("skills");
-      const ovGearBtn = document.getElementById("ovOpenGearBtn");
-      if (ovGearBtn) ovGearBtn.onclick = () => ctx.setTab("gear");
-      const ovSweepBtn = document.getElementById("ovStartSweepCardBtn");
-      if (ovSweepBtn) ovSweepBtn.onclick = () => { const tb = document.getElementById("toggleScanModeBtn"); if (tb) tb.click(); };
-      const ovScanSlotBtn = document.getElementById("ovScanMarketSlotBtn");
-      if (ovScanSlotBtn) {
-        ovScanSlotBtn.onclick = () => {
-          const sl = ovScanSlotBtn.dataset.slot;
-          ctx.state.advisorView = "market";
-          if (sl) ctx.setMarketScanSlot(sl);
-          ctx.saveState();
-          ctx.setTab("gear");
-          const mktSlotSel = document.getElementById("mktSlotSel");
-          if (mktSlotSel && sl && Array.from(mktSlotSel.options).some(o => o.value === sl)) {
-            mktSlotSel.value = sl;
-          }
-          const adv = document.getElementById("upgradeAdvisorCard");
-          if (adv) adv.scrollIntoView({ behavior: "smooth", block: "start" });
-        };
-      }
-      const ovScanAnyBtn = document.getElementById("ovScanMarketAnyBtn");
-      if (ovScanAnyBtn) {
-        ovScanAnyBtn.onclick = () => {
-          ctx.state.advisorView = "market";
-          ctx.saveState();
-          ctx.setTab("gear");
-        };
-      }
+      });
+      const ovUpdBtn = document.getElementById("ovOpenUpdaterBtn");
+      if (ovUpdBtn) ovUpdBtn.onclick = () => ctx.openToolsDrawer(true, "diag");
+      const ovJTmp = document.getElementById("ovJumpTempleBtn");
+      if (ovJTmp) ovJTmp.onclick = () => ctx.setTab("temple");
+      const ovJLens = document.getElementById("ovJumpLensBtn");
+      if (ovJLens) ovJLens.onclick = () => ctx.openToolsDrawer(true, "lens");
+      const ovJTools = document.getElementById("ovJumpToolsBtn");
+      if (ovJTools) ovJTools.onclick = () => ctx.openToolsDrawer(true, "utilities");
 
       // 4. Active Campaign Strip (< Lv 65) OR Endgame Waystone & Boss Readiness (>= Lv 65)
       const allBonuses = ctx.ACTS.flatMap(a => a.items);

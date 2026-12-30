@@ -811,8 +811,30 @@ export function applyCaptureResult(state, plan, captureData, choices = {}) {
     }
   }
 
-  const next = applyCapture(base, patch)
-  const applied = next !== base
+  // Seamless post-close Temple sync:
+  // When the player leaves & closes the Temple in-game, rooms collapse/regenerate and a new hand is dealt.
+  // Allow pasting that fresh Console screenshot directly from ANY in-run step ('architect' / 'atziri' / 'update')
+  // (or recovering from a stale open encounter) and auto-complete the run so the next turn solves immediately!
+  let captureBase = base
+  if (captureBase.encounter && patch.board && Array.isArray(patch.hand) && patch.hand.length > 0 && !hasRewardCards) {
+    captureBase = { ...captureBase, encounter: null }
+  }
+  if (captureBase.run && captureBase.run.step !== 'update' && (patch.board || patch.hand)) {
+    captureBase = { ...captureBase, run: { ...captureBase.run, step: 'update' } }
+  }
+
+  let next = applyCapture(captureBase, patch)
+  const applied = next !== captureBase
+  let autoCompletedRun = false
+  let collapsedCount = 0
+  if (applied && next.run && patch.board && Array.isArray(patch.hand) && patch.hand.length > 0) {
+    const rl = runLayout(next)
+    collapsedCount = Array.isArray(rl.changes) ? rl.changes.length : 0
+    const completed = completeRun(next, rl.board)
+    next = { ...next, ...completed, phase: 'plan' }
+    autoCompletedRun = true
+  }
+
   const parts = []
   if (patch.board) {
     const tilesSeen = Object.values(patch.board).filter(Boolean).length
@@ -821,6 +843,11 @@ export function applyCaptureResult(state, plan, captureData, choices = {}) {
   if (patch.hand) parts.push(`${patch.hand.length} card${patch.hand.length === 1 ? '' : 's'}`)
   if (patch.inventory) parts.push(`${patch.inventory.length} medallion${patch.inventory.length === 1 ? '' : 's'}`)
   const openEncounter = Boolean(next.encounter)
+  const summaryText = autoCompletedRun
+    ? `Temple close synced (${collapsedCount} room change${collapsedCount === 1 ? '' : 's'}, ${patch.hand.length} new card${patch.hand.length === 1 ? '' : 's'}) — next turn ready!`
+    : applied
+      ? `Applied screenshot: ${parts.join(', ') || 'board updated'}.`
+      : 'No valid changes applied — check for duplicate chambers or invalid cards.'
   return {
     state: next,
     applied,
@@ -829,11 +856,11 @@ export function applyCaptureResult(state, plan, captureData, choices = {}) {
     conflictCount,
     openEncounter,
     encounterKind: next.encounter?.kind ?? null,
+    autoCompletedRun,
+    collapsedCount,
     conflicts,
     uncertain,
-    summary: applied
-      ? `Applied screenshot: ${parts.join(', ') || 'board updated'}.`
-      : 'No valid changes applied — check for duplicate chambers or invalid cards.',
+    summary: summaryText,
   }
 }
 

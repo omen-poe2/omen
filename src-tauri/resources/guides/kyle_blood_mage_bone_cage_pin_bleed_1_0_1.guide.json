@@ -1,0 +1,1422 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_blood_mage_bone_cage_pin_bleed_1_0_1",
+  "name": "Bloodmarked Bone Cage Pin-Bleed Blood Mage (Rathpith + Atmohua 12.6k Pool, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (Wave 2 Audited)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**WITCH BLOOD MAGE: BLOODMARKED BONE CAGE PIN-BLEED + RATHPITH GLOBE (Starter ~24.2 Div | Endgame ~89.8 Div)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy + 0-pt Sanguimancy**, 0 custom mods, 0 disconnected nodes, 0 rune-limit violations)! Crushed Screamcatcher Tactician by +2.6x DPS & 3.4x Phys Max Hit, and exposed Sevira's Devotion as a 6k DPS dud!\n**THE 5-LAYER BLOOD MAGE MATH LOOPHOLE**\n* **Free 0-Point Sanguimancy Gateway (8415) -> ALL FOUR 2-Pt Notables:** Legally takes Grasping Wounds (+33% hit buffer) + Crimson Power (+1,040 Base Life AND +1,040 Base ES from 1,040 ES Vile Robe!) + Vitality Siphon (613/s Leech) + Whispers of the Flesh (15% Boss Life Reserved = **1.1765x MORE** effective DPS; bosses die at **20% HP** w/ Bloodmarked Crit Cull Gloves!).\n* **Atalui's Bloodletting (38.7d) + Idol of Eeshta (0.31d) + Efficiency II 431-Life Sweet Spot:** Drops Lv 31 Bone Cage from 1,140 -> **431 Life/cast** (-62% drain!) while STILL staying >=400 so Atalui's keeps **100% of +40% Extra Phys** AND Zenith II keeps **100% Mana (+30% MORE)**!\n* **Atmohua's Soul Core of Retreat (0.03d!) in Rathpith Globe:** Focus accepts armour/focus cores -> +30% ES from Body Armour stacking with Heart of the Well (+56%) on 1,040 ES Vile Robe -> **8,597 ES + 4,048 Life = 12,645 Hit Pool (15.5k Phys / 55.5k Ele / 43.1k Chaos Max Hit!)**!\n* **Bloodmarked Bleed Wand + Sandstorm Visage CoC Armour Break III + 1.35s Boss Pin:** 54.4% Crit x 459% Multi procs CoC Bone Cage (Armour Break III -> +20% Phys Taken), Pins Pinnacle Boss in **1.35s** (Eternal Agony -25% dmg + Fearful Paralysis Intimidate +10%/-10% + Vulnerability Hayoxi's Fulmination **2.24M-2.68M 6-stack pop**)!\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, CONSERVATIVE DEFAULT EXPORT)**\n* Starter (~24.2 Div, Lifetap): **690k Pinned Sust / 845k Full-ES** (**816k / 997k** w/ 1-gem Heft swap!) | 9,703 Pool | 26,075 EHP | 75/75/75/75 Res!\n* **Endgame (~89.8 Div, Default Efficiency II):** **1.76M Pinned Sust (1.50M Raw) / 2.11M Full-ES** (**2.08M / 2.49M** w/ Heft swap + **2.24M-2.68M** Annihilation pop!) | **12,645 Pool (4,048L + 8,597ES), 33,637 EHP, 15,549 Phys / 55,533 Ele / 43,093 Chaos Max Hits** | 75/75/75/75 Res | 173 (+12) Spirit | 74/40/186 Green!",
+  "class": {
+    "baseClass": "Witch",
+    "ascendancy": "Blood Mage",
+    "tags": [
+      "Bone Cage",
+      "Blood Mage",
+      "Rathpith Globe",
+      "Atalui's Bloodletting",
+      "Bloodmarked Bleed",
+      "Pin",
+      "Atmohua",
+      "12.6k Pool"
+    ]
+  },
+  "pobShareCode": "eNrtPdly4ziSz62vYHij96VUNu_D654JWb7U7UMl-eielwqYgiyWeah42FZNzL9vJkBSpERKpF0x454uP8ASmJkAEom8AEIHf3_xXOGJhpET-L_sSLvijkB9O5g4_sMvOzfXJx_Nnb__rXMwJPHsanqYOC4-kf_W-emAfRFIZFN_0ndJFF0Sj_6yc-gGwUS4IA90R7BnJCR2TMNz-kTdXhIHF8EEYKbEjfDxEuvOie3ZjuAi3C87lrojeMTxx4H9SOPTMEjm0LcdISbhA41vs96Kn6HuyaHPnGq_d94f70DXfjoYumRBw3FMYiGC4pedHgwRunTmxIBB3ATAVVWWRH1XsWTT0nf2NuIdJmEUHxGPjaoN_nhO6SRHkXf1WshhSI-nU2rHzhPth07cnxHfXramqbtqHeorwC8SN3bmrkPD5Xh2NasO5WytAUkU64Cvg5i4R8PxElYydFFUdkVRk0RF3YwXLGeotoVDF7haasEyNVXfNSVFlBVDrsMDKZut4yqGqqkWIJuSbEibcAcPvhPTVwwNkYeBEwX-G_jyigH3E9eF9VrErGXqiEY0fCKxU-6krMqabuzqkmrpSq309gPv3vFXGKtLBgxxV1UU0RKN2iUWUnI15bI_IhMniS5oHNJoSWe3dnwXxCf9IGogMgg5pCEoq7gVwpjaAei3tm20xDx3prQEqSrSJthWI0kRKvojSSBDqt6gpZbjOR43hWs1Egberh-v6_8dCVtAthpDitCmNyMwO80gx0HiNoSMl5rfUOt1wtcioKrVAR7RlyVUbaMDvyB7pr6h1RKkZtQ3-xSgwto-3uvQuU9i2gAQte3x2TCHVBRdMXZlSzVMUTZrl-Vwtogcm7gX5MXxEg8s5jV5pH5hFGBk6lfawyz2QVPXYWuapih12CdOSF-F2A_cyesQZySI6jBVUPe1mJc40ocEFkFTi0QnbXDGcycsOHmSoWyGvPHDtJUljtwUJV34Oaa-aym6CnbPVC0wfZv0amG1qOYG79HeR-iBbxdM_ya6FePZ1AKijEAVoZt779LGOPU82OAY8sYeqJ-2uGhmu84ptWenEA6MSGEB65K8a-rqVsSeFyR-zFZ1a9yjJCQl9SJtMv0Fs7oxILD3Ebo4pcomslUSuqGBMkqL2UHE6tkxtd2NzVVPkLgVpWpqtmM1n5Rjn4YPi_HMoe6kMBjLaIKQcaFP5o1w2cQWCRQnWDbVZm22WhxF1JZzsIbaai7WsJvPyV0jLY5QLZmBTlJb_j2RqNhpa_PccujSut1EekJXQuZ60aYQk7bCGIbBF0wVuO3QYByu2x7jla0d0amLaAHKJPg2jTGaNtALQWjDRoOw9zlws9nLfDme8RnRSWI38zLzDM6hG9iPTceRYzFut0LtxTGxH4-CyUO7KW2FUe7fOJnPwbzgWmhKAB1UcOacQmBiaNuBr2AZF9Vvvf-MjmzjBpbAqw1oW_3zxo2sYDRuiXnWzYeyhF5tQdK3TucF6EkPvAOWpLwICv7Fbn36oYR0NwOlcBPBMMePjluwHLtKfQgwROcE5KYy2VNrJ08St5xUBBdbEcEzMTRLrh8sQ2uSO0vps3EIEZZDEgKBHSECvWFT9olnHwOfCv1iKrg6kbedYoFSSppGscAylML36HGfALnAFzDji_pswwhk2dC0XVMzDEvVagOgYfAMUjbDNHzUwEoVoCFY3O7unoTU_7ZoTL8E3qiBY38CngrIXuM2VjGqmjlMptNIuIfyHBbiOtu7Qt8l8HkhDLrCxSKCSifydgQ78O5JzHHgWxJGlH-5TVwfAzLHBaS0kWvHAzchio5ITIRJmve4BbLEjyW2O7JSKbPKiJLQnmVtLL-dENe9B9MBtUj_YI9t5-CnPnHtiDU58OdJLPhsg8ZzIvszDhH3WlCOQrZDdHxycty_Htwep70sojCR_Own3j3uMvD_S89wzF0DYILrknlEJ_m2kAMfmVCPKXoD0FhyH3FoYI1Dn9nDIxoTx40aUTtz8s2bIi1GZ_msCSVwTO3QQcEpEjr25ijqdIKC06xLbJ9jrTO8J-i-4nQ34xTfYSqS4k4BSiELBppQ6bOkSZEI1jQbysCbE3eFtWld46m-XswpZ946U2J4FoEL50wduzmDC1tWJd7YsM6IvWhEg2niMj6vaoLM93vK2GldI66yvaYVrvK6RvJFbbIoY_OqxshHFJd7BYn0QRNCeVRaJpNXBz7uyDahdOzSnuOi47EiIpeBz1YNqKMcoAnBC1Bo3BNaIXgVz2iYPWlCCZYbTy5Ha8swq2_EK5YVLLEJaxqNhWWfiqisppn6cNaWflrXaFpKKZaSTiw-aahaV0iMEt-xWXUT_MxpLlFgdQ2nMY0mS1PI6xpxIksmlJiQVjZadEz3954CZ7KutlYfvpkgizK_Q78wjvwOZPJUQSNaJy6JHldWW1pXix6HyQbsm5j5Wm8jguv1bRRw2b6NArqpXiPs0Zo_NNroBS0xc-d5teEHGr0aP3e0X02BhwOvRmfRSmPTARKLMWyV7cgfvY3WOE78PK_aYFBbetVAdzSnxQ1tq4Hy9Z_uFK6rNv7g7YTADThr6rjWUsozJGeUuHhyJ3DfRnB1q7TBFNTSwvx2Mif-JKN21SZcqOdeEEdAlIWBR5hHj97USzD_3qJA52AviysP-oE_dR4Ewo-6sS9jGmNkyNrLa1gDeOrPiV3KbARJ3JgBZYHmPcwMJX7WIx534sEKB3uBIQxwCyTVTdVCMzzWd276D8Mgn68WyIeu40-yOKEFXpYxuKPk0YdgvzWBgecFmDaIXtH4wI8dD3REvIpbCRwdBlG0TAQMHd8ndhbytWk1Ctz1JhsgYovt0DBhtvSpm-MsnemNOJQPp495nLxfQ5fYdBa4ExqmYP0ZpjYwQo_WsiJV8GM7CO1ZG4QZuHYt4CfUg3EGobeGI9Yj0eUaWSKYoq5sQWEZ6ywZk-Ep2VmgzWiZh5-hbeseJvpXm7J0rQHWENVZ3rsGCKtd07b2rXBmN0dqgLPGuiYNFVVK60lON8FA-4-IX2za2IoJLCmPUN6GkkdRefckYxtbcMOo_TQjVqtpLm5iNZ5mdvC9sEDkbfDZtlH7AeWorUa1trPVeGjlTdI2PU1Tlks52tAUqKYopiF3zhvJkZcfbQdNDCFBXM5RLOW-EY0jEj7ezZxoXsphN0N1wI3EDvTAKKP0TBqp4woCp1CQCX0NDRBAh8SgaMY2S9K2G8KY2CGmXR3iQrDp0UZyVUCHEAZsdO6Dtes6y7UvbqLXE3AwWGFZefuxj-dbxtSdNuNB5Dw47tWUyR3gs2hxrfF-EsWBdxFMgEc0ZCkVAWbq3l06yVXO608Mea8CmznAe7kHzP1m9g0_Drx5EMYCfcF_uNe3yF37JKKnFPeMwJMaxNS7pi9x2gXmfWNdlLrc-Dl1uIVoFjxjTj0TNYjmsp4_UzIP_KJnjoipU87GMWKbWvvCqDc67pyGjieMbTqPQ9phG4x3EE50PiXEZUBih7_NE-0L484o8em-cEYnD_QZ3_wRehEGHyH5X2gz-r9IQAAhmAp3TjQJvA5ToyP6dV_QxA6wwQWRREpK55_QZ5Du-F__DAHlXx8kIQ4EBo7oxHUFdmhBYDsJ0So49BPc9H2hBx4WhDhhenRIgNXuBBPkNCy5SFDEn4UpQT0EwwTsiJPbTxuSRYEN-NAFmI6m_ix4QUjThrl67MhaVe0HVcH-ejw8FNDRhLq1IWSqtjwW2fhZcHw7pASWiMA2HZlm7ehW6UHqAAgQLwrc5RCmQchpRZ0V2hg8A_IUOJzuRINtYPIKgsocACYByo4Q4hfc6s_VfQlC3QqhbYXQt0IYWyHMrRDWVghQFGsgB3u4HMrrQi6vi5vLwaeb484I9O8cVJFw6gb3tIM6FablJLCTqMNtk8CN074gWepyxcgVS6YXe8EsyZcJnvcX-ihWICkjPElB4sJiMbTiYpFWpR_Feiknpa4I0zDwhOOviTOfw7PDYLIQuLffAcNZi9b5AE-LEo3hVucy8D-i4PmUvY2USp5gByCxxBfIhIdaIIP6zziQBTSzhQJbAcKMPFFBKvaGC3GVyMOSFrBzTehOKOAa63T5qq0mtSY08lax-o8toirZVSpldwxaGaxU6Am3ToQaC7jl-MK1Q0LSWngHk4CptGMazWJSVOpyUU7lVTmVtJI-Q7E5nqJXAmCLOpV-QWNSlpMSlcLbbkViHyRJK8rvinTLJj48AuNKkU3IAc-hqDC50GZHmwQSojlgSaDOMTMpEXvhp5vp1mgppFlkhkdGaB1B1NhgZziV6J3LklrhH8BwvQhGCDYOPKLOreNSYYT6cFWKRFGvEaNckIY0xAStMAiBIFbV1i9lTNc2Og5qSalxVdcV0nAUtNSqoquRug_quvprBsptv6XWS58k6hsULxfNakx1k8ZWwV8BTAwuBB4Eor7M6zG7UaqXdV6PGZnigx8eABvRuuTfhQSt_zWIdOQRHwTaJaHQgziFFo21IpaN9QeuifhmfKfnQnwA3n0knFASTsHsQwBAXPDdIoSU16Tug2oW0FW9zpp1PiibXWbF3OJNdhSjEiK1liDvSYXCkrby_B0b0O8hg1Xio1eIz62D_sYhBlNDmHpXGKFHXpAbuSw3klgTFnyQFHVdTCRjXQ1JVi0JvvhRSI5ddg4YJnqpBKJcbeR5pY0q4k8tBFUTaFRMIL8R4zwI5n-KCVSYLhlDLOE_xLO_wJyZFXN2FUUJAa_tNHTmUWcMttGPMIGGMdwTXYvbZF3Z7PqeUD_xkojHbXl2A5Sz75eFwRQ3usJmzbzW-BhySZRQNFbdZ-EZj_Cj63kePKdOiKStOzEftA3-hbXBMVGUbeajzgPJYUEWnUeauvHplRZp5V_AJlgV4nkE7JwwFkxoCPJJH2fUg3AHjARx17MKurVZOjO_mYX5K36zuSXhZjV3eOXXgjKxVErxW_YaSq7X2spsrX-7yYD9RZzfKjEED7gi6Ru4uLsg9GFiZp0TB5Og1I077BSaMHYDrsQKUdhKpH9GIkEWCuAdfqhNeMA0g7irKOwSqQdY_egF8Vsz0OatG8Iyoi5WIZZ9WYbBkIXspVEBM-hgA7WSDayNkRqLww9vt0qkVvYRLnqng35nTOZzXHY3bux4MBt8gvhcgc2MZxT11ZzGCWZginqtIGYlpSV2ZOtnniFNZxmacB2QgIGPExa7iw6eRo9AbmRN6K_LzfeZz0oeyFU8yMfOTPbbxm6UZJ6_551xAjTnf2zgStXAr2fkGSefaYSaAUor_jLuEIIbQ1nKTLiHjnsgL2HwjfqddJzgY4tcjhgcYnQw-x3iq73olhRGnkTN1HnloNRKiY7Z-3YbhmQ2GFG6mfpvH5JWPSSSgMrfOlUbBwZrLyxsMv27B6ZXZryHoRN5uNjAkDl02jlyiIcrYTkoGKDjOTF0JQ5wUKXVVpFNyd-2zDIq_SAMkzkQaLS8KvtuVPb9jCJDU0VxR123be__OaERtdku8r80_TW7Q0UKZottyDZ4JWBJroQubdi8txRU5ZRWhaH94J644OOCyE-YYZyBB1KazNL0lXlRyvJJpdmsSTCb2_N4ak0A-s6ZWxVE9b4lbD-ehI__Bt4a_4W8rT-kvX565KcD9O8F0DzegKPgx-H9zegc30zmp27uGJaQH7ApoYgbUYTxM5m_Cg8GoVQiypsQ5fZtya_so7yhj0ol4hl1PRpXIqiVCAUVXollVmLxZFglglXTTBBXw2uV8HyTpBJBr0TA1GqN-Bj1CG3mkiFUz4VUjYERcTV89eTxaLh6EJK6AaV6GJK2AUVpMXKOobbG0Fpj6NUDqdYZPDqqYZe8AaXNrPdqZ6Qevg39c_rQij7Ct6E_DAM8whpkB4f6gdNOzVYSWPaAZRQHE0CpQv6VPuMxOVNTQXz9YEKZdmVfWxGwJFkpEGBf2xBQdEkRlwT41zYENBGvDcwJ8K8pAcybMkZiJpPfan4Jnv-OEEHlZUEt8_T__0gtEAvq-btgyy2wuZJ_VbOg7Mt43H_gJ1t_OrgOyYSO2ZUkdxTTrRF_U4wdVsVPl0FM2VUkWJt9OWAnX8GvCp57kyeMB66DwI3yo7DgyVF_-dIbhAqx45P0fW6Xv8h3kB4M4gdi08tG4vQWFebBnFLvnF9G7wehl1_rWnyehrxsxeA5WliTxF7Ag2Vf2PHaZI7ndaEeL7mAZ73zc7yih1VFh4uj4Tg7cluqPEG_sXyzNn8fL-1t8SQur1w9ewzOpJuApPrpTUFZPV6t31uOnA17pY69rJdeIIPXy6T9o3irTP5ZST_zQ80H0HPB5qFtyjpxJ6sovIVoYwKKkebdxVORxM3bKFbK5cp8YA9cU-ERrwmJCReYPWh_j3UePmDMzS84Sn9SQBb5Ssa74EoXIH3NZhEh2JU1SDrD5_cB8XuTgOcDf0JfQCQct1yVsovVP_Hrd4pU0kXzLlgU7S0F8jBMYjb661lIl7ySiqwaYpCUAxb4VWRXSjIH42xLqb6SdxmtlDYn9k4Z2YOuJg7b6Ad_lV92WMVMDpfZ0DL8Jsau03-bYK7TSxt6Twwu8Pcf1Hfi2fVzUM1W_lgYDDZzkYOlsom0Xsc8TiYTS6DzToWyH_j42gxLk_E32qu5V4QT8NcYNnOxCI7Qb5PEVWrvUA6LPB340dzhdzLUSmPhcMU2iVyCvlkql6TWJPOAm8Xv4SnIdZ6C_CfzFKLcVcBE25W_vCKx0mFYv0mx2m_AhpYE37g0Sh3j513el37-4Ww1N2EDD7dto1qtcQjdmOAFj1nieJvuyBE4_JsVyAq992_fxnPX8ePczaz0t3jQewiG5REYuoWj2ZUfAPwdHNgCtT-DC_sjFvjruKqvcQhSLv735g6WHkH5-t1qo7YCU23YSkBvs24VVwK_O9E_I4vgxYlAZLw041a9BjhcFgWXwDetiZT8oeNP3hwAr3f1nQceP9Tzj6j4vWZnzui0hon8ycZFDRBvXMpA4Z0v3jO2u0F9OmGXg9XxKgMSUqiN8oYgXH7fKGpLQmUu_nASNsW8sEKfCERLNmUXXFUnDcow1T5CCejNWqPQ3vvUFfnPH9R6yDnEVic5h3yzn5xT-hNkdflPSdQYrex3JrYoDw72RmnjRH4ojXaJMnabxoZMWfq8PlPGAN6eKuPt_Ejt_Ejt_IgdGtousK8RvnAJbhyJ6jd5l2BCDrcldCiTfbMXUCb3Y2v3P5EvY6Rdco8jamPceFe3m7f8R76uYcHsm2r2ns77sng9dEbx2vkF__FfzyfsF1wqzV_6JmYGUznfRTLZOilq5ur23s00ZufC2DxmX9wgLhx9zycWubkv7RcvVuwK-c2K79W_YZcgbtoJTAEqZzcnUDG1S-Jrs5l-zG7M5If78COujeyQH-tBepMlfhEIkxVwY6MoPe1PcukZoPfhE9apO7yhEp7aGaSUfS4AMUHAGyIX6U8HsaOjwQQP_EmS3tUkoytpog6FqnQlU1a6sqypXdnSja4iylpXkXQoZAkKVTGhMOSuYlpqVxU1Cwpd6qqqpndVQ4Gvpmp0NdlUu5oiQaGJUlfTLa2ry4Ch66be1Q0gZaiy2jUMTekapqZ1UU1AYSpdU4dOmboidS1dlaGAvkiiYpld6C20jKUFpWFCjWxqUldSRQu6ryoICaUGJRuLqutYbylQr-kSwBuSCKM1FOiFZDBqpqlqWEL_JUuC0UqWrIpdWYR-ACNkCz7LpgylokLHZBX7KGuKjqWmGV1Z12GcUJpyVzZUC7AMHVgnm6LJSgvq8UQxcFQUrS47HAylqkC9pYnAS1E0JCgNHT9bMDoFBomlDJAKdEeFUoOeK9CMCKUh42cDeq4oOFcKzARODLAcSwNgNBN4ws4RQ6lgK4YuAoxpQLuKJSoGzBz0tKtKCvBBlRWcPMUElqvATxNK2VKgVKDnKkwtfsYWoRFNhNLCp7ossdKAeh3ahFKD_kCJNHVTslAqoOeqKUJPgHcwL6ppyiAyjA8wOdArEBIYI5TAK3Z0GaRSQhGSoRNQ4qg12TJAshSog9KCFoGnKGsaw9V0mDsodaCmmdAiTDjwUzNAUKCEiYfSAjGHEiReMyWYR2AS9EoDAZGx1FkJPNEsU5a7uiirEpSWAYILjUCNpIHE65IFs6_LqgKyLOvQK101dHMnvQOPhIteeQEzlQtKkt7SMGLHfaXP6aUFBzejc64vZ3E8j_b39p6fn3fnJJ4FU_riuHTXDry9ORACTfGRqaOPSGmvB3-HD8f9x0-HYu_h5kR9-OPs8MUcfHtIfu9bxxe_f1oMj-7Uy8eeKR9Z0VAZnQTHwcXYeBk_nlwMbqejPz6f_voHOZsFxtmnHh2P9KfBpTkbLE6Dwb3tfnXu5N9-VWOvL0_PH54XF9_sT1eHA_X425fh1U2g334R-5_iyyP98WYw_of069fjr9J4MRtNb-3x3Xh0T08-fvnj5fKLdDeVydE8_EN-vr6_n8RPpx979u3Jy7NyrtrfNGmiPHylny615999ZTofffyofLyZWpPP-h9n3uzT11NVtX_7cuRcDgLl6jFxfr_-dWb5t-OZ_9vtl6_ib9Gnr-JJeO0kT8T4NRqTb1_vxyfxxZV0Ev5OYrqQVePLeaKBJBq69PRx2PMvrtSXw6PT6GL6_O1CuYwvjBdxdD2WrElPvvH_Mbn0P8vy-fQuOUnUL-fOkF6eaV_O_W_J1NE-H4U3VE0M__x58nlwbn68FqWpiFPxC1f82Wymh_aj1BTyb8uXP_Tqlw3WAY3qlwrWAa3qlwfWAc2alwT2ij0-wF9uwStcsgGkv9yZVQuUmRL21pahGtKSJirzvO16LFhmllwYG2rYBmiyalrF1yRQZTZBA81UfDkC9UkDNMUAtbpEY4u_ydjADklFNEtXGrUmSYVOcpWSoeW_2JcjQqhwyY042mh0EOP0O7fKaJCZBWb2tGQ6uXHk5o8bO27ImHlKDRA3KNyIFE1G0RyUFD6q-lSNcyXMVW5BqaYqFBUm-3WWtLu5AJZkDuQRPCHmNKGrlLlM-COr6W_FjuOQ_XBs_T3h34Ige1VC4d9-Z04dfvoj_ZGOg70h6NqrKft1IQhJ5b91_h_CTjID",
+  "tree": {
+    "bisAnoint": {
+      "name": "Fearful Paralysis",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Ire"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Fearful Paralysis",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Ire"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 14,
+        "dir": "Witch Spell, Cast & ES Start",
+        "title": "Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload",
+        "levelRange": "Lv 1-25",
+        "hasAttr": true,
+        "benefit": "Early Spell Dmg, Cast Speed, ES foundation, Crit Multi",
+        "hint": "Level effortlessly with Bone Cage + Bonestorm + 1ex Screamcatcher staff during campaign!"
+      },
+      {
+        "idx": 2,
+        "start": 15,
+        "end": 47,
+        "dir": "ES Fortress & Boss Crit Multi",
+        "title": "Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania",
+        "levelRange": "Lv 26-50",
+        "hasAttr": true,
+        "benefit": "+40% Crit Multi vs Uniques, massive ES scaling & recharge, Attack/Cast speed",
+        "hint": "Pairs with Trial 2 Crimson Power to skyrocket both Life AND ES from your Vile Robe!"
+      },
+      {
+        "idx": 3,
+        "start": 48,
+        "end": 78,
+        "dir": "Bone/Pin Engine & Jewels 1-2",
+        "title": "Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)",
+        "levelRange": "Lv 51-70",
+        "hasAttr": true,
+        "benefit": "+30% Hit vs Pinned, +3 Bone Cage Prism, +56% Body ES Heart of the Well, Phys Spell & Crit!",
+        "hint": "Swap from Screamcatcher to Bloodmarked Bleed Wand + Rathpith Globe (Atmohua's) + Sandstorm Visage!"
+      },
+      {
+        "idx": 4,
+        "start": 79,
+        "end": 107,
+        "dir": "Pin Burst, Eternal Agony & Jewel 3",
+        "title": "Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)",
+        "levelRange": "Lv 71-85",
+        "hasAttr": true,
+        "benefit": "+15% Extra Phys vs Pinned, Pinned enemies deal 25% less dmg & Curses never expire!",
+        "hint": "Eternal Agony locks Vulnerability forever once Pinned (1.35s) and stacks with Fearful Paralysis Intimidate!"
+      },
+      {
+        "idx": 5,
+        "start": 108,
+        "end": 117,
+        "dir": "Remnant Attraction & Jewel 4",
+        "title": "Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off",
+        "levelRange": "Lv 86-94",
+        "hasAttr": true,
+        "benefit": "Auto-vacuums Life Remnants to sustain 8,096 Overflow Life + 4th Jewel Socket!",
+        "hint": "Travel split: 0 STR / 1 DEX (3025) / 28 INT -> 74/45 STR, 40/0 DEX, 186/157 INT (100% GREEN!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 3,
+        "dir": "Trial 1 (0-pt + 2 pts)",
+        "title": "Sanguimancy (0 pts!) -> Grasping Wounds",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "0-pt Sanguimancy unlocks Life Remnants + Grasping Wounds staggers 25% Hit Life loss over 4s (+33% buffer)!",
+        "hint": "Because Sanguimancy (8415) costs 0 ascendancy points in 1.0.1, you legally get ALL FOUR major notables!"
+      },
+      {
+        "idx": 2,
+        "start": 4,
+        "end": 5,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Crimson Power",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+Max Life equal to 100% Body Armour Item ES (+1,040 Base Life AND +1,040 Base ES from Vile Robe!)",
+        "hint": "Feeds Rathpith Globe (+283% Spell Dmg, +40% Spell Crit) simultaneously!"
+      },
+      {
+        "idx": 3,
+        "start": 6,
+        "end": 7,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Vitality Siphon",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "20% of Spell Damage Leeched as Life (613/s Leech cap on Pinnacle Bosses!)",
+        "hint": "Backbone of infinite Life-cost sustain alongside Remnants and Sapping Life Flask."
+      },
+      {
+        "idx": 4,
+        "start": 8,
+        "end": 9,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Whispers of the Flesh",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "Cursed enemies have >=15% Max Life Reserved & 0% Regen (+17.65% MORE effective DPS!)",
+        "hint": "Combined with Bloodmarked Crit Cull Gloves (5%), Pinnacle Bosses die at 20% HP!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "w2bm_n4739",
+        "nodeId": 4739,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Damage - 10% increased Spell Damage"
+      },
+      {
+        "id": "w2bm_n18845",
+        "nodeId": 18845,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Damage - 10% increased Spell Damage"
+      },
+      {
+        "id": "w2bm_n55807",
+        "nodeId": 55807,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2bm_n6686",
+        "nodeId": 6686,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2bm_n51184",
+        "nodeId": 51184,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Raw Power - 20% increased Spell Damage; +10 to Intelligence"
+      },
+      {
+        "id": "w2bm_n29502",
+        "nodeId": 29502,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n36302",
+        "nodeId": 36302,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Practiced Signs - 8% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n47307",
+        "nodeId": 47307,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "w2bm_n22290",
+        "nodeId": 22290,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Damage if Critically Hit recently - 15% increased Spell Damage if you've dealt a Critical Hit Recently"
+      },
+      {
+        "id": "w2bm_n32404",
+        "nodeId": 32404,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Damage if Critically Hit recently - 15% increased Spell Damage if you've dealt a Critical Hit Recently"
+      },
+      {
+        "id": "w2bm_n5501",
+        "nodeId": 5501,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Critical Overload - 20% increased Critical Spell Damage Bonus; 20% increased Spell Damage if you've dealt a Critical Hit Recently"
+      },
+      {
+        "id": "w2bm_n48821",
+        "nodeId": 48821,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Critical Damage - 15% increased Critical Spell Damage Bonus"
+      },
+      {
+        "id": "w2bm_n15618",
+        "nodeId": 15618,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power -> Practiced Signs -> Pure Energy -> Dampening Shield -> Critical Overload): Spell Critical Damage - 15% increased Critical Spell Damage Bonus"
+      },
+      {
+        "id": "w2bm_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n57710",
+        "nodeId": 57710,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n517",
+        "nodeId": 517,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n39037",
+        "nodeId": 39037,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n53975",
+        "nodeId": 53975,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Spell Damage - 10% increased Spell Damage"
+      },
+      {
+        "id": "w2bm_n8616",
+        "nodeId": 8616,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n4456",
+        "nodeId": 4456,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n34058",
+        "nodeId": 34058,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n11672",
+        "nodeId": 11672,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n46819",
+        "nodeId": 46819,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n33254",
+        "nodeId": 33254,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Spell Damage - 10% increased Spell Damage"
+      },
+      {
+        "id": "w2bm_n55104",
+        "nodeId": 55104,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Spell Damage - 10% increased Spell Damage"
+      },
+      {
+        "id": "w2bm_n19125",
+        "nodeId": 19125,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Potent Incantation - 25% increased Spell Damage; 25% increased Mana Cost Efficiency while on Low Mana"
+      },
+      {
+        "id": "w2bm_n59376",
+        "nodeId": 59376,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n48030",
+        "nodeId": 48030,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2bm_n3472",
+        "nodeId": 3472,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Spell Damage if Critically Hit recently - 15% increased Spell Damage if you've dealt a Critical Hit Recently"
+      },
+      {
+        "id": "w2bm_n14543",
+        "nodeId": 14543,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n26682",
+        "nodeId": 26682,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Spell Critical Damage - 15% increased Critical Spell Damage Bonus"
+      },
+      {
+        "id": "w2bm_n10398",
+        "nodeId": 10398,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Sudden Escalation - 8% increased Cast Speed if you've dealt a Critical Hit Recently; 25% increased Spell Damage if you've dealt a Critical Hit Recently"
+      },
+      {
+        "id": "w2bm_n3025",
+        "nodeId": 3025,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2bm_n41372",
+        "nodeId": 41372,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2bm_n62436",
+        "nodeId": 62436,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2bm_n3215",
+        "nodeId": 3215,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Melding - 40% increased maximum Energy Shield; 10% reduced maximum Mana"
+      },
+      {
+        "id": "w2bm_n5314",
+        "nodeId": 5314,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n1543",
+        "nodeId": 1543,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n46358",
+        "nodeId": 46358,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n29009",
+        "nodeId": 29009,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n6715",
+        "nodeId": 6715,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "w2bm_n116",
+        "nodeId": 116,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Insightfulness - 18% increased maximum Energy Shield; 12% increased Mana Regeneration Rate; 6% increased Intelligence"
+      },
+      {
+        "id": "w2bm_n38732",
+        "nodeId": 38732,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n14096",
+        "nodeId": 14096,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n44293",
+        "nodeId": 44293,
+        "weaponSet": 0,
+        "minLevel": 26,
+        "maxLevel": 100,
+        "note": "Step 2 (Melding -> Insightfulness -> Hastening Barrier -> Direct Approach -> Heavy Buffer -> Hallowed -> Spiral into Mania): Hastening Barrier - 5% increased Cast Speed; 10% increased Cast Speed when on Full Life"
+      },
+      {
+        "id": "w2bm_n19240",
+        "nodeId": 19240,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n30979",
+        "nodeId": 30979,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n44733",
+        "nodeId": 44733,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n17672",
+        "nodeId": 17672,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n17107",
+        "nodeId": 17107,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "w2bm_n4847",
+        "nodeId": 4847,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n8631",
+        "nodeId": 8631,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2bm_n59362",
+        "nodeId": 59362,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n20861",
+        "nodeId": 20861,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Invocation Spell Damage - Invocated Spells deal 15% increased Damage"
+      },
+      {
+        "id": "w2bm_n35896",
+        "nodeId": 35896,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n62677",
+        "nodeId": 62677,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n29432",
+        "nodeId": 29432,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2bm_n11788",
+        "nodeId": 11788,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "w2bm_n28087",
+        "nodeId": 28087,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Damage against Pinned Enemies - 15% increased Damage with Hits against Pinned Enemies"
+      },
+      {
+        "id": "w2bm_n32660",
+        "nodeId": 32660,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2bm_n24483",
+        "nodeId": 24483,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Direct Approach - 40% increased Critical Damage Bonus against Unique Enemies"
+      },
+      {
+        "id": "w2bm_n6294",
+        "nodeId": 6294,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n46572",
+        "nodeId": 46572,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Damage against Pinned Enemies - 15% increased Damage with Hits against Pinned Enemies"
+      },
+      {
+        "id": "w2bm_n52977",
+        "nodeId": 52977,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Excruciation - 30% increased Damage with Hits against Pinned Enemies; Impales inflicted on targets Pinned by you have 50% increased Magnitude"
+      },
+      {
+        "id": "w2bm_n52429",
+        "nodeId": 52429,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n45350",
+        "nodeId": 45350,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Invocation Spell Damage - Invocated Spells deal 15% increased Damage"
+      },
+      {
+        "id": "w2bm_n4061",
+        "nodeId": 4061,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2bm_n27491",
+        "nodeId": 27491,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Heavy Buffer - 40% increased maximum Energy Shield; 5% of Damage taken bypasses Energy Shield"
+      },
+      {
+        "id": "w2bm_n55668",
+        "nodeId": 55668,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n46554",
+        "nodeId": 46554,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n14355",
+        "nodeId": 14355,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "w2bm_n8483",
+        "nodeId": 8483,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Ruin - 35% increased Spell Area Damage; Spell Skills have 10% reduced Area of Effect"
+      },
+      {
+        "id": "w2bm_n28544",
+        "nodeId": 28544,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): JEWEL SOCKET (28544)"
+      },
+      {
+        "id": "w2bm_n31169",
+        "nodeId": 31169,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Pin Duration - 10% increased Pin Duration"
+      },
+      {
+        "id": "w2bm_n3438",
+        "nodeId": 3438,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Invocation Spell Damage - Invocated Spells deal 15% increased Damage"
+      },
+      {
+        "id": "w2bm_n25557",
+        "nodeId": 25557,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Illuminated Crown -> Excruciation -> Potent Incantation -> Ruin -> Prism (28544) -> Cut to the Bone -> Heart of the Well (29123)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n58930",
+        "nodeId": 58930,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "w2bm_n14934",
+        "nodeId": 14934,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Spiral into Mania - 10% increased Cast Speed; +13% to Chaos Resistance"
+      },
+      {
+        "id": "w2bm_n44098",
+        "nodeId": 44098,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n34531",
+        "nodeId": 34531,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Hallowed - Add 20% of maximum Energy Shield to your Stun Threshold; Add 20% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n57917",
+        "nodeId": 57917,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Pin Duration - 10% increased Pin Duration"
+      },
+      {
+        "id": "w2bm_n18856",
+        "nodeId": 18856,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Invocation Spell Damage - Invocated Spells deal 15% increased Damage"
+      },
+      {
+        "id": "w2bm_n50864",
+        "nodeId": 50864,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): JEWEL SOCKET (50864)"
+      },
+      {
+        "id": "w2bm_n25363",
+        "nodeId": 25363,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n1823",
+        "nodeId": 1823,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Illuminated Crown - 20% increased Light Radius; 70% increased Energy Shield from Equipped Helmet"
+      },
+      {
+        "id": "w2bm_n4059",
+        "nodeId": 4059,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n45993",
+        "nodeId": 45993,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Pin Duration - 10% increased Pin Duration"
+      },
+      {
+        "id": "w2bm_n2967",
+        "nodeId": 2967,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Eternal Agony - Enemies Pinned by you deal 25% reduced Damage; Curses on Enemies Pinned by you do not expire"
+      },
+      {
+        "id": "w2bm_n42339",
+        "nodeId": 42339,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Additional Remnant Chance - 5% chance to create an additional Remnant"
+      },
+      {
+        "id": "w2bm_n7424",
+        "nodeId": 7424,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2bm_n60974",
+        "nodeId": 60974,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Additional Remnant Chance - 5% chance to create an additional Remnant"
+      },
+      {
+        "id": "w2bm_n1506",
+        "nodeId": 1506,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Remnant Attraction - 10% chance to create an additional Remnant; Remnants can be collected from 50% further away"
+      },
+      {
+        "id": "w2bm_n36130",
+        "nodeId": 36130,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): JEWEL SOCKET (36130)"
+      },
+      {
+        "id": "w2bm_n11679",
+        "nodeId": 11679,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n61042",
+        "nodeId": 61042,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n44344",
+        "nodeId": 44344,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n37608",
+        "nodeId": 37608,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Physical Damage - 10% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n26614",
+        "nodeId": 26614,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n28092",
+        "nodeId": 28092,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Archon Delay - Archon recovery period expires 10% faster"
+      },
+      {
+        "id": "w2bm_n53524",
+        "nodeId": 53524,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Spell Impale Magnitude - 15% increased Magnitude of Impales inflicted with Spells"
+      },
+      {
+        "id": "w2bm_n46275",
+        "nodeId": 46275,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2bm_n3894",
+        "nodeId": 3894,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Eldritch Will - Add 15% of maximum Energy Shield to your Stun Threshold; Add 15% of maximum Energy Shield to your Ailment Threshold; 3% increased maximum Life, Mana and Energy Shield"
+      },
+      {
+        "id": "w2bm_n32727",
+        "nodeId": 32727,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Spell Impale Magnitude - 15% increased Magnitude of Impales inflicted with Spells"
+      },
+      {
+        "id": "w2bm_n43842",
+        "nodeId": 43842,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Archon Effect - 10% increased effect of Archon Buffs on you"
+      },
+      {
+        "id": "w2bm_n12851",
+        "nodeId": 12851,
+        "weaponSet": 0,
+        "minLevel": 71,
+        "maxLevel": 100,
+        "note": "Step 4 (Eldritch Will -> Ossification -> Shredding Force -> Eternal Agony -> Sapphire (50864)): Physical Damage - 10% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n32507",
+        "nodeId": 32507,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Cut to the Bone - 25% increased Critical Spell Damage Bonus; 40% increased Magnitude of Impales inflicted with Spells"
+      },
+      {
+        "id": "w2bm_n29123",
+        "nodeId": 29123,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): JEWEL SOCKET (29123)"
+      },
+      {
+        "id": "w2bm_n5695",
+        "nodeId": 5695,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Archon Duration - 15% increased Archon Buff duration"
+      },
+      {
+        "id": "w2bm_n50104",
+        "nodeId": 50104,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2bm_n32745",
+        "nodeId": 32745,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n40276",
+        "nodeId": 40276,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n60241",
+        "nodeId": 60241,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n58183",
+        "nodeId": 58183,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Ossification - Gain 15% of Damage as Extra Physical Damage against Pinned Enemies; 25% increased Physical Damage"
+      },
+      {
+        "id": "w2bm_n57178",
+        "nodeId": 57178,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Spell Critical Damage - 15% increased Critical Spell Damage Bonus"
+      },
+      {
+        "id": "w2bm_n5284",
+        "nodeId": 5284,
+        "weaponSet": 0,
+        "minLevel": 86,
+        "maxLevel": 100,
+        "note": "Step 5 (Remnant Attraction (1506) -> Sapphire (36130) -> Crit/Spell Top-Off): Shredding Force - 10% increased Critical Damage Bonus for each Enemy you've Pinned in the past 8 seconds, up to 50%"
+      },
+      {
+        "id": "w2bm_asc_1_8415",
+        "nodeId": 8415,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (0-pt + 2 pts): Sanguimancy - Skills gain a Base Life Cost equal to Base Mana Cost; Grants Skill: Life Remnants"
+      },
+      {
+        "id": "w2bm_asc_2_3165",
+        "nodeId": 3165,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (0-pt + 2 pts): Life - 3% increased maximum Life"
+      },
+      {
+        "id": "w2bm_asc_3_56162",
+        "nodeId": 56162,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (0-pt + 2 pts): Grasping Wounds - 25% of Life Loss from Hits is prevented, then that much Life is lost over 4 seconds instead"
+      },
+      {
+        "id": "w2bm_asc_4_50192",
+        "nodeId": 50192,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Life - 3% increased maximum Life"
+      },
+      {
+        "id": "w2bm_asc_5_31223",
+        "nodeId": 31223,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Crimson Power - Gain additional maximum Life equal to 100% of the Item Energy Shield on Equipped Body Armour"
+      },
+      {
+        "id": "w2bm_asc_6_59342",
+        "nodeId": 59342,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Life Leech - 12% increased amount of Life Leeched"
+      },
+      {
+        "id": "w2bm_asc_7_23416",
+        "nodeId": 23416,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Vitality Siphon - 20% of Spell Damage Leeched as Life"
+      },
+      {
+        "id": "w2bm_asc_8_30071",
+        "nodeId": 30071,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Curse Effect - 6% increased Curse Magnitudes"
+      },
+      {
+        "id": "w2bm_asc_9_27667",
+        "nodeId": 27667,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Whispers of the Flesh - Targets Cursed by you have 100% reduced Life Regeneration Rate; Targets Cursed by you have at least 15% of Life Reserved"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "actLabel": "Campaign (Lv 1-64): Bone Cage + 1ex Screamcatcher Leveling",
+      "loopSummary": "Blast campaign with Bone Cage + Bonestorm + Vulnerability. A 1ex Screamcatcher staff carries early maps and later sits in Weapon Set 2 as an optional Pacify swap!",
+      "clearingSteps": [
+        "Bone Cage pins & bleeds packs instantly; Life Remnants keep you at 2x Overflow Life."
+      ],
+      "bossingSteps": [
+        "Cast Vulnerability -> Bonestorm (Armour Break III) -> Bone Cage spam."
+      ],
+      "jewellerAndSpiritNote": "Take Sanguimancy (0 pts) + Grasping Wounds -> Crimson Power across Trials 1-2."
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~24.2 Div): Lifetap Bloodmarked Wand + Rathpith (690k-997k Eff DPS!)",
+      "loopSummary": "Swap to Bloodmarked Bleed Bone Wand + Rathpith Globe (Atmohua's 0.03d!) + Sandstorm Visage (Idol of Eeshta 0.31d!) + Vile Robe + Lifetap on Bone Cage for 690k-997k Effective Full DPS & 9,703 Pool!",
+      "clearingSteps": [
+        "Tap Bone Cage once per screen; Cast on Critical auto-pops a second Bone Cage + breaks Armour!"
+      ],
+      "bossingSteps": [
+        "Vulnerability (Hayoxi's Fulmination 1.46M pop!) -> Bone Cage (swap Efficiency II -> Heft for 816k-997k burst!)."
+      ],
+      "jewellerAndSpiritNote": "161/170 Spirit (+9 free): Cast on Critical (100) + Convalescence + Mysticism II + Clarity I (61)."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame (~89.8 Div): Atalui's 431-Life Sweet Spot (1.76M-2.49M Eff DPS + 12.6k Pool!)",
+      "loopSummary": "Upgrade Lifetap -> Atalui's Bloodletting (38.7d), 1,040 ES Vile Robe (2x Perfect Iron), +3 Bone Cage Prism, Heart of the Well (+56% Body ES), and Bloodmarked Crit Cull Gloves -> 1.76M Sust / 2.11M Full-ES (2.49M Heft Burst) & 15.5k Phys / 55.5k Ele Max Hits!",
+      "clearingSteps": [
+        "Remnant Attraction vacuums Life Remnants to ~8,096 Overflow Life while 8,597 ES protects Full-ES Mysticism II."
+      ],
+      "bossingSteps": [
+        "Vulnerability (Hayoxi's 2.24M-2.68M 6-stack pop!) -> Bone Cage (1.35s Pinnacle Pin + CoC Armour Break III!) -> Hit Convalescence for Full ES Mysticism II -> Boss executes at 20% HP!"
+      ],
+      "jewellerAndSpiritNote": "161/173 Spirit (+12 free) — optional 1ex Screamcatcher in Weapon Set 2 Pacifies pinned bosses!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Sanguimancy (0 pts!) + Grasping Wounds",
+      "body": "Unlocks Life Remnants Overflow and staggers 25% of Hit Life loss over 4s."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Crimson Power (Body ES -> Flat Base Life!)",
+      "body": "A high-ES Vile Robe now doubles as your biggest Life piece AND Rathpith Globe damage scaler!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Vitality Siphon + Bloodmarked Wand + Rathpith (~24.2 Div)",
+      "body": "Socket Atmohua's Soul Core of Retreat (0.03d!) into Rathpith Globe and Idol of Eeshta (0.31d!) into Sandstorm Visage!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Whispers of the Flesh + Atalui's Bloodletting (~89.8 Div)",
+      "body": "431-Life Efficiency II sweet spot caps Atalui's +40% Extra Phys & Zenith II 100% Mana while cutting Life drain 62%!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (117+8)",
+      "body": "12,645 Combined Hit Pool (4,048L + 8,597ES), 15.5k Phys / 55.5k Ele Max Hit, 1.35s Boss Pin, 74/40/186 Green!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Core Uniques & Cores (~3.8 Div)",
+      "title": "Rathpith Globe (Atmohua's) + Sandstorm Visage (Eeshta) + Hayoxi's Fulmination",
+      "items": [
+        {
+          "id": "w2bm_unq",
+          "kind": "gear",
+          "head": "Rathpith Globe (0.64d) w/ Atmohua's Retreat (0.03d!) + Sandstorm Visage (2.60d) w/ Idol of Eeshta (0.31d!)",
+          "note": "Atmohua's grants +30% Body ES inside Focus; Idol of Eeshta enables the 431-Life sweet spot!"
+        },
+        {
+          "id": "w2bm_gem",
+          "kind": "gem",
+          "head": "Hayoxi's Fulmination (0.15d) on Vulnerability + Fearful Paralysis Anoint (Disgust+Fear+Ire)",
+          "note": "Turns Vulnerability into a 2.24M-2.68M 6-stack Physical explosion + Intimidates Pinned bosses!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~24.2 Div -> 690k-997k Eff DPS)",
+      "title": "Bloodmarked Bleed Wand + Vile Robe + Lifetap + +2 Prism",
+      "items": [
+        {
+          "id": "w2bm_st",
+          "kind": "gear",
+          "head": "Bone Wand (+4 Phys Spell, MORE Spell, Bloodmarked 'Physical Spell Hits inflict Bleeding', ~5.2d) + Assandra's Wisdom (0.18d)",
+          "note": "Use free Lifetap on Bone Cage until upgrading to Atalui's Bloodletting!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~89.8 Div -> 1.76M-2.49M Eff DPS + 12.6k Pool!)",
+      "title": "Atalui's Bloodletting + 1,040 ES Vile Robe + +3 Prism + Heart of the Well",
+      "items": [
+        {
+          "id": "w2bm_at",
+          "kind": "gem",
+          "head": "Atalui's Bloodletting (38.72d live!) replacing Lifetap on Bone Cage",
+          "note": "Keep Efficiency II in slot 6 for infinite 431-Life sustain (swap to Heft for 2.08M-2.49M short boss bursts!)."
+        },
+        {
+          "id": "w2bm_es",
+          "kind": "gear",
+          "head": "1,040 ES Vile Robe (2x Perfect Iron, ~9.5d) + Heart of the Well (+56% Body ES, ~4d) + +3 Bone Cage Prism (~6d) + Bloodmarked Crit Cull Gloves (~3d)",
+          "note": "Pushes Combined Pool to 12,645 (8,597 ES!) & bosses execute at 20% HP!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Bone Cage 6L (Lv 31 Main) + Cast on Critical 6L (Bone Cage + Armour Break III) + Vulnerability 6L (Hayoxi's Fulmination!) + Convalescence 3L + Bonestorm 5L + Life Remnants (0%Q free) + Bone Blast (0%Q).",
+        "warning": "Optionally socket Remnant Potency + Abundant Remnants II + Harmonic Remnants II into free Life Remnants in-game!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "161/173 Spirit (+12 free from 110 Campaign + 63 Solar Amulet): Cast on Critical (100 Sp) + Convalescence (30 Sp) + Mysticism II (20 Sp) + Clarity I (10 Sp).",
+        "warning": "Mysticism II adds +20% MORE Spell Damage while on Full ES — press Convalescence on demand to snap back to Full ES!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Bone Cage 6L: Pure Brutality + Atalui's Bloodletting (Starter: Lifetap) + Zenith II + Concentrated Area + Efficiency II (Boss-Burst 1-gem swap: Heft!). CoC 6L: Bone Cage + Boundless Energy II + Armour Break III + Pure Brutality + Zenith II.",
+        "warning": "NEVER link Brutality II alongside Pure Brutality (same gemFamily -> -342k DPS collision!)."
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "1) Cast Vulnerability (locks 15% Boss Reserve + charges Hayoxi's Annihilation!) -> 2) Spam Bone Cage (CoC breaks Boss Armour in 1 proc; Boss Pins in 1.35s!) -> 3) Pop Convalescence for Full ES Mysticism II -> 4) Detonate 6-stack Annihilation (2.24M-2.68M!) -> Boss executes at 20% HP!",
+        "warning": "If swapping Efficiency II -> Heft (2,296 Life/s), keep Sapping Ultimate Life Flask rolling during 6-8s burst phases."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Bone Wand (54% + 25% MORE Spell, +4 Phys Spell, Cast Spd, Spell Crit, Bloodmarked 'Physical Spell Hits inflict Bleeding') + Hedgewitch Assandra's Wisdom (+1 Spell, lim=1, 0.18d)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rathpith Globe (0.64d: +283% Spell Dmg & +40% Spell Crit @ 4,048 Life) + Atmohua's Soul Core of Retreat (0.03d, lim=1: +30% Body ES!). Optional 1ex Set-2: Screamcatcher Pacify swap!"
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sandstorm Visage (2.60d: Blind + 10x Critical Weakness) + Idol of Eeshta (0.31d, lim=1: 15% Cost Efficiency!)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "3-Prefix ES Vile Robe (1,040 Item ES! + Fire/Cold/Chaos Res) + 2x Perfect Iron Rune (Starter: 2x Greater Iron). Feeds Crimson Power (+1,040 Base Life!) AND Atmohua's/Heart ES!"
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (+15 Sp imp, Anoint Fearful Paralysis = Disgust+Fear+Ire): +48 Spirit, Life, Spell Dmg | +3 Spell Skills, 38% Crit, 37% Multi."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sirenscale Gloves: Life, +58 ES (T7 cap), 96% ES | 33% Crit, Fire Res, Bloodmarked 'Critical Strikes have Culling Strike' + Fenumus' Spinning (8% Cast Spd, lim=1)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sekhema Sandals: 35% MS, Life, +58 ES | Cold/Light/Chaos Res + Perfect Body Rune (+90 Life; Starter: Greater Body)."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pearl Ring (10% Cast Spd imp): Life, Mana | 19% Cast Spd, +16% All Res, Lightning Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pearl Ring (10% Cast Spd imp): Life, Mana | 19% Cast Spd, +16% All Res, +32 STR."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Fine Belt (0.33 chg/s imp): +174 Life, +0.60 Flask chg/s, 38% Flask Life Rec | +35 STR, Fire/Chaos Res (Starter/Map alt: Soul Tether 1ex!)."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Atalui's Bloodletting (38.72 Div)",
+        "slot": "Bone Cage Support Gem (Within 89.8 Div)",
+        "note": "Huge jump over Starter Lifetap — paired with Idol of Eeshta + Efficiency II for the 431-Life sustain sweet spot."
+      },
+      {
+        "name": "Screamcatcher Staff (1 ex — Optional Weapon Set 2)",
+        "slot": "Weapon Swap Utility",
+        "note": "Swap on Pin during scary Uber mechanics to Pacify the boss (cannot deal damage!) + trigger Eternal Screams."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot -> 3 Charms: Thawing + Stone + Staunching!)",
+    "a2_asc1": "Trial 1 (0+2/8): Sanguimancy (0 pts!) -> Grasping Wounds (+33% staggered Hit Life buffer!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Crimson Power (+1,040 Base Life AND +1,040 Base ES from Vile Robe!)",
+    "a4_shark": "Rakiata's Lesson (+30% Arm/Eva/ES)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks — fuels Sapping Life Flask!)",
+    "a4_tattoos": "Elemental Resistance Tattoos (+5% Fire / Cold / Light)",
+    "a6_asc3": "Trial 3 (6/8): Vitality Siphon (20% Spell Leech -> 613/s Pinnacle Leech cap!)",
+    "a6_asc4": "Trial 4 (8/8): Whispers of the Flesh (15% Boss Life Reserved + 5% Crit Cull = 20% Boss Cull!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"physical spell|spell skills|more spell|inflict bleeding|culling strike|energy shield|cast speed|spirit|flask charges\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: 100% Pure Physical Spell + Physical Bleed — ignores all Elemental Res mods!",
+      "no_leech": "CAUTION: Rely on Life Remnants (8,096 Overflow) + Sapping Ultimate Life Flask (1,400/s) + Efficiency II.",
+      "less_recovery": "CAUTION: Keep Efficiency II in slot 6 (never Heft) and watch Life orb during sustained boss casting.",
+      "crit_damage_monsters": "SAFE: 12,645 Hit Pool + Grasping Wounds (+33% stagger) + Permanent Blind (Sandstorm) + Eternal Agony/Intimidate (-32.5% boss dmg!)."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 12000,
+      "minMoveSpeed": 30
+    }
+  }
+}

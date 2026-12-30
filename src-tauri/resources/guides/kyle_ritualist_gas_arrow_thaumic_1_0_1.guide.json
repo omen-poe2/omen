@@ -1,0 +1,1385 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_ritualist_gas_arrow_thaumic_1_0_1",
+  "name": "Gas Arrow + The Thaumic Draw Ritualist (14.13M Inf / 27.2M Burst, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Undiscovered Tech)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**HUNTRESS RITUALIST: GAS ARROW + THE THAUMIC DRAW (14.13M INFINITE BLEED / 15.40M FULLDPS / ~27.2M CONCOCT BURST!)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy**, ZERO Freeze, ZERO Crit-Bleed inflation bug, ZERO rune-limit violations, 100% legal 3P/3S rares)!\n**HOW THE UNDISCOVERED ENGINE BREAKS PINNACLE MATH**\n* **THE THAUMIC DRAW (2-5ex!) + ARCHMAGE + MANA TEMPEST:** Applies BOTH Archmage (+144% Extra Light @ 3,636 Mana) AND Lv 21 Mana Tempest (+80% Extra Light) = **+224% Extra Lightning** to Attacks, while scaling +38% via Master Fletching + Emerald Jewel (+345 Mana, 13.8% Lightning Mana Leech)!\n* **WILDWOOD PERSISTENCE + CRIMSON ASSAULT BYPASSES 50% BOSS ELE RES:** Elemental damage scales **pre-mitigation** Bleed Magnitude, then deals **Physical DoT** (0% boss ele res!), permanently Aggravated (2.0x) with +50% MORE Magnitude (3.0x total)!\n* **LEGAL BOW RUNE UPGRADE:** 1x Soul Core of Opiloti (limit=1!) + **1x Farrul's Rune of the Hunt (+50% Attack Dmg vs Rare/Unique, 0.03d!)** + Helmet Perfect Mind Rune (+50 flat Mana, replacing 2nd Zalatl!) propelled Endgame DPS from 12.20M -> **14.13M Infinite Bleed / 15.40M FullDPS (~27.2M with 1-gem Concoct II swap!)**!\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS, ZERO FREEZE)**\n* Starter (~25-30 Div, Lv 29-30): **4.71M-5.18M Inf / 10.11M Burst / 3.85M Map** | 18,117 EHP, 75/75/75/75 Res!\n* **Endgame (~85-95 Div, Lv 36 Gas Arrow):** **14.13M Infinite Bleed / 15.40M FullDPS (~27.2M Burst w/ Concoct II; ~10.7M Map Bleed w/o Tempest)** | 1-Button Mapping: **713k Lightning Arrow Bleed + Herald of Blood + Blood Boil**! | 2,327 Life + 1,474 ES + 3,636 Mana (32% MoM), 5,357 EV (37%) + 14% Deflect, **18,516 EHP**, 75/75/75/75 Res, 177/178 Spirit, **+43.6% MS**, Attrs 89/162/177 Green!\n* **CRITICAL RULES:** Keep **Detonating Arrow at 0% Quality** (20%Q adds a 5th stage and slows detonation by +25%!). Custom mods cleanly model only the 3 unparsed PoB2 1.0.1 lines (Archmage +144%, Mana Tempest +80%, Corrupted Lifeforce +15% MORE).",
+  "class": {
+    "baseClass": "Huntress",
+    "ascendancy": "Ritualist",
+    "tags": [
+      "Gas Arrow",
+      "The Thaumic Draw",
+      "Archmage",
+      "Mana Tempest",
+      "Ritualist",
+      "Wildwood Persistence",
+      "Bleed",
+      "Boss Melter"
+    ]
+  },
+  "pobShareCode": "eNrtfWtz2ziy6OfRr8B6KlvOMSOT4Ntr7ynZkm3N2LEjyfFkvkzBJCQxoUiFIO0oW3t_-60GSIqUSImys2cys1OuoiWwuwF0N7objYeO__fLzEePNGJeGJzsKW15D9HACV0vmJzs3Y3O31h7__vP1vEtiac349PE8-EN_mfrh2P-BRHm0MA98wljb8mMnuwNvDghvsfiPeRMSUScmEZX9JH6nSQOr0OXnuyNic_oHnKWSJdJEEeUsT3kA-jJnq3toRnxgmHofKLxRRQm85M9ZQ_FJJrQ-H3WXvk3ZQ89evRJEB4Ner29f7Z--OH41icLGg1jEiMWk_hkr_NIIzKhXTIjE7qHHomf0JM9DcuKqbQNy9ZV09g73Ih7mkQsfhaB4ZxSN8fBbRMbZh3sbUR74zF1Yu-RnkVefDYlgbOsEKttzarDfQ78deLH3tz3aJTjqG29FuVyrQZFluuAR2FM_O7tcAmraLph4bai6ZaB8Wa8MM7xams49Sl1SzVoiqqYWG7bhmnUCuTei6frqDo2TU1W24qi6vWN608CL6YlRKzpNnRKsyxNUzZVWoVsytjU2tiWTW1zi29Dj4XBC_hZZhTWDVWB3mJd02pVJPF9L5gUMWuFMaCMRo8k9sqNrIU_C2cPXrAqBE1WbFtvY93S5PohGVFyMxYDZUBcL2HXFCzIkk5br8O9JgE5C9lSuxTV3AR7SyOHBnEJRd6CMKROGLglFNVU27pu2g2qqiZQW-eVN6blDtkbYXfqUIpQ0R5dsdqyqTaoacf-9IZN4XbqCQffrR3Pa_89iXaA3KkPKcIurRmQCW0GOQwTvyFkvPQWll1vDz6XAGtHc5d-WequgTfQK0HqtcO2HxQGg2luIFiCrCfYpY8h2LXtrBlF3kMS0waAYJR7l7fL6i1dMdqyLtu2ram1Hvh2umCeQ_xr8sWbJbNLLx6RT3TZMs3GVv2YnEzjwAsmdciKqdXbjnMvos9CPAt993mIUxKyWkzDUI16a-oFlyRwO46TRMRZFOpTak3WW2DPJCGR29TZUXcXnOHci7yiZlqbIe-CKK1lidMUIzUry0a1dUMxbdPUsSVbtr3JbBeiR2xuCGqdI4DuB04hGNxEt6I_m2oAlAF1Qgi_H3zaGKeeCRtiVVHZhAZpjYtmrvGKUmd6QbxgQJoM-hylMwuTIOY2YAesbhKRkhlSNkUTy9Bjw0DhYgToZmIEyAoxqhuHYhFlB5EAYrVIsGm01U1o1WJRLa0tm4aGVROblrGVQJWQdqXRXGS9gEaTxXDqUb8w3jVTa4KQseiMzBvhcrEXCZTEj-Vmde40XIqoOw6bNdSdhs8adnOZ3Dey6wC1IzMgKtuVf4-EFRutq_pm45wilCSrbSLv0pW5_YaJEfUp3Q3lNgo_Ql7D3xFvOKe-_wyU59bXpWMf8EJQTi-YFAI0U2vb-ha81fSIVj-HnYVJIeuCrY3SFOBFYcrbQkSRrBpQN3FK6l5rOvPM06kfOp9WeiJvxeJs3wm1E8fE-dQN3QltisIr2Qmj3L5hMp9DrtELg6YEIPAdUOYVpkamvh345pFGJXtsbAqQG1ewBF6tABtbA__GtaxgrFalbgzZm_dlCb3Wme1aeh0-0hkNYp5fvQ4LXrOtbYhHilj3U8-nd8wLJsNPnl9wJm1Nla0NSVpGA4dWpp5qB_x54vvPyHVxtCbJu5Q-7whi8LwlUXyyt4dYmEQOPdm7IAx1oih82svyp5TFiGdC0dYs6nbyGdVCNRsTlc9tsMiiomfkYG_DJxqdTWEVgTWwowXoa_Jlu_KfRzT4umhMvwTeqIJe4CYRGK3GdaxiVFVzmozHDD0k4_GVx7hncqbgOSR05pPIixeoL6FLGhHfReEYnfph6EoIQlw0orM5ZbGE7r3ARV2oKNpDTjh7ILEgtoecJGI0_SIqHHkz6lPGuiQmyE1zK-9J5JEgVvhCz0oh5oWMksiZZmSX386J7z8Q55PQHFgxOvf8mEZdj8XQoow9x4d80Qo-nRHfYbwt_WCexCjg61Azjzm_AR9gPQlULuLrYL3z897ZqP--lza_iMLV9rcgmT1Ax8X_ZUA5FIEEckLfJ3NG3Xz1y3NP9rjiDylEDXuIJQ9MQJ_svffoE3_ZpTHxfNaI2qWXr04VaXE6y3dNKN2TyIk80K4iod5sDuOBuqBdzZrE13DWGiNaAlEv6EEzTokVtCIpETqcERbzOUQTKmc8-1IkAiXNutKfzYm_wtq0rLGoR4s5FcxbZ0q8mFM2p4439pzmDC4sx5V4k2W9mtDg5r-ML4qaIIs1qTJ2WtaIq9ySr3BVlDXSL-qQRRlbFDVG7lIY7hUk0hdNCOWT2TKZvDgMLr24EaWeTzueD8HJioq8DQM-arxgkgM0IXjtMUeESysEb-IpjbI3TSh14lhkttnaMMzKG_GKpxdLbIKSRn3hKa0iKi9pZj68taGfljUSSykzU7KJxTcNTesKiUESeA4vboKfRdYlCrysoRjTSWdJhKKsESeyHESJCWlho0HHbX_nMfTcdbO1-vLFBPlc9Bu0C2ab34BMnlhoROvcJ-zTymhLy2rR4yjZgH0Xe74XL15GBMbryyjAsH0ZBYhlZ42wB2vx0GBjFLTEzCPs1YonlD0bP4_Gn01BzBmejc6nNI1dR5eOYZpb5TvyVy-jNYyTIE_HNujUllY1sB3NaQlHu1NHxfhP1ynXTZt48XJCXjC5bBq41lLK0yiXlPiwuyj0X0ZwdaG2gQhqaUFaPJmTwM2o3ewyXajnXhgzErh8GtiF9Dt7USt7AZ0tCnSOD7N55fFZGIy9CSJiIx__MqQxzAx5fXkJrwB2NnqxT7mPIIkfc6BsovkQhj4lQdYiMe-EDSAetIK3gQfskKs-3BHxbOr5fhbr74AngvTd8cTc4BmIwylM7HfCg_TSMrpshnNJHul6UFee8ufAvE1iGC2n_qq8S313jLrcww0oLIv6i12Rc3f8XAK5N64mkCZG8l2il17M5ZFD5x3XqhCfvMAVWaFhTLg3yvmUgd_6xKHT0HdplCJxpRzC9J6tpVSq4IdOGDnTXRBAcDvAu3QWBudhNFvDkeuRKLApi7czBEs21C0oPCeeZXJybmVLzZvRsulBhratebCWsFqVbegNsG7BFjaQZY6w2jR9a9sKu5lzpAY4a6xrUhEsl91T8imgjO0s5HSdLfT9AQmKVZtbMdMM5RIFb0PJp2B58xRzG1tgTWp3MQPWTmIurpM1FjM_HFAYIHgbfLYwtXuHctSderW2dta4a-V12F1amuY7l3q0oapZGLCYRiKyb6RHS2t-lkQRDeJygmOp941odEn06X7qsXkpAd4M1RuPKTSgM5uFoD1uI3NcQeAiogFx6XNoXNFHj8RTEgwdnuHdrQtD4kSQs_WIf-6TGW2kVwX0OAkC6q5700ZN54n6BXjx5xLwYKbDU_rOpzPYUzOk_rgZD5g38fybMde7VeeeV36WsDicXYeuN_ZoxPMxiAawnS-PsKsi3x9-RKMpRaMpSWaeg7oReUL7STAnEaMuEql_5HsBZcgL0G14ipHSltvK66PWjyhbvjpCYz8Mo33YnCZWqw6RIsuv0f8g7RU6QQeKpr1CvS9xRFA-yFs_oqtHhJXS8hbaPw0ZQ_wE0GE_GHsQ_L4-QgeWvEYA7TtT8AIoht1JKA4Rr2YcRuiazOcA8XQYZpT_9roFKWKEsfYK1taEqUCErZEVb1o_ovyEFToLoyiZx9RFEAWOw8ihBS6tMAYp-is0CyOa1fHIENgajzJEeAxLXfSwEKt76DT0fNZaQWlxkR5WyJTPaQ7zSY2YCvFv8LE_m4dRjOgX-AdLvIt8tpYwekEDGpGYuv2Yzkb0S5wqBp9QQRlLZ1HwOZ1DITYNn2CZJDMADmWZPj1RMg-D4mQLENN5FteuAV_UPEKDzqDXAu-fy_k0fGoNkgB4OaEu-pUSPxSl74DngITlljiVxo7QEA05-BGCvfMgDwpCvJl7fhh76atzEkWJ_3cyD9k_GIIygImnFMGxtxb3fwP6-Qjpeqs_m_ue4wFttfUvGoAqxf_-V5QE9N-nYeBS9wgdKKBUHA0IEd_PBgRfSGKreJr8CnmBE1ECWnFNYOaWuFSs5IppI1qECfKCse858Sq6XkJPa8rUdEK8gMVoQKDjEboLvM8JRT2hVi3FxEXczB1m2tRxXYZUDXqjW9VvbZwOIASWPXt1oK1xYLnZK-OCoRXrzmI8dOnFSESVLaxV9Ix7Xq7n16HLwzmuOdoeiuAL30idGbcShL4VwtgKYW6FsLZC2OsQx4cwAspDAZeHwt3b_ru7XmvV6Lbehz4JYvQu8R5pVNBVQy7r6kVEgpgJ3h-losFyborr3heNbEstaxps-0jFcYB1GUQ-ExkmjtZSjFrx8aU3ypAic6O6olpgXQUFeWVoBARl-zHROApnSCSfW6c0oGMvZmgC3RB2MusaIj4LEZnP_QU0UbSDtTgx3g4UCZIMPfBqwmDNqkOLnqjvw__VcVBVd8k3Vde_phfKVs3BWyHUrRDfyzhpOArUylHQib96kZdZ7OHcp4EbJlGrEOuhAZ0Q3yMtMcE_Qiq2WunU7AhZ2GyJmBqJoPoIYV2r9SHZX5Uv-ZX4JPbTN2_DgO70sTBgS84Fr1n54kAoDbMKd7OMO8TWrQs6Y62bwF8sm86QQwL0QJHopwhH4qnHkBfTWWuUfULcg6CHMEgYZWLQ5SgFaoSheBomkynyYvREWKr16JL6Mxq3LglDAVd-sRiNBvRz4kV8nx_4IavYvVRMiAQuKkmpdYDlV9Bb6GTP59hc1CydprOWcC6inUs2AAPQlDxSpAuLwwconKVj6CwMHmkEUMBGb0xF-Z97-FnNhp9WOfyuYStZGiLBnMTx_FaXkniKrgn7tBxluoZXR5liGDWjLB0VtzSCUBfxOqCoOESUZvEXLvkiEOkq6EGFu2pGTfglW2-or_Y68gG2XwlVy3zMUn9bqXdATgiOI0DEFYlg4iODK-4iTKIyvQyFq3fHdQv2Yc2N0c-JmPLYnFiJzh9dV_WKucNyKtaZJT6NW8PQJ1H25YzExF-w-Ai9pUlE_LygqKFL9VNXQqqO74cOiSmfdwZhEleZ4jTYPVB0eCX2tLQO1Abx8YFmFVD-FZMJO5qRgPz7QLHwuvYu31u1rkK1toXcNRCp-pyCF2jlZvW_PYb5ZrG-UaG6P4d-lEU4MA9FF374CA6OOklEXXQfkTlb2lqsKqu21lQ2m9r70B-jvhv6BR235I1RiKK_aKqa2VSsv0IRnHqpJRIG6EOYtBS5qaHFDUYUn7EqBkDitflsMTYXE18oMYyCEXXXAFW8bUCVObZ5DvunCx_MCr3uBe6EzMCWhDFrdclkQqNxGMZoOA1pQaFVY02hFWWLRtdncs6mhNHmel5W8_Q8Siq2Gp1WSlPVszD03fApWE5XYRN0S91EWFGaKrsivEkpwjnQMA8reB6mEFFk5ZXhxgG2-Eu-Nll88efXTWuDbvLZwSn149a5F1DxiW9pQ0M_FApTiEpxUZUUPtXBqADeOlBMvC4vRbHWvLhIZ_A5F5Lbhsyv6JpQhuY0QuJSka2ChrXcUrnKLdkwjmgwiaf_dU67Svh2hfCvA9hE4DloAIPkJqDlkl2jRU0uq0UhQDNqA7RSlGca63MHRV2f2zR2a39pzss1R5G3qs7oKfxDqU6TQOd5XiRVoC79ElNg118aBF1WtmvQNKJ_LPODTSjXsLAt9fqzZmL-Up1dVGdlUei6c9E_a3UeksCFRaA7P_ZmJKYii8ljiVa1dpRXh-SWubLOIsSbblBvxPrK5qrNmsvDre-gudXZztvIYzM-OaW-R8etrkdmEIctmye3rryZJzLIMNZKba3I9eSHprOJ6bNbXJXzugyD5aHxQfKwaPFHsbmlBip4tzm9XQTPIbIzAi2RphTrDg2y7EqDhNP3M_QrhWDUC0Esy6LejJ_NbmX_a2VRMs3ZmgvMBqgrljR6nxNvPqdutuBbFl7KtScvnsKeCLbyOjt1isS9KUW4P7IU6jfpr281-eEYpmR8ZasvUODj7cPd4AoOp4uNU_ccC-V7pEoo8kYUNHwi82fh0RiplYh4EyLevS78zDbiDW3UKhHF2l8lglqJcBq6sG6_PO24gmVUYonEaCWCWVNNGFfD65XwYrmgEsGuROBBXLX6KHI9RrUwFaUeo1oaVnWvqR_vIHWRwFB2xsA7Y6g7Y2g7Y-g7YxjVwqgejTx4qZO4ugFlF251dpRHZ0dpXNHJTvQBfhf6t1EIe5DDLD97Fnq7GdlKAssW8Gxw370bXFUh_0SfYEsTNkAeQehSblv5110IqIphFQiIr7sQMGRT1ZcExNeUAGSsOR8gsyxu3oddInuI-WH8tmBTRW77R2UHxIJt_SbYeAdsYaGfVW0Yr-AJ5y_2sP5wPIqIS4f8opl7CrkJJo758W2p8OltGFN-j8zJyQm66AxRZzC4uUcHaHTZQ6PLzt11_wx1B517NOiP7jpX_eEI7V89IluT0G3YQ-n2XIhfPyc0CiMG4e19RCj8PEL8Gp2cnLRaShud3Q1HN9fo-qbbP-_3BkO0z3evXfUuOlcS-rU3uEHv7vqDn4evj1oIoTfL_Wn7q5v6Xpc2Rlftia7dhdwWtMt7o8V-6UePFHbEHCioky9Ppwvi2YbpzdQR-h90ejMcQld7aN8VsdbrI7TTPumc1HXn9rb_9iKlFuQbr18foXyftiDNe74L6Zu52DpxlF46VIC8JnAkYwGbnkq8gl3gwC6M9g8s_Aq9-fsk_gdYjVdiu_jrlMH_6Z3daTVcbYS548F6cYWRifJ0orect4FlYYcfwdgwtE_gwDUTzYGzrzdjflq67Sfk6Eo3FQs9JJPX7VYLt4VUT-8GwxEa3ndu0f6BjdvmK3R9M-ih06terwtXemU8Udu6fL0sztQagks0TOYUrigSjRUIZ2HghE6M-n1Y3V3Ogff5JEcV-7IqUhilNRA2DeN_CPmyhMViZvSwQPk6TcqtBgspKfsOUJpNgDxClkMoVA-8UdtocDPqjPo3b4-yASZOCuzbot2wbDT3yQKE_eYhiePSJtK0o8YVejpEvTHsUKSBs0D9_uuUOXHkwUIoW73FS3T1oKAasEvfD2FlkLXRTYBiEnxaoBmZo4jARryAkgg5YTRnlB0V2HyAujQOA-BtlxI3VbBbLwiI48Mcj3GEbhTOy0NCNJDn9ZbURGFOkSun_Aql6ZvsRd530Y39n3u9W9TtjW7edkYw5oUt7ow4Khjf0Ye_Idji9zmlk81JGaQc4cK0SbYHUexK54ujzA-fGHLTKsPgbyAyrY0ub972hiM06HWuUP_tm4vOdQ9dd952Dq_65z10djMcobc3o14qUT5C3JAyKIR9V7mBzsINoy2_4krC2cN3aC0znG00oKSY2uHvM5WFjviJS1kqT5ydX9nPKnmNDorFFVvsXkuIzX0vRmAG09MyuvFKqCoY97pdsakKQRYIcbPQ5tKEjc4ORZSvTv8_pa2_wW2Zwdh84LqQypiOx2EUw2Vw_qI85rAlH7JsU_aEBuhAVFW0svke64Py0D5c5vxYGxx25qeP-fET2Azw1HEfIRU8CkOf5edRyHxOg-VlAi5lsSfEfrLX8cUFCcepVxOnUtJL3OL02jrurS7o7Er8kFEQRrP8rv7i-1SVeSwKh1mu6IQ4C9hImlfOz7gkczg0c0FncHkYO9nrXF3BJXe8iJ0uurfD7NxLqfAcVvLLP7Ei7jlIW1s8DiMKV49lpSrVD9JbGrNynzxAx-CCfT6q0d_JbP4PfgSkaA_2e5kdeS1-yqmz5BZn1UoZvzghveUP7gBM-0Th6r_8s5p-FmfEji_oDEwReMqU3cpeVrDsiAPH2vgr0cMLP3wgfl5FsRCXC3MSEzFtuKYxcUlMRPh3eEFnh7ztF3R2QVh6T2X6C1ZYFnE53N1busfycyZ4gOC3BwLpDF_c3yhuuxzSuB-49AtPZxQLUl6pcJEjvx6xSCFlzg_HwwJGdnhAXFawXp2X1XPYBJtDb0Di7XtZvfUkaio_BnHU6oVc0ovsB8j-g4rBDpcjt0vp_CyJ2egpzNVDKWoHACCAQP1-nYKk5DJagoGcYllVAs-vVBZeXlCXjFBKFygdfp_suyIOPx_IVy2rGShi1P5W7nG4lHWC2vOYx-lknOOEvlPeQVBMg5gfr8wuKqliYBEOwY9rbWFkER7Aq81WU3auUksr-V6ZWpp9VPNzBWQjL_vZwkg2-xKzuJextIbod8jZImOfvHHcGfN1QC8Mau0lh0NLwO1mc4Xyi63nCr01I3osAoOdwquU13l8JWaAZz5MuPaVN6d81vf6aHXe9yeOrlgeXuV93hRkrTGmWiXKtF42zFba9Z0arNvImxG_E80IbAeuHVbLE28Z6PaBleNkKC8eWmsUv_8I5a8A768A73fi3XkYfapmmXizkVsA8jL7BxS-82itH7C5JzYP1Vu-Ys50m8XLYV9u6nJS_4EAgudm0kRpGKXJ0UIi9P8yLfM7BJVp4LDMFG-KHFbzyQUVKGrACrHqoaNUil5Zsc3lVjVJutRU7mW1PiNzo-yQdtm1-qYJHOUPkMC5JlHsER9WLMJaGzIgcy87gdfAz3PwFPrFhqRI7Pv39yV21vv8c1Ab2J5eZOzuXH1JGFDF1-8tGigw9tKLO4E7SIJqhsKxUSKuPdjCxpzQy6KDnEw5RPgmk2Nx51TBv53xNUl0G87_1J6Nrbo2Csutm_2aWJKtk3mRzsvkXWrRt5K1SIDkq0kM7atyemvBf8XKklixvxnzJfoaOa-s6tdJukTqhUO71KpvJevsTPLB8ofH0L72e4j794tY7_Mbs2uEXfqltWpBL2m8TMqFtnyvCxxCT2pWNTIl2raaIeBeuIghiHxrV9cbLs_4hwG_-uH3MYC_o6e7mIYs7op7squX1wEApRA1C-w5jZeJudCWbyXiby_E_PczRxGlR6opa8b3aOo6zKFwVs9ZcDcC289qBLzcn1YzNc8JvEy6y3Z8N8LNNgNx6WZf_DAunNHJxQ0sPsJHqxt-JVS6xvO7VIV0n1qN_JevK6WfvX6Z8PNK_pL9_619h8166XbQGvkXd4zW6ECByMvUoNiaP44mKEtNSI8npimT73G0CwGl7TytTcuewhHmaVgrcepTevrSJdy1tqzJPP2Y3Wsudn_CR_Cu2S5Q3uD0vnH4ggh3bmc-YSw9kUhyd9cPYhoFREzKkgB-Ppype8jJgK3scwHOAn3hpwrSn-3kJ39gM_7Jnq5LiqLJkmKaqqRirEqqZqiSpmJL0nQdS6ZsWJJp6bpk6Yos2bKlS7aha5KiGDI8TdOQFIw1W1KwZluSgg1FkRRsGvC0sS4pqqzKkqJqUK5a2JIUTdVUeAIdXZdNSdEtbEuKbpu6pBiqZUqKoRmypBimrEuKKesWPC14YgVKVMOEp2VIimkYUG7KWFIsy4KnjVVJsRXdkLBsYVnCsq1jCSsYm_C0ZAkrqmpI_JyVhLGlmPAESGwbWMKqrBkS1nSsS1iz-NPGWMK6KcsSNmRVk7CJAdKSdVnCFjYsCduqbEjY1kxbwratKZIqy5opqbLKPxs6fDYNLPHjWZKKFV2XVKzatqRiXqJaqiWpmqIakqphWZFUTcWapGq6KUuqZlq6pOo2lOu2ZUqqgW2ZPy0JDuXokmpA7aphqFBumpbEozhJNQ1bkVRL0VRJtbiQZZCtJiuGIWmyrViSpsi2IWlYNW1Jw6YuSxp0T9JUUzMkTTNAKwysqJJm2qYhaZZiW5JmgTQ1S5MVSbMVRYYnViVgGHxWZUvSbIDXZU23JV0GbusK0NEVU1MkXbFsRdKxYciSjm1TkXQNatR1kJeuG1iXdN3EmqQbsqZLuoFNWdINTVcl3TB0RdIN4Jtu6kDZtLAi6aYtG5JuKZot6ZalWRI_0SYZiiJr8LQNyVBUBcNT1_kTSnTdlgzFNlR4moZkYAvgsa3CZ9vSJEOVLUMyVMuyJEMzNROehiUZuqzbYGnhEAeJFp3yOObmI44ofU8jxreFK7-ld_Yc3w2uhLGdxvGcHR0ePj09tecknoZj-sXzadsJZ4dzwpj3SN9wM_YGKB12Op3O6WTS_TjpqKeX7y7Md4tfuh-cd8bpZf9Cf4Ih_6avyn7sKXdXk84jHnWH13fXX_DoJ_s6-SB_-Pqhd9NxtN7HxejWvXvzq9zpvut9OX1397P3jp12b-XbX969mZ-f9u5mQ-ennww5urt7Pxjg86vobnE6uj-fvr8fnv_60_lscT_5dfz1vqt_eD__9OvF_YIEevxppjMnmH_9SR0p7nsbT38Zn9Kzufmk4odxaP_2WXuXTN9757MPH-6mT58vtQ9P9sefbt4-herPH4M3t-fhm8-frsjoRh_95n9840x_-joLbDLxfr6_mj8awVsSeZE_lKcPcfjYI5ZiyoNHm_ymWae9p5--dm-uyemio_586Xz--vVhdGPYvxDFfPx16M4YTtSHr_HiXL17pKfJWay5qnedXPs67ca3b4wn8-nr4-TmTWQaX5_c3_pX1vSj8v72lw_25CN-eJy9--3m0e7cah87nc6JsPuZFNPzliz1n-Lb8titUX3Mcx1Qqz7OuQ5Yd2zzsNiQY_ghxMhzadau98KVZcVwoII63LOBUitLmmD-87rrsXRbtXGxb1b-U0Kb0LBm2XKhp2Afm6CpulVgEDceDdBUU5OL7ILx3qQ2S1XVIpptqE1YYmpWoW_cTuRo-Z3jOaJLv7wVfnnphVM_K7yn8JWr_hGiyDhFzJzkqjPMHSC4vqJDE-6Lu6zMWXE3VXRBwuEUXYdwEcItpK4AzH9qzoWR5ma4bGi5QQXDCQFWlDVZ0fIfCzosKenxIQREPHaCiCmLnN579AkxfrZ2GEcQzWz4UZevYZgdqVHFt194MAifPqS_c3d8eEvi6c2Y_7qnF0zwP1v_HxZg5Ug=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Burnout",
+      "oils": [
+        "Isolation",
+        "Greed",
+        "Paranoia"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Burnout",
+      "oils": [
+        "Isolation",
+        "Greed",
+        "Paranoia"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 31,
+        "dir": "Huntress Speed, Mana & Quiver",
+        "title": "Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1",
+        "levelRange": "Lv 1-28",
+        "hasAttr": true,
+        "benefit": "+8% MS, 2% Mana on Kill, +32% Quiver Effect (scales The Thaumic Draw!), +60% Dmg per Ele Ailment, Prism Socket #1 (31683)",
+        "hint": "Travel nodes go mostly INT for Max Mana (1 STR on 1140, 8 DEX total, 28 INT total)."
+      },
+      {
+        "idx": 2,
+        "start": 32,
+        "end": 69,
+        "dir": "Crimson Assault Bleed Core",
+        "title": "Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2",
+        "levelRange": "Lv 29-56",
+        "hasAttr": true,
+        "benefit": "Always-Aggravated 50% MORE Bleed (3.0x!), Faster Ailments, 1-Ailment Cap on Self, Bleed Ruby Socket #2 (60735)",
+        "hint": "Wildwood Persistence (Trial 1) + Crimson Assault turns Archmage + Mana Tempest Lightning into 14M+ Physical Bleed bypassing 50% boss Ele Res!"
+      },
+      {
+        "idx": 3,
+        "start": 70,
+        "end": 107,
+        "dir": "32% MoM, Cost Eff & Spirit Eff",
+        "title": "Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3",
+        "levelRange": "Lv 57-78",
+        "hasAttr": true,
+        "benefit": "32% Mind over Matter, 30% Mana Cost Efficiency, 10% Spirit Reservation Efficiency (fits 177/178 Spirit!), Quiver Emerald Socket #3 (22613)",
+        "hint": "Essential sustain & reservation backbone enabling Archmage + Herald of Blood + Wind Dancer + Clarity I + Ghost Dance!"
+      },
+      {
+        "idx": 4,
+        "start": 108,
+        "end": 117,
+        "dir": "Endgame EV/ES Fortress",
+        "title": "Immaterial + Spectral Ward",
+        "levelRange": "Lv 79-94",
+        "hasAttr": true,
+        "benefit": "+30% EV w/ ES (+50% on recharge), +1 Max ES per 12 Chest EV -> 18,516 EHP & 5,357 EV (37%)!",
+        "hint": "Finishes cleanly at Lv 94 (117/117) with 100% capped 75/75/75/75 Res even after Ritualist's -20% Ele Res node!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Wildwood Persistence (Ele -> Bleed!)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "Elemental Damage contributes to Bleeding Magnitude + Corrupted Blood Immune + Missing-Life Flask scaling!",
+        "hint": "The entire build enabler — lets Archmage + Mana Tempest Lightning scale Physical Bleed bypassing 50% Boss Ele Res!"
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Unfurled Finger (+3rd Ring Slot!)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+1 Ring Slot (3x Mnemonic or 40% Neural Breach Rings -> massive Mana + Resists!)",
+        "hint": "IMPORTANT: Path through Reduced Resistances (-20% Ele Res, node 17058) — NEVER pick -30% Mana or -25% Spirit!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Mystic Attunement (+25% Jewellery!)",
+        "levelRange": "Lv 60+",
+        "hasAttr": false,
+        "benefit": "+25% increased bonuses from all 3 Rings + Solar Amulet (+78 Spirit from Amulet alone!)",
+        "hint": "Scales Mana, Spirit, Life, Resists, and Flat Attack Damage across 4 jewellery slots simultaneously!"
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Corrupted Lifeforce (Blood Boil + 15% MORE)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "Grants 0-Spirit Blood Boil (screen-pop clear!) + 15% MORE Damage vs Boiled enemies!",
+        "hint": "Walk within 4m of bosses before firing Gas Arrow so Blood Boil is active."
+      }
+    ],
+    "passives": [
+      {
+        "id": "gas_n13828",
+        "nodeId": 13828,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Evasion - +16 to Evasion Rating"
+      },
+      {
+        "id": "gas_n1140",
+        "nodeId": 1140,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gas_n15507",
+        "nodeId": 15507,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n48401",
+        "nodeId": 48401,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n35987",
+        "nodeId": 35987,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Blur - 4% increased Movement Speed; 20% increased Evasion Rating; +10 to Dexterity"
+      },
+      {
+        "id": "gas_n56651",
+        "nodeId": 56651,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Projectile Damage - 10% increased Projectile Damage"
+      },
+      {
+        "id": "gas_n38143",
+        "nodeId": 38143,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n43746",
+        "nodeId": 43746,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n16460",
+        "nodeId": 16460,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n24825",
+        "nodeId": 24825,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n29479",
+        "nodeId": 29479,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n55227",
+        "nodeId": 55227,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Mana Leech - 10% increased amount of Mana Leeched"
+      },
+      {
+        "id": "gas_n15829",
+        "nodeId": 15829,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Siphon - Recover 2% of maximum Mana on Kill; 25% increased amount of Mana Leeched"
+      },
+      {
+        "id": "gas_n34136",
+        "nodeId": 34136,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "gas_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n61312",
+        "nodeId": 61312,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n21280",
+        "nodeId": 21280,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n28050",
+        "nodeId": 28050,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n63888",
+        "nodeId": 63888,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n61356",
+        "nodeId": 61356,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "gas_n12498",
+        "nodeId": 12498,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "gas_n30341",
+        "nodeId": 30341,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Master Fletching - 20% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "gas_n35901",
+        "nodeId": 35901,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n41096",
+        "nodeId": 41096,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Elemental Damage and Shock Chance - 10% increased chance to Shock; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gas_n25700",
+        "nodeId": 25700,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Elemental Damage and Shock Chance - 10% increased chance to Shock; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gas_n32155",
+        "nodeId": 32155,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Elemental Damage and Shock Chance - 10% increased chance to Shock; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gas_n12611",
+        "nodeId": 12611,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): Harness the Elements - 20% increased Damage for each type of Elemental Ailment on Enemy"
+      },
+      {
+        "id": "gas_n31683",
+        "nodeId": 31683,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Siphon -> Master Fletching -> Harness the Elements + Jewel #1): JEWEL SOCKET (31683)"
+      },
+      {
+        "id": "gas_n30047",
+        "nodeId": 30047,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n18882",
+        "nodeId": 18882,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n29941",
+        "nodeId": 29941,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Duration - 5% increased Bleeding Duration"
+      },
+      {
+        "id": "gas_n28268",
+        "nodeId": 28268,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gas_n36630",
+        "nodeId": 36630,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Non Lethal - 10% chance for Attacks to Maim on Hit against Bleeding Enemies; 20% increased Bleeding Duration"
+      },
+      {
+        "id": "gas_n61104",
+        "nodeId": 61104,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Staggering Wounds - 15% increased Magnitude of Bleeding you inflict; 50% chance to Knock Back Bleeding Enemies with Hits"
+      },
+      {
+        "id": "gas_n60735",
+        "nodeId": 60735,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): JEWEL SOCKET (60735)"
+      },
+      {
+        "id": "gas_n33838",
+        "nodeId": 33838,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Chance and Duration - 6% increased chance to inflict Ailments; 6% increased Duration of Damaging Ailments on Enemies"
+      },
+      {
+        "id": "gas_n64747",
+        "nodeId": 64747,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Chance and Duration - 6% increased chance to inflict Ailments; 6% increased Duration of Damaging Ailments on Enemies"
+      },
+      {
+        "id": "gas_n51213",
+        "nodeId": 51213,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Wasting - 15% increased Duration of Damaging Ailments on Enemies; 30% increased Damage with Hits against Enemies affected by Ailments"
+      },
+      {
+        "id": "gas_n1773",
+        "nodeId": 1773,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Effect and Duration - 5% increased Magnitude of Ailments you inflict; 5% increased Duration of Damaging Ailments on Enemies"
+      },
+      {
+        "id": "gas_n40918",
+        "nodeId": 40918,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Effect and Duration - 5% increased Magnitude of Ailments you inflict; 5% increased Duration of Damaging Ailments on Enemies"
+      },
+      {
+        "id": "gas_n36298",
+        "nodeId": 36298,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Effect - 10% increased Magnitude of Ailments you inflict"
+      },
+      {
+        "id": "gas_n8510",
+        "nodeId": 8510,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Faster Ailments - Damaging Ailments deal damage 5% faster"
+      },
+      {
+        "id": "gas_n13030",
+        "nodeId": 13030,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Faster Ailments - Damaging Ailments deal damage 5% faster"
+      },
+      {
+        "id": "gas_n55",
+        "nodeId": 55,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Fast Acting Toxins - Damaging Ailments deal damage 12% faster"
+      },
+      {
+        "id": "gas_n65059",
+        "nodeId": 65059,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gas_n57517",
+        "nodeId": 57517,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gas_n56270",
+        "nodeId": 56270,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attack Damage against Maimed Enemies - 15% increased Attack Damage against Maimed Enemies"
+      },
+      {
+        "id": "gas_n24525",
+        "nodeId": 24525,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attack Damage against Maimed Enemies - 15% increased Attack Damage against Maimed Enemies"
+      },
+      {
+        "id": "gas_n63086",
+        "nodeId": 63086,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Strike Fast - 3% increased Attack Speed; 5% increased Magnitude of Bleeding for each time you have Hit an Enemy Recently, up to 50%"
+      },
+      {
+        "id": "gas_n61976",
+        "nodeId": 61976,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n18923",
+        "nodeId": 18923,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n9085",
+        "nodeId": 9085,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): KEYSTONE Crimson Assault - Bleeding you inflict is Aggravated; Base Bleeding Duration is 1 second; 50% more Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gas_n24922",
+        "nodeId": 24922,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n34201",
+        "nodeId": 34201,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n20952",
+        "nodeId": 20952,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n38463",
+        "nodeId": 38463,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n30657",
+        "nodeId": 30657,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n58848",
+        "nodeId": 58848,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attack Damage against Bleeding Enemies - 12% increased Attack Damage against Bleeding Enemies"
+      },
+      {
+        "id": "gas_n22962",
+        "nodeId": 22962,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Speed - Bleeding you inflict deals damage 5% faster"
+      },
+      {
+        "id": "gas_n22817",
+        "nodeId": 22817,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Barbed Head - Bleeding you inflict deals damage 12% faster"
+      },
+      {
+        "id": "gas_n55724",
+        "nodeId": 55724,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gas_n17702",
+        "nodeId": 17702,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n27262",
+        "nodeId": 27262,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Chance and Effect - 6% increased chance to inflict Ailments; 6% increased Magnitude of Damaging Ailments you inflict"
+      },
+      {
+        "id": "gas_n49110",
+        "nodeId": 49110,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Chance and Effect - 6% increased chance to inflict Ailments; 6% increased Magnitude of Damaging Ailments you inflict"
+      },
+      {
+        "id": "gas_n54746",
+        "nodeId": 54746,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Ailment Chance and Effect - 6% increased chance to inflict Ailments; 6% increased Magnitude of Damaging Ailments you inflict"
+      },
+      {
+        "id": "gas_n14343",
+        "nodeId": 14343,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Non Lethal -> Wasting -> Strike Fast -> Crimson Assault -> Barbed Head + Deterioration + Jewel #2): Deterioration - Damaging Ailments Cannot Be inflicted on you while you already have one; 20% increased Magnitude of Damaging Ailments you inflict"
+      },
+      {
+        "id": "gas_n40068",
+        "nodeId": 40068,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "gas_n32683",
+        "nodeId": 32683,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Essence of the Mountain - Gain 5% of Damage as Extra Cold Damage; 20% increased Freeze Buildup"
+      },
+      {
+        "id": "gas_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "gas_n36778",
+        "nodeId": 36778,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Shock Chance - 15% increased chance to Shock"
+      },
+      {
+        "id": "gas_n36479",
+        "nodeId": 36479,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Essence of the Storm - Gain 5% of Damage as Extra Lightning Damage; 30% increased chance to Shock"
+      },
+      {
+        "id": "gas_n12925",
+        "nodeId": 12925,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Shock Chance - 15% increased chance to Shock"
+      },
+      {
+        "id": "gas_n61196",
+        "nodeId": 61196,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n56045",
+        "nodeId": 56045,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n11604",
+        "nodeId": 11604,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n17088",
+        "nodeId": 17088,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n42750",
+        "nodeId": 42750,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "gas_n37691",
+        "nodeId": 37691,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "gas_n56453",
+        "nodeId": 56453,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Killer Instinct - 40% increased Attack Damage while on Full Life; 60% increased Attack Damage while on Low Life"
+      },
+      {
+        "id": "gas_n16387",
+        "nodeId": 16387,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n16705",
+        "nodeId": 16705,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n42379",
+        "nodeId": 42379,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n4552",
+        "nodeId": 4552,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "gas_n17215",
+        "nodeId": 17215,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Mana Regeneration and Attack Speed - 2% increased Attack Speed; 5% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "gas_n17668",
+        "nodeId": 17668,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Mana Regeneration and Attack Speed - 2% increased Attack Speed; 5% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "gas_n29306",
+        "nodeId": 29306,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Chakra of Thought - 8% of Damage is taken from Mana before Life; 15% increased Attack Speed while not on Low Mana"
+      },
+      {
+        "id": "gas_n61355",
+        "nodeId": 61355,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "gas_n50817",
+        "nodeId": 50817,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "gas_n3463",
+        "nodeId": 3463,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n4328",
+        "nodeId": 4328,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gas_n44628",
+        "nodeId": 44628,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "gas_n20820",
+        "nodeId": 20820,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "gas_n40166",
+        "nodeId": 40166,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Deep Trance - 8% increased Attack Speed; 15% increased Cost Efficiency"
+      },
+      {
+        "id": "gas_n32399",
+        "nodeId": 32399,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attack Speed - 2% increased Attack Speed; 5% increased Cost Efficiency"
+      },
+      {
+        "id": "gas_n22613",
+        "nodeId": 22613,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): JEWEL SOCKET (22613)"
+      },
+      {
+        "id": "gas_n52971",
+        "nodeId": 52971,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): The Soul Meridian - Gain Deflection Rating equal to 8% of Evasion Rating; 8% faster start of Energy Shield Recharge; 10% increased Mana Cost Efficiency; 10% increased Reservation Efficiency of non-Minion Skills"
+      },
+      {
+        "id": "gas_n21227",
+        "nodeId": 21227,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "gas_n36290",
+        "nodeId": 36290,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "gas_n23046",
+        "nodeId": 23046,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "gas_n47976",
+        "nodeId": 47976,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n49976",
+        "nodeId": 49976,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "gas_n62936",
+        "nodeId": 62936,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "gas_n51891",
+        "nodeId": 51891,
+        "weaponSet": 0,
+        "minLevel": 57,
+        "maxLevel": 100,
+        "note": "Step 3 (Extra Ele -> Killer Instinct -> Chakra of Thought -> Deep Trance -> The Soul Meridian + Lucidity + Jewel #3): Lucidity - 8% of Damage is taken from Mana before Life; +15 to Intelligence"
+      },
+      {
+        "id": "gas_n17367",
+        "nodeId": 17367,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n12761",
+        "nodeId": 12761,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n12249",
+        "nodeId": 12249,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n19156",
+        "nodeId": 19156,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Immaterial - 50% increased Evasion Rating if Energy Shield Recharge has started in the past 2 seconds; 30% increased Evasion Rating while you have Energy Shield"
+      },
+      {
+        "id": "gas_n51741",
+        "nodeId": 51741,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n57821",
+        "nodeId": 57821,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gas_n26034",
+        "nodeId": 26034,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n42805",
+        "nodeId": 42805,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n56838",
+        "nodeId": 56838,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "gas_n34324",
+        "nodeId": 34324,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Immaterial + Spectral Ward): Spectral Ward - +1 to Maximum Energy Shield per 12 Item Evasion on Equipped Body Armour"
+      },
+      {
+        "id": "gas_asc_1_58149",
+        "nodeId": 58149,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Life Recovery Rate - 10% increased Life Recovery rate"
+      },
+      {
+        "id": "gas_asc_2_62804",
+        "nodeId": 62804,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Wildwood Persistence - Elemental Damage also Contributes to Bleeding Magnitude; Immune to Corrupted Blood; 10% increased Life Recovery rate per 5% missing Unreserved Life"
+      },
+      {
+        "id": "gas_asc_3_17058",
+        "nodeId": 17058,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Reduced Resistances - -20% to all Elemental Resistances"
+      },
+      {
+        "id": "gas_asc_4_34785",
+        "nodeId": 34785,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Unfurled Finger - +1 Ring Slot"
+      },
+      {
+        "id": "gas_asc_5_3223",
+        "nodeId": 3223,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Attributes - 3% increased Attributes"
+      },
+      {
+        "id": "gas_asc_6_7068",
+        "nodeId": 7068,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Mystic Attunement - 25% increased bonuses gained from Equipped Rings and Amulets"
+      },
+      {
+        "id": "gas_asc_7_11776",
+        "nodeId": 11776,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Physical Damage - 15% increased Physical Damage"
+      },
+      {
+        "id": "gas_asc_8_37046",
+        "nodeId": 37046,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Corrupted Lifeforce - 15% more Damage against Enemies affected by Blood Boils; Grants Skill: Blood Boil"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 50,
+      "actLabel": "Act 1-4 (Lv 1-50): Lightning Arrow + Early Bleed Rush",
+      "loopSummary": "Level effortlessly with 1-button Lightning Arrow + Herald of Blood while rushing Blur -> Siphon -> Master Fletching -> Crimson Assault. Grab Wildwood Persistence at Trial 1!",
+      "clearingSteps": [
+        "Lightning Arrow + Elemental Armament II + Fork + Bleed III clears every campaign zone in 1 click.",
+        "Equip The Thaumic Draw (2-5ex!) & Mind of the Council (15ex!) as soon as level reqs allow!"
+      ],
+      "bossingSteps": [
+        "Gas Arrow + 0% Quality Detonating Arrow melts every Act boss.",
+        "Path through -20% Ele Res (17058) for Unfurled Finger at Trial 2 — NEVER -30% Mana or -25% Spirit!"
+      ],
+      "jewellerAndSpiritNote": "Save 1 Vaal Orb for Lv 20 Gas Arrow on Starter so Atziri's Splendour (+1 Corrupted & 50% Mana->Life) activates!"
+    },
+    {
+      "minLevel": 51,
+      "maxLevel": 77,
+      "actLabel": "Cruel & Early Maps (Lv 51-77): Starter Thaumic Engine (~25-30d -> 5.18M Inf / 10.11M Burst)",
+      "loopSummary": "Equip Atziri's Splendour + The Thaumic Draw + Mind of the Council + 3x Neural Breach Rings + Fine Belt (0.60 charges/s). Zero Prism of Belief needed yet — already hits 5.18M Infinite / 10.11M Burst!",
+      "clearingSteps": [
+        "Mapping: 1-button Lightning Arrow (w/ Efficiency II, NO Mana Tempest!) hits 438k Bleed + Herald of Blood + Blood Boil.",
+        "Map Rares: Gas Arrow + Detonate Dead instant corpse detonation!"
+      ],
+      "bossingSteps": [
+        "Drop Mana Tempest -> 1x Gas Arrow -> 0%Q Detonating Arrow -> 5.18M Inf (10.11M with Concoct II!)."
+      ],
+      "jewellerAndSpiritNote": "Starter Spirit: 168/173 (omit Clarity I until Endgame Solar Amulet hits +48 Spirit)."
+    },
+    {
+      "minLevel": 78,
+      "maxLevel": 100,
+      "actLabel": "Endgame Pinnacles (Lv 78-94): Lv 36 Gas Arrow (14.13M Inf / 15.40M FullDPS / ~27.2M Burst!)",
+      "loopSummary": "Upgrade to High-Crit Runeforged Zealot Bow (1x Opiloti + 1x Farrul's Hunt!), Kolr's Hunt (+2 Proj) Gloves, +1 All Skills Corrupted Solar Amulet, 3x Mnemonic Rings, and Prism of Belief (+3 Gas Arrow) for 14.13M Infinite Bleed / ~27.2M Burst!",
+      "clearingSteps": [
+        "1-button Lightning Arrow (713k Bleed + 77k Hit @ 2.73/s) + Herald of Blood + Blood Boil deletes T16-T18 maps at +43.6% MS.",
+        "Optional QOL: swap Clarity I -> Cannibalism I (+5 Sp needed) for zero Life Flask clicks in maps."
+      ],
+      "bossingSteps": [
+        "Walk into Blood Boil (4m) -> Mana Tempest -> 1x Gas Arrow -> 0%Q Detonating Arrow = 14.13M Infinite Bleed / 15.40M FullDPS!",
+        "1-Gem Uber Burst Swap: Supercritical -> Concoct II (~27.2M Bleed DPS, sustained by 0.60/s Fine Belt + Abundant Ultimate Life Flask!)."
+      ],
+      "jewellerAndSpiritNote": "177/178 Spirit (+1 free): Archmage (100 base) + Herald of Blood (30) + Wind Dancer (30 + 10 Clarity I) + Ghost Dance (30) scaled by The Soul Meridian 10% Res Eff! Keep Helmet on Perfect Mind Rune (Zalatl is limit=1 on Chest!)."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Wildwood Persistence",
+      "body": "Elemental Damage scales Physical Bleed Magnitude — instantly bypasses Boss 50% Ele Res!"
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Unfurled Finger (Path via -20% Res ONLY!)",
+      "body": "Unlocks 3rd Ring Slot for massive Mana & Resist stacking."
+    },
+    {
+      "level": 60,
+      "title": "Trial 3: Mystic Attunement + Atziri's Splendour + The Thaumic Draw",
+      "body": "+25% Jewellery bonuses power 3,000-3,636 Mana (Archmage +144% + Mana Tempest +80%!) and 50% Mana->Life cost split."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Corrupted Lifeforce (Blood Boil + 15% MORE)",
+      "body": "Completes the 14.13M Infinite / ~27.2M Burst boss loop and screen-popping clear!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "label": "Core Uniques (<0.1 Div!)",
+      "title": "The Thaumic Draw + Mind of the Council + Atziri's Splendour",
+      "items": [
+        {
+          "id": "g2_unq",
+          "kind": "gear",
+          "head": "The Thaumic Draw (2-5ex) + Mind of the Council (15ex, socket Perfect Mind Rune!) + Atziri's Splendour (2-3d, socket 1x Soul Core of Zalatl)",
+          "note": "Respects Zalatl limit=1 while providing +224% Extra Lightning and 50% Mana->Life cost split!"
+        }
+      ]
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~25-30 Div -> 5.18M Inf / 10.11M Burst)",
+      "title": "Zealot Bow + 3x Neural Breach Rings + 0.60/s Fine Belt",
+      "items": [
+        {
+          "id": "g2_st",
+          "kind": "gear",
+          "head": "Runeforged Zealot Bow (+4 Proj, 58% Crit, 1x Opiloti + 1x Farrul's Hunt) + 3x 40% Neural Breach Rings + Uncorr Solar Amulet (Anoint Burnout)",
+          "note": "Already shreds every Pinnacle with zero Prism of Belief or Marksman gloves!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~85-95 Div -> 14.13M Inf / ~27.2M Burst)",
+      "title": "Prism of Belief (+3 Gas Arrow) + Kolr's Hunt (+2 Proj) + +1 All Skills Solar Amulet",
+      "items": [
+        {
+          "id": "g2_end",
+          "kind": "gear",
+          "head": "Prism of Belief +3 Gas Arrow (~22d) + Kolr's Hunt +2 Proj Gloves (~11d) + +1 All Corrupt Solar Amulet (~16d) + 3x Mnemonic Rings (~14d)",
+          "note": "Hits Lv 36 Gas Arrow (14.13M Infinite Bleed / 15.40M FullDPS / ~27.2M Concoct II Burst!) at 18,516 EHP & +43.6% MS!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Boss: Lv 21/20 Corrupted Gas Arrow (Lv 36) + 0% QUALITY Detonating Arrow! Mapping: Lv 21/20 Lightning Arrow (1-button) + Detonate Dead (map rares) + Herald of Blood + Wind Dancer + Ghost Dance + Archmage/Mana Tempest (Quiver) + Blood Boil.",
+        "warning": "CRITICAL: Keep Detonating Arrow at 0% QUALITY! 20%Q adds a 5th stage and slows detonation by +25%!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "177/178 Spirit (+1 free w/ The Soul Meridian 10% Res Eff): Archmage (100 base) + Herald of Blood (30) + Wind Dancer (30 + 10 Clarity I) + Ghost Dance (30) + Blood Boil (0).",
+        "warning": "Starter drops Clarity I for 168/173 Spirit."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Gas Arrow 6L: Deep Cuts II + Bleed III + Concentrated Area + Supercritical (Uber Burst swap: Concoct II -> ~27.2M!) + Swift Affliction II. Lightning Arrow 6L: Elemental Armament II + Deep Cuts II + Bleed III + Fork + Efficiency II.",
+        "warning": "Efficiency II on Lightning Arrow cuts real in-game Archmage + MotC cost by 40% LESS!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Step inside 4m Blood Boil -> Drop Mana Tempest -> Fire 1x Gas Arrow -> Detonate with 0%Q Detonating Arrow (14.13M Inf / ~27.2M Concoct II Burst!). Real per-shot cost (~220M + ~300L) is effortlessly covered every 1.5-2s by 276/s Regen + 384/s Lightning Mana Leech + 0.60/s Abundant Life Flask!",
+        "warning": "Skip Snipe! Snipe has the Channel tag (Archmage = 0% legally), so Zero-Freeze Gas Arrow beats it effortlessly."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Runeforged Zealot Bow (~18-22d; Starter ~7d): 172% Phys, Flat Phys + Flat Fire, +4 Proj, 64% Crit (16.4% base!), 24% AS | LEGAL SOCKETS: 1x Soul Core of Opiloti (limit=1!) + 1x Farrul's Rune of the Hunt (+50% Atk Dmg vs Rare/Unique, 0.03d!)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 40,
+          "maxLevel": 100,
+          "note": "The Thaumic Draw Volant Quiver (2-5ex!): +250 Mana, 16% AS, 10% Lightning Mana Leech, Grants Lv 20 Archmage & Mana Tempest for Attacks!"
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Atziri's Splendour (50% Mana->Life, +1 Corrupted Gems, 178% EV/ES, +20% All Res, ~3-4d) + 1x Soul Core of Zalatl (respects limit=1!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "Mind of the Council Death Mask (9% Mana as Max Light, ~0.3d) + 1x Perfect Mind Rune (+50 flat Mana — respects Zalatl limit=1!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (20% Neural, Anoint Burnout +1 Fire!, ~16d Endgame / 4d Starter): +1 All Skills Corrupt, +3 Proj, +48 Spirit, +182 Mana, 8% Max Mana, Crit/Crit Dmg."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Kolr's Hunt Secured Wraps (+2 Proj Skills, 105% EV/ES, Flat Phys+Light, Crit, 15% AS, ~11d; Starter rare ~1.5d) + Wolf Idol (+15% Bleed Mag)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Daggerfoot Shoes (35% MS, 115% EV/ES, +115 Life, Fire/Light/Chaos Res, ~3d) + Farrul's Rune of the Chase (+5% MS)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Fine Belt (2 Charms, ~3d): +172 Life, +118 Mana, 0.60 Flask Charges/s (fuels Concoct II!), Fire/Cold Res, +33 Str."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "3x Mnemonic Rings (6% Max Mana imp, 20% Neural, ~14d total; Starter alt: 3x 40% Neural Breach Rings!): +176 Mana, +130 Life, Flat Atk Dmg, Resists, +33 Str (R1) / +33 Dex (R2 & R3)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Ring 2 & Ring 3 (Unfurled Finger): Mnemonic Rings w/ +176 Mana, +130 Life, Flat Light/Fire, Resists, +33 Dex each."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Prism of Belief (+3 Gas Arrow)",
+        "slot": "Jewel Socket #1 (31683, ~22d)",
+        "note": "Pushes Gas Arrow from Lv 33 -> Lv 36 (+39% MORE DPS!). Omit on ~25-30d Starter."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Sun Clan Relic (+15% Mana Recovery from Flasks — fuels 3,636 Mana Archmage!)",
+    "a2_asc1": "Trial 1 (2/8): Wildwood Persistence (Elemental damage scales pre-mitigation Phys Bleed!)",
+    "a3_venom": "25% increased Mana Regeneration Rate (276/s base Mana Regen!)",
+    "a3_asc2": "Trial 2 (4/8): Unfurled Finger -> path via -20% Ele Res (17058) for 3rd Ring Slot!",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge)",
+    "a4_prison": "Goddess of Justice (+30% Mana Recovery from Flasks — sustains Concoct II burst!)",
+    "a4_tattoos": "Elemental Resistance Tattoos (+5% F/C/L) to offset Unfurled Finger -20% Ele Res",
+    "a6_asc3": "Trial 3 (6/8): Mystic Attunement (+25% Ring & Amulet Effect -> 3x Mnemonic/Breach Rings!)",
+    "a6_asc4": "Trial 4 (8/8): Corrupted Lifeforce (Blood Boil + +15% MORE DoT!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"projectile skills|maximum mana|critical hit|adds .* lightning|adds .* physical|spirit|flask charges|movement speed\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: Wildwood Persistence turns Ele hits into pre-mitigation Physical Bleed — ignores 50-75% Monster Ele Res completely!",
+      "no_mana_regen": "SAFE: 13.8% Lightning Mana Leech (384/s) + Siphon 2% Mana on Kill + 268% Flask Mana Recovery!",
+      "reduced_flask_charges": "SWAP CONCOCT II -> SUPERCRITICAL: Still 14.13M Infinite Bleed with zero flask dependency!"
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 4900,
+      "minMoveSpeed": 40
+    }
+  }
+}

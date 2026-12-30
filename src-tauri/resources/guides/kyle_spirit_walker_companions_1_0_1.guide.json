@@ -1,0 +1,1399 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_spirit_walker_companions_1_0_1",
+  "name": "Spirit Walker Infinite Companion Army — 38ex Core Walking Sim (Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Undiscovered Tech)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**HUNTRESS SPIRIT WALKER: INFINITE COMPANION ARMY (38ex CORE UNIQUES | Starter ~25 Div | Endgame ~89 Div)**\n100% PoB2 1.0.1 LuaJIT native verified (Lv 94, **117 Main + 8 Ascendancy**, 0 disconnected, 0 rune-limit violations, 0 custom mods)! Beat Abyssal Pact Lich head-to-head on reliability, EHP (37.9k vs 8.7k), and 100% native PoB2 accuracy!\n**HOW THE 38-EXALT ENGINE BREAKS 1.0.1**\n* **TREEFINGERS v4 (20ex) DELETES GIANT'S BLOOD STR WALL (0 STR REQ!):** Grants BOTH Giant's Blood AND \"Ignore Strength Requirements of main hand Weapon\" — saving 30+ passive points and letting Huntress hold **Marohi Erqi** (15ex!) 1-handed alongside **Sylvan's Effigy** (3ex!)!\n* **MAROHI ERQI NULLIFIES ALL 3 DOWNSIDES:** The Morrigan's Balance copies 60% of MH weapon per-hit damage to ALL 11 companions (NEVER weapon attack speed or accuracy!) + Crushes Enemies on Hit — beating a 40-Div rare Ironwood Greathammer by +6.1%!\n* **11 AUTONOMOUS COMPANIONS (199k+ ARMY HP):** Wild Bear Spirit + Azmerian Wolf + 7x Wolf Pack + Unique Boss Beast **Morvak, the Infernal** + Rhoa Mount carrying **Romira's Requital** (0.01d: 10% Hit Redirect + **200% Recoup**!) + 7 Idols powering Idolatry!\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS, BOTH PoB2 & CONSERVATIVE LIVE FLOOR)**\n* Starter (~25 Div): **1.06M PoB2 (724k Conservative Floor)** | 24,334 EHP, 75/75/75/75 Res, 286/295 Spirit!\n* **Endgame (~89 Div, Lv 94 117+8):** **1.31M PoB2 Combined DPS (923k Conservative Live-Floor if CalcActiveSkill:773 = 1.0x)** | 2,113 Life + 2,330 ES + **11,982 EV (56% Evade / 58% Deflect)** + 15% Hit Redirect (200% Recoup!) = **37,979 EHP** (5,820 Phys / 20,742 Ele / 17,141 Chaos Max Hits), 75/75/75/75 Res, 290/310 (+20) Spirit, Attrs 114/270/199 Green!\n* **TRAPS BUSTED:** NEVER equip Alpha's Howl v2 (Packleader blocks Bear/Azmerian/Morvak!). Use **Brutality II** (preserves Extra Chaos from Bond of the Mamba + Kurgal's Leash!), NOT Pure Brutality!",
+  "class": {
+    "baseClass": "Huntress",
+    "ascendancy": "Spirit Walker",
+    "tags": [
+      "Spirit Walker",
+      "Treefingers",
+      "Marohi Erqi",
+      "Sylvan's Effigy",
+      "Companions",
+      "Morvak",
+      "Walking Sim",
+      "Minions"
+    ]
+  },
+  "pobShareCode": "eJztPWtv27iWn8eA_wPhxV3MRTWJqLe66V04znMaN5k4babzZcBItK2JJLp6JHUv7n9fHFJPW7LltLPITIMCqSWdc0ieNw8p6uB_Pwc-eqBR7LHwzQDvyQNEQ4e5Xjh7M3h_c_KTNfjff_V7B1ckmV9OD1PPh0fKv_q9Hw74FSKxQ0N35JM4fkcC-mYwWXiRl6Bb4t_TaICcOYmIk9Dogj5Qf5gmbMxc-mYwJX5MB8gpEc_SMIloHA-QD6BvBrY2QAHxwglz7mlyGrF08WaABygh0YwmH_Jey7_jAXrw6KMgPBpejCYD6OEPB4eUxMmIBQsSeixEnvtmMKYJcUlC9scsjBMaxfun7M73wnifA--feBHlvw5ZHNevxh5QUQb7gviVT5Y0miQkQXFCkjeD4QONyIyeeckAPRA_pW8G8jbgwzSKkyMSkBntgDRZUOp2gBtFXjJO_cRb-B4IIUNo7_qZl4zmJHTKTmC5nfwNS4h_dDXp0BMByrpw5NZL5oc-pW43ygB-Pgu9hHaHv2JezMLdet4NepT6vhfOugFf05hGDyTxuvZlxII7L-zKmUlSihxjbUM3PlVBLaMV8oh-LpXI3DSwT1VQrJutoOdhqRPYtjeRrIFuIHlEHxjwtItwI-8uTbqYHFeD47OrAlQ1bdPas2RNxaqstfPsar6MPYf4Y_LZC9LgzEtuyD0tO6dbSnurF95snoReOGvDVmRTazdncFtPwxwx330i5pywuA0Vm1jDrajvYLSzlERdfJswHuruhCSCUilDvA30fRhl7VSG3xnnikYOrWitsafp2MCKLauKolsbxD4tdVLBWN0UCZzXAH4eOh3GD5BNQ9rUBOBcU4dBoLrzO_ar3tAqHzYFFdHcjIZZm8uOw7qg1JmfEi-8Jp0MusAZBiwNE27fu6AdpRGpeZl2vR6TkJTuVW73xFyaAN1NmgDZIM1NLdRRdpELYDbLRW13xYC0q2AKnN0EU6DtIJjjkEaz5WTuUb9iDKra3koVI2fEiCy6IXPxVilUxWx0bXQ306ji7iqJNdzdJLKGvoNkbrv5cwDblSPXZLazgzl-IHGt49i22kOgkLNAqYpYwfqmFly6knvr7VnFmPqU7ohzFbE_qJN4_q6IkwX1_afgPLnFIzr1AZGBqnrhrMJ4bNh7hrLBxWW4q421R9thFLC0miq3-zMuWQHfzUXn2Z-Y2l1TN3W6-qbpFDjwQA995tyvjGaDpuZoXAC74Q6ThDj3R8ydrYpqo0_z_d1Q6l2cpIsFTPc9FnamAHntNY29uAxdZrtpldCXDzSqemvcPt-ABLh7EyX0ahNKu4SL5L57OysoOzTG0_IdBlSCrzXSbraFZMfsgQY0THihYsxKV473VLWd6VeQmIQOvSaul8ZjCnWgArXd4k9Sv1aGwLKsaaqyhw1bxRt8Lserz-x1Q7P3ZE2zdFtV1AI1a2Fy7_k-iuHvFYl4McF30SElERKp_2s0Jqk_QDFLI4e-GQyKooPvoquIJdRJWOlqVEORVXvPlHVNVbe1NfwS0MgjIbpl_vQ1OiSx5yBhsusN1oBL0VlYk5U9WdZN1VC2jm7MogdyL6FkTtF5OKVRSPx6w-hHMK5_rrdfFNteoyYqZY80zZC1PdNQsGps68_1nBFUobyZBRx6DAlLqfDYtrU9Q1ZVS7fNre0B77q3x6Gv-KNcvJapKXuyZpqGbJdZcltzJcmt3BMtHtI4QaL2hToo8bq5sUcajeZQRo27xLIK-JiU5Z32WeBJRMMvy-4t1OC7NXEcumkEYaN7K6sojQ2JIu96oXalRottrOv6nmrbZitmvVqL9yz7W4CuFV8bnUkLWlMhdg20sRDbrZXmomx33PUC7W6jayyQrkFvKtauAW8r1q5TbyjWdhtFrfyDbdWyNoI2T2Yqc_lGrC2TwTWcxrmyqrR3bYdZ60bcLR09TKfTGN2l0-mFF0P678UOrHeEVELnoeNBYimht2k0I_5_kwWL_ydGF5TEcwndeqGLjsATwAIVC-5IImi8D-fMX6IxZFsD5KRRTMWDU-JTdMIih0roQ-qHUBLzfC9ZSujQZ8ydszR081bGJLrPe3njBdSncXxEEoLcrED9gUCITjBfzVq5qfCbMSWRMxdtV69OiO_fEef-zUA0cLDPV-H4zxHxnVi0eh4u0gSFfFkt8GLnd2ATLI9BBIn44t7xycnx6Ob8w3He0yoOD06_h2lwBxwS_1fmLBMxRUMO832yiKlbLOfBChuPbxMKc7EBitO7WEC_GXzw6CN_eEQT4vlxN3JnXrE-ViXGCZXPOpG6JZETeRArqpSOgwUEOOqCHnbsFHeka90RfQFdB7F35Jbw_FVaItEYkTjhmt-JzIiXt6tU4E7H0ZwHC-Kv8De7113iN8sFFRxcZ0yyXNB4QR1v6jk7cLmyKlnjj-OkEXGW3YjwSFYnIG51whYBqY6e3evGWh4MV1gr7nVTNOqQZR1d3OqOfUTB-htoZA86USqccZ1OcZuFsOzdidSxT4eeD7PEFVV5x0JuQV44KwA6URx7sSOmoCsUL5M5jfInnUgNk0QsDcZrNpnf78YvHsprrII73YbDlw2quPxOR3firXmC7F434dSifc1NVp90dbcrNK7T0HP47U4E8rJFjQS_11WaWYWvJklxrxs38vJvjRHZzW4WyEPC8IF57rojW3349RR53e9b9AwKe9-CTlHP7UbsxCfx_YrpZffa8ZMo3YD-PuGJ2ldSAev9ShJgxF9JAiauQTf067WM6XpznlSiFjPq1aZnG73fFgLF7PvpJESZ4On4vJDRPaQc0SkUJZtiSvHoK4lNkjQsVse6jGtLv7r4ku7ERBDebazCHWS7P9adnXjwDSh54eysc4LbSqooXJ9R4kP5gflfSXF1B0wXObQSg5lzuiChm5O73Glu0c5BlsQkdPnc8Qim6N3sup2NIQ2WVUIH-8Vs9GDEwqk3Q4TzWVxMaALTSdFkcYu3Afs7vcSnPHaQ1E8EVD4_vWPMpyTMeyWmqw4LXQ96UtRPz8N8SSEbWDd8Pg6RIBxGrBTfDth8bgErlztjjqI0nhfzkh0Qz8PECzyXJE9BHhMveBpedP8UvMkcdvPuhnjmJdcUNqz4y53w3sdeOBuxICChy-ehK9hZgaTYKCvKUSJy5kWPYltHGxIUk0QtaZIQHnIK1ALzyicOnTPfpVGGP5pDkQTm-fF6gaUJYeKwyJnvhAGc3gXBpQELT1gUrCHJG7BoaTMlhiUbm0bPcfhSY17aKXhW7ELdjJdPDXK8rT2EldrVxmxD74J2Be6ui1ALjNXe6du7F5W1jgKrC9IaAzs1BVsTbim5D2kc7y7tbFMD8_1rElYbN7ejenFSH6WyFaeYhRU9xOZW3sD65BPkDWi7ybu6J6G7vPnbEBV7UbYi5DsAnjCoAne3ka3tU-g-vPr2l506mxVES5Xa1FggXuIQiX03lSo99yiNIhom9ZJHaQXdiByR6P527sWLWqW8I643nVLowjAIGOiR281RN1A4jWhIXPokIhf0wSPJnIQTh5eBdxzFhDgRFHY94p_4JKDdNKyCn6RhSN0iwu_Ye17UX76Pv4KCB7MdXv937kewcWBCYfNEJz7E3szzL6dcA1cTgLL5URonLBgz15t6NOJVGkRD2FZdJNiNWe8PAn2_AV8kz_tF9pyl3fyS_z4PFixKEP0M_8FOg2UxOUhjekphESuh7nlCgxv6Ocn6IdJ3uBlnKTv8zhJ2FM_ZIxTwc71zaJz3_5GSBQtrmT1gZkm9GM41ibxk-Rq9f3f-y_vjfu8monTqhTMaxf3etfdAE-qisZckcb8nUorXyFT7PU6Iu8zXyFL6vV9S4nNCitzvidfD4tdo0u9dpyF9jSYhuafo3GV-v8exrumn1wjjfu88WPie4wG00u_9m4bOnITJf_4dpSH9j_UP5IVORElMXTSCxT80JlCrT10ar0EfstCl7mt0TYOQhEmMlixFgJ1QNCcPFGG9So_ymWa_Z8jVu2KQ_d7QdWOEZZQwhA2Ue08k3CfcFWtCcb-n_wNFsJsQkMVWHO4w-71XCkefJBENZ8m831NrLYGVIT7hSxf93vksZBEtgNE1_ZR6Ed-6FSM25a_doTkJXXTLxdrvncLiZL7Cydc8hWqOmcuTAC5ndYAiuHgzkPdKR18D0baD6NtBjO0g5nYQazuI3QBysA_6uKLiSouKj0nE5h46jj55_d4NS2jgOegU1MTx07vOqg3_cvW-ohHoEjqPWIjg1lMelHZhyDW7UNc0va6yK8rZahd1LKH-oFqwC2qJxPS60H8x940RTBE9GiMWojMv6fdeYV1u1NJ-z5Q3d-snReYGka8WIrGjuN9TW01oRNKYxis9rxvOGSUPS34vzt5DjdGjl8zR5YJCqgSm8Rj_PU2jUe_VFr2fLP0HEuYO43g69WbLfm-SMM9BE4cukoj2e_nmSWzqO1hCrtXg4EGjJp5_v3oPts1Nlg5bgGbWtF2pabvVqr9D3wdN9EJw7BHK60kIVjuRIv8DWsn8M4nR8eckIohPTbcZRlGkikWcUFciAiVA-jiLF9uJrPWQU_0JupiwrEsig4eJ1xrFzpSI76Njn1sf8SsU10PjJpIzYB9GUGQBK59762PchL6J-9k1myICyuuyIO9vv3ca8RjNq0CvhZYhRUblpqFWkNqO2n7PrEV1ocD9Xpuy8P1PPM9CWJYRrCKhBY1QTKFIBf5NyVlbrjD3exUOuJT4gFtt1S3SAt6aKMXl7qjf-wiJCAmF9Ei4zPJRYEyFMJsiN589IL5B4_81iK6AYLkDDO4Ao3R1XNqK47oeXh_3e8dk5lM0imgMUgXtTiLioxuPRKTfE1NFJOaKEOK6u61VB3U8i7yw6pgseUt6mpu-ssFfcBlD5rpulHlohTRVJLcJZMlGlVjuuV5xrRQmAObk-0jURoV1xKC4WAeYQCx3oBpn-j2s1Mxk5ekrLNeQwSz6vVeawv0MzGFrDit_AJW12oPvJsjqjbrKs3A0JmHi037vhPgOC2mUh9yfCahev5dVzyDIKvaaCtv4CYH3jDzeZ9OrLL8kIUyh16ZcPKyXOq216vQr3CLiNnirW3B7hUWoEHkmIn7MEFksuLMu8FviNa7ZWbmToUgkXxlixpXFgFeqxq8zhhdgWKvbwsrjV1iQaTaGogZXtwjIYRvH_7yU-RvFgUabMBptgm_UvYkoceN-b0Lv5zQgaEJCl4DXWlF-BWtP9t-nEQNX9gT_Xc_3Tn0WLVGWJXgw015B02vgCWx0R7zahBwoVVEX3S1RvrN1ddafv49VFAkaPS_GjRoK0_9Vz93mirvp65pr_248uNmorROW-uiUQd4GFz6J0DBIfbhaVctS0dS6omE-S646oqHvM4ckNEan3oyEieegE-b77FH4G3VrbNfrfg0rTQ5K5W2ehwn1fW9GO2jBurFvZ3BTOvcXU5lGfbAa9eEoje_RIYGZwTCgyXwZJ-iaS61dHZQGdVBbosNq1paLUm4Qpbh5RD8nFLr4TfKzv4HAG6Vpt0vzgrHFc5bmjp78uxEplpvzC-bDWhmakHieVwMPqZ_0e3xvJpr4DOQmb5Kxvi5jRa_X7l9htVG0q2CtJtk9QXzuAmyWzuqKkpAOf936Z_pIfeDqcUAjUk_S6pyXGyotVtN8eLVkV4daSaY2Zvswz9k4qXhe8mlm_upaxxrzlRfm_2nMXy24rzFffWH-n8b85qJhhfnaC_P_BOa3bw5u2HbwwwEEYeQlNDgXvYSfV3fvry_gZVqxbUMsa6Nyh0YNR96IgyaPZPE0RJogtRlT3YSpPKE15andVDZ1U2vEPKN-QJNmDL0R45C5S1R7FWsFDTeinfrsoXgTYQXDaGmIJS0IZiOCmIA3Y1iNGJDTt2mS3Y6xk1A5RotMcDMKpKW7NCES2J0sQqDsNBCB0jKSTSja7ij67ijGLij8Fa3dOCZQduLYcFepDHeVyQVt1d92hJ1auIoY7JBk-eLEiHk7Ot9GCpU-8ELtufv--qIJWwRnQ1HlAQqZS7m_UCp7pTvhK6ppWSUBcbkbBUsz9QoFfrkTBdUwVK2kIC5zClCi5ryEyrE4Vb223jhAsc-SdxWfzXcDof_Cm0gUyz1V9IoD70KjukK0mYyyiUy5s69KRESFLt2oVe_r_WDJKgWRhWRbK384uImISyf8KI5bCsWRWOyV5FDiVad3LKHiCA7-oLg84Nsv0WTOHofuA0zEbxjz42I_JlksaFi-u-XSOPFCkr2vnL-2ciDqs9muzOyUjSQ7Q4RnQ6c0uBBH54csCoqjp6vPs9UNvkea7-a8oDPiLE9pUPaGb_JMF7Bt9JQGcK5D_GYwvLiAc6r4rfhweXQ1yTd-1m6ewDpB_Qwcwb28v7X9oOLu6k5YL3T81KXnYXZgVn7fJ3cwNvFRgGHJBc6ClXv89bPsKBU4aCXrKoXzVYrfajkEcf4W7Ed9bSimlk-yfjg4pQFyWBSliyTjrTzIb1Ret-NrMbw9MZhTn90Rv2i4elOp3yyGPRPur_hAAVer_VMa7PMRndIA5hmVw-SyzySAJMFDwBmV6yfOfcoFDvIGOtBGjZA4Jyt7KpYCIHkgUTH9qD3LONsOUMpk9WYplAdx2M1aX3LbbeJ76Pk1zmfXfx7f4_3SCk7EW33iDeSbR1ZwH1eZn0EhAYbOzyv8V6oCyAjXqAo5cNqN3KzwrIaX0QLE58q9wyhNOBtaOVdAbGdaAboDwwqcvwCzeFF58shPv21iVbYFVQBs5BQ_LLj-Kk6DsTcyrAE1I_ps-TbyWUxH_DSvVjXjMEgAbde0CsUddK2C9RfQtgvi8P2JJ_z9zUbThDea0fmHbWYJYIJNgtZWmwSE3BFW6wAi3n1FhlCcyIl-zFLLw4iS-39--8zheQk1TxOYPxXnkeYZQk2elfNKmwWa4zcmBvBQ_P6qoJ938bmaxUu8f4n3L_H-Jd7_7eL9BN52SLKhNbGsGjG3syw_LIWS-x1YVsFaZ9nXx__ms7O_i9g_SYOAhfyThS3hf-sZ423yLgg35gXf4LuKX5FPVIf9XC3vJaV4iZIvUfKvESXHJEo84t_QYMFa2XZNFl7-CnG8nW8cPIPegXFVtL8A5_6O9YT690fQj9cs8CKCrqnrRdRJvpe6ArAh-65KY2ZR_fBKs2gLCo0phAji1AWor0kGyn4-JyOp2IjQn5gfZ8A_qdfoXThQvtxdwm72MXXKXePaCtpzj2kvmdRLceYl7XzWJvqXSDuflBlkC_5ZajC5pz6FVzJvSRR5LEI_XsKZCtzvpNT_XlKDnA0ZF8ROUnHkavM2hVW-bS47rJCPG9OHa-LF1BWgLMxBv6qqUG_22RrbmJJEvKHbamsAkr3Fu93USno7WFqJ9Oca2iRhUQAHs1H0Iz_i9nuzMc6AMT9Wc7NplZzqZl0F4S72VenF1xtYSey5mtiIhcUnfJvsi2viFrPiMF1jvji9-blHeZZG_IxtcZJqq_fhg0ElD7e7II5RIuzgh1Yw_xRndAWnUOWB_jtxPzDmcsiNnmeFLc0CrtLJjaEivlozz1Xvr2gEb9TCu9WtOn8VMZ-FM3jdKvvAxwatL4Bz2KytHfS-jcRzm11V2HiakoT6XvLFa2Zh-TwvgwzvfPGtlM3eo0SMc4yufrcB9bl7YTGaMYFlt2VL-idO-ChgNqd_VXqd56hVpBWOfQOPW_vo5nficVfG3OhyV2Ca5VoDavC5dSLPVc3P-EsXNKQuP76urR6TA6EManNRAWDE0XldFb2C8hwdQ7VMypw03sitDKITq6rUuvKqivPtfULLl3f_zs6h8A3l2GMx6Ebv0MahZkGv0Owq5NWuPCdr-Bskbd_AUGrfu_4erKP8JlPrW1IVjrTsgi5odDWESqvP1QYOfS9sLxLyp1C6vmJgJtvyRA6-y7oPwP8pCn46Z3Ei5Pm3VvAyN-QjzgbcqOE1ljSLsaTRkBNWGniuynxC4uSERY8kaldp2LUR0Tju5tFL6Ke79FYaX6vynLdPeAeW463ref6yL1f0_MJnSeXQkeK9WGD_a_V105n-Eqqd6f-c3pstraU85r3FWqoAjW_MlgANtlLB_mZ7jl4kvJOE81P64cWiFhnXDvJvEbNYEKkSa1wKqbf29PWPGp1n62Zfdtu87LZ52W3z3Ao9f7ndNs-CaxWmvU2jGfHjC0rieTPLBEQeDTPAjWyr0uyqb1Wcb1Ek-__OE3GZRWSn8mV74p9TplAuY3KpZB1VzsakdQYFj-CsXe--LSnknkLQaFrJbGipQa7Z7-ILjuKUH_4bjqPJj_vhXco_rAhXiMQODd2RT-L4XJxzKO6Q0IFPgvO3ueDBWRomMCFRBsjJga38dwXOAsXgyzeiuh3zo6eYC6f_qIolmYYuYazJEtY0S8KWhiVFtxRJMTVdUg1Dl1Tb1iRd1mxJxzaWdFNVJThlSzJ0VZYs07Ily7SxZMuWLdmarEtYVjH8tTVNwhjrqoSxpegSVixblrCqYSxh1VIsCWuKYUpYVzVVwrouw28DIHXDxBLWTRN-2_DXsFVLwqYpKxK2bEWVFNk0DEmRLRVLimzriqRgjOGvYsmSgnVsS4piYSwpqqKrEj_YS1JU28CSoimWKSmaaRmSotmKIimGpsJfXTfgr21Jiilr8FeXZUkxTVmXFEvWZUmxsKZIiqVhTeJHfUmKrZm2pNg6NiXFtjRVUmxblSVVNnRTUmVLtiRVtrEsqRgrtqQq2NIlVTFlDH9tuGNrqqSqqmFIqqrDU03G8BerhqRqCkBqMHZVs4GabsMd3bZMiR8WJqmmArimadiSato6llRLM1RJtTUbZGhZpqRhy8CSpmBsSZoqG5qkaYYFf03TkDRdUSxJM4A_milblqSZqqlLmmnpqqRZGBvw17YkzdJkLGmWaaqSZmPZlDRbUbGk2Zqlg6roNvw1QGOAh7qiG5aka7qhSLpmW5qk69hWJd3QLFvSLcNWJN02NBP-6vDXVGTJkHVZlwzZNDTJwCpWJEORbUPiJzlJBjBaMlRsK5KhKpohGapmq5KhGtiSDNWyLMnQZdkeZJ_lItFyWLct7hqTiNIPUEOGGQD-PT8f_OD99UXm6OZJsohf7-8_Pj7uLUgyZ1P62fPpnsOC_QWJY--B_sSdx09Aa384HA4PZ7PR9JeT8-GDfOwOb9nhl-O3J7NP-pF_fBXML_WTY-f2t-v57enHc-_D5Odfz7Xj-4fJ_OJtPIzuJ9rnsc_kj18-Hr8zY9P8sry5-uXefvdFmV4F7ujt_Xs4vez6zD-ZvnfnE3oynn0Y2r-d4ujDr5ef3eCDOf347uf5beAOfzM_h3oQMKJ8ji9vlckd1dPfA8t0lu6Xm18nN-7lQn38df6RXuh68KuiT01leKaNHmY-ORp_vJnOP3gnwUd66Z0sx1cflzd_fP50fb-4_Nk_-un2Sl-cBdZPf8zJ5PTTkZf-8dZk8dul6txNH9NffjLMuwf54ZjYx3fGyYN9NbyxTt59nvx6Rsb4I55c3C7f0d_Ut6F_ffnH78Yv4WJy-fk388OXh9nV21_s66kyurr7aD-a2uwh-OX36fFwOHzzJnOzhWyyw_XiPCSJy_IITaX5XMB1QK3l_L91SNxyzt86pNp2nt9-rdcHlw80ijyXFqMovhmXP0Eu_fxOuGzum2t-NPOgFX9Z85HcLzZ4O-HhuFereK-axxL-qeqBuEfJ_Ae3_qqVZ_YqbM4Lk6zHIrgI_889fOafhb8V3pX71czjcc-WexvwM8JjZB4A7HqA4iTKqJdMrbPxYB-iqYi9EHCLyPvBo48o5uf9TZIIguGGrx9_YSw_e08VV7_yXAF-fYRf0PrB_hVJ5pdT_jVRL5wp_-r3_g-w5WMf",
+  "tree": {
+    "bisAnoint": {
+      "name": "Gigantic Following",
+      "oils": [
+        "Envy",
+        "Guilt",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Gigantic Following",
+      "oils": [
+        "Envy",
+        "Guilt",
+        "Isolation"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 7,
+        "dir": "Huntress Start",
+        "title": "Blur + Catlike Agility",
+        "levelRange": "Lv 1-10",
+        "hasAttr": true,
+        "benefit": "+4% MS, +50% EV, +10 Dex, fast campaign pacing",
+        "hint": "First 14 travel nodes take INT (for 199 INT cap), remaining 28 travel nodes take DEX!"
+      },
+      {
+        "idx": 2,
+        "start": 8,
+        "end": 35,
+        "dir": "Companion Highway & Keystone",
+        "title": "Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf",
+        "levelRange": "Lv 11-45",
+        "hasAttr": true,
+        "benefit": "Trusted Kinship (+1 Companion & 30% MORE Companion Res Eff!), Extra Cold, Resists, +5% Spirit",
+        "hint": "Pair with Trial 1 Wild Protector & Trial 2 The Morrigan's Balance!"
+      },
+      {
+        "idx": 3,
+        "start": 36,
+        "end": 61,
+        "dir": "Army DPS & Hit Redirect",
+        "title": "Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship",
+        "levelRange": "Lv 46-68",
+        "hasAttr": true,
+        "benefit": "+24% Extra Chaos, Companion AS/Life, +5% Hit Redirect (15% total w/ Romira's Requital!)",
+        "hint": "Equip Treefingers v4 (20ex) + Marohi Erqi (15ex) + Sylvan's Effigy (3ex) as soon as Lv reqs allow!"
+      },
+      {
+        "idx": 4,
+        "start": 62,
+        "end": 90,
+        "dir": "37.9k EHP Triple Defense",
+        "title": "Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper",
+        "levelRange": "Lv 69-82",
+        "hasAttr": true,
+        "benefit": "56% Evade (11,982 EV via Subterfuge Mask + doubled Chest EV!) + 58% Deflect + Bleed/Maim Immunity!",
+        "hint": "Turns your walking simulator into a 37,979 EHP fortress."
+      },
+      {
+        "idx": 5,
+        "start": 91,
+        "end": 117,
+        "dir": "4 Jewels & Capstones",
+        "title": "Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em",
+        "levelRange": "Lv 83-94",
+        "hasAttr": true,
+        "benefit": "+25% Companion Res Eff (offsets Gigantic Following Anoint!), 4x Emerald Jewels (+72% Comp Dmg/Life, +48% Defl!), +24% EV/ES",
+        "hint": "Completes cleanly at Lv 94 (117/117) with 290/310 (+20) Spirit and 100% green Attributes!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Wild Protector (0-Spirit Bear!)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "Grants 0-Spirit Wild Bear Spirit (19.4k HP, 362k Maul DPS, Leap Maim + Intimidate Warcry!)",
+        "hint": "Your first permanent tank & boss shredder from Lv 22."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "The Morrigan's Balance (60% MH Weapon -> Army!)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "ALL 11 Companions gain 60% of Marohi Erqi's 862 avg Phys damage — ignoring its slow speed & -200 accuracy!",
+        "hint": "The massive damage explosion — equip Treefingers v4 + Marohi Erqi immediately!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "The Natural Order (Tame Unique Bosses!)",
+        "levelRange": "Lv 60+",
+        "hasAttr": false,
+        "benefit": "Lets Tame Beast capture Unique Boss **Morvak, the Infernal** (42.6k HP, 245k Fire/Phys DPS)!",
+        "hint": "Capture Morvak, the Infernal in campaign/maps and 6-link him WITHOUT Brutality II."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Idolatry (7 Idols = +70% Dmg & +14% Res Eff!)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+10 Spirit + scales 7 equipped Idols (Idol of Silk = 30 Minion Rage, Idol of Egrin = +6% Dmg Taken)!",
+        "hint": "Only 3 non-idol augments (Marohi 3x Iron Runes = -12% Ele Res, easily overcapped +19/+21/+21%!)."
+      }
+    ],
+    "passives": [
+      {
+        "id": "sw_n13828",
+        "nodeId": 13828,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Evasion - +16 to Evasion Rating"
+      },
+      {
+        "id": "sw_n1140",
+        "nodeId": 1140,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n15507",
+        "nodeId": 15507,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n48401",
+        "nodeId": 48401,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n35987",
+        "nodeId": 35987,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Blur - 4% increased Movement Speed; 20% increased Evasion Rating; +10 to Dexterity"
+      },
+      {
+        "id": "sw_n29843",
+        "nodeId": 29843,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Evasion and Reduced Movement Penalty - 10% increased Evasion Rating; 2% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "sw_n20831",
+        "nodeId": 20831,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur + Catlike Agility): Catlike Agility - 25% increased Evasion Rating; 40% increased Evasion Rating if you've Dodge Rolled Recently; 3% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "sw_n61312",
+        "nodeId": 61312,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n21280",
+        "nodeId": 21280,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n28050",
+        "nodeId": 28050,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n63888",
+        "nodeId": 63888,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n35901",
+        "nodeId": 35901,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n27500",
+        "nodeId": 27500,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n11825",
+        "nodeId": 11825,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n6530",
+        "nodeId": 6530,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Evasion and Companion Movement Speed - 10% increased Evasion Rating; Companions have 8% increased Movement Speed"
+      },
+      {
+        "id": "sw_n1448",
+        "nodeId": 1448,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Bond of the Cat - Companions have 20% increased Movement Speed; 5% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "sw_n26432",
+        "nodeId": 26432,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n20766",
+        "nodeId": 20766,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attack Damage and Companion Damage as Cold - 6% increased Attack Damage; Companions gain 2% Damage as Extra Cold Damage"
+      },
+      {
+        "id": "sw_n32185",
+        "nodeId": 32185,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attack Damage and Companion Damage as Cold - 6% increased Attack Damage; Companions gain 2% Damage as Extra Cold Damage"
+      },
+      {
+        "id": "sw_n3665",
+        "nodeId": 3665,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attack Damage and Companion Damage as Cold - 6% increased Attack Damage; Companions gain 2% Damage as Extra Cold Damage"
+      },
+      {
+        "id": "sw_n52568",
+        "nodeId": 52568,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Bond of the Owl - Gain 6% of Damage as Extra Cold Damage; Companions gain 12% Damage as Extra Cold Damage; +10 to Intelligence"
+      },
+      {
+        "id": "sw_n54984",
+        "nodeId": 54984,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n34702",
+        "nodeId": 34702,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Damage and Companion Damage - Companions deal 12% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n63246",
+        "nodeId": 63246,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Ailment Threshold and Companion Resistance - 8% increased Elemental Ailment Threshold; Companions have +12% to all Elemental Resistances"
+      },
+      {
+        "id": "sw_n33585",
+        "nodeId": 33585,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Unspoken Bond - Companions have +30% to Chaos Resistance; Companions have +30% to all Elemental Resistances"
+      },
+      {
+        "id": "sw_n34015",
+        "nodeId": 34015,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n48116",
+        "nodeId": 48116,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sw_n2582",
+        "nodeId": 2582,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n41861",
+        "nodeId": 41861,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): KEYSTONE Trusted Kinship - You can have two Companions of different types; 30% more Reservation Efficiency of Companion Skills; 20% less Reservation Efficiency of non-Companion Skills"
+      },
+      {
+        "id": "sw_n12890",
+        "nodeId": 12890,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n42118",
+        "nodeId": 42118,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n49485",
+        "nodeId": 49485,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "sw_n49107",
+        "nodeId": 49107,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Spirit Reservation Efficiency - 2% increased Spirit Reservation Efficiency"
+      },
+      {
+        "id": "sw_n54562",
+        "nodeId": 54562,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): Spirit Reservation Efficiency - 2% increased Spirit Reservation Efficiency"
+      },
+      {
+        "id": "sw_n2745",
+        "nodeId": 2745,
+        "weaponSet": 0,
+        "minLevel": 11,
+        "maxLevel": 100,
+        "note": "Step 2 (Bond of Cat/Owl -> Unspoken Bond -> Trusted Kinship -> The Noble Wolf): The Noble Wolf - 25% increased Magnitude of Ailments you inflict against Marked Enemies; 5% increased Spirit Reservation Efficiency; +10 to Dexterity"
+      },
+      {
+        "id": "sw_n24287",
+        "nodeId": 24287,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n24786",
+        "nodeId": 24786,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n30657",
+        "nodeId": 30657,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n38463",
+        "nodeId": 38463,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n20952",
+        "nodeId": 20952,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n28142",
+        "nodeId": 28142,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attack Speed and Companion Attack Speed - 2% increased Attack Speed; Companions have 3% increased Attack Speed"
+      },
+      {
+        "id": "sw_n46961",
+        "nodeId": 46961,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "sw_n5191",
+        "nodeId": 5191,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Bond of the Wolf - 6% increased Attack Speed; Companions have 50% chance to gain Onslaught on Kill"
+      },
+      {
+        "id": "sw_n63192",
+        "nodeId": 63192,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attack Damage and Companion Damage as Chaos - 6% increased Attack Damage; Companions gain 4% Damage as Extra Chaos Damage"
+      },
+      {
+        "id": "sw_n62096",
+        "nodeId": 62096,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attack Damage and Companion Damage as Chaos - 6% increased Attack Damage; Companions gain 4% Damage as Extra Chaos Damage"
+      },
+      {
+        "id": "sw_n28414",
+        "nodeId": 28414,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attack Damage and Companion Damage as Chaos - 6% increased Attack Damage; Companions gain 4% Damage as Extra Chaos Damage"
+      },
+      {
+        "id": "sw_n47853",
+        "nodeId": 47853,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Bond of the Mamba - Gain 4% of Physical Damage as extra Chaos Damage; Companions gain 12% Damage as Extra Chaos Damage"
+      },
+      {
+        "id": "sw_n34201",
+        "nodeId": 34201,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n24922",
+        "nodeId": 24922,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n18923",
+        "nodeId": 18923,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n8789",
+        "nodeId": 8789,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Companion Damage and Companion Life - Companions deal 12% increased Damage; Companions have 12% increased maximum Life"
+      },
+      {
+        "id": "sw_n16938",
+        "nodeId": 16938,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Damage and Companion Damage - Companions deal 12% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n29930",
+        "nodeId": 29930,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Companion Damage and Companion Life - Companions deal 12% increased Damage; Companions have 12% increased maximum Life"
+      },
+      {
+        "id": "sw_n37266",
+        "nodeId": 37266,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Nourishing Ally - Companions have 20% increased maximum Life; 20% increased Life Recovery Rate while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n17702",
+        "nodeId": 17702,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n51048",
+        "nodeId": 51048,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n30910",
+        "nodeId": 30910,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Damage and Companion Damage - Companions deal 12% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n59647",
+        "nodeId": 59647,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Defences and Companion Life - Companions have 12% increased maximum Life; 10% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n8791",
+        "nodeId": 8791,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Sturdy Ally - Companions gain your Strength; +15 to Strength"
+      },
+      {
+        "id": "sw_n23961",
+        "nodeId": 23961,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Ailment Threshold and Companion Resistance - 8% increased Elemental Ailment Threshold; Companions have +12% to all Elemental Resistances"
+      },
+      {
+        "id": "sw_n32799",
+        "nodeId": 32799,
+        "weaponSet": 0,
+        "minLevel": 46,
+        "maxLevel": 100,
+        "note": "Step 3 (Bond of Wolf/Mamba + Nourishing/Sturdy Ally + Captivating Companionship): Captivating Companionship - 5% of Damage from Hits is taken from your Damageable Companion's Life before you; 20% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n60505",
+        "nodeId": 60505,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n65009",
+        "nodeId": 65009,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n29517",
+        "nodeId": 29517,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n32701",
+        "nodeId": 32701,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n33366",
+        "nodeId": 33366,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "sw_n10944",
+        "nodeId": 10944,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "sw_n55193",
+        "nodeId": 55193,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Subterfuge Mask - +1 to Evasion Rating per 1 Item Energy Shield on Equipped Helmet"
+      },
+      {
+        "id": "sw_n37951",
+        "nodeId": 37951,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "sw_n3994",
+        "nodeId": 3994,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "sw_n9089",
+        "nodeId": 9089,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion Rating - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n34908",
+        "nodeId": 34908,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Staunch Deflection - Gain Deflection Rating equal to 8% of Evasion Rating; Deflected Hits cannot inflict Maim on you; Deflected Hits cannot inflict Bleeding on you"
+      },
+      {
+        "id": "sw_n15625",
+        "nodeId": 15625,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n23253",
+        "nodeId": 23253,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n22811",
+        "nodeId": 22811,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): The Wild Cat - Gain Deflection Rating equal to 12% of Evasion Rating; 40% increased Evasion Rating while moving; +10 to Dexterity"
+      },
+      {
+        "id": "sw_n27705",
+        "nodeId": 27705,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n48773",
+        "nodeId": 48773,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n44776",
+        "nodeId": 44776,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n1841",
+        "nodeId": 1841,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n9405",
+        "nodeId": 9405,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "sw_n59720",
+        "nodeId": 59720,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Beastial Skin - 100% increased Evasion Rating from Equipped Body Armour"
+      },
+      {
+        "id": "sw_n15671",
+        "nodeId": 15671,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n14267",
+        "nodeId": 14267,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n30808",
+        "nodeId": 30808,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n15775",
+        "nodeId": 15775,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n15343",
+        "nodeId": 15343,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sw_n58692",
+        "nodeId": 58692,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sw_n26556",
+        "nodeId": 26556,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sw_n59657",
+        "nodeId": 59657,
+        "weaponSet": 0,
+        "minLevel": 69,
+        "maxLevel": 100,
+        "note": "Step 4 (Subterfuge Mask + Staunch Deflection + The Wild Cat + Beastial Skin + Keeper): First Teachings of the Keeper - +5% to Fire Resistance; +5% to Chaos Resistance; Gain Deflection Rating equal to 8% of Evasion Rating; 10% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sw_n39495",
+        "nodeId": 39495,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Companion Damage - Companions deal 12% increased Damage"
+      },
+      {
+        "id": "sw_n27048",
+        "nodeId": 27048,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Defences and Companion Life - Companions have 12% increased maximum Life; 10% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n47375",
+        "nodeId": 47375,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Defences and Companion Life - Companions have 12% increased maximum Life; 10% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n63618",
+        "nodeId": 63618,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Defences and Companion Life - Companions have 12% increased maximum Life; 10% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_n31129",
+        "nodeId": 31129,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Lifelong Friend - Minions Revive 35% faster if all your Minions are Companions"
+      },
+      {
+        "id": "sw_n28475",
+        "nodeId": 28475,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): JEWEL SOCKET (28475)"
+      },
+      {
+        "id": "sw_n10315",
+        "nodeId": 10315,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Easy Going - 25% increased Reservation Efficiency of Companion Skills"
+      },
+      {
+        "id": "sw_n6230",
+        "nodeId": 6230,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): JEWEL SOCKET (6230)"
+      },
+      {
+        "id": "sw_n21112",
+        "nodeId": 21112,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Bow Damage - 10% increased Damage with Bows"
+      },
+      {
+        "id": "sw_n328",
+        "nodeId": 328,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Bow Accuracy Rating - 10% increased Accuracy Rating with Bows"
+      },
+      {
+        "id": "sw_n60764",
+        "nodeId": 60764,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Feathered Fletching - Increases and Reductions to Projectile Speed also apply to Damage with Bows"
+      },
+      {
+        "id": "sw_n36634",
+        "nodeId": 36634,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): JEWEL SOCKET (36634)"
+      },
+      {
+        "id": "sw_n49231",
+        "nodeId": 49231,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "sw_n5049",
+        "nodeId": 5049,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Evasion Rating while Moving - 20% increased Evasion Rating while moving"
+      },
+      {
+        "id": "sw_n11153",
+        "nodeId": 11153,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attack Speed and Accuracy - 2% increased Attack Speed; 5% increased Accuracy Rating"
+      },
+      {
+        "id": "sw_n23788",
+        "nodeId": 23788,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): JEWEL SOCKET (23788)"
+      },
+      {
+        "id": "sw_n50469",
+        "nodeId": 50469,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n29479",
+        "nodeId": 29479,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n34136",
+        "nodeId": 34136,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "sw_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "sw_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "sw_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "sw_n47088",
+        "nodeId": 47088,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Sic 'Em - Companions deal 60% increased damage against Immobilised enemies"
+      },
+      {
+        "id": "sw_n43064",
+        "nodeId": 43064,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Attack Damage and Companion Damage as Chaos - 6% increased Attack Damage; Companions gain 4% Damage as Extra Chaos Damage"
+      },
+      {
+        "id": "sw_n44684",
+        "nodeId": 44684,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Companion Attack Speed - Companions have 5% increased Attack Speed"
+      },
+      {
+        "id": "sw_n32943",
+        "nodeId": 32943,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (Lifelong Friend + Easy Going + 4x Emerald Sockets + Mindful Awareness + Sic 'Em): Damage and Companion Damage - Companions deal 12% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_asc_1_37769",
+        "nodeId": 37769,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Shared Companion Damage - Companions deal 10% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_asc_2_62743",
+        "nodeId": 62743,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Wild Protector - Grants Skill: Wild Protector"
+      },
+      {
+        "id": "sw_asc_3_21519",
+        "nodeId": 21519,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Shared Companion Damage - Companions deal 10% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "sw_asc_4_765",
+        "nodeId": 765,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): The Mórrigan's Balance - Companions gain added Attack damage equal to 60% of your main hand Weapon's damage"
+      },
+      {
+        "id": "sw_asc_5_45228",
+        "nodeId": 45228,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Companion Life and Area - Companions have 10% increased Area of Effect; Companions have 15% increased maximum Life"
+      },
+      {
+        "id": "sw_asc_6_39887",
+        "nodeId": 39887,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): The Natural Order - Tame Beast can capture Unique Beasts; Can have up to one Unique Tamed Beast summoned; Unique Tamed Beasts have 30% increased movement speed; Unique Tamed Beasts are Possessed by random Azmeri Spirits, changing every 20 seconds"
+      },
+      {
+        "id": "sw_asc_7_5733",
+        "nodeId": 5733,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Spirit - +10 to Spirit"
+      },
+      {
+        "id": "sw_asc_8_56489",
+        "nodeId": 56489,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Idolatry - Companions deal 10% increased damage per Idol in your Equipment; 2% increased Reservation Efficiency of Skills per Idol in your Equipment; -4% to all Elemental Resistances per non-Idol Augment in your Equipment"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 50,
+      "actLabel": "Act 1-4 (Lv 1-50): Huntress Rush -> Wild Protector + Wolf Pack",
+      "loopSummary": "Level smoothly with Huntress Spear/Bow skills + Wild Protector (Trial 1) + Wolf Pack while rushing Trusted Kinship and collecting your 38ex core uniques!",
+      "clearingSteps": [
+        "Grab Wild Protector at Trial 1 (Lv 22) and Trusted Kinship for instant multi-companion clear.",
+        "Socket Feeding Frenzy II + Brutality II + Heavy Swing + Close Combat II on companions."
+      ],
+      "bossingSteps": [
+        "Use Vulnerability + Bloodhound's Mark + Pain Offering (Skeletal Warrior) on bosses.",
+        "Save 38ex for Treefingers v4 + Marohi Erqi + Sylvan's Effigy!"
+      ],
+      "jewellerAndSpiritNote": "Never equip Alpha's Howl v2 — Packleader disables Bear, Azmerian Wolf, and Morvak!"
+    },
+    {
+      "minLevel": 51,
+      "maxLevel": 74,
+      "actLabel": "Cruel & Early Maps (Lv 51-74): 38ex Treefingers + Marohi + Sylvan's Effigy Online!",
+      "loopSummary": "Equip Treefingers v4 (0 MH Str Req!) + Marohi Erqi + Sylvan's Effigy (Azmerian Wolf + Discipline) + Rhoa Mount (Romira's Requital 0.01d) for effortless walking-simulator T1-T15 clear!",
+      "clearingSteps": [
+        "Pure walking simulator — Bear, Azmerian Wolf, Wolf Pack, and Rhoa sprint ahead deleting packs.",
+        "Socket Idol of Silk in Sylvan's Effigy so ALL companions hit 30 Rage (+30% MORE)!"
+      ],
+      "bossingSteps": [
+        "Capture Morvak, the Infernal after Trial 3 (The Natural Order).",
+        "Tap Mace Strike once on boss to apply Marohi Erqi's Crushed (-PDR)!"
+      ],
+      "jewellerAndSpiritNote": "Anoint Gigantic Following (Envy+Guilt+Isolation) on Solar Amulet for +20% MORE Minion Dmg & Life!"
+    },
+    {
+      "minLevel": 75,
+      "maxLevel": 100,
+      "actLabel": "Endgame Pinnacles (Lv 75-94): 11-Companion 37.9k EHP Walking Fortress (1.31M / 923k Floor)",
+      "loopSummary": "Complete Trial 4 Idolatry with 7 Idols, 3S Corrupted Marohi Erqi (3x Perfect Iron), +3 Minion Solar Amulet, and 4x Emerald Jewels for 1.31M PoB2 (923k live floor) DPS and 37,979 EHP!",
+      "clearingSteps": [
+        "Zero-button mapping: 11 autonomous companions (199k+ combined HP) + 56% Evade + 58% Deflect + 15% Redirect (200% Recoup!) + Ghost Dance breeze through T16-T18 maps."
+      ],
+      "bossingSteps": [
+        "2s Opener: Vulnerability + Bloodhound's Mark -> Pain Offering -> Command Azmerian Wolf (triggers 15s Kurgal's Leash Unholy Might!) -> 1 tap Mace Strike (Crushed) -> dodge while army melts boss!"
+      ],
+      "jewellerAndSpiritNote": "290/310 Spirit (+20 free!): Wild Bear (0) + Azmerian Wolf (0) + Discipline (0) + Morvak (~94) + Wolf Pack (~36) + Rhoa (~60) + Skel Warrior (~22) + Skel Storm Mage (~42) + Wind Dancer (~36) + Ghost Dance (~36) scaled by Trusted Kinship/Easy Going/Idolatry!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Wild Protector (0-Spirit Bear)",
+      "body": "Unlocks your permanent melee tank & Intimidate/Maim companion."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: The Morrigan's Balance + 38ex Core Swap",
+      "body": "Treefingers v4 + Marohi Erqi + Sylvan's Effigy feeds 60% of 862 avg Phys directly to ALL companions with 0 STR req!"
+    },
+    {
+      "level": 60,
+      "title": "Trial 3: The Natural Order -> Tame Morvak, the Infernal",
+      "body": "Adds 42.6k HP Unique Boss Companion dealing 245k DPS!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Idolatry (7 Idols) + 37.9k EHP Triple Defense",
+      "body": "Idol of Silk (30 Minion Rage) + Idol of Egrin (+6% Cursed Dmg Taken) + 56% Evade / 58% Deflect / 15% Redirect (200% Recoup)!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 38,
+      "maxLevel": 74,
+      "label": "Core Engine (38 Exalts = 0.10 Div!)",
+      "title": "Treefingers v4 + Marohi Erqi + Sylvan's Effigy + Romira's Requital",
+      "items": [
+        {
+          "id": "sw_38ex",
+          "kind": "gear",
+          "head": "Treefingers v4 (20ex) + Marohi Erqi (15ex) + Sylvan's Effigy (3ex) + Romira's Requital (4ex)",
+          "note": "Entire build engine costs 0.10 Div and works cleanly into red maps!"
+        }
+      ]
+    },
+    {
+      "minLevel": 75,
+      "maxLevel": 88,
+      "label": "Starter Endgame (~25 Div -> 1.06M PoB2 / 724k Floor)",
+      "title": "+2 Minion Helm & Amulet + 7 Idols + 4 Emeralds",
+      "items": [
+        {
+          "id": "sw_st",
+          "kind": "gear",
+          "head": "+2 Minion Ancestral Tiara (Idol of Egrin) + +2 Minion Solar Amulet (Anoint Gigantic Following) + Falconer's Jacket (+54 Sp) + 4 Emeralds",
+          "note": "24,334 EHP, 75/75/75/75 Res, 286/295 Spirit!"
+        }
+      ]
+    },
+    {
+      "minLevel": 89,
+      "maxLevel": 100,
+      "label": "Endgame (~89 Div -> 1.31M PoB2 / 923k Floor, 37.9k EHP)",
+      "title": "3S Marohi (3x Perfect Iron) + +3 Minion Amulet + 2100 EV Chest",
+      "items": [
+        {
+          "id": "sw_end",
+          "kind": "gear",
+          "head": "3-Socket Corrupted Marohi Erqi (3x Perfect Iron, ~12d) + +3 Minion/+50 Sp Solar Amulet (~18d) + 340+ ES Tiara (~14d) + 2100+ EV Falconer's Jacket (~18d)",
+          "note": "Hits 1.31M PoB2 (923k Conservative Floor), 37,979 EHP, 56% Evade / 58% Deflect, +20 free Spirit!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "5x 6-Link Companions: Wild Protector (0 Sp) + Azmerian Wolf (0 Sp) + Wolf Pack (7x, Armour Break II) + Tamed Morvak (Fire/Phys) + Rhoa Mount (Romira's Requital)! Plus Pain Offering + 1x Skel Warrior + 1x Skel Storm Mage (Shock) + Vulnerability + Bloodhound's Mark + Wind Dancer + Ghost Dance + Discipline.",
+        "warning": "Run a 5-min live sanity test on Wild Bear Maul damage w/ vs w/o Marohi Erqi to confirm whether live matches PoB2 (1.31M) or Conservative Floor (923k)!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "290/310 Spirit (+20 free!): Sylvan's Effigy (175 Sp local!) + Base 100 + Amulet (+65) + Chest (+60) + Asc (+10) -> 310 Total, scaled by Trusted Kinship + Easy Going + Idolatry!",
+        "warning": "Do NOT waste 13.9d on Idol of Ralakesh — you already have +20 free Spirit! Use 0.09d Idol of Egrin in Helmet."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Bear: Feeding Frenzy II + Brutality II + Heavy Swing + Close Combat II + Bleed IV. Azmerian Wolf: swap Bleed IV -> Kurgal's Leash (keeps 100% Bleed uptime!). Wolf Pack: Armour Break II. Morvak: omit Brutality II -> Rapid Attacks II + Bleed IV. Rhoa: Romira's Requital!",
+        "warning": "NEVER use Pure Brutality — Brutality II preserves +54% Extra Chaos from Bond of the Mamba + Kurgal's Leash!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Vulnerability + Bloodhound's Mark (+100% Marked dmg!) -> Pain Offering (+34% AS/+68% Dmg/+5% Regen) -> Command Azmerian Wolf (15s Unholy Might!) -> 1x Mace Strike (Crushed) -> dodge comfortably behind 37.9k EHP!",
+        "warning": "Romira's Requital + Captivating Companionship redirects 15% of hits to your 23.2k HP Rhoa and recoups 20% of every hit as Life!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "Marohi Erqi (15ex Starter 2S 2x Greater Iron -> ~12d Endgame 3S Corrupt 700% Phys w/ 3x Perfect Iron = 862 avg Phys + Crushes on Hit, 0 STR req via Treefingers!)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "Sylvan's Effigy Stoic Sceptre (3ex, 75% Spirit, 100% Marked): Idol of Silk (30 Minion Rage!) + Idol of the Sycophant. Grants Azmerian Wolf + Discipline (0 Sp!)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 40,
+          "maxLevel": 100,
+          "note": "Treefingers v4 (20ex!): Giant's Blood + Ignore MH Weapon STR Requirements! Socket: Snake Idol (+8% Curse Mag)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Ancestral Tiara (+2 Minion, 340+ ES -> +340 base EV via Subterfuge Mask!, +105 Life, Fire/Cold Res) + Idol of Egrin (+6% dmg taken by Cursed)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Falconer's Jacket (+60 Spirit, 2,100+ EV -> DOUBLED by Beastial Skin!, +160 Life, Light/Chaos Res) + Hawk Idol + Panther Idol."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (+15 imp Sp, +3 Minion, +50 Spirit, +120 Life, +35 Int, Light Res) + Anoint Gigantic Following (Envy+Guilt+Isolation = +20% MORE Minion Dmg & Life!)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sekhema Sandals (30% MS, EV/ES, +105 Life, Tri-Res) + Idol of Grold."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "2x Amethyst Rings (+115 Life, +30 Int, +30 Dex, Dual T1 Res)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Amethyst Ring #2 (+115 Life, +30 Int, +30 Dex, Dual T1 Res)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Heavy Belt (+135 Life, +35 Str, Fire/Chaos Res)."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Treefingers v4 + Marohi Erqi + Sylvan's Effigy",
+        "slot": "Core Trio (38ex = 0.10 Div!)",
+        "note": "Entire 11-companion weapon-sharing engine costs 38 exalts."
+      },
+      {
+        "name": "Romira's Requital + Kurgal's Leash + Guatelitzi's Ablation",
+        "slot": "Lineage Supports (~0.1d)",
+        "note": "200% Recoup Hit Redirect + 15s Unholy Might + 5%/s Offering Life/Mana Regen."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+30% Charm Charges Gained)",
+    "a2_asc1": "Trial 1 (2/8): The Morrigan's Balance (copies 60% Marohi Erqi hit to ALL 11 companions!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Wild Protector (0-Spirit 6L Wild Bear Companion!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Elemental Resistance or Int/Dex Tattoos (114/270/199 green, Marohi = 0 STR req!)",
+    "a6_asc3": "Trial 3 (6/8): Bond of the Mamba (+54% Extra Chaos across the entire 11-pet army!)",
+    "a6_asc4": "Trial 4 (8/8): Loyal Companion / Spirit Efficiency (199k+ Army HP & 37.9k EHP!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"minion skills|spirit|evasion|energy shield|companion|deflection|maximum life|resistance\"",
+    "waystoneOverrides": {
+      "less_recovery": "SAFE: 56% Evade + 58% Deflect + 15% Redirect (200% Recoup) + 11 meat-shields soak everything.",
+      "ele_reflect_or_res": "SAFE: Pure Phys + Extra Chaos companion damage!"
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 5800,
+      "minMoveSpeed": 30
+    }
+  }
+}

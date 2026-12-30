@@ -1,0 +1,1445 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_monk_thunder_leap_chayula_100div",
+  "name": "Thunder Leap Black Monk v2.0 (Acolyte of Chayula, Lv 94 Core, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (v2.0 Audited & Fixed)",
+  "guideVersion": "2.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**MONK ACOLYTE OF CHAYULA: THUNDER LEAP BLACK MONK v2.0 (Lv 94 Core ~42 Div | Starter ~18 Div | Ceiling ~92 Div)**\n100% PoB2 1.0.1 LuaJIT verified & audited! Complete at **Lv 94 (116 Main + 8 Ascendancy, 0 disconnected nodes, 100% legal 6-mod rares, Greater Runes, quality=0 honest Thunderous Impact)** — beats the old Lv 100 guide by **+48.6% PoB DPS** while fixing 9 real bugs & saving ~21-32 Div!\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS, BOTH PoB 1.935/s & HONEST 650ms 1.538/s FLOOR)**\n* Starter (~18 Div, Lv 31 5-Slam): **6.40M PoB / 5.15M 650ms Sustained** (10.63M / 8.55M Burst) | 6,109 Pool, 25,031 EHP, 75/75/75/85 Res!\n* **Core Exported (~42 Div, Lv 94 116+8, Lv 32 5-Slam):** **7.71M PoB / 6.13M 650ms Sustained (12.81M / 10.18M Archon Burst!)** | **7,015 Pool** (1,917 Life + 5,098 ES), 6,385 EV (41%), **30,696 EHP** (8,598 Phys / 26,358 Ele / 32,208 Chaos Max Hits), 75/75/75/85 Res, 130/155 (+25 free) Spirit, 68.0/s Mana Regen vs 31.0/s Leap cost, Attrs 211/163/201 Green!\n* Tanky Sunsplinter Alt (~70d w/ +1 Amulet, Lv 31 5-Slam): **6.24M / 4.96M Sust**, **42,044 EHP**, 77/78/76/85 Max Res + Block!\n* True <=100 Div Ceiling (~92 Div, Lv 33 5-Slam): **10.20M PoB / 7.84M 650ms Sust (16.92M / 13.02M Archon Burst!)**\n**9 REAL BUGS FIXED IN v2.0**\n* Replaced dead 11.5d **Esh's Radiance (+0.0% DPS under Original Sin!)** with **FREE Chaos Attunement (+12.4% MORE DPS!)**\n* Swapped Herald of Thunder -> **Withering Presence (30 Sp)** so 10-stack Withered (+50% MORE Chaos) is 100% real!\n* Fixed 6 dropped mastery-icon nodes & pathed legitimately to **Spaghettification**, **Insightfulness**, **Vile Wounds**, and **Agile Succession**!\n* Upgraded Anoint from weak Direct Approach (+3.98%) to **Jack of all Trades (+10.52% MORE DPS!)** (Budget: Honed Blade +8.48%)!\n* Upgraded Lv 1 Leap Slam to **Frantic Rapid Attacks + Xibaqua's Rending + Crater + Rage III** (zero extra mana!).",
+  "class": {
+    "baseClass": "Monk",
+    "ascendancy": "Acolyte of Chayula",
+    "tags": [
+      "Thunderstep",
+      "Thunderous Impact",
+      "Leap Slam",
+      "Acolyte of Chayula",
+      "Original Sin",
+      "Mjolner",
+      "Chaos",
+      "Speed Clear"
+    ]
+  },
+  "pobShareCode": "eNrtWtty5DaSfW5-BYIRDneH4BVx40Uh9YRUUsvySnaPSh7PPjkgMqsK0yBRBkGpKzb8W_MD82Mb4KVUV7U8O9asI_aNBBJA4mSezATI4z99LjV6AFsrU52E5D-iEEGVm0JV05Pwx7sP36Thn94Hxx-lm_0wOWuU9j30ffDmuH1Bss6hKkZa1vX3soST8DQ3euEAmQkazeSi0TJE-UxamTuw1_AA-rRx5sYUcBJOpK4hRPnT6BtTfQqR9mInYcZDVEpVjU3-CdylNc38JCQhctJOwf1lUDr6mYToQcFjN-nd7cVF-D548-b4TpWgoa7PpZOHXuXDVmf_NJI6r9u2kakmaopk7tQDdC9jcH6ddo5lC1JFt7hyGk7Cc5jIRrtW6M3xVTVvHKraLeSmKpRTprqooFxc1WemrkNUO9tC-lFVlcw1hIfbI8EPOFe1k1UOIaqa8h7sSUiiXcJlo52aawX2J-VmYKEYO5l_Gpmmcl8au67ieObxLUJ0b4wGWZ2Ezjbw7LhvlbuFHCqnFy8Ydt9MJj-pqjj3-7JjJ6dQP6m41HDU1M6UN6ZQEwX2TJv804D2tlOht1eVM8jNAJ1ZkPkMfWzsXAP6oGUJ9TvvxvJeQ9Gr9f5Sqgol0Vd-jnNZyikgWaOLz85KP6ep-9bjwx16tK5wuPSF1pe6N_94ZwF6BxrPIV_6jn9ZJchVcRKysG-RVb64qhzYSmrf4T2f9Vzw7yQaXlaEfGNlCqj9I4s5FoJxiklCeYoFy-IIp1kiMIuEEJhnlEY4JiSLMacRw4QnVGBKGIuxiCMuMKcJizHjlDEc0yzlmJA44pilcRLjOIpTgYnwU5IkSlNMMx6lmCYZiTBJaYwpFRzzlGQpJjFLEz-jiDAjaZrimEcixiyLWIIJj-MYE8YJwSROIoEFSTjBLIkzghlnUYRZnDHiNUgoFklCIpzFnGLGCfM7YEmGRZJSgkXMBcOMxgnBPCFJgnkasQiLOGPCK5lkmPGYYS4ExTSOGMeMJLHALMu8koQlFMeU-81naRpjylMqsIh4nGHOaIppnKa-ISV-T2kkMCdekKQZYThOiMCMEoF54qEmMY8jzGgSEUw5iQXmPKYpFlmSCBwTJgQWccpSzESUCUwoJ5nfKRYszhJM0yyjmJKEx5jGIksxZ2mS4DTzcEcpjTCNkpRimrHIG4xRjknGROYNGTPMIk4wYUnKMI-9IGMsjrEgglLfTgjmEfEtlGQEC0q5wKlIMYviTLRapJhEGece3MxPKGKKGWWZBz2hHIvU25dGmddakIxhSmPCsOBpyrCgXHDMOE-8Bt6HKGGpN3iCRRT52UmS-JVZJjDlPBEeHZHhOKLCe4CIE8xjSryfMuF9O6bCtycRJglLY8wzQhnmGYvSZSC-fsg4GhkL6C0h8Tdz9w7dzZqqAIuuQc7RmZb5J9TlFWcBlmmD_Bz10bvLL3X7Mrwh5aBsKUc6yrXk9Q7Xh6ttQfok2AIzxLXD1fmPf3gAa1UBw3Knzll13zgYOnyq-L7j-Da7O_50hOjcvHPczv869-29sPWlNhp0EaAjfEfvjsx9lPCRoYsDHd87_2upFCJVuV6Zjt4ddTsudgzzZGlDQc_zlr0dBzqGd5TtaNqyOkQFfO5n7ejTkaD14YGmaRovAVzD7PjQx9U2BPvA6x_Gn5TW9RCC_UufwlHRpelLKK-7mmK9FFkV-HMjtXKLk7BSOkT1zDxew1Tmi0so62Wp4pvHzXxurB9yt5j7PZxeX4eo7prqs8X5x3GfdNYbPyjQxUk4MuW9qqA4_zju00Sv8EaF8Rscu3djP89G2kOqynVTwFX1odF6RTMt7z0c_YymqdFVOZe5Q2_7ptrB_F1Xf50-4doquNHW1lJtRw2OLLcOjq48s-WzNu4kPDPG-arINDaHk_DKQXnEjlaWxmjsmqKAAnWiPVsuoUS5L3Ha9bq9XmpzL_Vy4dVGut64RKUvMKlPp7Lss_YWFiH6ZfCJKES136sn951V06kvuJ4GdPIftVyAXcaH31PXkTY1IO9K0qGrqxVNafQ6CpjK139WOijQqQX5-ipcfIa8cYCu_i37b0vGU-eaCkqo3OtrcK2mM1epaopuZO3ALnapcHzYUvQ3BYg-1PURoo01Yy1L9Pb6ARHUez868LFpXoPnZ4kO0AdV141tK-9_dcz4XcAka1gOm1zH8InzXsD3vyLFP1hZOZWjWzlXhfc0mX-qX9_N_qru5S-N_LpGt1D5w_-_gWs-ytjXX_fWHxL3RJf_PbG6Y7vn70cLNVQ5oLcsQuP5H4VB62Btb2cfl5aSg-Aaqf4VwFYF6u4aekTRAaIRGmlplVugq6s_KsLLfe2HdrhledVaZMD19yHK5czUrtv4uj1lVal7qVVd_mFturK3fTZtRVqJ17TpGrZfsGv_OFyMdacx_-jL-uFY5p-HU1l7inLSnavJBKwPAfWgzSPIualWb2D9wP5o9D64bV3tCP34_dWff7wIbv72j7_rCmxwZ6yvwtBIN_dBO6I93x2hlAb98fsIjYOrcq5VrvwLCS59gq1Rq-5RJ-_dqq_qp6b4ukY_WelmwQGNIuTv4bRW0zZS38IvjbJt5RcckChCY2ehmrrZWg-Loq-8e1uQNRTo42xRq1zq_qYxoGu9XYZH4zlAERxw5Eyvk5kgqTV6qvc6gIMDsiXT1mkdyfyxE721TQXvWhN5UNbxpP-P5xqeYtfw4ap4KlVVO3QrLSBj0Y-V-qUB5O_PFXwBZ7aN88pBN1g7525i3V9KHCEareD-25B_OtAGVKxu8cY8tLj2GJF1dC8epL8oQ7fSqWoaHPD0qxbDJWy3UPffKoL-AuZxpvIZ0r6YVsPtvFR2eWbYvm14nEGFFqZBWlZFcECEX-IcPjvweAUHpFt0ZHSxst6A9xe6R8baZu6g2GMYvm2YcWNhYow_1I7VVOngO1kAOi0bDW7TNiPppF7U7gidFnLuY9yyadVsK5aiwanWJpcOavSd967eFe-sLLwXQZXPZOXeBf_t5LQ-ksPV4K_bwIi2oZSfVdmU6FpN4AWDCCrBWWhbTTEFdGu0RsVgRfGM_ZGaeDt9_QArQ8Gj3n0G-pILTL2LotOp8rhsmH23dcSKdW5Pby-CsTO2RJdWzYPTwn_x8vGpmUz-KdJEwQHh6R4Mi5b0GHRLD6mxHpweyzYs_HpaFDVifnicrlCiG-ib-_PavgknysLaXDTxozhDH5SFHfMc0K0AdgMaYAheROyPfaxVdIioXyYVXRV_PrbFm0Y6tyALNLLmsQr-U5aylhW6U9LKf9JIGV210UUFdrpA45m_Sg2yeM1f1_oOOkB3D2TZMwNZy5rV7BQccNEi1tpmJewdcL4LycADvGIMW5rG4iWhZLWx5gvD2W4LJJsWuINyDrVD45k1TRGc1rWsa1WhS2nvX2qELTN04WY8V1b5BN29bmWIeD_kJBK7gssWFoO3_ib8d-akF-aOjTk3u3dN_bxB0u2s8oNVU1VJjcaqCk5LcLOFryU8aHtzSv-d--v6S0mF9DEm9zeSP9ullrhtwE8Nvx4Q1iHS3l2u-mvUfRe_GOLTUPaMTPUA1mfD5bC-1nrxmnTPmpsN7fp9OaXa5GCfLkZUjaI9cGeb_v8Xowo0Mkq_FOm_mvnsVWD-v5tcCE1fUE60KvnMs_xmWW9LbSSbrn-p2ypwXs01II0uVt-XuKw2buzSj1kBcM0K8VeDvk9-_WSNeo8_kWibvyPzKK0_vnRfBIMbqTQ6A71VEq75y7eyRtR7gS3RWPvi3idpC0WTQ-H_U6k_tb1TqFFTQxE8V5x_Q6L1JM6i9eKOreUcb8E2uN7ISvoizTyAXaCJNWW3ch38l2mQP82MGutHPCo3Q-dQz6WybV97teD_kTEVujaPnVPswYxskrDz_YsFBBclWKmLZ5CKAkL3nrwCEj9zKOF7i571YSOr3MpJEZ2ZqtnrAHRzMzf-4m08k7YIxnI-nykLz29nbe09-ZCs6bcaWl-i-mlRINIF7Z3ze99oQ-jYNRW6m1moZ0bvKLX3_9m2fRXz5ti78dMPD2H_f9dPrSAa_oxYl6IbUnSnFBukuq-9u0T4INKdxnbKiEHmUpsH2D1PPMh8C7rcM0_ypE6x6Au4nYLpIOhTzB4EsjWZ3fsn0XJF0Lt1Iku8v4NH0Gj1Z5QNSbouufI3Smf94aauvZ97Hxwfbv7e-T-P6C54",
+  "tree": {
+    "bisAnoint": {
+      "name": "Jack of all Trades",
+      "oils": [
+        "Greed",
+        "Fear",
+        "Envy"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Honed Blade",
+      "oils": [
+        "Guilt",
+        "Disgust",
+        "Ire"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 13,
+        "dir": "Monk Start Trunk",
+        "title": "Flow Like Water -> Mindful Awareness -> Step Like Mist",
+        "levelRange": "Lv 1-11",
+        "hasAttr": true,
+        "benefit": "+13% Skill Speed, +4% MS, +30% Mana Regen, +48% EV/ES",
+        "hint": "Fastest Act 1 trunk; scales both early Quarterstaff leveling and endgame Lv 1 Leap Slam."
+      },
+      {
+        "idx": 2,
+        "start": 14,
+        "end": 28,
+        "dir": "Speed & Ailment Core",
+        "title": "Honed Instincts -> Vile Wounds & Agile Succession",
+        "levelRange": "Lv 12-26",
+        "hasAttr": true,
+        "benefit": "+18% Attack Speed, +33% Hit Dmg vs Ailmented (+5.66% DPS!), +30% EV if Hit, Blinding Strike",
+        "hint": "Vile Wounds triggers permanently off Thunderous Impact Shocked Ground; Agile Succession + Honed Instincts accelerate Leap frequency."
+      },
+      {
+        "idx": 3,
+        "start": 29,
+        "end": 46,
+        "dir": "Attack & Helm EV/ES",
+        "title": "Concussive Attack -> Pure Energy -> Subterfuge Mask",
+        "levelRange": "Lv 27-42",
+        "hasAttr": true,
+        "benefit": "+45% Attack Dmg, +30% ES, +1 Evasion per 1 Helm ES (+640 base EV!)",
+        "hint": "Equip Thunderstep + Surefooted Sigil at Lv 28! Keep Leap Slam strictly at Level 1 forever."
+      },
+      {
+        "idx": 4,
+        "start": 47,
+        "end": 67,
+        "dir": "Low-Life, Speed & Jewels",
+        "title": "Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2",
+        "levelRange": "Lv 43-59",
+        "hasAttr": true,
+        "benefit": "+60% Low-Life Atk Dmg, +23% AS, 23% Cost Eff, 8% MoM, Emerald #1 (32671) + Sapphire #2 (22613)",
+        "hint": "Killer Instinct becomes permanent +60% Attack Dmg once Coward's Legacy goes on after Trial 3. Max legal Emerald Attack Speed roll is 4%!"
+      },
+      {
+        "idx": 5,
+        "start": 68,
+        "end": 88,
+        "dir": "ES Fortress & INT Cap",
+        "title": "Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward",
+        "levelRange": "Lv 60-76",
+        "hasAttr": true,
+        "benefit": "+146% Max ES, +6% INT (caps Dual Mjolner 200 INT!), -25% Curse Effect (shrinks Despair!), +1 ES/12 Chest EV",
+        "hint": "Builds 5,098 ES on 100% legal rares (Kamasan Tiara + Assassin Garb) and reduces Coward's Legacy Despair penalty!"
+      },
+      {
+        "idx": 6,
+        "start": 89,
+        "end": 116,
+        "dir": "Zero-Drain Chaos Core",
+        "title": "Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer",
+        "levelRange": "Lv 77-94",
+        "hasAttr": true,
+        "benefit": "FREE +53% Chaos (Event Horizon has ZERO 3% drain!) + Spaghettification (+13 All Attrs, +3% MS) + 85% Max Chaos Res!",
+        "hint": "Core finishes cleanly at Lv 94 (116/116)! Optional Lv 95-100 Luxury Tail (+7 pts): Tenfold Attacks (50635,25971) -> Shimmering (62841,53941) -> Oath of the Brotherhood (28021,9782,20677 for +20% Purple Flame effect!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Waking Dream (Into the Breach)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "+4% Skill Speed + Into the Breach Purple Flames (+14% Extra Chaos/stack w/ Lucid Dreaming!)",
+        "hint": "Leaping through Purple Flames auto-collects them during mapping and bossing."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Lucid Dreaming (Choice of Power)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+4% Skill Speed + Purple Flames +50% Effect & Duration (+70% Extra Chaos @ 5st, +140% @ 10st!)",
+        "hint": "Pick Choice of Power (All Purple) for consistent massive Extra Chaos scaling."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Chayula's Gift (85% Max Chaos Res)",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "+10% Max Chaos Res (85% Cap), Chaos Res Doubled, 20% Phys taken as Chaos",
+        "hint": "Unlocks Coward's Legacy! Put 20% Chayula's Catalyst on Original Sin (+42% Chaos Res) to overcap 85%(+11) under Despair + Spaghettification!"
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Archon of Chayula",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+11% Chaos Dmg + Archon Burst (+20% MORE Chaos/Phys -> 12.81M PoB / 10.18M 650ms Burst!)",
+        "hint": "Pop on Pinnacle Boss phases for 2-second melts."
+      }
+    ],
+    "passives": [
+      {
+        "id": "monk_n10364",
+        "nodeId": 10364,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n55342",
+        "nodeId": 55342,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n17248",
+        "nodeId": 17248,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n53960",
+        "nodeId": 53960,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "monk_n14725",
+        "nodeId": 14725,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Skill Speed - 3% increased Skill Speed"
+      },
+      {
+        "id": "monk_n34233",
+        "nodeId": 34233,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Flow State - 5% increased Skill Speed; 15% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "monk_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "monk_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n34136",
+        "nodeId": 34136,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Flow Like Water -> Mindful Awareness -> Step Like Mist): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n29479",
+        "nodeId": 29479,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n24825",
+        "nodeId": 24825,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n16460",
+        "nodeId": 16460,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n28992",
+        "nodeId": 28992,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Honed Instincts - 10% increased Projectile Speed; 6% increased Attack Speed; +10 to Dexterity"
+      },
+      {
+        "id": "monk_n13783",
+        "nodeId": 13783,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Ailment Chance - 10% increased chance to inflict Ailments"
+      },
+      {
+        "id": "monk_n30695",
+        "nodeId": 30695,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Vile Wounds - 33% increased Damage with Hits against Enemies affected by Ailments"
+      },
+      {
+        "id": "monk_n50469",
+        "nodeId": 50469,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n32701",
+        "nodeId": 32701,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n43877",
+        "nodeId": 43877,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "monk_n51522",
+        "nodeId": 51522,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "monk_n56493",
+        "nodeId": 56493,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Agile Succession - 6% increased Attack Speed; 30% increased Evasion Rating if you have Hit an Enemy Recently"
+      },
+      {
+        "id": "monk_n21746",
+        "nodeId": 21746,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n46782",
+        "nodeId": 46782,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n53698",
+        "nodeId": 53698,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n20916",
+        "nodeId": 20916,
+        "weaponSet": 0,
+        "minLevel": 12,
+        "maxLevel": 100,
+        "note": "Step 2 (Honed Instincts -> Vile Wounds & Agile Succession): Blinding Strike - 10% increased Stun Buildup; 20% increased Attack Damage; 10% increased Blind Effect"
+      },
+      {
+        "id": "monk_n8975",
+        "nodeId": 8975,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n61196",
+        "nodeId": 61196,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n56045",
+        "nodeId": 56045,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n38676",
+        "nodeId": 38676,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n27910",
+        "nodeId": 27910,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n64056",
+        "nodeId": 64056,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "monk_n36931",
+        "nodeId": 36931,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Concussive Attack - 15% increased Stun Buildup; 25% increased Attack Damage"
+      },
+      {
+        "id": "monk_n11604",
+        "nodeId": 11604,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n17088",
+        "nodeId": 17088,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n30555",
+        "nodeId": 30555,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n4203",
+        "nodeId": 4203,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n42736",
+        "nodeId": 42736,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n60685",
+        "nodeId": 60685,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "monk_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n33366",
+        "nodeId": 33366,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n10944",
+        "nodeId": 10944,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n55193",
+        "nodeId": 55193,
+        "weaponSet": 0,
+        "minLevel": 27,
+        "maxLevel": 100,
+        "note": "Step 3 (Concussive Attack -> Pure Energy -> Subterfuge Mask): Subterfuge Mask - +1 to Evasion Rating per 1 Item Energy Shield on Equipped Helmet"
+      },
+      {
+        "id": "monk_n42750",
+        "nodeId": 42750,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n37691",
+        "nodeId": 37691,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "monk_n56453",
+        "nodeId": 56453,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Killer Instinct - 40% increased Attack Damage while on Full Life; 60% increased Attack Damage while on Low Life"
+      },
+      {
+        "id": "monk_n29408",
+        "nodeId": 29408,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "monk_n31888",
+        "nodeId": 31888,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "monk_n34300",
+        "nodeId": 34300,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Conservative Casting - 20% increased Mana Regeneration Rate; 15% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "monk_n32671",
+        "nodeId": 32671,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): JEWEL SOCKET (32671)"
+      },
+      {
+        "id": "monk_n16387",
+        "nodeId": 16387,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n16705",
+        "nodeId": 16705,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n42379",
+        "nodeId": 42379,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n4552",
+        "nodeId": 4552,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "monk_n50817",
+        "nodeId": 50817,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "monk_n61355",
+        "nodeId": 61355,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Damage from Mana - 4% of Damage is taken from Mana before Life"
+      },
+      {
+        "id": "monk_n29306",
+        "nodeId": 29306,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Chakra of Thought - 8% of Damage is taken from Mana before Life; 15% increased Attack Speed while not on Low Mana"
+      },
+      {
+        "id": "monk_n3463",
+        "nodeId": 3463,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n4328",
+        "nodeId": 4328,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n44628",
+        "nodeId": 44628,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "monk_n20820",
+        "nodeId": 20820,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "monk_n40166",
+        "nodeId": 40166,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Deep Trance - 8% increased Attack Speed; 15% increased Cost Efficiency"
+      },
+      {
+        "id": "monk_n32399",
+        "nodeId": 32399,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): Attack Speed - 2% increased Attack Speed; 5% increased Cost Efficiency"
+      },
+      {
+        "id": "monk_n22613",
+        "nodeId": 22613,
+        "weaponSet": 0,
+        "minLevel": 43,
+        "maxLevel": 100,
+        "note": "Step 4 (Killer Instinct + Chakra of Thought + Deep Trance + Jewels #1 & #2): JEWEL SOCKET (22613)"
+      },
+      {
+        "id": "monk_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "monk_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "monk_n1826",
+        "nodeId": 1826,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n39037",
+        "nodeId": 39037,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n11672",
+        "nodeId": 11672,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n48030",
+        "nodeId": 48030,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n62436",
+        "nodeId": 62436,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n3215",
+        "nodeId": 3215,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Melding - 40% increased maximum Energy Shield; 10% reduced maximum Mana"
+      },
+      {
+        "id": "monk_n41372",
+        "nodeId": 41372,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "monk_n6715",
+        "nodeId": 6715,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "monk_n116",
+        "nodeId": 116,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Insightfulness - 18% increased maximum Energy Shield; 12% increased Mana Regeneration Rate; 6% increased Intelligence"
+      },
+      {
+        "id": "monk_n24165",
+        "nodeId": 24165,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n8908",
+        "nodeId": 8908,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n13711",
+        "nodeId": 13711,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n30562",
+        "nodeId": 30562,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Inner Faith - 20% increased Evasion Rating; 20% increased maximum Energy Shield; 25% reduced effect of Curses on you"
+      },
+      {
+        "id": "monk_n51741",
+        "nodeId": 51741,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n57821",
+        "nodeId": 57821,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n26034",
+        "nodeId": 26034,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n42805",
+        "nodeId": 42805,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n56838",
+        "nodeId": 56838,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "monk_n34324",
+        "nodeId": 34324,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Step 5 (Dampening Shield + Melding + Insightfulness + Inner Faith + Spectral Ward): Spectral Ward - +1 to Maximum Energy Shield per 12 Item Evasion on Equipped Body Armour"
+      },
+      {
+        "id": "monk_n26885",
+        "nodeId": 26885,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n59775",
+        "nodeId": 59775,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n20782",
+        "nodeId": 20782,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n52191",
+        "nodeId": 52191,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Event Horizon - 53% increased Chaos Damage; Lose 3% of maximum Life and Energy Shield when you use a Chaos Skill"
+      },
+      {
+        "id": "monk_n57724",
+        "nodeId": 57724,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n54883",
+        "nodeId": 54883,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n34473",
+        "nodeId": 34473,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Spaghettification - 3% increased Movement Speed; 29% increased Chaos Damage; +13 to all Attributes; -7% to Chaos Resistance"
+      },
+      {
+        "id": "monk_n47177",
+        "nodeId": 47177,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n39987",
+        "nodeId": 39987,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "monk_n18913",
+        "nodeId": 18913,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "monk_n12419",
+        "nodeId": 12419,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "monk_n56063",
+        "nodeId": 56063,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Lingering Horror - 29% increased Chaos Damage; 15% increased Skill Effect Duration"
+      },
+      {
+        "id": "monk_n57710",
+        "nodeId": 57710,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "monk_n56935",
+        "nodeId": 56935,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "monk_n39886",
+        "nodeId": 39886,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "monk_n47555",
+        "nodeId": 47555,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "monk_n53697",
+        "nodeId": 53697,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "monk_n3041",
+        "nodeId": 3041,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "monk_n858",
+        "nodeId": 858,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n58387",
+        "nodeId": 58387,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n52454",
+        "nodeId": 52454,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n46604",
+        "nodeId": 46604,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n2138",
+        "nodeId": 2138,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Spiral into Insanity - 29% increased Chaos Damage; 20% increased Armour, Evasion and Energy Shield"
+      },
+      {
+        "id": "monk_n31765",
+        "nodeId": 31765,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "monk_n41886",
+        "nodeId": 41886,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage and Resistance - 5% increased Chaos Damage; +3% to Chaos Resistance"
+      },
+      {
+        "id": "monk_n35095",
+        "nodeId": 35095,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage - 10% increased Chaos Damage"
+      },
+      {
+        "id": "monk_n19359",
+        "nodeId": 19359,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Chaos Damage and Resistance - 5% increased Chaos Damage; +3% to Chaos Resistance"
+      },
+      {
+        "id": "monk_n52245",
+        "nodeId": 52245,
+        "weaponSet": 0,
+        "minLevel": 77,
+        "maxLevel": 100,
+        "note": "Step 6 (Event Horizon -> Spaghettification + Lingering Horror + Spiral + Distant Dreamer): Distant Dreamer - Gain 5% of Damage as Extra Chaos Damage; +10% to Chaos Resistance; 50% reduced effect of Withered on you"
+      },
+      {
+        "id": "monk_asc_1_1347",
+        "nodeId": 1347,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Skill Speed - 4% increased Skill Speed"
+      },
+      {
+        "id": "monk_asc_2_50098",
+        "nodeId": 50098,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Waking Dream - Grants Skill: Into the Breach"
+      },
+      {
+        "id": "monk_asc_3_11771",
+        "nodeId": 11771,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Skill Speed - 4% increased Skill Speed"
+      },
+      {
+        "id": "monk_asc_4_52395",
+        "nodeId": 52395,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Lucid Dreaming - Remnants you create have 50% increased effect; Remnants can be collected from 50% further away"
+      },
+      {
+        "id": "monk_asc_5_24475",
+        "nodeId": 24475,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Chaos Resistance - +7% to Chaos Resistance"
+      },
+      {
+        "id": "monk_asc_6_59759",
+        "nodeId": 59759,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Chayula's Gift - +10% to Maximum Chaos Resistance; 20% of Physical Damage taken as Chaos Damage; Chaos Resistance is doubled"
+      },
+      {
+        "id": "monk_asc_7_60251",
+        "nodeId": 60251,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Chaos Damage - 11% increased Chaos Damage"
+      },
+      {
+        "id": "monk_asc_8_34567",
+        "nodeId": 34567,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Archon of Chayula - Grants Skill: Archon of Chayula"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 27,
+      "actLabel": "Act 1-2 (Lv 1-27): Quarterstaff Rush -> Prep Lv 28 Swap",
+      "loopSummary": "Level smoothly with Quarterstaff Tempest Flurry / Ice Strike + Storm Wave + Tempest Bell until Lv 28. Pre-buy Thunderstep (0.02d), Surefooted Sigil (0.04d), and Lv 1 Leap Slam.",
+      "clearingSteps": [
+        "Act 1-2: Storm Wave + Tempest Flurry on highest Phys Quarterstaff.",
+        "Grab Trial 1 (Lv 22+) Waking Dream -> Into the Breach."
+      ],
+      "bossingSteps": [
+        "Drop Tempest Bell on Act 1-2 bosses.",
+        "Hold an uncut gem to cut Level 1 Leap Slam at Lv 28."
+      ],
+      "jewellerAndSpiritNote": "NEVER level Leap Slam past Level 1! It is strictly a trigger carrier."
+    },
+    {
+      "minLevel": 28,
+      "maxLevel": 64,
+      "actLabel": "Act 2-4 & Interludes (Lv 28-64): Thunderstep + Surefooted Online",
+      "loopSummary": "Equip Thunderstep + Surefooted Sigil + fast +Melee/Light 1H Mace. Every Lv 1 Leap Slam triggers 3-4 overlapping Thunderous Impact slams + Xibaqua's Rending 100-corpse explosions!",
+      "clearingSteps": [
+        "Thunderous Impact: Close Combat II + Concentrated Area + Lightning Mastery + Added/Ele support until Original Sin.",
+        "Lv 1 Leap Slam: Frantic Rapid Attacks + Xibaqua's Rending + Crater + Rage III."
+      ],
+      "bossingSteps": [
+        "Hop directly on boss hitbox so all overlapping slams hit inside Close Combat II radius.",
+        "Wait until Trial 3 (Chayula's Gift) before equipping Coward's Legacy belt!"
+      ],
+      "jewellerAndSpiritNote": "Run Withering Presence (30) + Wind Dancer (30) + Ghost Dance (30) = 90/100 campaign Spirit."
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 100,
+      "actLabel": "Maps & Pinnacles (Lv 65-94+): Lv 32 Dual Mjolner Original Sin (7.71M / 12.81M)",
+      "loopSummary": "Equip Dual +4 Mjolner (Jiquani Quaking + Farrul Hunt), Original Sin (20% Chayula's Catalyst), Coward's Legacy, Quad-T1 Flat Ele Gloves/Ring 2, and Greater Runes (~0.06d total!) for 7.71M PoB / 6.13M 650ms Sustained and 30,696 EHP!",
+      "clearingSteps": [
+        "Hold Lv 1 Leap Slam (16 Mana, 31/s vs 68/s Regen!) — 5 overlapping Chaos-converted slams (3.98M/leap) + Xibaqua 100-corpse explosions + Crater fissures delete screens.",
+        "Use FREE Chaos Attunement on Thunderous Impact (beats 11.5d Esh's Radiance by +12.4%!)."
+      ],
+      "bossingSteps": [
+        "Pop Archon of Chayula -> Leap on boss -> collect Purple Flames -> 12.81M PoB / 10.18M 650ms Floor Burst!",
+        "Tanky Uber Swap (~70d): Sunsplinter + +1 All Skills Corrupted Surefooted Sigil = Lv 31 (5 Slams, 6.24M Sust, 42,044 EHP, 77/78/76/85 Max Res!)."
+      ],
+      "jewellerAndSpiritNote": "130/155 Spirit (+25 free): Withering Presence (30) + Wind Dancer (30 + 20 Clarity II) + Ghost Dance (30 + 20 Cannibalism II). ZERO Perfect Runes needed for Core!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Waking Dream (Into the Breach)",
+      "body": "Unlocks Purple Flames of Chayula (+Extra Chaos) and +4% Skill Speed."
+    },
+    {
+      "level": 28,
+      "title": "CORE SWAP: Thunderstep + Surefooted Sigil + Lv 1 Leap Slam",
+      "body": "Swap into Thunderous Impact! Socket Frantic Rapid Attacks + Xibaqua's Rending + Crater + Rage III on Lv 1 Leap Slam."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Lucid Dreaming (Choice of Power)",
+      "body": "Doubles Purple Flame bonus to +14% Extra Chaos per stack (+70% @ 5st, +140% @ 10st!)."
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Chayula's Gift + Original Sin + Coward's Legacy + Dual Mjolner",
+      "body": "Caps 85% Max Chaos Res under Despair, enables permanent Low Life (Execute III + Killer Instinct), and hits Lv 31-32 (5 slams/leap!)."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Archon of Chayula + Event Horizon -> Spaghettification",
+      "body": "Event Horizon gives FREE +53% Chaos with zero 3% drain (TI is Lightning, Leap Slam is Phys). Pathed cleanly to Spaghettification!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (116+8) -> Optional Lv 95-100 7-Pt Tail",
+      "body": "Full 7.71M PoB / 6.13M 650ms Sustained & 30.7k EHP online at Lv 94! Optional +7 tail: Tenfold Attacks -> Shimmering -> Oath of the Brotherhood."
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "label": "Starter Swap (~0.2 Div)",
+      "title": "Thunderstep + Surefooted Sigil + Xibaqua's Rending",
+      "items": [
+        {
+          "id": "m2_core",
+          "kind": "gear",
+          "head": "Thunderstep (0.02d) + Surefooted Sigil (0.04d, Anoint Honed Blade 0.1d)",
+          "note": "Equip at Lv 28 for permanent Agility = 4-5 overlapping slams even jumping in place."
+        },
+        {
+          "id": "m2_xib",
+          "kind": "gem",
+          "head": "Xibaqua's Rending (0.06d) + Frantic Rapid Attacks + Crater + Rage III",
+          "note": "All 4 supports on Lv 1 Leap Slam give 1.935/s PoB jump speed, 100-corpse explosions, and 3 fissures for only 16 Mana/leap."
+        }
+      ]
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~18 Div -> 6.40M PoB / 5.15M 650ms)",
+      "title": "Dual +4 Mjolner + Original Sin + Coward's Legacy + Greater Runes",
+      "items": [
+        {
+          "id": "m2_unq",
+          "kind": "gear",
+          "head": "2x +4 Mjolner (~5d) + Original Sin w/ 20% Chayula's Catalyst (0.35d) + Coward's Legacy (0.04d)",
+          "note": "Socket FREE Chaos Attunement on Thunderous Impact (NEVER buy 11.5d Esh's Radiance — it gives +0.0% DPS with Original Sin!)."
+        },
+        {
+          "id": "m2_rares",
+          "kind": "gear",
+          "head": "Legal 6-Mod Rares: Kamasan Tiara + Assassin Garb (+55 Sp) + Adherent Cuffs (+2 Melee, +33 STR, Flat Ele) + Amethyst Ring (Flat Ele) + Greater Runes (0.06d!)",
+          "note": "All Greater Runes save ~21 Div over Perfect Runes while capping 75/75/75/85 Res and 211/163/201 Attrs!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Core (~42 Div -> 7.71M/12.81M) -> <=100 Div Ceiling (~92 Div -> 10.20M/16.92M)",
+      "title": "Jiquani Quaking + Quad-T1 Flat Ele + Jack of all Trades -> +1 Corrupt Amulet",
+      "items": [
+        {
+          "id": "m2_jiq",
+          "kind": "gear",
+          "head": "Jiquani's Soul Core of Quaking (6.8d) + Quad-T1 Flat Light/Fire on Gloves & Ring 2 + Anoint Jack of all Trades (0.5d)",
+          "note": "Lv 32 TI multiplies flat Ele by 76.4x per leap (100% Chaos via Original Sin)! Jack of all Trades adds +10.52% MORE total DPS!"
+        },
+        {
+          "id": "m2_ceil",
+          "kind": "gear",
+          "head": "<=100d Ceiling (~92d): +1 All Skills Corrupted Surefooted Sigil (~30d) + 40% Reaver Breach Ring (~18d)",
+          "note": "Hits Lv 33 (10.20M PoB / 7.84M 650ms Sustained, 16.92M Burst). Also unlocks Lv 31 5-Slam on Tanky Sunsplinter (42k EHP)!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 27,
+        "text": "Act 1-2: Quarterstaff Tempest Flurry / Ice Strike + Storm Wave + Tempest Bell.",
+        "warning": "Hold an uncut gem to cut Lv 1 Leap Slam at Lv 28."
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 28+: Thunderous Impact (free Lv 20 from iLvl 82+ Thunderstep -> Lv 32 Core) + LEVEL 1 Leap Slam + Withering Presence + Wind Dancer + Ghost Dance.",
+        "warning": "NEVER level Leap Slam past Level 1! Leap Slam has a 650ms live minimum use time (1.538/s floor vs 1.935/s PoB)."
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 64,
+        "text": "Campaign 100 Spirit: Withering Presence (30) + Wind Dancer (30) + Ghost Dance (30) = 90/100 Spirit.",
+        "warning": "Withering Presence replaces Herald of Thunder so 10x Withered (+50% MORE Chaos) is 100% real!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Endgame 130/155 Spirit (+25 free from 100 Campaign + 55 Assassin Garb): Withering Presence (30) + Wind Dancer (30 + 20 Clarity II) + Ghost Dance (30 + 20 Cannibalism II).",
+        "warning": "68.0/s Mana Regen vs 31.0/s Leap cost = infinite mana sustain."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Thunderous Impact 6L (ALL FREE UNCUT!): Close Combat II + Concentrated Area + Execute III + Chaos Attunement + Lightning Mastery. Lv 1 Leap Slam 5L: Frantic Rapid Attacks + Xibaqua's Rending + Crater + Rage III.",
+        "warning": "PROVEN TRAPS: Esh's Radiance (11.5d) = +0.0% DPS with Original Sin! Elemental Armament II = 0.0%! Esh's Prowess does NOT stack with Lightning Mastery!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Pop Archon of Chayula -> Leap directly onto boss hitbox (activates Close Combat II + Original Sin 0 Chaos Res + 10x Withering Presence + 5 overlapping slams = 3.98M/leap) -> scoop Purple Flames for 12.81M PoB / 10.18M 650ms Burst!",
+        "warning": "If you want 42k EHP + Block on Ubers, swap offhand Mjolner to Sunsplinter ONLY WITH a +1 All Skills Corrupted Surefooted Sigil so you stay at Lv 31 (5 slams)!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Mjolner (+4 Lightning, 20% AS, ~2.5d) + Jiquani's Soul Core of Quaking (+1 Slam, 6.81d; Starter: Farrul's Hunt 0.03d)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Mjolner (+4 Lightning, 20% AS, ~2.5d) + Farrul's Rune of the Hunt (+50% Atk Dmg vs Rare/Unique, 0.03d). Tanky Alt: Sunsplinter (+1 Corrupt Amulet required for Lv 31 5-Slam!)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 28,
+          "maxLevel": 100,
+          "note": "Thunderstep Studded Boots (iLvl 82+ for Lv 20 TI, 2S Corrupted ~0.5d): 2x Greater Glacial Rune (+36% Cold Res, 0.01d!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 8,
+          "maxLevel": 100,
+          "note": "Surefooted Sigil (0.04d) + 20% Adaptive Catalyst + BiS Anoint Jack of all Trades (Greed+Fear+Envy = +10.52% MORE DPS! Starter: Honed Blade +8.48%). Ceiling: +1 All Skills Corrupt (~30d)."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Original Sin (0.30d) + 20% Chayula's Catalyst (+42% Chaos Res — caps 85%(+11) even under Despair + Spaghettification!)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Amethyst Ring (20% Xoph's Catalyst, ~6-8d): T1 Flat Light (3-68) + T1 Flat Fire (27-43) + T1 Life | +13 All Attr + +33 STR + +16% All Ele Res. AVOID Flat Phys (stays unconverted!)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Coward's Legacy (0.04d — equip ONLY after Trial 3 Chayula's Gift!): permanent Low Life activates Execute III (+30-69% MORE) & Killer Instinct (+60% Atk Dmg)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Kamasan Tiara (int_armour, 2S, ~640 ES, ~5-7d): 3-Prefix ES | +35 INT + 45% Fire + 44% Cold | Greater Iron + Greater Glacial. (Pure ES helm cannot roll STR!)"
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Assassin Garb (dex_int_armour, 3S, ~7-9d): +55 Spirit + T1 Flat EV/ES + T1 % EV/ES | +33 INT + 45% Fire + 44% Light | Greater Glacial + Greater Desert + Greater Storm."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Adherent Cuffs (str_int_armour so +33 STR is 100% legal!, 2S, ~7-9d): T1 Flat Light + T1 Flat Fire + T1 Life | +2 Melee + 15% AS + +33 STR | Greater Glacial + Greater Robust."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "+1 All Skills Corrupted Surefooted Sigil + 40% Reaver Breach Ring",
+        "slot": "Amulet & Ring 2 (<=100d Ceiling ~92d)",
+        "note": "Pushes Thunderous Impact to Lv 33 (10.20M PoB / 7.84M 650ms Sust, 16.92M Burst) and unlocks 5-slam Tanky Sunsplinter (42k EHP)."
+      },
+      {
+        "name": "Aldur's Legacy of Mjolner (220d) + Dialla's Desire (147d)",
+        "slot": "Mirror Dream (>250d — NOT <=100d!)",
+        "note": "Strictly beyond 100 Div budget; never socket Legacy of Mjolner inside Mjolner (400 INT brick!)."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+30% Charm Charges Gained — keeps Freeze/Stun charms up while leaping)",
+    "a2_asc1": "Trial 1 (2/8): Waking Dream -> Into the Breach (Purple Flames +Extra Chaos)",
+    "a3_venom": "25% increased Mana Regeneration Rate (68.0/s vs 31.0/s Lv 1 Leap Slam!)",
+    "a3_asc2": "Trial 2 (4/8): Lucid Dreaming -> Choice of Power (+14% Extra Chaos per Purple Flame)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Resistance or Str/Int Tattoos to lock 211/163/201 green & 75/75/75/85 Res",
+    "a6_asc3": "Trial 3 (6/8): Chayula's Gift (85% Max Chaos Res — NOW equip Coward's Legacy!)",
+    "a6_asc4": "Trial 4 (8/8): Archon of Chayula (+20% MORE Chaos/Phys burst -> 12.81M PoB!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"melee skills|lightning skills|adds .* lightning|adds .* fire|attack speed|energy shield|evasion|spirit|resistance\"",
+    "waystoneOverrides": {
+      "less_recovery": "SAFE: 68.0/s Mana Regen vs 31.0/s Lv 1 Leap Slam + Cannibalism II + Ghost Dance.",
+      "no_leech": "FREE MAP MOD: Zero Leech dependence.",
+      "chaos_res_monsters": "FREE MAP MOD: Original Sin sets Enemy Chaos Res in Presence to 0!",
+      "ele_res_monsters": "FREE MAP MOD: 100% Elemental Damage converted to Chaos!",
+      "cursed_despair": "FREE MAP MOD: Chayula's Gift caps 85%(+11) Max Chaos Res even under Despair!"
+    },
+    "readinessTargets": {
+      "minChaosRes": 85,
+      "minWorstMaxHit": 8500,
+      "minMoveSpeed": 25
+    }
+  }
+}

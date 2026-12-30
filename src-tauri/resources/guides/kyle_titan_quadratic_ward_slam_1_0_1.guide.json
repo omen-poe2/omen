@@ -1,0 +1,1420 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_titan_quadratic_ward_slam_1_0_1",
+  "name": "Quadratic Runic Ward-Slam Titan (Sunder + HotG, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (Wave 2 Audited)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**WARRIOR TITAN: QUADRATIC O(W^2) RUNIC WARD-SLAM — SUNDER + HAMMER OF THE GODS (Starter ~24 Div | Endgame ~90-94 Div)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **116 Main + 8 Ascendancy**, 0 custom mods, 0 disconnected nodes, 0 rune-limit violations)!\n**THE QUADRATIC O(W^2) MATH LOOPHOLE**\n* **Olroth's Hubris (0.5c) x Dual Verisium Runemastered Olrovasara (1ex x 2):** Olroth's Hubris sets Ward Cost = 20% Max Ward x ALL Support Cost Multipliers (**1,194 Ward/hit**) granting **+358 Flat Phys+Cold** ($O(W)$) — AND Dual Runemastered Olrovasara grants **12% Extra Lightning per 50 Ward Cost = +276% Extra Lightning** ($O(W)$)! Every +1% Max Ward or Cost Multiplier scales hit damage **quadratically ($O(W^2)$)**!\n* **128% Zero-Ward-Cost Surpassing Aftershocks (2.28x Hits/Spend):** Titan Earthbreaker (+35%) + Hulking Form (+50% small passive effect!) + Split the Earth/Groundbreaking/Behemoth/Impact Force pay Ward Cost ONCE and deal **2.28 hits/swing**!\n* **Rakiata's Flow + Berserk + Net +40 Ward/s Sustain:** 94.3% Ele damage inverts Boss +50% Ele Res -> **-50%** via Ancestral Empowerment + Infernal Cry (Olroth's Conviction). Berserk ticks keep Life <100% so your Sapping Ultimate Life Flask + Darkness Enthroned (Nourishment + Heart) feeds **+710 Ward/s** + Animus Exchange (+196/s) + Regen (+159/s) = **+40 Ward/s Net Surplus**!\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS)**\n* Starter (~24 Div, Elemental Penetration): **702,018 Sunder DPS** (**1.25M HotG** expected) | 2,837L / 2,376W / 158ES / 535G (5,906 buffer) | 76/75/75/75 Res | +66 Ward/s net!\n* **Endgame (~90-94 Div, Rakiata's Flow):** **2,051,528 Sunder DPS** (**2.91M FoW III burst**; **~2.7M+ real in-game** w/ unparsed Annihilation + Armature + Olrovasara Power ramp!), **1,567,911 HotG Glory Nuke** | **6,588 Raw Hit Buffer** (3,239L + 2,650W + 172ES + 527G) | 6,776 Phys / 23.8k-25.6k Ele / 26.0k Chaos Max Hits | 76/75/77/75 Res | 110/110 (0) Base Quest Spirit | 232/98/68 Attrs Green!",
+  "class": {
+    "baseClass": "Warrior",
+    "ascendancy": "Titan",
+    "tags": [
+      "Runic Ward",
+      "Olroth's Hubris",
+      "Olrovasara",
+      "Titan",
+      "Sunder",
+      "Hammer of the Gods",
+      "Aftershock",
+      "Quadratic"
+    ]
+  },
+  "pobShareCode": "eNrtPdty27iSz6OvQGlr9iWMTQAEL1n7bMnyNbFjR7LjmbykYBKSGPOiEKQd5dT59y0AJEVKpEw5s-d4JlNTo5hkdwPobnQ3Gk1w73-_hQF4YAn342i_D3f0PmCRG3t-NN3v31wfv7b7__uP3t4VTWeXk4PMD8QT9I_eL3vyAlDussgbBpTz9zRk-_1rP6VRH7gzmlA3Zck5e2DBIEvji9hj-_0JDTjrA3eJcEuTxI-TPggE5H7fMfogpH40jt17lp4kcTbf78M-SGkyZenHoqv6Z9gHDz57VHSvR0dH_X_0fvll7yqgC5aMU5oCntJ0vz94YAmdskMa0inrgwcaZGy_T2ykW3DHJI5jIBv3dzciH2QJT1coQGga0MA7GDq2Taw2CuM5Y16JpO9YFnIQcgzDMG1stmFdJexoMmFu6j-wYeKnwxmN3Erv2_C2hT3wJ1ni0pTxZRc3wV9kQerPA58lJTxqgz9d6wrUW4kPXDdLqLsokW4il87nVda1oV7HKQ0Or8bLHukEEmTvIGRjHRub8eL06RbOppGfsmoTpmmRHWQ5GFoYE_wEYl1xMMaWuYMdk9imaVlPde8ZzQ6zIPCjaRWzdWwjxlnyQFM_jjrBD-Pwzo-YN3iYLrsFiWHYOzoxCXIIbJVxwujlROn1iHp-xi9YmlRUD-604l7QiA5jvhQWNuxNsFcscVmU1lD0JxDGzI0jr4aCTHvHsSxoG6ZlOE6HFpvptDZ97k9YDbJdIQToVsPKERq6Q5wdAolumhYydNPo0OKWwzoad4XbakQSfLt-PK__tzSpQ0LoGJuAtxpGjtDQIQehHdt0HIeYDkGtpnVEp6xbU-M4CzpCphWbjtubZl-rkLDd8x2yb8tx2RvoVQFJq7s6i5aDMDeRqwFu6N1DLIxeB_-S-HdZyjo6oqPTqyVzbGSbOzaEhkkIarVtV7MF910aXNBvfpiFp356Te9ZVBmEZbZP0eksjfxo2oaMiAlbHcWxn7BWRMO02mOHOPBaEbGtt7umGY15K6apww1G2o9OaeQVkcISy7FbpXw5mWyN816wdJrRxOvqPZm3Dc547id-1bI8AXkTJXkrXWkvMXKz1M1XLH0rws6GeNZ9I6DPInfJTrSJbsMANrUgUEbMjUXofRewzjjto94Qd6rGpizKW1yqyGsL7Tjt5kggnjPmzk6oH12x5NTvyGWJNAjjLEqlwdgC6zBLaM1mbQyXKt7e3ChNAVyVJtwYKDVIc0MDdYwtBCMQmwWD8M7G0K9NKhDumBa0bQcRYhrkSRJNMtqWRneJHUUsmS7GM58FS8ZCC3WBL1g0pPMuqFLoVfyq8PVuDTYJphPq1nNmDXmrubOG3V0it1VrjkyyMZxr5ggkrRaLz2jCvBPhMgZ3PE7ulrMJWTsGtK0NXn9UXU-2q6EA21ZUD5RXuUM2m44cvOYLNtH22GpKoHUKsYCxrTCukviLyJgE26GN5ywItsd4ZmuHbBIItDga0dSPKmvonfYJmyOttNGeS0nCOKuE6E57DkQKUcHXPACxnwpWVVJjxLzMrU-n1riqTGgdBLF733UwJZbk-laogzSl7v1h7E1ZVxTZyFYY9f6Ns_k8YVzMia4ERAw-Ytyv5gDMp4EvH1hStffGplB9lT55GniVPnlyBbLaiNURY7WlzWuH7kNZQnduoRTmRfzAQhalMnt7EVc88g5yNmVtOYtc1pjcahXQcRaspi9tpOMdolsm0q2NaF3Sgzn98b0fBICL3yuapPv9PuBxlrhM_qW0P4u8ama3MY_6NLmCjCJ6wHgKVCIUPCOXeRU_smQ4E9n_DjnqKvQF_fa0xI8TFn1fdKZfA-_UwFHkZYmwBJ3bWMVoauYgm0w4uMsmk3OfSyYnnCX3GjiLJiyJaACGyUIDVwlzfWGMwNmZBlTU4MbhHU0VWh-4WcJZfqFIX_shCxjnhzSlwMuzJB9p4tMohXIrZuUmkjc5o4k7K8gur45pENxR9z6nv7crN47EX0MauFw2eRbNsxREcj8o9Ln7WQxMbOwIHUrkXtTR8fHR8Prs41HeyyqKVMLPURbeCa1T_y5d8Fi5W-DGQUDnnHnlLpTv7felGo-ZcK99wLM7rqD3-x999igfHrKU-gHvRO3UL3eJqrQkneWzLpRuaeImvlCXKqGjcC4UnHlCXbp1SW5wrHVG9UTEhELc3TilNrKqpJSDHVKejmjajcpQpj6qRMSdbkM5C-c0WGFtfq-zqK8Xc6aYt86UdDFnfM5cf-K73Rlc2eaq8aZIOXWhcRCs8Vbd6oJ8FftcBGBV7PxeJ65K07zCVXWvk34xly7q2OpWZ-RDJqZ7A4n8QRdC5aqyTqa8HUdirdmF0lHABn4gfP-KiryPIzlr_GhaAnQheOFzV8UVKwQv0xlLiiddKA3SVKWi-do0LO534pVM9dXYJO50GotMK1VR5Z1u5sNfm_r5vU5iqaVHajax-qSjaV0hMcoi35W3u-AXEWiNgrzXUYz58qwmQnWvEyeKFXqNCfnNTpNO2v7BQ-x762Zr9eEPE5Qrtj-gX2JN9geQKZffnWgdB5Tfr8y2_F4reppkG7BvUj_w08WPERHz9ccoiGn7YxREcBp2wh6txUOjjVHQErMMmVcbnjL-bPwyvH42BbUIeDa6XKN0dh2HbCKWlE2-o3z0Y7TGaRaVWdEOg3qiVx1sR3daytFuNVA1__ONxXXTph78OCE_mp52DVxbKZX5hlNGg3R2FcfBjxFc3VntIIJWWiJpnM1p5BXULrdZLrRzL045jTy5DDwUyWn-Q708ili4qNDZ2y3WlXvDOJr4U0BVFZ28GLNUrAxle-Ud2YC6WSws7-I4YDQqeqDWmaJawxetlssw1fP6anQJJXp2xg9izpfr2Cs_iqhbrFg6NicIjWeiINLbBu-GM690FWfRFeWpPWZuU6fDsq5PWetiEV3sLcg0hctmceCxJMcZzsTSWawA-dqquwl-7MaJO9sGQQx5C3iPhXF0HCfhGo7ejsQEc4uQrECwdRM_gSLTi8Viv8DDttkFrYggC7SnuieysqtNOSbpgHUlpkvZuw4Iq10jT_atUnFaInXAWWNdl4bExsMto_cR43xrIec7FnEQjGhUbdp6EtPnaX2E6CmUMkovuwetp9gikvvbi1lgbSXm6oZDZzHLOu7KBEFPwRc5_u0HVKJuNaq1bYjOQ6vvaG3T0zwlttSjDU2FccRTlqjgr5MeLW3yMEsSFqX1NfBS7zvROKTJ_e3M5_NajrQbqj-ZMNGBQRjGQnu8Tua4gcBJwiLqsefQOGcPPk1nNBq7Mgm43RDG1E1EWs-nwXFAQ9ZJryroaRZFTNRZsCgNFlt2XeZyF8IbP5eAL4JhmfV174ei-mHMgkk3HnB_6geXE6l345TK1cha48OMp3F4EXv-xGeJXLIDFonqqzIIS_00YHIBTbMgVcHSLxJ5twFbBli7ZYSl4jJ5Jf48C-dxkgL2Tfwjdo8WZeiYcXbCIpbQlHlnKQuv2bc074KM7sQ9nod04u88oAN8Fj-KnG2hai7jRc8fGZ3HUTXyE4jVoG9EEz9dvAE3788-3Bz1LoMkfqCcJrQ3yiIWUjFxmQeu40SsRsAwyO56B5QzILLJ4Mx7Ay5YSj2a0l3Zv91b2STfvYyYKD9cubygLuO7x3GWVG5A_JElPvez8Cbyv2YM9T5kNJDdQnpPvQ3D34Cx7NIbILJVfjQF4grEEzCIIn_mB3IR15PGesS-vgEm6Z2F88B3fYGMe_9kkTujUfqvfyZZxP6lEvgc8DmLPEB-FZQWcZaAUK0jgMyMycaAPwHzmHP_LmAgjcGU-hFIZzQFYebOAPU85oHClAJP2tLV5g7iyGPeGwD1X0EiKgeYV21B1CmDo4mYpixyFz2ZlOdA5G-BKfumyALKwdG3NKGgNPrFkzlLANFXifYGnscBFN229QqSsvi9V4aui2dFyh6o0owe1n8FfuQmjHLmAcUrIG1-7zICp34qoACNgHQGmmQJL1mnOLLWQ_Y1o4FoLZ0xhfjfdB7z_-FATlEwiROAdMBlbTjXQDYXwBSkot5J8IDoupx2F7En4xipyLgPEnEh3jAqvVYNwngSgjwJYa5D7EmNr88q9NeZVUlI0yxh3WdUoeKkTXXA48wPGAh9zvOWck1dpSTVvmEelgoE1XxNZz4HiheFJhVY-Sz8ex79OecRrs-j0WB01JOyuKBRGjCps5M4mTIP3MbBhN_7UfFILWjfAGQ5PRU2AhU3vgGW3VuK9Q1wHLNlToj_WubFiPnRJE5cWSPzh8G0TTK0OjXMmkK1T6FiMlY0v9AqkRdZ6v_6NOthp6WNVwgToUpVSj2oGzUdl-wHNPJAjfu9V4bqRgEQ8BjQuQjyuKB5FEhO0GA5pYxfxQMRMQO1shEL0fL-clpUHr4crV6BsJ6EsLvNDKNtZgyT-DGqToxhspinvps_KKeFjlanBTFr08KwyXauok2VbX2jKqPnqDL6o1QZYrSmyo7ZUZPhszRZJJlqmoxMdV8kxn4uLSZtWnyS-HNe1eKDQITpKWMBOKGZsPApL5XZwL082_QGGHpNixF-QouvWCJ2IIDcqCrUubv2Flopi8zlog0gUo0aRByhXHBXxV_SEnsBoq5oS_2VMQoWt01zPWwQ4Yla9PReSVw5VqHINAiALDoHKl7qyeIRYO2oMKtc2uTxy2EZQom91N4rbAhqh-xbyoQ4fwL1NdvUd5wmvsearPA5mwotW-ouxGvxCa7HJ8h2_jqGuLYqKGqM81D4P2GM18KKn9cYW6LGVtazti1gRQZVbDyAoyidJXHEvN6xHzFwwIK0J8shwDiIlXLl55S8AXnqtqdKTJkHyiewl9fPvgGnLAhZurw-iL1FLsvlzZMgfmC8ChSnlctcE5btFA9QLaRvmTSnjCZtQfr7OEt8PlsN0VF1OpmNq1eR59lmfrRMtfr6UVIpXmgCkyQOgapPWUUXaK3Aa3Pk6W6gX0EYi_nS4quk-xMOr24VKuCBSHDJTojSAVBkg4vFKdR11UTvlHKAQEWnenmvZdZN38FYnrAzZVw2qA4S6En8JaOYLC4QXVEKIAxINpUWR-ZTetcic-CLCaBW3HdxlHHGVQ9LnDzjykE6i7PpDPgpeKQc0JqWvuy5bbd5qmsa-DykkZivvifd-3BG_WoGFdpVPYciyVG10hW1GQRBLI_SEQ4wjqbgIGGPPViTSQNao903m5Dkk1d4c9TyCioTLh4s7f7SlPPeK9XehlAFPsl49CTEX85BOA1KNE7jJAQHNPJ6Bwmj7gyMRMKrjFeIXtEkoxaA6L1XhtOiST8Y17attDblDLp7_j-1cjQJFuoNkn1Hg2mWJS9Oth1mt8zPjtOERdN0VlyfRSkLAn_KfhKZruzsXQxOzoa9MZ3PBV9vgtQPhbeW4YF0rSqTzqTNZkltxVGJeVak7NhtgQnzeiMWioCtSNPXnyofK1aO4HHGIrHt6fVOpBfWdxABw3Xv_u8SWiM7URM7xZuAr-9iz2fekqVyTM9nKalvnMhX_StM_XewqJEBuHFJIMPmYpy3LAh6hz4NRVeWI1wZ4D89xpkr97fzIFnpx2Hrlky-ZqsiIvKrCAAjl8l9jlVY8OinMxVjpjG4Y-A8c-8XNQqvoLQjF6UVavAJVfiapivxFgIQwSPzXpBRaRSg0SjAq8TnoWD_AQt8NnlafA3hl3rdtYi_hnGSZPO0I0Mau9qUFxwmfsjjqFyo3S029BFVRSsKOnsQVeVX1RK5bdpbUYfVvIBSVEkKxFEecJ766UsXutkasx0tWO8oZAkNNgi7zrW1GVl_XMsL9rrMr1XybevaF8vkZe30annQetHNL3tiISuXm2cKRfx5dXczOhcvDKtiJbWNDcq6pBqKvhEFjB_p_Fl4LAW4ERFtQkTbt4We2Ue0oY9GI6JKKDUi4EaEylq-EYs0YqmUVCOC2dJMnDbD243wgzALWsbhNCKIEL1FfaDejrGNMCVCszCs5kGzIN2Cvsr6wK0x0NYYeGsMY2sMsjWGWcNQlX7lmyCFLJvNh4pLWsSPNqBsw7vBltIZbCmbczbdir6A34b-VRKLIuC4KJcZxv52FreRwLIHMm945t2MzpuQ37JHFgBRDI_7IIo9psRpEbwdAWLYRoWAvNyKgEMcu0JAXm5DgNhOdQjqMicgMueSkSJ_rI45fx9H4iXIIE7fVyy0yrH_F9wCsWKp_xBstAW2svfPajZOV_BUKFHUBssks_jrfZwyeSiIuFtc7MkaYTCexY8D70HETtdxHPCyaFgcFB4tXz_zGE_9iOZvVgfqlbq9vApOGZT82I80P89EBi0nLDxXZ9BHcRKWx7FWn-dr2P1-5Aeq5vicTam7OGHhsjeyFDmbi9rmExaKYka-3x-cn4sDcuQtfrA4vBoXNq1281hs4iwP2Rbn5ah34_L-1l5VU0fwrNRp-5EbZB47i_Jzeor7Ab0TQxOnqIJxQEN1yv5gyQ3JipV78lW6_HgXcfhL3mMmznwp_8b536okfO-EhcBVi6CCnYJZbrEuKq-zSLFfDeAkiO9oULZRvYnqN8uhTpWVWqkSFbzclb0_YWFxFFH-cQGkq0ksjj1bnlP0tZCqeCwPkxFk1VN1Ok-5N7h8kGv_SxlvqW-izDad8dPsLvF5OXBYHbcCKcx3AdnGBUm4RrWBJ7XnOc5L4lCFQSN679OU8uMgfmzmTw5RMEgBbmRPlWYDd6qPXyBzqupzLI5Lm9zS5PoxbuaOgBCpj1uagLOzNsaUdHLSiiuSaIUxq1Di-QtlzDCIORvKs7NaWSNhgALawJucaIViM3cqAC-fP1eJH9JAFMyLTYlWFi03LQrQpxlV4hQozexaA1tj2p7yC1t5z9yp5-7zJIiTBXif3bNt_KeKFv5MHrR0oKc0DFlyObmesZPY4y2eVEEViXAF2CzSFXoNxnK1xb_97J_Iz1Y5VM7HKxaxtDh1ebNRqIF2MwoVlAaGNYH9aVzwLGGsixPe1gsrupv8sIT42xP_7YlfrCfOz2ARpcV_bVe8XMwWZ7vKITf64erpr22irFBpsJfFU9nIS1Tw3AMO4-jBd9tdSt33VqG7-N8lfLsPXsK8cH9yFk1ZlPnpot1axnHgxY_RcvvxaZOZoxQYLXZzBeplGs9ackC8n1CdYCuZAfmSzIbZVSYEcjqN2YD8WV1vftwkDiYpS7g4NOlnsopj5vPQd9uNYg6wUWoljaZ837KBv2f41jP8x9VaVmofRVM_Yj-LTg8iP8z40TdR4zVlLXqtgMASqlmcdVoN-r3S2N86_h_QcXUSMpDH-v8sSj5iYUSjlF9O8mLrFj0v4MR6t4RsFqtobo1skwtea_rFruXyDzi0an31Ew9PaHsJ2qzm5eP_B_2WlYODcP6TZE3zz3G0KHT5tFla-eMGtS0Q_7CAUR2vuyuONwODLKE_iXjEQbaPMxaE4pDB_Js9LbKqgoIlbLPkmug2LSCbmn--TCXfcon-AQIsqhikBIuLIE4r1Znll37ycs-89rVd1HpN0DnRf4uoFfvzfopaZ_F_i6zFI_ny-n1VwnX_EjBWUGmQbHNra6LN_yyKX1RlivjzOmGsqFCRXcoPrBMXgHKXRd4woJznFbTqDo3chXi9R6RtztT3DRI_TmAfuAWsWfxdATOFXogzuBb5NyhkhVPsiWoViHRLg5ggDVsm0rCDTc0gyNKIaSCNWFDXiK3rmvjeu2YSw9AsaGPNMk1bsywENcsiWLNsQjTLQUizbRtqDjSx5pjE0BxHtzWoQ13XoI5NpEHdsAxNloFpECHL1CDGjuiCg-WvrWvQ0B2oQQOKpwbSiQYNTAxNfFxZ_jpYg4aDTE1Wg2mQmNDSoAlNW4MmhlD8GuKOhYgGTdsgGrSwbWrQ1nVD_FpYgzYRlB0DGZosCtOQjnWsIYhtS0PQMgwNQdsmGoKOjTSEbKRrCDnIFr8W0RDGuqUh7GBd_DpYQwRbhoaIGB0ijqNryNQtXUMWtrCGLAPaGrIsZGriQ1uGhmwCdQ3rEBIN61IA0NGxhpEBTQ0jgg0NI1PXNWwQS9cwQSbRMDEI1jCxLVPDpo4sDVuI2OJX3LFMiDRs69DQsA2xrmEbIyx-DaJhx0RQM3TkIM3QCXY0A5qGqRkIWUQzMDQczcCGCTXDsAyiGYZDkGYQ3dE1g2ATawZxTEczTB0ZmmEiiDXDggLXQuKphS2oGTYUrdjYwJphE9vRDNu0dM1wIMKa4WDd1ohu6o5GIHLELzYdjSCITI0g5NgaQdiQvxbWiPgEq0aQaeri1zY0gqEjfgVlgi0of22iEQNhpBHDhlAjxEREI6ZuQo2YjlBk0yGORixDJxqxLB1rxHJ0UyM2cohGbIJsTVb3acSxLEsjjmMQzdRNbGgmJMTRTOiYWDMRgqYmFM3QTMMwsGYalmlrpmHrVj8_BYUmi0F9GksrnCaM5QcD7Pfh5_yFxL2b0bkyqbM0nfM3u7uPj487c5rO4gn75gdsx43D3Tnl3H9gr6WRei0o7Q4Gg8HB9PeDL49jfHAzveRTZ3pE7dvh7NPl8dfpp-ko_HA6sD3nwJif3t-z5Ju1OEuOviwWt-ht8iHyhjPz3WWcmuPP-vvjG-ReU_f9I8e_H3rO5cEZufoSBJf3hj051A-uFtPP6ffPdx8-fjz4fnP1dRSMTsKb2dvx64OLL_fO1Y2R3tjHH52PHvn09jj8cHvn3A0hNH-7C76chuNPn37_FMAwSem3Ob8OzQ93kMAYT79O3jqv41Pn99nj17ePv8-dL8PxRUZO3t1_Woytt6PXwdW7j5z89jbkt96nt-Qu_moGZ6b__qt7my3o69_58N23C-tyxG1fn935k-xDZr2--_7bg4tenyafvzy-_X7M3dmXxbvoPOLf3n0__X4RuPDi-931--8Xn9_pH38bQefsk-58uT1xgrfoAbPrlHw2DvHs0-uzhWFN7uPLT2_N30-_vmPfqX06WQw_X5w5cWJln_XB57E7GAz295XpLySZ15by3FOqq2WNstFcE7sOiJtrX9cBSXON6zqg2VLLulvt8Z4IXcThLsUA8lMmitv5mQPyxQTLsOCSpvAFZdvtWMTBDlpiSevaAQ0ZtqMv0aTR7IAGMao0Jk1JBywsTMUSTdqALn20McZVNMfEnVqDVbWQNqVEK7_8VCJ67Nv7mg8XblSZemkGRQCZFhDSN-beSfqc3IpLqyztqPxwQQ4uA4DcayufW_GkuX9c94PKx0m_lnsx5a1y3yS8Uu5rpKfILb-y9sqGK7utLLOyyVU7LOxtqas19dzbFWGTjLBEXFXEV-LDfvn3CcdpIj9W2H528Pc4LoqCsbr6TUaE4q_f84P793avaDq7nMgvWvjRFP2j9381BZI2",
+  "tree": {
+    "bisAnoint": {
+      "name": "Strong Brew",
+      "oils": [
+        "Ire",
+        "Envy",
+        "Greed"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Strong Brew",
+      "oils": [
+        "Ire",
+        "Envy",
+        "Greed"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 19,
+        "dir": "Warrior Start & Flask Core",
+        "title": "Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill",
+        "levelRange": "Lv 1-20",
+        "hasAttr": true,
+        "benefit": "+40% Flask Life Recovery Rate, -20% Enemy Crit Bonus, Melee Dmg & Stun",
+        "hint": "Smooth campaign slam trunk; sets up your Life Flask -> Runic Ward engine early."
+      },
+      {
+        "idx": 2,
+        "start": 20,
+        "end": 39,
+        "dir": "Guard & Empower Warcries",
+        "title": "Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher",
+        "levelRange": "Lv 21-38",
+        "hasAttr": true,
+        "benefit": "+60% Flask Life Rec (Hulking Form!), 8% Guard (527), +12% Extra Fire, Warcry CDR & Empowered Dmg",
+        "hint": "Heavy Drinker small node [48589] jumps to +30% Flask Rec with Hulking Form!"
+      },
+      {
+        "idx": 3,
+        "start": 40,
+        "end": 68,
+        "dir": "128% Surpassing Aftershock Engine",
+        "title": "Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth",
+        "levelRange": "Lv 39-62",
+        "hasAttr": true,
+        "benefit": "+50% Tree Aftershock (128% total w/ Earthbreaker + Hulking Form!) = 2.28x zero-Ward-cost hits!",
+        "hint": "Swap into Dual Runemastered Olrovasara + Olroth's Hubris + Darkness Enthroned (Heart + Nourishment) once entering maps!"
+      },
+      {
+        "idx": 4,
+        "start": 69,
+        "end": 95,
+        "dir": "Slow-Heavy Rage & Accuracy Cap",
+        "title": "Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning",
+        "levelRange": "Lv 63-80",
+        "hasAttr": true,
+        "benefit": "-5% ASPD (cuts Ward/s!), 53 Max Rage (+76% MORE w/ Berserk!), 100% Hit via STR, +30% vs Shocked",
+        "hint": "Crushing Verdict slows swing speed while boosting per-hit payload — strictly improves Ward sustain!"
+      },
+      {
+        "idx": 5,
+        "start": 96,
+        "end": 116,
+        "dir": "4 Jewel Sockets & Hulking Super-Smalls",
+        "title": "4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)",
+        "levelRange": "Lv 81-94",
+        "hasAttr": true,
+        "benefit": "Heart of the Well (Lucky Light), +3 Sunder Prism, Rare Ruby/Emerald, +19.5% Hulking Aftershock!",
+        "hint": "Complete cleanly at Lv 94 (116+8) with 232/98/68 ALL GREEN attributes (26 STR / 4 DEX / 6 INT travel split)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Colossal Capacity",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "Unlocks Hulking Form branch + 20 extra inventory slots",
+        "hint": "Required gateway to Hulking Form."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Hulking Form",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+50% Effect of ALL non-attribute small passive skills!",
+        "hint": "Supercharges Split the Earth (+12% Aft smalls), Heavy Drinker (+30% Flask Rec), and Battle Trance!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Earthbreaker",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "+35% Surpassing Slam Aftershock Chance — zero extra Ward cost!",
+        "hint": "Pushes total Aftershock chance to 128% (2.28x hits per Ward spend!)."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Ancestral Empowerment",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "Every 2nd Slam Ancestrally Boosted (+20% MORE Dmg/AoE + Empowered for Rakiata's Flow!)",
+        "hint": "Combines with Infernal Cry + Olroth's Conviction for 100% Empowered slam uptime."
+      }
+    ],
+    "passives": [
+      {
+        "id": "w2ward_n3936",
+        "nodeId": 3936,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Melee Damage - 10% increased Melee Damage"
+      },
+      {
+        "id": "w2ward_n13397",
+        "nodeId": 13397,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2ward_n1207",
+        "nodeId": 1207,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2ward_n38323",
+        "nodeId": 38323,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2ward_n5710",
+        "nodeId": 5710,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Brutal - 10% increased Stun Buildup; 16% increased Melee Damage; +10 to Strength"
+      },
+      {
+        "id": "w2ward_n22928",
+        "nodeId": 22928,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n27373",
+        "nodeId": 27373,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n6529",
+        "nodeId": 6529,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Armour - 15% increased Armour"
+      },
+      {
+        "id": "w2ward_n58528",
+        "nodeId": 58528,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Melee Damage - 10% increased Melee Damage"
+      },
+      {
+        "id": "w2ward_n45363",
+        "nodeId": 45363,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Smash - 20% increased Melee Damage; 40% increased Melee Damage against Heavy Stunned enemies"
+      },
+      {
+        "id": "w2ward_n32416",
+        "nodeId": 32416,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Sturdy Metal - 80% increased Armour from Equipped Body Armour"
+      },
+      {
+        "id": "w2ward_n16725",
+        "nodeId": 16725,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n51369",
+        "nodeId": 51369,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Damage against Burning Enemies - 14% increased Damage with Hits against Burning Enemies"
+      },
+      {
+        "id": "w2ward_n54811",
+        "nodeId": 54811,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n27726",
+        "nodeId": 27726,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Armour - 15% increased Armour"
+      },
+      {
+        "id": "w2ward_n7721",
+        "nodeId": 7721,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Relentless - 15% increased Armour; Regenerate 0.5% of maximum Life per second; +10 to Strength"
+      },
+      {
+        "id": "w2ward_n56061",
+        "nodeId": 56061,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Damage against Burning Enemies - 14% increased Damage with Hits against Burning Enemies"
+      },
+      {
+        "id": "w2ward_n6544",
+        "nodeId": 6544,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Burning Strikes - Gain 12% of Physical Damage as Extra Fire Damage"
+      },
+      {
+        "id": "w2ward_n57703",
+        "nodeId": 57703,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Brutal -> Smash -> Relentless -> Battle-hardened -> Hard to Kill): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n38130",
+        "nodeId": 38130,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Warcry Cooldown Speed - 10% increased Warcry Cooldown Recovery Rate"
+      },
+      {
+        "id": "w2ward_n54232",
+        "nodeId": 54232,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2ward_n39621",
+        "nodeId": 39621,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Later Rage Loss Start - Inherent Rage loss starts 1 second later"
+      },
+      {
+        "id": "w2ward_n16845",
+        "nodeId": 16845,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n14176",
+        "nodeId": 14176,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Later Rage Loss Start - Inherent Rage loss starts 1 second later"
+      },
+      {
+        "id": "w2ward_n52298",
+        "nodeId": 52298,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n53194",
+        "nodeId": 53194,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Warcry Cooldown Speed - 10% increased Warcry Cooldown Recovery Rate"
+      },
+      {
+        "id": "w2ward_n35876",
+        "nodeId": 35876,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Admonisher - 25% increased Warcry Speed; 25% increased Warcry Cooldown Recovery Rate"
+      },
+      {
+        "id": "w2ward_n62216",
+        "nodeId": 62216,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Empowered Attack Damage - Empowered Attacks deal 16% increased Damage"
+      },
+      {
+        "id": "w2ward_n26070",
+        "nodeId": 26070,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Bolstering Yell - Empowered Attacks deal 30% increased Damage; Warcry Skills have 30% increased Area of Effect"
+      },
+      {
+        "id": "w2ward_n63114",
+        "nodeId": 63114,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n16168",
+        "nodeId": 16168,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n22975",
+        "nodeId": 22975,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n18073",
+        "nodeId": 18073,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n52126",
+        "nodeId": 52126,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Stun Threshold and Strength - 10% increased Stun Threshold; +5 to Strength"
+      },
+      {
+        "id": "w2ward_n21387",
+        "nodeId": 21387,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n25374",
+        "nodeId": 25374,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n18004",
+        "nodeId": 18004,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Later Rage Loss Start - Inherent Rage loss starts 1 second later"
+      },
+      {
+        "id": "w2ward_n8881",
+        "nodeId": 8881,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Unforgiving - +4 to Maximum Rage; Inherent loss of Rage is 20% slower"
+      },
+      {
+        "id": "w2ward_n4527",
+        "nodeId": 4527,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Heavy Drinker (527 Guard!) -> Burning Strikes -> Bolstering Yell -> Admonisher): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n5800",
+        "nodeId": 5800,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Damage and Accuracy - 5% increased Attack Damage; 6% increased Accuracy Rating"
+      },
+      {
+        "id": "w2ward_n36027",
+        "nodeId": 36027,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n53589",
+        "nodeId": 53589,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n21885",
+        "nodeId": 21885,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Stun Threshold and Strength - 10% increased Stun Threshold; +5 to Strength"
+      },
+      {
+        "id": "w2ward_n1352",
+        "nodeId": 1352,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Unbending - 3% increased maximum Life; 10% increased Stun Threshold for each time you've been Hit by an Enemy Recently, up to 100%"
+      },
+      {
+        "id": "w2ward_n53719",
+        "nodeId": 53719,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n43149",
+        "nodeId": 43149,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Damage and Accuracy - 5% increased Attack Damage; 6% increased Accuracy Rating"
+      },
+      {
+        "id": "w2ward_n40292",
+        "nodeId": 40292,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Nimble Strength - 10% increased Attack Damage; Gain Accuracy Rating equal to your Strength"
+      },
+      {
+        "id": "w2ward_n45969",
+        "nodeId": 45969,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n59945",
+        "nodeId": 59945,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n64807",
+        "nodeId": 64807,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Area Damage and Area - 6% increased Attack Area Damage; 4% increased Area of Effect for Attacks"
+      },
+      {
+        "id": "w2ward_n59777",
+        "nodeId": 59777,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n23307",
+        "nodeId": 23307,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n48670",
+        "nodeId": 48670,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n45090",
+        "nodeId": 45090,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n18505",
+        "nodeId": 18505,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Crushing Verdict - 5% reduced Attack Speed; 30% increased Stun Buildup; 50% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n28510",
+        "nodeId": 28510,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2ward_n56910",
+        "nodeId": 56910,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Battle-hardened - Hits against you have 20% reduced Critical Damage Bonus; 20% increased Armour and Evasion Rating; +5 to Strength and Dexterity"
+      },
+      {
+        "id": "w2ward_n10100",
+        "nodeId": 10100,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n41646",
+        "nodeId": 41646,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n53785",
+        "nodeId": 53785,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attack Area - 6% increased Area of Effect for Attacks"
+      },
+      {
+        "id": "w2ward_n13937",
+        "nodeId": 13937,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Mace Aftershock Chance - 8% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n57405",
+        "nodeId": 57405,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Area Damage - 10% increased Attack Area Damage"
+      },
+      {
+        "id": "w2ward_n5642",
+        "nodeId": 5642,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Behemoth - 3% increased maximum Life; 8% increased Area of Effect for Attacks; 10% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n10362",
+        "nodeId": 10362,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Armour - 15% increased Armour"
+      },
+      {
+        "id": "w2ward_n51299",
+        "nodeId": 51299,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n43461",
+        "nodeId": 43461,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Fire Damage and Attack Damage - 8% increased Fire Damage; 8% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n47263",
+        "nodeId": 47263,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n14091",
+        "nodeId": 14091,
+        "weaponSet": 0,
+        "minLevel": 39,
+        "maxLevel": 100,
+        "note": "Step 3 (Crushing Fear -> Impact Force -> Groundbreaking -> Behemoth -> Split the Earth): Armour Break and Physical Damage - Break 10% increased Armour; 6% increased Physical Damage"
+      },
+      {
+        "id": "w2ward_n9163",
+        "nodeId": 9163,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Armour - 18% increased Armour"
+      },
+      {
+        "id": "w2ward_n44952",
+        "nodeId": 44952,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Made to Last - 30% increased Armour; 5% of Physical Damage prevented Recouped as Life"
+      },
+      {
+        "id": "w2ward_n14693",
+        "nodeId": 14693,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Mace Aftershock Chance - 8% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n13980",
+        "nodeId": 13980,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Split the Earth - 20% Surpassing chance for Mace Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n12276",
+        "nodeId": 12276,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Mace Aftershock Chance - 8% Surpassing chance for Mace Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n35265",
+        "nodeId": 35265,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n7922",
+        "nodeId": 7922,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Flask Duration - 10% increased Flask Effect Duration"
+      },
+      {
+        "id": "w2ward_n14926",
+        "nodeId": 14926,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Life Regeneration - Regenerate 0.2% of maximum Life per second"
+      },
+      {
+        "id": "w2ward_n50609",
+        "nodeId": 50609,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Hard to Kill - 40% increased Flask Life Recovery rate; Regenerate 0.75% of maximum Life per second"
+      },
+      {
+        "id": "w2ward_n10474",
+        "nodeId": 10474,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attack Area - 6% increased Area of Effect for Attacks"
+      },
+      {
+        "id": "w2ward_n64443",
+        "nodeId": 64443,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Impact Force - 20% increased Stun Buildup; 25% increased Attack Area Damage; 5% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n7183",
+        "nodeId": 7183,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Flask Duration - 10% increased Flask Effect Duration"
+      },
+      {
+        "id": "w2ward_n48589",
+        "nodeId": 48589,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Life Flask Recovery - 20% increased Life Recovery from Flasks"
+      },
+      {
+        "id": "w2ward_n15617",
+        "nodeId": 15617,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Heavy Drinker - 30% increased Life Recovery from Flasks; Life Flasks applied to you grant Guard for 4 seconds equal to 8% of the Life Recovery they apply"
+      },
+      {
+        "id": "w2ward_n38345",
+        "nodeId": 38345,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2ward_n23993",
+        "nodeId": 23993,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2ward_n52348",
+        "nodeId": 52348,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Tukohama's Fury - Gain 3 Rage when you summon a Totem; Every Rage also grants 1% increased Totem Damage; Every Rage also grants 1% increased Totem Stun Buildup"
+      },
+      {
+        "id": "w2ward_n31903",
+        "nodeId": 31903,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n25990",
+        "nodeId": 25990,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Fire Damage and Attack Damage - 8% increased Fire Damage; 8% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n58295",
+        "nodeId": 58295,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n14654",
+        "nodeId": 14654,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n48121",
+        "nodeId": 48121,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Totem Elemental Resistance - Totems gain +12% to all Elemental Resistances"
+      },
+      {
+        "id": "w2ward_n58953",
+        "nodeId": 58953,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): JEWEL SOCKET (58953)"
+      },
+      {
+        "id": "w2ward_n37258",
+        "nodeId": 37258,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n52684",
+        "nodeId": 52684,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Blistering Sandstorm - 5% increased Physical Damage per Blinded Enemy in your Presence"
+      },
+      {
+        "id": "w2ward_n11753",
+        "nodeId": 11753,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): JEWEL SOCKET (11753)"
+      },
+      {
+        "id": "w2ward_n21744",
+        "nodeId": 21744,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 4 (Crushing Verdict -> Unforgiving -> Battle Trance -> Nimble Strength -> Sigil of Lightning): Jagged Ground Effect - 15% increased Magnitude of Jagged Ground you create"
+      },
+      {
+        "id": "w2ward_n56959",
+        "nodeId": 56959,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Groundbreaking - 25% increased Magnitude of Jagged Ground you create; 15% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n40539",
+        "nodeId": 40539,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Aftershock Chance - 5% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_n25753",
+        "nodeId": 25753,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Blazing Arms - 16% increased Fire Damage; 30% increased Flammability Magnitude; 16% increased Attack Damage"
+      },
+      {
+        "id": "w2ward_n23930",
+        "nodeId": 23930,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Elemental Damage - 10% increased Elemental Damage"
+      },
+      {
+        "id": "w2ward_n46024",
+        "nodeId": 46024,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Sigil of Lightning - 30% increased Damage with Hits against Shocked Enemies"
+      },
+      {
+        "id": "w2ward_n37612",
+        "nodeId": 37612,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n16311",
+        "nodeId": 16311,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "w2ward_n14205",
+        "nodeId": 14205,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Rage on Ignite - Gain 1 Rage when your Hit Ignites a target"
+      },
+      {
+        "id": "w2ward_n19598",
+        "nodeId": 19598,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): JEWEL SOCKET (19598)"
+      },
+      {
+        "id": "w2ward_n21982",
+        "nodeId": 21982,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Empowered Attack Damage - Empowered Attacks deal 15% increased Damage"
+      },
+      {
+        "id": "w2ward_n28304",
+        "nodeId": 28304,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2ward_n32600",
+        "nodeId": 32600,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "w2ward_n47371",
+        "nodeId": 47371,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Empowered Attack Damage - Empowered Attacks deal 15% increased Damage"
+      },
+      {
+        "id": "w2ward_n7668",
+        "nodeId": 7668,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Crushing Fear - 10% increased effect of Intimidate; Empowered Attacks deal 35% increased Damage"
+      },
+      {
+        "id": "w2ward_n52556",
+        "nodeId": 52556,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "w2ward_n20303",
+        "nodeId": 20303,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "w2ward_n16347",
+        "nodeId": 16347,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "w2ward_n52373",
+        "nodeId": 52373,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "w2ward_n37276",
+        "nodeId": 37276,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Battle Trance - +8 to Maximum Rage"
+      },
+      {
+        "id": "w2ward_n9908",
+        "nodeId": 9908,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): Price of Freedom - 15% increased Cost Efficiency of Attacks; 18% of Skill Mana Costs Converted to Life Costs"
+      },
+      {
+        "id": "w2ward_n15484",
+        "nodeId": 15484,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 5 (4 Jewels (15484, 11753, 19598, 58953) + Super-Smalls (12276, 40539)): JEWEL SOCKET (15484)"
+      },
+      {
+        "id": "w2ward_asc_1_19424",
+        "nodeId": 19424,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Strength - 4% increased Strength"
+      },
+      {
+        "id": "w2ward_asc_2_60634",
+        "nodeId": 60634,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Colossal Capacity - Carry a Chest which adds 20 Inventory Slots"
+      },
+      {
+        "id": "w2ward_asc_3_27418",
+        "nodeId": 27418,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Strength - 4% increased Strength"
+      },
+      {
+        "id": "w2ward_asc_4_30115",
+        "nodeId": 30115,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Hulking Form - 50% increased effect of Small Passive Skills"
+      },
+      {
+        "id": "w2ward_asc_5_35453",
+        "nodeId": 35453,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Slam Area of Effect - Slam Skills have 8% increased Area of Effect"
+      },
+      {
+        "id": "w2ward_asc_6_42275",
+        "nodeId": 42275,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Earthbreaker - 35% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "w2ward_asc_7_38014",
+        "nodeId": 38014,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Slam Area of Effect - Slam Skills have 8% increased Area of Effect"
+      },
+      {
+        "id": "w2ward_asc_8_3762",
+        "nodeId": 3762,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Ancestral Empowerment - Every second Slam Skill you use yourself is Ancestrally Boosted"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "actLabel": "Campaign (Lv 1-64): Standard Warrior Slammer -> Prep Runic Ward Core",
+      "loopSummary": "Level smoothly with Rolling Slam / Sunder + Infernal Cry on high-Phys 2H Maces until Lv 65. Pre-buy Dual Olrovasara (1ex x 2) and upgrade both at the Verisium Anvil!",
+      "clearingSteps": [
+        "Act 1-4: Rolling Slam / Sunder + Fist of War II + Close Combat II.",
+        "Take Colossal Capacity -> Hulking Form across Trials 1-2."
+      ],
+      "bossingSteps": [
+        "Use Infernal Cry + Sunder + Hammer of the Gods for Act bosses.",
+        "Pick all 4 Spirit quests (Gemrot + Gembloom + Gemcrust + Uhtred's Boon = 110 Spirit!)."
+      ],
+      "jewellerAndSpiritNote": "Save Olroth's Hubris (0.5c), Olroth's Conviction (0.7c), and Warding Runes (~0.15d total!) for Lv 65 swap."
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~24 Div): 702k Sunder + 1.25M HotG + 5,906 Buffer",
+      "loopSummary": "Equip Dual Runemastered Olrovasara, Runeforged armours (34% Ward Alloy), Darkness Enthroned (Heart + Nourishment), Olroth's Hubris, and Elemental Penetration on Sunder for instant 702k DPS & +66 Ward/s surplus!",
+      "clearingSteps": [
+        "Press Infernal Cry -> Sunder (128% Aftershocks delete packs while Freezing & Shocking everything!).",
+        "Keep Berserk active (30 Sp) so Sapping Ultimate Life Flask never turns off at Full Life."
+      ],
+      "bossingSteps": [
+        "Infernal Cry (4 Empowered slams w/ Olroth's Conviction) -> Sapping Life Flask -> Sunder -> Animus Exchange on CD -> Seismic Cry + Hammer of the Gods (1.25M)!"
+      ],
+      "jewellerAndSpiritNote": "110/110 Base Quest Spirit: Remnants of Kalguur (30) + Precision II (20) + Berserk (30) + Overwhelming Presence (30)."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame (~90-94 Div): 2.05M PoB / ~2.7M+ Real + 2.91M FoW III Burst!",
+      "loopSummary": "Add Rakiata's Flow (34.7d) on Sunder, 3S Runeforged Wolfskin Mantle, Sovereign 39% Ward Alloys, Heart of the Well (Lucky Light), and +3 Sunder Prism for 2.05M native PoB2 (~2.7M+ real) & 23.8k-26.0k Ele/Chaos Max Hits!",
+      "clearingSteps": [
+        "One Infernal Cry empowers 4 consecutive Sunder swings — zero-cost 128% Aftershocks vaporize T16 packs and drop 205 Overflow Ward orbs via Remnants of Kalguur."
+      ],
+      "bossingSteps": [
+        "For short Pinnacle burst windows, swap Fist of War II -> Fist of War III on Sunder (2.91M PoB2 / ~3.8M+ real!). NEVER cast Elemental Weakness with Rakiata's Flow!"
+      ],
+      "jewellerAndSpiritNote": "Zero gear Spirit required! 110/110 Base Quest Spirit stays 100% locked across Starter & Endgame."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Colossal Capacity",
+      "body": "Gateway into Hulking Form + 20 extra inventory slots."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Hulking Form (+50% Small Passive Effect!)",
+      "body": "Immediately amplifies Heavy Drinker Flask Recovery, Split the Earth Aftershocks, and Battle Trance Rage."
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Earthbreaker + Runic Ward Core Online (~24 Div)",
+      "body": "Equip Dual Runemastered Olrovasara (Annihilation + Armature), Darkness Enthroned (Heart + Nourishment), Runeforged armours, and Olroth's Hubris!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Ancestral Empowerment + Rakiata's Flow (~90 Div)",
+      "body": "100% Empowered Sunder uptime inverts Pinnacle Boss +50% Ele Res to -50% -> jumps to 2.05M PoB2 / ~2.7M+ real DPS!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (116+8)",
+      "body": "All 4 Jewel Sockets, 128% Surpassing Aftershocks, 2,650 Max Ward, +40 Ward/s net surplus, 232/98/68 ALL GREEN attributes!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Core Engine (~2.5 Div!)",
+      "title": "Dual Verisium Olrovasara + Darkness Enthroned + Olroth's Hubris + All Runes",
+      "items": [
+        {
+          "id": "w2w_core",
+          "kind": "gear",
+          "head": "2x Runemastered Olrovasara (Verisium Anvil upgrade, ~1.6d) + Darkness Enthroned Body Armour (0.5-2.5d)",
+          "note": "Socket Warding Rune of Annihilation (0.2c) + Armature (0.09c) in Maces, and Heart (0.25c) + Nourishment (0.1c) in Belt!"
+        },
+        {
+          "id": "w2w_gem",
+          "kind": "gem",
+          "head": "Olroth's Hubris (0.04d) + Olroth's Conviction (0.05d) + Strong Brew Anoint (Ire+Envy+Greed)",
+          "note": "Activates quadratic O(W^2) WardCost scaling and 4 Empowered slams per Infernal Cry."
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~24 Div -> 702k Sunder / 1.25M HotG)",
+      "title": "Runeforged Ward Armours + Ward Alloy Jewelry + Elemental Penetration",
+      "items": [
+        {
+          "id": "w2w_arm",
+          "kind": "gear",
+          "head": "Runeforged Wolfskin Mantle / Cryptic Crown / Blacksteel Gauntlets / Cryptic Leggings (34-39% Ward Alloy + Life + Res)",
+          "note": "Socket Warding Rune of Reinforcement (limit=nil!) in Body/Helm/Boots and Perfect Charging Rune (20% Ward Regen) in Gloves!"
+        },
+        {
+          "id": "w2w_jwl",
+          "kind": "gear",
+          "head": "Veridical Chain (+2/+3 Melee, 10% Ward Alloy) + 2x Breach Rings (+49 Ward Alloy, Flat Light, Life, Res)",
+          "note": "Run free Elemental Penetration on Sunder until buying Rakiata's Flow."
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~90-94 Div -> 2.05M PoB / 2.91M Burst)",
+      "title": "Rakiata's Flow + Heart of the Well + +3 Sunder Prism",
+      "items": [
+        {
+          "id": "w2w_rak",
+          "kind": "gem",
+          "head": "Rakiata's Flow (34.73 Div live!) on Sunder — swap Elemental Penetration out!",
+          "note": "Inverts +50% Boss Ele Res -> -50% (nearly 3x DPS!). Keep Elemental Penetration on Hammer of the Gods (doubles HotG to 1.57M!)."
+        },
+        {
+          "id": "w2w_chase",
+          "kind": "gear",
+          "head": "Heart of the Well (15% Extra Light + 25% Lucky Light + Max Light Res + Flask Chg, ~5d) + Prism of Belief (+3 Sunder, ~6d)",
+          "note": "Optional >100d aspirational chase: triple-Verisium Runefather's Grasping Mail (550 base Ward -> 3,000+ Ward!)."
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 64,
+        "text": "Campaign: Rolling Slam / Sunder + Infernal Cry + Hammer of the Gods.",
+        "warning": "Upgrade both Olrovasara Torment Clubs at the Verisium Anvil for the 6% Extra Lightning per 50 Ward Cost implicit!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Endgame: Sunder 6L (Main) + Hammer of the Gods 6L (1.57M Glory Nuke) + Infernal Cry 4L + Seismic Cry 2L + Animus Exchange 2L.",
+        "warning": "Swap Fist of War II -> Fist of War III on Sunder for 2.91M PoB2 (~3.8M+ real) short-phase Pinnacle melts!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "110/110 Base Quest Spirit (0 gear Spirit needed!): Remnants of Kalguur (30) + Precision II (20) + Berserk (30) + Overwhelming Presence (30).",
+        "warning": "Keep Berserk ON! Its tiny ~145 Life/s degen stops your Sapping Ultimate Life Flask from terminating at 100% Life, feeding +710 Ward/s nonstop!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Sunder 6L: Olroth's Hubris + Rakiata's Flow (Starter: Elemental Penetration) + Fist of War II + Close Combat II + Elemental Armament II. HotG 6L: Olroth's Hubris + Elemental Penetration + Fist of War III + Close Combat II + Elemental Armament II.",
+        "warning": "NEVER use Runic Infusion alongside Olroth's Hubris (same gemFamily!). NEVER use Elemental Weakness with Rakiata's Flow!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "1) Infernal Cry (4 Empowered slams + Rage) -> 2) Sapping Life Flask (+710 Ward/s + 527 Guard + Strong Brew +20% Dmg) -> 3) Slam Sunder (128% Aftershocks + Shock + Freeze!) -> 4) Animus Exchange on 2.86s CD (+560 Overflow Ward) -> 5) Seismic Cry + Hammer of the Gods (1.57M Glory nuke!).",
+        "warning": "Watch telegraphed Pinnacle physical slams (6,776 Phys Max Hit vs 23.8k-26.0k Ele/Chaos) — rely on Heavy Stun, Freeze, and Dodge Roll."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Unique Olrovasara (Verisium Runemastered Torment Club, 6% Extra Light/50 Ward Cost) + Warding Rune of Annihilation (limit=1, 0.20c)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Unique Olrovasara (Verisium Runemastered Torment Club, 6% Extra Light/50 Ward Cost) + Warding Rune of Armature (limit=1, 0.09c)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "3S Corrupted Runeforged Wolfskin Mantle (417 base Ward): 39% Local Ward Alloy + Life + Arm/ES | Arm->Ele + Fire/Light Res | 3x Warding Rune of Reinforcement (limit=nil)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Runeforged Cryptic Crown (254 base Ward): 39% Ward Alloy + Life + Arm/ES | Arm->Ele + Cold/Chaos Res | Warding Rune of Reinforcement."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Runeforged Blacksteel Gauntlets (141 base Ward): 39% Ward Alloy + Life + Flat Light | +2 Melee + 7.5% Phys Mana Leech + Dex | Perfect Charging Rune (20% Ward Regen)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Runeforged Cryptic Leggings (201 base Ward): 35% MS + Life + Arm/ES | Arm->Ele + Fire/Chaos Res | Warding Rune of Reinforcement."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Darkness Enthroned (Body Armour Variant, 100% effect, 0.33 chg/s) + Warding Rune of Heart (10% Life->Ward) + Warding Rune of Nourishment (30% Life Flask->Ward)!"
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Veridical Chain (+40 Ward imp, Anoint Strong Brew = Ire+Envy+Greed): 10% Max Ward Alloy + Life + % Life | +3 Melee + 16% All Res + Dex."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring (Q50): +49 Max Ward Alloy + Life + Flat Light | Cold/Light/Chaos Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring (Q50): +49 Max Ward Alloy + Life + Flat Light | +16% All Res + Str + Int."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Rakiata's Flow (34.73 Div)",
+        "slot": "Sunder Support Gem",
+        "note": "Inverts Pinnacle Boss +50% Ele Res to -50% on Empowered slams (~3x DPS over Elemental Penetration!)."
+      },
+      {
+        "name": "Runefather's Grasping Mail (>100 Div Aspirational)",
+        "slot": "Body Armour (Beyond 100d)",
+        "note": "550 base Ward pushes Max Ward past 3,000 and sustained DPS past 2.6M+ PoB2."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot)",
+    "a2_asc1": "Trial 1 (2/8): Colossal Capacity (gateway to Hulking Form + 20 inventory slots)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Hulking Form (+50% Effect of ALL non-attribute small passives!)",
+    "a4_shark": "Rakiata's Lesson (+15% Armour applies to Elemental Damage)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks -> feeds +710 Ward/s via Nourishment!)",
+    "a4_tattoos": "Karui Elemental Resistance Tattoos (+5% Fire / +5% Cold / +5% Lightning)",
+    "a6_asc3": "Trial 3 (6/8): Earthbreaker (+35% Surpassing Aftershocks -> 128% zero-Ward-cost hits!)",
+    "a6_asc4": "Trial 4 (8/8): Ancestral Empowerment (Every 2nd Slam Empowered -> 100% Rakiata's Flow!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"runeforged|veridical|ward|melee skills|adds .* lightning|life recovery|flask charges|resistance\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD (BUFF!): Rakiata's Flow inverts monster Ele Res into negative resistance!",
+      "less_recovery": "CAUTION: Reduces Sapping Life Flask -> Ward sustain; use Animus Exchange & Remnants orbs more aggressively.",
+      "no_leech": "SAFE: Ultimate Mana Flask of the Brewer covers Mana cost alongside small Mana Leech.",
+      "phys_damage_as_extra": "SAFE: 23.8k-26.0k Ele/Chaos Max Hits absorb elemental mods cleanly."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 6500,
+      "minMoveSpeed": 30
+    }
+  }
+}

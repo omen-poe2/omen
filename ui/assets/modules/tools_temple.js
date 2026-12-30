@@ -49,6 +49,8 @@
     let economyLoading = false;
 
     let boardView = "this_turn"; // this_turn | current | after_run | future
+    let boardOrientation = "diamond"; // diamond (exact PoE 2 in-game 45-deg Console) | square
+    let settingsOpen = false;
     let selectedTileIdx = null;
     let highlightedTileIdx = null;
     let customBuilderOn = false;
@@ -616,6 +618,7 @@
           });
           commitStateChange(nextSt, true);
           boardView = applied.openEncounter ? "current" : (nextSt.run ? "after_run" : "this_turn");
+          if (applied.autoCompletedRun) justFinishedConsole = false;
           ctx.showToast((applied && applied.summary) || "Console screenshot synced & solved! (Click Undo to revert)");
         } else {
           pendingCapture = buildReviewSession(captureData, imgObj.img, imgObj.url);
@@ -692,6 +695,7 @@
         });
         commitStateChange(nextSt, true);
         boardView = applied.openEncounter ? "current" : (nextSt.run ? "after_run" : "this_turn");
+        if (applied.autoCompletedRun) justFinishedConsole = false;
         ctx.showToast((applied && applied.summary) || "Reviewed screenshot applied & solved!");
       } else {
         ctx.showToast((applied && applied.summary) || "Could not apply screenshot review — check tile selections.");
@@ -967,7 +971,7 @@
         return `<div class="temple-client-banner">
           <div class="temple-client-banner-main">
             ${ctx.ico("temple")}
-            <span><b>Inside Atziri's Temple</b> (${ctx.escHtml(ct.lastZone || "Atziri's Temple")}) — follow Phase 2 Inside the Temple below (Loot / Do Not Click / Boss Verdict).</span>
+            <span><b>Inside Atziri's Temple</b> (${ctx.escHtml(ct.lastZone || "Atziri's Temple")}) — follow the Run Checklist on the right. Paste Xipocado's Console (<b>Ctrl+V</b>) if you kill the Architect, or close the Temple when done.</span>
           </div>
           <span class="pill pill-green pill-xs">Live Client.txt</span>
         </div>`;
@@ -975,9 +979,9 @@
       return `<div class="temple-client-banner">
         <div class="temple-client-banner-main">
           ${ctx.ico("camera")}
-          <span>Returned from Atziri's Temple — press <b>Ctrl+V</b> with a Console screenshot to sync losses &amp; solve next turn!</span>
+          <span>Returned from Atziri's Temple — <b>Close the Temple</b> in-game so rooms collapse &amp; your new hand deals, then screenshot the Console &amp; press <b>Ctrl+V</b> here!</span>
         </div>
-        <button id="templeBannerPasteBtn" type="button" class="btn btn-sm btn-brass">Read Clipboard</button>
+        <button id="templeBannerPasteBtn" type="button" class="btn btn-sm btn-brass">Paste Console (Ctrl+V)</button>
       </div>`;
     }
 
@@ -987,128 +991,107 @@
       const infuserBadge = getInfuserPriceBadge();
       const omen = (st.omen && typeof st.omen === "object") ? st.omen : {};
       const atlasMax = Boolean(st.atlasReady);
+      const cycleStage = st.encounter ? 2 : (st.run ? 2 : 1);
+      const showSettings = settingsOpen || goalKey === "custom";
 
-      return `<div class="card temple-header-card">
-        <div class="temple-header-top">
-          <div class="temple-title-row">
+      return `<div id="templeDropzone" class="card temple-command-bar">
+        <div class="temple-cmd-row">
+          <div class="temple-cmd-left">
             <span class="temple-title-ico">${ctx.ico("temple")}</span>
-            <span class="card-title">Vaal Temple Solver</span>
-            <span class="pill pill-amber pill-xs">No Thinking Required</span>
-            ${economyData && economyData.league ? `<span class="pill pill-xs num">${ctx.escHtml(economyData.league)}${economyData.divineEx ? ` · 1 Div = ${Math.round(economyData.divineEx)} Ex` : ""}</span>` : ""}
+            <span class="card-title" style="font-size:13.5px;">Vaal Temple</span>
+            <span class="pill pill-xs num">Turn ${Number(st.turn || 1)}</span>
+            <div class="temple-cycle-pills" aria-label="In-Game Temple Loop">
+              <span class="temple-cycle-step ${cycleStage === 1 ? "is-now" : "is-done"}">1. Console</span>
+              <span class="temple-cycle-arrow">→</span>
+              <span class="temple-cycle-step ${cycleStage === 2 ? "is-now" : ""}">${st.encounter ? "2. Boss Rewards" : "2. Run Temple"}</span>
+              <span class="temple-cycle-arrow">→</span>
+              <span class="temple-cycle-step">3. Close &amp; Paste</span>
+            </div>
           </div>
-          <div class="hdr-actions">
-            <span class="dim num" style="font-size:11px;">Turn ${Number(st.turn || 1)}</span>
+
+          <div class="temple-cmd-mid">
+            <div class="seg-group" role="radiogroup" aria-label="Vaal Temple Goal">
+              <button type="button" class="seg-btn ${goalKey === "farm" ? "active" : ""}" data-temple-goal="farm" title="Snake chain ON — grows high-tier rooms for maximum currency &amp; drops">Loot Farm</button>
+              <button type="button" class="seg-btn ${goalKey === "smithies" ? "active" : ""}" data-temple-goal="smithies" title="Prioritizes T3/T4 Smithies for Vaal Infuser sales">Infusers${infuserBadge ? ` (${ctx.escHtml(infuserBadge)})` : ""}</button>
+              <button type="button" class="seg-btn ${goalKey === "rush" ? "active" : ""}" data-temple-goal="rush" title="Fastest path to Architect &amp; Atziri for Atlas pts &amp; Lineage Gems">Boss Rush</button>
+              <button type="button" class="seg-btn ${goalKey === "custom" ? "active" : ""}" data-temple-goal="custom" title="Paste a TS1 code or paint a custom room layout">Custom</button>
+            </div>
+          </div>
+
+          <div class="temple-cmd-right">
+            <input id="templeFileInput" type="file" accept="image/*" style="display:none;" />
+            <button id="templePasteClipBtn" type="button" class="btn btn-sm btn-brass" ${captureBusy ? "disabled" : ""} title="Paste Temple Console screenshot from clipboard (or press Ctrl+V anywhere in this tab)">${ctx.ico("camera")} ${captureBusy ? "Reading..." : "Paste (Ctrl+V)"}</button>
+            <button id="templeChooseImgBtn" type="button" class="btn btn-sm btn-ghost" ${captureBusy ? "disabled" : ""} title="Upload a saved screenshot image">Upload</button>
+            <button id="templeDemoBtn" type="button" class="btn btn-sm btn-ghost" title="Load a sample mid-run Temple to test">Sample</button>
+            <button id="templeUndoBtn" type="button" class="btn btn-sm btn-ghost" ${undoSnapshot ? "" : "disabled"} title="Undo last change">Undo</button>
+            <button id="templeSettingsToggleBtn" type="button" class="btn btn-sm ${showSettings ? "btn-blue" : "btn-ghost"}" aria-expanded="${showSettings}" title="Atlas T3/T4, Riches, Biome, Area Level &amp; Reset">${ctx.ico("gear")} ${atlasMax ? "T4" : "T3"} ▾</button>
           </div>
         </div>
 
-        <div class="temple-goal-grid" role="radiogroup" aria-label="Vaal Temple Goal">
-          <button type="button" class="temple-goal-pill ${goalKey === "farm" ? "active" : ""}" data-temple-goal="farm">
-            <div class="temple-goal-head">
-              <span>Farm Currency &amp; Drops</span>
-              <span class="pill pill-green pill-xs">Default</span>
-            </div>
-            <div class="temple-goal-sub">Snake chain ON — grows high-tier rooms for maximum loot</div>
-          </button>
+        ${showSettings ? `
+          <div class="temple-settings-drawer">
+            ${goalKey === "custom" ? `
+              <div class="temple-custom-bar">
+                <input id="templeCustomCodeInput" type="text" value="${ctx.escHtml(customCodeDraft || st.layout || "")}" placeholder="Paste TS1... layout code here" aria-label="Custom TS1 Layout Code" />
+                <button id="templeLoadCodeBtn" type="button" class="btn btn-sm btn-brass">Load Code</button>
+                <button id="templeCopyCodeBtn" type="button" class="btn btn-sm btn-ghost" ${st.layout ? "" : "disabled"}>Copy Code</button>
+                <button id="templeToggleBuilderBtn" type="button" class="btn btn-sm ${customBuilderOn ? "btn-amethyst" : ""}">${customBuilderOn ? "Paint Mode: ON" : "Paint Mode: OFF"}</button>
+                ${customCodeError ? `<span style="color:var(--crimson-bright);font-size:11px;width:100%;">${ctx.ico("warn")} ${ctx.escHtml(customCodeError)}</span>` : ""}
+              </div>
+              ${customBuilderOn ? `
+                <div class="temple-settings-row" style="padding-top:4px;border-top:none;">
+                  <span class="temple-setting-lbl">Paint Room:</span>
+                  <select id="templeBuilderRoomSel" class="temple-select" aria-label="Select room to paint into layout">
+                    ${["path", "garrison", "commander", "armoury", "smithy", "spymaster", "synth", "surgeon", "golem", "alchemy", "thaumaturge", "corruption", "sacrifice", "generator", "vault", "architect"].map(id => `<option value="${id}" ${customBuilderRoom === id ? "selected" : ""}>${ctx.escHtml(roomName(id))}</option>`).join("")}
+                  </select>
+                  <span class="dim" style="font-size:11px;">Click highlighted empty tiles on the board to add · click existing tiles to remove.</span>
+                </div>
+              ` : ""}
+            ` : ""}
 
-          <button type="button" class="temple-goal-pill ${goalKey === "smithies" ? "active" : ""}" data-temple-goal="smithies">
-            <div class="temple-goal-head">
-              <span>Easy Vaal Infusers</span>
-              ${infuserBadge ? `<span class="pill pill-amber pill-xs num">${ctx.escHtml(infuserBadge)}</span>` : ""}
-            </div>
-            <div class="temple-goal-sub">Prioritizes T3/T4 Smithies for quick Vaal Infuser sales</div>
-          </button>
+            <div class="temple-settings-row" style="border-top:none;padding-top:0;">
+              <div class="temple-setting-group">
+                <span class="temple-setting-lbl">Atlas:</span>
+                <div class="seg-group" role="group" aria-label="Atlas Progress">
+                  <button type="button" class="seg-btn ${!atlasMax ? "active" : ""}" data-temple-atlas="0" title="Still earning Incursion Atlas points (< 36/36): Tier III cap">Earning (&lt;36)</button>
+                  <button type="button" class="seg-btn ${atlasMax ? "active" : ""}" data-temple-atlas="1" title="Maxed 36/36 Atlas: Tier IV + 15% retention">Maxed (36/36 · T4)</button>
+                </div>
+              </div>
 
-          <button type="button" class="temple-goal-pill ${goalKey === "rush" ? "active" : ""}" data-temple-goal="rush">
-            <div class="temple-goal-head">
-              <span>Boss Rush &amp; Atlas</span>
-              <span class="pill pill-violet pill-xs">Atziri</span>
-            </div>
-            <div class="temple-goal-sub">Fastest route to Architect &amp; Atziri for Atlas pts &amp; Lineage Gems</div>
-          </button>
+              <label class="temple-check-chip" title="Riches of the Empire Atlas notable (+15% Temple Currency drops)">
+                <input id="templeRichesChk" type="checkbox" ${omen.richesOfTheEmpire ? "checked" : ""} />
+                <span>Riches (+15%)</span>
+              </label>
 
-          <button type="button" class="temple-goal-pill ${goalKey === "custom" ? "active" : ""}" data-temple-goal="custom">
-            <div class="temple-goal-head">
-              <span>Custom Layout</span>
-              <span class="pill pill-blue pill-xs">TS1</span>
-            </div>
-            <div class="temple-goal-sub">Paste any TS1 layout code or paint your own room plan</div>
-          </button>
-        </div>
+              <label class="temple-check-chip" title="Protected Treasures Atlas notable (+50% Vault &amp; restricted room rewards)">
+                <input id="templeProtectedChk" type="checkbox" ${omen.protectedTreasures ? "checked" : ""} />
+                <span>Protected (+50% Vaults)</span>
+              </label>
 
-        ${goalKey === "custom" ? `
-          <div class="temple-custom-bar">
-            <input id="templeCustomCodeInput" type="text" value="${ctx.escHtml(customCodeDraft || st.layout || "")}" placeholder="Paste TS1... layout code here" aria-label="Custom TS1 Layout Code" />
-            <button id="templeLoadCodeBtn" type="button" class="btn btn-sm btn-brass">Load Code</button>
-            <button id="templeCopyCodeBtn" type="button" class="btn btn-sm btn-ghost" ${st.layout ? "" : "disabled"}>Copy Code</button>
-            <button id="templeToggleBuilderBtn" type="button" class="btn btn-sm ${customBuilderOn ? "btn-amethyst" : ""}">${customBuilderOn ? "Layout Builder: ON" : "Layout Builder: OFF"}</button>
-            ${customCodeError ? `<span style="color:var(--crimson-bright);font-size:11px;width:100%;">${ctx.ico("warn")} ${ctx.escHtml(customCodeError)}</span>` : ""}
+              <div class="temple-setting-group">
+                <span class="temple-setting-lbl">Biome:</span>
+                <select id="templeBiomeSel" class="temple-select" aria-label="Preferred Terraforming Biome">
+                  ${BIOME_CHOICES.map(b => `<option value="${ctx.escHtml(b.id)}" ${(omen.preferredBiome || "") === b.id ? "selected" : ""}>${ctx.escHtml(b.label)}</option>`).join("")}
+                </select>
+              </div>
+
+              <div class="temple-setting-group">
+                <span class="temple-setting-lbl">Area:</span>
+                <select id="templeAreaSel" class="temple-select" aria-label="Temple Area Level Tier">
+                  ${AREA_CHOICES.map(a => `<option value="${ctx.escHtml(a.id)}" ${(omen.areaTier || "75+") === a.id ? "selected" : ""}>${ctx.escHtml(a.label)}</option>`).join("")}
+                </select>
+              </div>
+
+              <button id="templeResetBtn" type="button" class="btn btn-sm btn-ghost" style="margin-left:auto;color:var(--crimson-bright);" title="Reset temple to blank entrance (click twice to confirm)">Reset Temple</button>
+            </div>
           </div>
-          ${customBuilderOn ? `
-            <div class="temple-settings-row" style="padding-top:6px;">
-              <span class="temple-setting-lbl">Paint Room:</span>
-              <select id="templeBuilderRoomSel" class="temple-select" aria-label="Select room to paint into layout">
-                ${["path", "garrison", "commander", "armoury", "smithy", "spymaster", "synth", "surgeon", "golem", "alchemy", "thaumaturge", "corruption", "sacrifice", "generator", "vault", "architect"].map(id => `<option value="${id}" ${customBuilderRoom === id ? "selected" : ""}>${ctx.escHtml(roomName(id))}</option>`).join("")}
-              </select>
-              <span class="dim" style="font-size:11px;">Click highlighted empty tiles on the board to add · click existing tiles to remove.</span>
-            </div>
-          ` : ""}
         ` : ""}
-
-        <div class="temple-settings-row">
-          <div class="temple-setting-group">
-            <span class="temple-setting-lbl">Atlas:</span>
-            <div class="seg-group" role="group" aria-label="Atlas Progress">
-              <button type="button" class="seg-btn ${!atlasMax ? "active" : ""}" data-temple-atlas="0" title="Still earning Incursion Atlas points (< 36/36): Tier III cap">Earning (&lt;36 pts)</button>
-              <button type="button" class="seg-btn ${atlasMax ? "active" : ""}" data-temple-atlas="1" title="Maxed 36/36 Atlas: auto-enables Tier IV Transcendent Progress + Royal Prerogative 15% retention">Maxed (36/36 · T4)</button>
-            </div>
-          </div>
-
-          <label class="temple-check-chip" title="Riches of the Empire Atlas notable (+15% Temple Currency drops)">
-            <input id="templeRichesChk" type="checkbox" ${omen.richesOfTheEmpire ? "checked" : ""} />
-            <span>Riches (+15% Currency)</span>
-          </label>
-
-          <label class="temple-check-chip" title="Protected Treasures Atlas notable (+50% Vault &amp; restricted room rewards)">
-            <input id="templeProtectedChk" type="checkbox" ${omen.protectedTreasures ? "checked" : ""} />
-            <span>Protected Treasures (+50% Vaults)</span>
-          </label>
-
-          <div class="temple-setting-group">
-            <span class="temple-setting-lbl">Biome:</span>
-            <select id="templeBiomeSel" class="temple-select" aria-label="Preferred Terraforming Biome">
-              ${BIOME_CHOICES.map(b => `<option value="${ctx.escHtml(b.id)}" ${(omen.preferredBiome || "") === b.id ? "selected" : ""}>${ctx.escHtml(b.label)}</option>`).join("")}
-            </select>
-          </div>
-
-          <div class="temple-setting-group">
-            <span class="temple-setting-lbl">Area:</span>
-            <select id="templeAreaSel" class="temple-select" aria-label="Temple Area Level Tier">
-              ${AREA_CHOICES.map(a => `<option value="${ctx.escHtml(a.id)}" ${(omen.areaTier || "75+") === a.id ? "selected" : ""}>${ctx.escHtml(a.label)}</option>`).join("")}
-            </select>
-          </div>
-        </div>
-      </div>`;
+      </div>
+      ${captureError ? `<div class="omen-inline-err"><span>${ctx.ico("warn")} ${ctx.escHtml(captureError)}</span></div>` : ""}`;
     }
 
     function renderDropzone() {
-      return `<div id="templeDropzone" class="temple-dropzone">
-        <div class="temple-drop-copy">
-          <div class="temple-drop-icon">${ctx.ico("camera")}</div>
-          <div>
-            <div class="temple-drop-title">${captureBusy ? "Reading Vaal Temple Console Screenshot..." : "Snap &amp; Go — Paste or Drop Your Temple Console Screenshot"}</div>
-            <div class="temple-drop-sub">Screenshot your Temple Console (<code>Win+Shift+S</code> or <code>PrintScreen</code>), then press <b>Ctrl+V</b> here — or drag &amp; drop / click to upload. 100% local &amp; ToS-safe.</div>
-          </div>
-        </div>
-        <div class="temple-drop-actions">
-          <input id="templeFileInput" type="file" accept="image/*" style="display:none;" />
-          <button id="templeChooseImgBtn" type="button" class="btn btn-sm btn-brass" ${captureBusy ? "disabled" : ""}>Choose Image</button>
-          <button id="templePasteClipBtn" type="button" class="btn btn-sm" ${captureBusy ? "disabled" : ""}>Read Clipboard</button>
-          <button id="templeDemoBtn" type="button" class="btn btn-sm btn-blue" title="Load a sample mid-run Temple and solve immediately">Load Sample Temple</button>
-          <button id="templeUndoBtn" type="button" class="btn btn-sm btn-ghost" ${undoSnapshot ? "" : "disabled"} title="Revert last change">Undo</button>
-          <button id="templeResetBtn" type="button" class="btn btn-sm btn-ghost" title="Reset temple to blank entrance (click twice to confirm)">Reset Temple</button>
-        </div>
-      </div>
-      ${captureError ? `<div class="omen-inline-err"><span>${ctx.ico("warn")} ${ctx.escHtml(captureError)}</span></div>` : ""}`;
+      return "";
     }
 
     function renderReviewPanel() {
@@ -1284,9 +1267,9 @@
         } else if (overlay.atRiskSet.has(i)) {
           inner += `<span class="temple-risk-tag">RISK</span>`;
         } else if (i === ENTRANCE_IDX) {
-          inner += `<span class="temple-special-label">E9 IN</span>`;
+          inner += `<span class="temple-special-label">IN</span>`;
         } else if (i === ATZIRI_IDX && (!c || c.id === "atziri")) {
-          inner += `<span class="temple-special-label">E1 ATZ</span>`;
+          inner += `<span class="temple-special-label">ATZ</span>`;
         }
 
         const titleParts = [coordLabel];
@@ -1306,29 +1289,45 @@
         cellsHtml.push(`<button type="button" class="${classes.join(" ")}" data-temple-cell="${i}" title="${ctx.escHtml(titleParts.join(" · "))}" aria-label="${ctx.escHtml(titleParts.join(" "))}">${inner}</button>`);
       }
 
+      const isDiamond = boardOrientation === "diamond";
+
       return `<div class="card temple-board-card">
         <div class="temple-board-toolbar">
           <div class="seg-group" id="templeBoardViews" role="tablist" aria-label="Temple Board View">
-            <button type="button" class="seg-btn ${boardView === "this_turn" ? "active" : ""}" data-temple-view="this_turn">This Turn</button>
+            <button type="button" class="seg-btn ${boardView === "this_turn" ? "active" : ""}" data-temple-view="this_turn">Plan</button>
             <button type="button" class="seg-btn ${boardView === "current" ? "active" : ""}" data-temple-view="current">Current</button>
-            <button type="button" class="seg-btn ${boardView === "after_run" ? "active" : ""}" data-temple-view="after_run">After Run</button>
-            <button type="button" class="seg-btn ${boardView === "future" ? "active" : ""}" data-temple-view="future">Future / Route</button>
+            <button type="button" class="seg-btn ${boardView === "after_run" ? "active" : ""}" data-temple-view="after_run">Collapse Risk</button>
+            <button type="button" class="seg-btn ${boardView === "future" ? "active" : ""}" data-temple-view="future">Future</button>
           </div>
-          ${solving ? `<span class="pill pill-amber pill-xs">Solving...</span>` : `<span class="dim" style="font-size:11px;">Click any tile to inspect or edit</span>`}
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${solving ? `<span class="pill pill-amber pill-xs">Solving...</span>` : ""}
+            <div class="seg-group" role="group" aria-label="Board Orientation">
+              <button type="button" class="seg-btn ${isDiamond ? "active" : ""}" data-temple-orient="diamond" title="Exact 45-deg PoE 2 in-game Console diamond (Atziri NE, Entrance SW)">Diamond</button>
+              <button type="button" class="seg-btn ${!isDiamond ? "active" : ""}" data-temple-orient="square" title="Upright A-I / 1-9 spreadsheet grid">Square</button>
+            </div>
+          </div>
         </div>
 
-        <div class="temple-board-frame">
-          <div class="temple-col-labels">${COLS.split("").map(ch => `<span>${ch}</span>`).join("")}</div>
-          <div class="temple-row-labels">${Array.from({ length: 9 }, (_, r) => `<span>${r + 1}</span>`).join("")}</div>
-          <div id="templeBoardGrid" class="temple-grid">${cellsHtml.join("")}</div>
-        </div>
+        ${isDiamond ? `
+          <div class="temple-diamond-stage">
+            <span class="temple-diamond-edge is-atziri" aria-hidden="true">ATZIRI · E1 (NE)</span>
+            <span class="temple-diamond-edge is-entrance" aria-hidden="true">ENTRANCE · E9 (SW)</span>
+            <div id="templeBoardGrid" class="temple-grid is-diamond">${cellsHtml.join("")}</div>
+          </div>
+        ` : `
+          <div class="temple-board-frame">
+            <div class="temple-col-labels">${COLS.split("").map(ch => `<span>${ch}</span>`).join("")}</div>
+            <div class="temple-row-labels">${Array.from({ length: 9 }, (_, r) => `<span>${r + 1}</span>`).join("")}</div>
+            <div id="templeBoardGrid" class="temple-grid">${cellsHtml.join("")}</div>
+          </div>
+        `}
 
         <div class="temple-board-legend">
           <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--gold-bright);"></span>1-N Place</span>
           <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--cyan-bright);"></span>Upgrade</span>
           <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--sage-bright);"></span>Protect</span>
-          <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--crimson);"></span>At Risk / Lost</span>
-          <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--violet);"></span>E1 Atziri</span>
+          <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--crimson);"></span>Collapse Risk</span>
+          <span class="temple-leg-item"><span class="temple-leg-swatch" style="background:var(--violet);"></span>Atziri</span>
         </div>
 
         ${renderHandAndBagStrip()}
@@ -1684,50 +1683,72 @@
       const rl = (T && typeof T.runLayout === "function") ? T.runLayout(templeState) : null;
       const lossCnt = rl && Array.isArray(rl.changes) ? rl.changes.length : 0;
       const needsNewArch = Boolean(rl && rl.needsArchitect);
+      const canArchNow = Boolean(run.step === "architect" || (T && typeof T.canUseConsole === "function" && T.canUseConsole(templeState)));
+      const atziriNow = run.step === "atziri";
 
-      return `<div class="card temple-phase-card" style="border-color:var(--cyan);">
-        <div class="temple-phase-kicker" style="color:var(--cyan-bright);">
-          <span>${ctx.ico("refresh")} AFTER-RUN SYNC — RECORD WHAT HAPPENED IN GAME</span>
-          <span class="pill pill-blue pill-xs">Step: ${ctx.escHtml(run.step || "update")}</span>
+      const hasBranchA = canArchNow || atziriNow;
+      return `<div class="card temple-phase-card temple-next-step-card">
+        <div class="temple-phase-kicker" style="color:var(--gold-bright);">
+          <span>${ctx.ico("compass")} WHAT HAPPENS NEXT IN-GAME</span>
+          <span class="pill pill-amber pill-xs">Step 2 → 3</span>
         </div>
-        ${run.step === "architect" ? `
-          <div style="font-size:12px;color:var(--text);">The Architect was reachable this run. Did you defeat the Architect inside the Temple?</div>
-          <div class="temple-turn-actions">
-            <button id="templeRunKilledArchBtn" type="button" class="btn btn-sm btn-amethyst">Architect Defeated (Place Rewards)</button>
-            <button id="templeRunSkippedArchBtn" type="button" class="btn btn-sm btn-brass">Skipped Architect -> Sync Losses</button>
+
+        ${justFinishedConsole ? `
+          <div class="temple-item-card" style="padding:7px 9px;border-color:var(--border-sage);background:rgba(42, 82, 58, 0.22);">
+            <div style="flex:1;">
+              <div class="temple-item-title" style="color:var(--sage-bright);">${ctx.ico("check")} Boss Reward Rooms Added — Finish Looting</div>
+              <div class="temple-item-sub">Exit Xipocado's Console, finish looting, then leave &amp; close the Temple and press <b>Ctrl+V</b> with your next Console screenshot.</div>
+            </div>
           </div>
-        ` : (run.step === "atziri" ? `
-          <div style="font-size:12px;color:var(--text);">Atziri's Chamber (E1) was reachable! Defeating Atziri resets the Temple; skipping Atziri keeps your farm alive.</div>
-          <div class="temple-turn-actions">
-            <button id="templeRunKilledAtziriBtn" type="button" class="btn btn-sm btn-amethyst">Defeated Atziri (Start Fresh Temple)</button>
-            <button id="templeRunSkippedAtziriBtn" type="button" class="btn btn-sm btn-brass">Skipped Atziri -> Sync Losses</button>
-          </div>
-        ` : `
-          ${justFinishedConsole ? `
-            <div class="temple-item-card" style="padding:8px 10px;border-color:var(--border-sage);background:rgba(42, 82, 58, 0.22);">
-              <div style="flex:1;">
-                <div class="temple-item-title" style="color:var(--sage-bright);">${ctx.ico("check")} Xipocado's Console Done — Next Steps In-Game</div>
-                <div class="temple-item-sub">1) Exit Xipocado's Console in-game. 2) Walk into &amp; loot your newly placed Vaults and remaining rooms. 3) <b>Only click Close Temple once you're 100% done with the entire run</b>, then paste your next Temple Console screenshot (<b>Ctrl+V</b>) here.</div>
+        ` : ""}
+
+        <div class="${hasBranchA ? "temple-branch-grid" : ""}">
+          ${hasBranchA ? `
+            <div class="temple-branch-box is-boss">
+              <div class="temple-branch-head">
+                <b>${atziriNow ? "Branch A · Killed Atziri?" : "Branch A · Killed Architect?"}</b>
+                <span class="pill pill-violet pill-xs">Mid-Run</span>
+              </div>
+              <div class="temple-branch-sub">
+                ${atziriNow
+                  ? "Killing Atziri resets the Temple. Skip to keep farming."
+                  : "Open Xipocado's Console, click a card so tiles glow green, then <b>Ctrl+V</b> — or click below:"}
+              </div>
+              <div class="temple-turn-actions" style="margin-top:6px;">
+                ${atziriNow
+                  ? `<button id="templeRunKilledAtziriBtn" type="button" class="btn btn-sm btn-amethyst">Defeated Atziri (Reset)</button>`
+                  : `<button id="templeRunKilledArchBtn" type="button" class="btn btn-sm btn-amethyst">Architect Defeated (Add Boss Rooms)</button>`}
               </div>
             </div>
           ` : ""}
-          ${needsNewArch ? `
-            <div class="temple-item-card is-danger" style="padding:7px 9px;">
-              <div style="flex:1;">
-                <div class="temple-item-title" style="color:var(--gold-bright);">${ctx.ico("warn")} Mark the Respawned Architect Location</div>
-                <div class="temple-item-sub">Defeating the Architect relocates them to a new tile. Paste a fresh Console screenshot (<b>Ctrl+V</b>) to auto-detect, OR click the tile on the left board and press <b>Place New Architect Here</b>.</div>
-              </div>
+
+          <div class="temple-branch-box is-close">
+            <div class="temple-branch-head">
+              <b>${hasBranchA ? "Branch B · Leave & Close Temple" : "Next Step · Leave & Close Temple"}</b>
+              <span class="pill pill-green pill-xs">1-Paste Auto-Sync</span>
             </div>
-          ` : ""}
-          <div style="font-size:12px;color:var(--text-2);">
-            Easiest way: open the Temple Console in-game, take a screenshot, and press <b>Ctrl+V</b> to auto-sync losses &amp; your new 6-card hand!
-            Or click tiles on the left board to mark/restore losses (<b class="num">${lossCnt}</b> predicted change${lossCnt === 1 ? "" : "s"}).
+            <div class="temple-branch-sub">
+              Leave &amp; click <b>Close Temple</b> in-game so rooms collapse/delete and next hand deals, then screenshot Console &amp; press <b>Ctrl+V</b>.
+            </div>
+            <div class="temple-turn-actions" style="margin-top:6px;">
+              <button id="templePostClosePasteBtn" type="button" class="btn btn-sm btn-brass">${ctx.ico("camera")} Paste Post-Close Console (Ctrl+V)</button>
+            </div>
           </div>
-          <div class="temple-turn-actions">
-            <button id="templeRunFinishBtn" type="button" class="btn btn-sm btn-brass">${needsNewArch ? "Finish Sync Anyway (Next Turn)" : "Finish Run Sync (Next Turn)"}</button>
-            ${T && typeof T.canUseConsole === "function" && T.canUseConsole(templeState) ? `<button id="templeRunOpenConsoleBtn" type="button" class="btn btn-sm btn-amethyst">Architect Defeated (Place Rewards)</button>` : ""}
+        </div>
+
+        <details class="clean-details temple-manual-sync-details">
+          <summary style="font-size:11px;">
+            <span>No screenshot? Sync collapsed rooms manually (<span class="num">${lossCnt}</span> predicted)</span>
+            <span class="summary-hint">Manual</span>
+          </summary>
+          <div style="display:flex;flex-direction:column;gap:7px;margin-top:8px;">
+            ${needsNewArch ? `<div class="dim" style="font-size:11px;color:var(--gold-bright);">Click where the Architect respawned on the Diamond and press <b>Place New Architect Here</b>.</div>` : ""}
+            <div class="dim" style="font-size:11px;">Click any tile on the board to mark it Lost or Restored, then finish sync:</div>
+            <div class="temple-turn-actions">
+              <button id="templeRunFinishBtn" type="button" class="btn btn-sm btn-ghost">Finish Sync Manually (Next Turn)</button>
+            </div>
           </div>
-        `)}
+        </details>
       </div>`;
     }
 
@@ -1768,8 +1789,13 @@
         }
       }
 
+      const placedCount = Array.isArray(st.board)
+        ? st.board.filter((c, idx) => idx !== 76 && idx !== 4 && c && c.id && c.id !== "architect").length
+        : 0;
+      const isFreshEmptyBoard = Boolean(!st.run && !st.encounter && (!Array.isArray(st.hand) || st.hand.length === 0) && placedCount === 0);
+
       // Phase 1: Console Steps
-      const stepsHtml = steps.length
+      const stepsHtml = (!isFreshEmptyBoard && steps.length)
         ? steps.map((s, idx) => {
             const num = s.num != null ? s.num : (s.step != null ? s.step : (idx + 1));
             const ti = Number.isInteger(s.tileIndex)
@@ -1786,15 +1812,15 @@
             let inlineActionHtml = "";
             if (rawKind === "medallion-room" && s.medallionId === "extra" && ti >= 0) {
               inlineActionHtml = `<div class="temple-step-inline-act">
-                <button type="button" class="btn btn-sm btn-brass temple-room-med-extra" data-rm-tile="${ti}" style="padding:2px 8px;font-size:10.5px;">Mark Estazunti Applied</button>
+                <button type="button" class="btn btn-sm btn-brass temple-room-med-extra" data-rm-tile="${ti}" style="padding:2px 8px;font-size:10.5px;">Mark +1 Reward Applied (Estazunti)</button>
               </div>`;
             } else if (rawKind === "medallion-room" && s.medallionId === "reward" && ti >= 0) {
               const rerollOpts = (T && Array.isArray(T.restricted) ? T.restricted : []).filter(rid => rid !== "access");
               inlineActionHtml = `<div class="temple-step-inline-act">
-                <select class="temple-select temple-hayoxi-sel" data-rm-tile="${ti}" style="max-width:155px;padding:2px 6px;font-size:10.5px;" aria-label="Hayoxi reroll result">
+                <select class="temple-select temple-hayoxi-sel" data-rm-tile="${ti}" style="max-width:155px;padding:2px 6px;font-size:10.5px;" aria-label="Reroll reward room result">
                   ${rerollOpts.map(rid => `<option value="${ctx.escHtml(rid)}">${ctx.escHtml(roomName(rid))}</option>`).join("")}
                 </select>
-                <button type="button" class="btn btn-sm btn-amethyst temple-room-med-hayoxi" data-rm-tile="${ti}" style="padding:2px 8px;font-size:10.5px;">Apply Hayoxi</button>
+                <button type="button" class="btn btn-sm btn-amethyst temple-room-med-hayoxi" data-rm-tile="${ti}" style="padding:2px 8px;font-size:10.5px;">Apply Reroll (Hayoxi)</button>
               </div>`;
             }
 
@@ -1812,10 +1838,13 @@
               </div>
             </div>`;
           }).join("")
-        : `<div class="subbox muted" style="font-size:12px;">
-            ${st.phase === "setup"
-              ? "Paste a Temple Console screenshot (<b>Ctrl+V</b>), click <b>Load Sample Temple</b>, or add cards in the manual tray below to generate your exact turn plan."
-              : "No placements queued for this turn — add Hand cards via screenshot (<b>Ctrl+V</b>) or the Manual Hand drawer below."}
+        : `<div class="temple-onboard-box">
+            <div class="temple-onboard-title">Exact 3-Step In-Game Loop</div>
+            <ol class="temple-onboard-steps">
+              <li><b>At the Console:</b> Screenshot your Temple Console (<code>Win+Shift+S</code>) and press <b>Ctrl+V</b> here. Place the glowing numbered rooms (<code>1, 2, 3</code>) on matching Diamond tiles.</li>
+              <li><b>Inside the Temple:</b> Click <b>I Placed These → Enter Temple</b> to switch to your clean Loot / Boss / Do-Not-Click sheet. Killed the Architect? Paste Xipocado's Console screenshot (<b>Ctrl+V</b>).</li>
+              <li><b>Leave &amp; Close Temple:</b> Once rooms collapse/delete and your next hand deals, screenshot the new Console and press <b>Ctrl+V</b> — Omen auto-syncs losses and solves the next turn!</li>
+            </ol>
           </div>`;
 
       // Phase 2: Boss Verdict
@@ -1960,65 +1989,98 @@
       const canOpenAltar = Boolean(T && typeof T.chamber === "function" && !st.encounter && st.board && T.chamber(st.board) >= 0);
       const canExposed = Boolean(T && typeof T.recordExposedRun === "function" && !st.run && !st.encounter && st.board && st.board.some(c => c && c.id === "access") && !canDone);
       const showPhase1Card = !st.run && !st.encounter;
+      const inRunMode = Boolean(st.run && !st.encounter);
+
+      const insideTempleBodyHtml = `
+        ${bossHtml}
+        ${spyHtml}
+
+        ${mustLoot.length ? `
+          <div>
+            <div class="temple-setting-lbl" style="margin-bottom:4px;color:var(--sage-bright);">Must Loot / Click Inside</div>
+            <div class="temple-check-list">${lootHtml}</div>
+          </div>
+        ` : ""}
+
+        ${doNotTouch.length ? `
+          <div>
+            <div class="temple-setting-lbl" style="margin-bottom:4px;color:var(--crimson-bright);">Do Not Click (Destroys Room!)</div>
+            <div class="temple-check-list">${dntHtml}</div>
+          </div>
+        ` : ""}
+
+        ${(!mustLoot.length && !doNotTouch.length) ? `
+          <div class="dim" style="font-size:11.5px;">${ctx.ico("check")} No fragile benches at risk or special T3+ Infuser rooms reachable yet.</div>
+        ` : ""}
+
+        ${medsHtml ? `
+          <div>
+            <div class="temple-setting-lbl" style="margin-bottom:4px;color:var(--cyan-bright);">Medallions to Grab / Drop</div>
+            <div class="temple-check-list is-compact">${medsHtml}</div>
+          </div>
+        ` : ""}
+      `;
 
       return `
         <div class="card temple-coach-hero">
-          <div class="temple-coach-headline">${ctx.escHtml(g.headline || "Vaal Temple Ready — Paste a Console Screenshot")}</div>
-          <div class="temple-coach-subline">${ctx.escHtml(g.subline || "Follow Phase 1 at the Console, then Phase 2 inside the Temple.")}</div>
+          <div class="temple-coach-headline">${ctx.escHtml(inRunMode ? "Inside the Temple — Follow Loot & Boss Rules" : (isFreshEmptyBoard ? "Paste Your Vaal Temple Console Screenshot (Ctrl+V)" : (g.headline || "Paste Your Temple Console Screenshot (Ctrl+V)")))}</div>
+          <div class="temple-coach-subline">${ctx.escHtml(inRunMode ? "When finished, leave & Close Temple in-game, then press Ctrl+V with the new Console screenshot." : (g.subline || "Hover any step to highlight its exact tile on the PoE 2 Diamond."))}</div>
           ${statsPills ? `<div class="temple-stats-strip">${statsPills}</div>` : ""}
-          ${guideNoteHtml}
+          ${(!inRunMode && guideNoteHtml) ? guideNoteHtml : ""}
         </div>
 
         ${renderEncounterPanel()}
-        ${renderRunSyncPanel()}
 
         ${showPhase1Card ? `
           <div class="card temple-phase-card">
             <div class="temple-phase-kicker">
-              <span>${ctx.ico("compass")} PHASE 1 — AT THE CONSOLE (DO IN EXACT ORDER)</span>
-              <span class="pill pill-amber pill-xs num">${steps.length} step${steps.length === 1 ? "" : "s"}</span>
+              <span>${ctx.ico("compass")} ${isFreshEmptyBoard ? "HOW THE 3-STEP LOOP WORKS" : "STEP 1 · AT THE CONSOLE (PLACE IN ORDER)"}</span>
+              ${isFreshEmptyBoard ? `<span class="pill pill-green pill-xs">Ready for Ctrl+V</span>` : `<span class="pill pill-amber pill-xs num">${steps.length} step${steps.length === 1 ? "" : "s"}</span>`}
             </div>
             <div class="temple-steps-list">${stepsHtml}</div>
 
             <div class="temple-turn-actions">
-              ${hasReroll ? `
-                <button id="templeRerollDoneBtn" type="button" class="btn btn-sm btn-amethyst">Rerolled with Puhuarte</button>
+              ${isFreshEmptyBoard ? `
+                <button id="templeOnboardPasteBtn" type="button" class="btn btn-sm btn-brass">${ctx.ico("camera")} Paste Console Screenshot (Ctrl+V)</button>
+                <button id="templeOnboardDemoBtn" type="button" class="btn btn-sm btn-ghost">Load Sample Temple</button>
+              ` : (hasReroll ? `
+                <button id="templeRerollDoneBtn" type="button" class="btn btn-sm btn-amethyst">Reroll Hand (Puhuarte)</button>
                 <button id="templeSkipRerollBtn" type="button" class="btn btn-sm">Skip Reroll</button>
               ` : `
-                <button id="templeDoneInGameBtn" type="button" class="btn btn-sm btn-brass" ${canDone ? "" : "disabled"}>Done in Game</button>
-              `}
-              ${canOpenArch ? `<button id="templeArchDefeatedBtn" type="button" class="btn btn-sm btn-amethyst">Architect Defeated (Place Rewards)</button>` : ""}
-              ${canOpenAltar ? `<button id="templeAltarOpenBtn" type="button" class="btn btn-sm">Sacrificial Altar</button>` : ""}
-              ${canExposed ? `<button id="templeExposedRunBtn" type="button" class="btn btn-sm btn-ghost">Record Exposed Run</button>` : ""}
+                <button id="templeDoneInGameBtn" type="button" class="btn btn-sm btn-brass" ${canDone ? "" : "disabled"}>I Placed These → Enter Temple</button>
+              `)}
+              ${!isFreshEmptyBoard && canOpenArch ? `<button id="templeArchDefeatedBtn" type="button" class="btn btn-sm btn-amethyst">Architect Defeated (Add Boss Rooms)</button>` : ""}
+              ${!isFreshEmptyBoard && canOpenAltar ? `<button id="templeAltarOpenBtn" type="button" class="btn btn-sm">Sacrificial Altar</button>` : ""}
+              ${!isFreshEmptyBoard && canExposed ? `<button id="templeExposedRunBtn" type="button" class="btn btn-sm btn-ghost">Record Exposed Run</button>` : ""}
             </div>
           </div>
+
+          ${!isFreshEmptyBoard ? `
+            <details class="clean-details temple-run-peek">
+              <summary style="font-size:11.5px;">
+                <span style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <span><b>Step 2 Preview:</b> Inside the Temple</span>
+                  <span class="pill pill-green pill-xs num">${mustLoot.length} loot</span>
+                  ${doNotTouch.length ? `<span class="pill pill-red pill-xs num">${doNotTouch.length} do-not-click</span>` : ""}
+                </span>
+                <span class="summary-hint">Peek</span>
+              </summary>
+              <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+                ${insideTempleBodyHtml}
+              </div>
+            </details>
+          ` : ""}
         ` : ""}
 
-        <div class="card temple-phase-card">
-          <div class="temple-phase-kicker">
-            <span>${ctx.ico("shieldCheck")} PHASE 2 — INSIDE THE TEMPLE (LIVE RUN CHECKLIST)</span>
-          </div>
-
-          ${bossHtml}
-          ${spyHtml}
-
-          <div>
-            <div class="temple-setting-lbl" style="margin-bottom:5px;color:var(--sage-bright);">Must Do / Loot</div>
-            <div class="temple-check-list">${lootHtml}</div>
-          </div>
-
-          <div>
-            <div class="temple-setting-lbl" style="margin-bottom:5px;color:var(--crimson-bright);">Do Not Click (Destroys Room!)</div>
-            <div class="temple-check-list">${dntHtml}</div>
-          </div>
-
-          ${medsHtml ? `
-            <div>
-              <div class="temple-setting-lbl" style="margin-bottom:5px;color:var(--cyan-bright);">Medallions to Pick Up / Drop</div>
-              <div class="temple-check-list">${medsHtml}</div>
+        ${inRunMode ? `
+          <div class="card temple-phase-card">
+            <div class="temple-phase-kicker">
+              <span>${ctx.ico("shieldCheck")} STEP 2 · INSIDE THE TEMPLE (LIVE RUN SHEET)</span>
             </div>
-          ` : ""}
-        </div>
+            ${insideTempleBodyHtml}
+          </div>
+          ${renderRunSyncPanel()}
+        ` : ""}
       `;
     }
 
@@ -2227,6 +2289,15 @@
       // Client.txt banner quick clipboard button
       const banPaste = document.getElementById("templeBannerPasteBtn");
       if (banPaste) banPaste.onclick = () => readClipboardImageManual();
+      const postClosePaste = document.getElementById("templePostClosePasteBtn");
+      if (postClosePaste) postClosePaste.onclick = () => readClipboardImageManual();
+      const settingsTog = document.getElementById("templeSettingsToggleBtn");
+      if (settingsTog) {
+        settingsTog.onclick = () => {
+          settingsOpen = !settingsOpen;
+          render();
+        };
+      }
 
       // Goal Picker pills
       root.querySelectorAll("[data-temple-goal]").forEach((btn) => {
@@ -2377,19 +2448,22 @@
       }
       const pasteClipBtn = document.getElementById("templePasteClipBtn");
       if (pasteClipBtn) pasteClipBtn.onclick = () => readClipboardImageManual();
+      const onbPasteBtn = document.getElementById("templeOnboardPasteBtn");
+      if (onbPasteBtn) onbPasteBtn.onclick = () => readClipboardImageManual();
+      const loadSampleTemple = () => {
+        if (!T || typeof T.demoState !== "function") return;
+        const d = ensureOmenProps(T.demoState());
+        d.phase = "plan";
+        selectedTileIdx = null;
+        boardView = "this_turn";
+        clearPendingCapture();
+        commitStateChange(d, true);
+        ctx.showToast("Loaded sample Vaal Temple & solved turn!");
+      };
       const demoBtn = document.getElementById("templeDemoBtn");
-      if (demoBtn) {
-        demoBtn.onclick = () => {
-          if (!T || typeof T.demoState !== "function") return;
-          const d = ensureOmenProps(T.demoState());
-          d.phase = "plan";
-          selectedTileIdx = null;
-          boardView = "this_turn";
-          clearPendingCapture();
-          commitStateChange(d, true);
-          ctx.showToast("Loaded sample Vaal Temple & solved turn!");
-        };
-      }
+      if (demoBtn) demoBtn.onclick = loadSampleTemple;
+      const onbDemoBtn = document.getElementById("templeOnboardDemoBtn");
+      if (onbDemoBtn) onbDemoBtn.onclick = loadSampleTemple;
       const undoBtn = document.getElementById("templeUndoBtn");
       if (undoBtn) {
         undoBtn.onclick = () => {
@@ -2439,10 +2513,16 @@
         if (revCancel) revCancel.onclick = () => { clearPendingCapture(); render(); };
       }
 
-      // Board view tabs
+      // Board view & orientation tabs
       root.querySelectorAll("[data-temple-view]").forEach((btn) => {
         btn.onclick = () => {
           boardView = btn.dataset.templeView || "this_turn";
+          render();
+        };
+      });
+      root.querySelectorAll("[data-temple-orient]").forEach((btn) => {
+        btn.onclick = () => {
+          boardOrientation = btn.dataset.templeOrient === "square" ? "square" : "diamond";
           render();
         };
       });

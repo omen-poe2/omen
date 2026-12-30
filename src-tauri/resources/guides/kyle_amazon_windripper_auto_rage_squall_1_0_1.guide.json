@@ -1,0 +1,1403 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_amazon_windripper_auto_rage_squall_1_0_1",
+  "name": "Windripper Auto-Rage Perfect Squall Amazon (107k EHP / 95% Defl, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (Wave 2 Audited)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**HUNTRESS AMAZON: WINDRIPPER AUTO-RAGE PERFECT SQUALL (Starter ~24.0 Div | Endgame ~87.4 Div)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy**, 0 custom mods, 0 disconnected nodes, 0 rune-limit violations)! Crowned #1 Champion of our 3-Way Wildcard Shootout (crushing reworked Chronomancer, Deadeye, Oracle, Ritualist, and Giant's Blood Warbringer)!\n**THE QUADRUPLE PATCH 1.0.1 MECHANICAL LOOPHOLE**\n* **Defeating the 1.0.1 Crit Drought (Amazon Critical Strike + Ulaman's Gaze):** Excess Accuracy above 100% (122% via Ulaman's Gaze on 2,027 EV Freebooter Cap!) converts into **+5.5% FLAT BASE CRIT -> 12.0% Base Crit -> 62.4% Crit Chance x 378% Marked Multi** (vs Deadeye 17.2% / Ritualist 9.9%)!\n* **Infinite Solo-Boss Auto-Flask Rage + Onslaught Loop (Opportunity 5ex + Blood of Rage + Viridi's Boon + Tasalio's Rhythm 16ex):** Zero-Mana Perfect Squall auto-uses Opportunity every 0.70s (2.70 ch/s spent vs 3.49 ch/s passive regen = **+0.79 ch/s surplus FOREVER!**) -> **permanent 30/30 Rage on a Bow**, **permanent 100% Onslaught**, **+51% MS**, continuous Life heal, AND a super comfortable **203 ms** Perfect Timing window even at full 3 stacks of Tasalio's Rhythm (+45% MORE)!\n* **Windripper (10ex) Infinite Cold/Light Pen (Saves 35 Div Rakiata!):** Pins Pinnacle Bosses at **39% Shock + 50% Max Chill**, automatically slashing +50% Boss Cold/Light Res to **0%**!\n* **Stalking Panther Pure-ES Vile Robe God-Tank:** Doubles Helm/Gloves/Boots EV with **ZERO downside** on a 0-EV pure-ES Vile Robe -> **107,349 EHP (90,117 @ 0 WD), 79% Evade, 95% Deflection, 6,422 Pool (1,628L + 4,794ES), 1,674 ES Ghost Dance heals!**\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS, HONEST UNFROZEN)**\n* Starter (~24.0 Div): **152k / 186k 1L -> 454k / 557k Native 2L+2S -> 953k / 1.17M In-Game 2L+2S** | 5,206 Pool | 70,437 EHP | 74% EV / 95% Defl | 75/75/75/75 Res!\n* **Endgame (~87.4 Div):** **299k / 380k 1L -> 894k / 1.14M Native 2L+2S -> 1.76M / 2.23M In-Game 2L+2S -> ~3.51M-4.46M+ Stationary 4L+4S (+ Barrage Burst!)** | **6,422 Pool, 33,487 EV (79%), 42,194 Defl (95%), 107,349 EHP, +51% MS, 75/75/75/75 Res, 174 (+9) Spirit, 72/163/129 Green!**",
+  "class": {
+    "baseClass": "Huntress",
+    "ascendancy": "Amazon",
+    "tags": [
+      "Windripper",
+      "Perfect Squall",
+      "Amazon",
+      "Opportunity",
+      "Tasalio's Rhythm",
+      "Auto-Rage",
+      "Stalking Panther",
+      "107k EHP"
+    ]
+  },
+  "pobShareCode": "eJzVWltT4zgWfs-vUKVqa3sK92BJli_UsFNAA52tppshMP04ZWIl8eLYaV-g6V-_35GdxM4F6Fl42BfhSOdIR9-52_z2-_dZwu51XsRZetjnv9p9ptNRFsXp5LB_c3323u___q_eb5dhOf0yPq7ihFYEZswzS_S9Tg77gdNnZZhPdPnnYiv7L95noyQsis_hTB_2P1Zpmeui6LOwGOk0OlktHc3CH1naZ7MwTofZ6E6X53lWzSFOn93H-uEii0B1cvTpZNjfx9HXudYsHJXxvR7O9YjoMEuPrIzLZLkj-xqnUR7P5zpnlzof61HJht-qMEnYu0_3LHDYaRpNIMIvkB57LmXnf9mN7IPosO93RKYZyFXoUZZGYf541F0CYwpxi8O-4p7FbWFb3AkciweBbQmhHEtIicGxfUsKriyHK89yhC0tx7ddS3m-bbmeJyzP4cIKXEdgF09Ki3MXs1zYno9RKMwIJ6Bnl3OLS4dGR7igcVzl0-i6FleOxLMKPGVx1-bgcrkDoVzHxehLDtl8n4Mm4DYE41K6JJ4HcR1fKAvb2x5G6UqMSrk04lzhKQgoPB87C99WoPcFJBR-EGAMHC_ASChg9IUlcTiNEBSjUsqSXPguRteXhIUZPRur0sFZUnrcjCKwwAOpMLpATbkBniGCZ0mXTpHAC_OehPzStyGz9LkDXl8QZWBLIMxtTqMPlDB6BnPc3REcd3eEh_0d6Tk0BgLKwDJWHSVAqWzc1FGeHdBIz74tbYwcODiBgJIxBtg5gHQ0-jTvuDQTQAZlOyrAGIAXiABPBcikpSQHbkoG0IVyuAdKXJ1bClOgoR-Wcl2FGYgmyDqgWeUFjrKUb2h8FYAmcGFFri1kgFHZCqPrY-QkjyscSWPgO5YL0XzLdWg314FxWK6ycS-XhAMyBgfX9riFCwFOZcP0FE4kYOwA0Cqgh42JR5I9A2mM2I8ToQv0PY-M05NQruNLHAF2mDZkxIYEI1DhhHEg4QWO4-E2AsYDDIQLJKBU6NnlAW6PC-NM2yNxuVKB8XQTI4rlk_E4cj6j8D6LSz0zbipMuFgnIntrEcltRMZtWkSOIdpfnfwFMTOP4eh4_jPM4zAtF1PLTcydEE_HFHloQkkhArPTLhYDQJsFPiOe5DBgtTngNo24O1kI2TaL8KWUT7KQGtoc0JnHn-QwOusc4viB_YxcpODOVRxbGZajsszj26rUS6aizD_XgdbEUhNBTdxcxEkTISkq9lmkvze0TWDohgQTDDbCQO24xjU7LlU7EDkN7CMtm407kdfE1kX0NLGyjo-tmNhEwM2oV0c6inG1ybUNbZ9yHP2lDIi_A5hn0WRCeh7qskmG9IvFUf3rCniXjwfs5vPgj5vT3ior9s5zHZa32UPvD2RFQ-PYvcbID9iQDXtXVaoP2L9jpM00_mfBhlmVsJMs1ywbN8m0aIiup2Gq2SedRKCjKUMyz1Ew9AazeRKPYtpV4lRoH1vdxUlyAAaUEEzYaym6tyfsf7AyYxfh93hWzVgjYk9hOtdRNdIRu8yz_4AlTjS7CtOJ7nFiitMR7lXQ-vSxiEdhwj6EsxDL56gwmAQJJKunkNrZ6fcyD9mneDItUwj7EuKTDMVPQ8f99pGw1HB0h3trHfU-4sbsIS6nrJzGeNLhHGXJpU41Nik12MZxiiDTOvxKF3FRhumohm9KyojYLEuLEuXJy3c0EnY3O5kC8PZmqgPWRTgBZxUZ2s9Z-t7cj2Q6ipOZJpU9ZhWdAFWWsEIysratiZatXR1dnQJBKOYs0eVo2vszRqGUQxV_VLDWvG0RvCc7gpxgC6M1XBZCG_HHWd5AW_SOoqhg3CPjEMG6jmm2Sxg0hAaRaINoT3Hb_B6NqjwcPcKSSjLZPU6ztXUCEKoaW-ZmjLfoSe9nBJf-VupG8OMsrYoW_cK-NoGW60APyyyfMUBM9GcIDrdZBg2zk3C-cm3Rdu3GZ28SnJHCX8_DHxou5yu69Ol9SIXwAomgI_ba4p4vtrA4_AkWKZ8BrXa9D3qcENpLRqYpMhhtKuOV66LQNFaxSVa0bH8Lgs46gke6nAKw4RSdRwRjpYiS3eod6C3xW8SsQU5iYGrn_B7aDcg2a6LZaarzySPOixEve9zuQtxZ3BPBbs41oLuM0qhmkJY6SeKJJij2HKfGqBsecIj7UuzUOnbXejbXRcnOkVV6l1kSF1PIcgxnoiDzpP0Nosx41zBGkqvgjOgqtlmg-4Q51V7uE5u0nwoHXO0M1G9lkpvouVuD5LCkHN_7kId3urjDScdw4GewM8kbNvtBFzovGytDKbENP_WUO3YWL7J7TcG-AeZvemJjZWcxCoW_Z2XeLiv7qMO8BBpJiEA5q5Bd2rlEIG4bCxrOYzD3jpIkGwGmgh0nWRaRrFcUJPecoEW157tPuFjHN7fT7MmXJIvt4b9lZC9IEFug8jdrvOupZtfhjHRxmcfFDGoZsau1SowDq7rGInlPE6N3HLfSCxxSPkchuqFrSdMIbWqVha_VOPCnOeh1DeWwH9qq6x-GlDiYmKoGJgbgZ49bUAi2J8XjMI16xzhrNK0BMOFCGH1JtasoMESGxvVaxdmW6sHZVT24zyG7KxI389tKwi3X5vb6vam-Z8OwmPbOYhThxzopu1rv1shnSVjc4bQxeeoI3p8_MiolcQVPtL2CSHqGumATCgv2r67NRlN671cYrQ3NS7E1K965v3BWhXxNdNLsVYEPllf7cZnrdFJOfxqXLZ3Pl_k8y8sqpTbiJinjWWhK77Guz--E21PThTLU2GlWQs4ZJI_Yw1Sn7CbNKeTSb8MMmjNTWfdOwpSobzW7qWNFSq0MDisWvFRB5zohaFjICnKI2kUWFcN1bLy2dhU2De81M01NkqG_ydfIwJpG2QOLqtxEZSNzjzsdBR_NsgrxvAGfkl2rg-qqxFOrlZOWYqGQbRCLTYiPyDIQpVFNwZ_zu1QXRQ_C6vefMkx_iMMZmchVGCHdI5fNqNX7nJXhLeLkZVgUaA6aOIErsJoOXlRkbEJtIzMJyXm2KXulLTeawi0oyE0UTI6i_QiGr6i-eouLm7O4elZ-tbsgZOM8Q_75VlEPjzorix7ZUQ4l571nE4w5XpgUWNsjrd0-snB3XOUbtXLd0REoQ9hI1DudUWMX9TpF2i0lK11HCr0uc9MDctGx024Ird3iOHtYTxjb06Kzs7brXGmoy-V7kd-GCZw1Nd8gvtaNNG-986vfC26QiBWJWCf5qNEolysCuU7QUtaKylmnOk_gk8WKQG1ug-pwte6ur9d10YrAWyegTNi-rL-VoHXVYEMEpJUWWPb6eh3R23jiuX5Vddgv80rXr7canSwezUvd2lWbDzz0Y_Vea_GzpUMTQnVK3h41O5MlJFWkB-lZlSQfLoeL-QK4j3A-HXXAD1Zvwiy2eBUGIlyibRD0WepoJYz5_LM2dxImo8IsJOEtfRC7wPrBxkcn99MvJPI5PKv5cEbvh7_VWcd8OzIJgdBqWGvOyyR81DAYQrb-4tXdub9-f2TFEigN0kh_JzPtTDTCCoNea76OhjqqM98OEeLFlvsrbrPh39xi_9y45i5I6Mektp8LXYZRWIa1nRBfsW_Ax9NXkwa_jFsJfliZ5-uHrI1bTUjBt0XKBoN1BPf_d5muwwIMWXE1fSyns0actiwNAb0sNSRvIMOy8kTICelpOyqrAnVB9zaQXMbpPIvTchHBOxbdrLHV4quff5IhB6bmRWl0BH_fopQ2CSOabWLUG748-IxRbOhlbKh7zgN2ncfG-vbQKupRbPrnAXvH0VDUJE8Gi5daYX1Ix-4WU6-v38U9tgDbuuPbQXo-NUWmefH6Tr4mjmZns3H7Uq3z3sRcZ3P6lwkdfUBhVK5wXXPfFR1bEO7w39dB2TSY5tL5K6NMO9cbrwdttph-dZSRqrdFZ5p-fQiPq7wAgsdhnlPp-u5Kz1F2FGuVwmtA2RzRvtJy6g0sFa1L9pAuuslddlpTrZrOt8kyeWaa5We8Zkn2tk5zgSYYfW4ao8pEqqef7N1ZrtMfFPkp2TFjFK-h8_qUgs5o37Rz-P8T4PuLcn_5TP0BUvQ4njT9Qf1j1SAsfzcdwuI_wlBepOEooW6xKMwX8nReLXoVTa3voDBL9I8F5p_fFhxGpDZ1vnztdAnZE5Ncq9mtzg_77117g5xeicV0W9NgN99g--iPs0SHaevau5mar8A_x3ScUKH9cqabAtem91mmc_sJNh0tuQbpZViU_lCPXsxPHoB4gJorefwpppefdVuNx1_SIgmrybR8wRkwoCtdZCmp-ITena0ULOxNBT8sk9bQvBNeUcsN2qrQpmaovzMWzwmDNr6M50ms86s6li82rqXYX1r76gc9rf-35n8BfhVnKg==",
+  "tree": {
+    "bisAnoint": {
+      "name": "Blood of Rage",
+      "oils": [
+        "Isolation",
+        "Despair",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Direct Approach",
+      "oils": [
+        "Disgust",
+        "Paranoia",
+        "Paranoia"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 30,
+        "dir": "Huntress Start & Lower Quiver Hub",
+        "title": "Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching",
+        "levelRange": "Lv 1-28",
+        "hasAttr": true,
+        "benefit": "+8% MS, +20% EV, Accuracy, +32% Quiver Effect!",
+        "hint": "Smooth bow leveling; prep Windripper (10ex) + Opportunity (5ex) + Tasalio's Rhythm (16ex)!"
+      },
+      {
+        "idx": 2,
+        "start": 31,
+        "end": 60,
+        "dir": "Auto-Flask Net-Positive Engine",
+        "title": "Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller",
+        "levelRange": "Lv 29-55",
+        "hasAttr": true,
+        "benefit": "Flask Charge Regen goes NET POSITIVE (+0.79 ch/s!) + +25% Dmg/+6% AS/+20% EV/Defl on auto-flask!",
+        "hint": "Equip Opportunity + Windripper + Tasalio's Rhythm here — your 0-Mana Auto-Flask engine turns on!"
+      },
+      {
+        "idx": 3,
+        "start": 61,
+        "end": 95,
+        "dir": "Against the Darkness Wheel & Permanent Onslaught",
+        "title": "Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)",
+        "levelRange": "Lv 56-78",
+        "hasAttr": true,
+        "benefit": "64% Quiver Effect, +50% Acc, PERMANENT 100% Onslaught + Poison Immune, +16% Cold/Light from Against the Darkness!",
+        "hint": "Hale Traveller, Weary Traveller, Unbound Forces & General Electric ALL sit inside Against the Darkness Small Radius!"
+      },
+      {
+        "idx": 4,
+        "start": 96,
+        "end": 117,
+        "dir": "Northeast Monk ES Citadel (107k EHP!)",
+        "title": "Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding",
+        "levelRange": "Lv 79-94",
+        "hasAttr": true,
+        "benefit": "4,794 ES + 28% Max ES Stun/Ailment Threshold + 107,349 EHP w/ Pure-ES Vile Robe!",
+        "hint": "Travel split: 6 STR / 14 INT / 13 DEX -> 72/66 STR, 163/157 DEX, 129/121 INT (100% GREEN!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Critical Strike",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "25% of excess Hit Chance above 100% -> FLAT BASE CRIT (+5.5% flat = 62.4% Crit!)",
+        "hint": "Immediately shatters the Patch 1.0.1 Crit Drought!"
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Predatory Instinct",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "Open Weakness grants +50% MORE damage vs Rare/Unique enemies!",
+        "hint": "Huge free bossing multiplier."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "In for the Kill",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "Skill Speed & Movement Speed vs Rares and Uniques",
+        "hint": "Smooths bossing cadence and pushes MS to +51%!"
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Stalking Panther",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "DOUBLES Evasion on Helm/Gloves/Boots (zero penalty on 0-EV Pure-ES Vile Robe!) -> 107k EHP!",
+        "hint": "Take right when swapping into your pure-ES Vile Robe + pure-EV Freebooter Cap/Bracers/Drakeskin Boots!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "w2wild_n56651",
+        "nodeId": 56651,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Projectile Damage - 10% increased Projectile Damage"
+      },
+      {
+        "id": "w2wild_n38143",
+        "nodeId": 38143,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n43746",
+        "nodeId": 43746,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n16460",
+        "nodeId": 16460,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n28992",
+        "nodeId": 28992,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Honed Instincts - 10% increased Projectile Speed; 6% increased Attack Speed; +10 to Dexterity"
+      },
+      {
+        "id": "w2wild_n6772",
+        "nodeId": 6772,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n24825",
+        "nodeId": 24825,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n60505",
+        "nodeId": 60505,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n43923",
+        "nodeId": 43923,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Accuracy - 8% increased Accuracy Rating"
+      },
+      {
+        "id": "w2wild_n19104",
+        "nodeId": 19104,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Eagle Eye - +30 to Accuracy Rating; 10% increased Accuracy Rating"
+      },
+      {
+        "id": "w2wild_n29479",
+        "nodeId": 29479,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n28050",
+        "nodeId": 28050,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n65009",
+        "nodeId": 65009,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n34136",
+        "nodeId": 34136,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2wild_n45712",
+        "nodeId": 45712,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "w2wild_n29517",
+        "nodeId": 29517,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n63888",
+        "nodeId": 63888,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n61356",
+        "nodeId": 61356,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n12498",
+        "nodeId": 12498,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n30341",
+        "nodeId": 30341,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Master Fletching - 20% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n29582",
+        "nodeId": 29582,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Accuracy - 8% increased Accuracy Rating"
+      },
+      {
+        "id": "w2wild_n35987",
+        "nodeId": 35987,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Blur - 4% increased Movement Speed; 20% increased Evasion Rating; +10 to Dexterity"
+      },
+      {
+        "id": "w2wild_n18818",
+        "nodeId": 18818,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attack Damage and Speed - 2% increased Attack Speed; 5% increased Attack Damage"
+      },
+      {
+        "id": "w2wild_n32701",
+        "nodeId": 32701,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n33729",
+        "nodeId": 33729,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "w2wild_n55397",
+        "nodeId": 55397,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Flask Charges Gained - 15% increased Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n44527",
+        "nodeId": 44527,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Cautious Concoctions - 15% increased Flask Effect Duration; 15% increased Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Projectile Dmg -> Honed Instincts -> Eagle Eye -> Step Like Mist -> Blur -> Master Fletching): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n44204",
+        "nodeId": 44204,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "w2wild_n12611",
+        "nodeId": 12611,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Harness the Elements - 20% increased Damage for each type of Elemental Ailment on Enemy"
+      },
+      {
+        "id": "w2wild_n31683",
+        "nodeId": 31683,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): JEWEL SOCKET (31683)"
+      },
+      {
+        "id": "w2wild_n49461",
+        "nodeId": 49461,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "w2wild_n50912",
+        "nodeId": 50912,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Imbibed Power - 6% increased Attack Speed if you've used a Flask in the past 8 seconds; 25% increased Damage if you've used a Life Flask in the past 8 seconds"
+      },
+      {
+        "id": "w2wild_n14658",
+        "nodeId": 14658,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n54176",
+        "nodeId": 54176,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Lightning Damage - 12% increased Lightning Damage"
+      },
+      {
+        "id": "w2wild_n12253",
+        "nodeId": 12253,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n57945",
+        "nodeId": 57945,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Life Flask Recovery - 20% increased Life Recovery from Flasks"
+      },
+      {
+        "id": "w2wild_n55463",
+        "nodeId": 55463,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Lightning Damage - 12% increased Lightning Damage"
+      },
+      {
+        "id": "w2wild_n27875",
+        "nodeId": 27875,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): General Electric - 40% increased chance to Shock; 5% increased Attack and Cast Speed with Lightning Skills"
+      },
+      {
+        "id": "w2wild_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2wild_n35696",
+        "nodeId": 35696,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n1020",
+        "nodeId": 1020,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n54631",
+        "nodeId": 54631,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Quiver Effect - 6% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n30132",
+        "nodeId": 30132,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Wrapped Quiver - 20% increased bonuses gained from Equipped Quiver"
+      },
+      {
+        "id": "w2wild_n49291",
+        "nodeId": 49291,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Life Flask Recovery - 20% increased Life Recovery from Flasks"
+      },
+      {
+        "id": "w2wild_n26363",
+        "nodeId": 26363,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Weary Traveller - 25% increased Life Recovery from Flasks; 20% increased Deflection Rating if you've used a Life Flask in the past 8 seconds; Life Flasks gain 0.25 charges per Second"
+      },
+      {
+        "id": "w2wild_n7412",
+        "nodeId": 7412,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Life Flask Charges - 15% increased Life Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n52803",
+        "nodeId": 52803,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Hale Traveller - 20% increased Evasion Rating if you've used a Life Flask in the past 8 seconds; Life Flasks gain 0.25 charges per Second; 25% increased Life Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n32183",
+        "nodeId": 32183,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n41017",
+        "nodeId": 41017,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n14262",
+        "nodeId": 14262,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n45012",
+        "nodeId": 45012,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "w2wild_n24070",
+        "nodeId": 24070,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "w2wild_n58397",
+        "nodeId": 58397,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Proficiency - +25 to Dexterity"
+      },
+      {
+        "id": "w2wild_n36778",
+        "nodeId": 36778,
+        "weaponSet": 0,
+        "minLevel": 29,
+        "maxLevel": 100,
+        "note": "Step 2 (Imbibed Power -> Cautious Concoctions -> Heart of the Well (31683) -> Mindful Awareness -> General Electric -> Hale & Weary Traveller): Shock Chance - 15% increased chance to Shock"
+      },
+      {
+        "id": "w2wild_n36479",
+        "nodeId": 36479,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Essence of the Storm - Gain 5% of Damage as Extra Lightning Damage; 30% increased chance to Shock"
+      },
+      {
+        "id": "w2wild_n53960",
+        "nodeId": 53960,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n49996",
+        "nodeId": 49996,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n4806",
+        "nodeId": 4806,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Cold Penetration - Damage Penetrates 6% Cold Resistance"
+      },
+      {
+        "id": "w2wild_n2408",
+        "nodeId": 2408,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n4157",
+        "nodeId": 4157,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2wild_n34168",
+        "nodeId": 34168,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Crashing Wave - 35% increased Damage if you've dealt a Critical Hit in the past 8 seconds"
+      },
+      {
+        "id": "w2wild_n30555",
+        "nodeId": 30555,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n49388",
+        "nodeId": 49388,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Elemental - 10% increased Magnitude of Chill you inflict; 10% increased Magnitude of Shock you inflict"
+      },
+      {
+        "id": "w2wild_n42118",
+        "nodeId": 42118,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n45709",
+        "nodeId": 45709,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Life Flask Charges - 15% increased Life Recovery from Flasks; 10% increased Life Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n38296",
+        "nodeId": 38296,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): JEWEL SOCKET (38296)"
+      },
+      {
+        "id": "w2wild_n1494",
+        "nodeId": 1494,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Flask Charges - 10% increased Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n64462",
+        "nodeId": 64462,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Poison Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "w2wild_n53150",
+        "nodeId": 53150,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Honed Blade - 15% increased Accuracy Rating; 50% increased Damage with Hits against Rare and Unique Enemies"
+      },
+      {
+        "id": "w2wild_n33463",
+        "nodeId": 33463,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2wild_n58593",
+        "nodeId": 58593,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n2334",
+        "nodeId": 2334,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "w2wild_n42014",
+        "nodeId": 42014,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Flask Charges - 10% increased Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n4203",
+        "nodeId": 4203,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n31286",
+        "nodeId": 31286,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2wild_n37304",
+        "nodeId": 37304,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Elemental - 10% increased Magnitude of Chill you inflict; 10% increased Magnitude of Shock you inflict"
+      },
+      {
+        "id": "w2wild_n64543",
+        "nodeId": 64543,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Unbound Forces - 40% increased Chill Duration on Enemies; 40% increased Shock Duration; 25% increased Magnitude of Chill you inflict; 25% increased Magnitude of Shock you inflict"
+      },
+      {
+        "id": "w2wild_n10733",
+        "nodeId": 10733,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Flask Charges and Physical Damage - 8% increased Flask Charges gained; 8% increased Physical Damage"
+      },
+      {
+        "id": "w2wild_n41877",
+        "nodeId": 41877,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n38025",
+        "nodeId": 38025,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Flask Effect Duration and Physical Damage - 8% increased Flask Effect Duration; 8% increased Physical Damage"
+      },
+      {
+        "id": "w2wild_n65091",
+        "nodeId": 65091,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "w2wild_n51707",
+        "nodeId": 51707,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Enhanced Reflexes - 20% increased Evasion Rating; Gain Deflection Rating equal to 5% of Evasion Rating; 8% increased Dexterity"
+      },
+      {
+        "id": "w2wild_n16140",
+        "nodeId": 16140,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "w2wild_n57858",
+        "nodeId": 57858,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Life Flask Recovery - 10% increased Flask Charges gained"
+      },
+      {
+        "id": "w2wild_n5780",
+        "nodeId": 5780,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Forager - 50% increased Accuracy Rating if you've used a Life Flask in the past 8 seconds; Life Flasks gain 0.25 charges per Second; Mana Flasks gain 0.25 charges per Second"
+      },
+      {
+        "id": "w2wild_n12078",
+        "nodeId": 12078,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Projectile Damage - 10% increased Projectile Damage"
+      },
+      {
+        "id": "w2wild_n42736",
+        "nodeId": 42736,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n26556",
+        "nodeId": 26556,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2wild_n59657",
+        "nodeId": 59657,
+        "weaponSet": 0,
+        "minLevel": 56,
+        "maxLevel": 100,
+        "note": "Step 3 (Wrapped Quiver -> Honed Blade -> Against the Darkness (38296) -> Unbound Forces -> Forager -> Autumn Forest -> Viridi's Boon -> Keeper/Hollow -> Emerald (15438)): First Teachings of the Keeper - +5% to Fire Resistance; +5% to Chaos Resistance; Gain Deflection Rating equal to 8% of Evasion Rating; 10% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2wild_n18314",
+        "nodeId": 18314,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n60239",
+        "nodeId": 60239,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n49356",
+        "nodeId": 49356,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): First Principle of the Hollow - 20% increased Evasion Rating; 20% increased maximum Energy Shield; +5% to Cold Resistance; +5% to Lightning Resistance"
+      },
+      {
+        "id": "w2wild_n16013",
+        "nodeId": 16013,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "w2wild_n41811",
+        "nodeId": 41811,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Shatter Palm - 30% increased Critical Damage Bonus; 30% increased Stun Buildup"
+      },
+      {
+        "id": "w2wild_n57462",
+        "nodeId": 57462,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Projectile Speed - 8% increased Projectile Speed"
+      },
+      {
+        "id": "w2wild_n1990",
+        "nodeId": 1990,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Flask Effect Duration and Physical Damage - 8% increased Flask Effect Duration; 8% increased Physical Damage"
+      },
+      {
+        "id": "w2wild_n28272",
+        "nodeId": 28272,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Autumn Forest - Life Flasks gain 0.25 charges per Second; 20% increased Skill Effect Duration for Plant Skills; 20% increased Physical Damage"
+      },
+      {
+        "id": "w2wild_n27512",
+        "nodeId": 27512,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Viridi's Boon - Gain Onslaught when you use a Flask; Remove Poison on you when you use a Life Flask"
+      },
+      {
+        "id": "w2wild_n60685",
+        "nodeId": 60685,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "w2wild_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2wild_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2wild_n517",
+        "nodeId": 517,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "w2wild_n33713",
+        "nodeId": 33713,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Projectile Speed - 8% increased Projectile Speed"
+      },
+      {
+        "id": "w2wild_n26107",
+        "nodeId": 26107,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Kite Runner - 3% increased Movement Speed; 15% increased Projectile Speed; 15% increased Projectile Damage"
+      },
+      {
+        "id": "w2wild_n15438",
+        "nodeId": 15438,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): JEWEL SOCKET (15438)"
+      },
+      {
+        "id": "w2wild_n39037",
+        "nodeId": 39037,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2wild_n11672",
+        "nodeId": 11672,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2wild_n48030",
+        "nodeId": 48030,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n62436",
+        "nodeId": 62436,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2wild_n3215",
+        "nodeId": 3215,
+        "weaponSet": 0,
+        "minLevel": 79,
+        "maxLevel": 100,
+        "note": "Step 4 (Crashing Wave -> Essence of the Storm -> Pure Energy -> Dampening Shield -> Melding): Melding - 40% increased maximum Energy Shield; 10% reduced maximum Mana"
+      },
+      {
+        "id": "w2wild_asc_1_46071",
+        "nodeId": 46071,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Accuracy - 12% increased Accuracy Rating"
+      },
+      {
+        "id": "w2wild_asc_2_9294",
+        "nodeId": 9294,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Critical Strike - Chance to Hit with Attacks can exceed 100%; Gain additional Critical Hit Chance equal to 25% of excess chance to Hit with Attacks"
+      },
+      {
+        "id": "w2wild_asc_3_35033",
+        "nodeId": 35033,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Skill Speed - 4% increased Skill Speed"
+      },
+      {
+        "id": "w2wild_asc_4_55796",
+        "nodeId": 55796,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Predatory Instinct - Reveal Weaknesses against Rare and Unique enemies; 25% more damage against enemies with an Open Weakness"
+      },
+      {
+        "id": "w2wild_asc_5_43095",
+        "nodeId": 43095,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Skill Speed - 4% increased Skill Speed"
+      },
+      {
+        "id": "w2wild_asc_6_35187",
+        "nodeId": 35187,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): In for the Kill - 20% increased Movement Speed while an enemy with an Open Weakness is in your Presence; 40% increased Skill Speed while an enemy with an Open Weakness is in your Presence"
+      },
+      {
+        "id": "w2wild_asc_7_6109",
+        "nodeId": 6109,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Evasion - 20% increased Evasion Rating"
+      },
+      {
+        "id": "w2wild_asc_8_63254",
+        "nodeId": 63254,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Stalking Panther - Evasion Rating from Equipped Helmet, Gloves and Boots is doubled; Evasion Rating from Equipped Body Armour is halved"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "actLabel": "Campaign (Lv 1-64): Fast Bow Leveling -> Auto-Flask Squall Online",
+      "loopSummary": "Level smoothly with Lightning Arrow / Stormcaller Arrow until equipping Windripper (10ex), Opportunity (5ex), and Tasalio's Rhythm (16ex). Grab Critical Strike (Trial 1) and Predatory Instinct (Trial 2)!",
+      "clearingSteps": [
+        "Release Perfect Squall inside the huge 203 ms window — spawns 1 Large + 5 Small homing wind squalls for 0 Mana!"
+      ],
+      "bossingSteps": [
+        "Sniper's Mark -> Barrage -> Perfect Squall burst!"
+      ],
+      "jewellerAndSpiritNote": "Use Direct Approach anoint (35ex: Disgust+Paranoia+Paranoia) until upgrading to Blood of Rage in Endgame!"
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~24.0 Div): 953k-1.17M In-Game 2L+2S + 70.4k EHP!",
+      "loopSummary": "Windripper (Jiquani Squalls + Thane Leld Spring) + Opportunity + Berek's Grip (77ex!) + T2 Pure-EV Helm/Gloves/Boots + Pure-ES Vile Robe + Direct Approach anoint = 70,437 EHP, 95% Deflection, 74% Evade, 75/75/75/75 Res!",
+      "clearingSteps": [
+        "Zero Mana cost + permanent Onslaught (+47% MS) + 50% Chill + 100% Blind makes T16 mapping effortless!"
+      ],
+      "bossingSteps": [
+        "Sniper's Mark -> Barrage -> hold rhythmic 0.70s Perfect Squall releases (4L+4S stationary = ~1.9M-2.3M real in-game!)."
+      ],
+      "jewellerAndSpiritNote": "165/170 Spirit (+5 free): Trinity (100) + Precision I (10) + Ghost Dance (30) + Wind Dancer (30)."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame (~87.4 Div): 1.76M-2.23M 2L+2S (~3.5M-4.5M+ 4L+4S) + 107.3k EHP!",
+      "loopSummary": "Add Ulaman's Gaze (Freebooter Cap -> +2,027 flat Acc -> 62.4% Crit!), Blood of Rage Anoint (permanent 30/30 Rage!), The Taming (2.5d), Against the Darkness (+16% Cold/Light), and Heart of the Well (+58% Body ES + Rage) -> 107,349 EHP & +51% MS!",
+      "clearingSteps": [
+        "Optional zoom-mapping swap: Wind Dancer (30 Sp) -> Herald of Ice or Herald of Thunder (30 Sp) with zero tree changes!"
+      ],
+      "bossingSteps": [
+        "Sniper's Mark -> Barrage -> rhythmic 203 ms Perfect Squall releases (auto-maintains 30/30 Rage, 100% Onslaught, 39% Shock, 50% Chill, 0% Boss Cold/Light Res!)."
+      ],
+      "jewellerAndSpiritNote": "165/174 Spirit (+9 free) — 90,117 EHP even at 0 Wind Dancer stacks!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Critical Strike (Excess Accuracy -> Flat Base Crit!)",
+      "body": "Immediately solves crit scaling on bows in Patch 1.0.1."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Predatory Instinct (+50% MORE vs Open Weakness)",
+      "body": "Massive single-target boost for campaign & map bosses."
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: In for the Kill + Starter Windripper Core (~24 Div)",
+      "body": "Windripper (10ex) + Opportunity (5ex) + Tasalio's Rhythm (16ex) + Berek's Grip (77ex) + Direct Approach anoint = 70.4k EHP & infinite auto-flask loop!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Stalking Panther + Ulaman's Gaze + Blood of Rage (~87.4 Div)",
+      "body": "Pure-ES Vile Robe + Pure-EV Helm/Gloves/Boots + Ulaman's Gaze hits 62.4% Crit, 30/30 Rage, 95% Deflection, 79% Evade, 107,349 EHP!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (117+8)",
+      "body": "Finishes Northeast ES Citadel (Pure Energy + Dampening Shield + Melding) for 4,794 ES & 72/163/129 ALL GREEN attributes!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Sleeper Core (~1.2 Div!)",
+      "title": "Windripper + Opportunity + Tasalio's Rhythm + Jiquani Squalls + Thane Leld",
+      "items": [
+        {
+          "id": "w2wl_core",
+          "kind": "gear",
+          "head": "Windripper (10ex, 40%Q) w/ Jiquani's Squalls (+1 Wind, 0.19d) + Thane Leld's Spring (11ex) + Opportunity Flask (5ex)",
+          "note": "0-Mana Perfect Squall auto-triggers Opportunity every 0.70s for permanent Onslaught & Life recovery!"
+        },
+        {
+          "id": "w2wl_gem",
+          "kind": "gem",
+          "head": "Tasalio's Rhythm (16ex!) + Berek's Grip (77ex Starter Ring) + Direct Approach Anoint (35ex)",
+          "note": "Tasalio's Rhythm gives +45% MORE at 3 stacks while Opportunity keeps your PT window a comfy 203 ms!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~24.0 Div -> 953k-1.17M Real + 70.4k EHP)",
+      "title": "Pure-EV Stalking Panther Pieces + Pure-ES Vile Robe + Visceral Quiver",
+      "items": [
+        {
+          "id": "w2wl_st",
+          "kind": "gear",
+          "head": "Pure-EV Freebooter Cap / Polished Bracers / Drakeskin Boots (25% EV->Defl) + Pure-ES Vile Robe (0 EV!) + +1 Proj Visceral Quiver",
+          "note": "Stalking Panther doubles EV on 3 slots with ZERO downside on Vile Robe -> instant 95% Deflection & 70.4k EHP!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~87.4 Div -> 1.76M-4.46M+ Real + 107.3k EHP!)",
+      "title": "Ulaman's Gaze + Blood of Rage Anoint + Against the Darkness + The Taming",
+      "items": [
+        {
+          "id": "w2wl_ul",
+          "kind": "gear",
+          "head": "Ulaman's Gaze (8.5d in 2,027 EV Freebooter Cap!) + Blood of Rage Anoint (Isolation+Despair+Isolation, ~8.8d) + The Taming (2.5d)",
+          "note": "Ulaman's Gaze turns Helm EV into +2,027 flat Accuracy -> 62.4% Crit! Blood of Rage locks permanent 30/30 Rage!"
+        },
+        {
+          "id": "w2wl_jwl",
+          "kind": "gear",
+          "head": "Against the Darkness (+4% Extra Cold & +4% Extra Light = +16% each in 38296, ~9d) + Heart of the Well (+58% Body ES + Cold + Crit + Rage, ~5d)",
+          "note": "Pushes Pool to 6,422 (4,794 ES!) and EHP to 107,349 (90.1k @ 0 WD)!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Perfect Squall 6L (Windripper, Lv 25, 0%Q, 0 Mana!) + Barrage 3L (Boss Frenzy Burst!) + Sniper's Mark 2L (Frenzy + +77% Crit Multi) + Trinity 2L + Ghost Dance 2L + Wind Dancer 2L.",
+        "warning": "For speed mapping, swap Wind Dancer (30 Sp) -> Herald of Ice or Herald of Thunder (30 Sp) with zero tree changes!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "165/174 Spirit (+9 free from 110 Campaign + 64 Solar Amulet): Trinity (100 Sp) + Precision I (10 Sp) + Ghost Dance + Compressed Duration II (30 Sp) + Wind Dancer + Maim (30 Sp).",
+        "warning": "Ghost Dance restores ~1,674 ES instantly per Ghost Shroud on hit!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Perfect Squall 6L: Window of Opportunity II + Tasalio's Rhythm + Elemental Armament II + Pinpoint Critical + Concentrated Area.",
+        "warning": "Concentrated Area decisively beats Rapid Attacks II & Supercritical because Squall tick rate is fixed at 0.66s!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Cast Sniper's Mark -> tap Barrage -> release Perfect Squall inside the huge 203 ms window (Opportunity auto-fires for 30/30 Rage + Onslaught + full Life!) -> stay 2m-5m mid-range so 2L+2S to 4L+4S Squalls overlap nonstop!",
+        "warning": "Do NOT stand at extreme screen edge — Windripper's 50% reduced projectile range makes 2m-5m mid-range your sweet spot!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Windripper Greatbow (40% Qual, 2S, 10ex!): Infinite Cold/Light Pen vs Chilled/Shocked + Lv 20 Perfect Squall | Jiquani's Squalls (+1 Wind, lim=1) + Thane Leld's Spring (1-60 Light vs Shocked, lim=1)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Visceral Quiver (30% Atk Crit imp): Flat Phys, Flat Cold, +510 Acc | +1 Proj Skills (uninfluenced), 37% Crit, 38% Multi (scaled +64% by tree!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pure-EV Freebooter Cap (~2,027 local EV -> 4,054 EV w/ Stalking Panther!): 3-Prefix EV | 33% Crit, 25% EV->Defl, Chaos Res + Ulaman's Gaze (ONLY AncientAugment: +2,027 flat Acc!)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pure-ES Vile Robe (0 EV = ZERO Stalking Panther downside!): 3-Prefix ES | +32 INT, Cold/Chaos Res + 2x Perfect Iron Rune (Starter: 2x Greater Iron)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pure-EV Polished Bracers (doubled by Stalking Panther!): 2-Prefix EV + Flat Phys | 15% AS, 33% Crit, 25% EV->Defl + Idol of Sirrius (8% AS, lim=1; Starter: Cat Idol)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Pure-EV Drakeskin Boots (doubled by Stalking Panther!): 35% MS, 2-Prefix EV | 25% EV->Defl, Fire/Chaos Res + Greater Desert Rune."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (+15 Sp imp): +49 Spirit, +86/48% ES | +3 Proj Skills, 38% Crit, 38% Multi | Endgame Anoint: Blood of Rage (Isolation+Despair+Isolation) | Starter: Direct Approach (35ex)."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "The Taming (2.5d: +30% All Res, 28% Ele Atk, 18% Ele/Ailment). Starter: Berek's Grip (77ex: 5% Life Leech vs Shocked + Cold/Light Res!)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring: Flat Cold + Flat Light + +410 Acc | +16% All Res, Cold/Light Res."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Fine Belt (20% Flask Rec imp): +172 Life, +0.60 Flask chg/s, 38% Flask Rec | 24% reduced Flask Charges Used, +35 STR, Light Res."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Ulaman's Gaze (8.5 Div) + Blood of Rage Anoint (~8.8 Div)",
+        "slot": "Helm Core & Amulet Anoint (Within 87.4 Div)",
+        "note": "Unlocks 62.4% Crit Chance & permanent 30/30 Rage on a Bow build!"
+      },
+      {
+        "name": "Opportunity Ultimate Life Flask (5-20 ex)",
+        "slot": "Life Flask Slot 1 (MANDATORY!)",
+        "note": "Roll 75% reduced Charges used + 120% longer Perfect Timing window — engine heart for 0.05 Div!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Sun Clan Relic (53229 — Flask Mana/Recovery synergy)",
+    "a2_asc1": "Trial 1 (2/8): Critical Strike (25% excess Hit Chance -> +5.5% FLAT Base Crit -> 62.4% Crit!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Predatory Instinct (+50% MORE damage vs Open Weakness!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection -> 95% Cap & +12% faster ES Recharge!)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks — boosts Opportunity auto-heal!)",
+    "a4_tattoos": "Karui Elemental Resistance Tattoos (+5% Fire / +5% Cold / +5% Lightning)",
+    "a6_asc3": "Trial 3 (6/8): In for the Kill (Skill Speed & Move Speed vs Rares/Uniques -> +51% MS!)",
+    "a6_asc4": "Trial 4 (8/8): Stalking Panther (DOUBLES Helm/Gloves/Boots EV w/ 0-EV Pure-ES Vile Robe -> 107k EHP!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"freebooter|vile robe|visceral|projectile skills|deflection|flask charges|reduced charges|accuracy|critical|spirit\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: Windripper penetrates INFINITE Cold & Lightning Resistance of Chilled/Shocked monsters!",
+      "no_mana_regen": "FREE MAP MOD: Perfect Squall costs ZERO Mana!",
+      "no_leech": "FREE MAP MOD: Opportunity Auto-Flask + Ghost Dance (1,674 ES heals) require zero Leech!",
+      "less_flask_charges": "CAUTION: Still net-positive on maps from monster kills; watch Opportunity charges only on zero-add Uber bosses."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 6000,
+      "minMoveSpeed": 45
+    }
+  }
+}

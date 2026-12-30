@@ -1,0 +1,1415 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_invoker_riptide_tasalio_spear_1_0_1",
+  "name": "Riptide Tasalio's Charge Invoker (6,061% Double-Explosion Spear, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (Wave 2 Audited)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**MONK INVOKER: RIPTIDE TASALIO'S CHARGE DOUBLE-EXPLOSION SPEAR (Starter ~27.4 Div | Endgame ~93.4 Div)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy**, 0 custom mods, 0 disconnected nodes, 0 rune-limit violations)! Beat 7 other Ascendancies in our 8-way shootout!\n**THE 5-LAYER PATCH 1.0.1 MATH LOOPHOLE**\n* **Lv 30 Exponential Tasalio's Charge (6,061% Base Multiplier, +10% MORE/Level!):** Stacks ALL 4 +Level sources on Riptide (1ex!): +3 Melee Amulet + +3 Melee Corrupted Gloves + +2 Cold Sunsplinter (0.2d) + +1 Strike Jiquani's Severing (16.1d) + +1 Cold Endless Blizzard = **Lv 30 (6,061% bm!)**!\n* **Defeating 1.0.1 Crit Drought via The Honoured Dead (1ex) + Find Weakness:** Permanently pins Boss as Full Life once Armour Broken -> **10x Critical Weakness (+10% flat Crit)** + **Carved Cunning (Cannot Evade)** + **Preemptive Strike (+45% Multi)** + **First Approach (+60% Dmg)** + **Breachlord's Rift (+20% Cold Taken)**!\n* **Rhythm of Ice (<10ex Anoint: Guilt+Ire+Guilt) = 100% Guaranteed DOUBLE Explosion per Freeze:** 5% x 20 Boss Power = **100% Surpassing +1 Freeze Consume** -> TWO back-to-back Tasalio's Charge explosions (**19.50M PoB / 31.19M In-Game** w/ unparsed Monster Power 1.60x)!\n* **Invoker Dual-Resistance Split (Sunder My Enemies + Rakiata's Flow):** Unempowered Fangs of Frost crits IGNORE +50% Boss Cold Res (2x faster Freeze in 3-4 hits!) WITHOUT lowering Boss res — leaving +50% intact for Infernal Cry + Rakiata's Flow to invert straight to **-50%** on Tasalio's Charge!\n* **Lead me through Grace Free Spirit (239 Spirit):** Powers **7 persistent Spirit buffs** (Ghost Dance, Wind Dancer, Overwhelming Presence, Combat Frenzy, Charge Regulation, Berserk, Herald of Ice) with ZERO gear Spirit!\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS)**\n* Starter (~27.4 Div, Lv 27): **6.20M / 9.24M 2x Burst PoB (14.78M In-Game)** | **1.47M / 2.99M Sustained Cycle** | 5,078 Pool | 29,641 EHP | 76/77/76/75 Res!\n* **Endgame (~93.4 Div, Lv 30):** **13.06M / 19.50M 2x Burst PoB (31.19M In-Game!)** | **3.56M / 6.32M Honest Sustained Cycle (10.05M In-Game!)** | **5,770 Pool (2,757L + 3,013ES), 49% EV, 35% Defl, 20% Block, 37,668 EHP** | **77/78/76/75 Res** | 239 (+5) Spirit | 159/161/88 Attrs Green!",
+  "class": {
+    "baseClass": "Monk",
+    "ascendancy": "Invoker",
+    "tags": [
+      "Riptide",
+      "Tasalio's Charge",
+      "Invoker",
+      "Rhythm of Ice",
+      "The Honoured Dead",
+      "Sunsplinter",
+      "Freeze Burst",
+      "One-Shot"
+    ]
+  },
+  "pobShareCode": "eNrtPWtz2ziSn0e_AqWruZorMzHBN33ObsnyM-tXJCeZzJcUTEISY4pQSNCOZmv_-1UDJEVKpERZmT3PZipVjEV2N4B-obsJgId__zYN0SONk4BFb7r4tdpFNPKYH0TjN933d6evnO7f_9Y5vCV8cjM6SoMQnmh_6_x0KH4gkng08vshSZJrMqVvuhfRI3ugcRd5ExITj9P4kj7SsJdydsV8-qY7ImFCu8hboFyx6KGLQgB703WNLpqSIBoy74Hys5ilszddrYs4iceUf8h7qn7GXfQY0CdJ9G5wctL9W-ennw5vQzKn8ZATjhJO-Jtu75HGZEyPyZSMaRc9kjClb7qubTia477GmqOZttPdX4t8lMYJfx6F4YxSv0DCr3VTdTXVcTXDNdwmpNuYnoxG1OPBI-3HAe9PSOQtmtbN167VhPsc-Ks05MEsDEBuGY752jSbUM5XWsCq2gR8xzgJj2-HC1gdWy627NeG4RqGuR6P8QKvsYWPAZ8chZT6z2jlYhwFnFYQse7YDn7tWI5huNq6RmuQDV21XcN9rWPbcY11yLcsSFi0A2Oe0el-GoZBNC5jNnJ1QBMaPxIeVDvZCN9n0_sgWhJCO3b0YkpuRlLjB8QP0uSK8pgmJbNpVN8hX-gsNt3m0XytQtpNkMf02wLMwmsIViCbCV5ECx12nDX0KoBWc_8eGQhls0Tu4uA-5bQFIGjUyfntwmHYlmW_NnVN1bCqNfLgdjJPAo-EV-RbME2n5wG_Iw900TPTURu5chmMJzwKonETsoZ1u7HHp0FMGxE1vMYCWOg3Iuqq06zeE8KSJkxsq2ajdl-RIDonkd_zvDQm3nyB5TabxDWwZ5yS2G9rqdTfBmc4C-KAl4burod8H8VZKwvptsW4pbFHS7qtvYYp0FQ18V-zgowWqqvZzfY1nFHvAKAvIq80Ia2jWzOadS0AyoB6DIKB-5C2xmlmwZr5UjY2plHW4kJfXmn262aHBHiXlHqTMxJEA9LG7guU3pSlERduYAus4zQmFU-Em00gIgWUZahrRQnA7UQJkDWiXNNAFWMLqQBivVQM-7WxDmtLmRQoW8mkwGovk5OIxuP5cBLQcME6XcV6G4ScC30ya4UrBFsmUBGw67Zrs479ahvULWWwgrqVLFaw28vkYyvfDVBbMmNQzlz0tWDbsvmRJOWxOY65QQskQlsFeCQ-XUo2mvOmKxpSuh3Kbcy-QKIVbok3nNEwfAbKc9s7pqMQ8BjocBCNF9OwoaqvdX0D3kpG2ByLT1kalyPBtdKU4GVhqpuiRZlHD6ifehWraPSiRSp8FDLvYWkkmroRTfB9O9we58R7OGb-eFlC6lrpboVR7eAwnc1imoBttCUAUfCAJkGymMJsezPwzSONy44bW-ui5eUGnM3AKw2YG7OA5VaslhjLTRl4bQC_3IzZAnq5CVvbKNAr9kinNOKi-HPFyvUf7Jhrqj4JjTxamwI3WsdpGoatEnQBWC0bNNsqe6JxfwI1t2TztFWGviKLpLjRKZ3GNPp9vkxfbQXeqoGTyE9jMKLWbSxj1DVzlI5GCbpPR6PLIOFvukc0Tmj8oKCjmBJvErLYT9AgGHEFSSroIhqlYNEK6ockDvgcXVwoCEolhCM5LAX-p78H0RhdESB2TmMS-oiN0IVHFbigo4DDX9GIxhEJUT-eK-h9dM_SyEe9R8JJrKAPASdh3sLHIPLRMQwHKrGiOdlljISwUMEXL40TKp9V-pEN-S6Y0pAmyTHhBPlZ6eEDiQMScQwqsXxTEzcTSmJvIsmWf52SMLwn3sObrqB_uC-qyPBXn4ReIpq8iGYpR5EoDU-DxPsMDIcybxclPBaF6ZPT05P-3cWHk6yXZZTkIQjDz1E6vYexy_8XujuUcyjyWBiSWUL9oiAd-G-6Q8AdUpgwuyhJ7xMJ_ab7IaBP4uEx5SQIk1bUzoOiZlymJegsnrWh9JHEXhyAuMqETqYzkCX1QY3bdUnUU1c6I3sCAR-Iux2nZFm7TErOmX2ScBFlt6HSFzWIMhG4024oF9MZCZdYm91rLeq7-YxK5q0yhc9nNJlRLxgFXnsGl0rjFd7ktZ82NEQtu4ovb7VBlmXlKnZ2rxVXRUl7iavyXiv9oh6ZV7HlrdbIxxTMvYZE9qANoSLdq5IpbrPoPOCtKJ2EtBeEMJUvqcg1i4TVBNG4AGhD8CpIPBkmLBG84RMa50_aUOpxLuu7yYoZ5vdb8UqU2SpsgjutxiKqOmVUcaed-whWTD-710osldpFxSeWn7R0rUskBmkUeOJ2G_w8oqxQEPdaijHLtyoilPdacSJPvytMyG62Mjrh-3uPLPBX3dbyw50JiizsO_QL0qzvQKbIqVvROg1J8rBkbdm9RnQep2uw3_MAQrbdiIC97kYBzHY3ChBOTlthD1biocHaKGiBWYSsyw2PafJs_CLsfzYFGcU_G12E462njmM6ggyxbu4oHu1Ga8jTqChYthjUhl618B3tacmJdquBSvvP3tatujb5YHdCQTQ-bxu4NlIqygfnlISwQICFuxFcfl3ZQgSNtKAinM5I5OfUbrZJF5q5x3hCIl-kgcdQeU526uVJRKfzEp3D_TyvPOyzaBSMEZGLasSPIYWMWK4bKu6IBnAX8YCHVMwRJA25AMoTzXvGQkqivEcy78zycdn9tZAei_wA-tvj_ZAldECi3AO2w4MkaUDh1VU43wavSBi3QgKWyojkKGaFGm2B3J8EYfiMRmGYUDD-SMlDRJNkawKnMfv9Gf29iPJKXBW1FjY5YkmyqEzcBlFEvHArccpuCnLPkSpkNNQv1eCeQ-QmyqQEK-620-KbGYV67FHInur4RYVJBgmX8VdekDFbNDFl4O_TablSslQfKhauybgip56_4mqCFgWVuZx7CyStFgnKInHg02pJdKmutHYYaVJFzjBuQ-LRCQt9GmeAQgRDqKLUtbAKP_RY7E22QZgw72ELeJ9OWXTK4ukKjtqMRBcOY4HgqJa-AUWU3POCWSHIfCHUerQ8C8vRNnUP3lUsN-VaZgusW5hyit61QFjumrmxb6UFnCvWsgZnhXVtGir7162FnL3JY2Eop7AC096IueIPtE0oRaZbdA_bm9gC77y2FzNgbSXm8nu41mIWy6JLBqJtgs9ffG0_oAJ1q1GtvJtrPbTqm95tepqVlRd6tKapKYsSTuNGJ16DUfj_fhrHNOLVOtJC71vROCbxw8dJkMwq7xnaoQajEYUO9KZTBtrjt3LHNQTOYhoRnz6HxiV9DAifkGjoiUL6dkMYEi-G0nhAwtOQTGkrvSqh8zSKqF-EKtt1XU7f75PnEwggoRRvTryHPizuGdJw1I4HSTAOwpuR0LshJ_XhQD9NOJteMT8YBTQWZS9EI1g9WCQydQnGTwJ5vwZbJCn7RZYicxvxC_68mM5YzBH9Bv_dkpjPi_QrTegZjWhMOPUvOJ3e0W8864LIkOBekqVF8HeWFKFkwp7gvUeuah5N8p4_UTJjUTl7AsQscRLjGIiXnQfo_fXFu_cnnUEw44FPO0NKxrDvAw1nlMSdd6l4Y3mANLUj93skB2gI_zqDNKIH6G3wNSVR8N9kxpL_TdCQpSHqs5jCy9EhfaQQc2egQ_KVPJEwB4WbAMUnFA0f5hnQKY3SaZpIoAKmN2bRvCP88YB-PUAm7lxMZ2HgBdAfp_NPGnkTEvF__TNOI_qvIxb51D9AEHcj52egIB0dIgk6-cZjgnIHmD1YpiAwzVrM7DcbIRKG6CQUywiSWgJYr6Ug4qGGhvOuOz_D9pzIo4gzNAZiJELEl_E8CVFMIp9N85fYTxMaoTlLM8js9jLtPQzEBBfz7g95HDwA_4MwRGd0mnTOYhLxRN45kFqA7iYxe1p6IsloKrojCQkDlos1a1oSThCJKeqBZvKYhOEcHTGWcOorKGJoCnoC7g0xGChoyxxZKKGQuCSdnu8nCOsWdFozVAShWs41wV6tXkAlOESAIQm8yIcELtuilHT27J-Bah5eofOAIxnQdfY0Bx4d02-cgoV0NMf8GQWRF1OSUF8uBaBIlEPSGQqiURh4nPqIReiWxHFA_aKZPovjdMapL3zGFfNFECas0OqCCMew3uF1MeVWIOyNEM5GCHcjBFY3g-DNINpmEH0V5HAfvFLVPWm17mmYRsksDCJO404vjskcHaXeQ0jjThZ0HiDTxQ3uKnMtZzElnMboLCQwJwrnUvYpbtmnGE2GuaepoB9TWbhDUNpvCQo1_FWTdKQmgs7KKE5oYdXWQK_mHc2qKGI2cCQXG3ZqjBtCDkki6expK49Fm_njVewiuFyQEF3NSpaSeqnLe3rl8fKI9nDl8YJ6CWZFaYyNamVuhPiTW1qdjei1NnI3oeicRSyNqY-OKfE7onbpo3MaTjsy3T9Aum0tbEbXnfU20yewCh_10whkVbIWSy1bi9ZkArpaVtl8jUWus0tIUF8LaIKeJoE3ETMHixCsiRNWhjwSRYwjsSgXJrsY3HbSwZUm8nV9SOQpHWxUbEYyAZGoMJ_OHjZXDXoPW9IsxUxd0tA76dnFXAs9m-ckYX3ZA_IgToWZqNzxTnmaSTJI21Az1FU10Dcqyv-bXdRpo1HVxkFvcNL5KFx1HhN8oLEfeLwz5DQMSYx60zSkvKRNmlHVpl4YMo9wmqDBZM4n02ypXWfPBqmAd1qsoejsYcNZlaCjle_JNBLJPLJjWGWlqIfZ01c8oli7nntD3SnTqIskdLsWIotMjliUJjUuYKNUNk-1L1h_NvvVOg0zazRMzOIwm8fBrDOknvB6H2MySxbuDWO9U5HqAdLN9Q7vwmdC3sMgjoM0KemoU_F4-rLzqqiDXGiX-aAG16ipP6MYlthTHw1D9gRz4S3jNPLmIqoVi6mEJ_nE0roJuqKOIljWhM7qlpx8falonGXdabIUwxYOcNk510QMVQPQNxkANht5siYy_lNr7-aooE6_rRr9Po1Zwp9gkfBwErPU7_SShCRJEKEzEt-XdNx03GUlNxytMXNfCoYvYgghIRJuur-wAFtfawG6tTrVKkWYKubciodtipqN9gG2sRpg72HThJvL4bFhNc8HrlUXWK_2eM-oJY2NNVMNbkdaJLSL1U4ZbUS_piQUCbDMdVdGJWPylVhca4hf_oqwn5XL1hmtXWO0g2BKRU3Fp51jMh7TeMQYR8MJo6VpSddWpiXXbZe7HsO-WL5smBumpj82dV3WPd1cE4_XzkCu1tb8tNpkOb9fm1PugeX855tCnYY6NRp6xGIK-1NYEHZu4yCZEh54aFBN7nSzrE-4swc5VhZ4ZwVPqJ8UvGwZfiyFzKVy3h7WtcYkrLnVRtnu6SJcGvKYRmM--eHC7DptcJuCjPuAU3TJ2OxlKURNVv7H2v8PqBNYbcqsSIiGJJl0zil5nKMjGvKOWEEMqQrogFqunKpL2iFlV1jfHrZWnX41WhQrlmWZJ9_YjuB9WGdPN6q0miKev3TguTpQ_0LwnJKY5-_nPtIw7BwHZMoivyT4itzVzj99mlBPvMbM3n9tfEHTGkfIuwZnYxVmtQE0EO_voiydPQ_4C9KDWglpzRO5cNmdIZnNJkFMm2WDnc0lL6w1uWPsbC5lVWGqr8leOoPrC-q97OUhWAAsJYEVWB1YUP3qkiUc1dmD3Bh-gIZTEoZVCVwzDosL0C1k8Y95GQUFkMwBEiJhwtAYXvzIF9fGRuP5TiTLtvV9BLXE5OY126sLFX46hBkGBZxOLyQK_Hl7_35wCRuV5QKPjwILFWs5KijqWhQ0fCKzZ-FRjvRaRG0dorZ9W9oz-6it6aNeiwhvhiivRbBqEY6Yn7_yqMUya7HOQva4WFVbQbAbmmG8Ht6ohZcvFGoRnFoEiG8b1MdtRthGlgKhXha4HgOCrC0akOEY3hpD2xpD3xrD2BrD3BrD2gJDhpd4a4xteNXbUhq9LWVxScdb0Qf4bejfxgwWSi4W8rBgOw9bS2DRA1HSuvDfDy7rkN_SJ1hOpFmwTiRiPhWOVfzchoCuWTZeEJA_tyNgW3qZgL1YFQ9VN8EHqH_Jg5GvWQR7JUPGr0sOVa5b-y-8BWLJsX4XbG0LbOmen9Us40t4cuaXyx9_OryLiU-H4myRjxQys0Ru-RIrGuGva8apOFME7uY_DsXySKiaPvX8R4ji7xgLk2K9JJnNaLTYvebThAcRyTZmh3JH3mEWC8lVk9mpITw7DkXEHmd0eikPtI5YPC2OSC0_z0qyQuFhseUlHRNvDsvkisbFGsx0Bos6z-gUTqtI3nR7l5ddlMhbydH8-HaYr8us3DyFqLt6LK_cWJf1trxcU95cXqAaRF6Y-vQiyo4YetONgrCLQnIP45LHdPcWHBDDX7ondt9lJ8LAeTFZPykcE1P8rS_6n8YenOYdU3pgGaqede-nwzM6RZ58q5exVe3mN0pbDcUKCdGcHMpZyO5JWLRbvqlVbxaDHksndEU58QknUpn2z-h0XwzojE574shzEnnzbMufPIGnOMFcU6XRw_loxbZAlAN9LUsdKEJrFULyaCI4fEgcqAPPm5rMjEl27d8iSYG3KstcX4Uw8x8h46VgupAucPQAH2RrghVUXRT8giSeFCLPVqEmcvlpg6Rrl6o2CLxKMJc4nEQ1pPwi8um3nNWlW2URlJRjqXOSfz8dDkuYMkujvtxh3NR8INvNZ6QFDdHwDoQOgZuNchXjKUk2-_1HWnLhUgfkISCcJKeweTEXKy5LNYPIpSoBC5lqZaFmZMs0d5NsmVJGvGDpC-BjUmLkVbZVs56Ji6drOZeD7ca1nMoL5FhF88Z0xOIx9e-eWJPq5SDo4mKj0uWwknmC6HO1LieV0QZaL5OJcAYBLKWP_HoOlp-vZd8CcDfdW9B54fbah00REReVa-nM6zlYhkPwnYYNjCzDA_hu7FymVmXqnyzuyaqS2fvJlxjZSmFl_RTR2M1oBJ8uaIh45P6dISf3DWGOeAdSJlQT2zY3-peU_01SFjuw1so4g6gV8oJEK-lKUn8e2Wp_KtnCXp4GSWbPamUontWJT-A8X1jZ2DNxnZJonMA7IrEyBP0CR6dU3uXR-H--f1nhJUUumZgEI25Ggg0N0qryqmnWLRPabaqtdOmFBi1y7Yg8NL4uWJGqtCFCkUA7MkvQeOEh3oVH4dzoxvQiP1h6c3KRUdo5s8jovMy0osy63vQ-TSYNSgar5osjqdYzTtLZTdckjZedzJbOP4fjz-sZtwAqNukL2LUcXKH8PCYukXnpxRQS84CEd3Q6Y2uqA7Mg3_eStCkQzAI_g_4OJYIFsRVr3j1OyNcIXoojCn65IjPUDyEM3UdiYUi-AOg_OlhYVJ8zdlzKA5Nqo4UKx5o0oUxnN59U6dFfwcJ_QLDw53Y5L46dt3EwJWEvnhKoRTcydLG6PQfdzNUCJ0fZmbUrFF8-f48C2KEmkpVG5kqYLNfcyNYSxZ0ZWqL1B8yO5c_AoF-yM13RHjLcn0tLLn-QuTFnRr-x7FFmV5MOlKjs5utzQqI_LzUvjMY0SgM-b7ScPmOhz56ixW6JjeaTo-QYO9vQMsE_gc-Hb9MnsMW-Oee-jVnIRASbn7G-hrUFcA6btbUzb5sIf08vVfmYFPplDzZuZqW-fbQHJ7csVpz_IEW_jCPi61oNRb_KF7iaan4lOt8hMs179EKt6oQLh1phWjWGkgBrWZaHTgtauzGuRGj3V5JVu5FfwTlAZxOxC0Tmcz9ElgsDPl6X45Y50pDhFjR2zG8XfXmhZpF_7a9xpil9DnCDVeSQO08rOaE_YDbJraLyXcMfYM6A8ebDrTWKCkPqxbygsZtRlPryUhe1yG9sNse1xTc4N0WzEnD3IFbS-QMNAhYcPU1oOBUHPOWfrfgRTKM88sXAa42kgUn1KlBHd_dFYSs9_d6KUPmm7A-hAHLE-YBrBb_ElHqBl-nsulyt1KPvLmB5GPOAjtMwK2v_CEIWo84_o9wk5lXWNIg6-z5ODrejuJeofXeRZ9-X_iEEXYy1VsLF03q5Zo93E2fexveWYuV73j9GLieHfDO6aJySl5hSL9YSmd1EW-7PinizP_OPKsitffAnbEPLt_iJTmcfO4AfiIgtWX3YuJTt0ifFJq2LSNYH5G6E6EHrIi8HhO3Z8kcJCG5OCXzNZJ59AljsHGU-7PfD2MQKtlVVwY7lKrqqmYpuWLpiYAwX01YMXXMUw9JsxdSxoTjY0BXHMC3FcVVHcS3TUFzXNRSsapatYFW3DAVjSzUUrGmmrmBd1-FqY6xgQzcNBRuGYSnYMA1dwYZlOgo2XdtUsKViXcEWNlQFW7pjK9iyVRP65zgKtjUDrrpjKdi2bE3BDnQIu7amKdh1TVPRsOqoioY1zVY0rOsWXMUd27AUsSlX0TQbrroKd3QDm3AFeN104OrCHQNbcLUMW9FMQzcUzTQ1Fa6mrWiWCncs07Tg6jqKZquuqWg2ti1Fc3QbK5qrqq6iuVjXFc01VEfRXFOzFV01LU3RseZYio5ty1R07DiOomPXVBVdw46uiL2_cBV_2yr8bVu6ogvJ6Aa2HEU3dFWFq2YoumHaqqKblmspuunA1dJcVdEt29EU3dE1V9EdW9cUQ1UtB8SquYqBLQuuDsaKAUxUDE23XcXQHNVUDN1ysWIYOmiAYZimYhjQH8M0XFsxTMcxQSlASWzNVhXDdm1LMRzsOorh6IauGA5I1nAs11UMF2u6YriapiqGq6sOXE1LMVzXtRRTxRpWTGwbWDE118aKqbuWqpgmyN00dUNTTNPSTLhajmJaqmEqpqUDjOXojmLaDlCwXdVSTDFe0zFdXTFd3dIU0zUBxrVMW7FUTXcVSzWxCVdLVSyMXUuxNBcbcHUMxdJBQ8QeUcUyLEPvZl92IPG8VzVN4Qx4TOkHKNDDNl78OTuZ6vD94FL6zwnns-Rgf__p6en1jPAJG9FvQUhfe2y6P5MHoLwSfukVUNrv9Xq9ozHrT54Gn4--vju_e_c4OP7kvTsZ9NyTm_Hw5Ntd_9xxJv3-5dXb-0_sbD5xLj-8e9Tv3n24_uQYJ18m6c2VY777Yka3TP18fNI7fvf-tP90cj1-92p22j-h_7h7N7t28NtP71N-9_H05uTD7dtPHz4E5sfxb_c-To9_7V_7BJvhpxP_y8fpzdMn90OYTKnz26vfZlhj7J5ff3v_6_m1lx79_kH3A_rlN-f01_m70ZXpcv3VaGTxz4-_frbHMT2lF786k8nwvM_405fj4PqJvUrD--mvd2_nJ-zLNPhGru_Y52EYWB7--jXlA6JFyf3099v74Wn6D2KTy29nj9f01Uls2I-vbnuDq773dPX78d3V7dv5RL-x3MsL_Pvxp0sevtV-vSO2_8T08f1Epxdzw40eDDoKrLeXsz7lt_bZbfJw41y53qXWv_0yeTX57Iyfej3ptnOJZRvuk2z6k78Wh2Bo9fv8VwEb9vOvAjbt298vd-TwJvtaYN6v4iTx_AHy6bdr6dilEwfXnXlh6WeFP828YdnHCS-W-aPMBwm_Iz2O8CyZd5B-QVq7tF5pt9ICwdIgeuF5N2BCEfNGxekL9505U-EoM7clnZRwLpmpgwGLL2Be5xOWmFnk7FCaF6T_zP2G8BjSSwhvIGy8YGqFj4f7MOWK2Rnm5Hxu_hDQJ5SI_f9DHsOMueabRb8zlu_I1-WvX8USePjrU_bBwMP9W8InNyOxFj2IxtrfOv8Hc3YE4Q==",
+  "tree": {
+    "bisAnoint": {
+      "name": "Rhythm of Ice",
+      "oils": [
+        "Guilt",
+        "Ire",
+        "Guilt"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Rhythm of Ice",
+      "oils": [
+        "Guilt",
+        "Ire",
+        "Guilt"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 24,
+        "dir": "Monk Cold & Crit Foundation",
+        "title": "Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering",
+        "levelRange": "Lv 1-24",
+        "hasAttr": true,
+        "benefit": "+24% EV/ES, +5% Extra Cold, +50% Freeze Buildup, +40% Crit Multi on Power Charge",
+        "hint": "Level smoothly with Fangs of Frost + Glacial Lance + Herald of Ice."
+      },
+      {
+        "idx": 2,
+        "start": 25,
+        "end": 49,
+        "dir": "Resonance & Full-Life Opening Blows",
+        "title": "Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach",
+        "levelRange": "Lv 25-48",
+        "hasAttr": true,
+        "benefit": "Heart of the Well (Rage on Hit!), Combat Frenzy->Power Charges, +45% Crit Multi & +60% Dmg vs Full Life!",
+        "hint": "Equip The Honoured Dead (1ex) + Riptide (1ex) + Kaltenhalt/Sunsplinter + Rhythm of Ice anoint (<10ex)!"
+      },
+      {
+        "idx": 3,
+        "start": 50,
+        "end": 78,
+        "dir": "Biting Frost, Spectral Ward & Spirit Eff",
+        "title": "Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian",
+        "levelRange": "Lv 49-72",
+        "hasAttr": true,
+        "benefit": "+20% MORE Cold Taken Frozen, Deflection, +1 ES/12 Chest EV, 10% Reservation Efficiency (fits 7 Spirit buffs!)",
+        "hint": "Spectral Ward + Lead me through Grace turn Assassin Garb into massive ES AND 239 total Spirit!"
+      },
+      {
+        "idx": 4,
+        "start": 79,
+        "end": 99,
+        "dir": "Freeze Scaling & Climate Change",
+        "title": "Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change",
+        "levelRange": "Lv 73-86",
+        "hasAttr": true,
+        "benefit": "-25% Curse Effect, +50% Hit vs Frozen, Rare Sapphire, +25% Cold as Extra Fire vs Frozen!",
+        "hint": "Climate Change Fire damage also gets inverted to -50% Boss Fire Res by Rakiata's Flow!"
+      },
+      {
+        "idx": 5,
+        "start": 100,
+        "end": 117,
+        "dir": "Top Cold Hub + Against the Darkness",
+        "title": "Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)",
+        "levelRange": "Lv 87-94",
+        "hasAttr": true,
+        "benefit": "+15% Extra Cold on Chilled Ground, +1 All Cold Skills (Lv 30!), +16% Extra Cold & Fire from Against the Darkness!",
+        "hint": "All 4 Cold Notables sit inside Against the Darkness Small Radius! Travel split: 10 STR / 21 DEX / 12 INT."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "I am the Blizzard...",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "+15% Extra Cold + creates Chilled Ground on Freeze (auto-enables Frostwalker!)",
+        "hint": "Immediate cold & freeze power spike for campaign and early maps."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Sunder my Enemies...",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "Critical Hits ignore non-negative Boss Elemental Resistances!",
+        "hint": "2x faster unempowered Fangs of Frost Freeze without lowering boss res for Rakiata's Flow!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Lead me through Grace...",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "+1 Spirit per 8 ES / 20 EV on Body Armour -> 239 Total Spirit!",
+        "hint": "Powers all 7 persistent Spirit buffs simultaneously with zero Spirit affixes on gear!"
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "...and I Shall Rage (Unbound Avatar)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "On-demand +50% MORE Elemental Damage burst button -> 19.50M PoB / 31.19M In-Game!",
+        "hint": "Pop right before Infernal Cry -> 2x Tasalio's Charge on Pinnacle Bosses!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "w2rip_n10364",
+        "nodeId": 10364,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "w2rip_n55342",
+        "nodeId": 55342,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n17248",
+        "nodeId": 17248,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n53960",
+        "nodeId": 53960,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2rip_n4157",
+        "nodeId": 4157,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_n34168",
+        "nodeId": 34168,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Crashing Wave - 35% increased Damage if you've dealt a Critical Hit in the past 8 seconds"
+      },
+      {
+        "id": "w2rip_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n55088",
+        "nodeId": 55088,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "w2rip_n61196",
+        "nodeId": 61196,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n40068",
+        "nodeId": 40068,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n32683",
+        "nodeId": 32683,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Essence of the Mountain - Gain 5% of Damage as Extra Cold Damage; 20% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n58329",
+        "nodeId": 58329,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n56045",
+        "nodeId": 56045,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n56360",
+        "nodeId": 56360,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Power Charge Duration - 20% increased Power Charge Duration"
+      },
+      {
+        "id": "w2rip_n24647",
+        "nodeId": 24647,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n31950",
+        "nodeId": 31950,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n11604",
+        "nodeId": 11604,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n17088",
+        "nodeId": 17088,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n29408",
+        "nodeId": 29408,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "w2rip_n21080",
+        "nodeId": 21080,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Mindful Awareness -> Essence of the Mountain -> Crashing Wave -> Power Within -> Shattering): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n43691",
+        "nodeId": 43691,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n64643",
+        "nodeId": 64643,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Power Charge Duration - 20% increased Power Charge Duration"
+      },
+      {
+        "id": "w2rip_n27176",
+        "nodeId": 27176,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): The Power Within - 40% increased Critical Damage Bonus if you've gained a Power Charge Recently"
+      },
+      {
+        "id": "w2rip_n21746",
+        "nodeId": 21746,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n1869",
+        "nodeId": 1869,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n31888",
+        "nodeId": 31888,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "w2rip_n16387",
+        "nodeId": 16387,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "w2rip_n32701",
+        "nodeId": 32701,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n16705",
+        "nodeId": 16705,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n27095",
+        "nodeId": 27095,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n48658",
+        "nodeId": 48658,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Shattering - 30% increased Freeze Buildup; 20% increased Chill Duration on Enemies; 20% increased Magnitude of Chill you inflict"
+      },
+      {
+        "id": "w2rip_n51741",
+        "nodeId": 51741,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n34300",
+        "nodeId": 34300,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Conservative Casting - 20% increased Mana Regeneration Rate; 15% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "w2rip_n32671",
+        "nodeId": 32671,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): JEWEL SOCKET (32671)"
+      },
+      {
+        "id": "w2rip_n57821",
+        "nodeId": 57821,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n42379",
+        "nodeId": 42379,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n25520",
+        "nodeId": 25520,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): KEYSTONE Resonance - Gain Power Charges instead of Frenzy Charges; Gain Frenzy Charges instead of Endurance Charges; Gain Endurance Charges instead of Power Charges"
+      },
+      {
+        "id": "w2rip_n14658",
+        "nodeId": 14658,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n26034",
+        "nodeId": 26034,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n31765",
+        "nodeId": 31765,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n23915",
+        "nodeId": 23915,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_n3463",
+        "nodeId": 3463,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n41529",
+        "nodeId": 41529,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_n21380",
+        "nodeId": 21380,
+        "weaponSet": 0,
+        "minLevel": 25,
+        "maxLevel": 100,
+        "note": "Step 2 (Jewel #1 (32671) -> Resonance -> Preemptive Strike -> First Approach): Preemptive Strike - Opening Blows have 45% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_n42805",
+        "nodeId": 42805,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n12253",
+        "nodeId": 12253,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n4328",
+        "nodeId": 4328,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n59538",
+        "nodeId": 59538,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n35696",
+        "nodeId": 35696,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n24165",
+        "nodeId": 24165,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n47976",
+        "nodeId": 47976,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n32183",
+        "nodeId": 32183,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n56838",
+        "nodeId": 56838,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n34324",
+        "nodeId": 34324,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Spectral Ward - +1 to Maximum Energy Shield per 12 Item Evasion on Equipped Body Armour"
+      },
+      {
+        "id": "w2rip_n49996",
+        "nodeId": 49996,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n25557",
+        "nodeId": 25557,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n28371",
+        "nodeId": 28371,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Opening Strike Damage - Opening Blows deal 24% increased Damage"
+      },
+      {
+        "id": "w2rip_n23046",
+        "nodeId": 23046,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2rip_n8908",
+        "nodeId": 8908,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n10267",
+        "nodeId": 10267,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attack Cold Damage and Freeze Buildup - 8% increased Freeze Buildup; 8% increased Attack Cold Damage"
+      },
+      {
+        "id": "w2rip_n14446",
+        "nodeId": 14446,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n36290",
+        "nodeId": 36290,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2rip_n8456",
+        "nodeId": 8456,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attack Cold Damage and Freeze Buildup - 8% increased Freeze Buildup; 8% increased Attack Cold Damage"
+      },
+      {
+        "id": "w2rip_n38329",
+        "nodeId": 38329,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Biting Frost - 20% reduced Freeze Duration on Enemies; Enemies Frozen by you take 20% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n60560",
+        "nodeId": 60560,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Opening Strike Damage - Opening Blows deal 24% increased Damage"
+      },
+      {
+        "id": "w2rip_n29527",
+        "nodeId": 29527,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): First Approach - Cannot be Blinded while on Full Life; Opening Blows deal 60% increased Damage"
+      },
+      {
+        "id": "w2rip_n13711",
+        "nodeId": 13711,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n30562",
+        "nodeId": 30562,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Inner Faith - 20% increased Evasion Rating; 20% increased maximum Energy Shield; 25% reduced effect of Curses on you"
+      },
+      {
+        "id": "w2rip_n50121",
+        "nodeId": 50121,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n55668",
+        "nodeId": 55668,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n33463",
+        "nodeId": 33463,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "w2rip_n58593",
+        "nodeId": 58593,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n35896",
+        "nodeId": 35896,
+        "weaponSet": 0,
+        "minLevel": 49,
+        "maxLevel": 100,
+        "note": "Step 3 (Biting Frost -> Keeper/Hollow -> Shatter Palm -> Spectral Ward -> Soul Meridian): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n22713",
+        "nodeId": 22713,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n19722",
+        "nodeId": 19722,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Thin Ice - 20% increased Freeze Buildup; 50% increased Damage with Hits against Frozen Enemies"
+      },
+      {
+        "id": "w2rip_n31286",
+        "nodeId": 31286,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Physical Damage - 12% increased Physical Damage"
+      },
+      {
+        "id": "w2rip_n21227",
+        "nodeId": 21227,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2rip_n52971",
+        "nodeId": 52971,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): The Soul Meridian - Gain Deflection Rating equal to 8% of Evasion Rating; 8% faster start of Energy Shield Recharge; 10% increased Mana Cost Efficiency; 10% increased Reservation Efficiency of non-Minion Skills"
+      },
+      {
+        "id": "w2rip_n22613",
+        "nodeId": 22613,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): JEWEL SOCKET (22613)"
+      },
+      {
+        "id": "w2rip_n17672",
+        "nodeId": 17672,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n16140",
+        "nodeId": 16140,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "w2rip_n26556",
+        "nodeId": 26556,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2rip_n59657",
+        "nodeId": 59657,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): First Teachings of the Keeper - +5% to Fire Resistance; +5% to Chaos Resistance; Gain Deflection Rating equal to 8% of Evasion Rating; 10% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "w2rip_n18314",
+        "nodeId": 18314,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n60239",
+        "nodeId": 60239,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_n49356",
+        "nodeId": 49356,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): First Principle of the Hollow - 20% increased Evasion Rating; 20% increased maximum Energy Shield; +5% to Cold Resistance; +5% to Lightning Resistance"
+      },
+      {
+        "id": "w2rip_n16013",
+        "nodeId": 16013,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "w2rip_n41811",
+        "nodeId": 41811,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Shatter Palm - 30% increased Critical Damage Bonus; 30% increased Stun Buildup"
+      },
+      {
+        "id": "w2rip_n38732",
+        "nodeId": 38732,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n3025",
+        "nodeId": 3025,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n36782",
+        "nodeId": 36782,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n14543",
+        "nodeId": 14543,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n5314",
+        "nodeId": 5314,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n1151",
+        "nodeId": 1151,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Inner Faith -> Thin Ice -> Jewel #2 (22613) -> Climate Change): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n29009",
+        "nodeId": 29009,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n4113",
+        "nodeId": 4113,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Freeze Buildup - 15% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n4627",
+        "nodeId": 4627,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Climate Change - Gain 25% of Cold Damage as Extra Fire Damage against Frozen targets; 20% increased Freeze Buildup"
+      },
+      {
+        "id": "w2rip_n59362",
+        "nodeId": 59362,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n45885",
+        "nodeId": 45885,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "w2rip_n41669",
+        "nodeId": 41669,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n45497",
+        "nodeId": 45497,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Elemental Damage - 10% increased Elemental Damage"
+      },
+      {
+        "id": "w2rip_n44455",
+        "nodeId": 44455,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n13333",
+        "nodeId": 13333,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n62914",
+        "nodeId": 62914,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n47270",
+        "nodeId": 47270,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Inescapable Cold - 40% increased Freeze Buildup; 20% increased Freeze Duration on Enemies"
+      },
+      {
+        "id": "w2rip_n23427",
+        "nodeId": 23427,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Chilled to the Bone - 20% increased Chill Duration on Enemies; 30% increased Magnitude of Chill you inflict"
+      },
+      {
+        "id": "w2rip_n32763",
+        "nodeId": 32763,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): JEWEL SOCKET (32763)"
+      },
+      {
+        "id": "w2rip_n19955",
+        "nodeId": 19955,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Endless Blizzard - +1 to Level of all Cold Skills"
+      },
+      {
+        "id": "w2rip_n60515",
+        "nodeId": 60515,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n41972",
+        "nodeId": 41972,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Glaciation - Gain 6% of Elemental Damage as Extra Cold Damage; Damage Penetrates 18% Cold Resistance"
+      },
+      {
+        "id": "w2rip_n1700",
+        "nodeId": 1700,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Cold Damage - 12% increased Cold Damage"
+      },
+      {
+        "id": "w2rip_n48699",
+        "nodeId": 48699,
+        "weaponSet": 0,
+        "minLevel": 87,
+        "maxLevel": 100,
+        "note": "Step 5 (Frostwalker -> Endless Blizzard (+1 Cold!) -> Inescapable Cold -> Glaciation -> Jewel #3 (32763)): Frostwalker - Gain 15% of Damage as Extra Cold Damage while on Chilled Ground; 40% reduced Effect of Chill on you; 5% reduced Movement Speed Penalty from using Cold Skills while moving"
+      },
+      {
+        "id": "w2rip_asc_1_25434",
+        "nodeId": 25434,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Chill Effect - 15% increased Magnitude of Chill you inflict"
+      },
+      {
+        "id": "w2rip_asc_2_23587",
+        "nodeId": 23587,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): I am the Blizzard... - Gain 15% of Damage as Extra Cold Damage; On Freezing Enemies create Chilled Ground"
+      },
+      {
+        "id": "w2rip_asc_3_44357",
+        "nodeId": 44357,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Critical Damage - 20% increased Critical Damage Bonus"
+      },
+      {
+        "id": "w2rip_asc_4_63713",
+        "nodeId": 63713,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Sunder my Enemies... - Critical Hits ignore non-negative Enemy Monster Elemental Resistances"
+      },
+      {
+        "id": "w2rip_asc_5_23415",
+        "nodeId": 23415,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Evasion and Energy Shield - 15% increased Evasion Rating; 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "w2rip_asc_6_8143",
+        "nodeId": 8143,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Lead me through Grace... - +1 to Spirit for every 8 Item Energy Shield on Equipped Body Armour; +1 to Spirit for every 20 Evasion Rating on Equipped Body Armour; Cannot gain Spirit from Equipment"
+      },
+      {
+        "id": "w2rip_asc_7_29133",
+        "nodeId": 29133,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Elemental Damage - 12% increased Elemental Damage"
+      },
+      {
+        "id": "w2rip_asc_8_64031",
+        "nodeId": 64031,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): ...and I Shall Rage - Grants Skill: Unbound Avatar"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 64,
+      "actLabel": "Campaign (Lv 1-64): Spear Freeze Leveling -> Riptide + Honoured Dead Swap",
+      "loopSummary": "Level smoothly with Fangs of Frost + Glacial Lance + Herald of Ice. Equip Riptide (1ex), The Honoured Dead (1ex), Kaltenhalt/Sunsplinter, and anoint Rhythm of Ice (Guilt+Ire+Guilt) as soon as available!",
+      "clearingSteps": [
+        "Glacial Lance + Freeze + Biting Frost II + Herald of Ice shatters entire campaign packs.",
+        "Take I am the Blizzard -> Sunder my Enemies across Trials 1-2."
+      ],
+      "bossingSteps": [
+        "Freezing Mark -> Fangs of Frost until Freeze -> 2x Tasalio's Charge!"
+      ],
+      "jewellerAndSpiritNote": "Keep Tasalio's Charge, Parry, and Unbound Avatar at quality=\"0\" (granted skills cannot take GCPs)."
+    },
+    {
+      "minLevel": 65,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~27.4 Div): Lv 27 (9.24M PoB / 14.78M In-Game 2x Burst!)",
+      "loopSummary": "2S Riptide + Sunsplinter (+2 Cold) + The Honoured Dead (Carved Cunning) + Breachlord's Rift + Heart of the Well (Rage on Hit) + Elemental Armament II (before Rakiata) with Elemental Weakness + Frost Bomb!",
+      "clearingSteps": [
+        "Glacial Lance 1-button screen shatter; dash into tanky Rares with Tasalio's Charge."
+      ],
+      "bossingSteps": [
+        "On Starter (pre-Rakiata): drop Elemental Weakness + Frost Bomb -> Freezing Mark -> Fangs of Frost -> Unbound Avatar -> 2x Tasalio's Charge (9.24M PoB / 14.78M in-game!)."
+      ],
+      "jewellerAndSpiritNote": "Starter Spirit: 209/216 (+7 free) using Vitality I + Clarity I."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame (~93.4 Div): Lv 30 (19.50M PoB / 31.19M In-Game 2x Burst!)",
+      "loopSummary": "3S Corrupted Riptide (+1 Strike Jiquani's Severing + Saqawal + Fenumus), +3 Melee Corrupt Gloves, Against the Darkness (+16% Cold/Fire), and Rakiata's Flow (DROP Ele Weakness & Frost Bomb!) for 19.50M PoB / 31.19M In-Game 2x Burst & 37.7k EHP!",
+      "clearingSteps": [
+        "Glacial Lance + Herald of Ice wipes T16 screens; 239 Spirit runs all 7 defensive/offensive buffs nonstop."
+      ],
+      "bossingSteps": [
+        "Freezing Mark -> 3-4 hits Fangs of Frost (or 1-2 Parried!) -> Unbound Avatar -> Infernal Cry -> Step back 2m -> 2x Tasalio's Charge back-to-back (19.50M PoB / 31.19M in-game)!"
+      ],
+      "jewellerAndSpiritNote": "234/239 Spirit (+5 free): Ghost Dance+Vitality II, Wind Dancer+Clarity II, Overwhelming Presence, Combat Frenzy, Charge Regulation, Berserk, Herald of Ice!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: I am the Blizzard...",
+      "body": "+15% Extra Cold + Chilled Ground on Freeze (auto-enables Frostwalker!)."
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Sunder my Enemies...",
+      "body": "Crits ignore non-negative Boss Ele Res — doubles Freeze buildup speed without breaking Rakiata's Flow!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Lead me through Grace + Starter Core (~27.4 Div)",
+      "body": "216-239 Spirit from Assassin Garb powers all 7 Spirit buffs; The Honoured Dead + Carved Cunning + Rhythm of Ice come online!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Unbound Avatar + Rakiata's Flow + Jiquani Severing (~93.4 Div)",
+      "body": "Hits Lv 30 Tasalio's Charge (6,061% bm) -> 19.50M PoB / 31.19M In-Game 2x Burst & 6.32M / 10.05M Sustained!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Core Complete (117+8)",
+      "body": "All 4 Cold Notables inside Against the Darkness Small Radius (32763), 37,668 EHP, 77/78/76/75 Res, 159/161/88 Green!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Dirt-Cheap Core (~2.5 Div)",
+      "title": "Riptide + Sunsplinter + The Honoured Dead (Carved Cunning) + Rhythm of Ice",
+      "items": [
+        {
+          "id": "w2r_core",
+          "kind": "gear",
+          "head": "Riptide (1ex) + Sunsplinter (+2 Cold, 0.2-1.5d) + The Honoured Dead (1ex) + Carved Cunning (1.06d)",
+          "note": "Carved Cunning is your ONLY AncientAugment (limitId=AncientAugment) — Enemies on Full Life Cannot Evade (100% Hit!)."
+        },
+        {
+          "id": "w2r_an",
+          "kind": "gear",
+          "head": "Anoint Rhythm of Ice (Guilt+Ire+Guilt, <10ex) + Breachlord's Rift (2.67d)",
+          "note": "Guarantees 2x Tasalio's Charge Explosions per Freeze and +20% Cold Damage Taken on Fully Broken Armour!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~27.4 Div -> 9.24M PoB / 14.78M In-Game)",
+      "title": "+3 Melee Stellar Amulet + Assassin Garb + Heart of the Well",
+      "items": [
+        {
+          "id": "w2r_st",
+          "kind": "gear",
+          "head": "Stellar Amulet (+3 Melee, Crit, Multi — NOT Solar!) + Assassin Garb (20-25% Defl, 2x Greater Iron) + Heart of the Well (Rage on Hit!)",
+          "note": "Run Elemental Armament II on Tasalio's Charge + Elemental Weakness + Frost Bomb until buying Rakiata's Flow."
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame (~93.4 Div -> 19.50M PoB / 31.19M In-Game!)",
+      "title": "Rakiata's Flow + Jiquani Severing + +3 Gloves + Against the Darkness",
+      "items": [
+        {
+          "id": "w2r_end1",
+          "kind": "gem",
+          "head": "Rakiata's Flow (34.73d) on Tasalio's Charge — DROP Ele Weakness & Frost Bomb!",
+          "note": "Pairs with Infernal Cry + Sunder My Enemies for the Invoker Dual-Resistance Split (-50% Boss Res!)."
+        },
+        {
+          "id": "w2r_end2",
+          "kind": "gear",
+          "head": "3S Corrupted Riptide w/ Jiquani's Severing (+1 Strike, 16.08d) + +3 Melee Corrupt Gloves + Against the Darkness (+16% Cold/Fire, 7.5d)",
+          "note": "Pushes Tasalio's Charge to Lv 30 (6,061% bm)! Optional 5ex toy: Redblade Banner swap for 3x Rhythm of Ice memes!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Tasalio's Charge (Riptide 6L, Lv 30, 0%Q) + Fangs of Frost 6L (Boss Freeze/Break/CritWeakness) + Glacial Lance 5L (Map Clear) + Infernal Cry 3L + Freezing Mark 2L.",
+        "warning": "Starter (no Rakiata): add low-level Elemental Weakness (Lv 12) + Frost Bomb (Lv 11). DROP both immediately once equipping Rakiata's Flow!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "234/239 Spirit (+5 free via Lead me through Grace + The Soul Meridian 10% Res Eff): Ghost Dance+Vitality II (45) + Wind Dancer+Clarity II (45) + Overwhelming Presence (27) + Combat Frenzy (27) + Charge Regulation (27) + Berserk (27) + Herald of Ice (27).",
+        "warning": "Starter (209/216): use Vitality I + Clarity I until upgrading Assassin Garb."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Tasalio's Charge: Rakiata's Flow (Starter: Elemental Armament II) + Momentum + Rageforged II + Overextend + Concentrated Area. Fangs of Frost: Freeze + Ice Bite II + Find Weakness + Breachlord's Rift + Rapid Attacks II.",
+        "warning": "NEVER use Prototype Seventeen (wipes Rage on 1st explosion, bricking 2nd Rhythm of Ice explosion!)."
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Freezing Mark -> 3-4 hits Fangs of Frost (or tap Parry -> 1-2 hits!) -> Unbound Avatar -> Infernal Cry -> step back 2m (Momentum!) -> press Tasalio's Charge TWICE back-to-back (19.50M PoB / 31.19M In-Game!).",
+        "warning": "Vitality II + Ghost Dance + Life Flask easily offset Berserk 3%/s Life drain during boss phases."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "3S Corrupted Riptide (Lv 20 TC, +7% Base Crit): Jiquani's Severing (+1 Strike, lim=1) + Saqawal's Sky (lim=1) + Fenumus' Agony (lim=1). Starter: 2S uncorr."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sunsplinter Array Buckler (+2 Cold, +2/+3/+1 Max Res, Parry) + Greater Glacial Rune. (5ex meme swap: Redblade Banner for 3x Rhythm of Ice!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "The Honoured Dead (1ex: Full Armour Break = Full Life, 10% MS) + Carved Cunning (ONLY AncientAugment: Full Life enemies Cannot Evade!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Stellar Amulet (NOT Solar! Lead me through Grace ignores gear Spirit): +3 Melee, 38% Crit, 37% Multi, Life/ES | Anoint Rhythm of Ice (Guilt+Ire+Guilt)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Corrupted Secured Wraps (+1 Melee Corrupt + +2 Melee suffix = +3 Melee!): Flat Cold, Life, Acc, Crit, 15% IAS + Idol of Sirrius (lim=1)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Assassin Garb (3-Prefix EV/ES, 25% EV->Deflection, Fire/Chaos Res) + 2x Greater Iron Rune (scales Lead me through Grace Spirit & Spectral Ward ES!)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Daggerfoot Shoes (35% MS, Life, EV/ES, Cold/Light/Chaos Res) + Greater Desert Rune."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Prismatic Ring: Flat Cold, 38% Cold Dmg, Life | +16% All Res, Chaos Res, +31 STR."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Prismatic Ring: Flat Cold, 38% Cold Dmg, Life | Cold/Light/Chaos Res."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Heavy Belt (+30 STR imp): +168 Life, 36% Flask Life Rec | +34 STR, Fire/Light/Chaos Res."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Rakiata's Flow (34.73 Div) + Jiquani's Severing (16.08 Div)",
+        "slot": "Endgame Core (Within 93.4 Div)",
+        "note": "Together drive the jump from Lv 27 Starter (9.24M) to Lv 30 Endgame (19.50M PoB / 31.19M In-Game!)."
+      },
+      {
+        "name": "+1 All Skills Corrupted Stellar Amulet (>100d Chase)",
+        "slot": "Amulet Upgrade",
+        "note": "Pushes Tasalio's Charge to Lv 31 (6,667% baseMultiplier) for another +10% MORE."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+30% Charm Charges Gained)",
+    "a2_asc1": "Trial 1 (2/8): I am the Blizzard... (+15% Extra Cold + Chilled Ground -> Frostwalker!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold) or 25% Mana Regen",
+    "a3_asc2": "Trial 2 (4/8): Sunder my Enemies... (Crits ignore Boss Ele Res -> 2x Freeze without breaking Rakiata!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks — neutralizes Berserk 3%/s drain)",
+    "a4_tattoos": "Resistance or Str/Dex Tattoos (159/161/88 green & 77/78/76/75 Max Res!)",
+    "a6_asc3": "Trial 3 (6/8): Lead me through Grace... (239 Spirit from Assassin Garb -> 7 Spirit buffs!)",
+    "a6_asc4": "Trial 4 (8/8): ...and I Shall Rage (Unbound Avatar +50% MORE -> 19.5M PoB / 31.2M Real!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"melee skills|cold skills|critical|adds .* cold|evasion|deflection|energy shield|resistance\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD (BUFF!): Sunder My Enemies ignores non-negative res on Freeze, and Rakiata's Flow inverts it negative on Tasalio's Charge!",
+      "ailment_threshold": "SAFE: Overwhelming Presence (-24% threshold) + Freezing Mark (+35% MORE) + Parry (+285%) still freeze cleanly.",
+      "less_recovery": "CAUTION: Keep an eye on Berserk 3%/s Life drain; toggle Berserk off while looting.",
+      "no_leech": "FREE MAP MOD: Uses Vitality II + Ghost Dance + Life Flask (zero leech reliance)."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 5500,
+      "minMoveSpeed": 15
+    }
+  }
+}

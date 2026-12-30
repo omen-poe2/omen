@@ -546,9 +546,11 @@ async function main() {
     );
     await auditAndSnap("06_tools_waystone_batch", "Tools Drawer (Waystone Batch)", SNAP[0], SNAP[1]);
 
-    // 6b. Tools Drawer -> Vaal Temple Solver (3-State State-Machine QA: Loaded Turn -> Xipocado's Console -> After-Run Sync)
+    // 6b. Main Tab -> Vaal Temple Solver (3-State State-Machine QA: Loaded Turn -> Xipocado's Console -> In-Temple Run)
     await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
-    await cdp.eval(`document.querySelector('#toolsDrawerTabs [data-tools-tab="temple"]')?.click()`);
+    await cdp.eval(`document.getElementById("closeToolsDrawerBtn")?.click()`);
+    await sleep(150);
+    await cdp.eval(`document.querySelector('.tab-btn[data-tab="temple"]')?.click()`);
     for (let i = 0; i < 40; i++) {
       const ready = await cdp.eval(`Boolean(document.getElementById("templeDemoBtn"))`);
       if (ready) break;
@@ -574,6 +576,7 @@ async function main() {
         steps: document.querySelectorAll("#templeSolverRoot .temple-step-card").length,
         handPills: document.querySelectorAll("#templeSolverRoot .temple-hand-strip .temple-hand-pill").length,
         hasMultiStepBadge: badges.some((b) => b.includes("+")),
+        isDiamond: Boolean(grid && grid.classList.contains("is-diamond")),
         boardBottomPx: rect ? Math.round(rect.bottom) : 9999,
         viewportH: window.innerHeight
       };
@@ -584,6 +587,7 @@ async function main() {
       templeStats.steps < 1 ||
       templeStats.handPills < 6 ||
       !templeStats.hasMultiStepBadge ||
+      !templeStats.isDiamond ||
       templeStats.boardBottomPx > templeStats.viewportH + 4
     ) {
       failures.push(`Vaal Temple State 1 (Loaded Turn) check failed: ${JSON.stringify(templeStats)}`);
@@ -592,8 +596,8 @@ async function main() {
       await cdp.eval(`document.querySelectorAll(".toast, #toastContainer > *").forEach((el) => el.remove())`);
     }
     await sleep(250);
-    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", DESKTOP[0], DESKTOP[1], "screen-temple.jpg");
-    await auditAndSnap("06b_tools_vaal_temple", "Tools Drawer (Vaal Temple)", SNAP[0], SNAP[1]);
+    await auditAndSnap("06b_tools_vaal_temple", "Main Tab (Vaal Temple)", DESKTOP[0], DESKTOP[1], "screen-temple.jpg");
+    await auditAndSnap("06b_tools_vaal_temple", "Main Tab (Vaal Temple)", SNAP[0], SNAP[1]);
 
     // State 2: Xipocado's Console modal — assert filtered pool (0 biomes at <36 pts) & no duplicate Phase 1 card
     await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
@@ -608,22 +612,25 @@ async function main() {
       failures.push(`Vaal Temple State 2 (Xipocado Console) check failed: ${JSON.stringify(encAudit)}`);
     }
 
-    // State 3: After-Run Sync — assert no duplicate Phase 1 card or duplicate Architect Defeated button
+    // State 3: In-Temple Run Sheet — assert Architect branch + Post-Close Paste CTA & no duplicate Phase 1 card
     await cdp.eval(`document.getElementById("templeCancelEncounterBtn")?.click()`);
     await sleep(200);
     await cdp.eval(`document.getElementById("templeDoneInGameBtn")?.click()`);
     await sleep(300);
     const runAudit = await cdp.eval(`({
       hasRunArchBtn: Boolean(document.getElementById("templeRunKilledArchBtn")),
+      hasPostCloseBtn: Boolean(document.getElementById("templePostClosePasteBtn")),
       hasPhase1DoneBtn: Boolean(document.getElementById("templeDoneInGameBtn")),
       archBtnCount: [...document.querySelectorAll("#templeSolverRoot button")].filter((b) => /Architect Defeated/i.test(b.textContent || "")).length
     })`);
-    if (!runAudit || !runAudit.hasRunArchBtn || runAudit.hasPhase1DoneBtn || runAudit.archBtnCount !== 1) {
-      failures.push(`Vaal Temple State 3 (After-Run Sync) check failed: ${JSON.stringify(runAudit)}`);
+    if (!runAudit || !runAudit.hasRunArchBtn || !runAudit.hasPostCloseBtn || runAudit.hasPhase1DoneBtn || runAudit.archBtnCount !== 1) {
+      failures.push(`Vaal Temple State 3 (In-Temple Run) check failed: ${JSON.stringify(runAudit)}`);
     }
 
     // 6c. Tools Drawer -> Stash & Reward Lens (3-State State-Machine QA: Empty Ready -> Annotated Scan -> Exchange & Mechanics)
     await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.getElementById("toolsDrawerBtn")?.click()`);
+    await sleep(150);
     await cdp.eval(`document.querySelector('#toolsDrawerTabs [data-tools-tab="lens"]')?.click()`);
     for (let i = 0; i < 40; i++) {
       const ready = await cdp.eval(`Boolean(document.getElementById("lensDemoBtn") || document.getElementById("lensDropDemoBtn"))`);

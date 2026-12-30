@@ -3791,22 +3791,24 @@
 
   // --- Tools Slide-Over Drawer ---
   function setToolsDrawerTab(tab) {
+    if (tab === "temple") {
+      if (toolsDrawerOpen) openToolsDrawer(false);
+      setTab("temple");
+      return;
+    }
     const prevTab = toolsDrawerTab;
     toolsDrawerTab =
       tab === "diag" ? "diag" :
-      tab === "temple" ? "temple" :
       tab === "lens" ? "lens" : "utilities";
     const ut = document.getElementById("toolsTabUtilities");
     const ln = document.getElementById("toolsTabLens");
-    const tp = document.getElementById("toolsTabTemple");
     const dg = document.getElementById("toolsTabDiag");
     const dr = document.getElementById("toolsDrawer");
     if (ut) ut.style.display = toolsDrawerTab === "utilities" ? "flex" : "none";
     if (ln) ln.style.display = toolsDrawerTab === "lens" ? "flex" : "none";
-    if (tp) tp.style.display = toolsDrawerTab === "temple" ? "flex" : "none";
     if (dg) dg.style.display = toolsDrawerTab === "diag" ? "flex" : "none";
     if (dr) {
-      dr.classList.toggle("is-temple-wide", toolsDrawerTab === "temple");
+      dr.classList.remove("is-temple-wide");
       dr.classList.toggle("is-lens-wide", toolsDrawerTab === "lens");
     }
     const tabsEl = document.getElementById("toolsDrawerTabs");
@@ -3816,9 +3818,6 @@
         b.classList.toggle("active", act);
         b.setAttribute("aria-selected", String(act));
       });
-    }
-    if (prevTab === "temple" && toolsDrawerTab !== "temple" && templeMod && typeof templeMod.onTabDeactivated === "function") {
-      templeMod.onTabDeactivated();
     }
     if (prevTab === "lens" && toolsDrawerTab !== "lens" && lensMod && typeof lensMod.onTabDeactivated === "function") {
       lensMod.onTabDeactivated();
@@ -3831,10 +3830,6 @@
       fetchRoiSession();
       renderDiagEconomyTicker();
       if (!updatersMod.getPobUpdateStatus()) fetchPobUpdateStatus(false);
-    } else if (toolsDrawerTab === "temple") {
-      if (templeMod && typeof templeMod.onTabActivated === "function") {
-        templeMod.onTabActivated();
-      }
     } else if (toolsDrawerTab === "lens") {
       if (lensMod && typeof lensMod.onTabActivated === "function") {
         lensMod.onTabActivated();
@@ -3848,6 +3843,11 @@
   }
 
   function openToolsDrawer(open, tab = null) {
+    if (open && tab === "temple") {
+      if (toolsDrawerOpen) openToolsDrawer(false);
+      setTab("temple");
+      return;
+    }
     toolsDrawerOpen = !!open;
     const dr = document.getElementById("toolsDrawer");
     const bd = document.getElementById("toolsDrawerBackdrop");
@@ -3861,9 +3861,6 @@
       if (pobConfigOpen) { pobConfigOpen = false; renderPobConfigBar(); }
       setToolsDrawerTab(tab || toolsDrawerTab);
     } else {
-      if (templeMod && typeof templeMod.onTabDeactivated === "function") {
-        templeMod.onTabDeactivated();
-      }
       if (lensMod && typeof lensMod.onTabDeactivated === "function") {
         lensMod.onTabDeactivated();
       }
@@ -4315,6 +4312,11 @@
         ? `${state.currentZone}${state.currentAreaLevel ? ` · Area ${state.currentAreaLevel}` : ""}`
         : "Waiting for PoE 2…";
     }
+    const templeDot = document.getElementById("templeNavLiveDot");
+    if (templeDot) {
+      const inTempleZone = /atziri'?s?\s+temple|vaal\s+ruins|temple\s+of\s+atziri/i.test(String(state.currentZone || ""));
+      templeDot.style.display = inTempleZone ? "inline-block" : "none";
+    }
     updateBrandProfileBadge();
     renderTopbarAutomations();
     renderBossBanner();
@@ -4336,7 +4338,8 @@
       openToolsDrawer(true);
       return;
     }
-    const valid = ["overview", "tree", "skills", "gear", "craft"];
+    const valid = ["overview", "tree", "skills", "gear", "craft", "temple"];
+    const prevTab = state.activeTab;
     const resolved = valid.includes(name) ? name : "overview";
     state.activeTab = resolved;
     saveState();
@@ -4345,6 +4348,9 @@
       const el = document.getElementById(`tab-${t}`);
       if (el) el.classList.toggle("active", t === resolved);
     });
+    if (prevTab === "temple" && resolved !== "temple" && templeMod && typeof templeMod.onTabDeactivated === "function") {
+      templeMod.onTabDeactivated();
+    }
     if (resolved === "overview") { renderOverview(); ensurePobSlotAdvisor(false); }
     if (resolved === "tree") {
       resizeTreeCanvas();
@@ -4360,6 +4366,11 @@
     }
     if (resolved === "gear") { renderGear(); fetchPriceHistory(false); if (pobEngineStatus && pobEngineStatus.ready) ensurePobBuildDiagnosis(false); }
     if (resolved === "craft") { craftStudioMod.ensureBooted(); }
+    if (resolved === "temple") {
+      if (templeMod && typeof templeMod.onTabActivated === "function") {
+        templeMod.onTabActivated();
+      }
+    }
   }
 
   function mergeServerAutoBonuses(stObj) {
@@ -4856,6 +4867,7 @@
     else if (e.key === "3") setTab("skills");
     else if (e.key === "4") setTab("gear");
     else if (e.key === "5") setTab("craft");
+    else if (e.key === "6") setTab("temple");
     else if (e.key === ",") {
       e.preventDefault();
       openToolsDrawer(!toolsDrawerOpen);
@@ -5508,7 +5520,7 @@
     setTab("overview");
     openToolsDrawer(true);
   } else {
-    setTab(["overview", "tree", "skills", "gear", "craft"].includes(initialTab) ? initialTab : "overview");
+    setTab(["overview", "tree", "skills", "gear", "craft", "temple"].includes(initialTab) ? initialTab : "overview");
   }
   resizeTreeCanvas();
   renderAll();

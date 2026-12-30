@@ -976,3 +976,57 @@ test("Xipocado's Console cold-paste, optional vault picks, skip verdicts & JSON 
   assert.equal(afterApply.encounter, null)
   assert.equal(afterApply.consoleUsed, true)
 })
+
+test('post-close Console screenshot auto-syncs collapses and solves next turn from any in-run step', () => {
+  // Start with a reachable Architect run (run.step === 'architect')
+  const boardBefore = makeBoard('E8:path D8:garrison:1 E7:architect')
+  const inRunState = {
+    ...initialState(),
+    phase: 'plan',
+    turn: 3,
+    board: boardBefore,
+    hand: [],
+    run: beginRun(boardBefore, { consoleUsed: false, rush: false }),
+  }
+  assert.equal(inRunState.run.step, 'architect', 'reachable Architect starts run.step at architect')
+
+  // Player skips Architect, leaves & closes Temple in-game -> D8 garrison collapsed, new 6-card hand dealt!
+  const postCloseCapture = {
+    board: {
+      [at('E9')]: tile('path', 1, 15),
+      [at('E8')]: tile('path', 1, 15),
+      [at('D8')]: null,
+      [at('E7')]: tile('architect'),
+    },
+    hand: {
+      partial: false,
+      items: [
+        tile('garrison'),
+        tile('smithy'),
+        tile('path', 1, 5),
+        tile('armoury'),
+        tile('spymaster'),
+        tile('alchemy'),
+      ],
+    },
+    inventory: { partial: false, items: ['lock'] },
+    uncertain: [],
+    hidden: [],
+    conflicts: {},
+    lit: [],
+    width: 1920,
+    height: 1080,
+  }
+
+  const synced = applyCaptureResult(inRunState, null, postCloseCapture)
+  assert.equal(synced.applied, true, 'post-close screenshot must succeed even when run.step was architect')
+  assert.equal(synced.autoCompletedRun, true, 'post-close screenshot with board+hand must auto-complete the run')
+  assert.equal(synced.state.run, null, 'run state must be cleared immediately so next turn solves')
+  assert.equal(synced.state.phase, 'plan')
+  assert.equal(synced.state.board[at('D8')], null, 'collapsed room D8 must be synced off the board')
+  assert.equal(synced.state.hand.length, 6, 'fresh 6-card dealt hand must be loaded immediately')
+
+  // Immediately solvable for the next turn with zero manual clicks!
+  const nextPlan = planTurnSync(synced.state)
+  assert.ok(nextPlan && Array.isArray(nextPlan.moves) && nextPlan.moves.length >= 1, 'next turn must solve immediately')
+})

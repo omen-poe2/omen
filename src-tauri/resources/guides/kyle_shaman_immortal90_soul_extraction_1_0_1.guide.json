@@ -1,0 +1,1380 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_shaman_immortal90_soul_extraction_1_0_1",
+  "name": "Immortal 90/90/90/CI Soul Extraction Shaman (11.15k ES, 1.07M FullDPS, Lv 94, PoE 2 1.0.1)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Undiscovered Tech)",
+  "guideVersion": "1.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**DRUID SHAMAN: IMMORTAL 90/90/90/CI SOUL EXTRACTION DECAY MONSTER (Starter ~25 Div | Endgame ~85 Div | ZERO CUSTOM MODS!)**\n100% NATIVE PoB2 1.0.1 LuaJIT verified (**0 custom modifiers**, **0 parser gaps**, Lv 94 **116 Main + 8 Ascendancy**, **9/9 legal skill slots**, 0 disconnected, 0 rune-limit violations)! Beat Liminal Coil by 4.5x, Sands of Time by 50x, Grasp of Undeath by 70x, AND beat 236d Runeseeker's Call using legal 1.0.1 MORE-Spell Wand prefixes!\n**THE TRUE UNKILLABLE CASTER SHELL**\n* **90/90/90/CI (+ 1-PT NON-CI 90/90/90/90 ALT!):** Saffell's Frame (+3% Max Block Vaal Corrupt; Starter: Anoint Defensive Stance) + Darkness Enthroned Shield (Ancient Rune of Retaliation + Idol of Silk) + Wisdom of the Maji = **90/90/90/CI** (or unspec CI for visible **90/90/90/90** with 64.1k Chaos Max Hit!).\n* **119,145 ADAPTED ELE MAX HIT + 21,945 STUN THRESHOLD:** Avatar of Evolution converts 15% Phys -> Ele (mitigated at 90%!) + Doubles Reactive Growth Adaptation (95,316 base / **119,145 Adapted Ele Max Hit**, **12,862 Phys Max Hit**, **INF Chaos**, **39,952 raw EHP** BEFORE Adaptation, Ox Idol 15% Unlucky Enemy Dmg, and Blasphemy Temporal Chains!).\n* **100.0% DECAY UPTIME WITH ZERO CORPSE PIANO:** Legal 1.0.1 Withered Wand (+4/+5 Chaos, 55% MORE Spell, 27% MORE Spell, 54% Decay, 35% Wither Mag + Hedgewitch Assandra +1 All Spell) + all 9/9 Decay nodes -> just 3 feeders (Essence Drain + Despair+Decaying Hex + Contagion = 22,578/s Decay) sustain Lv 31 Soul Extraction (18,359/s) at **100.0% uptime** while walking (UsableWhileMoving)!\n**VERIFIED POB2 1.0.1 NUMBERS (PINNACLE BOSS, 0 CUSTOM MODS)**\n* Starter (~25 Div, Lv 28): **513k FullDPS** | 8,169 ES, 90/90/90/CI, 69.8k-87.3k Ele Max Hit, 29,269 EHP!\n* **Endgame (~85 Div, Lv 31):** **1,067,758 Pinnacle Boss FullDPS** (946k SE DoT + 84k Dark Effigy w/ Rapid Casting II + 25k ED + 12k Contagion; 732k+ Map Clear @ 0 Withered) | **11,151 ES** (3,081/s Recharge, 2.31s delay, 112/s Regen), **21,945 Stun Thresh**, 195/293 Spirit (**+98 FREE via Sacred Flow 3 empty charms!**), +155/s Net Mana (FullMana 100% honest for Zenith II!), Attrs 24/20/359 Green!",
+  "class": {
+    "baseClass": "Druid",
+    "ascendancy": "Shaman",
+    "tags": [
+      "Soul Extraction",
+      "Decay",
+      "Shaman",
+      "90 All Max Res",
+      "Chaos Inoculation",
+      "11k ES",
+      "Immortal",
+      "Zero Custom Mods"
+    ]
+  },
+  "pobShareCode": "eNrtPdty27iSz6OvQGlrtmbLjE3wzqxztmT5OmPHjmXHZ_KSgklIQkwBCglaUba2aj9iv3C_ZAsASZESKVFRzpbPJC82BXY3gO5Go7tx4eF_fJlE4BnHCWH0TRfu612AacBCQkdvuvd3p6-87n_8rXN4g_j4eniUkki8Mf7W-eVQ_gAoCTAN-xFKkrdogt90B2M0QbQLgjGKUcBxfImfcdRLObtiIX7THaIowV0QLDCO45SEXRAJuDdd3-qCCSJ0wIInzM9ilk7fdM0u4CgeYf4-b6n-EXbBM8EzRfXu9uSk-7fOL78c3kRojuMBRxwkHPE33d4zjtEInxPeBc8oSvGbrt49WAt7lMYJP0YTNMKbcQZTjMMCzNi3vSbIfkz4VRpxMo0IjhcoTfDnhPfHiAaLRkC9sRl3jKPo-GawucEKki3Y4VuOafr7puFYju7AJrxjHKD5BR1GJOA4lFQWfTBs19uHnrEW-X7KyQTfIk5Y-y4xXu5Vy7b20ygidNSKH7c4wfGzaBRtBd9nk0dCcdh7HrXQqBij6-HJcIgDfotCkiZXmMc4KTDNfbsJ9wpR1GdJC70VkDc4DjDlWyEMcMBoWEGBjr5vWJ5luYZu-W6LGuvpNFZ9SYa4PeRWvcoQtm3Nt_XjZNAWbqs-SPDt2vFt7X9A8RaQW_UhQ9imNbdo1FIrBiyNWkLykpG1mof_5zIgtJtN2JcFuTXW5HM7wAu66IJp-2volSGh7Ta375kJI9ZiBojJY8pxy6ni5Pxm0VDft-G-61q-ZzlO40x3M54nJEDRFfpCJunknPA79IQXLYOG5xjNQ3I05pTQURO2b5vQacI-JTH-JsQ-i8JvQxwjljRhEjpswnsr-jlKURy2naNwuA3OYEriktNj-OZ6yHsaZ7Us-u21Rcnsw0JRzH3LcnXf810H6v4687vQijUuVvBagF7QoJ1Jr-kLXAd_iwMmfL_HCLdDaO75GodG1TTCNKtu3q4zlxgH4zNE6A2OW7mxBVJvwlLKq67aZqzjNEYVQwLXeQEl02RZayUooFtJUADWSXBNBVWULWQiEOtlYrhwf63_s7VcCqSt5FJgtZfLCcXxaD4YExyV2Aeh3Qoj50QfTdshS-mWKZSlbDZPgdVK62QAIWz2j8voW8tiBXkrmaxgt5fNQyvjLaC2NBXChdoS5eQZJZVGm-tFrMDL0vWsNbRDvBS_Nus4jjDeCuMmZp9wwEm0HdpgiqNoe4xvrO0YDyOBxqgIeumoNUbbCnrxhKUL57XZqZLyU9Bl8Vn6JhdOpUFucZgGLW2PjHXJMz6KWPDUtiMFlmT3Vqg9zlHwdMzC0XYy3Qqj2r5BOp3GOBGDoS0B4Zfe4oSUAhe_BfD1M47Ldti01_mvrStYAC9X4Lob_fLWtSxhrPTFXetSL1VjtwBermGzOK_YM55gymUW74qVZst9EzZ6vxWshzGJ8H1C6GjwRKLS5LEP4Zow50Y4KzTAtVmhRqt6mkaVLB_UHde1vX3d9kzXc9eiLWXSbA_q9r7rGtD0nDy6yejLnoBE_L1BMX_T7YKEpXGA5VNBEhyzO_A9ib4nEQYnw2FamZY8y7Tdfdt0tyd4kkgmg-MYkQVBwzZ8a9-1PKeR0TdshuP-WGSdkxazUQn6Ci3C_8b59DTG9Ou8Nf0KeKsKTmiYxsI0ta5jGaNVNT05iu4Yx5NLMqlxvI7S4TABj-lweEkSMcGh-ElImIzmXRCwySPi6kUXBGmcYPWjzyhHI8KoBmTmmNAROMdfNFCRpwZuGEkUUDJFJNbAHZ5MWYwi0B8jQpOsEXdkgiOcJMeIIxBmeZL3KCaIcijmsuVCQxYmGMXBOG_e4tcpiqJHFDwphRPrFKck4jg-JgkXDMx7f3ggF0nEUx9FQSLbckGnKQdULn1MSBJ8FLwRqxhCZWO57nJyenrSv7t4f5I1v4witf0jTSePYglB_V_MxgPlbYCARRGaJjgsFlxI-KYrx8sACwejC5L0MVHQYtjhmXx5jDkiUdKK2jkp1kjKtCSdxbs2lB5QHMRE6GiZ0MlkKkYVDoW6tWuSXNVYaYxqiXCJhR6045Ra1CmTUm5GHyX8FvF2VPoy_1ImIkradeViMkXREmuzstaivptPsWLeKlP4fIqTKQ7IkATtGVxakqrwJgjSGAXzVjSOohXeqqI2yGrAV7GzslZcHVHCl7mqylrpl7BFVWxV1Br5GIvhXkMie9GGUBHrVskUxYyKCLgNpZMI90gkPJklFXnLqBw1hI4KgDYEr0gSKN9qieA1H-M4f9OGUo9zlaVOVoZhXt6KVzLBWGGTKGnVF5ncKqPKknbmg6wM_ayslVgq6ZuKTSy_aWlal0jcppQEsrgNfu6EVyjIspZizALUighVWStO5AmKChOywlaDTtr-3jMj4arZWn65M0EZt36HdonI9DuQKbIPrWidRih5WhptWVkjOo_TNdj3nESEz3cjIsbrbhTEsN2NgvCIJ62wb1f8odu1XtACs_DTlyse4eSb8Quf_pspqMjjm9FlYNR66jjGQ-Hd180dxavdaA14SotcbYtObWhVC9vRnpaaaLfqqBr_2ZLjqmlTL3YnROjovK3j2kipyLmcYxTx8Q1j0W4El9dcW4igkZbImadTRMOc2vU24UIz9xhPEA1lGHgscvPJTq08oXgyL9E5PMjjysM-o0MyAkhyWP0YYC4iQ1lfUSIrgF3ACY-wnCNQGnEJlAeaj4xFGNG8RSruFFs5iGiFyL0sHKGleLbY3fZAhErL2C146ouVlVKwque4NxEK8JhFIY4zCv2xCFEFUrIS3dbBDwIWB-NtEMYseNoCPsQTRk9ZPFnBWdMLLOSUuz45gqc75gYUmcrMg-ocz_ScNmi5p5ajbWqeSAEvV-U7dgusG6GWRetaICw3zd7YtngRZxZILXBWWNemIrHK8YDRE8VJsrWQs-URFkW3iJardjdiZsmiBYqxCaXwhovmQXcTW8RSwvZiFlhbibm8vNFazHJrcGmAGJvg8_WE7TtUoG7Vq5Ulj9Zdqy6fbdPSLPW00KM1VU0YTTiOlZPVSo8WFrqfxjGmvBprLvS-FQ2RzH0Yk2RayUW2QyXDIRYN6E0mTGhP2Moc1xA4izFFIf4WGpf4mSA-RnQQyGTbdl0YoCAW6TOCotMITXArvSqh85RSLHZbYMqj-ZZNlznT-X3y7QRWZugBjobteJCQEYmuh1LvBhxJr3-l8n6acDa5YiEZEhzL0BhgKrZYFc5OnRPyi0Q-qMGWjsxB4cko_0f-Eo8XIvHPAf4i_onloHnhoqUJPsMUx4jj8ILjyR3-wrMmSC9KlCWZ6ySeM8cJJGM2E7nRXNUCnOQtn2E0ZbTsYQnEzLmS_bhFMeHz1-C2d3vSEZtWwWAcszTsyDWuW_aIO2rsATX4XgPP9jvvUhRJNEPvqCMQyWswAIPObUrxa9CPEQkwovRf0ZQl_54AUQzYEOR7PjK4U_YFXIQs6kgTe4s_vwaO3bmYTCMSEEHS7vwnpsEYUf5f_xmnFP_XEaMhDl-DPftXwBnI2iFIoygCMmWcLOOY-q-A0CDGKMEhqPRGNEjGg0Bky5sq64UhsPVfRS0T5cwvUeEMzFkaAzFWwN04xonQw53JZaFWM0UZkEkOJtkKDw4BoYCPSQKIkPQIyZ8YPGKKh4QnolY-xiQGqjlgkulu0tnzDVF1bZs6UHcaudjZM7xmTKuZ_R3DbiuaPcuSEhf2E6h5TrglRblw4MrlYnResVC6O1LfnS6IxQ-x4l1MbhUIdyOEtxHC3wgB9c0gcDOIsQpyeCAGd3WUGzWj_IrQEPRjNqOdnjAWXCxE3hEUo-WhbuuwYahnA_gOBYiTfJRL89FnsRzqvaE8gkMYLY1uTy-PbriszyJwJDgR2g_6YpkVjNEzBq_UYJfxQ0X2zhq189fo6zqV3DOdMlERQxZKVjha5VZAr7UOm3KAXVCOo4iMcK2eGhtlb26EsDZC2Bsh_kHjpU5JzbqpSK5DgLOYTJPOgMSYJsL5AWcRe8bJsqKaur9eUSuq2SccfU5RxHjUXjf3HKkCYpo5ieS2GhSV1CDp7Nn2P0AbrQpRkWXu7FlGrcnbRhH1n4pYo4hWjSKeCa27izEKk84AP43xBIEBoiGKVrXQsNdroVjPktYjc4cG88kjYQlJGtXQaHIi5BZa6SsCuMaVmOIYJPKA0zIh2FJZJAlTL-jLhTnZk45Zmb3z3WZAhobfPhy-m7FtoeN_OQ22azT4PSMhkGtDnQGLUAx6kzTCvKRz5pLp24NSdsoGd3pRxALEcQIGUzQaY85FOCnXJjp7phSVoFQ44WLrae6K71leiZJVEXu9aux5a7xQx6poHKJoMRBEnjpzFY1aV3HVidrI9R_QBjpVDbrqnV30OwPEUxmXgvuIk4kwC5L5chUyCynACQ3F7rWKCSwFdhUd0ztOxXhkq3IyXsHLcYE685AHjzj8TpKs671bM36OImGJpA7jTp6PAA-Ihouu1hj7cxyO8IzwYAx6iVheidFyOPxAkpBNSkyyK0yyVnwQuH60NQWccTBmFMRZ8C0sOmGhyEGQGCdAxMdDJDJ0nZoKlNddqeYsRpQn6tfrDNrQM8gjFvHOntWGjm3_CibCJ1OlKgnZMdy60j3LWnHL7Yo1kPuTAMlP_i_NToXcrpDYSJWGuJ0x6bM4Tqe8Tun-qYf-_1fcWjfIvJpBdiw8LHDJ2LRzFGMUjMEtoaMGW2It2RLTW7IlLCn0Brr6iuK0kjz0K0RRUng2DfNLk1_-15p36gTqVwV6__bi3f1JZ4CGQxxFudE7jdEEd04mjxGegH6MBT_VrK6WIF8D01r2qKGx1sRer6QPobPWgMKKTVDJ3kCu4DXZToGhIMCQxZlWCZuW5yrOCRdnpmTOgjPwiME9jdLgad7ZM38ta16ltqoJvUUkwYtkml2vXln5snrl5bX-ch9Ryriqu5OnqRMBflVpllrGBEQs1KAQoOk0mpehyoHuj2sS63Qf6nXZC87iCTgSLsI_izVbUausvFat_vomDcJamyaWEsUKPDihfBwz4aueEorBEY54R8ZYYBAxFbnXLIz0aEBEiLxYD-EoIiqUUhDCnsnUAImeyt6zUdYRp3FZxGk2ObujwEr4pk4aKC0CZCgNoEzXShJYxuNyxW_9eky5QjATh9TU4kefTaaICv0VaxlUFean0TrnKAEGKDG8ozZEqgUPfd80QZCFFCJ_oe546UC9UjWWW70kt_PFk146kjkMudbWuausoyTgkdE0wQkYxmyywMnW5RLAxywdjQHhYIYSgHKD_rLjPVi3RHA2FvnSkznuDNB0OhaBz0IXl8wVdDcH9dBoNGn-Bi8dWnl0Is5yxTybe2vyPi_IKtUy2mx0ewdjkU77yervxmqrKQ12h1HchtEtElUQ_tCMbt6kubrr4JdDYaOlJb1Qtks83jze316Kw4lqt8aDxALFxowKir4WBQxmaPpNeJgDsxbRX4dobF-X8Y1tNNa00ahFPMfRBPNaBFiLcMTCOSifdlnCMmux1EJcLYLVUA3j9fB2LbzKUtf3o55lwsdu0B-vGWEbYUqEemHABubiiG9RgfJo4NYYxtYY5tYY1tYY9tYYzhYYKvlczytnDcY2vOptKY3elrK4xKOt6Av4bejfxExse2R5EqbPyHYmtpbAogXSB74I728v65B_xzORGvbEjViAshBLq-UVF2S1JGA60NQXBNTPbQhYrm7bCwLqZ0ZAhF2SDyI2UVf9vmVUnI6KGH9bsqgqaPsXuAViybJ-F2xjC2xln7-pWsaX8NTUrzYz_nJ4F6MQD-Q1Aw9YZAcSdchDxkHi6S3jWN4iIErzH4dysyMYjNmsFz6LaO-OsSgpdj-i6RTTxXmVECecUJQdxYzUGZxDtXCQ7YHM7gng2c0I0vk4w5NLdUMzZfGkuNqx_D5LwkiFF1snL_EIBfMzPFm0Re6oTKdii-YZnojz6cmbbu_yUtyjIIuSo_nxzSDfZVkpPBX-2-L6XXHtiDpKk7W2vPlSFS5vNyU0iNIQX9Ds_pCiWRF6FD1TN0_3FjyQDFgqkydusushxOURWUuxuDMi7yXm5uJHxHjJBytuKBFCfe2-Lq-BaaCyCJbthz08wxMQqNRgJgK9mxeUDiIFYi1PNkx1-yxijygqWlguNKqFBYNGymBdYY5CxJFSvAMhgQPZ9zM8ke74IxPeaHZjt6ErmyCumMpu45FrVV3wuawQAl8QV5yQaVocFtTUxSLq1pYB5hc0xF_edCmJqkUZ82X5s7qq4yLMKpWNykajau6LVgVjoQqZf58lfl6Q2Aupq-BJHW-ul3s5094g-RKR3cRdbs23C1yVZ_KG--BKJLiOWJKAKyxucwG_OZdqe9vJFy7usieM_tvOelE8m9nzSxzkoteLTi8kDssSX2JNSehGReoVWjsKvtqug5c0UopZrc9oQkJhxcVigLz1L-NfhX0LMFDANXBQkV6hu6PNXCaXVfNCuTqYkSFfbH2-m7F6tkq40h5pcHGxga9LlBVXJf1vVNIqvawWQfBlcvYDpoSPGxmqXm9mo4LbmXuKzItnWi-IyYTReT3PFm_XsiwH220g51Re9vg9xhF5xPkluXVMq0KsZVwZdDfmlSlVGbizS2HsZzunTjEWR-cg2AP9CKMY_Fa5xQ7sgfsxj3GYZwJ66SiN5z-Iq5GxIrufsdbRWLrDsV4zynR2U4lKiw5eFM9Ko0leRFY_jOSrDeMnQPNdB06AXqLJKXMp-zKDWA5qYJaKVguQ9f5Xidp3CFczSi_baivDlCiLVM_COtu1gZMKRYHuxskypd3NdzUFYC7ZbwPsiZ064hgvDsFv2ZWjYK9yQ-kPYrWzzjcY7OJtvRZkr3e1P6qOl-rtKJU4F58CarTSmc60MdaK1ncw2YrQCzfcP6e3Nlw6l2sEmOJQHumt59cCCGRQ6yc5AaNu6tpxjlsQetlT3CkL0mQtCzOIVvwrU9uNgWVKP_2s7-xn7RzcWUvOgQn2wCCIMaZ5jFdcYf6DuARFfxucgtL7evEXADvnNbN6fk5uP2O3Hy12K7NQboscEhyqabgxw1vAAfG12s2Z3gJegO-c8K1Qe5l53zJTb8QXqBMuMkSNDL2JWcToSBydzK6aXcPUAjiHzerambFNhBfM3XkWtPfVgqn8_gf4rfRtD_C___0_AH4BY0bFebQbdmQoEf2lZ8NFfIzip_wjJ_UhcvkzKA1hckFjR2u_aMtPW_9XtfW9OEAUy6_fNJqlWzQlxWLzZjMvwStLzTsYozKxl2_khQ8ZsyjC4bG4xSsNmletFqCgArtpKX-V_u5u7wrJlx15_1MsPO-eR3b2QS_lbCJv-ZC3uyfkGYvDdTPQS2MEfjuKUDId48kc7C1_wOoHCR4LDjTsLiu9r9eFAmC3UbSo5-AlsilXjuzjZvW8Wv4EWgPHqrR2Y9tSu37mS_9q-dK_Wli5u1V3lVV_pXZsZ4Zc_RDeVX6e-scId4p-591uME2r_GnSiRWKu42u1Qb-TC-8yPRCdZB5--CCipsxOLinhHIsxUIexUdiB4trCUWu_RlFOAl-nCFX6XLTWYwqTGPafQG0cwxSqu-FjrALOsI0JXzeOL76jEUhm9HiUvXNc1eOkmPsPLqWCf4DBpe_D-5whOWt-VfsUX6qTcQihD7J7F0yQ1MgPoEkDtG_FXeRiHuapJ_yaozR8xzcP-I4-TGGm2RLY3Ai3zUFJoQ-3eIEx8_fYbvqMrWfg-z_a5Blj_l3J9R5SfF4F2Ocn5uUPcu-ByF-ACRsYdiPUJJk9wqoEkSDubhAN6ZI5XrjlIRGFwQ5pDj0rn6UoKAcVzIdmX1KVZ7HZaE4RQmho9nQ1Vzd1KBniD-2rRmG4WiGYVua4ZqGZuqGrZm6BTXTgLZmGjbUTMt0NdPyDc3SbV-zXMvTLN-wNRt6jua40NYcT9c11zIszXV1R3Nd29RcQd6zPF38MTXPdnzNc6Cjeb7uab5jGZrv2JYGdWhC8dd2NKibnqFB3bYNDULHVX99DULX8zRomI6rQcOCvgYNx4EaNF0o_oqqoGUKapYpny3L0aBlW6YGLccRz67va9D2PFuDjqFbmiCsa9CFuqtB1_QcDbq-K9ji-bYGPR-aGvQhNDToS5q-6_qaAU3X1QzDM3TNsKBja4Zt265m2J5vaobjOoYmz1lrhm_rgqG2I_6KctOwTE8zTahbmml6hqWZlu3qmmmbnvhrm7Ymj1hrpmMKXMe0Pc10XMvRTE-Kx9eFLHzbEX99z9Us3fGhZkHd8DULmq6hWVDIyzJ0x9Isw7BNzTJ839csy3RNzbJcy9Ysy4euZtm-YWiWo5uWZjkGNDXLsW3x7Fji2ZHPHhQy121bs1zouprlmrr4a8sSV2iEp5u6ZnmmwPJc09EsHxqmZvmmLlTFhoZm664tNAY6vvjrWZptOI6u2abpO5ptOr6r2aZrO5ptWUK3bEf9dTzNdnTH1GwHuo5mO6bla7bUNdt1oa7Zrq87mu3phqHZnmM5mu27vq050NJNzYG2IZ5t29cc6BqG5kDfEeW-Z2qOYZi65hiW6WiO4biu5pi6a2mO6flQcyzT1TXHch1Pc2zTN7vZjd4onveqA1daDh5j_F745-LkNPyYXU93eH97qYzwmPNp8vrgYDab7U8RH7Mh_kIivB-wycEUJSLr90ratFeC0kGv1-sdjZL-p9mR3hvd959nwfDoq3eRjD5d9z_PLvV3z-PjC-8qmUF-jN7dGF_-uDr5qt-_GzP3bNoLe0cWOn96EsZgdDG4GuPBGbtIZtFn8mD8bl_RuE-u_7gb8UnfGF6OZrO7r_3jq7_fw09f_xxeH11YJ1_H6fWVZw8-0Zubkf7x7uTs4R1_e-w8_QkHgf-7df-ZDWz-9h28PnoY3OIPDzfvPwzeMzJ51Qu-2uafdPR5GKOj-4t3o_Hs8x9vL3TyKXCuj9irPyJ9_ufww-cbenyNPefolH2Yj010-276zqC-A9_HyeQ5fHxLEv8Pffz4d8Q_XRs38eMn7r2yBo-fLtPg2vnkpvj5LX715-XHT7Pfvx6hqw_HX16dn3tXhq7_fnc7C889-Dv9MAgj3Xj--Bi8nYXW6fH4Mb2YW58fo9N0cuf6z7Pw4wnyRs_z849XD96rOx0OP5BXH27c4FnvfTRPer3emzfK2OeSzO4-SLK5Vf1a3Edi1F-5sApo1l-tsApoNVyhcFBuyKH4JGVMQpy3672ayfLi7NY1RcRy4YKmMNVF3c1Ytm_65b4JI9gCzbA8v3yJhLCFbdBM2yv1W5qLFmima-mlGyfkyG_TN9O2YBnNLz7GuBbNtbxS36StKNCKT5EXiCH-8lbNxsL95tlzedK1oZplF9NlzfxYnhnLM52c3cqzUnnWyOaIzNrbJduurLq055n1lha7bJmVHVb2tmxdlc0UdlI4VHHeuVw9Kxp5eCBcHukdCZ8o943eEzwDibzUYsBjwZk1n9X6ylh-zYSpfv1derLi6c_sm5aHBzeIj6-H8qOqhI6Mv3X-D0HIr-I=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Spaghettification",
+      "oils": [
+        "Isolation",
+        "Despair",
+        "Fear"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Defensive Stance",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Isolation"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 22,
+        "dir": "Druid North -> Chaos Core",
+        "title": "Raw Power + Pure Energy + Lingering Horror + Void",
+        "levelRange": "Lv 1-22",
+        "hasAttr": true,
+        "benefit": "+20% Spell, +30% ES, +58% Chaos Dmg, -3% Enemy Chaos Res, +15% Duration",
+        "hint": "Level smoothly from Act 1 with Contagion + Essence Drain + Dark Effigy + Despair!"
+      },
+      {
+        "idx": 2,
+        "start": 23,
+        "end": 52,
+        "dir": "Decay Engine & +1 Chaos",
+        "title": "Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away",
+        "levelRange": "Lv 23-50",
+        "hasAttr": true,
+        "benefit": "+194% Decay Inflicted (100.0% Soul Extraction Uptime!), +1 Chaos Skills, Instant 8s Withered on Presence entry!",
+        "hint": "All 9/9 Decay smalls (+153%) + Apostle of Decay (+41%) eliminate corpse piano completely."
+      },
+      {
+        "idx": 3,
+        "start": 53,
+        "end": 76,
+        "dir": "Dual Curse, Area & Mana",
+        "title": "Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels",
+        "levelRange": "Lv 51-72",
+        "hasAttr": true,
+        "benefit": "Curse Limit = 2 (Despair + Blasphemy Temp Chains!), +35% Spell Area, +20% Cost Eff (+155/s Net Mana = permanent FullMana!), 3 Sapphire Sockets (28544, 36130, 47055)",
+        "hint": "All 34 travel nodes take +5 Intelligence on Endgame (Starter: 1 STR, 2 DEX if needed)."
+      },
+      {
+        "idx": 4,
+        "start": 77,
+        "end": 116,
+        "dir": "11.15k ES & CI Fortress",
+        "title": "Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI",
+        "levelRange": "Lv 73-94",
+        "hasAttr": true,
+        "benefit": "11,151 ES, 3,081/s Recharge (2.31s Delay), 21,945 Stun Threshold, Chaos Inoculation (INF Chaos & Bleed Immune!)",
+        "hint": "Wait until ~5,500+ ES before allocating Chaos Inoculation (56349) — or leave CI unallocated for 90/90/90/90 Hybrid! NEVER take Heavy Buffer!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Wisdom of the Maji",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "Activates ALL Bonded mods (+12% All Max Res, +50% ES to Stun Thresh, 1% ES Regen, +5% Quality, 15% Unlucky Enemy Dmg!)",
+        "hint": "Massive value across every single gear slot!"
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Reactive Growth",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "10% LESS Ele Dmg Taken + 10% LESS matching Adaptation!",
+        "hint": "Stacking multiplicative DR on top of 90% Max Res."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Avatar of Evolution (119k Ele Max Hit!)",
+        "levelRange": "Lv 60+",
+        "hasAttr": false,
+        "benefit": "15% Phys taken as Ele (mitigated at 90%!) + Double Adaptation Effect (20% LESS Ele -> 119,145 Ele Max Hit!)",
+        "hint": "Also solves Physical mitigation on a pure ES caster (12,862 Phys Max Hit!)."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Sacred Flow (+120 FREE Spirit!)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+40 Spirit per empty Charm slot x 3 slots (Darkness Enthroned 2 + Kabala Relic 1) = +120 FREE SPIRIT (293 Total, +98 Free)!",
+        "hint": "Runs Blasphemy Temp Chains + Withering Presence + Convalescence + Blink simultaneously with 98 Spirit left over!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "sh90_n13855",
+        "nodeId": 13855,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Armour and Energy Shield - +10 to Armour; +5 to maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n64370",
+        "nodeId": 64370,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n53396",
+        "nodeId": 53396,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n10156",
+        "nodeId": 10156,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n59795",
+        "nodeId": 59795,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n3041",
+        "nodeId": 3041,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n53697",
+        "nodeId": 53697,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n47555",
+        "nodeId": 47555,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n51184",
+        "nodeId": 51184,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Raw Power - 20% increased Spell Damage; +10 to Intelligence"
+      },
+      {
+        "id": "sh90_n29502",
+        "nodeId": 29502,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "sh90_n36302",
+        "nodeId": 36302,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Practiced Signs - 8% increased Cast Speed"
+      },
+      {
+        "id": "sh90_n47307",
+        "nodeId": 47307,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Cast Speed - 3% increased Cast Speed"
+      },
+      {
+        "id": "sh90_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "sh90_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "sh90_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "sh90_n4748",
+        "nodeId": 4748,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Energy Shield Delay - 6% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n17973",
+        "nodeId": 17973,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Rapid Recharge - 12% increased Energy Shield Recharge Rate; 12% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n517",
+        "nodeId": 517,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "sh90_n39037",
+        "nodeId": 39037,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n11672",
+        "nodeId": 11672,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n57710",
+        "nodeId": 57710,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n48030",
+        "nodeId": 48030,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Raw Power + Pure Energy + Lingering Horror + Void): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n65393",
+        "nodeId": 65393,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "sh90_n47177",
+        "nodeId": 47177,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n8616",
+        "nodeId": 8616,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n2732",
+        "nodeId": 2732,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Mana Cost Efficiency - 8% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "sh90_n16790",
+        "nodeId": 16790,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Efficient Casting - 15% increased Mana Regeneration Rate; 20% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "sh90_n39987",
+        "nodeId": 39987,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "sh90_n8569",
+        "nodeId": 8569,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n41372",
+        "nodeId": 41372,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "sh90_n42064",
+        "nodeId": 42064,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n46819",
+        "nodeId": 46819,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n62436",
+        "nodeId": 62436,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n3215",
+        "nodeId": 3215,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Melding - 40% increased maximum Energy Shield; 10% reduced maximum Mana"
+      },
+      {
+        "id": "sh90_n36746",
+        "nodeId": 36746,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield Delay - 6% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n56176",
+        "nodeId": 56176,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n6715",
+        "nodeId": 6715,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield and Mana Regeneration - 10% increased maximum Energy Shield; 6% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "sh90_n116",
+        "nodeId": 116,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Insightfulness - 18% increased maximum Energy Shield; 12% increased Mana Regeneration Rate; 6% increased Intelligence"
+      },
+      {
+        "id": "sh90_n40691",
+        "nodeId": 40691,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield Delay - 6% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n46034",
+        "nodeId": 46034,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n14543",
+        "nodeId": 14543,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n18913",
+        "nodeId": 18913,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "sh90_n12419",
+        "nodeId": 12419,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Chaos Damage and Duration - 7% increased Chaos Damage; 5% increased Skill Effect Duration"
+      },
+      {
+        "id": "sh90_n56063",
+        "nodeId": 56063,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Lingering Horror - 29% increased Chaos Damage; 15% increased Skill Effect Duration"
+      },
+      {
+        "id": "sh90_n3025",
+        "nodeId": 3025,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n33104",
+        "nodeId": 33104,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n14799",
+        "nodeId": 14799,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Necrolyte - Enemies you Kill inflict 20% of their Decay on another enemy within 3 metres"
+      },
+      {
+        "id": "sh90_n49512",
+        "nodeId": 49512,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n10552",
+        "nodeId": 10552,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Stun Threshold from Energy Shield - Add 12% of maximum Energy Shield to your Stun Threshold"
+      },
+      {
+        "id": "sh90_n25893",
+        "nodeId": 25893,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Energy Shield Delay - 6% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n51169",
+        "nodeId": 51169,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Soul Bloom - 15% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n41029",
+        "nodeId": 41029,
+        "weaponSet": 0,
+        "minLevel": 23,
+        "maxLevel": 100,
+        "note": "Step 2 (Necrolyte + Apostle of Decay (All 9/9 Decay Smalls!) + Dark Entries (+1 Chaos) + Wither Away): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n703",
+        "nodeId": 703,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Stun Threshold from Energy Shield - Add 12% of maximum Energy Shield to your Stun Threshold"
+      },
+      {
+        "id": "sh90_n44917",
+        "nodeId": 44917,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Self Mortification - Add 20% of maximum Energy Shield to your Stun Threshold; 20% increased Stun Threshold while on Full Life"
+      },
+      {
+        "id": "sh90_n38732",
+        "nodeId": 38732,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n25557",
+        "nodeId": 25557,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n15885",
+        "nodeId": 15885,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n18895",
+        "nodeId": 18895,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Stun Threshold from Energy Shield - Add 12% of maximum Energy Shield to your Stun Threshold"
+      },
+      {
+        "id": "sh90_n12661",
+        "nodeId": 12661,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Asceticism - Stun Threshold is based on 30% of your Energy Shield instead of Life"
+      },
+      {
+        "id": "sh90_n24165",
+        "nodeId": 24165,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n17107",
+        "nodeId": 17107,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "sh90_n11679",
+        "nodeId": 11679,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n12367",
+        "nodeId": 12367,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n4059",
+        "nodeId": 4059,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n55668",
+        "nodeId": 55668,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n10382",
+        "nodeId": 10382,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n41437",
+        "nodeId": 41437,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "sh90_n8480",
+        "nodeId": 8480,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n11788",
+        "nodeId": 11788,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "sh90_n7424",
+        "nodeId": 7424,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n1823",
+        "nodeId": 1823,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Illuminated Crown - 20% increased Light Radius; 70% increased Energy Shield from Equipped Helmet"
+      },
+      {
+        "id": "sh90_n36358",
+        "nodeId": 36358,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n8908",
+        "nodeId": 8908,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n57424",
+        "nodeId": 57424,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "sh90_n54425",
+        "nodeId": 54425,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): Celestial Concoction - Increases and Reductions to Mana Regeneration Rate also; apply to amount of Mana Recovered by Flasks"
+      },
+      {
+        "id": "sh90_n36130",
+        "nodeId": 36130,
+        "weaponSet": 0,
+        "minLevel": 51,
+        "maxLevel": 100,
+        "note": "Step 3 (Whispers of Doom (+1 Curse) + Ruin + Practiced Signs + Efficient Casting + 3x Sapphire Jewels): JEWEL SOCKET (36130)"
+      },
+      {
+        "id": "sh90_n19112",
+        "nodeId": 19112,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n3492",
+        "nodeId": 3492,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Void - 29% increased Chaos Damage; Enemies you Curse have -3% to Chaos Resistance"
+      },
+      {
+        "id": "sh90_n13711",
+        "nodeId": 13711,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n30562",
+        "nodeId": 30562,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Inner Faith - 20% increased Evasion Rating; 20% increased maximum Energy Shield; 25% reduced effect of Curses on you"
+      },
+      {
+        "id": "sh90_n3437",
+        "nodeId": 3437,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n48736",
+        "nodeId": 48736,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n14355",
+        "nodeId": 14355,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Spell Area Damage - 10% increased Spell Area Damage"
+      },
+      {
+        "id": "sh90_n8483",
+        "nodeId": 8483,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Ruin - 35% increased Spell Area Damage; Spell Skills have 10% reduced Area of Effect"
+      },
+      {
+        "id": "sh90_n28544",
+        "nodeId": 28544,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): JEWEL SOCKET (28544)"
+      },
+      {
+        "id": "sh90_n61403",
+        "nodeId": 61403,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n56349",
+        "nodeId": 56349,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): KEYSTONE Chaos Inoculation - Maximum Life is 1; Immune to Chaos Damage and Bleeding"
+      },
+      {
+        "id": "sh90_n3251",
+        "nodeId": 3251,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n46643",
+        "nodeId": 46643,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n7706",
+        "nodeId": 7706,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Crypt Acolyte - +12% to Chaos Resistance; 25% increased Damage if you have Consumed a Corpse Recently"
+      },
+      {
+        "id": "sh90_n10131",
+        "nodeId": 10131,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n14446",
+        "nodeId": 14446,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n58022",
+        "nodeId": 58022,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n53756",
+        "nodeId": 53756,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n50755",
+        "nodeId": 50755,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Intelligence - +8 to Intelligence"
+      },
+      {
+        "id": "sh90_n39567",
+        "nodeId": 39567,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Ingenuity - +25 to Intelligence"
+      },
+      {
+        "id": "sh90_n46554",
+        "nodeId": 46554,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n62677",
+        "nodeId": 62677,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "sh90_n47759",
+        "nodeId": 47759,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): KEYSTONE Whispers of Doom - You can apply an additional Curse; Double Activation Delay of Curses"
+      },
+      {
+        "id": "sh90_n42999",
+        "nodeId": 42999,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n21377",
+        "nodeId": 21377,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n5186",
+        "nodeId": 5186,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n19355",
+        "nodeId": 19355,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Energy Shield - 15% increased maximum Energy Shield"
+      },
+      {
+        "id": "sh90_n62230",
+        "nodeId": 62230,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Patient Barrier - 50% increased maximum Energy Shield; 20% slower start of Energy Shield Recharge"
+      },
+      {
+        "id": "sh90_n26762",
+        "nodeId": 26762,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Withered Effect - 10% increased Withered Magnitude"
+      },
+      {
+        "id": "sh90_n6800",
+        "nodeId": 6800,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n45922",
+        "nodeId": 45922,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Decay - 17% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n2226",
+        "nodeId": 2226,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Apostle of Decay - 10% reduced maximum Energy Shield; 10% reduced maximum Life; 41% increased Decay inflicted"
+      },
+      {
+        "id": "sh90_n35380",
+        "nodeId": 35380,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Withered Effect - 10% increased Withered Magnitude"
+      },
+      {
+        "id": "sh90_n44373",
+        "nodeId": 44373,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Wither Away - Unwithered enemies are Withered for 8 seconds when they enter your Presence; 20% increased Withered Magnitude"
+      },
+      {
+        "id": "sh90_n4925",
+        "nodeId": 4925,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n32438",
+        "nodeId": 32438,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n47055",
+        "nodeId": 47055,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): JEWEL SOCKET (47055)"
+      },
+      {
+        "id": "sh90_n19779",
+        "nodeId": 19779,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n63891",
+        "nodeId": 63891,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "sh90_n63074",
+        "nodeId": 63074,
+        "weaponSet": 0,
+        "minLevel": 73,
+        "maxLevel": 100,
+        "note": "Step 4 (Patient Barrier + Melding + Insightfulness + Illuminated Crown + Soul Bloom + Rapid Recharge + Asceticism/Self Mortification + CI): Dark Entries - +1 to Level of all Chaos Skills"
+      },
+      {
+        "id": "sh90_asc_1_33824",
+        "nodeId": 33824,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Defences - 10% increased Armour, Evasion and Energy Shield"
+      },
+      {
+        "id": "sh90_asc_2_42253",
+        "nodeId": 42253,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Wisdom of the Maji - Gain the benefits of Bonded modifiers on Runes and Idols"
+      },
+      {
+        "id": "sh90_asc_3_61722",
+        "nodeId": 61722,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Elemental Resistances - +3% to all Elemental Resistances"
+      },
+      {
+        "id": "sh90_asc_4_58646",
+        "nodeId": 58646,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Reactive Growth - Adapt to the highest Elemental Damage Type of each Hit you take; 10% less Elemental Damage taken; 10% less Damage taken of each Elemental Damage Type per matching Adaptation"
+      },
+      {
+        "id": "sh90_asc_5_46654",
+        "nodeId": 46654,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Elemental Resistances - +3% to all Elemental Resistances"
+      },
+      {
+        "id": "sh90_asc_6_61983",
+        "nodeId": 61983,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Avatar of Evolution - 5% of Physical Damage taken as Fire Damage; 5% of Physical Damage taken as Lightning Damage; 5% of Physical Damage taken as Cold Damage; Adaptations have a duration of 5 seconds; Double Adaptation Effect"
+      },
+      {
+        "id": "sh90_asc_7_1855",
+        "nodeId": 1855,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Flask Recovery - 20% increased Life and Mana Recovery from Flasks"
+      },
+      {
+        "id": "sh90_asc_8_16204",
+        "nodeId": 16204,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Sacred Flow - +40 to Spirit for each of your empty Charm slots"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 45,
+      "actLabel": "Act 1-3 (Lv 1-45): Classic ED/Contagion/Dark Effigy Cruise",
+      "loopSummary": "Rush straight north out of Druid start (Raw Power -> Pure Energy -> Lingering Horror) leveling smoothly with Contagion + Essence Drain + Dark Effigy + Despair.",
+      "clearingSteps": [
+        "Cast Contagion -> Essence Drain -> watch packs chain-melt.",
+        "Take Trial 1 Wisdom of the Maji & Trial 2 Reactive Growth."
+      ],
+      "bossingSteps": [
+        "Drop Despair + Dark Effigy + ED on Act bosses."
+      ],
+      "jewellerAndSpiritNote": "Pick Kabala Clan Relic (+1 Charm Slot = +40 FREE Spirit via Sacred Flow!) in Act 2 Valley of the Titans!"
+    },
+    {
+      "minLevel": 46,
+      "maxLevel": 74,
+      "actLabel": "Act 4 & Early Maps (Lv 46-74): The <30ex 90/90/90 Flip!",
+      "loopSummary": "Grab Necrolyte + Apostle of Decay + Dark Entries + Whispers of Doom + Avatar of Evolution + Sacred Flow. At Lv 75, equip Saffell's Frame (15ex) + Darkness Enthroned Shield (1ex + Retaliation + Silk) + Anoint Defensive Stance for instant 90/90/90!",
+      "clearingSteps": [
+        "Contagion + Essence Drain spreads Decay screen-wide via Necrolyte while Blasphemy Temp Chains slows everything around you.",
+        "Stay Hybrid Life+ES until ~5,500+ ES, then flip into Chaos Inoculation (56349)!"
+      ],
+      "bossingSteps": [
+        "Craft/buy legal 1.0.1 Withered Wand (+4 Chaos, More Spell x2, Decay, Wither Mag) + Ancient Rune of Decay -> instant 100% Decay uptime & 513k FullDPS!"
+      ],
+      "jewellerAndSpiritNote": "Leave all 3 Charm slots empty for +120 Spirit via Sacred Flow (or use 1 Thawing Charm and still have +58 free Spirit!)."
+    },
+    {
+      "minLevel": 75,
+      "maxLevel": 100,
+      "actLabel": "T15-T18 & Uber Pinnacles (Lv 75-94): Immortal 11.15k ES 90/90/90/CI (1.07M FullDPS!)",
+      "loopSummary": "Upgrade to +3% Max Block Vaal Saffell's Frame (frees Anoint for Spaghettification!), +5 Chaos MORE-Spell Withered Wand + Hedgewitch Assandra (+1 Spell), 11,151 ES gear, and Uhtred's Augury (23.8d) on ED for 1,067,758 FullDPS at 100% Decay Uptime!",
+      "clearingSteps": [
+        "Contagion -> Essence Drain proliferates Decay + Chaos DoTs across whole screens; tap Soul Extraction 0.5s (599k DPS at 0 Wither!) to vaporize tanky rares.",
+        "Press Blink (Cooldown Recovery II) to fly between packs; press Convalescence for instant uninterruptible 3,081 ES/s recharge!"
+      ],
+      "bossingSteps": [
+        "Despair -> Contagion -> Essence Drain -> Dark Effigy -> hold Soul Extraction while walking around boss (UsableWhileMoving)! 22,578/s Decay inflicted vs 18,359/s removed = 100.0% uptime!"
+      ],
+      "jewellerAndSpiritNote": "195/293 Spirit (+98 free!), 9/9 legal gem slots! Optional 60d budget trim: omit Uhtred's Augury (23.8d) and still deal >830k FullDPS! Optional Non-CI 90/90/90/90: unspec 56349 & roll Chaos Res suffixes (64.1k Chaos Max Hit, 1.03M FullDPS!)."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Wisdom of the Maji + Kabala Clan Relic (+1 Charm Slot!)",
+      "body": "Pick Kabala Clan Relic in Act 2 for +1 Charm Slot -> turns into +40 FREE Spirit with Sacred Flow!"
+    },
+    {
+      "level": 60,
+      "title": "Trial 3: Avatar of Evolution (15% Phys->Ele + 2x Adaptation)",
+      "body": "Solves Physical mitigation on a pure ES caster and doubles Elemental Adaptation!"
+    },
+    {
+      "level": 75,
+      "title": "THE 90/90/90/CI IMMORTAL FLIP (<30ex Core Shell!)",
+      "body": "Saffell's Frame + Darkness Enthroned Shield (Retaliation + Silk) + Sacred Flow (+120 Spirit) + Chaos Inoculation once ES >= 5,500!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Complete (116+8): 11,151 ES, 95k-119k Ele Max Hit, 1.07M FullDPS",
+      "body": "0 Custom Mods, 9/9 Legal Gem Slots, 100.0% Decay Uptime, 21,945 Stun Threshold, +98 Free Spirit!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 65,
+      "maxLevel": 78,
+      "label": "Immortal 90/90/90 Shell (<30 Exalts!)",
+      "title": "Saffell's Frame + Darkness Enthroned + Bonded Runes/Idols",
+      "items": [
+        {
+          "id": "s4_shell",
+          "kind": "gear",
+          "head": "Saffell's Frame (15ex + Ox Idol 0.07d) + Darkness Enthroned Shield (1ex + Retaliation + Silk) + Craiceann Recovery + Warding Symbiosis + Tacati Affliction",
+          "note": "Anoint Defensive Stance until you Vaal-corrupt +3% Max Block on Saffell's Frame!"
+        }
+      ]
+    },
+    {
+      "minLevel": 79,
+      "maxLevel": 88,
+      "label": "Starter Endgame (~25 Div -> 513k FullDPS, 8,169 ES)",
+      "title": "Legal 1.0.1 MORE-Spell Withered Wand + ES Bases + 3 Sapphires",
+      "items": [
+        {
+          "id": "s4_wand",
+          "kind": "gear",
+          "head": "Rare Withered Wand (+4 Chaos, 49% MORE Spell, 23% MORE Spell/Mana, 45% Decay, 28% Wither Mag, ~5d) + Ancient Rune of Decay (0.07d)",
+          "note": "Legal 1.0.1 MORE-Spell prefixes multiply Soul Extraction DoT cleanly (zero Uhtred's Augury needed on Starter!)."
+        }
+      ]
+    },
+    {
+      "minLevel": 89,
+      "maxLevel": 100,
+      "label": "Endgame (~85 Div -> 1.07M FullDPS, 11,151 ES)",
+      "title": "+5 Chaos MORE-Spell Wand + +3% Block Saffell's + Uhtred's Augury",
+      "items": [
+        {
+          "id": "s4_end",
+          "kind": "gear",
+          "head": "Corrupted +5 Chaos MORE-Spell Withered Wand + Hedgewitch Assandra (0.18d) + +3% Max Block Saffell's (Anoint Spaghettification!) + Uhtred's Augury on ED (23.8d)",
+          "note": "Hits 1,067,758 FullDPS, 11,151 ES, 95.3k-119.1k Ele Max Hit, 21,945 Stun Thresh! (NEVER waste 236d on Runeseeker's Call — this wand crushes it!)"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 100,
+        "text": "Exact 9/9 Legal Slots: (1) Soul Extraction 6L + (2) Essence Drain 4L (w/ Uhtred's Augury!) + (3) Despair 6L (w/ Decaying Hex + Decay) + (4) Contagion 5L + (5) Dark Effigy 5L + (6) Blasphemy Temp Chains + (7) Withering Presence + (8) Convalescence + (9) Blink (Uber flex: Time of Need).",
+        "warning": "All 1.0.1 gem names verified: Prolonged Duration II, Rapid Casting II, Cooldown Recovery II!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "195/293 Spirit (+98 FREE via Sacred Flow 3 empty charms!): Blasphemy Temp Chains (~75) + Withering Presence (30) + Convalescence (30) + Blink (60).",
+        "warning": "Even if you slot 1 Thawing Charm, you STILL have +58 free Spirit!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Soul Extraction 6L: Considered Casting + Swift Affliction II + Zenith II (+30% MORE at FullMana!) + Acrimony + Deliberation. Essence Drain 4L: Decay + Chaos Mastery + Uhtred's Augury (+2 Lv with exactly 2 other supports!).",
+        "warning": "NO Acute Affliction quirk, NO Derange (ES drain on CI)!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Despair (-47% Chaos Res!) -> Contagion -> Essence Drain -> Dark Effigy -> hold Soul Extraction while walking! 22,578/s Decay vs 18,359/s removed = 100.0% uptime, +155/s Net Mana keeps FullMana 100% honest for Zenith II, and Convalescence triggers instant uninterruptible 3,081 ES/s Recharge!",
+        "warning": "Optional free weapon-swap tech: Chiming Staff (Sigil of Power 4-stage) on Weapon Swap 2 for even faster Uber phases!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Legal 1.0.1 Withered Wand (~20-25d Endgame / 5d Starter): +4 Chaos (+1 Chaos Corrupt), 55% MORE Spell, 27% MORE Spell/+44 Mana, 54% Decay inflicted, 35% Withered Mag, 64% Mana Regen | Hedgewitch Assandra's Rune of Wisdom (+1 All Spell, 0.18d; Starter: Ancient Rune of Decay). Crushes 236d Runeseeker's Call!"
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Saffell's Frame (+3% Max Block Vaal Corrupt ~3-4d; Starter uncorr 15ex w/ Defensive Stance Anoint) + Ox Idol (0.07d: 15% Unlucky Enemy Dmg!)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Darkness Enthroned Shield Variant (100% effect, 2 Charm Slots, 1ex base): Ancient Rune of Retaliation (0.04d) + Idol of Silk (0.01d) -> +12% ALL 4 Max Res! Keep charms EMPTY for +120 Spirit via Sacred Flow!"
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Vile Robe (3-Prefix ES + ES Recharge Rate + Fire/Cold Res, ~8-10d) + Craiceann's Rune of Recovery (0.005d: +50% ES to Stun Thresh!) + Fox Idol (0.20d: +5% Quality to all Skills!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Ancestral Tiara (3-Prefix ES -> +70% Illuminated Crown!, Light Res, Recharge Rate, +32 Int, ~5-6d) + Tacati's Soul Core of Affliction (0.06d: Cursed enemies -5% Chaos Res!)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sirenscale Gloves (3-Prefix ES, Cold Res, Recharge Rate, +30 Int, ~4-5d) + Soul Core of Citaqualotl (+6% All Ele Res, 0.26d)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Sekhema Sandals (35% MS, 2-Prefix ES, Light Res, Recharge Rate, +30 Int, ~5-6d) + Warding Rune of Symbiosis (0.003d: 1% ES Regen/s = 112 ES/s!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (+15 imp Sp, +3 All Spell, +48 Sp, 46% ES, +82 ES, 64% Mana Regen, Fire Res, ~10-12d) + Anoint Spaghettification (Starter: Defensive Stance!)."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "2x Breach Rings (20% Q: 38% Chaos Dmg, +170 Mana, 64% Mana Regen, 19% Cast Speed, Dual 42% Ele Res; ~6-8d pair)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring #2 (38% Chaos Dmg, +170 Mana, 64% Mana Regen, 19% Cast Speed, Dual 42% Ele Res)."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Uhtred's Augury (23.8d)",
+        "slot": "Essence Drain 4L Support",
+        "note": "+2 Level to Essence Drain (Lv 34!) with exactly 2 other supports (Decay + Chaos Mastery) -> 16,494/s Decay inflicted! Drop for ~60d budget (~830k+ FullDPS)."
+      },
+      {
+        "name": "Corrupted +1 All Skills Solar Amulet / Jiquani's Thesis (87d)",
+        "slot": "Luxury Chase (>90d)",
+        "note": "Pushes FullDPS to ~1.22M+; NEVER buy 236d Runeseeker's Call (worse than our legal MORE-Spell rare wand!)."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot -> 3 EMPTY Charms = +120 FREE Spirit via Sacred Flow!)",
+    "a2_asc1": "Trial 1 (2/8): Wisdom of the Maji (Bonded +12% All Max Res -> 90/90/90/CI!)",
+    "a3_venom": "25% increased Mana Regeneration Rate (+155/s net Mana -> 100% Zenith II uptime!)",
+    "a3_asc2": "Trial 2 (4/8): Reactive Growth (10% LESS Ele Taken + Adaptation)",
+    "a4_shark": "Rakiata's Lesson (+12% faster ES Recharge start -> 2.31s delay!)",
+    "a4_prison": "Goddess of Justice (+30% Mana Recovery from Flasks — CI build!)",
+    "a4_tattoos": "Elemental Resistance Tattoos (+5% F/C/L) to overcap 90/90/90/CI cleanly",
+    "a6_asc3": "Trial 3 (6/8): Sacred Flow (+40 Spirit per empty Charm Slot = +120 FREE Spirit!)",
+    "a6_asc4": "Trial 4 (8/8): Avatar of Evolution (15% Phys->Ele @ 90% -> 119k Adapted Ele Max Hit!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"chaos spell|more spell damage|decay|withered|energy shield|recharge rate|spell skills|spirit|cast speed\"",
+    "waystoneOverrides": {
+      "chaos_damage_poison_bleed": "100% IMMUNE: Chaos Inoculation ignores ALL Chaos damage and Bleeding!",
+      "ele_pen_minus_max_ele_dmg": "LAUGHS AT THEM: 90/90/90 Max Res + Avatar of Evolution 20% LESS Adapted Ele = 95.3k-119.1k Ele Max Hit!",
+      "stun_mods": "IMMUNE IN PRACTICE: 21,945 Stun Threshold (Craiceann + Asceticism + Self Mortification on permanent Full Life)!"
+    },
+    "readinessTargets": {
+      "minChaosRes": 100,
+      "minWorstMaxHit": 12800,
+      "minMoveSpeed": 30
+    }
+  }
+}
