@@ -148,6 +148,8 @@
         <div class="tree-layout">
           <div id="treeWrap">
             <canvas id="treeCanvas"></canvas>
+            <canvas id="atlasCanvas" style="display:none;"></canvas>
+            <div id="atlasMastersBoard" class="atlas-masters-board" style="display:none;"></div>
 
             <!-- Top-left Node Search -->
             <div class="canvas-search-tl">
@@ -171,8 +173,10 @@
               <div class="seg-group" style="background:transparent;border:none;padding:0;">
                 <button id="viewMainBtn" class="seg-btn active" type="button">Passive Tree</button>
                 <button id="viewAscBtn" class="seg-btn" type="button">Ascendancy</button>
+                <button id="viewAtlasBtn" class="seg-btn" type="button" title="PoE 2 1.0.1 Endgame Atlas Passive Trees &amp; Atlas Masters">Atlas Tree</button>
               </div>
               <select id="treeAscSelect" class="pob-cfg-select" style="display:none;max-width:152px;margin-left:4px;" aria-label="Select Ascendancy" title="Switch PoE 2 Ascendancy tree"></select>
+              <select id="treeAtlasSelect" class="pob-cfg-select" style="display:none;max-width:164px;margin-left:4px;" aria-label="Select Atlas Tree" title="Switch PoE 2 1.0.1 Endgame Atlas Tree or Masters"></select>
             </div>
 
             <!-- Top-Right Tree Heatmap Toggle & Quick Controls -->
@@ -191,7 +195,7 @@
             </div>
 
             <!-- Bottom-right Minimal Legend -->
-            <div class="canvas-legend-br">
+            <div id="treeLegendMain" class="canvas-legend-br">
               <span><span class="legend-dot dot-gold"></span>Allocated</span>
               <span><span class="legend-dot dot-green"></span>Next</span>
               <span><span class="legend-dot dot-pink"></span>Target Path</span>
@@ -203,10 +207,17 @@
                 <span class="legend-dot dot-ws2"></span>Set II
               </span>
             </div>
+            <div id="atlasLegendBr" class="canvas-legend-br" style="display:none;">
+              <span><span class="legend-dot dot-gold"></span>Allocated</span>
+              <span><span class="legend-dot dot-green"></span>Next Order</span>
+              <span><span class="legend-dot dot-choice"></span>Multi-Choice</span>
+            </div>
           </div>
 
           <!-- Right Inspector Rail (Top Tabs: Route / Target | Optimize · Hero Ring · Cards · Anoint Footer) -->
           <aside class="tree-sidebar tree-inspector">
+            <!-- Endgame Atlas Trees Inspector Rail (shown only in Atlas Tree mode) -->
+            <div id="atlasInspectorPane" class="atlas-inspector-pane" style="display:none;"></div>
             <!-- Top 2-Tab Bar -->
             <div class="insp-mode-tabs tree-rail-top-tabs" role="tablist" aria-label="Passive Inspector Mode">
               <button id="toggleRouteTabBtn" class="insp-mode-btn active" type="button" role="tab" aria-selected="true">Route</button>
@@ -945,6 +956,8 @@
   <script src="./assets/modules/starter_browser.js" defer></script>
   <script src="./assets/modules/tab_overview.js" defer></script>
   <script src="./assets/modules/tree_graph.js" defer></script>
+  <script src="./assets/modules/atlas_trees_data.js" defer></script>
+  <script src="./assets/modules/atlas_trees_view.js" defer></script>
   <script src="./assets/modules/tab_tree.js" defer></script>
   <script src="./assets/modules/tab_skills.js" defer></script>
   <script src="./assets/modules/compare_shared.js" defer></script>

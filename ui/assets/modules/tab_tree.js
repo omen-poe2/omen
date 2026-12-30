@@ -7,6 +7,9 @@
 
   window.OmenModules.createTreeTab = function createTreeTab(omen) {
     const tg = window.OmenModules.treeGraph;
+    const atlasView = typeof window.OmenModules.createAtlasTreesView === "function"
+      ? window.OmenModules.createAtlasTreesView(omen)
+      : null;
     // =========================================================================
     // PRIVATE TREE TAB STATE & LAZY DOM REFERENCES
     // =========================================================================
@@ -239,6 +242,51 @@
       if (sel.value !== active) sel.value = active;
     }
 
+    function syncAtlasModeUi() {
+      ensureDomRefs();
+      const isAtlas = treeState.mode === "atlas";
+      const vmBtn = document.getElementById("viewMainBtn");
+      const vaBtn = document.getElementById("viewAscBtn");
+      const vatBtn = document.getElementById("viewAtlasBtn");
+      if (vmBtn) vmBtn.classList.toggle("active", treeState.mode === "main");
+      if (vaBtn) vaBtn.classList.toggle("active", treeState.mode === "asc");
+      if (vatBtn) vatBtn.classList.toggle("active", isAtlas);
+
+      if (canvas) canvas.style.display = isAtlas ? "none" : "";
+      const mainLeg = document.getElementById("treeLegendMain");
+      if (mainLeg) mainLeg.style.display = isAtlas ? "none" : "";
+      const diffPill = document.getElementById("canvasPobDiffPill");
+      if (diffPill && isAtlas) diffPill.style.display = "none";
+
+      // Toggle main-tree-only top-right buttons cleanly
+      for (const bid of ["toggleWsBtn", "treeExportPobBtn", "toggleNodePowerBtn"]) {
+        const b = document.getElementById(bid);
+        if (b) {
+          if (isAtlas) b.dataset.prevDisplay = b.style.display || "";
+          b.style.display = isAtlas ? "none" : (b.dataset.prevDisplay || "");
+        }
+      }
+
+      // Toggle right-rail main inspector vs Atlas inspector cleanly
+      const rail = document.querySelector("#tab-tree .tree-inspector");
+      if (rail) rail.classList.toggle("is-atlas-mode", isAtlas);
+      const wrap = document.getElementById("treeWrap");
+      if (wrap) wrap.classList.toggle("is-atlas-mode", isAtlas);
+
+      if (searchInput) {
+        searchInput.placeholder = isAtlas
+          ? "Search Atlas trees, choices, masters…"
+          : "Search passives, notables, anoints…";
+      }
+
+      syncTreeAscSelectUi();
+      if (atlasView) atlasView.setActive(isAtlas);
+      if (!isAtlas) {
+        syncWeaponSetsUi(false);
+        renderPobDiff();
+      }
+    }
+
     function applyTreeAtlasData(treeRes) {
       if (!treeRes || !treeRes.ok || !Array.isArray(treeRes.nodes)) return;
       omen.liveTreeData = treeRes;
@@ -317,6 +365,10 @@
 
     function resizeTreeCanvas() {
       ensureDomRefs();
+      if (treeState.mode === "atlas" && atlasView) {
+        atlasView.resize();
+        return;
+      }
       if (!canvas || !ctx || !treeWrap) return;
       const r = treeWrap.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
@@ -683,20 +735,13 @@
         if (normAsc) treeState.selectedAscName = normAsc;
         if (treeState.mode !== "asc") {
           treeState.mode = "asc";
-          const vaBtn = document.getElementById("viewAscBtn");
-          const vmBtn = document.getElementById("viewMainBtn");
-          if (vaBtn) vaBtn.classList.add("active");
-          if (vmBtn) vmBtn.classList.remove("active");
+          syncAtlasModeUi();
         }
         syncTreeAscSelectUi();
         updateTreeDirective();
       } else if (treeState.mode !== "main") {
         treeState.mode = "main";
-        const vmBtn = document.getElementById("viewMainBtn");
-        const vaBtn = document.getElementById("viewAscBtn");
-        if (vmBtn) vmBtn.classList.add("active");
-        if (vaBtn) vaBtn.classList.remove("active");
-        syncTreeAscSelectUi();
+        syncAtlasModeUi();
         updateTreeDirective();
       }
       if (node.build && (node.build.weaponSet === 1 || node.build.weaponSet === 2 || node.build.weaponSet === 3) && !treeState.showWeaponSets) {
@@ -850,11 +895,7 @@
       } else {
         if (treeState.mode !== "main") {
           treeState.mode = "main";
-          const vm = document.getElementById("viewMainBtn");
-          const va = document.getElementById("viewAscBtn");
-          if (vm) vm.classList.add("active");
-          if (va) va.classList.remove("active");
-          syncTreeAscSelectUi();
+          syncAtlasModeUi();
           updateTreeDirective();
         }
         omen.showToast(`Attr Swap ${pos}/${list.length}: Node #${item.key} (${item.myAttr} → ${item.targetAttr})`);
@@ -1507,6 +1548,10 @@
 
     function drawTree() {
       ensureDomRefs();
+      if (treeState.mode === "atlas" && atlasView) {
+        atlasView.draw();
+        return;
+      }
       if (!canvas || !ctx || !treeWrap) return;
       const r = treeWrap.getBoundingClientRect();
       if (r.width <= 0 || r.height <= 0) return;
@@ -4016,6 +4061,38 @@
         searchSelIdx = -1;
         return;
       }
+      if (treeState.mode === "atlas" && atlasView) {
+        searchMatches = atlasView.search(q);
+        if (!searchMatches.length) {
+          searchResultsEl.innerHTML = `<div class="search-empty">No matching Atlas nodes or Masters found</div>`;
+          searchResultsEl.style.display = "block";
+          searchSelIdx = -1;
+          return;
+        }
+        if (searchSelIdx < 0 || searchSelIdx >= searchMatches.length) searchSelIdx = 0;
+        searchResultsEl.innerHTML = searchMatches.map((hit, i) => `
+          <div class="search-item ${i === searchSelIdx ? "selected" : ""}" data-sidx="${i}" role="option">
+            <div class="search-item-top">
+              <span class="search-item-name">${omen.escHtml(hit.name)}</span>
+              <span class="pill pill-amber pill-xs">${omen.escHtml(hit.badge)}</span>
+            </div>
+            <div class="search-item-stat">${omen.escHtml(hit.stat)}</div>
+          </div>
+        `).join("");
+        searchResultsEl.style.display = "block";
+        searchResultsEl.querySelectorAll(".search-item").forEach(el => {
+          el.onmousedown = (e) => {
+            e.preventDefault();
+            const hit = searchMatches[Number(el.dataset.sidx)];
+            if (hit) {
+              atlasView.flyToSearchHit(hit);
+              searchResultsEl.style.display = "none";
+              searchInput.blur();
+            }
+          };
+        });
+        return;
+      }
       searchMatches = searchTreeNodes(q);
       if (!searchMatches.length) {
         searchResultsEl.innerHTML = `<div class="search-empty">No matching passive nodes found</div>`;
@@ -4601,7 +4678,8 @@
               e.preventDefault();
               const target = searchMatches[Math.max(0, searchSelIdx)];
               if (target) {
-                flyToNode(target);
+                if (treeState.mode === "atlas" && atlasView) atlasView.flyToSearchHit(target);
+                else flyToNode(target);
                 if (searchResultsEl) searchResultsEl.style.display = "none";
                 searchInput.blur();
               }
@@ -4811,6 +4889,7 @@
       });
 
       if (treeWrap) treeWrap.addEventListener("wheel", (e) => {
+        if (treeState.mode === "atlas") return;
         e.preventDefault();
         if (!canvas) return;
         treeState.lerping = false;
@@ -4925,22 +5004,27 @@
 
       const viewMainBtn = document.getElementById("viewMainBtn");
       const viewAscBtn = document.getElementById("viewAscBtn");
+      const viewAtlasBtn = document.getElementById("viewAtlasBtn");
       if (viewMainBtn) {
         viewMainBtn.onclick = () => {
           treeState.mode = "main"; treeState.focusedStepIdx = null;
-          viewMainBtn.classList.add("active");
-          if (viewAscBtn) viewAscBtn.classList.remove("active");
-          syncTreeAscSelectUi();
+          syncAtlasModeUi();
+          resizeTreeCanvas();
           focusNextPassiveNode(true); updateTreeDirective(); drawTree();
         };
       }
       if (viewAscBtn) {
         viewAscBtn.onclick = () => {
           treeState.mode = "asc"; treeState.focusedStepIdx = null;
-          viewAscBtn.classList.add("active");
-          if (viewMainBtn) viewMainBtn.classList.remove("active");
-          syncTreeAscSelectUi();
+          syncAtlasModeUi();
+          resizeTreeCanvas();
           fitNodesInView(getActiveTreeNodes(), 100, true); updateTreeDirective(); drawTree();
+        };
+      }
+      if (viewAtlasBtn) {
+        viewAtlasBtn.onclick = () => {
+          treeState.mode = "atlas"; treeState.focusedStepIdx = null;
+          syncAtlasModeUi();
         };
       }
       const treeAscSel = document.getElementById("treeAscSelect");
@@ -4954,13 +5038,25 @@
         };
       }
       const focusNextBtn = document.getElementById("focusNextBtn");
-      if (focusNextBtn) focusNextBtn.onclick = () => { focusNextPassiveNode(true); drawTree(); };
+      if (focusNextBtn) focusNextBtn.onclick = () => {
+        if (treeState.mode === "atlas" && atlasView) { atlasView.focusNext(true); return; }
+        focusNextPassiveNode(true); drawTree();
+      };
       const fitBuildBtn = document.getElementById("fitBuildBtn");
-      if (fitBuildBtn) fitBuildBtn.onclick = () => fitBuildNodes(true);
+      if (fitBuildBtn) fitBuildBtn.onclick = () => {
+        if (treeState.mode === "atlas" && atlasView) { atlasView.fitView(true); return; }
+        fitBuildNodes(true);
+      };
       const zoomInBtn = document.getElementById("zoomInBtn");
-      if (zoomInBtn) zoomInBtn.onclick = () => { setCameraTarget(treeState.camX, treeState.camY, Math.min(0.85, treeState.zoom * 1.28), true); };
+      if (zoomInBtn) zoomInBtn.onclick = () => {
+        if (treeState.mode === "atlas" && atlasView) { atlasView.zoomBy(1.28); return; }
+        setCameraTarget(treeState.camX, treeState.camY, Math.min(0.85, treeState.zoom * 1.28), true);
+      };
       const zoomOutBtn = document.getElementById("zoomOutBtn");
-      if (zoomOutBtn) zoomOutBtn.onclick = () => { setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true); };
+      if (zoomOutBtn) zoomOutBtn.onclick = () => {
+        if (treeState.mode === "atlas" && atlasView) { atlasView.zoomBy(0.78); return; }
+        setCameraTarget(treeState.camX, treeState.camY, Math.max(0.05, treeState.zoom * 0.78), true);
+      };
 
       const bisStripEl = document.getElementById("bisAnointStrip");
       if (bisStripEl) {
@@ -4983,11 +5079,16 @@
         new ResizeObserver(() => {
           const r = treeWrap.getBoundingClientRect();
           if (r.width > 40 && r.height > 40) {
-            resizeTreeCanvas();
-            if (omen.liveTreeData && !treeState.initializedCamera) {
-              focusNextPassiveNode(false);
+            if (treeState.mode === "atlas" && atlasView) {
+              atlasView.resize();
+              atlasView.draw();
             } else {
-              drawTree();
+              resizeTreeCanvas();
+              if (omen.liveTreeData && !treeState.initializedCamera) {
+                focusNextPassiveNode(false);
+              } else {
+                drawTree();
+              }
             }
           }
         }).observe(treeWrap);

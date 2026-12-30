@@ -442,7 +442,7 @@ if ($auditRc -eq 0) {
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $prevEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
-$feOut = & node --test (Join-Path $repoRoot 'tools\test_frontend.mjs') (Join-Path $repoRoot 'tools\test_temple_solver.mjs') (Join-Path $repoRoot 'tools\test_lens.mjs') 2>&1
+$feOut = & node --test (Join-Path $repoRoot 'tools\test_frontend.mjs') (Join-Path $repoRoot 'tools\test_temple_solver.mjs') (Join-Path $repoRoot 'tools\test_lens.mjs') (Join-Path $repoRoot 'tools\test_atlas_trees.mjs') 2>&1
 $feRc = $LASTEXITCODE
 $ErrorActionPreference = $prevEap
 if ($feRc -eq 0) {

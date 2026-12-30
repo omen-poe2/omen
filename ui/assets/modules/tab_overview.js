@@ -587,23 +587,23 @@
           <div class="ov-patch-list">
             <div class="ov-patch-item">
               <div class="ov-patch-hdr">
-                <span class="pill pill-amber pill-xs num">v8.8.3</span>
-                <b>Vaal Temple Main Tab (45° Diamond) &amp; Clean Overview Hub</b>
+                <span class="pill pill-amber pill-xs num">v8.9.0</span>
+                <b>Endgame Atlas Passive Trees &amp; Atlas Masters (1.0.1) + 17 Bundled Guides</b>
               </div>
               <ul class="ov-patch-bullets">
-                <li>Promoted <b>Vaal Temple</b> to Tab 6 (hotkey <kbd class="kbd-key">6</kbd>) with PoE 2's exact <b>45° Diamond orientation</b> (Atziri NE, Entrance SW), upright step badges, and collapsible settings.</li>
-                <li>Added <b>1-paste post-close auto-sync</b>: after leaving &amp; closing the Temple in-game, paste your new Console screenshot (<b>Ctrl+V</b>) from any in-run step to auto-sync deleted rooms and solve the next turn immediately.</li>
-                <li>Rebuilt Overview into this crisp User Guide, Patch Notes, conditional alerts &amp; live Waystone / Act utility hub (zero duplicate KPI walls).</li>
+                <li>Added interactive <b>Atlas Tree</b> view inside Tab 2 (<b>Passive Tree | Ascendancy | Atlas Tree</b>) with all <b>7 real Patch 1.0.1 Atlas graphs</b> (Core Atlas 80, Breach, Ritual, Delirium, Abyss, Vaal Temple, Expedition), 47 multi-choice Early/Endgame picks, and BFS-verified step-by-step allocation orders.</li>
+                <li>Added the 3-column <b>Atlas Masters Board</b> (<b>Hilda's Hunting</b>, <b>Doryani's Science</b>, <b>Jado's Spycraft</b> — 36 T1–T4 passives with 1-click recommended 4-pt setups), persisted across all builds.</li>
+                <li>Bundled &amp; live-validated all <b>17 PoE 2 1.0.1 guides</b> (including all 10 Meta-Breaker packs) with exact passive trees, ascendancies, and campaign quest choices.</li>
               </ul>
             </div>
 
             <div class="ov-patch-item">
               <div class="ov-patch-hdr">
-                <span class="pill pill-xs num">v8.8.2</span>
-                <b>Xipocado's Console EV Verdicts &amp; Reward Preview</b>
+                <span class="pill pill-xs num">v8.8.3</span>
+                <b>Vaal Temple Main Tab (45° Diamond) &amp; Clean Overview Hub</b>
               </div>
               <ul class="ov-patch-bullets">
-                <li>Per-card Place / Optional / Skip verdicts with live Ex/Div economy value, 9x9 reward board preview, and cold-paste recovery.</li>
+                <li>Promoted <b>Vaal Temple</b> to Tab 6 (hotkey <kbd class="kbd-key">6</kbd>) with PoE 2's exact <b>45° Diamond orientation</b> (Atziri NE, Entrance SW), upright step badges, and <b>1-paste post-close auto-sync</b>.</li>
               </ul>
             </div>
 

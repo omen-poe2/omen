@@ -452,6 +452,62 @@ async function main() {
     await auditAndSnap("02_tree", "Passive Tree", DESKTOP[0], DESKTOP[1], "screen-passive-tree.jpg");
     await auditAndSnap("02_tree", "Passive Tree", SNAP[0], SNAP[1]);
 
+    // 2b. Endgame Atlas Trees (Tab 2 -> Atlas Tree: Core Atlas -> Take Next -> Atlas Masters)
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.getElementById("viewAtlasBtn")?.click()`);
+    await sleep(450);
+    await cdp.eval(`document.querySelector('#atlasInspectorPane [data-atlas-sub="core"]')?.click()`);
+    await sleep(300);
+    await cdp.eval(`document.getElementById("atlasTakeNextBtn")?.click()`);
+    await sleep(250);
+    const atlasCoreStats = await cdp.eval(`(() => {
+      const c = document.getElementById("atlasCanvas");
+      const r = c ? c.getBoundingClientRect() : null;
+      const pills = document.querySelectorAll("#atlasInspectorPane .atlas-tree-pill").length;
+      const phases = document.querySelectorAll("#atlasInspectorPane .atlas-phase-card").length;
+      const allocTxt = document.querySelector("#atlasInspectorPane .atlas-prog-top .pill")?.textContent?.trim() || "";
+      return {
+        canvasVisible: Boolean(c && r && r.width > 200 && r.height > 200),
+        canvasBottomPx: r ? Math.round(r.bottom) : 9999,
+        viewportH: window.innerHeight,
+        pills,
+        phases,
+        allocTxt
+      };
+    })()`);
+    if (
+      !atlasCoreStats ||
+      !atlasCoreStats.canvasVisible ||
+      atlasCoreStats.pills !== 8 ||
+      atlasCoreStats.phases < 5 ||
+      atlasCoreStats.canvasBottomPx > atlasCoreStats.viewportH + 4
+    ) {
+      failures.push(`Atlas Tree State 1 (Core Atlas) check failed: ${JSON.stringify(atlasCoreStats)}`);
+    }
+    await auditAndSnap("02b_atlas_core", "Atlas Tree (Core Atlas)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("02b_atlas_core", "Atlas Tree (Core Atlas)", SNAP[0], SNAP[1]);
+
+    // 2c. Atlas Masters 3-column Board
+    await cdp.setViewport(DESKTOP[0], DESKTOP[1]);
+    await cdp.eval(`document.querySelector('#atlasInspectorPane [data-atlas-sub="masters"]')?.click()`);
+    await sleep(350);
+    const atlasMastersStats = await cdp.eval(`(() => ({
+      cols: document.querySelectorAll("#atlasMastersBoard .atlas-master-col").length,
+      nodes: document.querySelectorAll("#atlasMastersBoard .atlas-master-node").length
+    }))()`);
+    if (!atlasMastersStats || atlasMastersStats.cols !== 3 || atlasMastersStats.nodes !== 36) {
+      failures.push(`Atlas Tree State 2 (Atlas Masters) check failed: ${JSON.stringify(atlasMastersStats)}`);
+    }
+    await auditAndSnap("02c_atlas_masters", "Atlas Tree (Atlas Masters)", DESKTOP[0], DESKTOP[1]);
+    await auditAndSnap("02c_atlas_masters", "Atlas Tree (Atlas Masters)", SNAP[0], SNAP[1]);
+
+    // Cleanly reset temporary QA click and return to Passive Tree
+    await cdp.eval(`(() => {
+      try { localStorage.removeItem("omen_atlas_trees_v1"); } catch (_) {}
+      document.getElementById("viewMainBtn")?.click();
+    })()`);
+    await sleep(200);
+
     // 3. Skills & Gems
     await cdp.eval(`document.querySelector('.tab-btn[data-tab="skills"]')?.click()`);
     await sleep(1200);
