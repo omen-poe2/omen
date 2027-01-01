@@ -525,11 +525,11 @@ mod tests {
         let all = list_starter_builds(None, None, None, false);
         assert_eq!(all["ok"], true);
         assert_eq!(all["gameVersion"], "1.0");
-        assert_eq!(all["totalCount"], 17);
-        assert_eq!(all["count"], 17);
+        assert_eq!(all["totalCount"], 30);
+        assert_eq!(all["count"], 30);
 
         let builds = all["builds"].as_array().expect("builds array");
-        assert_eq!(builds.len(), 17);
+        assert_eq!(builds.len(), 30);
 
         let required_classes = [
             "Ranger",
@@ -625,8 +625,8 @@ mod tests {
 
         // Verify class / archetype / search filtering and includePayload=true
         let witch_only = list_starter_builds(Some("Witch"), None, None, false);
-        assert_eq!(witch_only["count"], 3);
-        assert_eq!(witch_only["totalCount"], 17);
+        assert_eq!(witch_only["count"], 4);
+        assert_eq!(witch_only["totalCount"], 30);
 
         let query_duelist = list_starter_builds(None, None, Some("eviscerate"), true);
         assert_eq!(query_duelist["count"], 2);
@@ -647,21 +647,30 @@ mod tests {
     #[test]
     fn starter_catalog_guide_links_resolve_to_bundled_packs_and_lich_excludes_event_horizon() {
         let loaded = Lazy::force(&STARTER_CATALOG);
-        let mut linked_count = 0usize;
+        let mut linked_ids = HashSet::new();
         for entry in &loaded.catalog.builds {
             if let Some(ref gid) = entry.guide_pack_id {
-                linked_count += 1;
                 assert!(
                     crate::guide_pack::GuideRegistry::is_bundled_id(gid),
                     "Starter build '{}' references guidePackId '{}' which is NOT a bundled guide ID",
                     entry.id,
                     gid
                 );
+                linked_ids.insert(gid.as_str());
             }
         }
-        assert!(
-            linked_count >= 7,
-            "Expected all 7 bundled guide packs to be linked from starter catalog, found {linked_count}"
+        // Permanent invariant: EVERY bundled guide in BUNDLED_GUIDE_ENTRIES must be discoverable in the Build Browser!
+        for (bundled_id, _) in crate::guide_pack::BUNDLED_GUIDE_ENTRIES {
+            assert!(
+                linked_ids.contains(*bundled_id),
+                "Bundled guide '{}' is missing from starter_builds_1_0.json (Build Browser)!",
+                bundled_id
+            );
+        }
+        assert_eq!(
+            linked_ids.len(),
+            crate::guide_pack::BUNDLED_GUIDE_ENTRIES.len(),
+            "Expected 100% of bundled guides to be linked from starter catalog"
         );
 
         // CRITICAL FIX verification: witch_lich_chaos_dot MUST NOT contain node 52191 (Event Horizon)!
@@ -703,6 +712,18 @@ mod tests {
             ),
             ("duelist_maa_eviscerate", "duelist_maa_eviscerate_1_0"),
             ("mercenary_gemling_arc_v3", "arc_overdrive_v3_gemling"),
+            (
+                "duelist_knight_summon_squire",
+                "kyle_knight_summon_squire_1_0_1",
+            ),
+            (
+                "huntress_ritualist_gloomform_procession",
+                "kyle_ritualist_gloomform_procession_1_0_1",
+            ),
+            (
+                "shadow_infiltrator_whirling_necrotic",
+                "oops_infiltrator_whirling_necrotic_1_0_1",
+            ),
         ] {
             let entry = get_starter_build(sid).unwrap_or_else(|| panic!("Missing starter {sid}"));
             assert_eq!(entry.guide_pack_id.as_deref(), Some(expected_gid));

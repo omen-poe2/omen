@@ -315,7 +315,7 @@
             <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
               <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
             </span>
-            <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-brass" title="Browse 17 curated PoE 2 1.0.1 starter builds &amp; 20 bundled guides">Browse Starters</button>
+            <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-brass" title="Browse 30 curated PoE 2 1.0.1 builds (all 20 bundled guides linked)">Browse Starters</button>
             <button id="ovImportBuildBtn" type="button" class="btn btn-sm btn-ghost" title="Import PoB2 code, URL, GGG JSON, or set a Target Build">Import / Sync</button>
             <button id="ovQuickSetupBtn" type="button" class="btn btn-sm btn-ghost" title="Re-open the 30-second Quick Setup Wizard">Quick Setup</button>
             <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code">Export PoB2</button>
@@ -587,7 +587,18 @@
           <div class="ov-patch-list">
             <div class="ov-patch-item">
               <div class="ov-patch-hdr">
-                <span class="pill pill-amber pill-xs num">v8.9.2</span>
+                <span class="pill pill-amber pill-xs num">v8.9.3</span>
+                <b>All 30 Builds &amp; 20/20 Bundled Guides Live in Build Browser</b>
+              </div>
+              <ul class="ov-patch-bullets">
+                <li>Added all <b>13 previously Guide-Picker-only builds</b> directly into the <b>Build Browser</b> (now <b>30 PoB2-verified builds across all 10 classes</b>, <b>20/20 bundled guides linked</b> with 1-click <b>Set as Target Build</b> &amp; <b>Load as My Character</b>): includes <b>Immortal Headhunter Squire &amp; Chariot Knight</b> (Duelist), <b>Gloomswarm Sprint Autobomber Ritualist</b> (Huntress), <b>Oops Whirling Necrotic &amp; Spectral Impale Infiltrator</b> (Shadow), plus all 10 earlier Meta-Breaker packs.</li>
+                <li>Locked in an automated Rust catalog invariant so every bundled guide is guaranteed to appear in the Build Browser on future releases.</li>
+              </ul>
+            </div>
+
+            <div class="ov-patch-item">
+              <div class="ov-patch-hdr">
+                <span class="pill pill-xs num">v8.9.2</span>
                 <b>3 New PoB2 1.0.1 Lv 1-100 Guides (20 Bundled Total) + v2.0 Audits</b>
               </div>
               <ul class="ov-patch-bullets">

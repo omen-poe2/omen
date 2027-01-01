@@ -2982,10 +2982,10 @@ async fn v810_starter_builds_multistage_buy_vs_craft_and_batch_waystone() {
     });
     let router = build_router(rt.clone());
 
-    // 1. GET /api/starter-builds returns all 17 curated builds across all 10 PoE 2 1.0 classes
+    // 1. GET /api/starter-builds returns all 30 curated builds across all 10 PoE 2 1.0.1 classes (all 20 bundled guides linked)
     let list_all = call_json(&router, Method::GET, "/api/starter-builds", None).await;
     assert_eq!(list_all["ok"], true);
-    assert_eq!(list_all["count"].as_u64().unwrap_or(0), 17);
+    assert_eq!(list_all["count"].as_u64().unwrap_or(0), 30);
     let list_duelist = call_json(&router, Method::GET, "/api/starter-builds?class=Duelist", None).await;
     assert_eq!(list_duelist["ok"], true);
     assert!(list_duelist["count"].as_u64().unwrap_or(0) >= 1);
