@@ -315,7 +315,7 @@
             <span class="omen-badge-live" style="padding:3px 8px;font-size:10px;${pobLiveReady ? "" : "border-color:rgba(200,158,79,0.45);background:rgba(200,158,79,0.14);color:#e8c57b;"}">
               <span class="omen-live-dot" style="${pobLiveReady ? "" : "background:#c89e4f;box-shadow:0 0 8px rgba(200,158,79,0.75);"}"></span>${pobLiveReady ? "PoB2 LIVE" : "WARMING"}
             </span>
-            <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-brass" title="Browse 17 curated PoE 2 1.0.1 starter builds &amp; 7 bundled guides">Browse Starters</button>
+            <button id="ovZeroStartersBtn" type="button" class="btn btn-sm btn-brass" title="Browse 17 curated PoE 2 1.0.1 starter builds &amp; 20 bundled guides">Browse Starters</button>
             <button id="ovImportBuildBtn" type="button" class="btn btn-sm btn-ghost" title="Import PoB2 code, URL, GGG JSON, or set a Target Build">Import / Sync</button>
             <button id="ovQuickSetupBtn" type="button" class="btn btn-sm btn-ghost" title="Re-open the 30-second Quick Setup Wizard">Quick Setup</button>
             <button id="ovExportPobBtn" type="button" class="btn btn-sm btn-ghost" title="Copy full Path of Building 2 Share Code">Export PoB2</button>
@@ -587,8 +587,19 @@
           <div class="ov-patch-list">
             <div class="ov-patch-item">
               <div class="ov-patch-hdr">
-                <span class="pill pill-amber pill-xs num">v8.9.0</span>
-                <b>Endgame Atlas Passive Trees &amp; Atlas Masters (1.0.1) + 17 Bundled Guides</b>
+                <span class="pill pill-amber pill-xs num">v8.9.2</span>
+                <b>3 New PoB2 1.0.1 Lv 1-100 Guides (20 Bundled Total) + v2.0 Audits</b>
+              </div>
+              <ul class="ov-patch-bullets">
+                <li>Bundled complete <b>Lv 1-100 Act-by-Act Leveling + Endgame</b> guides: <b>Gloomswarm Sprint Autobomber Ritualist</b> (Rake/Stomping Ground Lv 1-59 -> 13.34M Real DPS, +209.4% Sprint MS, 4x 0-charge Elevore Charms), <b>Immortal Headhunter Squire &amp; Chariot Knight</b> (Lv 1-21 Blitz -> Lv 22 Pillar Squire -> 1,134 STR, 8,113 Pool, 82.36% Lucky Block, 143k EHP + 3 cheap Squire bug swaps), and <b>Oops Whirling Necrotic &amp; Spectral Impale Infiltrator</b> (Lv 1 Twink kit -> 98.4 uncapped Necrotic Poisons, 65.8k EHP, +57% MS).</li>
+                <li>Updated bundled Windripper Amazon, Riptide Invoker, Mountain King Shaman &amp; Thunder Leap Chayula guides to v2.0-v2.2 audited builds (zero unobtainable Tier-0 gems).</li>
+              </ul>
+            </div>
+
+            <div class="ov-patch-item">
+              <div class="ov-patch-hdr">
+                <span class="pill pill-xs num">v8.9.0</span>
+                <b>Endgame Atlas Passive Trees &amp; Atlas Masters (1.0.1)</b>
               </div>
               <ul class="ov-patch-bullets">
                 <li>Added interactive <b>Atlas Tree</b> view inside Tab 2 (<b>Passive Tree | Ascendancy | Atlas Tree</b>) with all <b>7 real Patch 1.0.1 Atlas graphs</b> (Core Atlas 80, Breach, Ritual, Delirium, Abyss, Vaal Temple, Expedition), 47 multi-choice Early/Endgame picks, and BFS-verified step-by-step allocation orders.</li>

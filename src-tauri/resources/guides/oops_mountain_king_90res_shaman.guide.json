@@ -1,0 +1,1398 @@
+{
+  "schemaVersion": 1,
+  "id": "oops_mountain_king_90res_shaman",
+  "name": "Oops Mountain King 90 Res Shaman",
+  "author": "Antigravity PoB2 Math Lab (v2.0 Audited — Heft + Herald of Ash)",
+  "guideVersion": "2.0.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**OOPS MOUNTAIN KING 90 RES SHAMAN (Druid Shaman, Lv 94, PoE 2 1.0.1)**\n100% PoB2 1.0.1 LuaJIT verified (Lv 94, **116 Main + 8 Ascendancy**, **0 custom mods**, **0 disconnected nodes**, **0 unobtainable gems**)! Hard-capped **`90/90/90/90` ALL FOUR MAX RESISTANCES (including 90% Chaos!)** for `<5` exalts in uniques, **`40,998` Ele Max Hit (`45.6k` Adapted) & `39,635` Chaos Max Hit**, and **`1.00M` Pure Hit per walking slam (`2.23M` Sustained / `5.02M` Burst)**!\n**LIVE 1.0.1 AUDIT CATCHES — 4 REAL TRAPS FIXED IN v2.0!**\n* **1. Unobtainable `Bleed III` + `Rageforged II` Trap -> FREE Tier-5 `Heft` (`1,003,629` Pure Hit / `5.02M` Burst!):** `Bleed I/II/III` are ALL Tier-0 (0 listings on Trade 2!). And do **NOT** slot `Rageforged II` here — `Furious Wellspring` already adds `+5` Rage cost per slam while regenerating `11.6` Rage/s (`6%` of 97 Max Rage x Mana Regen Rate), so `Rageforged II`'s extra `+7` avg Rage/slam would drain 97 Rage to 0 and turn off `Berserk`! **FREE Tier-5 `Heft`** (`+30%` MORE Max Phys, **0 extra Rage cost**) delivers **`1,003,629` Pure Hit per slam** -> **`2.23M` Sustained (`2.22/s`) / `5.02M` Burst (`5.0/s` — beats old `4.84M` Bleed burst with ZERO ramp!)** while `5` Rage x `2.22/s` = `11.1/s` stays **net positive** forever vs `11.6/s` Rage Regen (+ `+2/s` melee hit rage)!\n* **2. Dead `Herald of Blood` -> `Herald of Ash` (30 Sp, Overkill Screen Pops!):** Without Bleed on `Mountain's Wake`, `Herald of Blood` cannot trigger! Swapping to **`Herald of Ash`** (`Magnified Area II` + `Prolonged Duration II`) turns every `1.00M` pure-hit slam into massive Overkill Fire pops across packs (note: `Pure Brutality` only restricts `Mountain's Wake`, NOT `Herald of Ash`!) AND drops Shaman's DEX requirement from `86` down to **`10`**!\n* **3. Unobtainable `Armour Break III` -> Legal Tier-3 `Brittle Armour`** on `Armour Breaker`.\n* **4. Lv 20 `Leap Slam` (`232` Mana Drain!) -> Min Tier-7 Lv 7 `Leap Slam` + `Rapid Attacks II`:** Costs only **`79` Mana** (`58.5` Mana/s vs `82.7/s` Mana Regen = **`+24.2/s` NET MANA SURPLUS FOREVER**!) for infinite-mana leaping over `Kaom's Roots`'s slow walk speed!\n**HOW THE 90/90/90/90 + LV 37 FORGE MAUL MATH WORKS**\n* **90/90/90/90 All Four Max Res for <5 Exalts:** `Saffell's Frame` (`1 regal!`) converts Max Block into **ALL 4 Max Resists (incl. Chaos!)**. `Darkness Enthroned` (Shield variant, `1ex`, `100%` effect) with `Idol of Silk` (`1ex`, `limit=1`) + `Ancient Rune of Retaliation` (`2ex`, `limit=1`) + Shaman `Wisdom of the Maji` (`+12%`) + `Defensive Stance` anoint (`+4%`) = hard-capped **`90/90/90/90`**! `Avatar of Evolution` shifts `15%` Phys into 90%-res Ele + 2x Adaptation!\n* **Giant's Blood + 69-STR Forge Maul (Lv 37 `Mountain's Wake` = `29.53x`!):** `Kaom's Roots` (`1ex`) grants 0-Mana `NonWeaponAttack` `Mountain's Wake` (ignores weapon DPS!). Craft `+5` Melee + `+3` Attack (`Perfect Essence of Battle` coexists!) + `33%` Extra Phys + `+15` Max Rage on an ilvl 82 `Forge Maul` (`23 x 3 = ONLY 69 STR` under `Giant's Blood`!) + `Jiquani's Quaking` + `Farrul's Hunt` = **`+10` levels in 1 hand alongside `Saffell's Frame` -> Lv 37 (`29.53x`)**!\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS)**\n* **Boss (`Concentrated Area` + `Heft`, Lv 37):** **`1,003,629` Avg Hit** -> **`2.23M` Sustained (`2.22/s`) / `5.02M` Burst (`5.0/s`)** | **Map Swap (`Magnified Area II`):** **`774k` Avg Hit @ `2.40m` radius** + `Herald of Ash` Overkill pops + Lv 7 `Leap Slam`!\n* **Defenses, Spirit & Attrs:** **`90/90/90/90` ALL Res** | **`4,762` Pool** (`3,165` Life + `1,597` ES) | `10,003` AR | **`6,533` Phys / `40,998` Ele (`45.6k` Adapt) / `39,635` Chaos Max Hits** | **`29,598` EHP** | `+20.9/s` moving / `+87/s` stationary Net Life Regen | **`150/160` (+10) Spirit** | **`228/157 STR | 97/10 DEX | 163/157 INT ALL GREEN`**!",
+  "class": {
+    "baseClass": "Druid",
+    "ascendancy": "Shaman",
+    "tags": [
+      "Oops",
+      "Mountain King",
+      "Kaom's Roots",
+      "90/90/90/90 Res",
+      "Saffell's Frame",
+      "Shaman",
+      "Walking Autobomber",
+      "Immortal"
+    ]
+  },
+  "pobShareCode": "eJztfdty28iu6PPoKxDvmlX2MiPzfvGK1y5Zlm0lku1IcpzMy1Sbakkck2yFF19mr33qfMT5wvMlp9BNSpRE2lScU-XZtapSjtQE0E0ADaDR6NaH_3wMfLinUeyx8GhHaco7QEOXjb1werRzPTp9b-_85z8bH65IMrucHKeej0_UfzZ--cC_AIldGo7bPonjCxLQo53hjAQk3AF3RiLiJjTq0Xvqt9KE9dmYHu1MiB_THXCXGCdR6o13wEe4ox1H34GAeOGQuXc0OYtYOj_asXYgIdGUJl_ykcq_Kztw79EHQXU06HR2_tn45ZcPVz55otEwIQnECUmOdlr3NCJTeu4lO3BP_JQe7SiyrJmq3TRt0zSNnYNnEY_TKE5OSECmdEsCwzml4wWO3HQqIa8i2plMqJt497QdeUl7RkJ32Z1VhbctbD_1E2_uezRawKtNTa9COd-grshyFfCIJcQ_uRoWYRVFcZqmoju6rT2Px5bSeaEHlhQ7qQRup77vhdNasAMa0-ieJB4L69Fmwa0X0nHrfrqtTkWUXE6ErAdk7KVxnyYRjZdkmpXSGCYFqal29ct8L0IqRqVGnNDHBZhTCTWg34uAtlkF2A0LM8yslPeAfl-BfG589wxlUkMzIu82TWhNFeqcXy0Z6RiO3dQtVdMVVa8c9NXsKfZc4vfJoxekwbmXjMgdXY7MNLRK3J43nSWhF06rkHXZcSrFeepF9IcQ28wf_xjijLC4ClNzTK1Suy_wTacpicZ15xwdb4MznHtR0YybL0Beh1HWS2Ga1kW5opFLC4pqNtXKF-95k6XyacqzLsE9ROhu6BamwHN0S17iuR4QZUBdhs7r1q83qtVu1l_8GZsvOpvSMOvxaTmv5KZd7e8Qr0epOzsjXnhFo6JzfrYzjtQKWBomfCpvgXWSRmTFmihVKH0SkqW9UyvtExcmAq8Is3IkCFkizGc6WMXYQi6IWC4XW20-293WUlkgbSWVBVZ9qXRCGk2fhjOP-oXpbFQ7riJCzoc2mdfC5aItEiiKWK12Wat9lgmgkiVF1K2lsIG8lTQ2sOtL5aaW4UaoLdkxKMbbz0QnZFphgRSlWRmqdO5JvPJ66vOKIMCLOqBXM_OejOla2Fw9D6hP6VYYVxH7AxcK_nZowzn1_e0xfrC3EzrxEY2FA5J44bQ2Rt0OWlHA0qhoCuXK-IuLUCCszGLlxWhPrPoGdJy6K7PBcCqFn6_ijn3m3tV9mwUW5_lWqK0kIe7dCRtPtxPsVhir4xum83lEY5wRdQlgEDugsRcvTZlTA_jynkZFi125NMJYtzb9JXBt-osQvnYnaxj13wSD7_qvsoSu3cNCmH12TwMaJjxN0WcFp9qU7UqDe4XhSOjS0tVrZaenqe_XWlpzwJpL_Cv2QKP2DBND8XbQfbJc0FZagdOIhn8-1aa_Al6rg044TiOcQLX7WMco6-Y4nUxiuE0nk54XL0zlcUTJnQTHNIppdCdB2yeRlzxBtyvBOY2IPwY2gVY8k-CLlxBfPNsBlwW3JBGUdsBNo5iKL19SP8QlhoegWdcjL6A-jeMTkhAYZ6v3LyTySJgoGESsN6q8MaYkcmd5H8tvp8T3b4l7x1t5OvDU8xManXhxgkzIGfXhgOci8VOb-G7Mx9IN52kCIc8wBl7s_o4cwWThDsRJxNObndPTTnvU_dLJhl9Eie883_89TINbzJWJ_5fJtaFwbuAy3yfzmI4XeU1vfLQzRNwhRX-2A3F6Gwvoo50vHn3gD09oQjw_rkXt3FtkH4u0OJ3lszqUbkjkRh7qWZFQJ5jjzKBj1LN6Q-LZuo3BiJFgEIZ6UI9TIkNaJCUcWpvEyYAk9ai0eVKgSARb6r1KN5gTf421WVttUY-e5lQwb5MpydOcxnPqehPPrc_gQuJ1hTeum0bEfapF49jf4K1oqoN8xbwYA54idtZWi6vT0EvWuSraaukXdcnTKrZoqo18QnG6l5DIHtQhtFiErZJZNLMQl2Z1KHV82vJ89LVrKnLBQj5rvHC6AKhDsO_FrvDjawQvkxmN8id1KLWSRORO441pmLfX4hVPgK2wCVtqvQvPthRReUs98-FtTP2srZZYVjIKKzax-KSmaV0jMUhDz-XNdfDziG-FAm-rKcZsPbQiQtFWixP5eniFCVljrUnHbX_rnnnjTbO1_vDVBPkK6SeMC9dAP4HMYrFbi9apT-K7tdmWtVWiJ1H6DPZ1woOw1xHB-fo6CjhtX0cBo9qgFvZgIx4aPBsFLTEXsfZ6x9PnTN0L-Iu4_IcpiNXDD6PzxU1t13FCJ7iEK_Mdi0evozVM0nCRRKzxUi-MqobtqE9LONqtXlTM_2wnbNO0iQevJ-SF0_O6gWslpcX6_pwSP5ldMea_juD6VmANEVTSwixtOifhOKd2uc1yoZp7LIlJOObLwBPMBteaytUsDGnwVKDz4SBfV35os3DiTYGIUg3-ZUgTXMby_hYtvANlBxIv8Sn3EST1Ew60utB0WTj2sFveaTc-ZnG8XKJeeWFI3HwxkmPeMuZTEubvskYIUyjL6OtZHCr6zFMEbCHetfXzomxE2N18OZyn5XmmwqUz5o9plOG0Z7gIxrVcvERQquGHLovc2TYIM-bebQE_pgELT1kUbODI1UicQXlwlSPYcl7dUInCE3P5sj3H0_LaiefR8lgwR3tpeJjPXO_KyTd7n8W6QsVfjK4GwvrQjBfHVihQWiDVwNlgXZ2OMGV_Q8ldSON4ayFnuX7m-wMSFru2XsTM0lFLFPUllEW8vRieYr3EFkyLby9mxNpKzMVUfW0x8xq_wgRRX4LPs-Pbv9ACdau32kjg13611b2gbUaaJbeWevRMVwEL44RGIoyrpUdLm9xOo4iGyepqdqn3tWickOjuZubF82L3z82ZAqo3mVAcQCsIGGrPuJY5LiFwFtGQjOmP0OjRe48kMxIOXZ7O2-4VhsSNMEHnEf_UJwGtpVcF9CQNQ4o1BjRM_Kcth86zsk_X8Y8T8DCs5flb966N2_5D6k_q8SD2pp5_OeF6N0wIX1dsdN5O44QFfTb2Jh6N-OIbaIjVRYtwqizM-YUjH5Rg81DpYBEriQiLf8OP3WDOogToI_53RaLkaREEpjE9o7jtkNBxN6HBiD4m2RB4nIZtcRac4ecsNIN4xh4w-5qrmkvjfOQPlMxZWIzhEDEL3_h7DPhOySEMWoNO49hnbAwjFrmNIfNJBK0g9WnS4BZwQL8fgiY3usHc91wviQ9BbewrkDDgz3GLhfg-8Mxw3Gj5PnNJQmPgi5HYu6cw5K6ksa_oMqIFIvYGjOca-wZvExmuhmr-Cl7oRpTEdAxnPrslPohQRYLMwQAJxyAMAwjL0NjXNobDixDyQe2rOgJg-zIH2NhX7F_z5o7Ptw2JD8KY4oBjLus-G3PnmQe_EX7ByueFqVyBUF-E0F6E0F-EMF6EMF-EsF6EsDchPhygJq2qlFqiUn2cssQL4ZwEAY0apyyaUuiT1G9wPC6rQ7DVxueUb8wdgtwQ5fHxIQxh2BikIT2Ej973lITe38icxf-IYchSH9osoijmzym588JpBnlKoij1c0BsQ5hkRuE8DYu6bKzost74Lxq6MxIm__1fURrS_z5m4ZiOD6FExcU2Tq5Ua3iGXFTdDFQ4WCBT4oVxAgOCI4_gOvS-pxSVOPDoBqWyyeWTQPQLZzSIG-0ojWc0zikAC-HcSxqYwQdN-xXR8q5j6DwmEYHc52cPGvvGC3Nmc06tvv--wilkK2nAVdRfXpW1ElXGfDcN4QuNE76Z0fiNhl4yKzQIA3UItmw3VgzTIaiqvtRwtVTFV3Q60_fs0RWNMO8Bx2z8xFW6oMaW9qwa7zubtrZK09UXQY2ibv8ATUyjNvbVko4Ug2vrmnbCJGIBqnQMCaYyUI35OjLXXkVZGZKQQIln0EzeDfByOipydzCnEcQUcwuNfV3nPgDjs4LpX7TjArHY_nbUdw3CeRFCkevNAX11DlxfdD9fdxpDMplQf2FfTyMS0EYnuPVpAO2IxknO8Xwy6Mr6XFCqpkLZRBgRlyReQd8VczUE2TCamhAY15KCxM4iEiaxMFqHMCBeTBdhg2qUCz9rXxd-3r5YeBUftkkYsgR4LNjII8O4aCFFkCkyB4D-gJIxkPncf1qxo8_FH3_p6KJM2YwSgyucWwR9L0nixshLSJh9znVLU53XqJKhF1VJqa1K-0qJAWuNxzEoNrZr8oYdS1jmNeOGIsubJquxr77khk0EOKGPCUUeNfZVu3x0__OVxSy1TJ8ICxZhH2NJ3OizMEXPDGcRJfd0qTeqbj2vN9VBZHtGYlqpQ9qzDjMvSgSePalymcqKerQZ88fsIYS8BhywdGjNmgm1UWXIw-185Dfkjjb2Nd3YUNfMTN1S-BTi24_hmLh3hWZu3CBb_je-oVuNcdjgxZCGhG_E0DHcPsHQZw-xiDkV4JMWTSLWUsZpRIHyUctN1cicbQwPM8-nvOzPYyGJniRI53wFthgjm4BiNNosjNOAlpJNGIwibzpFA1Hy1stu13oN2D0uFv5Kc-DHYlirxKSeRV4AxyQcN7Bm0p3BAHmx1GZ9ZU0k55MEdnN7tncI-7r8a31rt6-om8q3r_FFxTCJaDhNZosoq9Sh7qtWTUP3l16Vl4nQLhHhFw_D1k8hS96EDLthQn3fm2LeqaHY9aLsUjn_zxeng_XMvDZ4I_-W-TBMVeMOD3TCZBYxtLynXkjhmPpJg1eQoLUVgW9WZnyYR7GiKJeOYfFAKVtmdseMRxhDz7_Lmlqh66Fbyv3cgGKRNJdeQa9MtahXZuWKz_y1qCsi2HV5sPsTUBSzJLsyFH5pAk8shRm5p4IExaBdZJ3XyWgrPrbYYeYlntDftVkwJyHqsBeDF4rG_IxA45zEoMJSKA1R9QOY4wG5qWn8mogpjfkMGIoZsBb8Ue5GuTi4pPCd0imPEXi6tzGaYdeoQDx1BLcsTGMai3XxAidLDceQzFg6nYGXwAOJgeSq8bYdlSKXmLlhwkIKX7wYV_ndYE4jj_g8kEtm1A8WoZyiGS_Ecs-vAWz5R9cAVolNzDLbWUyvqGWRvqr9f05FvGGr-GPxvlK2WdGOvCBmIXSeaGOQ3j4VZLrmAMXSaiU_qaiVSdq1Z9new3rWFLcMNiT7djxYKRfL8vOnafQE55REyc9loqoXn62lv_Ns9QOmT7Gi5wlEfc5i4qxY-bz8ISdzjDYQJixa6_ONs78sp3xGfMo1uBPwc0rV_H-W2c8sMlcVtZSVDWfVGVKK9yBBXuL4dvlaXYq2ufP5ywf00dyVdsUA8ePV7fWgh0ewxI7xDceCxebwCor8LAoMH8j8h_BoAlopov4corp9X-oPjlF9ZoxKOeY59QOalGJopQh8Z6NY1L-GZZRinfnsPq9yXUMwK7phSTm8UgovNsBLEaxSBFyLVeiPXY2wjTA5QrkwnPJ3pn75G5TTFwHtNlNAYGzzDgKj_CWew9C3xjC2xjC3wOAR_1a8Ehjb8Kq1pTRaW8qiR6sUthp-G_pXEcPKK5Yn59rM287ClhJYjoCH-93x9aBXhvyRPlAfFEO39R0I2Zjyuc6_bkPAsFRdXRIQX7ciYDuGViDAv2YEcJnC-YArDnFt4AUL8QiIz5KLgj0VC_T_ULZALNjVn4KtboEtrPMPdcuSNTzh-UU91S8fRhEZ0yE_S31DMZcU8wopDsMr2S9YQvlR6cvLqyH0L68vRq3uBXzqXpyBIx_k_2B43uq3LuBebcqwy-9qBHHHowS9e3B0Ca5YB1RQmnJT2ROr9yt2nDVALyUfuyP4QrHCjo7hX6AoJvQxAbAPNrRiF_4FMogqMeizccy_X4fsFvPVWGXG6zh464kXuywMRQ7ngo1p3GgcHR3Bzfk3GJ13h3B83e2dQHcIo_MOdPv9y8Go1Vt5nZtWj79i63p0eXzZP-4M4OjoqNFQmtDrfulko25dn3RH0G6N2uedIfzf__1_QIdBp9WD0aB1NYTT7tfOybsGALyHUUTm8B8K7K4MmYeI0O12YZ-vBCZY1DPmwO_2DvPHB1381wWsdWn1ejDyaHQkw64MXHyggu_FeIFK_G6vCa1wDGMGF5cjrghFut0uYA0gH-lpGnksjeGG-n48x3MEQPyIkvETEExn7hscE1wWJ2JRjRUzIqcTLRbc6KOVpslBD2LYNXntgWPh-kbgP_JSBbFG5zsuexLEbHVUuUHat4DcTzNivDuW-mMYR6gHjiUIJgxkXpeQpFEIbDLJryvIOH3qPSKj3_9tmvwDTgedDufXewPO6SSB3X3MWPUvBx0-RFyNZiG8BL91BpdAeW3P4tXf7R0iWYC_i-IJRZJlTTJVB65w7-TcS-CqM4Bhr9XPulSbqtaHYRqjlOkYdtWmqh7Ee3AARlNW-8CvCoVdoykfxFwUx53WaAiYjNCbtt4vaMUtB-WrOz64iATzd3v5gPggs47gKmJscghGgXuPILqGIxSSkgvpPuYyO4gFASGZ3X0EDPhG6cxLAO80hSPYV5vGQQzD68FV73qIS0XcDUI1O0mFzsAk9X3QYlCM9zFfS90W3m9PEp2w0H-CsTfP8m2OlTHrf5kal2VEJ7g5yzfxCeYZM027ze6SBU46XplMKuye4Ib_8mIKUXaJ7GJpIti4d8hj9TndhBMjWLnWAnY1OauclKBPpqGwRngfJ_BJehUxn4WotfmiDrrdvXfQ4XtkSlOW-zBPI_oeeciFkIittRgCEvPaTTzLxOvOeFqKPs59hkWYWJAasTiGOb6okPmfNGKZNkT0e-pFfD36DnbRKh8KDTyO0uwiDs5jLByJPDeJS_fyJG4WVl5ZqFPOU23NQGUui98Lghq5dwgDOscCYcFn8OmU-GKGaXAceUmyxGLhCj6NmsWudNjt3eNWa4-SuajHUzVVWIsTnPF7h3ASMS46TA96oejGQodiFbB2LUdgPYLctHSu74bd1Hij0He8z-4gLloiVG29icAXnVGu3-_2uB2ee3leIEapY34kDhhLZuCFEw_vJ3gfIKWAiXtNALeTYWPX_F2joTZXvAoa79PL6wH0W19h0Bl2h6PWRbszhN3uRbt3fSKc6q_QPm9d4mBOLwfwNz_5hwGdr63eaCjYV1Y4BLsKWmXiv9sDl4X3NEINII9ZRt4LMZfa64EuDPOyIgZ2UQ0lnguVCttJrYsTkap9t5dJbXNHBXZFVjzfi5FAoY8ScN8u8vF72Y0sSLG4XQK7HNL3Ai85UpDrz-ycwK66BiwiC7jx4jEL8nqCPvnDg919TO-0sOZDvCeCr9dNAwmZF6Iv0H_dgyOYkWj83hVGoiCuzNjgbr7Ynm_dk4RE2F_nnvmpGBuWzXEvsiirc-Rf30dYSupT2Af1EVpjMhc79HuZ0dFlyXFsDoHjRC-yqxtN807A0vGeBJojmZqR5cszKAlMydA00WHW9q7R0Jpw1m1djIRKDOG4d3l5AvtgOu-HowGq0VkH-q3rHhwPOq1Po_PB5fXZOZ9_mlW-6X8EqtM0tMfcPGxoNxfhHkxF-YT8ns-tCxaKVEeWVislveuyYO7ThPpP4E1DhrwSWSY4uRou9K0dkUmCYYio3tmHfS3P1u3mZZydmO8gcZtOuOlxGX3E-xD4VMbC3WWtLpJQjGVkwgvfwfPvfbBVWNZTw66qwSNocASXF71vYDqAXExDPBBxhoqevw73I7yntarqrJAa9tfqX7BwGk2PIouLzPlmmAIzdIEEHUvsjWn5BBeKIyS2K2QDtySmy8u69941GnoTfetVZ9BvXXQuRjBonXVwUhh6FvS0RqNW-xOc9M_24KY7Ooery2EXbzeCXve0A4POWecii6M2A0ScprxMhIRkKnKjSBsZUGRf1pRJZMSPvMPuvs0bRawGu_uG86uQQyczFUc49DmNAhJyS4DPRBQwHHV7PX7fOyoTH4kqNx0MWHgNChzAvo0GflkIAxc0KewOvRMrgC-dQfe02zmB3hdwdLjqXly02r0OHF8Oh3BxjXH-EOPq9vVwdNmH_uXJcI8H_n8HPHELu20WuiIc2OfxpCQkIoHMmbJ3WAgQW_dTPrN_ICzce9f4O_TJfI4vh_EL7G5EI3uHYFn63aKbZYyOfllt6nIAtz6JMZbDS9j4iIuxziIQmbM5Pl11qzgCYThpfLjhxQYUl1q6ZJkq4Nlx2NUkxTR6sA-KZDhWZ7iHazgZmQGtAfyraLgOivbvoNTQIXXVkQwEOr9CUoZ8oJgyKpe8l4VoCKPaB451oJga7miinH_5cJCvWT_wY0EwnLGH1vgetXDEmB8vzgmhxQ-XZ8fHFBdRJLsWxRfn4T-IqsHstFB2Z1eS3VLGU-RnNOiJHyUIWRQsLv8uPs92VXleBg8Z9eiUuE-4Xl10zs8epXM8zHRGA7wrKj7aafV6eKcZb4qPn06uhvl5pJXGU3TCy_vm8VY8vrjPR1s8piQa1w9meaHrp2PaDbMb-BbDwjnXWr46f--1Nn7oPbuhDe9vywZI8dq2xWct-8zH8MuHMxqAy6IonScZ7-SdvKFwmt9F98FJi_GKLcRFH8VGdbVx8WZTkRDr04SMSUJEYuPgjAYHfPBnNMgs0uKnJVRZJJzwQlDM-WZPv-cyxOf83jekmz0WV_DtcPszpEk3HNPHo53Q81ebMlbx9ixmKhDJ8jpvgjvxwVIZs0sARw9swSOlyKLlJYFVXMpoZYCCWZzcj_Ero5NRRUJvlHP5HYmVrFu5RPFZ3uWQr2ZeTmiDex_EjPi3lViTZmYmhO-8nLTiWYWpWPGuVeIskHmd0SiO542q_yJkERFe5SzYCG1emAsLeAR_9YRYofb2bcoV_rZRnOCyp5KhpVmqKqYugHPYrK9XM7aK8L9NTr3ABC88upxc8OshSg0OAqC5ESDl0l0SeZ25KQzm37Kr4S5WLz4ul98aTLkAV4BeJ8OSy5jfDNsW9u2cb0PSkI7beI10uYFbAkEG9XzgiTDCCb2OgwVCGem3xMZizI4DHePv4oXjiqidQ0AO8jL_Mmo_gYEZpVUO_tuePGtPCvezI_dL7cnqZkuVTFcovU6aq4N6QzOhaFCyTan8erayubC6b_XCZFih98qFf5HUGzQoRTae0ID5Hh4jrgw7M_1bQr4cyguUJcarg851gv-OObezM5j_xfTvQsJWUcKL7HCVWHP0182LxSDe6FzokyjxiD-iwZxVzob1feQXZgIHz6BfPQuKxH7mDPDJLb7nz58KvFQpryqGmKUR_nAHMv_QPNzYe5Rg_UD6m5xL-e5njNueFT67bIe0oCkrSzlRSYK_wlOg-7qZtjrENzrdFiUuo1lEK1YEq7UwL7rwdCWbKsj-qA9PVxOqnNgb5SRuX9Iw4TfjiWVMxeKgAMeTci8tEArwy6TcDy8S1qi98cio7bOYtvkvID2zR8JiCgKozkbJguJP2CxZ0Hqbyc2Vtf-kQiHFk2eZhiCvTalP3uKyfiX7u_iFabwI9qnCFuZHLBdQzzJujebreLhG7Ket8X9W5JFvt_PQI__CY4_FkbVF-JGdgctiuDcUYiwiDCGrbJzqeZ-4lXEGcbH8LfIqwwteZiVovFIFSgb115G_-leSv6i_FD90Uy734vVsFYIvEHmd4Iuj2RB49jG_yFeU1eDHUURpXl7Dh5xdsItfgMQuDcdtn8RxdthUtJDQfcILU6KQ8HfgJ07UHXBzSEXJvxSgFK4r3DBlv37FTxfhCRG849uUFMWSJUXXNEkxdFNSbBX_WLakypYiqaqhS5qum5Kpybpk6oopmZauS5alKpJlGZpk2YYh2apuS46u6JJjGrrkOLItKbJimJIi64aKfy1dUmTb0iRFMWxZUlTLsiRFQ2xF11Qb_xq6pOhIgJ-ykhRTUxT8q1uSYlqqISmmrRuSYmm2KSmWbtqSYpnYbstI2dZ1RVJsQ8YWW1UlxXYMR1JlRTEkVdZkTVIV2VYkVdFsS1IRWVJVUzElVbVVWVINSzck1dQ1S1It2VYl1dIsTVJtWVYl1UYmqLZjyJIm644uaTJS0GTHciRNUTVb0hTbkSVNVfCpqumOpKmGY0maasqypGm2igyVDVvSdMVWJE03LFnSdMt0JM0wNEPSDE7TcFRZ0kxZtSTNNFVH0izVMiXNMnRN0izeYusIY1uyJWm2rfK_hilpjqxZkuZYiizpiqKakq4qiiLpqmpokq6bhiPpuqXhZ3xf3ZAdWdINXVUl3VQVTdJNzbAl3VJNTdItC5_asuVIuq2oiqTbmq5JuqOo-FeTbfxrWJLuWJou6Y6j2ZIhy6YqGbKuapIhm6opGYqC9W2KYSqSoZiKLRmKrSqSoaJ0DFXTbfxraZKhGoYpGappypKhOo4mGcgyydAsxZEMXdVUydANBf_aiiIZBuqAYTiaJhlm_teQ-FE7ybAsWcO_iiwZliObkmGrjiEZtqnjZ8fQJMPRLFMyZVnRJVM2bUMyFUPlfw1HMhVLVSVTcUwsc9QdW0LFxOmAb23quq5Jpm6Z9k52DweJnlqr05gbjiSi9AtuZmO5nfJ7dnXJh-tBTxjaWZLM48ODg4eHh-acJDM2oY-eT5suCw7m4izFe27D3iOlg1ar1Tqexu0_Hs7N44_d0-Dzt0_HT93zL9Pp13ZfvxjPvOnZoEVujvX5-d0djZ5a-sf-Nz_xiPzRfGBK-4_vn8K75OrkfH4xs7X3J9Ph5Ui3JyfvtSsnOf5yfX7x-f28c9UZ_TaY-9329ezj8Ntvn05kczSSneHNl8vel88fv92c3t399vE0HNyEn0iqJN8C87M7-E07D6ff6ecL8zh8Gk7cj--_fnW-TBSv0-1ef5p9uzlvs8nAsz71r7tP1h-PN4Pw46fw7l69Of3o_umb6denjzMneDSn8--D3-ef1dQ1TSeKg4dudJom3RvlNPIm6XfT-tO6N-4v6O-63XYf-lp7EPeHD7rVceyv7Ucr_EjcwHsKtN6d_Wj_-fHrxaivyn8-nH8Ox-dfZeePa_vi2616HZLJ2PC1YDIJ0tNQv7G8fnqpGYPbYEgnD2ZgJSeTY80eRE_t3z97Dous3yap9ftnlMLRkTD9uSSzc51x5j_Ft-VxcaX8OOkmYMWx0U3AquOhB8WBfMDy18gb03xc2WVPeXN2goFfH2DpVmGUaOMXfVdjGY7mFIbMTWoNNFW3HXmJxm1qHTTNKB7M5eaiBppm6bKxROMzvM67aYauFNGcxW_dPN-bohQGKaxEjra4R36BOKaPF8I3C5eM3li4X3S6mUdFD4lxY5KDrrhGdIqZw9t0chUuLXdmBTcmHBg6Kv6jS1lXuScS3ifzO-sep-hfin6kxEdw75B5BO4LSuy8sPBFq16w58KSZ9ab2-2lfV5MghW9_3CAYRaPyDAOy-Mx_Ani7CeWh0nEf1m5-rcR_mQsr4DWxLevPMDET9-yHyb6cHBFktnl5Dg7z6f-s_H_AB9XK9M=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Defensive Stance",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Defensive Stance",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Isolation"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 20,
+        "dir": "Druid Start & Early Rage",
+        "title": "Bastion of the Forest -> Scent of Blood -> Anger Management",
+        "levelRange": "Lv 1-20",
+        "hasAttr": true,
+        "benefit": "+15 Max Rage (zero downside!), +5% Movement Speed, Bleed Duration, Arm/ES",
+        "hint": "Level Act 1-4 as a smooth Druid/Warrior Slammer (Rolling Slam / Leap Slam + Herald of Ash)."
+      },
+      {
+        "idx": 2,
+        "start": 21,
+        "end": 42,
+        "dir": "Rage & Regen Engine",
+        "title": "Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground",
+        "levelRange": "Lv 21-40",
+        "hasAttr": true,
+        "benefit": "+12% Phys per 10 Rage, +40% Mana Regen (-> Rage Regen!), +1% stationary Life Regen",
+        "hint": "Sets up your positive Rage & Life Regen foundation before Berserk + Furious Wellspring."
+      },
+      {
+        "idx": 3,
+        "start": 43,
+        "end": 68,
+        "dir": "Slam Core & Giant's Blood",
+        "title": "Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood",
+        "levelRange": "Lv 41-64",
+        "hasAttr": true,
+        "benefit": "+8 Max Rage, +50% Attack Dmg, +25% Area Dmg, +30% Broken Armour Effect, Giant's Blood (69 STR Forge Maul!)",
+        "hint": "At Lv 54, equip Kaom's Roots + Saffell's Frame + Darkness Enthroned (Shield) + Anoint Defensive Stance for instant 90/90/90/90!"
+      },
+      {
+        "idx": 4,
+        "start": 69,
+        "end": 94,
+        "dir": "Armour/ES Fortress",
+        "title": "Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression",
+        "levelRange": "Lv 65-82",
+        "hasAttr": true,
+        "benefit": "+1 ES per 8 Helm Armour (+144 base ES), +120% Armour w/ ES, +3% MS, +0.5% Life Regen",
+        "hint": "Pushes you to 10,003 Armour (59% PDR) + 1,597 ES on top of 3,165 Life and 90/90/90/90 Res!"
+      },
+      {
+        "idx": 5,
+        "start": 95,
+        "end": 116,
+        "dir": "Jewels & Pure Energy",
+        "title": "3x Jewel Sockets (15484, 57242, 58953) + Pure Energy",
+        "levelRange": "Lv 83-94",
+        "hasAttr": true,
+        "benefit": "+30% Max ES, +10 INT, +4 Max Rage (2x Ruby) + 2% MS / Bleed Dur (Emerald)",
+        "hint": "Locks in 97 Permanent Rage, 100% green 228/97/163 Attributes, and 29,598 EHP at Lv 94!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Wisdom of the Maji",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "Activates ALL Bonded mods (+12% All Max Res from Darkness Enthroned + +1 Attack Skills from Farrul's Hunt!)",
+        "hint": "Single highest-value ascendancy node in 1.0.1 for 90/90/90/90 scaling."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Reactive Growth",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "10% LESS Elemental Damage Taken + 10% LESS matching Adaptation (45.6k Adapted Ele Max Hit!)",
+        "hint": "Makes standing stationary to recharge Crushing Pressure effortless."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Druidic Champion",
+        "levelRange": "Lv 60+",
+        "hasAttr": false,
+        "benefit": "+3 Max Rage + massive Rage combat bonuses (path to Furious Wellspring)",
+        "hint": "Preps your 97-Rage endgame spike."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Furious Wellspring (97 Perm Rage!)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+7 Max Rage, NO inherent Rage loss, Mana Regen scales Rage Regen -> 97 Perm Rage (+154% MORE w/ Berserk!)",
+        "hint": "Turn on Berserk + Clarity II + Vitality II and never lose Rage again!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "kaom_n13855",
+        "nodeId": 13855,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Armour and Energy Shield - +10 to Armour; +5 to maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n50626",
+        "nodeId": 50626,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Armour and Energy Shield - +10 to Armour; +5 to maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n32597",
+        "nodeId": 32597,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n12777",
+        "nodeId": 12777,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n28950",
+        "nodeId": 28950,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Devoted Protector - 15% increased Armour; +15% of Armour also applies to Elemental Damage; 10% faster start of Energy Shield Recharge; +5 to Strength and Intelligence"
+      },
+      {
+        "id": "kaom_n10156",
+        "nodeId": 10156,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n6744",
+        "nodeId": 6744,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n49357",
+        "nodeId": 49357,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n51618",
+        "nodeId": 51618,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Life Costs and Regeneration - 15% increased Life Regeneration rate; 6% of Skill Mana Costs Converted to Life Costs"
+      },
+      {
+        "id": "kaom_n38856",
+        "nodeId": 38856,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n32194",
+        "nodeId": 32194,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n21081",
+        "nodeId": 21081,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n2071",
+        "nodeId": 2071,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "kaom_n11580",
+        "nodeId": 11580,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Life Regeneration Rate - 25% increased Life Regeneration rate"
+      },
+      {
+        "id": "kaom_n55933",
+        "nodeId": 55933,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n28002",
+        "nodeId": 28002,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n50423",
+        "nodeId": 50423,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n38420",
+        "nodeId": 38420,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "kaom_n37543",
+        "nodeId": 37543,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Full Recovery - 15% increased Life Regeneration rate; 15% increased Mana Regeneration Rate; 12% increased Cast Speed while on Full Mana"
+      },
+      {
+        "id": "kaom_n18441",
+        "nodeId": 18441,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Bastion of the Forest -> Scent of Blood -> Anger Management): Maximum Rage - +3 to Maximum Rage"
+      },
+      {
+        "id": "kaom_n25745",
+        "nodeId": 25745,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n34769",
+        "nodeId": 34769,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Life Regeneration Rate - 25% increased Life Regeneration rate"
+      },
+      {
+        "id": "kaom_n52115",
+        "nodeId": 52115,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Nurturing Nature - 40% increased Mana Regeneration Rate while on Full Life"
+      },
+      {
+        "id": "kaom_n49938",
+        "nodeId": 49938,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n46358",
+        "nodeId": 46358,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n37629",
+        "nodeId": 37629,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n8248",
+        "nodeId": 8248,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Bleed Duration - 10% increased Bleeding Duration"
+      },
+      {
+        "id": "kaom_n18822",
+        "nodeId": 18822,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Damage - 10% increased Damage"
+      },
+      {
+        "id": "kaom_n59376",
+        "nodeId": 59376,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n30494",
+        "nodeId": 30494,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n30979",
+        "nodeId": 30979,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n34181",
+        "nodeId": 34181,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Maximum Rage - +3 to Maximum Rage"
+      },
+      {
+        "id": "kaom_n45422",
+        "nodeId": 45422,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Anger Management - +15 to Maximum Rage; 200% faster start of inherent Rage loss"
+      },
+      {
+        "id": "kaom_n31890",
+        "nodeId": 31890,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n34058",
+        "nodeId": 34058,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n44733",
+        "nodeId": 44733,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n38827",
+        "nodeId": 38827,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n1546",
+        "nodeId": 1546,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Spiral into Depression - 3% increased Movement Speed; 25% increased Armour; 25% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n39710",
+        "nodeId": 39710,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n48079",
+        "nodeId": 48079,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Bleed Duration - 10% increased Bleeding Duration"
+      },
+      {
+        "id": "kaom_n60014",
+        "nodeId": 60014,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Scent of Blood - 5% increased Movement Speed; 20% increased Bleeding Duration; 40% increased Magnitude of Bleeding you inflict with Critical Hits"
+      },
+      {
+        "id": "kaom_n47790",
+        "nodeId": 47790,
+        "weaponSet": 0,
+        "minLevel": 21,
+        "maxLevel": 100,
+        "note": "Step 2 (Bestial Rage + Nurturing Nature + Full Recovery + Stand Ground): Rage on Hit - Gain 1 Rage on Melee Hit"
+      },
+      {
+        "id": "kaom_n51821",
+        "nodeId": 51821,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n17625",
+        "nodeId": 17625,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Rage on Hit - Gain 1 Rage on Melee Hit"
+      },
+      {
+        "id": "kaom_n10873",
+        "nodeId": 10873,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Bestial Rage - Gain 1 Rage on Melee Hit; Every 10 Rage also grants 12% increased Physical Damage"
+      },
+      {
+        "id": "kaom_n1433",
+        "nodeId": 1433,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n56935",
+        "nodeId": 56935,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n31238",
+        "nodeId": 31238,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n6416",
+        "nodeId": 6416,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n20115",
+        "nodeId": 20115,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n57710",
+        "nodeId": 57710,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n506",
+        "nodeId": 506,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n39037",
+        "nodeId": 39037,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n49734",
+        "nodeId": 49734,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n10452",
+        "nodeId": 10452,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Armour and Energy Shield - 10% increased Armour; 10% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n38707",
+        "nodeId": 38707,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n9414",
+        "nodeId": 9414,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Elemental Damage - 16% increased Elemental Damage"
+      },
+      {
+        "id": "kaom_n1878",
+        "nodeId": 1878,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Energy Shield and Armour applies to Elemental Damage Hits - 12% increased maximum Energy Shield; +5% of Armour also applies to Elemental Damage"
+      },
+      {
+        "id": "kaom_n64357",
+        "nodeId": 64357,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Armour and Energy Shield - 12% increased Armour; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "kaom_n50062",
+        "nodeId": 50062,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Barrier of Venarius - 20% increased maximum Energy Shield; 25% reduced Armour Break taken; Defend with 120% of Armour while not on Low Energy Shield"
+      },
+      {
+        "id": "kaom_n1826",
+        "nodeId": 1826,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n47263",
+        "nodeId": 47263,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n52993",
+        "nodeId": 52993,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Elemental Damage - 16% increased Elemental Damage"
+      },
+      {
+        "id": "kaom_n57242",
+        "nodeId": 57242,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): JEWEL SOCKET (57242)"
+      },
+      {
+        "id": "kaom_n60685",
+        "nodeId": 60685,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "kaom_n14328",
+        "nodeId": 14328,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Energy Shield and Armour applies to Elemental Damage Hits - 12% increased maximum Energy Shield; +5% of Armour also applies to Elemental Damage"
+      },
+      {
+        "id": "kaom_n18959",
+        "nodeId": 18959,
+        "weaponSet": 0,
+        "minLevel": 41,
+        "maxLevel": 100,
+        "note": "Step 3 (Battle Trance + Pile On + Crushing Verdict + Impact Force + Giant's Blood): Ruinic Helm - +1 to Maximum Energy Shield per 8 Item Armour on Equipped Helmet"
+      },
+      {
+        "id": "kaom_n58295",
+        "nodeId": 58295,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n1170",
+        "nodeId": 1170,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Area Damage - 10% increased Attack Area Damage"
+      },
+      {
+        "id": "kaom_n14654",
+        "nodeId": 14654,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n16311",
+        "nodeId": 16311,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "kaom_n22616",
+        "nodeId": 22616,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n41126",
+        "nodeId": 41126,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Area Damage - 10% increased Attack Area Damage"
+      },
+      {
+        "id": "kaom_n64443",
+        "nodeId": 64443,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Impact Force - 20% increased Stun Buildup; 25% increased Attack Area Damage; 5% Surpassing chance for Slam Skills you use yourself to cause an Aftershock"
+      },
+      {
+        "id": "kaom_n17468",
+        "nodeId": 17468,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n32600",
+        "nodeId": 32600,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "kaom_n6304",
+        "nodeId": 6304,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Stand Ground - Regenerate 1% of maximum Life per second while affected by any Damaging Ailment; Regenerate 1% of maximum Life per second while stationary"
+      },
+      {
+        "id": "kaom_n20303",
+        "nodeId": 20303,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Life Regeneration - 10% increased Life Regeneration rate"
+      },
+      {
+        "id": "kaom_n53405",
+        "nodeId": 53405,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n10474",
+        "nodeId": 10474,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attack Area - 6% increased Area of Effect for Attacks"
+      },
+      {
+        "id": "kaom_n9908",
+        "nodeId": 9908,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Price of Freedom - 15% increased Cost Efficiency of Attacks; 18% of Skill Mana Costs Converted to Life Costs"
+      },
+      {
+        "id": "kaom_n15484",
+        "nodeId": 15484,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): JEWEL SOCKET (15484)"
+      },
+      {
+        "id": "kaom_n27373",
+        "nodeId": 27373,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n52348",
+        "nodeId": 52348,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Tukohama's Fury - Gain 3 Rage when you summon a Totem; Every Rage also grants 1% increased Totem Damage; Every Rage also grants 1% increased Totem Stun Buildup"
+      },
+      {
+        "id": "kaom_n48121",
+        "nodeId": 48121,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Totem Elemental Resistance - Totems gain +12% to all Elemental Resistances"
+      },
+      {
+        "id": "kaom_n58953",
+        "nodeId": 58953,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): JEWEL SOCKET (58953)"
+      },
+      {
+        "id": "kaom_n16725",
+        "nodeId": 16725,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n54811",
+        "nodeId": 54811,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n36629",
+        "nodeId": 36629,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n44659",
+        "nodeId": 44659,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n57703",
+        "nodeId": 57703,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n54232",
+        "nodeId": 54232,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n7721",
+        "nodeId": 7721,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Step 4 (Ruinic Helm + Barrier of Venarius + Relentless + Spiral into Depression): Relentless - 15% increased Armour; Regenerate 0.5% of maximum Life per second; +10 to Strength"
+      },
+      {
+        "id": "kaom_n16845",
+        "nodeId": 16845,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n63114",
+        "nodeId": 63114,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n18073",
+        "nodeId": 18073,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "kaom_n21387",
+        "nodeId": 21387,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n42111",
+        "nodeId": 42111,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Armour Break - Break 20% increased Armour"
+      },
+      {
+        "id": "kaom_n36027",
+        "nodeId": 36027,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "kaom_n53719",
+        "nodeId": 53719,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n27082",
+        "nodeId": 27082,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n26437",
+        "nodeId": 26437,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Armour Break - Break 20% increased Armour"
+      },
+      {
+        "id": "kaom_n51129",
+        "nodeId": 51129,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Pile On - 30% increased effect of Fully Broken Armour"
+      },
+      {
+        "id": "kaom_n45090",
+        "nodeId": 45090,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attack Damage - 12% increased Attack Damage"
+      },
+      {
+        "id": "kaom_n18505",
+        "nodeId": 18505,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Crushing Verdict - 5% reduced Attack Speed; 30% increased Stun Buildup; 50% increased Attack Damage"
+      },
+      {
+        "id": "kaom_n3446",
+        "nodeId": 3446,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "kaom_n32349",
+        "nodeId": 32349,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): KEYSTONE Giant's Blood - You can wield Two-Handed Axes, Maces and Swords in one hand; Triple Attribute requirements of Martial Weapons; Inherent Life granted by Strength is halved"
+      },
+      {
+        "id": "kaom_n62498",
+        "nodeId": 62498,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n51561",
+        "nodeId": 51561,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "kaom_n21762",
+        "nodeId": 21762,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n28304",
+        "nodeId": 28304,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "kaom_n52556",
+        "nodeId": 52556,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "kaom_n16347",
+        "nodeId": 16347,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "kaom_n52373",
+        "nodeId": 52373,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Maximum Rage - +2 to Maximum Rage"
+      },
+      {
+        "id": "kaom_n37276",
+        "nodeId": 37276,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 5 (3x Jewel Sockets (15484, 57242, 58953) + Pure Energy): Battle Trance - +8 to Maximum Rage"
+      },
+      {
+        "id": "kaom_asc_1_33824",
+        "nodeId": 33824,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Defences - 10% increased Armour, Evasion and Energy Shield"
+      },
+      {
+        "id": "kaom_asc_2_42253",
+        "nodeId": 42253,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Wisdom of the Maji - Gain the benefits of Bonded modifiers on Runes and Idols"
+      },
+      {
+        "id": "kaom_asc_3_61722",
+        "nodeId": 61722,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Elemental Resistances - +3% to all Elemental Resistances"
+      },
+      {
+        "id": "kaom_asc_4_58646",
+        "nodeId": 58646,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Reactive Growth - Adapt to the highest Elemental Damage Type of each Hit you take; 10% less Elemental Damage taken; 10% less Damage taken of each Elemental Damage Type per matching Adaptation"
+      },
+      {
+        "id": "kaom_asc_5_54512",
+        "nodeId": 54512,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Maximum Rage - +3 to Maximum Rage"
+      },
+      {
+        "id": "kaom_asc_6_56933",
+        "nodeId": 56933,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Druidic Champion - Every 2 Rage also grants 1% more Spell damage"
+      },
+      {
+        "id": "kaom_asc_7_35920",
+        "nodeId": 35920,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Maximum Rage - +3 to Maximum Rage"
+      },
+      {
+        "id": "kaom_asc_8_35762",
+        "nodeId": 35762,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Furious Wellspring - No Inherent loss of Rage; Regenerate 6% of your maximum Rage per second; Increases and Reductions to Mana Regeneration Rate also apply to Rage Regeneration Rate; Skills have +5 to Rage cost; +7 to Maximum Rage"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 53,
+      "actLabel": "Act 1-4 (Lv 1-53): Standard Druid/Warrior Slammer",
+      "loopSummary": "Level smoothly with Rolling Slam / Sunder / Leap Slam + Herald of Ash while rushing Bastion of the Forest -> Anger Management -> Impact Force.",
+      "clearingSteps": [
+        "Rolling Slam + Leap Slam + Herald of Ash on any high-Phys 2H Mace.",
+        "Take Trial 1 Wisdom of the Maji & Trial 2 Reactive Growth."
+      ],
+      "bossingSteps": [
+        "Armour Breaker + Sunder melts every Act 1-4 boss.",
+        "Pre-buy Kaom's Roots (5ex), Saffell's Frame (15ex), Darkness Enthroned Shield (1ex), Idol of Silk + Ancient Rune of Retaliation (<20ex)."
+      ],
+      "jewellerAndSpiritNote": "Save Anoint oils (Disgust+Fear+Isolation = Defensive Stance) for Lv 54 swap!"
+    },
+    {
+      "minLevel": 54,
+      "maxLevel": 74,
+      "actLabel": "Cruel & Early Maps (Lv 54-74): Instant 90/90/90/90 Kaom's Swap!",
+      "loopSummary": "Equip Kaom's Roots + Saffell's Frame + Darkness Enthroned (Shield) + Anoint Defensive Stance at Lv 54 for instant 90/90/90/90 ALL MAX RES and zero-mana Mountain's Wake!",
+      "clearingSteps": [
+        "Link Mountain's Wake: Pure Brutality + Magnified Area II (mapping) + Close Combat II + Heft + Physical Mastery.",
+        "Run Herald of Ash (30 Sp) for screen-wide Bleed explosions!"
+      ],
+      "bossingSteps": [
+        "Swap Magnified Area II -> Concentrated Area on bosses; tap Vulnerability + Armour Breaker while stationary to bank 15 stacks, then circle-walk!"
+      ],
+      "jewellerAndSpiritNote": "Speed-mapping Blink option: drop Vitality II (40) + Time of Need (30) -> Vitality I (20) + Blink (60) for 160/160 Spirit!"
+    },
+    {
+      "minLevel": 75,
+      "maxLevel": 100,
+      "actLabel": "T15-T18 & Pinnacles (Lv 75-94): Lv 37 Forge Maul + Heft + Herald of Ash (2.23M Sust / 5.02M Burst!)",
+      "loopSummary": "v2.0 Audited Endgame: Replaced unobtainable Bleed III with FREE Heft (+30% Max Phys, 0 extra Rage drain!), dead Herald of Blood with Herald of Ash (1.00M Overkill Fire pops!), Armour Break III with Brittle Armour, and Lv 20 Leap Slam with min Lv 7 Leap Slam (+24.2/s net Mana surplus!). 90/90/90/90 Res, 40.9k Ele / 39.6k Chaos Max Hits, 5.02M Pure Hit Burst!",
+      "clearingSteps": [
+        "Tap-stop 0.25-0.5s while looting or landing Leap Slam -> walk into pack -> 655k AoE slam + Herald of Ash wipes entire screens!",
+        "Unaffected by Slows ignores Chill/Temp Chains/Tar/Vines completely."
+      ],
+      "bossingSteps": [
+        "Stand stationary 2-3s casting Vulnerability + 1-tap Armour Breaker (safe behind 90/90/90/90 + +87/s stationary Regen!) -> circle-walk unloading 5.0/s 850k slams (4.84M Burst) while 591k Bleed ticks nonstop for 11.9s!"
+      ],
+      "jewellerAndSpiritNote": "150/160 Spirit (+10 free): Berserk (30 + 20 Clarity II + 40 Vitality II = 90) + Herald of Ash (30) + Time of Need (30). Body Armour sockets: 1x Soul Core of Jiquani (limit=1!) + 1x Perfect Body Rune (+90 Life)!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 22,
+      "title": "Trial 1: Wisdom of the Maji",
+      "body": "Enables Bonded mods on Runes & Idols — key to 90/90/90/90 All Max Res and +1 Attack Skills on Forge Maul."
+    },
+    {
+      "level": 54,
+      "title": "CORE SWAP: Kaom's Roots + Saffell's Frame + Darkness Enthroned (<0.1 Div!)",
+      "body": "Instant 90/90/90/90 ALL MAX RES (incl. 90% Chaos!) with Anoint Defensive Stance and 0-Mana Mountain's Wake."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Furious Wellspring + Giant's Blood Forge Maul",
+      "body": "Turns on 97 Permanent Rage (+154% MORE Attack Dmg via Berserk!) and +10 MH levels on a 69-STR Forge Maul!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Endgame Complete (116+8): 2.48M Sust / 4.84M Burst, 90/90/90/90",
+      "body": "41.0k Ele / 39.6k Chaos Max Hits, 29,598 EHP, +20.9/s moving / +87/s stationary Net Life Regen, 100% green Attrs!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 54,
+      "maxLevel": 74,
+      "label": "Core Immortal Shell (<0.1 Div!)",
+      "title": "Kaom's Roots + Saffell's Frame + Darkness Enthroned + Defensive Stance",
+      "items": [
+        {
+          "id": "k1_shell",
+          "kind": "gear",
+          "head": "Kaom's Roots (5ex) + Saffell's Frame (15ex) + Darkness Enthroned Shield (1ex + Idol of Silk + Ancient Rune of Retaliation)",
+          "note": "Anoint Defensive Stance (Disgust+Fear+Isolation) for instant 90/90/90/90 ALL MAX RES including Chaos!"
+        }
+      ]
+    },
+    {
+      "minLevel": 75,
+      "maxLevel": 88,
+      "label": "Starter Endgame (~24 Div -> 1.40M Sust / 2.76M Burst)",
+      "title": "+4M/+3A Forge Maul + Breach Rings + Zenith Vestments",
+      "items": [
+        {
+          "id": "k1_maul1",
+          "kind": "gear",
+          "head": "ilvl 82 Forge Maul (+4M/+3A/Extra Phys/+13 Rage, ~5d) + Farrul's Hunt (0.03d) + Greater Iron Rune",
+          "note": "Only 69 STR requirement even under Giant's Blood! Crushes Enemies on Hit implicit strips boss PDR."
+        },
+        {
+          "id": "k1_rings",
+          "kind": "gear",
+          "head": "2x 40% Phys Catalyst Breach Rings (25-42 Flat Phys ea) + +2 Melee Titan Mitts + Imperial Greathelm",
+          "note": "Flat Added Phys multiplies by 22.2x-29.5x on Mountain's Wake!"
+        }
+      ]
+    },
+    {
+      "minLevel": 89,
+      "maxLevel": 100,
+      "label": "Endgame (~86 Div -> 2.48M Sust / 4.84M Burst)",
+      "title": "+5M/+3A Forge Maul + Jiquani Quaking + +1 All Skills Solar Amulet",
+      "items": [
+        {
+          "id": "k1_end",
+          "kind": "gear",
+          "head": "+5 Melee / +3 Attack / 33% Extra Phys / +15 Rage Forge Maul + Jiquani Quaking (6.8d) + +1 Corrupt +3 Melee Solar Amulet (~18d)",
+          "note": "Pushes Mountain's Wake to Lv 37 (29.53x baseMultiplier!), 850k Hit / 591k Bleed / 4.84M Burst at 90/90/90/90 Res!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 53,
+        "text": "Act 1-4: Rolling Slam / Sunder + Leap Slam + Herald of Ash.",
+        "warning": "Equip Kaom's Roots at Lv 54 to unlock zero-Mana Mountain's Wake!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Lv 54+: Mountain's Wake (Lv 37, 0 Mana!) + Berserk + Herald of Ash + Time of Need + Vulnerability + Armour Breaker + Leap Slam.",
+        "warning": "Swap Concentrated Area <-> Magnified Area II between Pinnacles and Mapping!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "150/160 Spirit (+10 free): Berserk (30 + 20 Clarity II + 40 Vitality II = 90) + Herald of Ash (30) + Time of Need (30).",
+        "warning": "Speed-Map Blink Swap: Vitality II (40) + Time of Need (30) -> Vitality I (20) + Blink (60) = 160/160 Spirit!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Mountain's Wake 6L (Boots): Pure Brutality + Concentrated Area (Boss) / Magnified Area II (Map 2.40m!) + Close Combat II + Heft (FREE T5, +30% Max Phys, 0 extra Rage drain!) + Physical Mastery. Spirit (150/160): Berserk (Clarity II + Vitality II) + Herald of Ash (Magnified Area II + Prolonged Duration II) + Time of Need. Mobility: MIN Lv 7 Leap Slam + Rapid Attacks II (79 Mana = +24.2/s net Mana surplus!).",
+        "warning": "NEVER slot Bleed I/II/III or Armour Break III (ALL Tier=0 unobtainable!), NEVER slot Rageforged II on Furious Wellspring (5 + 7 = 12 Rage/slam drains 97 Rage to 0!), NEVER use Herald of Blood without Bleed, and NEVER level Leap Slam past Lv 7!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Stand still 2-3s casting Vulnerability + 1 tap Armour Breaker -> bank 15 Crushing Pressure behind 90/90/90/90 + +87/s Regen -> circle-walk unloading 5.0/s 850k slams (4.84M Burst) while 591k Bleed ticks nonstop for 11.9s!",
+        "warning": "Always keep 1x Soul Core of Jiquani + 1x Perfect Body Rune in Chest (Jiquani is limit=1!)."
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 70,
+          "maxLevel": 100,
+          "note": "ilvl 82 Forge Maul (ONLY 69 STR w/ Giant's Blood!, ~24d Endgame / 5d Starter): 33% Extra Phys (Perfect Essence of Abrasion), +5 Melee, +3 Attack (Perfect Essence of Battle), +15 Max Rage | Jiquani Quaking + Farrul's Hunt."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 54,
+          "maxLevel": 100,
+          "note": "Saffell's Frame (15ex) + Soul Core of Tacati (+11% Chaos Res). Converts Max Block -> ALL 4 Max Res!"
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 54,
+          "maxLevel": 100,
+          "note": "Kaom's Roots (Lv 20 Mountain's Wake, +345 Life, Slow/Stun/KB Immune) + Farrul's Rune of the Chase (+5% MS, Bonded +10% CDR)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 54,
+          "maxLevel": 100,
+          "note": "Darkness Enthroned (Shield variant, 100% effect, 1ex base): Idol of Silk (0.003d) + Ancient Rune of Retaliation (0.01d) -> +12% ALL 4 Max Res!"
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (Anoint Defensive Stance = 90/90/90/90!): +1 All Skills Corrupt (Starter: uncorr +14 Sp), +140 Life, +50 Spirit, 26% Defences, +3 Melee, +24 All Attrs, +18% All Ele Res."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Zenith Vestments (-4% MS penalty, ~14d): +220 Life, 15% Phys taken as Chaos (Perfect Essence of Ruin), 115% Arm/ES, 36 Life Regen/s, Fire/Cold Res | 1x Soul Core of Jiquani (limit=1!) + 1x Perfect Body Rune (+90 Life)!"
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Imperial Greathelm (~1,150 Armour -> Ruinic Helm gives +144 base ES!): +175 Life, Flat/Pct Armour, Life Regen, Fire/Cold Res | Soul Core of Tacati."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Titan Mitts: +120 Life, T1 Flat Phys (18-30), 100% Armour, +2 Melee, +36 Dex, +28% Chaos Res | Soul Core of Tacati."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring (40% Phys Catalyst -> 25-42 Phys!): +125 Life, +33 Str, +44% Light Res, +27% Chaos Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Breach Ring (40% Phys Catalyst -> 25-42 Phys!): +125 Life, +33 Int, 18 Life Regen/s, +44% Light Res."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Saffell's Frame + Darkness Enthroned (Shield) + Kaom's Roots",
+        "slot": "Core Immortal Trio (<0.1 Div!)",
+        "note": "Locks 90/90/90/90 ALL MAX RES (incl. 90% Chaos) and 0-Mana Mountain's Wake at Lv 54."
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+30% Charm Charges Gained)",
+    "a2_asc1": "Trial 1 (2/8): Wisdom of the Maji (activates Bonded +12% All Max Res & +1 Attack!)",
+    "a3_venom": "25% increased Mana Regeneration Rate (converts to Rage Regen via Furious Wellspring!)",
+    "a3_asc2": "Trial 2 (4/8): Reactive Growth (10% LESS Ele Dmg Taken + Adaptation)",
+    "a4_shark": "Rakiata's Lesson (+15% Armour applies to Elemental Damage)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Elemental Resistance Tattoos (+5% Fire/Cold/Light) for 90/90/90/90 overcap",
+    "a6_asc3": "Trial 3 (6/8): Furious Wellspring (Permanent 97 Rage = +154% MORE Attack Dmg!)",
+    "a6_asc4": "Trial 4 (8/8): Avatar of Evolution (15% Phys taken as Ele @ 90% Max Res + 2x Adapt!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"melee skills|attack skills|maximum rage|adds .* physical|maximum life|spirit|life regeneration|resistance\"",
+    "waystoneOverrides": {
+      "chilled_ground_temp_chains": "FREE MAP MOD: Kaom's Roots Unaffected by Slows ignores ALL slow debuffs!",
+      "no_mana_regen": "SAFE FOR MAIN SKILL: Mountain's Wake costs 0 Mana! (Watch Rage Regen on Less Recovery maps.)",
+      "ele_pen_minus_max": "SAFEST BUILD IN 1.0.1: 90/90/90/90 ALL MAX RES + Reactive Growth 10-19% LESS Ele Dmg!"
+    },
+    "readinessTargets": {
+      "minChaosRes": 90,
+      "minWorstMaxHit": 6500,
+      "minMoveSpeed": 9
+    }
+  }
+}

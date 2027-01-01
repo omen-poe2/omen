@@ -1,0 +1,1575 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_ritualist_gloomform_procession_1_0_1",
+  "name": "Gloomswarm Sprint Autobomber Ritualist (13.3M DPS, +209% MS, Lv 94)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Verified)",
+  "guideVersion": "1.1.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**HUNTRESS RITUALIST: GLOOMSWARM SPRINT AUTOBOMBER (12.43M INSTANT / 13.34M SUSTAINED / 14.33M RAMP+CULL REAL DPS | 1.27M AVG HIT @ 10.03 PULSES/SEC | +209.4% SPRINT MS | 46,291 EHP!)**\n100% Headless PoB2 1.0.1 LuaJIT verified (Lv 94, **117 Main + 8 Ascendancy + 17 Campaign Quest nodes**, **ZERO Custom Mods**, **ZERO illegal affixes**, **ZERO rune-limit violations**, **100% BFS Connected**, **75/75/75/75 Res**, **100% GREEN Attrs 121/118/64**, **165/178 Spirit**)! \n**HOW THE QUADRATIC ZERO-BUTTON ENGINE BREAKS 1.0.1 MATH**\n* **ZERO-COOLDOWN 1,750% WEAPON NUKE AT 10.03 PULSES/SEC:** Ritualist's `Devotion to the King` (`Queen's Procession`) pulses every `300ms / (1 + CDR)` while Sprinting and self-hits you (`79–118` Phys base), triggering `Gloomform`'s **0-CD** `Shadow Illusion` (`ExplodeShadowIllusionPlayer`, Lv 25 = **`17.50×` Weapon Damage!!**) on EVERY pulse — completely ignoring Weapon Attack Speed! Stacking `201%` QP CDR (`45%` 3× Ritualist `of Kurgal` Rings × `1.25` Mystic Attunement + `28%` `Uhtred's Sidereus` Chronomancy Boots + `18%` `Heart of the Well` + `8%` `Quipolatl` + `15%` 3× Emeralds + `22%` Tree + `40%` `Cooldown Recovery II` + `10%` 20%Q) drives pulse cadence to **`99.7ms` (`10.03` explosions/second!)**.\n* **WEAPON SHOOTOUT WINNER — `Runeforged Forge Maul` (`10%` Base Crit, `126–171` Base Phys, `Crushes Enemies on Hit`, Only `72 STR` Req!):** Tested live in PoB2 LuaJIT against `Marohi Erqi`, `Runeforged Steelpoint Quarterstaff`, `Greatsword`, `Belmund's Bane + Crest of Ardura`, and Rare 1H+Shield. `Runeforged Forge Maul` (`+3 Attack Skills` Perfect Essence of Battle + `64%` Local Crit = `16.4%` Base Crit + `Perfect Iron Rune` + `Farrul's Rune of the Hunt`) crushes `Belmund's Bane` by **~5×** (`1.27M` Avg Hit) with ZERO attack speed downside!\n* **INFINITE 0-CHARGE `Elevore` v4 4-CHARM ENGINE:** `Gloomform` doubles EV while Sprinting + `Agile Sprinter` (+100%) + `Escape Strategy` (+100% since self-hits = Hit Recently!) + `Wind Dancer` = `23,582` EV (**`75%` Evade + `95%` Natural Deflection @ `49%` Mitigated — ZERO `Glancing Blows` needed!**). Every deflected self-hit fires 1 of 4 Charms for **0 Charges** (~9.5×/sec): **`Ngamahu's Chosen`** (permanent `30/30` Rage × `Berserk` = **`+46.5%` MORE Attack Dmg**!), **`The Fall of the Axe`** (permanent **Onslaught +10% MS + Slow Immunity**!), **`Nascent Hope`** (instant ES Recharge start + Freeze Immunity!), and **`Arakaali's Gift` v2** (`60%` of Mana Flask recovery as instant Life on every trigger + Poison Immunity!).\n**VERIFIED HEADLESS PoB2 1.0.1 METRICS (PINNACLE BOSS, 0 CUSTOM MODS)**\n* **Endgame (~50–65 Div, Lv 25 Shadow Illusion):** **1,267,390 Avg Hit** (15s Pres) × **10.03/s** = **12.72M/s ShadowDPS / 13.34M/s Real Total** (**12.43M/s** instant 0s | **14.33M/s + Cull** at 31s) | Mapping (1-gem `Magnified Area II`, 3.6m radius): **9.68M/s + Herald of Ash**! | **46,291 EHP**, 2,587 Life (~2,800+ in-game w/ Elevore unparsed +50/Charm!), 195 ES + Ghost Dance, 23,582 EV (75% Evade), **95% Deflection (49% Prev)**, -70% Enemy Crit Dmg, **4,896 Stun Thresh**, 75/75/75/75 Res (+6/+1/+1/+1 overcap), **+209.4% Sprint MS (3.09× Speed!)**, 165/178 Spirit, Attrs 121/118/64 Green!\n* **Starter (~5–12 Div, Marohi Erqi + Ab Aeterno v4 + Uncorr Amulet):** **445,119 Avg Hit** × **9.10/s** = **4.05M/s ShadowDPS / 4.26M/s Real Total** | **43,597 EHP**, 95% Deflection, **+193.9% Sprint MS**!\n* **Zero-Degen Alt Belt (`Bijouborne`, 1 ex):** Same **13.34M/s** DPS & **46,426 EHP** at **+145.4% Sprint MS** with ZERO `Guatelitzi's Thesis` Life degen + `Cast on Charm Use`!",
+  "class": {
+    "baseClass": "Huntress",
+    "ascendancy": "Ritualist",
+    "tags": [
+      "Gloomform",
+      "Queen's Procession",
+      "Elevore v4",
+      "Sprint Autobomber",
+      "Runeforged Forge Maul",
+      "Ritualist",
+      "Zero-Button",
+      "Deflection",
+      "Boss Melter",
+      "Speed Mapper"
+    ]
+  },
+  "pobShareCode": "eJztfdty47iS4HMrQv-A1UZP9EaxbBK8e11nRpav1XaVSrLLXf1SAYuQxDZFqEjQsvvEiZiPmC-cL9lIgDdJpETZ1Ts-ffpFIkFkAsgbMhMgePjvj7MAPdAo9ln4rqPtqR1EwxHz_HDyrnNzffrW6fz739qtwz7h04_jo8QP4BH-W7v1w6G4QyQe0dDrBSSOP5AZfdcZ-DwhgR_zDhpNSURGnEaX9IEG3YSzK-bRd50xCWLaQaMC6DwJeUTjuIMCqPqu4xodNCN-OGSje8rPIpbM33W0DuIkmlD-Oeux-lXroAefLiTiXveyN-xA73447AfkiUZDTjiKOeHvOt0HGpEJPSYzMqEd9ECChL7raNiydcfdc1TsWNjt7G-GPkqimD8TxXBOqVdA7em4tmo_oifjMR1x_4H2Ip_3piQcFS3q6p6j1wI_C-AqCbg_D3wa5UDGnmbUwpyvtaGpam3ta8ZJcNwfFpUtG7umsWfqrm272hZAxnPAbW0wXm6mvnYvCQI_nDSrPKAxjR4I91nYEDub3fkh9boPk90lLaLk41iyf0A8P4mvKChHjgjv1dNryKNSg_X1BvTbUlXNqq16TB9L9ZxNKJer1qO8CAuGWvUyNqDfGtY8pg8MuNNETCL_LuG0qUCdnPcLhbCwq-45luZalmvX61N_-hT7IxJckUd_lszOfX5N7mnROWw79ap_6U-mPPTDSR206-r1lD31I_oswB4LvOcBTgmL6yA11dbrJeaK-OE5Cb3uaJREZPRUlp16tnwAAk0SEnmNNZd6OwEN537kF3Kn2fVDkFVvwihtpwCqF49VmD6NRrQk5_aeruq6rdqOZWpWvaG49MeFGGPTsTfNPKMDqH4RjnIIcyPiiiFtbAJgBnTEYJq8Cxr2a7mhVTpsmlBkcxMapm0WsvNW19Q9o97yAeQlpaPpGfHDPo3OS5zGprvnblLNFLQ7Y0nIhX3YGfY4iciSqarv6hUJScEua4PVB_5C7Wb8hZoV_N3UwjLILpwCyGpOYbxXb9EBrI5Nmxur5VADsB2YcxLSaPI0nPo0KGm9W0_1MkBGix6ZN4IVDC4jKDO6flzLTVbxoBns7oxYg96NIWvgOzDmtpmRh2q70mRQdvv1zfV2pvcDicsDxLq5wUuQAiFByrKAN0ycJw_EoytOu73BStCA0h1h-hH7DaKWYFfA4ZwGwXNgnt3iMR0HAMjCAeF-WPjpuukYxt5GZ1NArjS1QXu70YwlUQMZEFyVtctM3dCXzNWUIemAesmooR-cx5dHARvdrwymAZig_m6wXc7J6P6YeZNVPm0kSRDsBrLcxWEyn0NqwWdhYwzgRQ9oLJIY2yWpqP3xgUZlk77Z3W7eQlF7tYVNfk4aRzRvZgWkeVsiBthhOEX15m3kXL1iD3RGQy7SKVessPX6nupu0BRwXsIRrQyp68FOk-BZiQsBV5OMSHEO7_0gQDH89knE33U6KGZJNKLiSmDZudk-W9CoN4UsWdxA0MvVr0gRvNcHL6cRDX9_at7CUv1mTZyEXhKBpjZvZRWksqGjZDyO0V0yHl_6sTRHkQ_WUkFHNIppdK-gcxqRwENsjLrxVEGffU4Cnz-hCwXd-qGHjqGRqINGbHZHuMTzMYwDkkymkPFMopjK0qzVa39GAxrHx4QT5KV5is8k8knINZHTXCnEojCmJBpNU1Slu1MSBHdkdC-lBZKjp37AaXTsxxz6llPpcF8kaMVljwSjWHbnIpwnHIUi6zrz49FXoAdkT0HkIpH3PTk9PeldX3w-yYZQhhHi-jVMZndABvlfUtuhnFLRiAUBmcfUy7O9vveuIyR-SGH27KA4uYtl7Xedzz5diIfHlBM_iJuhO_fzVGwZmUBUPGuE6pZEo8gHWStjOpnNQUGoB6LWsFMiWbnWHdkX8AVBHhpSS-aLy7jkDNojMR8Q3hBNT-QyyligpOFoLmZzEqzQNy1rzvHrpzmVFFwnDH-a03hOR_7YH-1A5VL6eYk-WSapEZKjYI3AsqgRdJ_5MXhaZfC0rBlpJ6HPV0kry5oJGh2Rp2VwWdQc-piC9lfgSB80wpQHh8t48mIWQsjYCNVJQLt-AJP7iqh8YKHQID-c5BUaYbzy45H0HFYwfuRTGmVPGqES0wWkjuM1nczKm9FLpO2WSAUlzYYjMkJlWFHS0Jz4a5YgLWvGnKWEx5KZLD9pam5XcAyS0B-J4kYIMmdzCYUoa8rNNCZb4qQsa0aNLFxfIkRa2EwDxZTQfWC-t27IVh--HKMI1b5HzyAW-x548vi7GbLTgMT3K6qXltXD8yjZAH7DfXDuXogFtPeFKECJX4gCHN9ZM_DBmsc02OwnFaC5R77a9GSj9duCIPfen49ChhnPhxeBUPMp5ZiOIZasmlPyRy9ENuRJmGc9m4xrS7-a2JLmyOQkvNtYpTlIFwjXjZ188B0w-eHkvLGDW4sqzzecUxLwaZ-x4IUYVxdJm_ChFhlklpM5Cb0M3cedYot6CjIek9ATseMxpLCb6XU9GUM6eyojOtzPo9HDHgvH_gQRuc9F3Awph3BSNpkXiTZg-4_PAyrmDpIEXNbK4tM7xgJKwqxXMlwFN7aIz_e3A4xY6ImkAARJF2GfxNwZ0tHOoAMKK2TB006AgljSCzmKWCEjO0AfBX7o5SHMDoC9KImnOwKe-_zoSUA_a7jnzyTTFXuAhP0uIMN55Id8V6ib2A8nYmZdAZP1qJDtNPFSSoao9bWLbVaCbFlSckihzbiEw6zEMcvB5SSeVderm1z4oSczVkNOxJyXA-T1-wEZ0SkLPBqlUL0pZGkg0RCvZ3iqAIYjFo2mO0FM2eh-FwCPzlh4yqLZGpC6AYoW-lRAOKq1afQCRmSos9xSTjPHagSXxSYZ3NYeQnp_tTHXMpuA9cHeNmFqDrHaO3N790r7CXOoJkBrBGzUFCxn3VJyH9I43p3b6UIYC4IBCcuN29tB1zQZb4XJw8C8h5q9lTawYPQMfgPYbvwur2M157fYrVvSF7wVIFs3esagctjdRra2utV8eMtLpjt1Ns3IFiK1qbEZC2NOIxlZNBOpwrz3kiiiIV_OuRRa0AzJMYnub6d-PF9K1TeE9cdjCl3ozmYM5MhrZqgrMJxFNCQefRaSS_rgEz4l4XAk8tA7jmJIRhFkln0SnAZkRptJWAmeJ2FIvdxL2bH3YlXh6SZ-AQYfwi2xADG678EWmiENxg3pEPsTP_g4FhK46gAUzfeSmLPZFfP8sU8jkSZCNIRNfLmHX-l2_yDB9yvgpfe-n7vvqd8vbsX1xWzOIo7oI_zB4udTHp0kMT2jIY0Ip94Fp7Nr-sjTfsj4AQrjNGaA6zRiQPGULWAFIZO7EY2z_i8ombNwKbQAyDSqkMMZkMjnTwdo0B2ctFvHjM2QdImjdmuQhHTMogn10Cn8oSuSBO3Wp0QsDh4grLZb8k2F-AAN0VBCHKA-jSCIRBcRCxEUZQ9OSRQlwb-ROYv_byyewJIjn1IEb0K0W8IED-i3A2Sq7dbFbB74Ix-Qm-3W32k4mpKQ_-PvURLSf2D1R-SHo4iSmHooM25IWre12kcMooMD9EZDnCHRDLRMggDJtSUkVmXiWsDl5qgIkgEDrGk_IRm1IOlyreEwl2DT9mRHEZkQP4w5GpCIIhahm9D_llAEXrJP43ZL8iLOChAL0bnP2y3NNjeO37Y2Pn6jOSZQIls4QnIzULvV9bwYGRY8s50KOH0b_Syj3HDm2ECnkXSm2q032PgR0OQPU1ocsTCJpXZdMU_4MUJUzQ6K4OZdR90r5qqlKtb2Kvb2Ks72Ku72KpraoI7WoA6uqHO4Dxq8ost4RZdvPlx8ujlpt84CxmZjFs3arVvySD30noCytlup-3aANNNtt-Rsi-R0e4Bss4GKX9IJiA0bo6PIj-8XEZlnj4YsCVCPRUK3r_0RuSNlzbbMJc02alVOX5JwkfxFkDFG2e5CBMZyDRxyYLlaPbEETckDRaCDEWwTKwvlstyt4IE1PFRk61MNQfRbQgKQXl39EQaYkjJXoLOIhDyW6nCQagpW0XBKPLZAF0GQQPV2S1u2ChkaEnpoiR-gLiq0d0wfOQX-ihKhQOBaIOkJSs3CpVEKVxHJbT85x7NR-DHyWAJzHVpM_YCiPFEgxEGYGj8E8kUoC9YRmKg0z1IhrsZ2if4zKHKlAuo1CngS0AcW0XYLpjcaoXPGvJL26YZWq2qZNn1K_DkLCM9nzSX1Og3YYsO0idek2ikLndyJJTO-KEu6bwbpMRZ4bBEWSjgQSuhUSnOmFG_0NRE2RclM5oYRLCahOY2QyDq1WzcxRQQNSOiBPwJlaDGlQiAznUREzoRyBQj8JxQylK5yVHBT387w7yPCVfJZKTVGpQsmjDY6pyTiIA8BiVB3lgRgtnuEk-Ap5gfoNKDxtChYkqFCGvRladBh3hfTvlz_htu16Tybx7tBwEaE0xgNk9CjkeSj4ZTB_87JJD4I_DH9xxttnaHtluFslIr61nVnqxdRU2WLL9Fg3q2adv-nZOl_1BxWCq0JGwzFhr31GCIzexCAQxoLnYR8GrEQ5otTP6ToiAaZxqJhwFITlW4APEBHjPG43ZI75aiH8gdatRNylhBOA5__7mfG8XoKs2H2fFOAYeEl3bBq3RBNXTJtEBrnxm8N6JLFFGnSM1izbbHIdq9PuBvDhWzbLxJJmK3AmrUL8DmJEUYFP9otucaOwH1C6p6ui5fZJzQWA5Dp-nZrhSRFNCSZBEFOMhHtiqC13bqe-jHyQYSEX4buQDtpjMYRmxVAaYQbIz5lyWSKfI4WJM6k4nWpT6VuWJUGvQcqwNB1RIkXg3JMJjQaM8bRcMpoXPbGLWfNGzfxVhfhZsoj6uX-ge_RiILxK4Td2eYWFMLeZLJfAe6REEUsCJAc6YyEoyc0SxMjYMxxvUy2WxAMZj7rMGALcE_7jNNQhhdyS54IfL-wpN3CG5CtC3j1tIQbuTTbAgBsVgYAb7Alo1tYE1nyzv-aRgpVsStVZUDmnEXoNiJzMQ-Mkoh62W2uJhjUYEVNQHO2qMn1lKKziBK-YMF4NQfVC8hiN5URmRLhTWl4NVEiUisiL1KfUTr14ziJaOryyCj1DRYekT8D70o0oIlUDF5LxSy1UC3lrtkwwNT1rc7WM3VBbIZF7p58mg9hJQUWpx3-M-pHpfA71blXmCDQJWPzdut6wd4OOQspGghCHpGYIthPji68A3RFOfEIJwJ3vA9V4v1TlkRwpemjcqRwkwRvP1DOsvhxa9CwLPcaSFdq0BicexOmmQVYhCpZtziLBuYpk796grtK-pcVK0TwXmqPZgvZcbcIt26uC_cbLLMiqxKn4Sam_Y1hFkMqm-hsrBCLnARiaiHB8jD_RUOKSkF2KwX5KBCpp78k-f-jJFeN5C9x3lGcNbVSnj_7EPxIce7OKJ8-wYKNYFIhnb0peUoC0lQ28ZpwSqEbgdf4Nco59I83ml7jTr4OwVvLQdeNA9tN3eJ_ZQmsS6l8mJAZmSaZ29qbspiG4NnePWU501zSlgTNXJUzWJYvkqmc3FPJQ2neZEieplaNpWgwk548xZoudSRz4KtYKsiqwC49iNiS-Du6ddUEq1v7Am8fXhrN8j_dR9puDf3goUgyVxNMW9PMZYrBKggRGQ_qobsnRETUmlMj33WLvCQSPrKoWz-AurWDD-KIQY7O2ZzCcIiIjDd3HW_u-h0dsRlFpxH7HYQHnHbp4AMDRcqHpPmeAkYsEZAQiY1AK2EX2ARZPeYk4nGJ5dVjXc14Z2PtRuSekCBP4535YwiAQu57jNPNg8ZGo0HLVxQh4ZAaMpmXyyMYSybtxAKjSILlEWJm9-RRLhJxEpcxCaAiFpKYBPqmmOoIZq4Q7Kp7dtFrt7p3SeiRkKObgPszwmmptUzg-1NGQ_9xJSwuJUCX5Vxtt4ylgDHtZNpp6KS19Lx-peWZ9ruaAqs5tVoKFJzLKHBLxVrCP_f4VxMlmcqIBaLySNutY5_MRH62zgVW2y2tUepLkwG7DN_9GF2EMFnzNd-getFl-9rN65ryqwlfHaRLX_DkiUJG6GQmjk3YTPAlii1lPtqt5Wz9qiNmNmLV9mUwNGbRasv_DByoji4LDuh_ceCP5QDeFA8BB4y_OPCHcaD-9a-KfZ0_HMLynVhiu5AwcNm_uxlcwokpcl_srQBDxRbYJRh1IwwaLsj8eYCUI_0ZkPg5MM_tJt7UTb0S8pwGM8qrIXAlxBHzntDSy_YrYHYl2FnAHvJ3TVcgrJqGGK8BMCoB5AaTaginEgLSH3WS5NZD1DBVq2aOAKlhilk9chqsDENumM7f2cwarNYQuRKuNcJQzWOJATfCUC1XEoPeCEM1NyUGYxc1kCDm7iBWDUOr2SPd8xqx0aqFWcLsZA2660zcDrBTC5e0VvrrAXZqoR8xeIGF5Rkf5u9ouisxlPogFkgvvJvBZRX0e7qgAdI1y9E7KGQeFZZQ3O6GQXcdt4RB3O6EwcCupRUY5O1OGCzV1s0Cg7zNMMAKsKAmrM7KzzJ8YCGcFBEw_qFk6uVa8f_WdoEsmfzvA453AZczx_MaZnwVUDoo6WstPxxeR8SjQ3FA2y2F1YdYvqcil3LE5QfGqTx_TTzIbw_Fqy-w_WXR9R4gJLxmLIjzd2HIfE7D4sV9j8bcD0l6WE2QnkdwmC6cS9OYHrHG05PlhKN0RmeX8rMaIYtm-bn05edpbkCoELxII7e1n9FZ0Rnxfk0yhzd2zugMVq7id53u5SWcQyeK4qOn4_4ws81LhaeQJSs-iwCnIkriZd1dehVHlq6-hOSHoyDx6EWYHp-YlQfkDoa2srEc_QSny6dbYBB8e-SOze7Qf__nfyE1Rr3j__V_5AdGugXVhIOzUibOKhAPYgrH9aVjo3BKX36t59cB48vuTX6iIwjDAT7I30RQUPlNhOyVqsMzOkMjFkXJnKcsUztZQekIhxGkZASLJZHOAnZHgrx_5UK8XJiTcyJN5srC4xmd7YuBn9GZpGhG0PzTLFiVRgUOq10jewd9K0sSYIJWllHJ4xvlGZdDyi9Cjz6-64R-sFyU0l6Up1st13FlyvwHkS4Fakq7eL_QkKMokYdHXk8jSnPyaWXq9WHjS16xRDy8RD2JM68n6ZeifR4Rc1wpbons1dKyx0JYAxAvBcpt-tX0LNdD8CGVLSQt14fqL5PMVWxpI6-XrCeP84D5PHvbvpqmaSVU1NpI0hWcL6PoCrJXT9BewGLaE2fDXi9YjYxCHSQroYuLbRJaYEzVHvA-Uz4LXJnaL9jrImaJlud0XKPl8slGskGVl4keYFiRt0M5Ne7mpKQESL2UTwmlYRaI9CM2kieTo596xwN0HfmwJRq9QfojkqesojeZ23sUUXJf5bRodU6L1tBpST2U64jSA91x8oXY1-WNdMWH5mBLtaBhXBCvxjOpIXWNh7KKtPTJr5fJ0QbEr0v1ynbsIpzQMAHfpdaKraWgt5uyFCSDeLk9W0H4Wo1ambLDeeDDK5AbnMKywqOLrWTNzguj5P47OIYlbP8cruFNlNzHwxkN5Ec8qggKVfK3QvKaG4m6hPVlBmAJ1av0YMqKn573XUXG7NlGwslKL6OYxPEqSVWWvCsyCeHVnjQiqTWVeT0RkWy3k3n9IiJ5gZFcwrZuIb-DT1P6MAJ6U_pkAvrJVNFw_gf4LK9JInIH5TY_bK8QA6ssB0sfkKiWgALHyzSo1JdXqz6ZoFQrTSFGW7Qlq_gygmVYvr_HfzZlMZdsRz9hEw3n6D9ga9wnkYtMNxShkyHsGYSznd6e-_xPrjJxrjOCOMfy0L1KnSlRr04OChwvE4FSX74f99MPy6CfdDCFguVvTPNHuTE4PXBisY8qdzX_yaUgF4KURjUSkD-t5n76-GWsz9r4fnzPvy1U5vwRi2M0ILM5uvo4OEFvEHyE-l-FyzlFavhcel7N6bzCy3hdtPP9uL301agyx6_IHMHB3AJpL6AkQvtiaw6Co7oB4AOl3p9cBApzL-n0cdyNpzVSsETJOkkooXlpjq_oz_eThj88R6di_bXn6AY-T0iQHb9Ja1J0shYqVavMza0gexnPV3v2ivieLbQLxmc3Ykk537GYS0K6BzLdyvkqpUHyKe0oPr8itXIAj9CQR_59nQiIj9FKHC9jf1WnKkQgvc7PLpV7LMQ16GC22UL0PjtSFO6QeFnJ6wUkjtMtkyRXigtI_IVE2rAkhC9QxnoHjbLKTnZdqueABME5wk_px6rEnh7mweYLXdcUbFqqgk0HKzrGumLolqGYGNuK5ZqaYquWo9jYNRTbMU3FwYalOI6mKo7jWoprmYaiqa7qKpqm6raiYWzqioYNU1M0bGnw66iqoukOdhTNwBZWNEMHKNPCJvzamqKZjmYommU48tdVNFs1Hfi1bUWzdcdSNNsBKMdxsKI5LtYVrKqGoWDVgUGorokVrGmapmBoUsFYx66CsWVpCsaOJn4xlLu2pWAd-ol1S3UUrNu6pWADO7aCDUPVFGxYJpTYDvy6GCvYEte2qekKtm3VVLCjmqqCHWw5CnZMqO840CvXMeDXNTRFV1XDVnRVU1VF2FxFVy0TSqBFXbUtrOiaobqK2A6m6NhxNUXXVddVdN3G4teEEtdxFd1QNVPRDaxqim6Ytqrohu2Yim66UGK6jq3olm6Zim6ZrqXotorhFxtY0W0bfh3DdOHX0hXdsW24djRd0V1dtRVDUzVbMbCm6oqBsakqYoOYYuiGCXJhYqwYBlYNxTAs1VQMwzbg19EtxTBVDYtfXTFMG64tDNeWoWLFsDXA5miapRiObuiK4QCdDce0HMVwbFtXDFcD6XN11VEM13I1xVR1Ayumaug2_JquYmrQcxNrjqqY2LJUxdSxjRXTUHVNMQ3NxIop5Mq0XE1VTFvVXcV0dVWHX8tRTNdxNMVSTdVUxOY1xdI01VAsDWtwrdu6Ymmm6SqW5lq6YmHDMhRLtzRVsXQbynXHcRTLAO5bQBrFMmzLUSxTVd1OejIViZ66y2osrAiPKP1Mo1hsv9K-Zu8EHN4MLlPzO-V8Hh_s7y8Wi7054VM2po9-QPdGbLY_J3HsP9C3wqS9BVz73W63ezSZHP82Ob3sTbo_n06efjn5tLghj3F4Zi5G46n1cHH8xSf-Zff93Zdv4TD2Ll11wX4_Pb6adPHRMcUfjy7c3rWq90e_dn89OZp_-va-x2_63wZ35vvFfRhd3z8OftHOv9yE3vXF6ci8vfj865l2f387OiLa54Xxy-WU6po7-HJ6NFFnp4T8_D6itwvz7tf3yd3Z26vRe0-9168177OrBedffvWcU-PkfPKNRqf2wjiyJzfJ8eJL_5fp1e2Jbtz-Ol18Oze-LNzf3n_86L7v-fe_fLu-m3-xg9_e_kJN6s2-JJOPZKDPP30LVTJzv01-jqOfDTeKZw_vf_56E7m3T_eXw1N-87NxGT2oDx-oe3KHjQd2-9VweqPF9OFkHt-cPn0aX2pXWFWPfrs-dj9e4JuQXnO7b1rj0PoYzu3TkPffWgv78evDw_hIdyYParc_td5--mre99nTWy10u339sdvtvkutf87HdDNlnE2q8rbYn-vWbARdqylmuaoNn-s4nZqNnes17boNnPtL3T6EuCPyPZoPIz1FLitPX8gVLdqGXdpZCnNF0X49mKljXKKFsNBN4LDhuGXKgCVt1J5m6qX2hA1pAqfbhlre9goWolE_HV3Xy3CupTdrT4Md6TkcWJgCLv9eZA7p0ccPckZPJ2A50YrJVZh18D15WkXM9ekkWZrK0slKTCaZqQbDnBpLafZSI8ejrDk595dn7qUZWszK6cy6NpuKWTOdEctzm5if0hmoNE8I213I6rJ0Hu6D8yRdLfCvckcLPgycfv14yCPx0eP6Y95_Zyzb6KrLu1-EFwlXX7LvsBzu9wmffhyLL1z54QT_rd36f6oP38Y=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Sundering",
+      "oils": [
+        "Disgust",
+        "Paranoia",
+        "Ire"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Sundering",
+      "oils": [
+        "Disgust",
+        "Paranoia",
+        "Ire"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 38,
+        "dir": "Speed, CDR & Moving Offense",
+        "title": "Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1",
+        "levelRange": "Lv 1-34",
+        "hasAttr": true,
+        "benefit": "+4% MS, +22% CDR (Volatile Catalyst + Multitasking), +50% Attack Dmg while Moving (Spray & Pray), +100% EV when Hit Recently (Escape Strategy), -20% Enemy Crit Dmg, Jewel #1 (60735: Heart of the Well!)",
+        "hint": "Allocate Attribute Highway nodes via AttributeOverrides: 19 STR, 11 INT, 4 DEX across all 34 travel nodes for 100% GREEN Attributes (121/118/64 >= 116/116/64)!"
+      },
+      {
+        "idx": 2,
+        "start": 39,
+        "end": 73,
+        "dir": "4-Charm & Deflection Fortress",
+        "title": "Hunter's Talisman (4th Charm!) -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> Trained Deflection + Jewel #2",
+        "levelRange": "Lv 35-62",
+        "hasAttr": true,
+        "benefit": "+1 Charm Slot (4 Charms w/ Sun Clan Relic -> +200 Life on Elevore!), +30% Dmg & +6% MS w/ Active Charm, +9% Deflection Mitigation (40% -> 49%!), +12% EV->Defl, +1 Stun Thresh/DEX (The Great Boar -> 4,896 Stun Thresh!), Jewel #2 (42961)",
+        "hint": "NEVER take Unwavering Stance (halves Sprint MS!) and SKIP Glancing Blows (natural Sprint EV already hits 95% Deflection & 75% Evade -> skipping Glancing Blows grants +69% MORE EHP!)."
+      },
+      {
+        "idx": 3,
+        "start": 74,
+        "end": 105,
+        "dir": "Blind, Impale & Extra Phys",
+        "title": "Disorientation -> Shuriken -> Material Solidification (+8% Extra Phys!) + Jewels #3 & #4",
+        "levelRange": "Lv 63-84",
+        "hasAttr": true,
+        "benefit": "+25% Dmg vs Blinded (Gloomform permanent Blind!), +8% Extra Physical Damage & +15% Broken Armour Effect (Material Solidification), +2 Max Impales & +25% Surpassing extra Impale extract (Shuriken), Jewels #3 & #4 (31683, 33989)",
+        "hint": "All 4 Jewels socket 1x Heart of the Well (18% CDR + 15% Instant Leech!) + 3x Rare Emeralds (12% Attack Dmg, 16% EV, 5% CDR, 18% Attack Crit Dmg) for 151% Global CDR -> 201% QP CDR (10.03 pulses/s)!"
+      },
+      {
+        "idx": 4,
+        "start": 106,
+        "end": 117,
+        "dir": "Mach-3 Sprint Endgame",
+        "title": "Marathon Runner (+12% Sprint MS) -> Agile Sprinter (+100% Sprint EV) -> Escape Velocity -> Catlike Agility",
+        "levelRange": "Lv 85-94",
+        "hasAttr": true,
+        "benefit": "+12% Sprint MS (Marathon Runner), +100% EV while Sprinting (Agile Sprinter -> stacks w/ Gloomform 2x EV!), +3% MS & +55% EV (Escape Velocity + Catlike Agility) -> 117/117 Lv 94 complete!",
+        "hint": "Finishes cleanly at Lv 94 (117 Main + 8 Ascendancy, 100% BFS connected from 50459 & 36365) with 75/75/75/75 Resists, 46,291 EHP, and +209.4% Sprint MS!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "As the Whispers Demand (Ritual Sacrifice)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "+3% MS (22661) -> Ritual Sacrifice (30233: steal Rare monster mods like mini-Headhunter while leveling & mapping!)",
+        "hint": "Mandatory pathing prerequisite to Devotion to the King (Queen's Procession). Connected directly from 36365 -> 22661 -> 30233."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Devotion to the King (Queen's Procession!)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "+3% MS (30100) -> Grants Skill: Queen's Procession (38813) — unlocks the entire Gloomform Sprint Autobomber loop!",
+        "hint": "Equip Gloomform (1 Regal!) + Elevore v4 (3-4 ex!) as soon as you complete Trial 2 — zero-button Sprint autobombing turns on immediately!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Unfurled Finger (+3rd Ring Slot!)",
+        "levelRange": "Lv 60+",
+        "hasAttr": false,
+        "benefit": "+1 Ring Slot (34785) for a 3rd Flat-Phys + Life + EV + 12% CDR of Kurgal Ring!",
+        "hint": "CRITICAL: Path ONLY through Reduced Resistances (17058, -20% Ele Res) — NEVER take -30% Mana (58574) or -25% Spirit (42017)!"
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Mystic Attunement (+25% Rings & Amulet!)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "+3% Attributes (3223) -> +25% increased bonuses from ALL 3 Rings & Solar Amulet (7068): scales 3x 12% CDR Rings -> +45% CDR, Solar Amulet -> +78 Spirit, +3x Flat Phys, +3x Life, +3x EV, & Resists!",
+        "hint": "Confirmed live in PoB2 1.0.1 LuaJIT: Mystic Attunement directly multiplies of Kurgal CDR on all 3 Rings (12% -> 15% each = +45% Global CDR)!"
+      }
+    ],
+    "passives": [
+      {
+        "id": "gloom_n13828",
+        "nodeId": 13828,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - +16 to Evasion Rating"
+      },
+      {
+        "id": "gloom_n49691",
+        "nodeId": 49691,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - +16 to Evasion Rating"
+      },
+      {
+        "id": "gloom_n31409",
+        "nodeId": 31409,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n50437",
+        "nodeId": 50437,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n35987",
+        "nodeId": 35987,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Blur - 4% increased Movement Speed; 20% increased Evasion Rating; +10 to Dexterity"
+      },
+      {
+        "id": "gloom_n48401",
+        "nodeId": 48401,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n10909",
+        "nodeId": 10909,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n16489",
+        "nodeId": 16489,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n28556",
+        "nodeId": 28556,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n48568",
+        "nodeId": 48568,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n26786",
+        "nodeId": 26786,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n59881",
+        "nodeId": 59881,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n18882",
+        "nodeId": 18882,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n42250",
+        "nodeId": 42250,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n44605",
+        "nodeId": 44605,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Remorseless - 15% increased Projectile Damage; 30% increased Stun Buildup against enemies within 2 metres; +5 to Strength and Dexterity"
+      },
+      {
+        "id": "gloom_n16484",
+        "nodeId": 16484,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n29941",
+        "nodeId": 29941,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Bleeding Duration - 5% increased Bleeding Duration"
+      },
+      {
+        "id": "gloom_n38779",
+        "nodeId": 38779,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Armour and Evasion - 12% increased Armour and Evasion Rating"
+      },
+      {
+        "id": "gloom_n57039",
+        "nodeId": 57039,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Cooldown Recovery Rate - 5% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "gloom_n18923",
+        "nodeId": 18923,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n28268",
+        "nodeId": 28268,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "gloom_n11037",
+        "nodeId": 11037,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Volatile Catalyst - 8% increased Area of Effect; 10% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "gloom_n44836",
+        "nodeId": 44836,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Feel no Pain - 20% increased Stun Threshold; 20% increased Armour and Evasion Rating"
+      },
+      {
+        "id": "gloom_n24922",
+        "nodeId": 24922,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n46402",
+        "nodeId": 46402,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n47150",
+        "nodeId": 47150,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Armour and Evasion - 12% increased Armour and Evasion Rating"
+      },
+      {
+        "id": "gloom_n61104",
+        "nodeId": 61104,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Staggering Wounds - 15% increased Magnitude of Bleeding you inflict; 50% chance to Knock Back Bleeding Enemies with Hits"
+      },
+      {
+        "id": "gloom_n12451",
+        "nodeId": 12451,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Cooldown Recovery Rate - 5% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "gloom_n17077",
+        "nodeId": 17077,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attack Damage while Moving - 12% increased Attack Damage while moving"
+      },
+      {
+        "id": "gloom_n50342",
+        "nodeId": 50342,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n56910",
+        "nodeId": 56910,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Battle-hardened - Hits against you have 20% reduced Critical Damage Bonus; 20% increased Armour and Evasion Rating; +5 to Strength and Dexterity"
+      },
+      {
+        "id": "gloom_n60735",
+        "nodeId": 60735,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Jewel Socket"
+      },
+      {
+        "id": "gloom_n33751",
+        "nodeId": 33751,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Cooldown Recovery Rate - 5% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "gloom_n51463",
+        "nodeId": 51463,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Attack Damage while Moving - 12% increased Attack Damage while moving"
+      },
+      {
+        "id": "gloom_n5227",
+        "nodeId": 5227,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Escape Strategy - 100% increased Evasion Rating if you have been Hit Recently; 30% reduced Evasion Rating if you haven't been Hit Recently"
+      },
+      {
+        "id": "gloom_n4364",
+        "nodeId": 4364,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Reduced Movement Penalty and Attack Damage while Moving - 8% increased Attack Damage while moving; 2% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "gloom_n8810",
+        "nodeId": 8810,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Multitasking - 15% increased Skill Effect Duration; 12% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "gloom_n23736",
+        "nodeId": 23736,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Blur -> Volatile Catalyst -> Battle-hardened -> Escape Strategy -> Multitasking -> Spray & Pray + Jewel #1): Spray and Pray - 20% reduced Accuracy Rating while moving; 50% increased Attack Damage while moving; 5% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "gloom_n22976",
+        "nodeId": 22976,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Projectile Stun Buildup - 15% increased Projectile Stun Buildup"
+      },
+      {
+        "id": "gloom_n34201",
+        "nodeId": 34201,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n20952",
+        "nodeId": 20952,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n64345",
+        "nodeId": 64345,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Projectile Stun Buildup - 15% increased Projectile Stun Buildup"
+      },
+      {
+        "id": "gloom_n36596",
+        "nodeId": 36596,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Melee Stun Buildup - 15% increased Stun Buildup with Melee Damage"
+      },
+      {
+        "id": "gloom_n38463",
+        "nodeId": 38463,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n21111",
+        "nodeId": 21111,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Charm Activation Chance - 10% chance when a Charm is used to use another Charm without consuming Charges"
+      },
+      {
+        "id": "gloom_n22329",
+        "nodeId": 22329,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n30657",
+        "nodeId": 30657,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n43522",
+        "nodeId": 43522,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Charm Charges Used - 6% reduced Charm Charges used"
+      },
+      {
+        "id": "gloom_n45013",
+        "nodeId": 45013,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Press the Advantage - 20% increased Area of Effect if you've Stunned an Enemy with a Two Handed Melee Weapon Recently"
+      },
+      {
+        "id": "gloom_n24786",
+        "nodeId": 24786,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n28823",
+        "nodeId": 28823,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Charm Activation Chance - 10% chance when a Charm is used to use another Charm without consuming Charges"
+      },
+      {
+        "id": "gloom_n32891",
+        "nodeId": 32891,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection and Evasion - 8% increased Evasion Rating; Gain Deflection Rating equal to 4% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n33099",
+        "nodeId": 33099,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Hunter's Talisman - +1 Charm Slot"
+      },
+      {
+        "id": "gloom_n42961",
+        "nodeId": 42961,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Jewel Socket"
+      },
+      {
+        "id": "gloom_n331",
+        "nodeId": 331,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection and Evasion - 8% increased Evasion Rating; Gain Deflection Rating equal to 4% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n24287",
+        "nodeId": 24287,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n59303",
+        "nodeId": 59303,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Lucky Rabbit Foot - 30% increased Damage while you have an active Charm; 6% increased Movement Speed while you have an active Charm"
+      },
+      {
+        "id": "gloom_n15625",
+        "nodeId": 15625,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n34015",
+        "nodeId": 34015,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "gloom_n42103",
+        "nodeId": 42103,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Enduring Deflection - 20% increased Evasion Rating; Prevent +3% of Damage from Deflected Hits"
+      },
+      {
+        "id": "gloom_n23253",
+        "nodeId": 23253,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n48116",
+        "nodeId": 48116,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n2582",
+        "nodeId": 2582,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n59368",
+        "nodeId": 59368,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Stun Threshold - 12% increased Stun Threshold"
+      },
+      {
+        "id": "gloom_n22811",
+        "nodeId": 22811,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): The Wild Cat - Gain Deflection Rating equal to 12% of Evasion Rating; 40% increased Evasion Rating while moving; +10 to Dexterity"
+      },
+      {
+        "id": "gloom_n53272",
+        "nodeId": 53272,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n61215",
+        "nodeId": 61215,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Stun Threshold - 12% increased Stun Threshold"
+      },
+      {
+        "id": "gloom_n2560",
+        "nodeId": 2560,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n37242",
+        "nodeId": 37242,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Stun Threshold - 12% increased Stun Threshold"
+      },
+      {
+        "id": "gloom_n20044",
+        "nodeId": 20044,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n54031",
+        "nodeId": 54031,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): The Great Boar - +1 to Stun Threshold per Dexterity; +1 Life per 4 Dexterity; +5 to Strength"
+      },
+      {
+        "id": "gloom_n30736",
+        "nodeId": 30736,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Deflection - Gain Deflection Rating equal to 8% of Evasion Rating"
+      },
+      {
+        "id": "gloom_n52180",
+        "nodeId": 52180,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Hunter's Talisman -> Lucky Rabbit Foot -> Enduring Deflection -> The Wild Cat -> The Great Boar -> Trained Deflection + Jewel #2): Trained Deflection - Prevent +6% of Damage from Deflected Hits"
+      },
+      {
+        "id": "gloom_n27705",
+        "nodeId": 27705,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n30047",
+        "nodeId": 30047,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n21280",
+        "nodeId": 21280,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n48773",
+        "nodeId": 48773,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n15671",
+        "nodeId": 15671,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gloom_n28050",
+        "nodeId": 28050,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n14262",
+        "nodeId": 14262,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gloom_n60505",
+        "nodeId": 60505,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n63888",
+        "nodeId": 63888,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n35901",
+        "nodeId": 35901,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n41017",
+        "nodeId": 41017,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gloom_n65009",
+        "nodeId": 65009,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "gloom_n6951",
+        "nodeId": 6951,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "gloom_n7294",
+        "nodeId": 7294,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Armour Break and Physical Damage - Break 10% increased Armour; 6% increased Physical Damage"
+      },
+      {
+        "id": "gloom_n45012",
+        "nodeId": 45012,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "gloom_n45712",
+        "nodeId": 45712,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gloom_n61373",
+        "nodeId": 61373,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Damage vs Blinded - 15% increased Damage with Hits against Blinded Enemies"
+      },
+      {
+        "id": "gloom_n8246",
+        "nodeId": 8246,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Surpassing Impale Extraction Chance - 15% Surpassing chance to extract an additional Impale"
+      },
+      {
+        "id": "gloom_n23608",
+        "nodeId": 23608,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "gloom_n33729",
+        "nodeId": 33729,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gloom_n39307",
+        "nodeId": 39307,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Physical Damage - 10% increased Physical Damage"
+      },
+      {
+        "id": "gloom_n63610",
+        "nodeId": 63610,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Blind Effect - 10% increased Blind Effect"
+      },
+      {
+        "id": "gloom_n24401",
+        "nodeId": 24401,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "gloom_n37026",
+        "nodeId": 37026,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Armour Break and Physical Damage - Break 10% increased Armour; 6% increased Physical Damage"
+      },
+      {
+        "id": "gloom_n44204",
+        "nodeId": 44204,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Elemental Damage and Flammability Magnitude - 20% increased Flammability Magnitude; 8% increased Elemental Damage"
+      },
+      {
+        "id": "gloom_n37742",
+        "nodeId": 37742,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Shuriken  - You can apply +2 Maximum Impales on targets; 25% Surpassing chance to extract an additional Impale"
+      },
+      {
+        "id": "gloom_n38459",
+        "nodeId": 38459,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Disorientation - 25% increased Blind Effect; 25% increased Damage with Hits against Blinded Enemies"
+      },
+      {
+        "id": "gloom_n12611",
+        "nodeId": 12611,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Harness the Elements - 20% increased Damage for each type of Elemental Ailment on Enemy"
+      },
+      {
+        "id": "gloom_n27513",
+        "nodeId": 27513,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Material Solidification - Gain 8% of Damage as Extra Physical Damage; 15% increased effect of Fully Broken Armour"
+      },
+      {
+        "id": "gloom_n63759",
+        "nodeId": 63759,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Stacking Toxins - Targets can be affected by +1 of your Poisons at the same time; 20% reduced Magnitude of Poison you inflict"
+      },
+      {
+        "id": "gloom_n31683",
+        "nodeId": 31683,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Jewel Socket"
+      },
+      {
+        "id": "gloom_n33989",
+        "nodeId": 33989,
+        "weaponSet": 0,
+        "minLevel": 63,
+        "maxLevel": 100,
+        "note": "Step 3 (Disorientation -> Shuriken -> Material Solidification + Jewels #3 & #4): Jewel Socket"
+      },
+      {
+        "id": "gloom_n12253",
+        "nodeId": 12253,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "gloom_n29843",
+        "nodeId": 29843,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Evasion and Reduced Movement Penalty - 10% increased Evasion Rating; 2% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "gloom_n62464",
+        "nodeId": 62464,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n24656",
+        "nodeId": 24656,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Evasion and Movement Speed while Sprinting - 15% increased Evasion Rating while Sprinting; 2% increased Movement Speed while Sprinting"
+      },
+      {
+        "id": "gloom_n17854",
+        "nodeId": 17854,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Escape Velocity - 3% increased Movement Speed; 30% increased Evasion Rating"
+      },
+      {
+        "id": "gloom_n20831",
+        "nodeId": 20831,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Catlike Agility - 25% increased Evasion Rating; 40% increased Evasion Rating if you've Dodge Rolled Recently; 3% reduced Movement Speed Penalty from using Skills while moving"
+      },
+      {
+        "id": "gloom_n15814",
+        "nodeId": 15814,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Evasion while Sprinting - 25% increased Evasion Rating while Sprinting"
+      },
+      {
+        "id": "gloom_n54152",
+        "nodeId": 54152,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Sprint Movement Speed - 3% increased Movement Speed while Sprinting"
+      },
+      {
+        "id": "gloom_n12800",
+        "nodeId": 12800,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Evasion while Sprinting - 25% increased Evasion Rating while Sprinting"
+      },
+      {
+        "id": "gloom_n43453",
+        "nodeId": 43453,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Sprint Movement Speed - 3% increased Movement Speed while Sprinting"
+      },
+      {
+        "id": "gloom_n8896",
+        "nodeId": 8896,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Agile Sprinter - 100% increased Evasion Rating while Sprinting"
+      },
+      {
+        "id": "gloom_n64050",
+        "nodeId": 64050,
+        "weaponSet": 0,
+        "minLevel": 85,
+        "maxLevel": 100,
+        "note": "Step 4 (Marathon Runner -> Agile Sprinter -> Escape Velocity -> Catlike Agility): Marathon Runner - 12% increased Movement Speed while Sprinting"
+      },
+      {
+        "id": "gloom_asc_1_22661",
+        "nodeId": 22661,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Movement Speed - 3% increased Movement Speed"
+      },
+      {
+        "id": "gloom_asc_2_30233",
+        "nodeId": 30233,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): As the Whispers Demand - Grants Skill: Ritual Sacrifice"
+      },
+      {
+        "id": "gloom_asc_3_30100",
+        "nodeId": 30100,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Movement Speed - 3% increased Movement Speed"
+      },
+      {
+        "id": "gloom_asc_4_38813",
+        "nodeId": 38813,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Devotion to the King - Grants Skill: Queen's Procession"
+      },
+      {
+        "id": "gloom_asc_5_17058",
+        "nodeId": 17058,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Reduced Resistances - -20% to all Elemental Resistances"
+      },
+      {
+        "id": "gloom_asc_6_34785",
+        "nodeId": 34785,
+        "weaponSet": 0,
+        "minLevel": 60,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Unfurled Finger - +1 Ring Slot"
+      },
+      {
+        "id": "gloom_asc_7_3223",
+        "nodeId": 3223,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Attributes - 3% increased Attributes"
+      },
+      {
+        "id": "gloom_asc_8_7068",
+        "nodeId": 7068,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Mystic Attunement - 25% increased bonuses gained from Equipped Rings and Amulets"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 13,
+      "actLabel": "Act 1 Opener (Lv 1-13): Twink Zoom + Rake & Stomping Ground Blitz!",
+      "loopSummary": "Equip Lv 1 Foxshade (+20% MS at Full Life) + Seven-League Step (+50% MS, or Wanderlust at Lv 11) + Blackheart Iron Ring + Splinter of Lorrata (Lv 1) or rare flat-Phys Spear. Start Lv 1-5 with Whirling Slash + Twister (or Explosive Spear), then at Lv 6 (Tier 3 Gem) swap to Rake + Stomping Ground — dashes through entire packs one-shotting everything! At Lv 10 turn on Herald of Blood (30 Spirit from Freythorn King in the Mists) and equip Goldrim (+35% All Res) + Chainsting (Lv 10 Spear).",
+      "clearingSteps": [
+        "Lv 1-5: Drop Whirling Slash -> fire Twister (or throw Explosive Spear) while sprinting straight through zones.",
+        "Lv 6-13: Hold Rake (linked to Stomping Ground + Brutality / Concentrated Area) to dash-cleave packs, with Lightning Spear for stragglers.",
+        "Lv 10+: Enable Herald of Blood (30 Spirit) for instant bloody pack chains!"
+      ],
+      "bossingSteps": [
+        "Spam Rake + Stomping Ground around the boss (Stomping Ground shockwaves hit hard with zero gear needed!).",
+        "Keep Spear Throw / Explosive Spear weaving whenever stepping out of boss slams."
+      ],
+      "jewellerAndSpiritNote": "Act 1 Freythorn (+30 Spirit): immediately cut Herald of Blood (Tier 4, Lv 10, 30 Spirit). Keep Str/Dex balanced on early Attribute Highway nodes so Stomping Ground scales hard!"
+    },
+    {
+      "minLevel": 14,
+      "maxLevel": 32,
+      "actLabel": "Act 2-3 Speedrun (Lv 14-32): Trial 1 Ritual Sacrifice (Mini-Headhunter!) + Blood Hunt + Tangletongue!",
+      "loopSummary": "Cut Spearfield (Lv 14) + Barrage (Lv 14) -> Blood Hunt (Lv 22, detonates Rake Bleeds on bosses!). Clear Act 2 Trial 1 for As the Whispers Demand (Ritual Sacrifice): cast it on every dead Rare monster to steal its Headhunter modifiers all campaign! At Lv 26-27 equip Tangletongue (Lv 26 Crit Spear) + Thrillsteel (Lv 27 Permanent Onslaught: +10% MS / +20% AS!).",
+      "clearingSteps": [
+        "Dash pack-to-pack with Rake (Stomping Ground + Brutality + Magnified Area) + Lightning Spear while Herald of Blood chain-explodes screens.",
+        "Press Ritual Sacrifice on EVERY Rare monster corpse to stack stolen Haste / Extra Damage / Shroud Walker buffs through the whole zone!"
+      ],
+      "bossingSteps": [
+        "Drop Spearfield under the boss -> Rake to stack a big Bleed -> detonate with Blood Hunt (Tier 7, Lv 22)!",
+        "At Lv 26+ with Tangletongue, crits double-scale your Bleed and burst Act 2-3 bosses in seconds."
+      ],
+      "jewellerAndSpiritNote": "Act 2 Relics: PICK Sun Clan Relic (+1 Charm Slot & +30% Charm Duration — needed for our 4-Charm Elevore Endgame!). Act 3 Azak Bog (+30 Spirit -> 60 total): enable Wind Dancer (30 Sp) + Herald of Blood (30 Sp)!"
+    },
+    {
+      "minLevel": 33,
+      "maxLevel": 59,
+      "actLabel": "Act 4-6 Mid-Campaign (Lv 33-59): Elevore Lv 33 + Saitha's Spear + Prepping the Sprint Swap!",
+      "loopSummary": "You can level effortlessly through Acts 4-6 on Rake + Blood Hunt + Lightning Spear (zero passive respec required — our exact Blur -> Battle-hardened -> Escape Strategy -> Spray & Pray -> Deflection tree powers BOTH Spear leveling AND Endgame Gloomform!). Equip Elevore v4 (Lv 33, 3-4ex) + 3-4 Charms (Ngamahu's Chosen + Fall of the Axe + Nascent Hope) as soon as you hit Lv 33, and upgrade to Saitha's Spear (Lv 33) or a fresh high-pDPS Rare Spear in Act 4-5. NOTE: Devotion to the King (Queen's Procession) requires completing the Endgame Ritual questline (The Bodach -> Mysterious Rites -> kill Queen in the Mists -> Ritual Sacrifice on her corpse) — if already unlocked on your character, swap to Gloomform (Lv 11) + Elevore (Lv 33) + Bijouborne (Lv 44) right after Trial 2!",
+      "clearingSteps": [
+        "Pre-Queen's Procession: Rake + Lightning Spear + Herald of Blood + Ritual Sacrifice Rare-mod stealing clears Acts 4-6 at absurd speed.",
+        "If Devotion to the King is unlocked early: equip Gloomform (Lv 11) + Elevore v4 (Lv 33) + Bijouborne (Lv 44) + highest-hit 2H Mace -> hold Sprint to autobomb!"
+      ],
+      "bossingSteps": [
+        "Pre-Queen's Procession: Spearfield -> Rake -> Blood Hunt + Barrage burst while Wind Dancer + Deflection keeps you safe.",
+        "Complete Act 3 Venom Draught of Stone (+25% Stun Threshold), Act 4 Rakiata's Lesson (+12% EV->Defl), Goddess of Justice, and all 3 Resistance Tattoos!"
+      ],
+      "jewellerAndSpiritNote": "Act 6 (+40 Spirit -> 100 Campaign Spirit): Herald of Blood (30) + Wind Dancer (30) + Ghost Dance (25-30) = 90/100 Spirit. Keep Berserk (Tier 14, Lv 58) ready for the Gloomform swap!"
+    },
+    {
+      "minLevel": 60,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~5-12 Div, Lv 60-85): Unlock Queen's Procession -> 1-Regal Marohi Erqi = 4.26M Real DPS!",
+      "loopSummary": "Complete the Ritual questline (The Bodach -> Mysterious Rites -> kill Queen in the Mists -> Ritual Sacrifice her corpse) to allocate Devotion to the King (Queen's Procession)! Swap into Gloomform (1 Regal) + Elevore v4 (3-4ex) + Marohi Erqi (Lv 60, 1 Regal — or 1-2d Rare Runeforged Forge Maul w/ only 72 STR req!) + Ab Aeterno v4 (Lv 65, 6-9ex) + Darkness Enthroned (Lv 62, 1ex) or Bijouborne (Lv 44, 1ex, 0 degen!) + 4 Charms + Heart of the Well (18% CDR + 15% Instant Leech). Instantly hits 4.26M Real DPS at 9.10 pulses/sec, 43.6k EHP, 95% Deflection, and +193.9% Sprint MS!",
+      "clearingSteps": [
+        "Hold Sprint! Queen's Procession triggers 0-CD Shadow Illusion (swap Concentrated Area -> Magnified Area II for 3.6m AoE) every 110ms while Herald of Ash explodes packs.",
+        "Use Ritual Sacrifice on tanky Rare corpses to stack free Headhunter mods while mapping."
+      ],
+      "bossingSteps": [
+        "Orbit tightly within 1m of the boss while Sprinting: Queen's Procession Crushes (-15% PDR), Breaks Armour (+40% Phys Taken w/ Uruk's Smelting), and self-hits to fire 445k+ Shadow Illusions + 4x 0-charge Elevore Charms 9x/sec!",
+        "Note: Marohi Erqi temporarily needs 239 STR (use STR rings/amulet until swapping to 72-STR Runeforged Forge Maul!)."
+      ],
+      "jewellerAndSpiritNote": "Keep the 5 Spirit buffs (Wind Dancer, Ghost Dance 20%Q, Berserk, Attrition, Herald of Ash) at Lv 16/20 for 100% GREEN Attributes (116/116/64) once on Forge Maul!"
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame Lv 94 (~50-65 Div): Runeforged Forge Maul + Chronomancy Boots -> 13.34M-14.33M Real DPS & +209.4% MS!",
+      "loopSummary": "Upgrade to Rare Runeforged Forge Maul (+3 Attack Skills, 16.4% local Crit, Crushes on Hit, only 72 STR req!), Uhtred's Sidereus Chronomancy Daggerfoot Shoes (28% CDR + 22% Sprint MS), +2 All Skills Solar Amulet (+1 Corrupt + +1 Ulaman Desecrated, Sundering Anoint), 3x 12% CDR of Kurgal Rings (scaled to +45% CDR by Mystic Attunement!), and Darkness Enthroned (Guatelitzi's Thesis + Rune of the Hunt = +66% Sprint MS) -> verified 1.27M Avg Hit x 10.03 pulses/sec = 13.34M/s Sustained (14.33M+Cull Ramped, 9.68M 3.6m Mapping), 46,291 EHP, 75% EV, 95% Deflection (49% Prev), -70% Enemy Crit, 75/75/75/75 Res, +209.4% Sprint MS!",
+      "clearingSteps": [
+        "1-gem mapping swap: swap Concentrated Area -> Magnified Area II on Shadow Illusion (3.6m radius, 9.68M/s + Herald of Ash).",
+        "Zero-Degen Mapping Alt: swap Darkness Enthroned -> Bijouborne (1ex) for the exact same 13.34M/s DPS & 46.4k EHP at +145.4% Sprint MS with zero Sprint degen!"
+      ],
+      "bossingSteps": [
+        "Hold Sprint in tight 1m orbit around Pinnacle Bosses -> 10.03 explosions/sec (99.7ms!) + 4x 0-charge Elevore Charms (30/30 Rage Berserk + Onslaught + ES Recharge + Instant Mana-to-Life heal!).",
+        "Optional Boss Utility Swap: swap Herald of Ash (30 Sp) -> Time of Need (30 Sp) OR Immortal Ribrattle + Brutus' Brain (42 Sp -> 177/178 Spirit)."
+      ],
+      "jewellerAndSpiritNote": "165/178 Spirit (+13 Free): Shadow Illusion (0) + Queen's Procession (0) + Wind Dancer (30) + Vitality I (20) + Ghost Dance 20%Q (25) + Berserk (30) + Attrition (30) + Herald of Ash (30)."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 1,
+      "title": "Lv 1 Twink Zoom Kit (Foxshade + Seven-League Step + Blackheart)",
+      "body": "Equip Foxshade (+20% MS at Full Life), Seven-League Step (+50% MS), Blackheart Ring, and Splinter of Lorrata (or rare Spear). Clear Strand/Act 1 start with Whirling Slash + Twister!"
+    },
+    {
+      "level": 6,
+      "title": "Lv 6 Speed Blitz: Rake + Stomping Ground + Lightning Spear!",
+      "body": "Cut Rake (Tier 3) + Stomping Ground (Tier 1 Support) + Lightning Spear (Tier 3). Hold Rake to cleave through Act 1-2 packs effortlessly!"
+    },
+    {
+      "level": 10,
+      "title": "Lv 10: Herald of Blood (30 Spirit) + Goldrim + Chainsting",
+      "body": "Kill Act 1 Freythorn King in the Mists (+30 Spirit) -> turn on Herald of Blood! Equip Goldrim (+35% All Res), Chainsting Spear, and Wanderlust at Lv 11 (+20% MS if not using Seven-League)."
+    },
+    {
+      "level": 14,
+      "title": "Lv 14: Spearfield + Barrage Boss Burst",
+      "body": "Cut Spearfield (Tier 5) + Barrage (Tier 5) to delete Act 1-2 bosses in seconds."
+    },
+    {
+      "level": 22,
+      "title": "Trial 1: Ritual Sacrifice (Mini-Headhunter!) + Blood Hunt",
+      "body": "Allocate As the Whispers Demand (Ritual Sacrifice) — press it on dead Rares to steal Haste/Damage buffs all campaign! Cut Blood Hunt (Tier 7) to detonate Rake Bleeds on bosses."
+    },
+    {
+      "level": 26,
+      "title": "Lv 26-27 Twink Power Spike: Tangletongue + Thrillsteel!",
+      "body": "Equip Tangletongue Forked Spear (Lv 26) + Thrillsteel (Lv 27 Permanent Onslaught: +10% MS / +20% AS) -> zoom straight through Act 3!"
+    },
+    {
+      "level": 33,
+      "title": "Lv 33: Elevore v4 (3-4ex) + Saitha's Spear + Act 3 Spirit (60 total)",
+      "body": "Enable Wind Dancer (30 Sp) + Herald of Blood (30 Sp). Equip Elevore v4 as soon as you want infinite 0-charge Charms; grab Sun Clan Relic (Act 2) and Venom Draught of Stone (Act 3)!"
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Devotion to the King (or Keep Zooming to Ritual Questline)",
+      "body": "Note: Devotion to the King (Queen's Procession) unlocks via the Endgame Ritual questline (The Bodach -> Mysterious Rites -> kill Queen in the Mists -> Ritual Sacrifice corpse). Once unlocked, swap straight into Gloomform + Elevore + 2H Mace!"
+    },
+    {
+      "level": 60,
+      "title": "Lv 60-65 Starter Autobomber Online (Marohi Erqi = 4.26M DPS!)",
+      "body": "Equip Gloomform (1 Regal) + Elevore v4 (3-4ex) + Marohi Erqi (Lv 60, 1 Regal) + Ab Aeterno v4 (Lv 65, 6-9ex) + Bijouborne (1ex) or Darkness Enthroned (Lv 62, 1ex) + Heart of the Well -> 0-button Sprint Autobomber deletes T15s!"
+    },
+    {
+      "level": 75,
+      "title": "Trial 3 & 4: Unfurled Finger (3rd Ring!) + Mystic Attunement (+25%)",
+      "body": "Path ONLY through -20% Ele Res (17058) to unlock 3rd Ring Slot + Mystic Attunement (+25% Rings & Amulet -> +45% CDR from 3x of Kurgal Rings & +78 Spirit from Solar Amulet!)."
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Complete (117+8): 13.34M-14.33M Real DPS & +209.4% Sprint MS!",
+      "body": "Runeforged Forge Maul (72 STR req!) + Chronomancy Boots + +2 All Skills Solar Amulet -> 10.03 pulses/s (99.7ms), 46,291 EHP, 95% Deflection, 75/75/75/75 Res, 100% GREEN Attributes!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 32,
+      "label": "Act 1-3 Twink & SSF Leveling Kit (< 30 ex)",
+      "title": "Foxshade + Seven-League / Wanderlust + Goldrim + Tangletongue + Thrillsteel",
+      "items": [
+        {
+          "id": "b1_lv1",
+          "kind": "gear",
+          "head": "Lv 1-11: Foxshade (Lv 1, +20% MS) + Seven-League Step (Lv 1, +50% MS) or Wanderlust (Lv 11, +20% MS) + Blackheart (Lv 1) + Goldrim (Lv 10, +35% All Res)",
+          "note": "Blasts Acts 1-3 on Rake + Stomping Ground + Herald of Blood with zero resist worries!"
+        },
+        {
+          "id": "b1_lv2",
+          "kind": "gear",
+          "head": "Lv 10-33 Spears: Chainsting (Lv 10) -> Tangletongue (Lv 26 Crit Spear!) -> Saitha's Spear (Lv 33) + Thrillsteel (Lv 27 Permanent Onslaught!)",
+          "note": "Zero passive respec needed — pairs directly with our Blur -> Battle-hardened -> Escape Strategy leveling tree!"
+        }
+      ]
+    },
+    {
+      "minLevel": 33,
+      "maxLevel": 59,
+      "label": "Act 4-6 Transition Kit (~10 ex)",
+      "title": "Gloomform (1 Regal) + Elevore v4 (3-4ex) + 4 Unique Charms + Bijouborne (1ex)",
+      "items": [
+        {
+          "id": "b1_core1",
+          "kind": "gear",
+          "head": "Gloomform Waxed Jacket (Lv 11, 1 Regal!) + Elevore v4 Hunter Hood (Lv 33, 3-4 ex!) + Bijouborne (Lv 44, 1 ex) / Darkness Enthroned (Lv 62, 1 ex)",
+          "note": "Keep ready in stash for the instant you finish the Ritual Questline (Queen in the Mists) to unlock Devotion to the King!"
+        },
+        {
+          "id": "b1_core2",
+          "kind": "gear",
+          "head": "4x Unique Charms: Ngamahu's Chosen + The Fall of the Axe + Nascent Hope + Arakaali's Gift v2 + Heart of the Well (18% CDR + 15% Instant Leech, 8c+!)",
+          "note": "Powers permanent 30/30 Rage, permanent Onslaught + Slow Immunity, instant ES Recharge start, and 15% Instant Life Leech!"
+        }
+      ]
+    },
+    {
+      "minLevel": 73,
+      "maxLevel": 85,
+      "label": "Starter Endgame (~5-12 Div -> 4.26M Real DPS / 43.6k EHP)",
+      "title": "Marohi Erqi (or Budget Runeforged Forge Maul) + Ab Aeterno v4 + Uncorr +1 Ulaman Amulet + 3x of Kurgal Rings",
+      "items": [
+        {
+          "id": "b1_st1",
+          "kind": "gear",
+          "head": "Marohi Erqi (1 Regal; needs 239 STR temporarily) OR 1-2 Div Rare Runeforged Forge Maul (72 STR req!) + Ab Aeterno v4 (6-9 ex)",
+          "note": "Already hits 4.26M Real DPS at 9.10 pulses/sec and +193.9% Sprint MS!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Full Endgame (~50-65 Div -> 13.34M–14.33M Real DPS / 46.3k EHP / +209.4% Sprint MS)",
+      "title": "High-Phys/Crit +3 Attack Runeforged Forge Maul + Uhtred's Sidereus Chronomancy Boots + +2 All Skills Solar Amulet",
+      "items": [
+        {
+          "id": "b1_end1",
+          "kind": "gear",
+          "head": "Runeforged Forge Maul (~18-25d): 175% Phys, 76% Hybrid, T1 Flat Phys, +3 Attack Skills (Essence of Battle), 64% Local Crit (16.4% base!), +24% Crit Dmg | 1x Perfect Iron Rune + 1x Farrul's Rune of the Hunt",
+          "note": "Single biggest DPS jump in the build (3x Starter DPS with only 72 STR requirement!)."
+        },
+        {
+          "id": "b1_end2",
+          "kind": "gear",
+          "head": "Chronomancy Daggerfoot Shoes (~12-16d, Uhtred's Sidereus): 32% MS/24% Slow, 22% Sprint MS, 150 Life, 28% CDR, 25% EV->Defl, 26% Chaos Res + +2 All Skills Solar Amulet (~12-15d) + 3x 12% CDR of Kurgal Rings (~8-10d)",
+          "note": "Pushes Queen's Procession to 201% CDR (10.03 pulses/s = 99.7ms!) and caps 75/75/75/75 Resists with 46,291 EHP!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 5,
+        "text": "Lv 1-5: Whirling Slash (Martial Tempo / Rapid Attacks I) + Twister (or Explosive Spear). Upgrade straight to Rake at Lv 6!",
+        "warning": "Put a couple STR nodes early if running Stomping Ground at Lv 6!"
+      },
+      {
+        "maxLevel": 21,
+        "text": "Lv 6-21: Rake (Stomping Ground + Brutality I + Concentrated Area) + Lightning Spear (Volt / Rapid Attacks I) + Spearfield (Lv 14) + Barrage (Lv 14).",
+        "warning": "Rake + Stomping Ground is the fastest Huntress Act 1-2 clearer in PoE 2 1.0.1!"
+      },
+      {
+        "maxLevel": 59,
+        "text": "Lv 22-59 (Pre-Queen's Procession): Rake (Stomping Ground + Brutality II + Magnified Area) + Blood Hunt (Lv 22: Execute + Concentrated Area + Brutality II -> detonates Bleeds on bosses!) + Lightning Spear + Spearfield + Ritual Sacrifice (cast on Rare corpses!).",
+        "warning": "As soon as you unlock Devotion to the King (Ritual questline), drop all Spear skills and swap to Gloomform 0-CD Shadow Illusion + Queen's Procession!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Main 6L (Body Armour): Lv 20/20 Shadow Illusion (from Gloomform -> Lv 25 w/ +3 Weapon + +2 Amulet!). Trigger 6L (Ascendancy): Lv 20/20 Queen's Procession (from Devotion to the King -> Lv 25!). Keep all 5 Spirit Buffs (Wind Dancer, Ghost Dance, Berserk, Attrition, Herald of Ash) at Lv 16/20 for 100% GREEN Attributes (116/116/64 req) with only 0.6% DPS difference vs Lv 20!",
+        "warning": "Remember: Shadow Illusion scales with +Attack Skills & +All Skills (NOT +Melee Skills!), and ignores Weapon Attack Speed completely!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 32,
+        "text": "Act 1 (+30 Sp): Herald of Blood (30 Sp) | Act 3 (+60 Sp): Herald of Blood (30) + Wind Dancer (30) = 60/60 Spirit!",
+        "warning": "Grab the Sun Clan Relic in Act 2 for +1 Charm Slot (sets up 4 Charms for Elevore!)."
+      },
+      {
+        "maxLevel": 59,
+        "text": "Act 4-6 (60-100 Sp): Herald of Blood (30) + Wind Dancer (30) + Ghost Dance (30) = 90/100 Spirit!",
+        "warning": "Cut Berserk (Tier 14, Lv 58) + Attrition + Herald of Ash so they are ready the moment you swap to Gloomform!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "165/178 Spirit (+13 Free! 100 Campaign + 78 Solar Amulet x1.25 Mystic Attunement): Shadow Illusion (0) + Queen's Procession (0) + Wind Dancer (30) + Vitality I (20) + Ghost Dance 20%Q (25) + Berserk (30) + Attrition (30) + Herald of Ash (30).",
+        "warning": "Boss Utility Swap: Swap Herald of Ash (30 Sp) -> Time of Need (30 Sp) for Curse/Ailment cleanse + periodic heal, OR -> Immortal Ribrattle + Brutus' Brain (42 Sp -> 177/178 Spirit) for triple Curse Auras!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 59,
+        "text": "Campaign Supports: Rake = Stomping Ground + Brutality I/II + Magnified Area | Blood Hunt = Concentrated Area + Execute + Heft | Lightning Spear = Rapid Attacks I/II + Primal/Elemental Armament.",
+        "warning": "Save a 5L/6L Lesser+Greater Jeweller's Orb for Gloomform Shadow Illusion & Queen's Procession!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Shadow Illusion 6L (Boss): Pure Brutality + Concentrated Area + Exploit Weakness + Close Combat II + Heft (Mapping swap: Concentrated Area -> Magnified Area II for 3.6m AoE!). Queen's Procession 6L: Cooldown Recovery II (+40% CDR!) + Armour Break III + Uruk's Smelting (+20% perm Phys Taken!) + Impale (+1 Impale -> 3x 90% Impales!) + Magnified Area II (4.2m trigger radius!).",
+        "warning": "Heft beat Blindside (723k vs 702k), Dialla's Desire (654k), and Supercritical (636k) in live Headless PoB2 1.0.1 testing. Zero unobtainable Tier-0 gems used!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 59,
+        "text": "Campaign Bosses (Lv 6-59): Drop Spearfield under boss -> tap Rake (applies big Bleed + Stomping Ground burst) -> detonate Bleed with Blood Hunt (Lv 22+) -> repeat! Cast Ritual Sacrifice on any Rare adds for stolen Haste/Damage buffs!",
+        "warning": "Finish The Bodach -> Mysterious Rites -> kill Queen in the Mists -> Ritual Sacrifice her corpse in Endgame Ritual to unlock Queen's Procession!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Hold Sprint and orbit tightly within 1m of the Pinnacle Boss: Queen's Procession pulses every 99.7ms (10.03/s), immediately Crushing (-15% PDR) + Breaking Armour (+20% Phys Taken + 20% Uruk's Smelting) + stacking 3x super-Impales while self-hitting you to fire 0-CD 1.27M–1.36M Shadow Illusion blasts AND triggering Elevore v4's 4 zero-charge Charms 9.5 times/sec!",
+        "warning": "Do NOT take Unwavering Stance (halves Sprint MS!). If any boss Heavy-Stun feels tight in-game, swap Arakaali's Gift -> Magic Stone Charm (Cannot be Stunned during effect)!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 32,
+          "note": "Lv 1-9: Splinter of Lorrata (Lv 1) or Rare Flat-Phys Spear | Lv 10: Chainsting | Lv 26: Tangletongue Forked Spear (huge Crit for Rake/Blood Hunt!). Socket Iron Runes!"
+        },
+        {
+          "minLevel": 33,
+          "maxLevel": 59,
+          "note": "Lv 33-59 (Pre-QP): Saitha's Spear (Lv 33) or fresh Act 4-6 high-pDPS Rare Spear. Once Queen's Procession unlocks at Lv 60: swap immediately to 1-Regal Marohi Erqi (Lv 60, 4.26M DPS!) or 1-2d Rare Runeforged Forge Maul (only 72 STR req!)."
+        },
+        {
+          "minLevel": 70,
+          "maxLevel": 100,
+          "note": "Runeforged Forge Maul (~18-25d; Starter: Marohi Erqi 1 Regal!): 126-171 base Phys, 10% Base Crit, Crushes Enemies on Hit, ONLY 72 STR req! 3P: 175% Phys, 76% Hybrid Phys/Acc, 46-78 Flat Phys. 3S: +3 Attack Skills (Perfect Essence of Battle), 64% Local Crit (16.4% base!), +24% Local Crit Dmg. Sockets: 1x Perfect Iron Rune + 1x Farrul's Rune of the Hunt (+50% Attack Dmg vs Rare/Unique!)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 37,
+          "note": "Lv 1-37 Twink: Foxshade Quilted Vest (Lv 1, ~1ex: +20% MS at Full Life!) or rare EV/Life/Res chest. Swap into Gloomform (Lv 11, 1 Regal!) as soon as Queen's Procession is unlocked!"
+        },
+        {
+          "minLevel": 38,
+          "maxLevel": 100,
+          "note": "Gloomform Waxed Jacket (1 Regal! v3): Grants Lv 20 Shadow Illusion, 150% EV/ES, +20 DEX, +20% Fire Res, Evasion Rating is DOUBLED while Sprinting, Enemies in Presence are Blinded! LEGAL SOCKETS: 1x Legacy of Briskwrap (30% EV->Defl, AldursLegacyLimit1!) + 1x Soul Core of Ticaba (-50% Enemy Crit Dmg Bonus, limit=1!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 32,
+          "note": "Lv 10: Goldrim Felt Cap (+35% All Ele Res!) | Lv 27: Thrillsteel (Permanent Onslaught: +10% MS / +20% AS!) -> Lv 33+: Elevore v4 Hunter Hood (3-4ex!)."
+        },
+        {
+          "minLevel": 38,
+          "maxLevel": 100,
+          "note": "Elevore Hunter Hood (3-4 ex! v4): 80% EV, +30 DEX, +50 Max Life per Charm (+200 base Life w/ 4 Charms!), Use a Random Charm when you Deflect a Hit, Charms use no Charges! SOCKET: 1x Quipolatl's Soul Core of Flow (+8% CDR + 8% Duration, limit=1!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Solar Amulet (20% Flesh Catalyst, Anoint Sundering [Disgust+Paranoia+Ire], ~12-15d Endgame / 2d Starter uncorr): +15 Spirit imp + Corrupted +1 All Skills imp. 3P: +48 Spirit (+78 total w/ Mystic Attunement!), +150 Life, 48% EV. 3S: +1 All Skills (Ulaman Desecrated Suffix!), 38% Crit Chance, 38% Crit Dmg Bonus."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 1,
+          "maxLevel": 49,
+          "note": "Lv 1-43: Rare Life + Tri-Res Belt (or Lv 40 Meginord's Girdle for STR + Life) -> Lv 44: Bijouborne (1ex, zero Sprint degen!) -> Lv 62: Darkness Enthroned (Boots, 1ex!)."
+        },
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "Darkness Enthroned Fine Belt (Boots variant, 100% effect, 2 Charm Slots, 1 ex!): Socket 1x Guatelitzi's Thesis (+50% Sprint MS!, AncientAugment limit=1!) + 1x Rune of the Hunt (+16% Sprint MS!, limit=1!) = +66% Sprint MS! ALT (Zero Sprint Degen): Bijouborne Double Belt (1 ex) -> +145.4% Sprint MS, same 13.34M/s DPS, Cast on Charm Use!"
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "Lv 1 Twink: Seven-League Step (+50% MS!) or Lv 11 Wanderlust (+20% MS + Slow Immune) -> Lv 65 Starter: Ab Aeterno v4 (6-9ex: +193.9% Sprint MS + Slow Immune while Sprinting!)."
+        },
+        {
+          "minLevel": 70,
+          "maxLevel": 100,
+          "note": "Chronomancy Daggerfoot Shoes (~12-16d; Starter: Ab Aeterno v4 6-9 ex!): Socket Uhtred's Sidereus! 3P: 32% MS + 24% reduced Slow Potency, 22% Sprint MS, +150 Life. 3S: 28% CDR (of Chronomancy!), 25% EV->Deflection, +26% Chaos Res."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Secured Wraps (~4-6d): 3P: 16-28 Flat Phys to Attacks, +150 Life, 95% EV/ES. 3S: 33% Crit Chance, 25% EV->Deflection, 9.5% Phys Attack Life Leech (fuels 15% Instant Leech!). SOCKET: The Greatwolf's Rune of Claws (+5-12 Flat Phys, limit=1!)."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Two-Stone Ring (Cold/Light +16%, 20% Uul-Netol's Catalyst, ~3d): 3P: 17-29 Flat Phys, +135 Life, +220 EV. 3S: 12% CDR (of Kurgal -> 15% w/ Mystic Attunement!), +45% Cold Res, +16% All Ele Res."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Two-Stone Ring (Cold/Light +16%, 20% Uul-Netol's Catalyst, ~3d): 3P: 17-29 Flat Phys, +135 Life, +220 EV. 3S: 12% CDR (of Kurgal -> 15%!), +45% Lightning Res, +16% All Ele Res."
+        }
+      ],
+      "Ring 3": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Amethyst Ring (+13% Chaos, 20% Chayula's Catalyst, ~3d — Ritualist Unfurled Finger!): 3P: 17-29 Flat Phys, +135 Life, +220 EV. 3S: 12% CDR (of Kurgal -> 15%!), +45% Fire Res, +27% Chaos Res."
+        }
+      ],
+      "Charms": [
+        {
+          "minLevel": 38,
+          "maxLevel": 100,
+          "note": "4 Charm Slots (2 Belt + 1 Sun Clan Relic + 1 Hunter's Talisman): (1) Ngamahu's Chosen (Ruby: instant 30/30 Max Rage!), (2) The Fall of the Axe (Silver: permanent Onslaught +10% MS & Slow Immunity!), (3) Nascent Hope (Thawing: instant ES Recharge start & Freeze Immunity!), (4) Arakaali's Gift v2 (Antidote: 60% Mana Flask instant Life recovery on every trigger & Poison Immunity! Optional swap: Stone Charm for Stun Immunity!)."
+        }
+      ],
+      "Jewels": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "4 Sockets (60735, 42961, 31683, 33989): #1 Heart of the Well Diamond (8c+! 18% CDR, 15% Instant Leech, 12% Crit Dmg, 8% Crit Chance) + #2-#4 Rare Emeralds (12% Attack Dmg, 16% EV, 5% CDR, 18% Attack Crit Dmg)."
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Heart of the Well (18% CDR + 15% Instant Leech)",
+        "slot": "Jewel Socket #1 (60735, ~1-3d for top CDR+Leech roll; 8c+ base!)",
+        "note": "Single highest-impact jewel: +18% Global CDR + makes 15% of 9.5% Phys Life Leech INSTANT on 1.27M blasts!"
+      },
+      {
+        "name": "Rite of Passage (Spirit of the Cat / Wolf / Bear)",
+        "slot": "Optional Charm #4 luxury swap",
+        "note": "Optional luxury swap over Arakaali's Gift for permanent 20s Spirit possession via Elevore v4!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a1_spirit": "Gembloom Skull (+30 Spirit — node 46213)",
+    "a2_relics": "Sun Clan Relic (+1 Charm Slot & +30% Charm Duration — node 22820, effectId 53229!)",
+    "a2_asc1": "Trial 1 (2/8): As the Whispers Demand (30233 — Ritual Sacrifice + 3% MS)",
+    "a3_venom": "Venom Draught of Stone (+25% Stun Threshold — node 52660, effectId 51539! Solves self-hit stun!)",
+    "a3_spirit": "Gemrot Skull (+30 Spirit — node 14354)",
+    "a3_asc2": "Trial 2 (4/8): Devotion to the King (38813 — Grants Queen's Procession!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection & +12% faster ES Recharge — node 61963, effectId 28333!)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks — node 64768, effectId 37114)",
+    "a4_tattoos": "Fire/Cold/Lightning Resistance Tattoos (+5% F/C/L — nodes 7855/61559/30762) to offset Ritualist -20% Ele Res",
+    "a6_spirit": "Gemcrust Skull (+40 Spirit — node 55625 => +100 Campaign Spirit total!)",
+    "logbook_boon": "Vorana's Boon (+5% to all Elemental Resistances — node 44745)",
+    "a6_asc3": "Trial 3 (6/8): Unfurled Finger (34785 via -20% Ele Res 17058 — 3rd Ring Slot!)",
+    "a6_asc4": "Trial 4 (8/8): Mystic Attunement (7068 — +25% Rings & Amulet -> +45% CDR from 3 Rings & +78 Spirit from Amulet!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"attack skills|cooldown recovery|while sprinting|deflection rating|adds .* physical|critical|maximum life|spirit\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: 100% Pure Physical Damage (Pure Brutality) completely ignores Monster Elemental Resistances!",
+      "no_regen": "SAFE: 15% Instant Phys Life Leech (Heart of the Well) + Arakaali's Gift v2 + Ghost Dance + Nascent Hope sustain effortlessly (swap Darkness Enthroned -> Bijouborne if desired)!",
+      "temporal_chains_or_chilled_ground": "FREE MAP MOD: The Fall of the Axe Silver Charm fires ~3x/sec via Elevore v4 for permanent Slow Immunity (+ Chronomancy Boots 24% reduced Slow Potency)!",
+      "reduced_recovery_rate": "CAUTION: Swap Darkness Enthroned -> Bijouborne on steep Less Recovery maps to remove Guatelitzi's Thesis Sprint degen."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 2750,
+      "minMoveSpeed": 190
+    }
+  }
+}

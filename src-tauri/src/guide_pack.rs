@@ -141,6 +141,29 @@ pub const BUNDLED_AMAZON_WINDRIPPER_GUIDE_ID: &str =
 pub const BUNDLED_AMAZON_WINDRIPPER_GUIDE_JSON: &str =
     include_str!("../resources/guides/kyle_amazon_windripper_auto_rage_squall_1_0_1.guide.json");
 
+/// Canonical ID of the bundled Gloomswarm Sprint Autobomber Ritualist guide pack.
+pub const BUNDLED_RITUALIST_GLOOMFORM_GUIDE_ID: &str =
+    "kyle_ritualist_gloomform_procession_1_0_1";
+
+/// Embedded Gloomswarm Sprint Autobomber Ritualist guide JSON.
+pub const BUNDLED_RITUALIST_GLOOMFORM_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_ritualist_gloomform_procession_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Immortal Headhunter Squire & Chariot Knight guide pack.
+pub const BUNDLED_KNIGHT_SQUIRE_GUIDE_ID: &str = "kyle_knight_summon_squire_1_0_1";
+
+/// Embedded Immortal Headhunter Squire & Chariot Knight guide JSON.
+pub const BUNDLED_KNIGHT_SQUIRE_GUIDE_JSON: &str =
+    include_str!("../resources/guides/kyle_knight_summon_squire_1_0_1.guide.json");
+
+/// Canonical ID of the bundled Oops Whirling Necrotic & Spectral Impale Infiltrator guide pack.
+pub const BUNDLED_INFILTRATOR_WHIRLING_GUIDE_ID: &str =
+    "oops_infiltrator_whirling_necrotic_1_0_1";
+
+/// Embedded Oops Whirling Necrotic & Spectral Impale Infiltrator guide JSON.
+pub const BUNDLED_INFILTRATOR_WHIRLING_GUIDE_JSON: &str =
+    include_str!("../resources/guides/oops_infiltrator_whirling_necrotic_1_0_1.guide.json");
+
 /// Ordered registry of all bundled PoE 2 1.0.1 guide packs compiled into the binary.
 /// Every entry's canonical ID matches its `<id>.guide.json` filename.
 pub const BUNDLED_GUIDE_ENTRIES: &[(&str, &str)] = &[
@@ -193,6 +216,18 @@ pub const BUNDLED_GUIDE_ENTRIES: &[(&str, &str)] = &[
     (
         BUNDLED_AMAZON_WINDRIPPER_GUIDE_ID,
         BUNDLED_AMAZON_WINDRIPPER_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_RITUALIST_GLOOMFORM_GUIDE_ID,
+        BUNDLED_RITUALIST_GLOOMFORM_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_KNIGHT_SQUIRE_GUIDE_ID,
+        BUNDLED_KNIGHT_SQUIRE_GUIDE_JSON,
+    ),
+    (
+        BUNDLED_INFILTRATOR_WHIRLING_GUIDE_ID,
+        BUNDLED_INFILTRATOR_WHIRLING_GUIDE_JSON,
     ),
 ];
 
@@ -1442,7 +1477,7 @@ mod tests {
     }
 
     #[test]
-    fn all_17_bundled_guides_validate_have_matching_ids_zero_emojis_valid_share_codes_and_zero_unknown_nodes() {
+    fn all_20_bundled_guides_validate_have_matching_ids_zero_emojis_valid_share_codes_and_zero_unknown_nodes() {
         fn contains_emoji(text: &str) -> bool {
             text.chars().any(|c| {
                 matches!(
@@ -1461,9 +1496,9 @@ mod tests {
         )
         .expect("embedded poe2_node_names.json must parse");
 
-        assert_eq!(BUNDLED_GUIDE_ENTRIES.len(), 17);
+        assert_eq!(BUNDLED_GUIDE_ENTRIES.len(), 20);
         let bundled = GuideRegistry::bundled_guides();
-        assert_eq!(bundled.len(), 17);
+        assert_eq!(bundled.len(), 20);
 
         let mut seen_ids = HashSet::new();
         for &(expected_id, raw_json) in BUNDLED_GUIDE_ENTRIES {

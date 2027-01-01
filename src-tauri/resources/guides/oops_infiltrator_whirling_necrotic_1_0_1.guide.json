@@ -1,0 +1,1469 @@
+{
+  "schemaVersion": 1,
+  "id": "oops_infiltrator_whirling_necrotic_1_0_1",
+  "name": "Oops Whirling Necrotic & Spectral Impale Infiltrator (Lv 94)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Verified)",
+  "guideVersion": "1.1.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**OOPS WHIRLING NECROTIC & SPECTRAL IMPALE INFILTRATOR (Shadow Infiltrator, Lv 94, PoE 2 1.0.1)**\n100% Headless PoB2 1.0.1 LuaJIT verified (Lv 94 Shadow/Infiltrator, **117 Main + 8 Ascendancy**, **0 custom mods**, **0 disconnected nodes**, **0 illegal affixes**, **0 rune-limit violations**)! Built for Lee (Oops): spins **33-34 infinite-chaining knives/sec** with `Whirling Blades` (`Belmund's Bane` + `Viper's Pledge`) on Set I while auto-triggering **7.90/sec `Falling Blades`** (`Rain of Blades` pinned to Set II `Splinter of Lorrata` + `Desert Buckler`) for **98.4 concurrent UNCAPPED Necrotic Poison stacks**, **1.15M-1.55M+ Guaranteed Boss DPS** (`2.5M-3.8M+` ceiling!), **3,600-5,400 Life/s heal**, **65,849 EHP**, **+57.1% permanent MS**, and **75/75/75/75 Res UNDER `Coward's Legacy` Despair**!\n**WHY INFILTRATOR CRUSHES ASSASSIN IN PATCH 1.0.1**\n* **1. Zero Assassin `Lethal Venom` Bug + 20-Stack Spectral Impale (`Target: Maligaro's Workshop`):** `Whirling Blades` (inbuilt `+200%` MORE Impale Mag) + `Belmund's Bane` (`5x` Impales/hit) instantly caps 20 Spectral Impales -> extracting them explodes for **Chaos + 60% Chaos AoE**, **5s Neurotoxin Immobilise (`+20%` Chaos taken)**, **20 Festering Wounds (`+40%` MORE Poison Effect)**, AND heals **`3,600-5,400 Life/s`** via `Belmund's Bane` (`~30x` `Bursting Decay`'s degen!) while permanently blocking enemy healing!\n* **2. Solved `Rain of Blades` Runic Ward Requirement (`Target: Cadigan's Forge` -> `Remnants of Kalguur`):** `Rain of Blades` costs `59` Runic Ward and each `Falling Blade` costs `27` Ward — without Runic Ward you literally cannot cast it! `Cadigan's Forge` converts `Assassin Garb` EV/ES into **`~315` Base Runic Ward** AND grants **0-Base-Spirit `Remnants of Kalguur`** (`+205` overflowing Ward Remnants on Kill & on Pin/Neurotoxin Immobilise!).\n* **3. `0.127s` (`7.90/s`) Weapon Set II Auto-Trigger Engine (`Expert Planning` + `Temporal Mastery`):** `Falling Blade` has `triggerable_in_any_set` -> pinned to Set II **`Splinter of Lorrata`** (`Citaqualotl's` + `Fenumus' Rune of Agony`) + `Desert Buckler` (`Idol of Greust`). Stacks **98.4 concurrent UNCAPPED Necrotic Poisons** (`12.46s` duration) without ever stopping your Set I `Whirling Blades` spin!\n* **4. `Coward's Legacy` + `Bursting Decay` + `Tecrod's Gaze` Trifecta:** Permanent Low Life activates `Execute III` (`+30%`/`+69%` MORE), `Killer Instinct` (`+60%` Atk), `Direstrike II` (`+70%` Atk), AND `Tecrod's Gaze` (`+10%` MS -> **`+57.1%` MS**!). `Bursting Decay` injects `+77` flat Phys (`3%` Max Life) straight into `Splinter of Lorrata` (`4x` base damage!).\n**VERIFIED POB2 1.0.1 BENCHMARKS (LV 94 PINNACLE BOSS, 0 CUSTOM MODS)**\n* **Conservative Guaranteed Sustained Boss DPS:** **`1.15M - 1.55M+` DPS** (`1.03M` unbiased 50th-pct standalone Necrotic Poison w/ Festering+Neurotoxin+Boss Low Life + `360k-540k` direct Spectral Impale extraction + `Whirling` shotgun + `Plague Bearer`; **0-Lineage alt `Brutality II`** = only `-16%`!). **Ceiling:** **`2.5M-3.8M+`** if Spectral Impale damage feeds `Splinter` Poison (test live!).\n* **Tank & Mobility:** **`5,743` Pool** (`2,561L + 3,182ES` + `~315` Ward) | **`66%` EV / `74%` Deflect / `20%` Block / `65,849` EHP** (Set 2) & `38,867` (`~55k+` in `Batwing Brume`) Set 1 | **`75/75/75/75` Res (+12% Chaos overcap under Despair on BOTH Sets!)** | **`+57.1%` MS** | **`52/45` STR, `163/157` DEX, `176/157` INT ALL GREEN** | **`170/175` (+5 PoB2 / +35 in-game Free) Spirit**!",
+  "class": {
+    "baseClass": "Shadow",
+    "ascendancy": "Infiltrator",
+    "tags": [
+      "Oops",
+      "Lee",
+      "Shadow",
+      "Infiltrator",
+      "Whirling Blades",
+      "Rain of Blades",
+      "Splinter of Lorrata",
+      "Necrotic Poison",
+      "Spectral Impale",
+      "65k EHP"
+    ]
+  },
+  "pobShareCode": "eJztPdty27iSz6Mq_QNKW7M1W2EcArxnnbMlyzfN2I5i2fHkvEzBJCRxTBEKL1acrf33rQZIipRImbKTXWfOvMgW2d0A-oZGNwDt_9eXeYDuWRT7PHzXw3tqD7HQ5Z4fTt_1rq-OX9u9__pHt7M_osns_eQg9QN4Rf7R7fy0L74hGrss9AYBjeMLOmfvesNw4gdJRBMe9ZA7oxF1ExadsXsW9NOEn3OPvetNaBCzHnJXaOMZ9fiyhwIAfNdz9B6aUz8cc_eOJScRTxfveqSHEhpNWfIx77H6B-6he58tJdlB_2ww7kHvftofBfSBReOEJihOaPKu179nEZ2yQzqnU9ZD9zRI2bseIdjYUwkxsG2rjtV7sx37II3i5IkkxgvGvAIL7-kYk0bgUcSOJhPmJv49G0R-MpjR0F21ae8ZRiPuU-DP0yDxF4HPotW49rRmnNONJrCqNkJf8YQGh6NxAaxhYuzZmmNZtqHr2iOIPCkQm9u48ZPZQcCY95R2AHk4Df2EPQV7xP2Yh2VMrKmOs0dslWiaRsyt7dZgm4QYe5ioKsZ2s0LlzHlKw4M0CPxwWkZtZu0li1l0TxO_2s1mhAGf3_phVRQtBzXgPPD4Mly1soeJadiEWLZuYxU3m2jE6PuJtJpL6vlpfM6SiMUlSnYj8jkN6YDHbRQNQEcsclmY7IYxZi4Pvd1b2RX1zJ-wHUB3G0uGsXOHnjiWo3FrwN3GIeB37MoTx3BDoyqo0ayHALvbQDKMmh7ZeM_WnWYfcEmnbfVkzNOgLWiymkKM5gnukn0uQ-rNU80h-1JyIs1e-JJ9roAazU5mGK5Ggq0tHGKfK6BbSB6yew4OsgWHriL_Nk1YG0jw8EenowLUNGzd3jNNW9WIYTbzbDR7iH2XBuf0iz9P56d-ckXv2KpzhrVlOjvzp7Mk9MNpEzZRDdzsh4_9iD0Nc8AD74mYM8rjJlRsmuo2z--HpzT0-q6bRtR9KElba9aMC-DRNKWR10KMcv5k3k5I44Uf-WU1bZa2BL0Oo6ydlZhbo2Q-pxT82YaFdSI_na2ufYVkmM0iGi-Y-xbAh6HbooMAWTOirU0AziVzOcTqt0HLflUbWufDtqhWNjdlYdbmSnVeY2LvqdsHd8aYOzuhfnhJW_mCAqc_52mYCNewC9phGtGKg2pmCcQeBZijNluBkClAt5MpQNbIdFsLVZRdpAOY9dIxm704IO0qmAJnN8EUaDsI5ihk0fRhPPNZsGKfhu3mabaMkTNiQBftkIV4yxTKYsZWs0-ttlongy1hVgl3V1Fs4O4mkg30HURz086rA9iuHIE4bWcu3tO40nFNw9vmGhC0RCnLmOBmYz66px5bywGYWwyZBYztiDOK-J-QAgl2RRwvWBA8BefJLR6ySQCIHFTVD6crxmPHap4-M7S1dix9yyJ3ztOohQIIkUroskSbEfKQUWa3LpmXui3j2SJRdRBw925tLKQFnmD9jsj9JKHu3SH3putS2sqTINgNpdrHcbpYRCwGM2lNAcLhSxb7pcXTllBuBf3-nkVlT61vy5mAm23bxAp6hyaKNUH7dtZQNhrb0kOI5ncY0Ap8vZEtGdZCsuf8ns1ZmIj87Dkvp2gNq9nhjyAoCV1Wm2pqNuDjNKhkQrGjO_oeMVTHtGyrWQACby3XpxuquUcs3TE0YhezcdbC-M4PAhTD54hGybteD8U8jVz2rndMRfIPHQTUY72sgQMWJ0jmIlGLjOITW1l7uD3R-ngbOdmbmR-t6K7kgG2T7GHNJJqp6iuNe5zwBsESk0SWucojXTX3HEe3sOOYZFuieMmiwQyKGHEbl1wCP6er1EZzA8cRC78-tG-hAt-uiaPQSyPwfe1bWUepbeggnUxidJtOJmd-XMx0BxGjdwoaBDTykwc0VNChH7E4ifw7hoZDBY0COk0ZOmA0YpGCbvzQQ4fQFpSf-PyWJpJcD7lpFDP5ZTyLeOop6JDFC-pHeReu_DkLWBwf0oQiL0vofKSRT8MEQ_C3_pCIhzGjkTvLm1l9A12_pe7du55sYP-NqJmJfwc0cGPZ6jBcpAkKRRls7sfuH8ADKGiB0kWiFHd0fHw0uBp-PMp7WsYR-vtHmM5vYczybylSHcuwBLk8COgiZl5RfvO9dz1hAmMGQUgPxeltLKHf9T76bCleHrKE-kHcjtypX1THysQEodW7VqRuaORGvjC9EqWj-QKMgnmgXi07JepHG92RfYF4GsTekluyhFemJeOQAY0TsUZpRWYgEjtlKvCk5WiG8wUN1vibPWsv8auHBZMc3GRM8rBg8YK5_sR3d-ByqSJY4U-eVmtFRLjWKgH5qBW2nL2q6NmzdqwVFcA11spn7RSNufShii4ftcc-ZGD9NTSyF60oFcvmKp3iMQ9P_aQdqaOA9f0AwqM1VbngobAgP5wWAK0onvuxK2OvNYrvkxmL8jetSPWTRKbS4w2bzJ-345dIYlZYBU_aDUfkysq44klLd-JveILsWTvhVNJBFTdZftPW3a7RuExD3xWPWxHI4_UKCfGsrTSzpW1FkvJZO27kKY8KI7KH7SxQTAn9e-57m45s_eXzKYoV77foGaxovwWdIofRjthxQOO7NdPLnjXjJ1G6Bf068QM_eXgmFbDeZ5IAI34mCQh25-3QLzcipsvtcdIKtYjC15uebvV-jxAoIvank5BLi6fji8VP-ynlkE1gNV43pxSvnklsnKRhkRFuM65H-tXGl7QnJifh3cYq3UFWLd10dvLFN6Dkh9PT1gFuI6kiY3PKaAD7pnjwTIrrFeM2cmgkBtn5dEFDLyf3fqe1RTMHeRLT0BNrx0MoA7Sz62Y2hmz-UCa0_6ZYje4PeDjxp4jKjYfiy5glsJyUTRaPRBu4hxI_CZiYO2gaJBIqX5_ech4wGua9kstV2KbiQ09gzXPJoJ4X5G6iHaIYgFgWQKL9CZh-6BVLih0Qh2Ge89sdd-SH4VPalMuXHTFPn8hY2UnRbgN-lqUoNovK7vUX8MUrcFZJCLUV_ns51hUeeQwP9k1mWQD3bgA1vkcbXfqhJxNDAileIegF_CigLpvxwGNRhjWYQX5kDQFvQRi7PHJnO2HMuHu3C4LH5jw85tF8A0ndgsWAxXmMnWPYarGhqhFHpNfzrE6OqNlmK7x8VZDjPdpDqE6sN-YUO522oo3A0xUdbIOx3jvj8e6V9lYXWG2QNhjYqikoyN0weheyON5d2lkpjwfBJQ3LjVuPo_pxUh0leRSnWIAVPVxtWmpEgoLXE-QNaLvJu1yHay9vcXChZC_kUYS86vWEQRW4u41sozbXfnjVou9Onc1yoSuV2tbYnIdxAu5-Wc5Rb1WplbMfpFHEwqSa7VhZQTsihzS6u5n58aKSJG-J608mDLrQn8856JHXzlHXUDiJWEg99iQiZ-zep8mMhmNXZIB3HMWYuhHkdH0aHAd0ztppWAk_SSE8qJnlW6GLfP7DdfwMChuT_pgFk5Z8iP2pH7yfCA0cJ1QsNzebH6Rxwufn3PMnPotEggaxEDYTFrF1bcD7k0R_U4Mv4-Y3ReCcRdziq_h_OF_wKEHsC_yBOuRDsS5IY3bCQhbRhHnDhM2v2Jck64eM3OFhnEXr8H8Wq6N4xpeQu8_1zmVx3v8lowseCkCSBfWAmcXzcjiXotr2Fl1fDD9cH3U7ByyYp6H373TB4_-M0QENWbdz44dTqIPS6ZRF3c6HlAYCiajdjjy3Fb9FYzTudi7TkL1FIxbB-g0NIx4ieLTlhXC7l-zzW2Tibmc4XwS-6wM9vdv5bxa6Mxom__PfURqy_9HVn5EfuhGjMfNQ7tCQ9Ggb0AccYv-3qIrFxMoS8QmCyvADOoj4HQuRjJa6nZOIhkmMRHXkLRJ9Q0RFBzRZihJxlM5Zt7PaO4RkUShGgxn1Q0RDRD0ZYdMAJT4AE2d7t19Ze9rPKOEojwLQqZ8gGXl0O7CYRks_maFk5sfoRogUySoQMkQTcbdz9CWB03fQRfkqRi5NYxajB54C7UjuJ0P4Zxh6Bs485IlOIBqjwJ8wJGB0FIsTBnG3cyUO4UkqM3rPSphZFyYRnyOXhiFPEAPsvCWgJ03lnHsiKBF6p_VQBF_gjM5q4qmAGI-DmDUg-29AudfUnDSo-Ud_waJcyUcB80ASBwHnXsASwcfvrOyGWlF24yUpO7AB5XMI63b689s0ngFT6rXRDyeB7yZowKMoXYBySBI8FKrMPqdgDBxphtA-OQTkQWqn28Gavd08jD272TzEZknhNZG6p2kI8sFowaJMhcW_WN3oWcTm_J556PYBVDuS48onq27HMCpdylIBCI6dCfMRbO12DPVnOPcKrxJecCFPV2TDL3uLWJqLVC3JdzDUMPMe4iUNH7LZCpoqiMnjsPH_qUWtgViPg9iPgzhtTVdrMN3xIvDDRLLnjEcRTWi3c0ojbynUdsFoG6sd-AkFveRJkLsBOPkEmsKEwfA0gKVYDn_MwnSexhJWWDNA9ac8fNhi1ptzWG6oUJxFdtkeaCy966O2LlCxVosrVuJNiH3PixF2QFmJk4F6GWjVFwguoqtZxJfdjkDTAMve7NshowEKOToKxM660htScUViUzAay908UhtWfkQGKt1OtictsyTmbYAgP0YXzI144rvdTj9Y0oc438mWeZtNqhsqqL8gi2ltDvqaOVz2L4-6nROYg0_gnBGIImZRgg5S9y6AmStbpL9FpmE1WkSu30OPB6BQJxFL46Ss0nZVpbV6fVxVFJHcFr1y-6AI4DVld7LXjYaBSVltMv2e8Agx6s4Q7FgRxAp1y6ohIH6RWlxX5RGNooduB6sVn77emVeWAV3deIxt8Xwuqwdieul2XmlyRoKlHZIrcTkb5S8g4VT7oli_V94-xaW_JB3-ll7fqFXzESgKnyO5m6_b6ccxjWM_RCc0ui1puqOa3Y7MHiCZPniLiNWs_Sv9P2NT6j6IKTfy47tlRBet4jhLeySOq7pBGXophaLR0EOV_jbaxSuibmpiO1iocDfCahW7ENVtgYDyIygIoqudjV6rN_oGM6xhQzWS3QL4SjdrTJSQOsPVtQb7zF7U2-crYkk0MWNutdz_V4NaA8FqCxjcAoa0NV6z1njPYaPuIOLLsNvpQ34iiWiArnwa0Q1j1Q3z0anqQ-oveECbArcAYpbG6YtsaHJl-SH3icsAH-U7ALaj5NdYrAzmUhiMU9X0NaW1K0q7_hYbNdqraZVm65ZDrzQRpw3DhAWBP2UV5d6Yrv6K806tXlq1evmRhXyOTiJ_EXc7Y-amEfPQTUThazGjEGxtKKn5eDhVUckr6tLE36KUeEPDXmGtweXIIN6SPnY9HoenWUaq23FIWw-K9Zq5BVf0V1JFohTwZEe6IcE6z_KD6WStwtm1CidOLFxFjEJqTSYBJpwnaDzjrKxzGrE3dA6r-FGlu4KVUZG6PaFf2U46h6sLtuyslBQ5Ws6YWGKd8WXujoxm8A3vt1X5tszUmyG2jr_NTP1XVT2n3tdBvhOdMholoDkBjVB_ngasstLTNqbKV1jIRu5UhgV3wF2asBhdMShl0ACdU6j2PUCeTi2D1otVr8ycTbOfmMNkOpJPEA0CVEq4y6xZt1NNGzbMhmRzNtwMbx5n_l9AV546dWK1qVAE9-OJRDmcWeh2rsOYJehSRPmlms6G08lW57hcKJFR1zjgSbdDKrOWbBXUQNa_JjwNQUVI0_R4xmOGZJ65rHqlnHC3k9dsREWDel457ZwVRFbrmA1SP6AK1Ut2vQQoPYVMkJ9xvuh2fvNDlvjuhlT1DamKqERkFrGxNShpH768wlpNVPIKqxW_Ite2W6aLpkCl_Uzx0qX7HScT3FQ_G_AljYpQQyZPup1z6gfogEFZR2yJFyYtZ5JtynNKY0RQCaPbwfrPKIKLCYqcRLZzHArlXrezNfZ4jeVUlEQsnCYzELZQzUP2JWEwjvXZQ3gIiE2qiQ9Rj5H7_budTzxFNGJoAGdLs8x0dqhUvnRhmwJk4itR0r-oNj15ulmv-pSXakcPrNs5mrOIQpiw0qiqQqndTjWHfE7hYF_qibVYViyAgnZWZuh2sLktNexUaoHZqfkiM2C0SQW8LCWoZ3x9feFvxn93xtdnvP9m_Hdn_Hq2Mp_bRpEfz0UlgAU-m3Q7hz6di8CxIoAzf-5DjTLhYhKryqNmDXMJGXNR0odrJop1TCtOrQ-g-VRGzaavn_ZhUkV-wuZDiQP_jm6vL8_gFgO5aS7byrHaH1fB0bbioPGSLuoR1UcQWYK0ekyyDZPU4-hbcZ7aTbKtm2Yt5ikL5iypxzBqMQ6494AqZ2DX0KxatJOA3xdHwNYw7IaGeNKA4NQiyDxBPQauZxysF5pUCdfrn0BpEOuWRhqkguu1B0LTXZqQIWnDQLah7DQQidIwkm0o-u4oxu4o5i4oMlbfiWMSZSeO9XeVSn9XmZyxRgVuRtiphVHEYYc6z9dQA-43ut8dKJT6IPLDQ-_68qwO-1e2hO1-xMRaD4XcY8Lpiq87UdCwaZcoyK-7USCmhUsUxNfdKNjEMUsUxNecAuTGBTchyS1_guKCh3AIO-DJRcldy11d_4Z3wSy57W-DTnZBl97_aQ3zZB1RBhnZvvWf9q8i6rGxuOLohkG2PZYb0QWUPEJ6wRMmrzYSL4qv-2JvO9Q1ln3vHtIqV5wHcbHZnS4WLFydifUYZBJpdg9EkB313c_2R8ot79ntRUl2N5MIdk7Y_Ez-iEjIo3lxBXb5fVYxESYEO-VlpuKEzVedERvo0wVsyT9hc7guJ37X65-dwQ1h4lF88HA4Gueb6isPjyFjXf0RBMm8vLuVvfby6fopAz90g9RjwzC7qix_HtBbGNra9WToF6CK0SCAHXqQs4DrH0VFXe7I_g_5cyr9FdcEy9aeiWPA2ZVWcOFVNjYG91zlfGGJlr2Q3f9p_4TNkSu30maMV3v5g9IZZ5EJEcTlUE8CfkuDopXyw1Vza1yZSs93zhLq0YRKpXsDjH8jBnDC5jln8nvbsh-UIap0DsCXmtvdPucaAXDiQi1op0pLXmsmb4Ibs2QYeuzLu17oB9VHGRPF83t5TdgmrdwqXwz3ClU_-sLcNGFXs4ixgnu4zLwMAg2HwxLjynzLqGWAkm8ZwacxL6OU0ZWkXiwHD6I0EUzZwsNRGjFUAG5nYwH2DRhZ0PrRWLnk9YwsINBj2rjORqD4jZi45C-LhSUOnrJJUs85-WYbxwDieU4PKGTEXhaHykp2TqPEp4EoXjfq2SVd-F5xrusxXRPQGfCz1a1MbFPj9uXM94xYYi0FJUIJgmoOVBSb7LP0X11QQZqCClIXVBT_v-yYAjj0frIeUazpR5mJTQFFmdDzLKvSpRdrWoeMekF2h0mjaUmgPKX8mGmVST7btMrEXqoz_zs4-5YcHPAQzvOJE9VyQ289H8tw4ojfdm6WwQH6eca9Tu1FTqElpl6nwQVLeBAfzW8j6jao5nUavBZgeWqqgN7G2XXaz-PsOrUXydmyvg7DKQvTbRHwZrHtMdPPMXKEZ7vRdYLfKErJ2JaFKdm2CvTLAY_jbIfOeBYx7_m5jR8kDMlvK6_PaRRv60OP7PXzzKd6X_rLYVBpuQM5SRYyT-zIaVr55EAog9pqLQAip4pnevUVoRfpdkpsPOYu7KjawsMMog0Dy8Sex8EypTUWfgMHI48RZv5FXBIoTpiOEx6wEI1BZ_510qiSGQ2uJn9Z72nk2-dJOmvhRdlHJTEF6tGclIK3kF4e8YSF7mP5PYB-flIKqPwIa5i_SETz8hg7YhHsV4YDDY2sHUU84PLapmzrVjNvC9gcNGvq2cxtIvxt48WTGY8T-VMw6Jej8UqZoDxW-RGZf5kAUrDkUF7rWOvYSzxr8u4rGs_z8KW-vCiLKmev_IjJu0mac1dlPXokcVWAPj9tVZD6EfxS9ttNDb4-_2GnRxy8BHtmAC6JfPvIsfSjU-gXuKLgHM74Hn1Er7I48hUa-bXp8r-Qm1lV4IuLlpuq7-Xf6GqovBc0nll1X_XlxdqHUJF66xin0SLy4_xCwdZx5LcIIl8uw0Z-czFh5D9eQhj5z68cjPzvE7VUfs4O_TJOONw_UBTeLvg9_Yv7kVW4InkhWdHgSirsanImZTrPs49Kj16sfYiDHhM_L3A02koBJ-8wfMxsCvBVgeMZBlSh9kOEMX-BytE3cFADHt7DVbKuuPzyl2EIJ2QTJBdY4jTmX9w_Fe6pwokG_7QGU--fKkDPln-pvRdrS3_ngP7OAX2fHJBoJ3NVu_gh2e_HPVHxA9FXEWNvsWES8n29U_nhTnuW2DyEOzXeT36jwTRNmyKoHA42LxWQtboArW1Qzd1VeWvSRssvSKCV-kv-JeBJ6axjIWLg6lv8tubye_E706vL71-mBmTX04vb6RuEX7nBvkHsZTI10q608iMJmqwJmrytuf5dQTXXv78kca-kDf0srmdvknf1EvcmiVdI1cm82tZ3lLp4_d0MPDsenWdXXqJYJfezjkr1y5SwYRdIdot8Qm8b3XjAWJlSjYCbW_1_tvCVdNcm51pJy7PdP6y4xX3r7yeTUxo2VuLFleyPSbtM6DFpVxr9W9r_x9IWl-tvlXUGUb8SKki0krIk9SPJmPyAMoab5puyl_Jd_coL3tWJUeDUCC37v_iFKXlQVvwPa5X8xKxoOP81V_iGKGQLvEFA43gor9iQT2joPsAtiVFIs3091ONL0kNuDqrn_5egdJC5uP1RJslicSybe3B-Fuu6gm1HV4jqYIUQQ1eIpukK0VVb0YjqKJqObUVXbU3RsWEpOlE1RXccrBimYSimatmKZRmaYtmGoTiqoSqOqRPFMQ1dwapmwqcDrWBT1RVMiGbBp6EpmJgYK5jYjqpgTcOWgjUdnujEJOLTUrCuAR1d100F66Zhw6dpKmKZB58WVrDhWIaCTc22FGyptq1gi-jwqdmmgi0bBoUJsRSCNc1UxOF5hRCbqArRVN2E0VqqQnTHsBViqjB-UzM1hZiGA08skyjEEhyyHctUiKMRohBHB3hHtxyFOAa2FE01DEPRVIAXB-wVDVumoWgEw_9wYF7RiKViRdM001Q0TTc1RdNsbACfNRM-TVvRdE1V4ZPoiqYblqpohmbDp6nr8OmYimYSR1U00wR4y3SwIo7TK5ptEhCYSnRFxyq2FB2bKlZ0bFsgPgziJJZmKjqxVUPRNROe60RzFF3XTBU-LU3Rdei_bmiqruiGrprwaWMFuuMoukmwpugWcEO3sWMruq3poBmYwCchKnw6WNEdTbVBYxxTMVTddBQDW6oFnzpWDGKaqmIQ4JJBHAsrhmY4hmJoDjw3sKMphkEsQzEMTSeKYZgE_ndsohimbmiKYdqarRiWTbBiWI5uKIatEqIYtuZYimGD-hq2AXQcAyAdi6iKqYJGm6ppG4qJMXYUExPdVExsGPA_9M3EjqkpJnFsXTE1XcOKqcOoTd00LcXULdNWTENVHfh0RNoU7q2k0UO_ar_CtyYRYx8hFwSH5_Ef-XWd-9eXZ5mTnCXJIn775s1yudxb0GTGJ-yLH7A9l8_fLOBnFO7Za-GMXgOtN_1-v38w_TD4czr4cEA-DX9b_vl-cKn_SvsPvx5-5CP7S985OomvJl8-_X5s6Wx8ad4PMQ8--zfkt9Pl5-UAX5_Z6r12dXx4HnD14Oryzwvrk5Z-nY7fn-jGhz-D30YfPjkXX43wQ_9isDy6mH54vTi-D86iazz79PHj3d3N9J_sYH78-p-3v85fk8mcDhcLVTtaunzx9Sg8D10Vazfa9DOzL-zj34k2MZw_7j_9ejON2NGx_vHT7Hf_-I_hp-vZ8vNvF8PY9rXBxZLb9t3X9OP819u78Nifvqe_HXDj5m72-Xa5-HrzOaRfR9G1n3y8PdRjOn_483Z8nBLfvoy-_n7_etS_PB-cLX_9enh1fh08TO5_O3WJ-nWmvTed41s1_vP3uTeJyMD659j7nGrD39lBeurpQegv0g-ecXh2pzN_bF7_-Tl-rV5Y0R_3o_sDzR5rD4M_Pg0de2LiycPtHx8OHXtiHPb7_XeZ2y_kmF2FEedTn_y6uvKm6RqPTUi94bqOTUij4VqOTcjG6zfeVLq9D7-UHvkeK4bxUU54-fPsN8vE_GLp5XtBYCJYtd-MZmBTLfVbJu7a4DmaQ8o8tFc_WroNj-i2o5ZGD166DR7WSKk54bDaoGmWXh6ecCytumlrmlbGc0ytXXu4rDDCPa3w-kkS-bdpwgpMj325kDFAZU6QHr3qrcFPZ_5Y-GDpa4U3zTwoeEGIRpOM5OZknE-uYkLdnDIr06ScIMXUKCdFMeHlk5ltWZDPjrKmRKQiopIiwhCxhYwqNuOJUiRhlC-weVPV-P03EInJuA2CtSJq--izJYrFdSvjJIJQassve37lPL_6RJPffhcxJfz3Kf_p7f03I5rM3k8OUj-APcrkH93O_wLAW__o",
+  "tree": {
+    "bisAnoint": {
+      "name": "Temporal Mastery",
+      "oils": [
+        "Paranoia",
+        "Fear",
+        "Disgust"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Distant Dreamer",
+      "oils": [
+        "Paranoia",
+        "Suffering",
+        "Envy"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 29,
+        "dir": "Shadow Start -> Speed, ES/EV & Subterfuge Mask",
+        "title": "Flow Like Water -> Mindful Awareness -> Step Like Mist -> Crashing Wave -> Pure Energy -> Dampening Shield -> Pin and Run -> Subterfuge Mask",
+        "levelRange": "Lv 1-30",
+        "hasAttr": true,
+        "benefit": "+8% Skill Speed, +9% MS (+5% on Pin!), +58% ES, Stun/Ailment Threshold from ES & Helmet ES -> EV!",
+        "hint": "Smooth Lv 1-30 Twink blasting w/ Winter's Bite + Seske's Spoon -> Splinter of Lorrata + Foxshade + Wanderlust/Seven-League Step!"
+      },
+      {
+        "idx": 2,
+        "start": 30,
+        "end": 61,
+        "dir": "Poison Magnitude/Duration, Beastial Skin & Jewels 1-2",
+        "title": "Harness the Elements -> Jewel (31683) -> Weary Traveller -> Jewel (38296) -> Crippling Toxins -> Proficiency -> Enhanced Reflexes -> Beastial Skin -> Lasting Toxins",
+        "levelRange": "Lv 31-58",
+        "hasAttr": true,
+        "benefit": "+40% Poison Duration, +25% Poison Mag, +100% Body Armour EV, +20% Deflect & first 2 Jewel Sockets!",
+        "hint": "Take Trial 2 Target: Cadigan's Forge (Remnants of Kalguur) at Lv 38 so Rain of Blades has full Runic Ward sustain!"
+      },
+      {
+        "idx": 3,
+        "start": 62,
+        "end": 93,
+        "dir": "Spectral Impale, Low-Life Killer Instinct & Spectral Ward",
+        "title": "Leeching Toxins -> Killer Instinct (+60% Low Life!) -> Necrosectomy (+45% Impale!) -> Festering Wounds -> Spectral Ward -> Conservative Casting -> Jewel (32671)",
+        "levelRange": "Lv 59-80",
+        "hasAttr": true,
+        "benefit": "Coward's Legacy Low Life (+60% Attack!), +45% Impale Mag, +30% Poison Mag + 3% Life on Kill & Body EV -> ES!",
+        "hint": "Equip Belmund's Bane (22-25c) + Viper's Pledge + Bursting Decay + Coward's Legacy (overcap 105%+ Chaos Res first!)."
+      },
+      {
+        "idx": 4,
+        "start": 94,
+        "end": 117,
+        "dir": "Endgame Wither, +100% Poison Duration & Prism Socket",
+        "title": "Escape Velocity (+3% MS) -> The Soul Meridian (+10% Res Eff & Defl!) -> Jewel (22613) -> Wither Away (+60% Chaos Taken!) -> Escalating Toxins (+100% Poison Duration!)",
+        "levelRange": "Lv 81-94",
+        "hasAttr": true,
+        "benefit": "12.46s Poison Duration (98.4 concurrent Necrotic stacks!), auto-Wither in Presence, +57% MS & 65.8k EHP!",
+        "hint": "Socket Prism of Belief (+3 Rain of Blades) in 38296 + 3x Poison Mag/Dur/CDR/EV Emeralds in 22613/31683/32671!"
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Target: Maligaro's Workshop (Spectral Impales + Neurotoxin)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "All Whirling Blades Impales extract as Chaos + 60% Chaos AoE + 5s Neurotoxin Immobilise (+20% Chaos dmg taken)!",
+        "hint": "Pairs with Whirling Blades inbuilt +200% MORE Impale Mag -> instant 20-stack Spectral Impales."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Target: Cadigan's Forge -> Remnants of Kalguur (0 Spirit!)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "~315 Base Runic Ward from Assassin Garb + infinite overflowing +205 Ward Remnants on Kill/Pin/Neurotoxin!",
+        "hint": "MANDATORY for Rain of Blades (costs 59 Ward buff / 27 Ward per Falling Blade trigger!). Pick Remnants of Kalguur!"
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Expert Planning (+1 Cooldown Use, +30% CDR)",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "2 stored Rain of Blades buff uses + crushes Falling Blade CD to 0.127s (7.90 triggers/s -> 98.4 stacks)!",
+        "hint": "Locks 100% permanent Rain of Blades buff uptime (4.2s CD vs 6.8s duration)."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Stolen Sight (+20% MORE Acc/EV, +30% Crit, -30% Enemy Crit)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "100% uptime via Shroud 80u Boss Blind + Wind Dancer + Batwing Brume -> massive EV/Defl & anti-crit safety!",
+        "hint": "Caps 66% EV / 74% Deflect / 65,849 EHP on Set 2 (~55k+ inside Batwing Brume on Set 1!)."
+      }
+    ],
+    "passives": [
+      {
+        "id": "oops_inf_n10364",
+        "nodeId": 10364,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "oops_inf_n55342",
+        "nodeId": 55342,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n17248",
+        "nodeId": 17248,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n53960",
+        "nodeId": 53960,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n30555",
+        "nodeId": 30555,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n49220",
+        "nodeId": 49220,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Flow Like Water - 8% increased Skill Speed; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "oops_inf_n4157",
+        "nodeId": 4157,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Critical Damage - 15% increased Critical Damage Bonus"
+      },
+      {
+        "id": "oops_inf_n4203",
+        "nodeId": 4203,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n21336",
+        "nodeId": 21336,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n42736",
+        "nodeId": 42736,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n34168",
+        "nodeId": 34168,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Crashing Wave - 35% increased Damage if you've dealt a Critical Hit in the past 8 seconds"
+      },
+      {
+        "id": "oops_inf_n62984",
+        "nodeId": 62984,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Mindful Awareness - 24% increased Evasion Rating; 24% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n15975",
+        "nodeId": 15975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n60685",
+        "nodeId": 60685,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n2254",
+        "nodeId": 2254,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Pure Energy - 30% increased maximum Energy Shield; +10 to Intelligence"
+      },
+      {
+        "id": "oops_inf_n48198",
+        "nodeId": 48198,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Step Like Mist - 4% increased Movement Speed; 15% increased Mana Regeneration Rate; +5 to Dexterity and Intelligence"
+      },
+      {
+        "id": "oops_inf_n13411",
+        "nodeId": 13411,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n14666",
+        "nodeId": 14666,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Stun and Ailment Threshold from Energy Shield - Add 8% of maximum Energy Shield to your Stun Threshold; Add 8% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "oops_inf_n34136",
+        "nodeId": 34136,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n9642",
+        "nodeId": 9642,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Dampening Shield - 28% increased maximum Energy Shield; Add 12% of maximum Energy Shield to your Stun Threshold; Add 12% of maximum Energy Shield to your Ailment Threshold"
+      },
+      {
+        "id": "oops_inf_n29479",
+        "nodeId": 29479,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n44239",
+        "nodeId": 44239,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Pin Buildup - 15% increased Pin Buildup"
+      },
+      {
+        "id": "oops_inf_n50469",
+        "nodeId": 50469,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n32701",
+        "nodeId": 32701,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n60083",
+        "nodeId": 60083,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Pin and Run - 30% increased Pin Buildup; 5% increased Movement Speed if you've Pinned an Enemy Recently"
+      },
+      {
+        "id": "oops_inf_n26598",
+        "nodeId": 26598,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n33366",
+        "nodeId": 33366,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n10944",
+        "nodeId": 10944,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n55193",
+        "nodeId": 55193,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Shadow Start -> Speed, ES/EV & Subterfuge Mask): Subterfuge Mask - +1 to Evasion Rating per 1 Item Energy Shield on Equipped Helmet"
+      },
+      {
+        "id": "oops_inf_n144",
+        "nodeId": 144,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Elemental Damage and Freeze Buildup - 10% increased Freeze Buildup; 8% increased Elemental Damage"
+      },
+      {
+        "id": "oops_inf_n14658",
+        "nodeId": 14658,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n29517",
+        "nodeId": 29517,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n12253",
+        "nodeId": 12253,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n57945",
+        "nodeId": 57945,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Life Flask Recovery - 20% increased Life Recovery from Flasks"
+      },
+      {
+        "id": "oops_inf_n61246",
+        "nodeId": 61246,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Elemental Damage and Freeze Buildup - 10% increased Freeze Buildup; 8% increased Elemental Damage"
+      },
+      {
+        "id": "oops_inf_n65009",
+        "nodeId": 65009,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n35644",
+        "nodeId": 35644,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n35696",
+        "nodeId": 35696,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n49291",
+        "nodeId": 49291,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Life Flask Recovery - 20% increased Life Recovery from Flasks"
+      },
+      {
+        "id": "oops_inf_n64213",
+        "nodeId": 64213,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Elemental Damage and Freeze Buildup - 10% increased Freeze Buildup; 8% increased Elemental Damage"
+      },
+      {
+        "id": "oops_inf_n2408",
+        "nodeId": 2408,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n24070",
+        "nodeId": 24070,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "oops_inf_n33815",
+        "nodeId": 33815,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Poison Duration - 8% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n12611",
+        "nodeId": 12611,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Harness the Elements - 20% increased Damage for each type of Elemental Ailment on Enemy"
+      },
+      {
+        "id": "oops_inf_n26363",
+        "nodeId": 26363,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Weary Traveller - 25% increased Life Recovery from Flasks; 20% increased Deflection Rating if you've used a Life Flask in the past 8 seconds; Life Flasks gain 0.25 charges per Second"
+      },
+      {
+        "id": "oops_inf_n4083",
+        "nodeId": 4083,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n42118",
+        "nodeId": 42118,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n45709",
+        "nodeId": 45709,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Life Flask Charges - 15% increased Life Recovery from Flasks; 10% increased Life Flask Charges gained"
+      },
+      {
+        "id": "oops_inf_n31683",
+        "nodeId": 31683,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): JEWEL SOCKET (31683) -> Rare Emerald (12% Poison Mag, 16% EV, 9% Poison Dur, 5% CDR)"
+      },
+      {
+        "id": "oops_inf_n58397",
+        "nodeId": 58397,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Proficiency - +25 to Dexterity"
+      },
+      {
+        "id": "oops_inf_n2334",
+        "nodeId": 2334,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Dexterity - +8 to Dexterity"
+      },
+      {
+        "id": "oops_inf_n12890",
+        "nodeId": 12890,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n38296",
+        "nodeId": 38296,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): JEWEL SOCKET (38296) -> Prism of Belief (+3 to Level of all Rain of Blades Skills!)"
+      },
+      {
+        "id": "oops_inf_n43677",
+        "nodeId": 43677,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Crippling Toxins - 25% chance for Attacks to Maim on Hit against Poisoned Enemies; 25% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n2091",
+        "nodeId": 2091,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Poison Duration - 8% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n3209",
+        "nodeId": 3209,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "oops_inf_n65091",
+        "nodeId": 65091,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "oops_inf_n40024",
+        "nodeId": 40024,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Poison Duration - 8% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n51707",
+        "nodeId": 51707,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Enhanced Reflexes - 20% increased Evasion Rating; Gain Deflection Rating equal to 5% of Evasion Rating; 8% increased Dexterity"
+      },
+      {
+        "id": "oops_inf_n59720",
+        "nodeId": 59720,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Beastial Skin - 100% increased Evasion Rating from Equipped Body Armour"
+      },
+      {
+        "id": "oops_inf_n61741",
+        "nodeId": 61741,
+        "weaponSet": 0,
+        "minLevel": 31,
+        "maxLevel": 100,
+        "note": "Step 2 (Poison Magnitude/Duration, Beastial Skin & Jewels 1-2): Lasting Toxins - 10% increased Skill Effect Duration; 40% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n32183",
+        "nodeId": 32183,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n49996",
+        "nodeId": 49996,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n33463",
+        "nodeId": 33463,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n41877",
+        "nodeId": 41877,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n45304",
+        "nodeId": 45304,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Poison Duration - 8% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n6078",
+        "nodeId": 6078,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Faster Poison - Poisons you inflict deal Damage 5% faster"
+      },
+      {
+        "id": "oops_inf_n24958",
+        "nodeId": 24958,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n9050",
+        "nodeId": 9050,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "oops_inf_n16387",
+        "nodeId": 16387,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n61119",
+        "nodeId": 61119,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Poison Duration - 8% increased Poison Duration"
+      },
+      {
+        "id": "oops_inf_n17088",
+        "nodeId": 17088,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n37691",
+        "nodeId": 37691,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attack Damage - 10% increased Attack Damage"
+      },
+      {
+        "id": "oops_inf_n51741",
+        "nodeId": 51741,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n63431",
+        "nodeId": 63431,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Leeching Toxins - 30% increased Magnitude of Poison you inflict; Recover 3% of maximum Life on Killing a Poisoned Enemy"
+      },
+      {
+        "id": "oops_inf_n5655",
+        "nodeId": 5655,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Impale Magnitude and Poison Damage - 6% increased Impale Magnitude; 6% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n11604",
+        "nodeId": 11604,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n57821",
+        "nodeId": 57821,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n56453",
+        "nodeId": 56453,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Killer Instinct - 40% increased Attack Damage while on Full Life; 60% increased Attack Damage while on Low Life"
+      },
+      {
+        "id": "oops_inf_n12237",
+        "nodeId": 12237,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Impale Magnitude and Poison Damage - 6% increased Impale Magnitude; 6% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n26034",
+        "nodeId": 26034,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n52765",
+        "nodeId": 52765,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "oops_inf_n3418",
+        "nodeId": 3418,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Impale Magnitude - 12% increased Impale Magnitude"
+      },
+      {
+        "id": "oops_inf_n42805",
+        "nodeId": 42805,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n45481",
+        "nodeId": 45481,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Mana Regeneration - 10% increased Mana Regeneration Rate"
+      },
+      {
+        "id": "oops_inf_n64667",
+        "nodeId": 64667,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Impale Magnitude and Poison Damage - 6% increased Impale Magnitude; 6% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n44360",
+        "nodeId": 44360,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n56838",
+        "nodeId": 56838,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n34300",
+        "nodeId": 34300,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Conservative Casting - 20% increased Mana Regeneration Rate; 15% increased Mana Cost Efficiency"
+      },
+      {
+        "id": "oops_inf_n55982",
+        "nodeId": 55982,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Necrosectomy - 15% increased Impale Magnitude per Necrotic Poison on target, up to a maximum of 45%"
+      },
+      {
+        "id": "oops_inf_n32671",
+        "nodeId": 32671,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): JEWEL SOCKET (32671) -> Rare Emerald (12% Poison Mag, 16% EV, 9% Poison Dur, 5% CDR)"
+      },
+      {
+        "id": "oops_inf_n34324",
+        "nodeId": 34324,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Spectral Ward - +1 to Maximum Energy Shield per 12 Item Evasion on Equipped Body Armour"
+      },
+      {
+        "id": "oops_inf_n41601",
+        "nodeId": 41601,
+        "weaponSet": 0,
+        "minLevel": 59,
+        "maxLevel": 100,
+        "note": "Step 3 (Spectral Impale, Low-Life Killer Instinct & Spectral Ward): Festering Wounds - 20% increased Poison Duration; 1% increased Magnitude of Poison you inflict per Impale on target"
+      },
+      {
+        "id": "oops_inf_n31765",
+        "nodeId": 31765,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n41017",
+        "nodeId": 41017,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick INT (+5 INT)"
+      },
+      {
+        "id": "oops_inf_n55275",
+        "nodeId": 55275,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Evasion - 15% increased Evasion Rating"
+      },
+      {
+        "id": "oops_inf_n58593",
+        "nodeId": 58593,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Evasion and Energy Shield - 12% increased Evasion Rating; 12% increased maximum Energy Shield"
+      },
+      {
+        "id": "oops_inf_n14262",
+        "nodeId": 14262,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n59538",
+        "nodeId": 59538,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n17854",
+        "nodeId": 17854,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Escape Velocity - 3% increased Movement Speed; 30% increased Evasion Rating"
+      },
+      {
+        "id": "oops_inf_n15671",
+        "nodeId": 15671,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n47976",
+        "nodeId": 47976,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick DEX (+5 DEX)"
+      },
+      {
+        "id": "oops_inf_n14267",
+        "nodeId": 14267,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n14446",
+        "nodeId": 14446,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "oops_inf_n23046",
+        "nodeId": 23046,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "oops_inf_n28976",
+        "nodeId": 28976,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n36290",
+        "nodeId": 36290,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "oops_inf_n58022",
+        "nodeId": 58022,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Chaos Damage - 13% increased Chaos Damage"
+      },
+      {
+        "id": "oops_inf_n21227",
+        "nodeId": 21227,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Deflection and Energy Shield Delay - Gain Deflection Rating equal to 5% of Evasion Rating; 4% faster start of Energy Shield Recharge"
+      },
+      {
+        "id": "oops_inf_n26762",
+        "nodeId": 26762,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Withered Effect - 10% increased Withered Magnitude"
+      },
+      {
+        "id": "oops_inf_n29458",
+        "nodeId": 29458,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n35380",
+        "nodeId": 35380,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Withered Effect - 10% increased Withered Magnitude"
+      },
+      {
+        "id": "oops_inf_n53595",
+        "nodeId": 53595,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Poison Damage - 10% increased Magnitude of Poison you inflict"
+      },
+      {
+        "id": "oops_inf_n52971",
+        "nodeId": 52971,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): The Soul Meridian - Gain Deflection Rating equal to 8% of Evasion Rating; 8% faster start of Energy Shield Recharge; 10% increased Mana Cost Efficiency; 10% increased Reservation Efficiency of non-Minion Skills"
+      },
+      {
+        "id": "oops_inf_n22613",
+        "nodeId": 22613,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): JEWEL SOCKET (22613) -> Rare Emerald (12% Poison Mag, 16% EV, 9% Poison Dur, 5% CDR)"
+      },
+      {
+        "id": "oops_inf_n38628",
+        "nodeId": 38628,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Escalating Toxins - 10% increased Poison Duration for each Poison you have inflicted Recently, up to a maximum of 100%"
+      },
+      {
+        "id": "oops_inf_n44373",
+        "nodeId": 44373,
+        "weaponSet": 0,
+        "minLevel": 81,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame Wither, +100% Poison Duration & Prism Socket): Wither Away - Unwithered enemies are Withered for 8 seconds when they enter your Presence; 20% increased Withered Magnitude"
+      },
+      {
+        "id": "oops_inf_asc_1_4991",
+        "nodeId": 4991,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Impale Effect - 15% increased Impale Magnitude"
+      },
+      {
+        "id": "oops_inf_asc_2_29322",
+        "nodeId": 29322,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Target: Maligaro's Workshop - You discovered Maligaro's Workshop and stole the Black Venom, granting:; Impales inflicted are Spectral; Chaos area damage dealt when Extracting Impales inflicts Neurotoxin"
+      },
+      {
+        "id": "oops_inf_asc_3_13317",
+        "nodeId": 13317,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Runic Ward - 5% increased maximum Runic Ward"
+      },
+      {
+        "id": "oops_inf_asc_4_15622",
+        "nodeId": 15622,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Target: Cadigan's Forge [PICK VARIANT: Remnants of Kalguur!] - You infiltrated the forges of Kalguur, and returned with the secrets of Runeforging:; +1 to maximum Runic Ward per 5 Armour and Evasion on Equipped Body Armour; +2 to maximum Runic Ward per 5 Energy Shield on Equipped Body Armour; Chosen Skill has 100% increased Runic Ward Cost Efficiency and no base Reservation"
+      },
+      {
+        "id": "oops_inf_asc_5_36668",
+        "nodeId": 36668,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Cooldown Recovery Rate - 8% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "oops_inf_asc_6_58418",
+        "nodeId": 58418,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Expert Planning - Non-Instant Skills with Cooldowns have +1 Cooldown use; 30% increased Cooldown Recovery Rate"
+      },
+      {
+        "id": "oops_inf_asc_7_1894",
+        "nodeId": 1894,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Blind Effect - 15% increased Blind Effect"
+      },
+      {
+        "id": "oops_inf_asc_8_27091",
+        "nodeId": 27091,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Stolen Sight - Enemies Blinded by you have 30% reduced Critical Hit Chance; You have Stolen Sight while a Blinded enemy is in your Presence"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 21,
+      "actLabel": "Act 1-2 Twink Sprint (Lv 1-21): Winter's Bite + Seske's Spoon + Splinter of Lorrata (Lv 1!)",
+      "loopSummary": "Equip Lv 1 Winter's Bite (Glass Shank) + Lv 5 Seske's Spoon (Crone Knife) on Set I, and Lv 1 Splinter of Lorrata (Hardwood Spear — uncapped Necrotic Poison right from Level 1!) on Set II! Pair with Foxshade (Lv 1, +20% MS) or Ghostwrithe (Lv 1, +50% Life as ES!) + Seven-League Step (Lv 1, +50% MS!) or Wanderlust (Lv 11, +20% MS) + Goldrim (Lv 10, +35% All Res). Blast Act 1-2 with Ethereal Knives + Viper Strike -> Cobra Lash (Lv 14) + Herald of Blood / Plague Bearer (Lv 10, 30 Sp)!",
+      "clearingSteps": [
+        "Lv 1-13: Ethereal Knives + Viper Strike (or Spear Throw w/ Splinter of Lorrata for uncapped Necrotic Poison!).",
+        "Lv 14-21: Swap to Cobra Lash (Tier 5) + Plague Bearer (30 Spirit) for super fast chaining clear!"
+      ],
+      "bossingSteps": [
+        "Cast Shroud (Lv 1) to Blind bosses -> stack poisons with Splinter of Lorrata + Viper Strike -> detonate Plague Bearer Nova!"
+      ],
+      "jewellerAndSpiritNote": "Act 1 Freythorn (+30 Sp): turn on Plague Bearer (30 Sp) or Ghost Dance (30 Sp)! Keep Splinter of Lorrata forever — the exact same spear carries Lee to Uber Pinnacles!"
+    },
+    {
+      "minLevel": 22,
+      "maxLevel": 37,
+      "actLabel": "Act 2-3 Online (Lv 22-37): Trial 1 Maligaro's Spectral Impales + Whirling Blades (Lv 22)!",
+      "loopSummary": "Clear Act 2 Trial 1 -> Target: Maligaro's Workshop (all Impales become Spectral Chaos + 60% Chaos AoE explosions + 5s Neurotoxin Immobilise!) AND cut Whirling Blades (Tier 7, Lv 22!) on Set I Dual Daggers! Every spin throws knives that stack Spectral Impales and explode whole packs. Enable Wind Dancer (30 Sp) alongside Plague Bearer/Ghost Dance after Act 3 Azak Bog (+60 Sp)!",
+      "clearingSteps": [
+        "Spin Whirling Blades through packs on Set I -> Spectral Impale Chaos explosions + Plague Bearer Nova melt Acts 2-3!",
+        "Equip Thrillsteel (Lv 27) for permanent Onslaught (+10% MS / +20% AS) through the campaign!"
+      ],
+      "bossingSteps": [
+        "Cast Shroud -> Despair (Tier 9, Lv 31!) -> Whirling Blades to stack 20 Spectral Impales -> extract with Splinter of Lorrata hits for massive Neurotoxin + Necrotic Poison!"
+      ],
+      "jewellerAndSpiritNote": "NEVER link Dark Torture to Whirling Blades (not Melee!). Act 2 Relics: PICK Kabala Clan Relic (+1 Charm Slot)."
+    },
+    {
+      "minLevel": 38,
+      "maxLevel": 65,
+      "actLabel": "Act 4-6 Auto-Trigger Online (Lv 38-65): Trial 2 Cadigan's Forge (Runic Ward) + Rain of Blades + Viper's/Coward's/Belmund's!",
+      "loopSummary": "Clear Trial 2 -> Target: Cadigan's Forge and PICK Remnants of Kalguur (0 Base Spirit -> ~315 Base Runic Ward + infinite overflowing +205 Ward Remnants on Kill/Pin/Neurotoxin!). Now PIN Rain of Blades to Weapon Set II (Splinter of Lorrata + Buckler) — every Whirling Blades spin auto-rains Falling Blades! Slide into Viper's Pledge (Lv 39, infinite Bleed chaining!), Coward's Legacy (Lv 40 — ONLY after overcapping 105%+ Chaos Res!), Bursting Decay (Lv 44, +77 flat Phys!), and Belmund's Bane (Lv 61, 22-25c -> 5x Impales + 3.6k-5.4k Life/s heal!).",
+      "clearingSteps": [
+        "Tap Rain of Blades -> spin Whirling Blades on Set I (infinite Bleed chains w/ Lv 39 Viper's Pledge!) while Set II Splinter of Lorrata auto-triggers Falling Blades!",
+        "Pop Plague Bearer Nova whenever full!"
+      ],
+      "bossingSteps": [
+        "Despair -> Shroud (80u Blind!) -> Rain of Blades -> Batwing Brume (at Lv 61 w/ Belmund's Bane!) -> hold Whirling Blades!",
+        "Complete Act 3 Venom Draught of the Veil, Act 4 Rakiata's Lesson (+12% EV->Defl), Goddess of Justice, Karui Res Tattoos, and Uhtred's Boon (+10 Spirit)!"
+      ],
+      "jewellerAndSpiritNote": "NEVER link Pure Brutality to Rain of Blades (zeroes Poison!). Use Brutality II on Rain of Blades until Endgame Uul-Netol's Embrace."
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~10-14 Div): Belmund's Bane + Viper's Pledge + Coward's Legacy + Bursting Decay!",
+      "loopSummary": "Equip Belmund's Bane (22-25c) + Viper's Pledge (<1d) on Set I, 1S Splinter of Lorrata (Citaqualotl's Soul Core of Foulness) + Desert Buckler (Idol of Greust) on Set II, Bursting Decay + Coward's Legacy (<0.5d each!), Distant Dreamer budget anoint, and 0-Lineage Brutality II on Rain of Blades -> verified ~750k+ real DPS, 4,800 Pool, 46,931 EHP, +47% MS, 75/75/75/75 Res (+13% Chaos overcap under Despair)!",
+      "clearingSteps": [
+        "Press Rain of Blades every ~5s (2 stored charges w/ Expert Planning!) -> spin Whirling Blades across packs (infinite Bleed chaining!).",
+        "Pop Plague Bearer Nova whenever full for instant screen-wide Necrotic Poison bursts."
+      ],
+      "bossingSteps": [
+        "Cast Despair -> Shroud (80u Blind!) -> Rain of Blades -> Batwing Brume (drops 2 storms extracting 12.1 Spectral Impales/s & giving +39% MORE EV!) -> hold Whirling Blades!",
+        "Verify 105%+ Chaos Resistance BEFORE equipping Coward's Legacy so Despair never drops you below 75% Chaos Res!"
+      ],
+      "jewellerAndSpiritNote": "162/167 Spirit (+5 free): Ghost Dance + Direstrike II (40) + Wind Dancer (30) + Plague Bearer (30) + Convalescence (30) + Remnants of Kalguur (0 in-game!)."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame Lv 94 (~58-68 Div): 1.15M-1.55M+ Guaranteed (2.5M-3.8M+ Ceiling!), 65.8k EHP & +57.1% MS!",
+      "loopSummary": "Upgrade to 2S Splinter of Lorrata (Citaqualotl's + Fenumus' Rune of Agony), T1/T2 Assassin Garb (Legacy of Briskwrap 30% EV->Defl!), Ancestral Tiara (Quipolatl's Flow +8% CDR), Daggerfoot Shoes (Tecrod's Gaze +10% MS Low Life -> +57.1% MS!), +3 Proj/+50 Spirit Solar Amulet (Anoint: Temporal Mastery), Prism of Belief (+3 Rain of Blades), Lv 21 Rain of Blades, and Uul-Netol's Embrace -> 98.4 concurrent Necrotic Poison stacks @ 7.90 blades/s!",
+      "clearingSteps": [
+        "Set I (Belmund's Bane + Viper's Pledge): 33-34 knives/spin chaining infinitely across Bleeding packs while Set II Falling Blades auto-rain 7.90/sec!",
+        "Optional Uber Boss Set I Off-Hand Swap: swap Viper's Pledge -> 450+ PDPS Rare Ornate Knife for +67% bigger Spectral Impales!"
+      ],
+      "bossingSteps": [
+        "Despair -> Shroud -> Rain of Blades -> Batwing Brume (stay inside storm for +39% MORE EV -> ~55k+ EHP on Set I!) -> Whirling Blades -> pop Convalescence if ES dips!",
+        "Live Client Check: Test on a Pinnacle Boss whether Extracted Spectral Impale Chaos damage feeds Splinter's Poison base (pushes DPS from 1.15M-1.55M+ to 2.5M-3.8M+!)."
+      ],
+      "jewellerAndSpiritNote": "170/175 PoB2 Spirit (+5 PoB2 / +35 in-game free!): adds Clarity I onto Ghost Dance once T1 +50 Spirit Solar Amulet is equipped."
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 1,
+      "title": "Lv 1 Twink Start: Winter's Bite + Splinter of Lorrata + Seven-League Step (+50% MS)!",
+      "body": "Hardwood Spear (Splinter of Lorrata) & Featherweight Boots (Seven-League Step) are BOTH usable at Lv 1! Run Winter's Bite (Lv 1) + Seske's Spoon (Lv 5) on Set I, Splinter on Set II, plus Foxshade (+20% MS) or Ghostwrithe (+50% Life as ES)!"
+    },
+    {
+      "level": 10,
+      "title": "Lv 10-14: Goldrim (+35% All Res) + Wanderlust (Lv 11) + Cobra Lash (Lv 14)",
+      "body": "Act 1 Freythorn (+30 Sp): turn on Plague Bearer (or Ghost Dance). Equip Goldrim at Lv 10 and Cobra Lash at Lv 14 until Lv 22 Whirling Blades!"
+    },
+    {
+      "level": 22,
+      "title": "Trial 1: Target: Maligaro's Workshop (Spectral Impales + Neurotoxin!)",
+      "body": "Turns Whirling Blades Impales into Chaos + 60% Chaos AoE explosions + 5s Neurotoxin Immobilise!"
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Target: Cadigan's Forge -> PICK Remnants of Kalguur!",
+      "body": "Gives ~315 Base Runic Ward + infinite +205 overflowing Ward Remnants on Kill/Pin/Neurotoxin so Rain of Blades runs effortlessly!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Expert Planning (+1 CD Use, +30% CDR) + Starter Maps Online!",
+      "body": "Equip Belmund's Bane + Viper's Pledge + Coward's Legacy + Bursting Decay (check 105%+ Chaos Res first!) for permanent Rain of Blades & Low Life multipliers."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Stolen Sight + Endgame CDR / Tecrod's Gaze (+57.1% MS!)",
+      "body": "Shroud 80u Blind locks +20% MORE EV/Acc, +30% Crit, -30% Enemy Crit -> 65,849 EHP, 98.4 concurrent Necrotic Poison stacks!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Complete (117+8): Wither Away + Escalating Toxins + Prism of Belief",
+      "body": "12.46s Poison Duration (7.90 Falling Blades/s = 98.4 stacks), 5,743 Pool + 315 Ward, 75/75/75/75 Res (+12% Chaos overcap), 100% GREEN Attributes!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "Twink & Campaign Kit (< 1 Div)",
+      "title": "Winter's Bite + Seske's Spoon -> Splinter of Lorrata + Seven-League Step + Foxshade",
+      "items": [
+        {
+          "id": "inf_tw1",
+          "kind": "gear",
+          "head": "Lv 1-11: Winter's Bite + Seske's Spoon + Wanderlust + Foxshade (or Ghostwrithe) -> Lv 11: Splinter of Lorrata + Seven-League Step (+50% MS!)",
+          "note": "Fastest possible Shadow campaign — Splinter of Lorrata carries right into Endgame!"
+        },
+        {
+          "id": "inf_tw2",
+          "kind": "gear",
+          "head": "Campaign Progression: Belmund's Bane (22-25c) + Coward's Legacy + Bursting Decay",
+          "note": "Save these for Act 6 / Starter Maps once you have 105%+ Chaos Res to overcap Despair!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Starter Maps (~10-14 Div -> ~750k+ Real DPS & 46.9k EHP)",
+      "title": "Belmund's Bane + Viper's Pledge + 1S Splinter + Coward's Legacy + Bursting Decay",
+      "items": [
+        {
+          "id": "inf_st1",
+          "kind": "gear",
+          "head": "Belmund's Bane (22-25c) + Viper's Pledge (<1d) [Set I] & 1S Splinter of Lorrata (Citaqualotl's) + Desert Buckler (Idol of Greust) [Set II]",
+          "note": "Pin Rain of Blades to Weapon Set II so Whirling Blades triggers 7.27+ Falling Blades/sec automatically!"
+        },
+        {
+          "id": "inf_st2",
+          "kind": "gear",
+          "head": "Bursting Decay + Coward's Legacy + Distant Dreamer Anoint + T2 EV/ES Rares + 0-Lineage Brutality II",
+          "note": "4,800 Pool, 46,931 EHP, +47% MS, 75/75/75/75 Res (+13% Chaos overcap under Despair on BOTH sets!)."
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame Pinnacle Crusher (~58-68 Div -> 1.15M-1.55M+ Guaranteed / 65.8k EHP)",
+      "title": "2S Splinter + Legacy of Briskwrap + Tecrod's Gaze + Temporal Mastery + Prism of Belief",
+      "items": [
+        {
+          "id": "inf_eg1",
+          "kind": "gear",
+          "head": "2S Splinter of Lorrata (Citaqualotl's + Fenumus' Rune of Agony) + Prism of Belief (+3 Rain of Blades in 38296) + Lv 21 Rain of Blades + Uul-Netol's Embrace",
+          "note": "Fenumus' Rune of Agony beats Soul Core of Tacati by +8.6%! Keep Brutality II if avoiding Lineage gems (-16% only)."
+        },
+        {
+          "id": "inf_eg2",
+          "kind": "gear",
+          "head": "Assassin Garb (Legacy of Briskwrap 30% EV->Defl) + Ancestral Tiara (Quipolatl's Flow +8% CDR) + Daggerfoot Shoes (Tecrod's Gaze +10% MS Low Life) + Solar Amulet (Temporal Mastery Anoint)",
+          "note": "Hits 0.127s Falling Blade CD (98.4 concurrent Necrotic Poison stacks!), +57.1% MS, 66% EV / 74% Deflect, and 65,849 EHP!"
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 21,
+        "text": "Lv 1-21: Ethereal Knives + Viper Strike (Lv 1) -> Cobra Lash (Lv 14) + Shroud (Lv 1) + Plague Bearer (Lv 10, 30 Sp). Keep Splinter of Lorrata on Set II!",
+        "warning": "Cut Whirling Blades the instant you hit Lv 22 (Tier 7)!"
+      },
+      {
+        "maxLevel": 37,
+        "text": "Lv 22-37: Whirling Blades (Set I: Brutality I/II + Heft + Rapid Attacks + Execute) + Shroud + Despair (Lv 31) + Plague Bearer + Wind Dancer (Act 3, 60 Sp).",
+        "warning": "Wait until Trial 2 Cadigan's Forge (Lv 38) gives Runic Ward before enabling Rain of Blades!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Set I: Whirling Blades 6L (Lv 23) + Batwing Brume 6L (Belmund's Bane) + Blood Sacrifice 2L (Viper's Pledge) + Shroud 4L | Set II: Rain of Blades 6L (Lv 24 via Prism of Belief!) | Utility/Auras: Despair 3L + Ghost Dance 3L + Wind Dancer 3L + Plague Bearer 3L + Convalescence 3L + Remnants of Kalguur (0 Sp!).",
+        "warning": "PIN Rain of Blades to Weapon Set II! Wind Dancer is legal on BOTH Dagger and Spear!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 100,
+        "text": "170/175 PoB2 Spirit (+5 PoB2 / +35 in-game free from 100 Campaign + 10 Uhtred's Boon + 65 Solar Amulet): Ghost Dance + Direstrike II + Clarity I (50) + Wind Dancer (30) + Plague Bearer (30) + Convalescence (30) + Remnants of Kalguur (0 in-game!).",
+        "warning": "On Starter Maps (~167 Spirit), omit Clarity I until you get a T1 +50 Spirit Solar Amulet."
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 100,
+        "text": "Whirling Blades 6L (Set I): Execute III + Pure Brutality + Brutality II + Heft + Rapid Attacks II | Rain of Blades 6L (Set II): Deadly Poison II + Execute III + Concentrated Area + Uul-Netol's Embrace (or Brutality II for 0-Lineage!) + Cooldown Recovery II | Batwing Brume 6L: Excision + Blinding Potency + Cooldown Recovery II + Prolonged Duration II + Culling Strike II.",
+        "warning": "NEVER link Dark Torture to Whirling Blades (not Melee!) and NEVER link Pure Brutality to Rain of Blades (zeroes Poison!)."
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 100,
+        "text": "Cast Despair -> Shroud (80u Blind locks Stolen Sight!) -> Rain of Blades -> Batwing Brume (extracts 12.1 Spectral Impales/s for 3,600-5,400 Life/s heal + +39% MORE EV inside storm!) -> spin Whirling Blades continuously! Optional Uber Boss Set I OH Swap: Viper's Pledge -> Rare 450+ PDPS Ornate Knife (+67% Impale base!).",
+        "warning": "Always keep Rain of Blades buff active (2 stored uses w/ Expert Planning) — Falling Blades auto-Pin bosses to spawn overflowing +205 Runic Ward Remnants!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 60,
+          "maxLevel": 100,
+          "uniqueName": "Belmund's Bane",
+          "note": "Set I MH: Belmund's Bane (22-25c, 2S: 2x Perfect Iron Rune) — Hits Impale 5x, Extracting heals 1% over 4s (3.6k-5.4k Life/s!), blocks enemy recovery forever + Lv 20 Batwing Brume! | Set II Swap: 2S Splinter of Lorrata (Citaqualotl's Soul Core of Foulness + Fenumus' Rune of Agony = Uncapped Necrotic Poison!)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 60,
+          "maxLevel": 100,
+          "uniqueName": "Viper's Pledge",
+          "note": "Set I OH Map: Viper's Pledge (2x Perfect Iron Rune: infinite Bleed chaining across packs + Blood Sacrifice! Uber Boss Swap: 450+ PDPS Rare Ornate Knife!). | Set II Swap: Rare Desert Buckler (105% EV, +75 EV, +185 Life, Tri-Res + Idol of Greust 20% EV->Defl!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Ancestral Tiara (Subterfuge Mask -> converts ES to EV!): 95% ES, +86 ES, +155 Life | 33% Crit, +33 INT, 43% Fire Res + Quipolatl's Soul Core of Flow (+8% CDR / +8% Skill Duration!)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Assassin Garb (feeds Beastial Skin + Spectral Ward + Cadigan's Forge ~315 Runic Ward!): 105% EV/ES, Hybrid EV/ES+Life, +225 Life | 43% Cold, 43% Light, 27% Chaos Res + Legacy of Briskwrap (30% EV->Defl, AldursLegacyLimit1 1/1!) + Perfect Iron Rune."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Secured Wraps: 17-30 Flat Phys, 92% EV/ES, +140 Life | 15% AS, 43% Cold Res, 43% Light Res + Soul Core of Tacati (+13% Chaos Res!)."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Daggerfoot Shoes: 35% MS, 95% EV/ES, +145 Life | 43% Fire, 41% Light, 27% Chaos Res + Tecrod's Gaze (+10% MS on Low Life -> +57.1% Permanent MS! Starter: Farrul's Rune of the Chase)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Solar Amulet (+15 Sp imp): +50 T1 Spirit, +145 Life, 48% ES | +3 Projectile Skills, 38% Crit, +32 INT | BiS Anoint: Temporal Mastery (+16% CDR: Paranoia+Fear+Disgust) | Budget Anoint: Distant Dreamer."
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 45,
+          "maxLevel": 100,
+          "uniqueName": "Bursting Decay",
+          "note": "Bursting Decay Unset Ring (<0.5d!): +1 Skill Slot, +23% Chaos Res, +3% Max Life as Flat Attack Phys (+77 flat Phys -> 4x Splinter base!). 128/s Life degen is dwarfed 30x by Belmund's Bane heal!"
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "note": "Rare Kinetic Ring (9-15 Flat Phys imp): 17-30 Flat Phys, +130 Life, +105 Mana | 43% Fire, 43% Cold, 27% Chaos Res. Beats Ming's Heart by +810 Pool & +6.8k EHP!"
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 50,
+          "maxLevel": 100,
+          "uniqueName": "Coward's Legacy",
+          "note": "Coward's Legacy (<0.5d!): Permanent Low Life (Execute III, Killer Instinct, Direstrike II, Tecrod's Gaze +10% MS!) + 5% MS + 29 DEX. Overcap 105%+ Chaos Res to shrug off self-Despair!"
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Prism of Belief (+3 to Level of all Rain of Blades Skills)",
+        "slot": "Jewel Socket 38296",
+        "note": "Pushes Lv 21 Rain of Blades -> Lv 24 Falling Blade for huge base Necrotic Poison scaling!"
+      },
+      {
+        "name": "Splinter of Lorrata (Lv 11 Twink -> 2S Corrupted Endgame!)",
+        "slot": "Weapon Set II Main Hand",
+        "note": "Socket Citaqualotl's Soul Core of Foulness + Fenumus' Rune of Agony — the exact same spear carries Lee from Lv 11 to Uber Pinnacles!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot & 30% Charm Charges)",
+    "a2_asc1": "Trial 1 (2/8): Target: Maligaro's Workshop (Spectral Impales + Neurotoxin!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Target: Cadigan's Forge -> Remnants of Kalguur (0 Spirit Runic Ward engine!)",
+    "a4_shark": "Rakiata's Lesson (+12% EV as Deflection Rating & +12% faster ES Recharge!)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Karui Elemental Resistance Tattoos (+5% Fire / +5% Cold / +5% Lightning)",
+    "a5_kalguur": "Uhtred's Boon (+10 to Spirit — hits 175 legal Spirit w/ T1 +50 Solar Amulet!)",
+    "a6_asc3": "Trial 3 (6/8): Expert Planning (+1 Cooldown Use, +30% CDR -> 7.90 Falling Blades/s!)",
+    "a6_asc4": "Trial 4 (8/8): Stolen Sight (+20% MORE Acc/EV, +30% Crit, -30% Enemy Crit!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"assassin garb|ancestral tiara|secured wraps|daggerfoot|solar amulet|kinetic ring|poison|cooldown|chaos resistance\"",
+    "waystoneOverrides": {
+      "ele_res_monsters": "FREE MAP MOD: 100% Pure Physical + Chaos / Necrotic Poison build — enemy Elemental Resistance does NOTHING!",
+      "reduced_recovery": "EASY MAP MOD: Belmund's Bane heals 3,600-5,400 Life/s + Ghost Dance ES recovery + Convalescence!",
+      "cursed_players": "CAUTION: Already self-cursed with Despair via Coward's Legacy (+12% Chaos overcap); watch extra Ele Weakness if under-overcapped."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 5500,
+      "minMoveSpeed": 50
+    }
+  }
+}

@@ -1,0 +1,1593 @@
+{
+  "schemaVersion": 1,
+  "id": "kyle_knight_summon_squire_1_0_1",
+  "name": "Immortal Headhunter Squire & Chariot Knight (Lv 94)",
+  "author": "Antigravity PoB2 Math Lab (1.0.1 Verified)",
+  "guideVersion": "1.1.0",
+  "gameVersion": "1.0.1",
+  "sourceUrl": "",
+  "description": "**IMMORTAL HEADHUNTER SQUIRE & CHARIOT KNIGHT (Duelist Knight, Lv 94, PoE 2 1.0.1)**\n100% Headless PoB2 1.0.1 LuaJIT verified (Lv 94 Duelist/Knight, **117 Main + 8 Ascendancy**, **0 custom mods**, **0 disconnected nodes**, **0 corruptions**, **<=3P/<=3S legal rares**)! Zero-Spirit 6L Summon Squire STR-Stacker with **1,134 STR**, **8,113 Pool** (`4,711` Life + `3,402` ES via `Geofri's Sanctuary`), **82.36% Zero-Damage Lucky Block** (`Svalinn` v4 `0%` + `Defensive Stance` Anoint), **80/80/80/75 Res**, **143,170 EHP** (`~168k+` w/ 15% Squire Hit Redirect + `Righteous Bastion` Guard), **+71.1% on-foot / +101%+ Chariot MS**, and **3 cheap 1-5c Squire Bug Swaps**!\n**HOW THE 5-LAYER ENGINE WORKS**\n* **1. Zero-Spirit 6L Squire Exploit:** `SquireCompanionPlayer` has **0 base Spirit**, so `reservationMultiplier` supports `Hulking Minions` (+20% MORE Dmg & Life) and `Catha's Brilliance` (20m Blind + Ignite Aura) cost `0 * mult = 0 Spirit`!\n* **2. 9-Notable `Against the Darkness` (Socket `20785`):** Hits 9 native Knight/Banner/Block Notables for **`+27% increased STR` AND `+72 flat Spirit`** simultaneously — funding `Sacred Flame` (`50` Spirit in 1.0.1 v2) + `Purity of Fire` (`Her Declaration` + `Vitality II`) + all 3 full-power Banners + invincible `Ribrattle` Triple-Curse Spectre (`210/222` Spirit, `12` free) while STILL wearing `Astramentis`!\n* **3. Triple-Dipping Strength (`1,134` Player STR -> `1,437` Boss Squire STR):** Every `100` STR gives `+200` Life -> `+4` flat Fire on `Holyflame Link`, `+300` ES via `Geofri's Sanctuary` (300% override + Curse Immunity + `Zealot's Oath` `171.8/s` ES regen!), AND `+100` Squire STR via `Sturdy Ally` (`+1,387%` weapon dmg on `Pillar of the Caged God` OR `+285-570` flat Fire PER mace on dual `Brutus' Lead Sprinkler`!).\n* **4. Unconditional `58%/58% -> 82.36%` Zero-Damage Lucky Block + 15% Hit Redirect:** `Svalinn` v4 (`0%` roll) + `Ox Idol` (`29%` base) x `2.00` = `58%` cap at idle (`82.36%` Lucky!) + `Righteous Bastion` (`25%` blocked -> 4s Guard) + `15%` unblocked hits redirected to our `88.6%`-DR Squire (`Captivating Companionship` 5% + `Romira's Requital` 10% w/ 200% Recoup!).\n* **5. Deterministic 60s Headhunter Squire + 3 Cheap `1-5c` Experimental Bug Swaps:** Linking ONLY your Squire via `The Hallowed Monarch` (7c) puts 100% of stolen Rare monster mods onto your Squire for 60s (`~1.44M+` + `Trampletoe` screen-wipe mapping / `~1.84M-2.41M+` Pinnacle Boss Sunder). Plus test 3 unexplored `1-5c` Squire bug swaps live: `Hiltless` + `Kaom's` Blood Loss, `Ako's Answer` 5 indestructible Tempest Bells, and `Elemental Sundering` (`14.29x` x frozen Frost Mage minions)!\n**VERIFIED POB2 1.0.1 PLAYER BENCHMARKS (0 CUSTOM MODS)**\n* **Combat (Banners + Surrounded):** **`143,170 EHP`** | **`8,113 Pool`** (`4,711L + 3,402ES`) | **`10,927 Phys / 43,467 Ele / 30,739 Chaos`** Max Hits | **`80/80/80/75 Res`** | **`82.36%` Lucky Block** | **`+71.1%` MS** (`+101%+` Chariot)\n* **Idle (Zero Banners, Not Surrounded):** **`91,500+ EHP`** | **`75/76/76/75 Res`** | **`82.36%` Lucky Block** | **`1,134/103 STR | 280/82 DEX | 271/150 INT`** ALL GREEN | **`210/222` (+12 Free) Spirit**!",
+  "class": {
+    "baseClass": "Duelist",
+    "ascendancy": "Knight",
+    "tags": [
+      "Kyle",
+      "Summon Squire",
+      "Knight",
+      "Headhunter",
+      "82% Lucky Block",
+      "143k EHP",
+      "STR Stacker",
+      "Chariot",
+      "Squire Bug Swaps"
+    ]
+  },
+  "pobShareCode": "eJztPWtv27iWn8eA_wPhxV3Momqj9yOb3oXjPNukSe2kj_lSMBJtcyKLrkQ5cS_uf18cUpIlR3LkpLObuXeAwLHocw6pw_MmRe39z_0sRAsSJ5RFb3vaG7WHSOSzgEaTt73rq6PXbu9__t7t7F1iPr0Y76c0hJ_0v3c7v-yJK4QTn0TBIMRJ8gHPyNve-4hOpryH_CmOsc9JfEYWJOynnJ2zgLztjXGYkB7yVxgHKQlpwnsoBMi3Pc_soRmm0Yj5t4Qfxyydv-1ZPcRxPCH8Uz5a9ZvWQwtK7iTdQf9sMOrByH7ZuwzxksQjjjlKOOZve_0FifGEnFDeQwscpuRtT-3tbAbeT-OEH-AZnpAWSKM5IUEBpzXCDWLKz9OQ03lISVwg6I0IJ5QPpjjyV4PQ1OZhXDGOw4PLUYsRS1DWhiOfKZ_uh4QE7SgD-Okkopy0h79kNGHRdiNvBz1Iw5BGk3bAQ5KQeIE5bTuWAZvd0KgtZ0Z8NeWaZpgbxvG9AqsajaAH5H4lRu6mW_teBnWbRe40WgmF7jTL8pB8L4NqVnPnB2TBgKltZjemNylvo3NCDg5PLlcjMA3NUd-YnmN4puo2Il5Olwn1cXiO7-ksnZ1QfoVvSVRit6c7jdhnYOAiGk2a0E3DtJvRj2hMnoY5YGHwRMwpZkkTqqE6hteI-gHudpLiOGitPiTYCmk0p3HJMOt6s2RK0OsozvpZzVh7nEsS-6QkttYbU7VWfxumfbwSStPRmvViNCf-LoCfRn5JpjZSrrmnjX0AzpD4DHzVTdhyYNWO1hmxya_I7iYkyvpcrrAc7U2zpgHeGSH-9BjTaIhbqXWB05-xNOJCy7dBO0hjXLE1zQw5xxEuyZDVfCNiTgG85ZwCaK2cbuijirPN9ABm_fRY6ptm1wFo285OgbPd7BRoW8zOYUTiyXI0pSRccdAw1WZdL2PkrBjgeTtkMcVlCuWpbr6zap91c9AOd9uJeIC73YQ8QN9iYj6XDbumb4jscNzAE7vZh-BJg6nZcDMLnJSHbm8M1P3dDL48wXqz5T9c4ICsB-HNkk5CQrZDuYzZ78TnNNwSbzQnYfgElKf2d0DGIeAxkFEaTVZWxnhjNs9ohrbWzYYELJ6xtBT8Gp5rbZ5PiVGeTq85osmjP5nbDUmQ-hW5t5pRD8djuP8F2Q-Zf7t2Q67-xmhmQoEqZqAOf4Nn6HOO_dsDFkzWJ2ujoIfhdijVMY7S-TwmCShKawoQ3A5JItL5nC1toC8WJC4baqd5DiAKbt_FCnq9iw0JUBHht-9nDWWLzkRsvtaR0yzvJfD1TpodfTGx52xBZiTiolxxzkpW_M2mwPESgpLIJ0Mc0DQ5JzwmSSmAbr65ozRsWY4QkG1z-kt2R-LBFApCyZbg5_i-BcOOYhL9WLbvoQLfrovDKEhjUKv2vayj1Ha0n47HCbpJx-MzmkjrSwEH7eMoIrGCDmKCg-LqMo0pXyI2RqCNChqSMdTt6IKgy1BYeQV9ohyHAHV6qqDPOM6Qe8hnsxvMZT895KdxQrKLbDBXdEZCkiQHmGMUZEWATzimOOIauJr1Rl00JgTH_jSnu7o6wmF4g_1b0SrKg0c05CQ-oAmHeyyYt7cjypPi6wCHfiKHcxrNU44iUXac0cT_BmyC-mEPJTwWVc_Do6PDwdXpp8P8Fso4yS0Nw29ROruBu5f_Sw5zJJ0j8lkY4nlCgqLcSYO3vREgjwi4wh5K0ptEQr_tfaLkTvx4QDimYdKO3AktqpNlYoLQ6rdWpD7j2I8piGCZ0uFsDnpDApDAloMS9cQHw5FjgWAO5KElt2RBtUxLesEBTrgIkVuRGYjSQpkKtLS8m9PZHIdr_M3a2s_41XJOJAcfMoYv5ySZE5-Oqb8Fl0s14Qp_fD-Nsb9sR0QUdKsEZFMrbFmvraJnbe1YK-rDa6yVbe0Ejfh4WUWXTe2xDwhofw2N7IdWlIqsrUqnaGYRLDq0InUYkj4NwTuvicoHFgkNotGkAGhF8ZwmvnT9axQv-JTE-S-tSPU5l3XZ5IFO5u3t-CWqaBVWQUu72xHVmjKuaGlpTugDS5C1tZucSi2iYibLv7Q1t2s0hmlEfdHcikAeLVZIiLa2s5llWJWZlG3tuJHn2xVGZI3tNFC4hP6C0eChIVv_8fkURb71M0YG-dTPoFNk0u2IHYU4uV1TvaytGZ_H6Qb0a04hpnsmFdDeZ5IAJX4mCYiHZ-3Qhw8ipuHmOGmFWgTq611PNlq_RwgUQf3TScjs4-n4Ij9q71IOyBiSwTqfUvz0TGIjnkZFQbLNfT0yrja2pD0x6YS3u1dpDrKVt4fGTv7wEyjRaHLSOsBtJFUUDE4IDmF1noXPpLi--thmHhqJQWk4neMoyMldbJVbNHOQ8QRHgcgdD6AG3U6vm9kYkdmyTGhvp8hG9wYsGtMJksm2vBgRDumk7LJoEn1oPcQpD4nwHTgNuYTK89MbxkKCo3xUMl29EWn6ZYgjXsT1GxF8FgUUhj5K45ilUVBCuwyxT6YsDEicQQ-mkNBCTpY8TIbrEEY-i_3pVhhT5t9ugxCQGYuOWDx7gKRuwCIwT3lQlGO4qm08hiOqcXkaniMart0KLw_jcrxHRwjFzPXOPNtqg3YJolkMsA3G-uisx4cXr_LSAqsN0gMGtuoKavifCb6NSJJsP9tZ9Z-F4RBH5c6dx1GzatMKR38Up4iYixFqzqO8gYrcE-Yb0Lab73LZvv18i519JX3RH0XIi-RPuKkCd7s7e1DKb3971XWirQabFa9WIrWpsxmLEk5iGYS1E6lZsYNwkMYxiXg1PV1pQTsiBzi-_TylybxS1WyJS8djAkPoz2YM5ChoZ6hrKBzHJMIBeRKRM7KgmE9xNPJFyW7LuxhhP4YiHMXhUYhnpJ2ElfB5GkUE9hyQiIfLbUcvCrDL6-QZFChEpqJW698OYCPAiITjlnxI6ISGF2MhgSOORX7wsPtBmnA2O2cBHVMSi4wakQh2HxXBUG2E8otE36nBl4HOThHpZCGSuBTfT2dzFnNE7uHfJY75sgjk0oQck4jEmJPglJPZFbnn2ThkqAWNSRZewfcsuELJlN1BsTWXO58k-fjvCJ6zqBKFAWYWgMnbGWJYMNlF1x9OP14fdjsgOiRAQmy6ndE0phFBI5_MeUy6nX2cEAQlYHQa7KJzwnGAOd4RY9v5LLpLdi4icoKjIL_MkJOdI5bG2YWNux1Zr9pFltrtiGEJA7yLXL3b-ZiKFZpdpHY7cuN0sotG3c4wjcguOg1YCEs8IxredjsCbUi-7yLL6nZOZ_OQ-hTgjW7nHyTypzji__xHnEbkn_sMYsBdNGCzOY4oixI0xQuCDPVviEZ-THBCAtSPCQbyMmt4QKSETCO0ZGmM8gVFNME0QhqCHByxCE0p73aOYxzxBIkK-a68SaSraytV3Y6l_g3FsHpPAiRZ0-1AyRXZ6t8AStpthBN0eM9jLLCyxm6nH4aU1IxH7DwRQoUMQYVPCY1Rlr0gKHegOYlRQiBWbqYjBmK0GAikCA0jAYeFDkOxYIvDnMyNYDmLspGdsTuS8AwaohKpbecsEHGNEF2jh2K4eNtT36x8VwXEfBzEehzEfhzEeRzErQHZEyqzppJ6k0oucEijqNsZxKlPb0KCrsC0Iekfux0Z6e8i27OFhlAfVjWDXaTpm1RLr9Wti3uhXmW1stWKWpkPNEKzyuojTak_lbPXoIGAIkHQmMW5MIDSZQJ0Qjms1oIUIc7QDUHXUZj6t8t1hRpimpCCFw3KBqtsIGRibN3OK01Vgeos04MV07odQ10zBsDcbkdmAoAk7y8bMU3QmRzVVxgoviVIakkgfx_HbCYxSAD3lPwbybPRIM9XU4JOcBiyOxKgcxbBcni3c4YXNJmiQczuopVMW6YpjEo8WWZzDLJjbS3WZ2SCfWFtj2OynOFbUpHwxxzHK0vICw5DtFoiahTuV9pDCys6a5TPExYux-By0RmNbrsdvU4IEY4CVOEFSLJVN7BXoF9Z-8rkrqxqIv3NqgeRWCC5IabbuYjQeyqeM0EYDXFMUBbVKwjD5AdsJgYK80fBFQrHlyDKE5RHRIlQbFvNfMufUfBrpdpskOpjwsYx_U88Z8l_J2iEI5-nOF52O0OygFAWfSIJF6udK-n29PaSvJLlSxJDYIKG7CYFX5lGZONPJTnXHrHkhQSbFfsIUtwWFtY_HuqPIWBGPCbRhE9hFLM0EuZ0ANtskgaR73Ze6epjkvwVdCPvvqIfYJ7J9xSHQEEYdjaWcclqJOe1iD6OIsbB7QxYtCAxJwHMZBFN6euxk5B2mOkl0lR0GnEShnRChA_8jeCQ8Vw0LjB0-7IkvYWJXwPxHgfR1LY6Za3p1LA_BD9BOY7QcUznCUxTksAurnPKyxrkasbWvuARJXHVllnEK30LJdFbKIm05SvRfKVZ1sMeXumeoJVriKnX6o3p1qAaxloPpim0CyqklaD7leaIH0RwD35HlHireveXCJdE2K4V4UGcJhgqE1ewSzHpdq5wgkMqxJrgBSlJsuk4W0vyEY7jNMwNC7RlOR5MV7JJqvUH0leJ4fONtUiU_pqj-IrJHjAWBuwuQvmjDgg2tnU7xkbS9UL-M4S6KJbWSrYQ-baS_dIjlZ8j_LWC7TTEO_2ExxgmkibdzgjcHY5Rf5aGhHc7A8xxuEz4LuoHeA4lq1VbRabXBX4lsLr5QGA5niS7OA9z__nKqQt9-2HIfMxJgsSKtnAao2zuH1DI8sB1Gq9NlJfL80QPUrtIpnNy42ZTNqc9znv9cZAnClztDLq1pmnEQtj4HHQ7-zHB_hQNaTRpOXPmxpkzq6ZGWwVxeayVEQJlNOo8nOc-dJYy0UhQQHCIdLNsHvJcXMR20houCMwPyuvPNVO_bjUeyoZRn1nZj8WjL0sk_n-zJa9W9j5RkRIzNv9L-v6Svj9O-jS1VvyOWQira8B-PO92RjQid2ifhFyU-eIZGoUsk51mOTP0df-UxfirST3BCdLQiqQIPuokzjArEf0rw16LaPQsZlkLVVbRzCrWaRvS_DuLRdPiV1-UsbiIoGEVGfZiQB46I6_PWMLRAcUzsU7SLBZqtyOraLtoNMMhFNLpjHISIM6kRK1kRu12PjAOS47oMktvRWFQLJ9IKgiHCUMTqBrCCs7K6qyEYxsSr4Rpy5eXfpZM1DN5fTlD6t5-yBgscOH4FrKYm-UjzKyyy25eaNAqGUNWljyv6plW8QMity0rk17P4JelOvXMXq-1l_3s4RIW5mYkxuFjolvltuZW07ts3bNY7Gv6fSPX67OyPzHr1wvCkvVHMRiMAYOl3RGez6dikXcb5tfJc875V97mMADKAFnI8mACHtR6_pS8b95IWrPt4Zc9cL-IcjI7lTjw9fLmengGz17KbSNyvwJa7RCp4KgbcdDoDs-fhkg4Muox9U2Y-hN60586TH3TMI1azBMSzgivxzBrMfZZsESVx3bW0KxatOOQLYpd62sYdkNHjDcgOLUIsqpRj-HWYkA20yRJXjPGVpMqMBrmRKtHgRh3my5k6LqVRkiUrW5EojTcySYUc3sUa3sUexsU8TjPdhyTKFtxrL_trPS3nZMz0ii_zQhb9XAZM9ihyfLq9YDRLY1vLYXSGES5_DS4Hp7VYb8jd2Lt3XGtHopYQITJFZfbUTAc1y1REJfbUTA9TS9REJdbUbANzShRkJc5BVgWENyE0r08o_QDi-CpsZDxDyVjLRcQ_kPbBrNktH8O-lbjlrb_aR0zvo4oQ4xs3-Yve1cxDshIHNbwmUDQmsiNmHK3o_j6gXEiz2IQPxSXe2JvJxpN2V0_WECUdcVYmBSbPfF8TqLVQzwBSTiNcPbgapg9m7SXJXJyy2d23ALPTpkQoc4xmZ3JQ2YjFs-KAyDLv2e1LrEBW2wVlRthjslsNRqxgzSdw57UYzKD3Z3J217_7AwOpRBNyf7y4HKU7yqtNB7Bann13FDJvXy8lc2msnV9my2N_DANyGmUHa9SDCzEN3Bz5SM64CTd_oohghtrbeKRpOzcDTiVIxs1gcM4iu9G9l2O65e9YzJDPovjdM4zlqq9vKH0uJUPW5EFbXkPxyG7wWHRSblRrzYWdzuRJm1t7-wxme2I0R-T2Wcc57ebnSEMkwf6DqdDVfnxvTK_QOBUPpItAUoHwMrjV3ri7JUR4adRQO7f9iIaVpsy7on2hTzEpEIxV7IXwrJCbPODXlh0NY0JKVinlTk3Sm9-TyfZuXD1rMsorshJvmVEn8a8FbGMuqT28jl5x-r5uAJBp6fbchKI_iw-3rEXxcWkxMZLONk74bADqJGPlzELWTSBRYTs6eAN_CyAc9isr2eztYlwibt70jg9x4qvHdz072HK85veaM8fcKZ-_qu0fpplXxviX-r0J1Gn0rFn_ya6BHe8WZEqPGnQohWVn6dCpZH9pT9_Dv0Z0psYcw4P08R0HpLXYh8ybErzeUz-pTUqKVRqlM5mLCruuVapJMyKMU3BXonS87SpOqiXqk_7ccrTZD8WZ6XVKZMEkLUplMFtDJRLFJ_HwBKhjPRP1JtcHL6nsHr6q5otJouVrv_6-WqDEpbGcBLmVUzIrqWrqv0yVakv3hyEI38pWVOshj6iVgK4JBkVwahSeqZarQ3rpSrWESHwViZ5CFSjq8qgkAR7PAutUH22i6pQe6G5aImlh1AepHxZz8qTNLwFVmbrxY8wMoPOgJ8nklVaa7bqpTFxyGY0xsmQfE-peCdBbWFEABUb8gvYzRWSKuXn8XSN2Atn6gAOuUj2Y3jYUJ5BU8dVAZUztQy8ka0PaT-No-t0XiJLywa02BDSj2cNKr_aMyJhNvKxQu95wlkh9fNjkzN6A0_nsbhYEZzimDKOfrVUdByyePmHRyiOaqovKUAp4pNz6IQE8sDEhpikiX8N4UmF5PMEozq6l6RZJcU6wPD-CJaIjZasIezPgHIOFrAbVWyN8jOrEVViL9FclfOoNJ6QDUsN2e-PR3gZ4LNju4zOC43q_mVLOi-Ou-d4EsFBBoE8BqiRwwWcPDfoUTkt4AH82ZytUPtDCmXVc4rQr-UDop7vTvMtCMKf5hch46XtmIWDhWna1XbLA1BQ9YSql-R6V7UBycKL8RFtrLJVudzgcMt0nucjKiN6SRpYUsATOH_ZD3H-Hrfa3JXEqAK0OXetUHxm7lqh9RKdbNmY5a-8abRipXfiPMLEHPLZpisntKXVyg8-fsRs_fGWSV-zTPpudlCXgmoP6nqZtglOxrqI5AsF6k1T5eysplSAcFyi9DzVKg_p5_mx6hFL6Nf1E6j-kNRQyEu2Fb4qLcZu3TFYCiofg_WSJKYQmIKPwMYGkanyukFmKoSeaYwrY3qpRli-KhuO0Wooy4gAq4DYXM9e0Xoe60qEXqITK6ffFIchTg5IUg6jqsm3AMlz7xxyc-pdpvrMxLtM6iUysyyMp1EypzJ4aQwKDsdwhjCJ_BZhwQr22YHBitQfktD8n0YG2UNp2ZkhL9Kgy-hkUwRQPmKzaalyReSZy5Sl0dTMefa9OFxZ7pEX36H-mm-WF8POzzyGK4TF-uwgxEmSPVuHixVbOK0tjrDcH5SSkCZc7yE_hzXy7yUwAyRGWM3svWPikQwWwNZ5T3MUzbU1RXdNRzE0T1MM07QV07Y1xVJNT7GgzbZdT4F6seI4uqY4rmUprukZimurquI6nqZ4tmUqnmsbiqYaqqVommYZiqYZmqZougv9GLrjKZppWKaimY6tKZpleJaiWaZhKZqt2a6iOaruKZpjuLaiOY6qK5rj6paiubquwUjhV0_zXEXzLNNWxEMwiq66pq7oqmfpiq7pqqXomu2oiq45tq7ouquriq57tgOfjqXohubpim5YhqPohm0aingURtEND1hhOoatiEdbFN0yHFPRLdPVFd22DF3RHRW-O7pnK7pjGp6iuxr07mpA2bU0VdE9w3IVQ9VMQzFUGIOhepoK_FUNBdjgKYZhmhZ8WrpimKoNjNdV-LQcVTEsWzcUw4b7NRzdNOETaDq2piuGq1qOYriuYyuG6zmaYniGayimamiuYmq25SimrruqYuqW4yqmqTm2Ypq25Smm6aiOYlq6o4tPVzEty7XEpw2fnqeYlqtCu2fDd8_TFdPWNUMxbc_Q4NPWFNNVdVsxXcM0FNNTdfjUxKcOMJ6huoqleq6tWJpquoqlWSBSMMHwaViK2CGhWLqma4ql27aqWIZhO4plOJqnWKbqwadu6Iplma6hWJatOfCpW4pluUDHBq5ajmo6iuWYjqZYjgc0XVczFcuzod1zHPnpwadrKbaqevBp66piq57pKbZmeqpia5YF34F7tubZhmLrpmrDp-cq4kElxTYN3VFsE_qyTcd2FdvSbFUB0TB72fmKOF72qyosLAePCfkEdVB4dEb7lq-97F0PzzJbO-V8nuzu7Nzd3b2ZYz5lY3JPQ_LGZ7OduTwy4bUwY6-B1k6_3-_vT84Hv08uPu2r12cnd_fGwZevow_DC-vo0Menw7R_Qm9B8fnpbxP6aflZf8d89nGUDs8G7vLw6nJ8sX9qfb-6-_3yMPn2_vD90cfX86N3t5-nw6V2en8dv746mg_PPx19vw6mI-3TaPbp47vf3h3NjM83Hp4dLe6_HHHfOdJ_-_p-f3p9fE6-mvNofhy9x9_34zPdSG8m3uJL9D4NbjzzfURfj9-97p-Y78PJ9-XRwdfPv03vvp-9M91Pt1-WQzo_S8L3sy_Gu4kTfbFpiq_ZPHyf3L63fsTfL-70swOSTI-Xh_HpOFkMftzeXDB--tm4doL71Pruao73bfH6sn_lDvx7_fd32I_05XR89i5Jf_txc_Ux8E6-qNrllf6BOvr1yW-jILKNW4dor_e_mb-fhYv092_215P55PXsnR1_S35cmJ_cg7O74NvBb-5k8eN-8ZF68x_O8Nviy7ePB6_ppZv0-_23meUv5jF7EC7JPai8XD3wqjU8xPcQ0mh4WO8hpNnwUN5DyMaH73Yqw96DFzvFNCDFbWTvCc7bERHeRPTomuWbAvew6r8ZzfIMr_wwIdjpNni64xr2Ck9Y2DZ4pusa3gpPWJ42eJqh62U02243TE_zSlwR5qUVnmsYRhnPW70NaROe4WhlMRDmaYVXHM1UYAbk_oOMAiAQ5cX3hMfZdxkUQDywcvaZF8-8NVjz3O9KXyv8q_SadZ6y8JGZL5Q-L_dzJQ_nrjyW8EMVL1LjIYQ_yOx-ZvHB1kvLLi04WO2VtFfle28HQi8ZqEF0VoRp8Iro7D3YIx4L_jS_xeIHY_ljjoa8-iJiT_j2NX_N1N7OJebTi7F41xmNJvrfu53_BUe8sIA=",
+  "tree": {
+    "bisAnoint": {
+      "name": "Defensive Stance",
+      "oils": [
+        "Disgust",
+        "Fear",
+        "Isolation"
+      ]
+    },
+    "budgetAnoint": {
+      "name": "Vigilance",
+      "oils": [
+        "Greed",
+        "Envy",
+        "Ire"
+      ]
+    },
+    "mainSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 32,
+        "dir": "Duelist Start -> Armour / Block / Warlord Leader",
+        "title": "Battle-hardened -> Relentless -> Defender's Resolve -> Blade Catcher -> Beef -> Vigilance -> Warlord Leader",
+        "levelRange": "Lv 1-34",
+        "hasAttr": true,
+        "benefit": "+2% Max Block (Vigilance), +40% Allies Damage (Warlord Leader), 200% Armour vs Crits & +41 STR!",
+        "hint": "Level smoothly with 1H+Shield until Trial 1 unlocks Summon Squire; grab +30 Spirit in Act 1."
+      },
+      {
+        "idx": 2,
+        "start": 33,
+        "end": 67,
+        "dir": "Companion STR-Share & Shield Core",
+        "title": "Polymathy (+7% Attr) -> Sturdy Ally (100% Player STR -> Squire!) -> Captivating Companionship -> Bond of the Wolf -> Shield Expertise -> Jewel (63132)",
+        "levelRange": "Lv 35-65",
+        "hasAttr": true,
+        "benefit": "Sturdy Ally transfers 100% of your STR to Squire (+1,430 Squire STR!) + 5% Hit Redirect + Onslaught on Kill!",
+        "hint": "Equip The Hallowed Monarch (7c) at Lv 54 + Pillar (1ex) on Squire -> 60s Headhunter Squire turns on!"
+      },
+      {
+        "idx": 3,
+        "start": 68,
+        "end": 91,
+        "dir": "Against the Darkness (20785) 9-Notable Knight Hub",
+        "title": "Jewel (20785) -> All 9 Small-Radius Notables (Tarcus, Inspiring Leader, Izaro, Perpetual, Retreat, Favourable Odds, Theopolis, Defiance, Arena) -> Knight of Chitus",
+        "levelRange": "Lv 66-82",
+        "hasAttr": true,
+        "benefit": "+27% increased STR & +72 flat Spirit from Against the Darkness (9/9 Notables!) + +15% Block + +25% Banner Res!",
+        "hint": "Socket Against the Darkness (+3% STR / +8 Spirit) in 20785 to fund Sacred Flame + 3 Banners + Ribrattle with Astramentis!"
+      },
+      {
+        "idx": 4,
+        "start": 92,
+        "end": 117,
+        "dir": "Endgame 58% Max Block & 4-Socket STR Finish",
+        "title": "Hunker Down (+2% Max Block -> 82.36% Lucky!) -> Titanic (+5% STR) -> Lay Siege -> Jewel Sockets (23788 & 24912)",
+        "levelRange": "Lv 83-94",
+        "hasAttr": true,
+        "benefit": "58%/58% Unconditional Zero-Damage Lucky Block (82.36%), 1,134 STR, 8,113 Pool (4,711L + 3,402ES), 143,170 EHP!",
+        "hint": "Set ALL 36 Attribute highway nodes to +5 STR (Astramentis + Legacy of Greymake cover 100% of DEX/INT!)."
+      }
+    ],
+    "ascSteps": [
+      {
+        "idx": 1,
+        "start": 1,
+        "end": 2,
+        "dir": "Trial 1 (2 pts)",
+        "title": "Esteemed Mentor (Summon Squire)",
+        "levelRange": "Lv 22+",
+        "hasAttr": false,
+        "benefit": "0-Spirit 6L Companion Carry (+20% MORE per different skill used in 8s, 80% LESS dmg taken)!",
+        "hint": "Hulking Minions & Catha's Brilliance multiply 0 Spirit -> 0 Spirit (FREE!)."
+      },
+      {
+        "idx": 2,
+        "start": 3,
+        "end": 4,
+        "dir": "Trial 2 (4 pts)",
+        "title": "Righteous Bastion (25% Blocked -> Guard)",
+        "levelRange": "Lv 38+",
+        "hasAttr": false,
+        "benefit": "Gain 4s Guard equal to 25% of every Blocked hit — continuously refreshed by 82.36% Lucky Block!",
+        "hint": "Pairs with Svalinn v4 (0% damage taken from Blocked Hits) for near-immortality."
+      },
+      {
+        "idx": 3,
+        "start": 5,
+        "end": 6,
+        "dir": "Trial 3 (6 pts)",
+        "title": "Glorious Entrance (Liberator's Chariot)",
+        "levelRange": "Lv 65+",
+        "hasAttr": false,
+        "benefit": "+30% riding MS + 10% Banner MS (+101%+ MS!) & Stun-Immune Battle Taxi at 50 Glory via Daresso's Passion!",
+        "hint": "Optional swap: Honourbound + Oathsworn if you prefer permanent 20s Shrines over Chariot."
+      },
+      {
+        "idx": 4,
+        "start": 7,
+        "end": 8,
+        "dir": "Trial 4 (8 pts)",
+        "title": "Lead the Crusade (Crusade of Justice / Faith)",
+        "levelRange": "Lv 75+",
+        "hasAttr": false,
+        "benefit": "5 Glory / 2s passive generation + 15% LESS Damage Taken while Surrounded (toggle Faith for Uber Bosses)!",
+        "hint": "Passively fills 50-Glory Chariot and all 3 Banners without needing to attack."
+      }
+    ],
+    "passives": [
+      {
+        "id": "squire_n59779",
+        "nodeId": 59779,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour and Evasion - +10 to Armour; +8 to Evasion Rating"
+      },
+      {
+        "id": "squire_n11311",
+        "nodeId": 11311,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour and Evasion - +10 to Armour; +8 to Evasion Rating"
+      },
+      {
+        "id": "squire_n38057",
+        "nodeId": 38057,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour and Evasion - 12% increased Armour and Evasion Rating"
+      },
+      {
+        "id": "squire_n34061",
+        "nodeId": 34061,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour and Evasion - 12% increased Armour and Evasion Rating"
+      },
+      {
+        "id": "squire_n56910",
+        "nodeId": 56910,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Battle-hardened - Hits against you have 20% reduced Critical Damage Bonus; 20% increased Armour and Evasion Rating; +5 to Strength and Dexterity"
+      },
+      {
+        "id": "squire_n28510",
+        "nodeId": 28510,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n45969",
+        "nodeId": 45969,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n25374",
+        "nodeId": 25374,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n16168",
+        "nodeId": 16168,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n54232",
+        "nodeId": 54232,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n44659",
+        "nodeId": 44659,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n7721",
+        "nodeId": 7721,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Relentless - 15% increased Armour; Regenerate 0.5% of maximum Life per second; +10 to Strength"
+      },
+      {
+        "id": "squire_n18629",
+        "nodeId": 18629,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n36629",
+        "nodeId": 36629,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n26532",
+        "nodeId": 26532,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour - 15% increased Armour"
+      },
+      {
+        "id": "squire_n64327",
+        "nodeId": 64327,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Defender's Resolve - 12% increased Block chance; Your Heavy Stun buildup empties 50% faster"
+      },
+      {
+        "id": "squire_n41657",
+        "nodeId": 41657,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour - 15% increased Armour"
+      },
+      {
+        "id": "squire_n45992",
+        "nodeId": 45992,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Armour - 15% increased Armour"
+      },
+      {
+        "id": "squire_n60620",
+        "nodeId": 60620,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Strength - +8 to Strength"
+      },
+      {
+        "id": "squire_n17029",
+        "nodeId": 17029,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Blade Catcher - Defend with 200% of Armour against Critical Hits; +15 to Strength"
+      },
+      {
+        "id": "squire_n25482",
+        "nodeId": 25482,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Beef - +25 to Strength"
+      },
+      {
+        "id": "squire_n51702",
+        "nodeId": 51702,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Strength - +8 to Strength"
+      },
+      {
+        "id": "squire_n22975",
+        "nodeId": 22975,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n27439",
+        "nodeId": 27439,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n49023",
+        "nodeId": 49023,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Shield Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n8600",
+        "nodeId": 8600,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n12817",
+        "nodeId": 12817,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Shield Defences - 25% increased Armour, Evasion and Energy Shield from Equipped Shield"
+      },
+      {
+        "id": "squire_n61490",
+        "nodeId": 61490,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n22967",
+        "nodeId": 22967,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Vigilance - 12% increased Block chance; 10 Life gained when you Block; +2% to maximum Block chance"
+      },
+      {
+        "id": "squire_n10305",
+        "nodeId": 10305,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Attack Damage with Ally - Allies in your Presence deal 8% increased Damage; 8% increased Attack Damage while you have an Ally in your Presence"
+      },
+      {
+        "id": "squire_n45586",
+        "nodeId": 45586,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Ally Attack Damage - Allies in your Presence deal 16% increased Damage"
+      },
+      {
+        "id": "squire_n14761",
+        "nodeId": 14761,
+        "weaponSet": 0,
+        "minLevel": 1,
+        "maxLevel": 100,
+        "note": "Step 1 (Duelist Start -> Armour / Block / Warlord Leader): Warlord Leader - Allies in your Presence deal 40% increased Damage; 40% increased Presence Area of Effect"
+      },
+      {
+        "id": "squire_n38876",
+        "nodeId": 38876,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n31903",
+        "nodeId": 31903,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n37258",
+        "nodeId": 37258,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n45585",
+        "nodeId": 45585,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Armour and Evasion while Surrounded - 20% increased Armour while Surrounded; 20% increased Evasion Rating while Surrounded"
+      },
+      {
+        "id": "squire_n17825",
+        "nodeId": 17825,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Tactical Retreat - +0.5 metres to Dodge Roll distance while Surrounded; 10% increased Movement Speed while Surrounded"
+      },
+      {
+        "id": "squire_n46931",
+        "nodeId": 46931,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attack Damage while Surrounded - 25% increased Attack Damage while Surrounded"
+      },
+      {
+        "id": "squire_n28175",
+        "nodeId": 28175,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n64471",
+        "nodeId": 64471,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n8493",
+        "nodeId": 8493,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n54099",
+        "nodeId": 54099,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n2847",
+        "nodeId": 2847,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n45272",
+        "nodeId": 45272,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): All Attributes - +3 to all Attributes"
+      },
+      {
+        "id": "squire_n55802",
+        "nodeId": 55802,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n42280",
+        "nodeId": 42280,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): All Attributes - +3 to all Attributes"
+      },
+      {
+        "id": "squire_n58814",
+        "nodeId": 58814,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n21205",
+        "nodeId": 21205,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): All Attributes - +3 to all Attributes"
+      },
+      {
+        "id": "squire_n51048",
+        "nodeId": 51048,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n17702",
+        "nodeId": 17702,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n30910",
+        "nodeId": 30910,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Damage and Companion Damage - Companions deal 12% increased Damage; 10% increased Damage while your Companion is in your Presence"
+      },
+      {
+        "id": "squire_n44176",
+        "nodeId": 44176,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): All Attributes - +3 to all Attributes"
+      },
+      {
+        "id": "squire_n20952",
+        "nodeId": 20952,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n59647",
+        "nodeId": 59647,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Defences and Companion Life - Companions have 12% increased maximum Life; 10% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "squire_n57047",
+        "nodeId": 57047,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Polymathy - 7% increased Attributes"
+      },
+      {
+        "id": "squire_n28142",
+        "nodeId": 28142,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attack Speed and Companion Attack Speed - 2% increased Attack Speed; Companions have 3% increased Attack Speed"
+      },
+      {
+        "id": "squire_n34201",
+        "nodeId": 34201,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n45278",
+        "nodeId": 45278,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Reduced Attribute Requirements - Equipment and Skill Gems have 4% reduced Attribute Requirements"
+      },
+      {
+        "id": "squire_n8791",
+        "nodeId": 8791,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Sturdy Ally - Companions gain your Strength; +15 to Strength"
+      },
+      {
+        "id": "squire_n23961",
+        "nodeId": 23961,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Ailment Threshold and Companion Resistance - 8% increased Elemental Ailment Threshold; Companions have +12% to all Elemental Resistances"
+      },
+      {
+        "id": "squire_n30143",
+        "nodeId": 30143,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n46961",
+        "nodeId": 46961,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "squire_n63132",
+        "nodeId": 63132,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): JEWEL SOCKET (63132) -> Rare Ruby (6% Block, 12% Minion Life, +1% Max Fire Res, 2% STR)"
+      },
+      {
+        "id": "squire_n33445",
+        "nodeId": 33445,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n5191",
+        "nodeId": 5191,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Bond of the Wolf - 6% increased Attack Speed; Companions have 50% chance to gain Onslaught on Kill"
+      },
+      {
+        "id": "squire_n32799",
+        "nodeId": 32799,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Captivating Companionship - 5% of Damage from Hits is taken from your Damageable Companion's Life before you; 20% increased Armour, Evasion and Energy Shield while your Companion is in your Presence"
+      },
+      {
+        "id": "squire_n37244",
+        "nodeId": 37244,
+        "weaponSet": 0,
+        "minLevel": 35,
+        "maxLevel": 100,
+        "note": "Step 2 (Companion STR-Share & Shield Core): Shield Expertise - 12% increased Block chance; 40% increased Block Recovery"
+      },
+      {
+        "id": "squire_n18221",
+        "nodeId": 18221,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Attack Damage while Moving - 15% increased Attack Damage while moving"
+      },
+      {
+        "id": "squire_n37612",
+        "nodeId": 37612,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n48026",
+        "nodeId": 48026,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Banner Glory Gained - 20% increased Glory generation for Banner Skills"
+      },
+      {
+        "id": "squire_n55617",
+        "nodeId": 55617,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour and Evasion while Surrounded - 20% increased Armour while Surrounded; 20% increased Evasion Rating while Surrounded"
+      },
+      {
+        "id": "squire_n13279",
+        "nodeId": 13279,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n20842",
+        "nodeId": 20842,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Banner Area - Banner Skills have 12% increased Area of Effect"
+      },
+      {
+        "id": "squire_n23643",
+        "nodeId": 23643,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Attack Damage while Moving - 15% increased Attack Damage while moving"
+      },
+      {
+        "id": "squire_n19546",
+        "nodeId": 19546,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Favourable Odds - 40% increased Ailment and Stun Threshold while Surrounded; 30% increased Block chance while Surrounded; 10% increased Deflection Rating while Surrounded"
+      },
+      {
+        "id": "squire_n61657",
+        "nodeId": 61657,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour applies to Elemental Damage and Deflection - +5% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 5% of Evasion Rating"
+      },
+      {
+        "id": "squire_n4661",
+        "nodeId": 4661,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Inspiring Leader - Banners also grant +25% to all Elemental Resistances for affected targets"
+      },
+      {
+        "id": "squire_n15435",
+        "nodeId": 15435,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Perpetual Motion - 50% chance to Avoid being Stunned while Channelling; 25% increased Mana Cost Efficiency of Channelling Skills"
+      },
+      {
+        "id": "squire_n45808",
+        "nodeId": 45808,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour applies to Elemental Damage and Deflection - +4% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 6% of Evasion Rating"
+      },
+      {
+        "id": "squire_n20785",
+        "nodeId": 20785,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): JEWEL SOCKET (20785) -> Against the Darkness (+3% STR & +8 Spirit — hits 9/9 Notables = +27% STR & +72 Spirit!)"
+      },
+      {
+        "id": "squire_n35623",
+        "nodeId": 35623,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour applies to Elemental Damage and Deflection - +4% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 6% of Evasion Rating"
+      },
+      {
+        "id": "squire_n53367",
+        "nodeId": 53367,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Symbol of Defiance - Recover 8% of maximum Life when you place a Banner; Recover 8% of maximum Mana when you place a Banner"
+      },
+      {
+        "id": "squire_n55483",
+        "nodeId": 55483,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Master of the Arena - When you have both Champion of Sarn and Champion of Theopolis become a Master of the Arena for 20 seconds instead"
+      },
+      {
+        "id": "squire_n40318",
+        "nodeId": 40318,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Readied Stance Damage - 15% increased Damage if you have used a skill from Ready Stance Recently"
+      },
+      {
+        "id": "squire_n24736",
+        "nodeId": 24736,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Knight of Chitus - Gain Deflection Rating equal to 12% of Evasion Rating; 15% increased Block chance; 15% increased Parried Debuff Magnitude"
+      },
+      {
+        "id": "squire_n3191",
+        "nodeId": 3191,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour applies to Elemental Damage and Deflection - +5% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 5% of Evasion Rating"
+      },
+      {
+        "id": "squire_n38971",
+        "nodeId": 38971,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Bleeding Damage - 10% increased Magnitude of Bleeding you inflict"
+      },
+      {
+        "id": "squire_n9863",
+        "nodeId": 9863,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Knight of Izaro - +12% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 10% of Evasion Rating; 25% reduced Armour Break taken; Banner Skills have 15% increased Aura Magnitudes"
+      },
+      {
+        "id": "squire_n23537",
+        "nodeId": 23537,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Champion of Theopolis - Gain Champion of Theopolis for 8 seconds when you enter a Blood Stance"
+      },
+      {
+        "id": "squire_n65324",
+        "nodeId": 65324,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Armour applies to Elemental Damage and Deflection - +5% of Armour also applies to Elemental Damage; Gain Deflection Rating equal to 5% of Evasion Rating"
+      },
+      {
+        "id": "squire_n1861",
+        "nodeId": 1861,
+        "weaponSet": 0,
+        "minLevel": 66,
+        "maxLevel": 100,
+        "note": "Step 3 (Against the Darkness (20785) 9-Notable Knight Hub): Knight of Tarcus - +20% of Armour also applies to Elemental Damage; 30% increased Presence Area of Effect; 15% increased Glory generation"
+      },
+      {
+        "id": "squire_n21762",
+        "nodeId": 21762,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n44707",
+        "nodeId": 44707,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Shield Damage - Attack Skills deal 10% increased Damage while holding a Shield"
+      },
+      {
+        "id": "squire_n49231",
+        "nodeId": 49231,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attack Speed - 3% increased Attack Speed"
+      },
+      {
+        "id": "squire_n5049",
+        "nodeId": 5049,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Evasion Rating while Moving - 20% increased Evasion Rating while moving"
+      },
+      {
+        "id": "squire_n51561",
+        "nodeId": 51561,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n51735",
+        "nodeId": 51735,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Shield Damage - Attack Skills deal 10% increased Damage while holding a Shield"
+      },
+      {
+        "id": "squire_n6689",
+        "nodeId": 6689,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Shield Damage - Attack Skills deal 10% increased Damage while holding a Shield"
+      },
+      {
+        "id": "squire_n11153",
+        "nodeId": 11153,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attack Speed and Accuracy - 2% increased Attack Speed; 5% increased Accuracy Rating"
+      },
+      {
+        "id": "squire_n62498",
+        "nodeId": 62498,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n3446",
+        "nodeId": 3446,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n23788",
+        "nodeId": 23788,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): JEWEL SOCKET (23788) -> Rare Emerald (18% Companion Dmg & Life, +1% Max Light Res, 2% STR)"
+      },
+      {
+        "id": "squire_n45599",
+        "nodeId": 45599,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Lay Siege - 1% increased Damage per 1% Chance to Block"
+      },
+      {
+        "id": "squire_n21670",
+        "nodeId": 21670,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "squire_n27082",
+        "nodeId": 27082,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n24912",
+        "nodeId": 24912,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): JEWEL SOCKET (24912) -> Rare Sapphire (12% Minion Dmg, +9% Minion Ele Res, +1% Max Cold Res, 2% STR)"
+      },
+      {
+        "id": "squire_n29358",
+        "nodeId": 29358,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Stun Buildup - 15% increased Stun Buildup"
+      },
+      {
+        "id": "squire_n53719",
+        "nodeId": 53719,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n917",
+        "nodeId": 917,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Stun Threshold - 12% increased Stun Threshold"
+      },
+      {
+        "id": "squire_n59777",
+        "nodeId": 59777,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n27296",
+        "nodeId": 27296,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n65160",
+        "nodeId": 65160,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Titanic - 30% increased Stun Buildup; 30% increased Stun Threshold; 5% increased Strength"
+      },
+      {
+        "id": "squire_n59785",
+        "nodeId": 59785,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Attribute Highway -> pick STR (+5 STR)"
+      },
+      {
+        "id": "squire_n33452",
+        "nodeId": 33452,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n23192",
+        "nodeId": 23192,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n42578",
+        "nodeId": 42578,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Block - 5% increased Block chance"
+      },
+      {
+        "id": "squire_n57471",
+        "nodeId": 57471,
+        "weaponSet": 0,
+        "minLevel": 83,
+        "maxLevel": 100,
+        "note": "Step 4 (Endgame 58% Max Block & 4-Socket STR Finish): Hunker Down - Recover 20 Life when you Block; +2% to maximum Block chance; 80% less Knockback Distance for Blocked Hits"
+      },
+      {
+        "id": "squire_asc_1_15395",
+        "nodeId": 15395,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Companion Damage - Companions deal 15% increased Damage"
+      },
+      {
+        "id": "squire_asc_2_52006",
+        "nodeId": 52006,
+        "weaponSet": 0,
+        "minLevel": 22,
+        "maxLevel": 100,
+        "note": "Trial 1 (2 pts): Esteemed Mentor - Grants Skill: Summon Squire"
+      },
+      {
+        "id": "squire_asc_3_19198",
+        "nodeId": 19198,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Block - 8% increased Block chance"
+      },
+      {
+        "id": "squire_asc_4_60095",
+        "nodeId": 60095,
+        "weaponSet": 0,
+        "minLevel": 38,
+        "maxLevel": 100,
+        "note": "Trial 2 (4 pts): Righteous Bastion - Gain Guard for 4 seconds equal to 25% of Damage Blocked"
+      },
+      {
+        "id": "squire_asc_5_60949",
+        "nodeId": 60949,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Glory Generation - Skills which require Glory generate 1 Glory every 2 seconds"
+      },
+      {
+        "id": "squire_asc_6_7040",
+        "nodeId": 7040,
+        "weaponSet": 0,
+        "minLevel": 65,
+        "maxLevel": 100,
+        "note": "Trial 3 (6 pts): Glorious Entrance - Grants Skill: Liberator's Chariot"
+      },
+      {
+        "id": "squire_asc_7_62406",
+        "nodeId": 62406,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Glory Generation - Skills which require Glory generate 1 Glory every 2 seconds"
+      },
+      {
+        "id": "squire_asc_8_52121",
+        "nodeId": 52121,
+        "weaponSet": 0,
+        "minLevel": 75,
+        "maxLevel": 100,
+        "note": "Trial 4 (8 pts): Lead the Crusade - Skills which require Glory generate 3 Glory every 2 seconds"
+      }
+    ]
+  },
+  "stages": [
+    {
+      "minLevel": 1,
+      "maxLevel": 21,
+      "actLabel": "Act 1-2 Opener (Lv 1-21): Fast Duelist Twink Blitz Until Trial 1 Summon Squire!",
+      "loopSummary": "Sprint through Act 1 and early Act 2 in ~30 minutes before Trial 1 unlocks your Squire! Best Twink setup: Foxshade (Lv 1, +20% MS) + Seven-League Step (Lv 1, +50% MS, or Lv 11 Wanderlust +20% MS) + Redbeak Shortsword (Lv 1) + Blackheart Iron Ring (Lv 1) + Goldrim (Lv 10, +35% All Res) + Lochtonial Caress (Lv 16) using Bloodied Blade -> Charged Slash -> Rending Dash (Lv 14). Pure SSF / Mace+Shield alt: Rolling Slam + Boneshatter + Shield Charge (Lv 6) + Infernal Cry (Lv 6) + War Banner (Lv 10)!",
+      "clearingSteps": [
+        "Sword Twink Path: Bloodied Blade into packs -> Charged Slash chains across the screen -> Rending Dash (Lv 14) zooms through stragglers!",
+        "Mace+Shield SSF Path: Rolling Slam -> pop Heavy Stunned enemies with Boneshatter -> Shield Charge (Lv 6) pack-to-pack.",
+        "Lv 10 (Act 1 Freythorn +30 Spirit): turn on Herald of Blood (30 Sp) or War Banner (30 Sp)!"
+      ],
+      "bossingSteps": [
+        "Drop Infernal Cry (Lv 6) -> spam Bloodied Blade + Charged Slash (or Rolling Slam -> Boneshatter).",
+        "Path straight through Battle-hardened -> Relentless -> Defender's Resolve -> Blade Catcher -> Beef -> Vigilance -> Warlord Leader!"
+      ],
+      "jewellerAndSpiritNote": "Save your first 4-socket Lesser Jeweller's Orb and buy a Lv 1 Pillar of the Caged God (1 ex!) BEFORE entering Act 2 Trial 1 so your Squire comes online at full power immediately at Lv 22!"
+    },
+    {
+      "minLevel": 22,
+      "maxLevel": 44,
+      "actLabel": "Act 2-4 Squire Takeover (Lv 22-44): Trial 1 Summon Squire + Lv 1 Pillar + Lv 24 Astramentis + Lv 27 Trampletoe!",
+      "loopSummary": "THE TAKEOVER! Clear Act 2 Trial 1 -> Esteemed Mentor (0-Spirit Summon Squire!). Hand your Squire a Lv 1 Pillar of the Caged God (1ex!), equip Astramentis on YOURSELF at Lv 24 (+128 STR/DEX/INT!), and put Trampletoe (Lv 27, 1c!) on your Squire for 30% overkill screen-wipe chains! Rush Polymathy (+7% Attr) -> Sturdy Ally (Act 4!) so your Squire inherits 100% of your Strength! Link Hulking Minions & Catha's Brilliance onto Summon Squire for 0 Spirit!",
+      "clearingSteps": [
+        "Squire Act 2-4 Skills (4-skill rotation = +80% MORE dmg!): Leap Slam (Lv 22) + Sunder (Lv 31) or Rolling Slam/Boneshatter -> Whirling Assault (Lv 41!) + Infernal Cry + Sniper's Mark (Lv 22)!",
+        "Player zooms ahead with Shield Charge + War Banner (+ Defiance Banner at Lv 26!) while Pillar + Trampletoe Squire teleports and chains overkill blasts across every pack!"
+      ],
+      "bossingSteps": [
+        "Plant War Banner -> stay in Presence so Warlord Leader (+40% Allies Dmg) & Banners buff your Squire while Squire cycles 4 different skills (+80% MORE!).",
+        "Take Trial 2 (Lv 38) -> Righteous Bastion (25% of Blocked Damage gained as 4s Guard!)."
+      ],
+      "jewellerAndSpiritNote": "Summon Squire costs 0 Spirit (Hulking Minions + Catha's Brilliance cost 0 Spirit on Squire!). NEVER give Squire a Shield or Alpha's Howl (AI stall bug!). Act 2 Relics: PICK Kabala Clan Relic (+1 Charm Slot)!"
+    },
+    {
+      "minLevel": 45,
+      "maxLevel": 65,
+      "actLabel": "Act 5-6 Headhunter Squire (Lv 45-65): Dual Brutus Boss Swap + Lv 54 Hallowed Monarch (60s HH!) + Lv 60 Svalinn/Geofri's!",
+      "loopSummary": "Equip your Squire with Lv 45 The Honoured Dead (Crits break 750 Armour + Full Life!) and keep Dual Brutus' Lead Sprinkler (Lv 45, 4-6c each!) in Squire's boss bag for Sunder boss-melting! At Lv 54 equip The Hallowed Monarch (7c!) on YOURSELF and cast Holyflame Link ONLY onto your Squire -> 100% of stolen Rare monster Headhunter mods go to your Squire for 60 seconds! Then slide straight into Lv 55 Sacred Flame, Lv 60 Svalinn v4 (0% roll!), and Lv 61 Geofri's Sanctuary before maps!",
+      "clearingSteps": [
+        "Cast Holyflame Link ONLY on your Squire (never link a spectre/other minion!) -> sprint through Acts 5-6 while 60s Headhunter Pillar+Trampletoe Squire deletes the screen!",
+        "Use Trial 3 (Lv 65) Glorious Entrance -> Liberator's Chariot (+ Daresso's Passion 50 Glory!) to ride at +101%+ MS!"
+      ],
+      "bossingSteps": [
+        "Swap Squire weapons to Dual Brutus' Lead Sprinkler (Lv 45) + Sunder + Infernal Cry + Seismic Cry (Lv 41) + Sniper's Mark -> melts Act 5-6 and early Map bosses effortlessly!",
+        "Finish Act 3 Venom Draught of the Veil, Act 4 Rakiata's Lesson (+15% Armour->Ele), Goddess of Justice, Karui Attribute Tattoos, and Medved's Boon (+5% Life/Mana)!"
+      ],
+      "jewellerAndSpiritNote": "Act 6 (+100 Campaign Spirit): Run Sacred Flame Purity of Fire + War Banner + Defiance Banner + Dread Banner (Lv 58) + Ribrattle Spectre (Brutus' Brain) once Socket 20785 Against the Darkness (+72 Spirit) goes in!"
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "actLabel": "Starter Maps (~12-25 Div): Geofri's 300% STR ES + Svalinn 82.36% Lucky Block + Against the Darkness!",
+      "loopSummary": "Equip Geofri's Sanctuary (280-300% STR), Svalinn v4 (0% blocked damage roll!) + Ox Idol, Sacred Flame + Idol of Silk, Astramentis (anoint Defensive Stance), Sinew Belt, and Against the Darkness (+3% STR / +8 Spirit) in Socket 20785 (hits all 9 Notables!). Hits 82.36% Zero-Damage Lucky Block, 80/80/80/75 Combat Res, ~8k Pool, and 140k+ EHP!",
+      "clearingSteps": [
+        "Link Squire w/ Holyflame Link -> mount 50-Glory Liberator's Chariot (+101%+ MS!) -> drop Defiance/War Banners on dense packs -> watch 60s Headhunter Squire + Trampletoe erase screens!",
+        "Ribrattle + Brutus' Brain spectre auto-applies Enfeeble + Temporal Chains + Despair while being 100% invincible."
+      ],
+      "bossingSteps": [
+        "Swap Squire to Dual Brutus' Lead Sprinkler + Sunder + Infernal Cry + Seismic Cry + Sniper's Mark (~1.84M-2.32M+ Pinnacle DPS w/ Sacred Flame Lowest-Res + 28% Subjugation Exposure).",
+        "Toggle Lead the Crusade to Crusade of Faith (15% LESS damage taken vs single Rare/Unique) for Uber Pinnacle fights!"
+      ],
+      "jewellerAndSpiritNote": "210/222 Spirit (+12 free): Purity of Fire (70 Sp w/ Her Declaration + Vitality II) + War Banner (47 Sp w/ Subjugation + Refraction II) + Defiance Banner (27 Sp) + Dread Banner (27 Sp) + Ribrattle Spectre (39 Sp)."
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "actLabel": "Endgame Lv 94 & Chase (25-70 Div): 1,134-1,650+ STR, 143k-164k+ EHP & 3 Cheap 1-5c Squire Bug Swaps!",
+      "loopSummary": "Finish Hunker Down (+2% Max Block), Titanic (+5% STR), 40% Adaptive Catalyst Breach Rings, and 3x Desecrated +2% STR / +1% Max Ele Res Jewels (verified 1,134 STR, 8,113 Pool, 143,170 EHP, +71.1% MS). Chase upgrade: extra-socket corrupted Geofri's/Gloves/Boots + +15 STR implicits + Rare Shrine Sceptre (1,350 STR, 9,237 Pool, 163,674 EHP) or optional The Fallen Formation (28-29d) speed-mapping chest swap.",
+      "clearingSteps": [
+        "Core Map Loadout: Squire wears Pillar of the Caged God + Kaom's Heart + The Honoured Dead + Trampletoe (1c) + STR/AS Gloves.",
+        "Squire Bug Test B (1-5c): Swap Pillar -> Ako's Answer + Tempest Bell (5 indestructible Bells pulsed 5+/sec by Whirling Assault!)."
+      ],
+      "bossingSteps": [
+        "Core Boss Loadout: Squire wears Dual Brutus' Lead Sprinkler + Kaom's Heart + The Honoured Dead -> Sunder (~1.84M-2.41M+ effective Pinnacle DPS).",
+        "Squire Bug Tests A & C (1-5c each): Test (A) Hiltless + Kaom's Heart + Perforate/Blade Plunge (monster-HP Blood Loss -> +1,500 to +7,200 flat Phys if unmitigated!) OR (C) 2H Spear + Elemental Sundering (14.29x Cold burst) while swapping Player Ribrattle -> Skeletal Frost Mage (Command: Ice Armour freezes allies to detonate!)."
+      ],
+      "jewellerAndSpiritNote": "Geofri's Sanctuary beats 28d The Fallen Formation by +3,118 Pool & +24k EHP (Fallen Formation's Enduring Legacy imposes -50% MORE Banner Aura Effect & -41% AoE). Only use Fallen Formation if you want zero-button speed mapping!"
+    }
+  ],
+  "levelUpMilestones": [
+    {
+      "level": 1,
+      "title": "Lv 1 Twink Blitz: Foxshade + Seven-League Step + Redbeak + Blackheart",
+      "body": "Zoom through Act 1 with Bloodied Blade + Charged Slash (or SSF Rolling Slam + Boneshatter + Shield Charge at Lv 6). Buy a Lv 1 Pillar of the Caged God (1ex) ready for Lv 22!"
+    },
+    {
+      "level": 10,
+      "title": "Lv 10: Goldrim (+35% All Res) + Herald of Blood / War Banner (30 Sp)",
+      "body": "Act 1 Freythorn (+30 Spirit): run Herald of Blood or War Banner. Grab Wanderlust at Lv 11 (+20% MS) if not using Seven-League Step."
+    },
+    {
+      "level": 22,
+      "title": "Trial 1: Esteemed Mentor (0-Spirit Summon Squire Takeover!)",
+      "body": "Hand Squire Lv 1 Pillar of the Caged God + Leap Slam + Infernal Cry + Sniper's Mark + Rolling Slam -> link Hulking Minions + Feeding Frenzy II + Catha's Brilliance for 0 Spirit!"
+    },
+    {
+      "level": 24,
+      "title": "Lv 24 Power Spike: Astramentis (+128 All Attr!) + Lv 27 Trampletoe (1c!)",
+      "body": "Equip Astramentis on yourself (+128 STR/DEX/INT!) and Trampletoe on Squire at Lv 27 -> massive overkill explosions across Act 2-4!"
+    },
+    {
+      "level": 38,
+      "title": "Trial 2: Righteous Bastion + Sturdy Ally (100% STR Transfer!) + Lv 41 Whirling Assault",
+      "body": "Sturdy Ally copies 100% of your STR onto Squire! Socket Whirling Assault (Lv 41) on Squire for non-stop spin-to-win clear!"
+    },
+    {
+      "level": 45,
+      "title": "Lv 45 Boss Bag: Dual Brutus' Lead Sprinkler (10c) + The Honoured Dead",
+      "body": "Put The Honoured Dead on Squire's head and keep Dual Brutus + Sunder ready for effortless bosses."
+    },
+    {
+      "level": 54,
+      "title": "Lv 54: The Hallowed Monarch (7c) = 60s Headhunter Squire Online!",
+      "body": "Link ONLY your Squire with Holyflame Link -> steals Rare monster mods for 60s AND adds massive flat Attack Fire + -56% MORE damage taken on Squire!"
+    },
+    {
+      "level": 60,
+      "title": "Lv 55-61 Immortal Core: Sacred Flame + Svalinn v4 (0%) + Geofri's Sanctuary!",
+      "body": "Equip Sacred Flame (Lv 55, Idol of Silk), Svalinn 0% (Lv 60, Ox Idol), Geofri's Sanctuary (Lv 61, 300% STR as ES + Curse Immune + Zealot's Oath), and Kaom's Heart (Lv 67) on Squire!"
+    },
+    {
+      "level": 65,
+      "title": "Trial 3: Liberator's Chariot + Against the Darkness (Socket 20785)",
+      "body": "Socket Against the Darkness (+3% STR / +8 Spirit) in 20785 (hits 9/9 Notables = +27% STR & +72 Spirit!) and mount 50-Glory Daresso's Passion Chariot (+101%+ MS!)."
+    },
+    {
+      "level": 75,
+      "title": "Trial 4: Lead the Crusade + 82.36% Zero-Damage Lucky Block",
+      "body": "5 Glory/2s passive gen + 15% LESS damage taken (toggle Crusade of Faith for Uber Bosses!) + Defensive Stance anoint = 82.36% Lucky Block!"
+    },
+    {
+      "level": 94,
+      "title": "Lv 94 Complete (117+8): 1,134 STR | 8,113 Pool | 143,170 EHP!",
+      "body": "All 36 Attribute nodes on STR, 80/80/80/75 Res, 12 free Spirit. Ready for all 3 cheap 1-5c Squire bug tests (Hiltless / Ako's Answer / Elemental Sundering + Frost Mage)!"
+    }
+  ],
+  "upgradeRoadmap": [
+    {
+      "minLevel": 1,
+      "maxLevel": 21,
+      "label": "Act 1-2 Pre-Squire Twink Kit (< 20 ex)",
+      "title": "Foxshade + Seven-League / Wanderlust + Redbeak + Goldrim + Lochtonial Caress",
+      "items": [
+        {
+          "id": "sq_lv1",
+          "kind": "gear",
+          "head": "Lv 1-21 Player: Foxshade (Lv 1, +20% MS) + Seven-League Step (Lv 1) / Wanderlust (Lv 11) + Redbeak (Lv 1) + Blackheart (Lv 1) + Goldrim (Lv 10) + Lochtonial Caress (Lv 16)",
+          "note": "Blasts Act 1 & early Act 2 on Bloodied Blade + Charged Slash until Trial 1 unlocks Summon Squire!"
+        }
+      ]
+    },
+    {
+      "minLevel": 22,
+      "maxLevel": 53,
+      "label": "Act 2-5 Squire Carry Kit (~1-2 Div / ~5c without Astramentis)",
+      "title": "Pillar (Lv 1) + Astramentis (Lv 24) + Trampletoe (Lv 27) + Honoured Dead & Dual Brutus (Lv 45)",
+      "items": [
+        {
+          "id": "sq_lv2",
+          "kind": "gear",
+          "head": "Squire Campaign Kit: Pillar of the Caged God (Lv 1, 1ex!) + Trampletoe (Lv 27, 1c!) + The Honoured Dead (Lv 45) + Dual Brutus' Lead Sprinkler (Lv 45, 4-6c ea)",
+          "note": "Equip Astramentis (Lv 24) on Player as soon as affordable — Sturdy Ally passes 100% of your STR straight to Squire!"
+        },
+        {
+          "id": "sq_lv3",
+          "kind": "gear",
+          "head": "Optional Lv 27-37 Cheap Experimental Swaps on Squire: Hiltless (Lv 27, 1-5c) & Ako's Answer (Lv 37, 1-5c)!",
+          "note": "You can even start testing Hiltless Blood Loss & Ako's 5 Bells mid-campaign!"
+        }
+      ]
+    },
+    {
+      "minLevel": 1,
+      "maxLevel": 65,
+      "label": "League Starter (~1-2 Div)",
+      "title": "The Hallowed Monarch (7c) + Squire Pillar (1ex) + Dual Brutus (10c) + Trampletoe (1c)",
+      "items": [
+        {
+          "id": "sq_st1",
+          "kind": "gear",
+          "head": "The Hallowed Monarch (7c) + Kaom's Heart + Pillar of the Caged God (1ex) + Trampletoe (1c) + The Honoured Dead",
+          "note": "Link ONLY your Squire with Holyflame Link for deterministic 60s Headhunter mods and +149-171 flat Attack Fire!"
+        },
+        {
+          "id": "sq_st2",
+          "kind": "gear",
+          "head": "Dual Brutus' Lead Sprinkler (4-6c each) in Squire Boss Bag + 3 Cheap 1-5c Bug Swaps (Hiltless, Ako's Answer, High-PDPS 2H Spear)",
+          "note": "Brutus gives +285-570 flat Fire PER MACE at 1,437 Squire STR! Test the 3 cheap bug swaps live in maps!"
+        }
+      ]
+    },
+    {
+      "minLevel": 66,
+      "maxLevel": 85,
+      "label": "Core Immortal Tank (~12-25 Div -> 143,170 EHP!)",
+      "title": "Geofri's Sanctuary + Svalinn v4 (0%) + Sacred Flame + Astramentis + Against the Darkness",
+      "items": [
+        {
+          "id": "sq_c1",
+          "kind": "gear",
+          "head": "Svalinn v4 (0% Blocked Damage Taken roll!) + Ox Idol + Defensive Stance Anoint (Disgust+Fear+Isolation)",
+          "note": "Hits exact 58%/58% cap -> 82.36% Zero-Damage Lucky Block unconditionally even at idle!"
+        },
+        {
+          "id": "sq_c2",
+          "kind": "gear",
+          "head": "Geofri's Sanctuary (280-300% STR, 2x Perfect Robust Rune) + Astramentis (20% Adaptive) + Legacy of Greymake (+50 All Attr in Helm)",
+          "note": "3,402 ES from STR alone + Curse Immune + Zealot's Oath 171.8/s ES regen; Astramentis frees ALL 36 travel nodes for +5 STR!"
+        },
+        {
+          "id": "sq_c3",
+          "kind": "gear",
+          "head": "Against the Darkness (+3% STR & +8 Spirit in Socket 20785) + Sacred Flame (Idol of Silk) + Sinew Belt + 40% Adaptive Breach Rings",
+          "note": "9/9 verified Notables inside 20785 = +27% STR & +72 Spirit! Sinew Belt beats Ingenuity by +18 STR & +94 Life!"
+        }
+      ]
+    },
+    {
+      "minLevel": 86,
+      "maxLevel": 100,
+      "label": "Endgame Max-STR Chase (~45-70 Div -> 1,350-1,650+ STR / 163.7k EHP)",
+      "title": "Extra-Socket Corruptions + +15 STR Implicits + Optional Fallen Formation / Undying Hate",
+      "items": [
+        {
+          "id": "sq_ch1",
+          "kind": "gear",
+          "head": "Corrupted 3S Geofri's + 2S Gloves/Boots + +15 STR Implicits + Rare 65%-Spirit Shrine Sceptre (+115% Allies Dmg / +16% AS)",
+          "note": "Verified 1,350 STR, 9,237 Pool (5,187L + 4,050ES), 163,674 EHP, 337 Spirit! Add Undying Hate (+8 STR/Conquered node) for 1,500-1,650+ STR!"
+        },
+        {
+          "id": "sq_ch2",
+          "kind": "gear",
+          "head": "Optional Speed-Mapping Chest Swap: The Fallen Formation (28-29d) + Marohi Erqi Weapon Swap",
+          "note": "Zero-button permanent Enduring Legacy Banners (costs -3,118 Pool & -50% Banner Aura Effect vs Geofri's — keep Geofri's for Bossing/Immortality!)."
+        }
+      ]
+    }
+  ],
+  "gemAdvice": {
+    "skill": [
+      {
+        "maxLevel": 21,
+        "text": "Lv 1-21 (Pre-Squire): Bloodied Blade (Rapid Attacks I + Brutality I) + Charged Slash (Elemental Armament + Magnified Area) + Rending Dash (Lv 14) | SSF Mace/Shield Alt: Rolling Slam + Boneshatter + Shield Charge (Lv 6) + Infernal Cry (Lv 6).",
+        "warning": "Drop personal attack skills once Trial 1 (Lv 22) unlocks Summon Squire!"
+      },
+      {
+        "maxLevel": 53,
+        "text": "Lv 22-53: Player = Summon Squire 4L-6L (0 Spirit!) + Shield Charge + War Banner + Defiance Banner (Lv 26) | Squire Panel = Whirling Assault (Lv 41; use Rolling Slam / Sunder Lv 31 before Lv 41!) + Leap Slam (Lv 22) + Infernal Cry + Sniper's Mark (Lv 22).",
+        "warning": "Give Squire 4 distinct skills so Squire triggers its innate +20% MORE per different skill used (+80% MORE total)!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Player Skills: Summon Squire 6L (0 Spirit!) + Holyflame Link 4L (Hallowed Monarch, 0 Sp) + Liberator's Chariot 5L (50 Glory!) + Purity of Fire 3L (Sacred Flame) + War Banner 4L + Defiance Banner 2L + Dread Banner 2L + Summon Spectre: Ribrattle 2L (Brutus' Brain).",
+        "warning": "Disable Svalinn's Cast on Block so it reserves 0 Spirit. NEVER link Holyflame Link to Ribrattle — link ONLY your Squire!"
+      }
+    ],
+    "spirit": [
+      {
+        "maxLevel": 25,
+        "text": "Act 1 (+30 Sp): Herald of Blood (30 Sp) or War Banner (30 Sp) — Summon Squire costs 0 Spirit!",
+        "warning": "Hulking Minions & Catha's Brilliance cost 0 Spirit on Summon Squire — link them immediately!"
+      },
+      {
+        "maxLevel": 64,
+        "text": "Act 3-6 (60-100 Sp): War Banner (30) + Defiance Banner (30) + Dread Banner (Lv 58, 30) = 90/100 Spirit!",
+        "warning": "Once you slot Against the Darkness (+72 Sp) in Socket 20785 + Sacred Flame, add Purity of Fire (Her Declaration + Vitality II) + Ribrattle Spectre!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Exact PoB2 Spirit: 210 / 222 (+12 Free!): Purity of Fire (0 base + Her Declaration 30 + Vitality II 40 = 70) + War Banner (27 + Subjugation 10 + Refraction II 10 = 47) + Defiance Banner (27) + Dread Banner (27) + Ribrattle Spectre (39) = 210 Spirit!",
+        "warning": "1.0.1 Sacred Flame has 50% reduced Spirit (50 Spirit total) — our 9-Notable Against the Darkness (+72 Spirit) in Socket 20785 is what makes the full aura + triple-banner + Ribrattle stack fit with Astramentis!"
+      }
+    ],
+    "support": [
+      {
+        "maxLevel": 53,
+        "text": "Campaign Squire Links (0 Sp!): Feeding Frenzy II + Hulking Minions (0 Sp!) + Catha's Brilliance (0 Sp!) + Elemental Army | Squire's Whirling Assault/Sunder: Close Combat + Elemental Armament / Brutality + Rapid Attacks + Magnified Area!",
+        "warning": "NEVER give Squire a Shield or Alpha's Howl (known 1.0.1 AI stall bug!)."
+      },
+      {
+        "maxLevel": 100,
+        "text": "Summon Squire 6L (0 Sp!): Feeding Frenzy II + Hulking Minions (0 Sp!) + Romira's Requital (10% Hit Redirect + 200% Recoup!) + Catha's Brilliance (0 Sp!) + Elemental Army | Holyflame Link 4L: Fire Mastery + Dialla's Desire + Efficiency II | Chariot 5L: Daresso's Passion (50 Glory!) + Burgeon II + Prolonged Duration II + Magnified Area II.",
+        "warning": "Squire Skills (in Squire panel): Map = Whirling Assault (Close Combat II + Ele Armament II + Rapid Attacks II + Magnified Area) + Leap Slam + Infernal Cry + Sniper's Mark | Boss = Sunder (Ele Armament II + Close Combat II + Conc Area + Aftershock II) + Infernal Cry + Seismic Cry + Sniper's Mark!"
+      }
+    ],
+    "bossTip": [
+      {
+        "maxLevel": 53,
+        "text": "Campaign Bosses (Lv 22-53): Plant War Banner right beside the boss, Shield Charge to stay in Presence (Warlord Leader +40% Allies Dmg), and at Lv 45+ swap Squire to Dual Brutus' Lead Sprinkler + Sunder!",
+        "warning": "At Lv 54 put on The Hallowed Monarch (7c) and cast Holyflame Link ONLY on your Squire!"
+      },
+      {
+        "maxLevel": 100,
+        "text": "Swap Squire to Dual Brutus' Lead Sprinkler + Sunder, toggle Lead the Crusade -> Crusade of Faith (15% LESS damage taken vs single Rare/Unique!), cast Holyflame Link on Squire, plant War/Dread/Defiance Banners, and stand inside Sacred Flame Presence (Lowest Ele Res + ~28% Subjugation Exposure!).",
+        "warning": "Experimental 1-5c Live Tests on Squire: (A) Hiltless + Kaom's + Perforate/Blade Plunge; (B) Ako's Answer + 5 Indestructible Tempest Bells + Whirling Assault; (C) 2H Spear + Elemental Sundering + swap Player Ribrattle -> Skeletal Frost Mage (Command: Ice Armour)!"
+      }
+    ]
+  },
+  "gearAndCrafting": {
+    "slots": {
+      "Weapon 1": [
+        {
+          "minLevel": 1,
+          "maxLevel": 54,
+          "note": "Lv 1-21: Redbeak Shortsword (Lv 1) or Rare 1H Sword/Mace | Lv 22-54: High-Spirit Rare Rattling/Shrine Sceptre (+Allies Damage / +STR / +Spirit) -> Lv 55: Sacred Flame!"
+        },
+        {
+          "minLevel": 55,
+          "maxLevel": 100,
+          "uniqueName": "Sacred Flame",
+          "note": "Sacred Flame Shrine Sceptre (50 Spirit in 1.0.1 v2, +30% Allies Extra Fire, Enemies Resist w/ Lowest Ele Res, Lv 20 Purity of Fire) + Idol of Silk (limit=1: Companions gain 1 Rage on hit = +30% MORE Squire Dmg!)."
+        }
+      ],
+      "Weapon 2": [
+        {
+          "minLevel": 1,
+          "maxLevel": 59,
+          "note": "Lv 1-59: Highest Block% + Life + STR + Res Tower Shield (socket Ox Idol if available) -> Lv 60: Svalinn v4 Crucible Tower Shield (MUST roll 0% damage taken from Blocked Hits!)."
+        },
+        {
+          "minLevel": 60,
+          "maxLevel": 100,
+          "uniqueName": "Svalinn",
+          "note": "Svalinn v4 Crucible Tower Shield — MUST roll 0% damage taken from Blocked Hits! Socket Ox Idol (+15% local Block -> 29% base x 2.00 = exact 58%/58% -> 82.36% Zero-Damage Lucky Block!)."
+        }
+      ],
+      "Helmet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 53,
+          "note": "Lv 10: Goldrim (+35% All Res!) | Lv 27: Thrillsteel (Permanent Onslaught!) or Rare STR/Life/Res Helm -> Lv 54: The Hallowed Monarch (7c! 60s Headhunter Squire!)."
+        },
+        {
+          "minLevel": 54,
+          "maxLevel": 100,
+          "uniqueName": "The Hallowed Monarch",
+          "note": "The Hallowed Monarch (7c! Lv 20 Holyflame Link -> Lv 22 w/ supports + 60s Headhunter Rare mods to Linked Minion) + Legacy of Greymake (+50 All Attr, ONLY AldursLegacyLimit1 = 1/1!)."
+        }
+      ],
+      "Body Armour": [
+        {
+          "minLevel": 1,
+          "maxLevel": 60,
+          "note": "Lv 1-45: Foxshade (Lv 1, +20% MS!) -> Act 4-6 Rare High-Armour + STR + Life + Res Chest -> Lv 61: Geofri's Sanctuary v2 (280-300% STR as ES + Curse Immune + Zealot's Oath!)."
+        },
+        {
+          "minLevel": 61,
+          "maxLevel": 100,
+          "uniqueName": "Geofri's Sanctuary",
+          "note": "Geofri's Sanctuary v2 (buy 280-300% STR as ES roll! Curse Immune + Zealot's Oath + 2 Life Regen/10 INT) + 2x Perfect Robust Rune (+30 STR). Note: ES override ignores %ES mods (0 ES nodes needed!)."
+        }
+      ],
+      "Gloves": [
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Massive Mitts (3P/3S): +155 Life, +290 Armour, Hybrid Armour/Life | +33 STR, +44% Cold Res, +17% Fire & Chaos Res (Desecrated) + Perfect Robust Rune (+15 STR; Boss Swap: Carved Majesty [AncientAugment 1/1])."
+        }
+      ],
+      "Boots": [
+        {
+          "minLevel": 1,
+          "maxLevel": 64,
+          "note": "Lv 1 Twink: Seven-League Step (+50% MS!) or Lv 11 Wanderlust (+20% MS + Slow Immune) -> Act 5-6 Rare 25-30% MS + STR + Life + Res Boots!"
+        },
+        {
+          "minLevel": 65,
+          "maxLevel": 100,
+          "note": "Rare Tasalian Greaves (3P/3S): 35% MS, +155 Life, Hybrid Armour/Life | +33 STR, +44% Light Res, +17% Cold & Chaos Res (Desecrated) + Farrul's Rune of the Chase (+5% MS -> +71.1% Combat MS!)."
+        }
+      ],
+      "Amulet": [
+        {
+          "minLevel": 1,
+          "maxLevel": 23,
+          "note": "Lv 1-23: Any STR / All Attributes / Life / Res Amulet -> Lv 24: Astramentis (carries straight into Lv 94 Endgame!)."
+        },
+        {
+          "minLevel": 24,
+          "maxLevel": 100,
+          "uniqueName": "Astramentis",
+          "note": "Astramentis (90-100 roll, 20% Adaptive Catalyst = +128 All Attr!) | BiS Anoint: Defensive Stance (+4% Max Block: Disgust+Fear+Isolation) -> lifts Lucky Block to 82.36%!"
+        }
+      ],
+      "Ring 1": [
+        {
+          "minLevel": 40,
+          "maxLevel": 100,
+          "note": "Rare Breach Ring (40% Adaptive Catalyst!): +135 Life, +98 Mana, 24% Minion Dmg if Hit Recently (Desecrated) | +33 STR (-> +46), +13 All Attr (-> +18), +16% All Ele Res (= +64 STR!)."
+        }
+      ],
+      "Ring 2": [
+        {
+          "minLevel": 40,
+          "maxLevel": 100,
+          "note": "Rare Breach Ring (40% Adaptive Catalyst!): +135 Life, +98 Mana, 24% Minion Dmg if Hit Recently (Desecrated) | +33 STR (-> +46), +13 All Attr (-> +18), +16% All Ele Res (= +64 STR!)."
+        }
+      ],
+      "Belt": [
+        {
+          "minLevel": 1,
+          "maxLevel": 31,
+          "note": "Lv 1-31: Rare STR + Life + Res Belt -> Lv 32+: Rare Sinew Belt (+20 STR imp + Life + STR + Chaos Res!)."
+        },
+        {
+          "minLevel": 32,
+          "maxLevel": 100,
+          "note": "Rare Sinew Belt (+20 STR imp, 1 Charm Slot + Kabala Relic = 2 Charms): +175 Life, +340 Armour | +36 STR, +27% Chaos Res, +17% Light & Chaos Res (Desecrated). Beats Ingenuity by +18 STR & +94 Life!"
+        }
+      ]
+    },
+    "chaseUniques": [
+      {
+        "name": "Against the Darkness (+3% STR & +8 Spirit)",
+        "slot": "Jewel Socket 20785 (MANDATORY CORE)",
+        "note": "Verified hitting 9/9 native Notables in Small Radius = +27% STR AND +72 flat Spirit!"
+      },
+      {
+        "name": "Squire Gear Pack (Pillar 1ex + Dual Brutus 10c + Trampletoe 1c + Kaom's Heart + The Honoured Dead)",
+        "slot": "Squire Companion Panel",
+        "note": "Kaom's 'no Spirit' downside is 100% FREE on Squire! NEVER equip a Shield or Alpha's Howl on Squire (AI stall bug)."
+      },
+      {
+        "name": "3 Cheap 1-5c Experimental Bug Swaps (Hiltless / Ako's Answer / Elemental Sundering + Frost Mage)",
+        "slot": "Squire Swap Stash Tab",
+        "note": "Test live in maps: Hiltless monster-HP Blood Loss, Ako's 5 indestructible Bells, and Elemental Sundering 14.29x Frozen-Ally bursts!"
+      }
+    ]
+  },
+  "questChoices": {
+    "a2_relics": "Kabala Clan Relic (+1 Charm Slot & 30% Charm Charges — 2 total Charm Slots on Sinew Belt!)",
+    "a2_asc1": "Trial 1 (2/8): Esteemed Mentor (Grants 0-Spirit Summon Squire!)",
+    "a3_venom": "Venom Draught of the Veil (+30% Elemental Ailment Threshold)",
+    "a3_asc2": "Trial 2 (4/8): Righteous Bastion (25% of Blocked Damage gained as 4s Guard!)",
+    "a4_shark": "Rakiata's Lesson (+15% of Armour also applies to Elemental Damage!)",
+    "a4_prison": "Goddess of Justice (+30% Life Recovery from Flasks)",
+    "a4_tattoos": "Karui Attribute Tattoos (+5 STR Ngamahu / +5 INT Tasalio / +5 DEX Tawhoa)",
+    "a5_kalguur": "Medved's Boon (+5% maximum Life & +5% maximum Mana — strictly 1 Kalguur Boon!)",
+    "a6_asc3": "Trial 3 (6/8): Glorious Entrance (Liberator's Chariot — 50 Glory w/ Daresso's Passion!)",
+    "a6_asc4": "Trial 4 (8/8): Lead the Crusade (Crusade of Justice for Maps / toggle Crusade of Faith for Uber Bosses!)"
+  },
+  "zoneTipOverrides": {},
+  "endgame": {
+    "vendorRegex50": "\"massive mitts|tasalian|sinew|breach ring|strength|chaos resistance|movement speed|minion|block\"",
+    "waystoneOverrides": {
+      "cursed_players": "FREE MAP MOD: Geofri's Sanctuary grants 100% Curse Immunity!",
+      "ele_res_monsters": "FREE MAP MOD: Sacred Flame forces enemies to resist using their Lowest Ele Res (crushed by ~28% Subjugation Exposure!).",
+      "no_mana_regen": "EASY MAP MOD: Holyflame Link costs only 1.7 Mana/s w/ Efficiency II and Squire attacks cost 0 Player Mana!",
+      "less_block": "WATCH OUT: Reduced Block Chance lowers Svalinn Lucky Block below 82.36% — still tanky w/ 8.1k Pool & 15% Redirect, just roll carefully on Uber juice."
+    },
+    "readinessTargets": {
+      "minChaosRes": 75,
+      "minWorstMaxHit": 10000,
+      "minMoveSpeed": 65
+    }
+  }
+}
